@@ -1,0 +1,53 @@
+import FormalProof4FHETest.PBSProbability
+import FormalProof4FHETest.PBSMoments
+import Lean.Util.CollectAxioms
+
+/-! Check the transitive axiom dependencies of the PBS results.
+An accidental proof hole or native decision axiom fails the build. -/
+
+open Lean
+open FormalProof4FHE.TFHE.PBSCheck
+open FormalProof4FHETest.PBSProbability
+open Tail.Words.Fourier.Stockham
+
+run_cmd do
+  let names := [
+    ``FormalProof4FHE.TFHE.PBSCheck.sound,
+    ``FormalProof4FHE.TFHE.GLNoise.ddKeySwitchNoise,
+    ``Reference.rounding_moment, ``Reference.digit_moment,
+    ``Reference.switching_variance, ``Reference.address_continuous,
+    ``Reference.address_discrete, ``Reference.cmux_variance,
+    ``Reference.switching_mse, ``Reference.address_mse, ``Reference.shared_cmux_mse,
+    ``stock40, ``extraRows40, ``withinRange40, ``freshExtraRows40, ``freshSteps40,
+    ``tableSteps40, ``run40, ``stockRun40, ``exact40, ``ideal40, ``numeric40, ``fft40, ``lookup40,
+    ``local40, ``Tail.Words.Fourier.Stockham.Local.accurate, ``Tail.Words.Fourier.Stockham.Call.range,
+    ``componentRange40, ``bothChangesNecessary, ``fixedBaseCounts,
+    ``Tail.Search.accepted, ``Sizing.smallest40, ``Sizing.noMatch40,
+    ``Sizing.nearestSelected40, ``Sizing.lower40, ``nearest40, ``nearestGate40,
+    ``Sizing.restoredSelected40, ``Sizing.restoredSmallest40, ``restored40,
+    ``Tail.Search.Goal.sign_ok, ``Tail.goal_limits_iff, ``Tail.Words.Within.sign,
+    ``Tail.Words.renewalInput, ``Tail.Words.Native.restores, ``Tail.Words.Native.restores_gate,
+    ``Tail.Words.Native.process_eq, ``Tail.Words.Native.phase_combined,
+    ``Tail.Words.batch, ``Tail.Words.batch_budget, ``Tail.Words.sequence_bound,
+    ``Tail.Words.Native.fixedBatch, ``Tail.Words.Native.program,
+    ``Tail.Words.Native.ValidRegisters.decode, ``program40, ``Sizing.sequenceSelected50,
+    ``table40, ``tableGate40, ``Twiddles.accurate, ``Roots.table_good, ``Roots.seed_error,
+    ``word40, ``wordGate40, ``wordHalves40, ``Tail.Words.Native.execute_eq,
+    ``sampled40, ``discrete40, ``Tail.Mass.estimate, ``Tail.Mass.law_prob, ``Tail.Mass.moment_bound,
+    ``source40, ``Tail.Words.WordSource.joint, ``Tail.Words.WordSource.randomSetup,
+    ``Tail.Words.mass_word_law, ``Tail.Words.grid_word,
+    ``Tail.Words.Fourier.Library.withMeanLaws, ``Tail.Words.Gate.combination,
+    ``Tail.Words.Native.lookup, ``Tail.Words.Native.correction_le, ``Tail.Words.Native.body_fits,
+    ``Arithmetic.lanes, ``nearest_even, ``raw_low, ``rawBits_value, ``Twiddles.decode,
+    ``gateInput, ``gate40, ``Tail.Words.Gate.combined_body, ``input40WithBackend,
+    ``Tail.Words.Fourier.Library.withMeans, ``Tail.Words.refreshWindow,
+    ``Tail.Words.Fourier.Library.lookup, ``Tail.Words.halves_windows,
+    ``Tail.Words.soundMeanLookup, ``Tail.Words.result_measurable,
+    ``Tail.Words.backend_le, ``Tail.Words.active_slot_lt, ``Tail.Words.rowWeight_le,
+    ``Tail.Words.cmuxStep_skip, ``Tail.sampleWord_phase]
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for n in names do
+    for a in ← collectAxioms n do
+      unless allowed.contains a do
+        throwError "PBS theorem {n} uses unexpected axiom {a}"
+  logInfo m!"Checked {names.length} PBS results. Allowed axioms are {allowed}."

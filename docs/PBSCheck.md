@@ -1,0 +1,812 @@
+# Checking a conventional TFHE programmable bootstrap
+
+The target is **at most $2^{-40}$ probability of a wrong Boolean output
+for one PBS**. The input is a level-1 TLWE word. The operation switches
+to level 0, blind rotates a test vector, extracts coefficient zero and
+decrypts the resulting level-1 word. The default test vector refreshes
+a bit encoded as $\pm 1/8$. A supplied table programs the output bit.
+The checker can also include the signed sum and body offset of a TFHEpp
+two-input Boolean gate before switching.
+
+**Result for TFHEpp.** Use **8 switching rows of 2 bits** and
+**3 gadget levels of 8 bits** in the conventional subset-switch path.
+With the interleaved AVX2 model, this passes the worst-case rounding
+test and minimizes both evaluation-key payloads among passing
+decompositions. The switching key grows by 994,456 bytes from stock.
+The FFT bootstrapping key stays the same size. For a stronger output
+contract, [reserve a phase radius](#require-the-output-to-be-a-valid-input-again)
+and check the extracted ciphertext itself.
+
+[`word40`](../FormalProof4FHETest/PBSProbability.lean) covers this choice
+for any accepted lookup window and any trigonometric table that passes
+the integer checks. It fixes arbitrary allowed secrets and masks, samples
+independent ideal normal errors for the input and evaluation keys,
+quantizes them and evaluates the word program with a finite-exponent
+transform. The proof allows dependent CMUX digits and uses no distribution
+assumption on the discarded bits. `wordHalves40` specializes this to all
+four positions of a two-half table. `wordGate40` covers the ten two-input
+gates below. [`discrete40`](../FormalProof4FHETest/PBSProbability.lean)
+gives the same guarantee for two [finite symmetric error laws](#finite-symmetric-errors)
+with kernel-checked integer weights.
+
+**Scope.** The theorem is about the Lean program. The native checks
+compare the model with the local TFHEpp code. They cannot prove that a
+particular compiled binary implements the program, or that its PRNG
+and normal sampler realize the ideal law. The bound is per invocation
+over the input and evaluation-key errors. It gives no guarantee for
+every fixed noisy evaluation key or adaptive reuse of that key.
+[Several calls](#several-calls-and-key-reuse) explains the available
+batch and independent-key program bounds.
+Cryptographic security needs a separate assessment.
+
+## Quick start
+
+Run from `Parameter-Selection/lean/FormalProof4FHE`. The standalone
+checker needs Lean 4.35.0 and Std. If `lean` is absent from `PATH`,
+`scripts/pbs-check` uses `build/formalproof4fhe.sif` via
+`scripts/in-container`. Build it with `scripts/container-build` or copy
+the matching image from `../VC-workspace/FormalProof4FHE/build/`
+relative to the workspace root.
+
+```sh
+scripts/pbs-check search tfhepp 40 fresh rn45
+scripts/pbs-check tail tfhepp 40 fresh rn45 8 2 3 8
+```
+
+`fresh` gives the incoming sub-Gaussian proxy $2^{-50}$ here.
+`rn45` specifies transform accuracy $2^{-45}$ and conversion within
+half a unit. The quick checks take these as a contract. To establish
+that contract for the modeled word program using the local TFHEpp
+coefficients, [prepare the proof dependencies](#run-and-export-proofs)
+and run
+
+```sh
+mkdir -p build
+scripts/pbs-check --tfhepp-proof search tfhepp 40 fresh rn45 > build/Verified40.lean
+scripts/in-container lake env lean -s 64000 build/Verified40.lean
+```
+
+The first command that writes the file already replays it. The last
+line shows how to replay the saved proof independently. Inspect the
+definitions `candidate` and `modeledLibrary` and theorem `wordFailureBound`.
+The file includes all 2,048 trigonometric coefficient pairs and needs
+only the Lean dependencies for replay.
+
+| TFHEpp configuration | Switch rows, bits | Gadget levels, bits | Result at $2^{-40}$ |
+|---|---|---|---|
+| Selected, `rn45` | 8, 2 | 3, 8 | Pass with worst-case rounding |
+| Extra rows, `fft44` | 8, 2 | 4, 6 | Pass with worst-case rounding |
+| Stock, `means` | 7, 2 | 3, 6 | Pass assuming additional mean caps of 1 and 256 |
+| Stock, `tail` | 7, 2 | 3, 6 | Reject at both the address and output stages |
+
+The stock worst-case output radius exceeds $1/8$ even with exact
+arithmetic. Rejection means the proof budget is insufficient. The
+actual failure probability could be much smaller. The `means` result
+retains [open forecast hypotheses](#additional-obligations-for-stock-parameters).
+
+```sh
+scripts/pbs-check means tfhepp 40 fresh rn45 1 256
+scripts/pbs-check tail tfhepp 40 fresh rn45    # expected rejection
+```
+
+### Find the smallest passing keys
+
+[Search](../FormalProof4FHE/TFHE/PBSSearch.lean) enumerates every valid
+pair of row counts and base widths, keeping dimensions, word widths,
+noise scales and the switch type fixed. The address and output tests
+separate, so the two minima can be attained together. For each gadget
+setting the checker recomputes the numerical allowance. The exported
+`minimumKeys` theorem compares both payloads with **every** passing
+decomposition under that same test. It makes no speed claim.
+
+| Backend assumption | Selected `T K L G` | Switching bytes | FFT key bytes |
+|---|---|---:|---:|
+| `rn45` | `8 2 3 8` | 7,955,648 | 61,931,520 |
+| `fft44` | `8 2 4 6` | 7,955,648 | 82,575,360 |
+| `fft43` | `8 2 5 5` | 7,955,648 | 103,219,200 |
+| `fft40` | No passing decomposition | — | — |
+
+The stock keys occupy 6,961,192 and 61,931,520 bytes. The formula counts
+$t2^{k-1}$ low TLWEs per switched coordinate and $2l$ rows of two
+1024-double polynomials per low secret coefficient. It excludes temporary
+buffers and serialization overhead. The native tests check the sizes
+against C++ `sizeof` for all six tested configurations. The
+[concrete search proofs](../FormalProof4FHETest/PBSProbability.lean) include
+`Sizing.nearestSelected40` and `Sizing.lower40`. The latter establishes
+the two lower bounds even when other decompositions can assume zero
+input error and exact products. It keeps dimensions, noise scales, word
+sizes and the subset switch fixed.
+
+### Program a table
+
+```sh
+scripts/pbs-check --lut 10 1610612736 0 tail tfhepp 40 fresh rn45 8 2 3 8
+```
+
+`10` puts $+1/8$ in coefficients 0 through 511 and $-1/8$ in 512 through
+1023. The input center $1610612736/2^{32}=3/8$ selects a negative
+coefficient, so the expected bit is 0. At centers $1,3,5,7$ times
+$1/8$ a table `ab` returns $a,b,\neg a,\neg b$ respectively. The second
+half of the rotation grid uses $X^{1024}=-1$. A full table uses 1024
+bits with coefficient zero **first**. Centers accept signed or unsigned
+32-bit decimal representations.
+
+[`checkWindow_iff`](../FormalProof4FHE/TFHE/PBSLookup.lean) proves the
+513-index check covers every integer grid point $j$ with
+$|2^{21}j-\mathrm{center}|<2^{29}$, including wraparound. A pass requires
+the expected bit throughout that open interval. For example,
+`--lut 10 536870912 1` passes, while shifting the center one unit to
+`536870913` admits grid point 512 and rejects. The proof covers one
+center and one Boolean output at a time.
+
+### Combine two fresh inputs
+
+```sh
+scripts/pbs-check --tfhepp-proof search tfhepp 40 nand rn45 > build/Nand40.lean
+scripts/pbs-check tail tfhepp 40 xor rn45 8 2 3 8
+```
+
+In `tail`, `search` and `means`, use a gate name in the `INPUT` position
+for a two-input `HomGate` with the default positive table. All four bit
+pairs are covered. Both input errors are fresh independent draws,
+independent also of the error tables. The masks may be fixed arbitrarily.
+For two uses of the same ciphertext, see the fixed-input proof below.
+
+| Gate names | Weights | TFHEpp input proxy |
+|---|---|---|
+| `nand`, `nor`, `and`, `or`, `andny`, `andyn`, `orny`, `oryn` | Each $\pm1$ | $2^{-49}$ |
+| `xor`, `xnor` | Both $2$ or both $-2$ | $2^{-47}$ |
+
+[Gate proofs](../FormalProof4FHE/TFHE/PBSGates.lean) cover the input
+law, quantization before addition, the signed word sum and the body
+offset. The proxy for weights $a,b$ is $(a^2+b^2)\sigma_{\rm BK}^2$.
+`Gate.window` checks the sign window at each combined message center,
+including wrapped XOR centers. [`wordGate40`](../FormalProof4FHETest/PBSProbability.lean)
+gives the result with three gadget levels for all ten operations using
+the finite transform with checked coefficients.
+
+### Require the output to be a valid input again
+
+The `8 2 3 8` sign certificate only promises correct decoding. To check
+that a PBS restores a smaller error bound, specify `--radius D` for
+an integer $D>8$. This uses the circular torus distance, in turns.
+For example, for a limit of $1/90$ use
+
+```sh
+scripts/pbs-check --radius 90 search tfhepp 40 fresh rn45
+scripts/pbs-check --tfhepp-proof --radius 90 search tfhepp 40 fresh rn45 > build/Renewal40.lean
+scripts/pbs-check --radius 90 --lut 10 1610612736 0 tail tfhepp 40 0 rn45 4 4 7 4
+```
+
+The first command selects `4 4 7 4`. The switching and FFT keys occupy
+15,911,296 and 144,506,880 bytes. With that shape, the maximum phase cap
+is 30,275 high units per CMUX. The modeled transform uses 28,700.
+The largest accepted power-of-two input proxy is $2^{-21}$.
+
+There are two useful interpretations of the proof.
+
+* **A fixed ciphertext.** For the 16-bit low level, `restoredFailureBound`
+  takes a TLWE with an arbitrary mask and body whose phase is strictly
+  within $1/D$ of the programmed center. Its output ciphertext lies
+  strictly within $1/D$ of the correct signed encoding except with
+  probability at most $2^{-\mathrm{BITS}}$. The input error may have
+  any origin. No extra input error is sampled in this theorem.
+* **A bounded deviation and a random input error.** The numeric input
+  proxy, `fresh` or a gate's proxy reserves room for additional centered
+  noise. `renewalFailureBound` and `finiteRadiusFailureBound` allow this
+  noise on top of a fixed deviation of at most $w/D$. Use `0` when there
+  is no additional error. `parameterRange` includes the requested reserves.
+
+Here $w=1$ for a lookup or refresh. For a gate with weights $a,b$ use
+$w=|a|+|b|$. The [ciphertext proof](../FormalProof4FHE/TFHE/PBSCipher.lean)
+uses the componentwise affine operation on the two 32-bit TLWEs.
+The two fixed operands may be correlated or identical. Each must already
+be within $1/D$ of its own encoding. The full proof covers all four input
+bit pairs. For example, the following select `4 4 14 2` and `2 8 15 2`
+respectively.
+
+```sh
+scripts/pbs-check --radius 180 search tfhepp 40 nand rn45
+scripts/pbs-check --radius 210 search tfhepp 40 xor rn45
+```
+
+[`Within`](../FormalProof4FHE/TFHE/PBSRenewal.lean) asks for a signed
+integer lift $e$ of the phase difference modulo $2^{32}$ satisfying
+$|e|/2^{32}<1/D$. `Within.sign` proves the decrypted bit agrees.
+[`restored40`](../FormalProof4FHETest/PBSProbability.lean) applies this
+contract to the selected refresh parameters and any accepted lookup.
+The probability is over the **independent evaluation-key error draws for
+this call**. Applying the result to an earlier PBS output requires that
+the current errors satisfy this law given the input. A previous output
+using the very same noisy key need not meet that condition.
+
+### Several calls and key reuse
+
+[`PBSBatch`](../FormalProof4FHE/TFHE/PBSBatch.lean) provides two
+different guarantees when `--radius` is used with a supported 16-bit
+word program. They both bound the probability of **any** output leaving
+tolerance by $q/2^{\mathrm{BITS}}$ for $q$ calls.
+
+* `sharedKeyFailureBound` evaluates a fixed batch using a single sample
+  of the noisy evaluation keys. Each query may have its own ciphertext,
+  table, center and expected bit. The queries must be fixed before
+  sampling these errors, and satisfy their window and input bounds.
+  The union bound needs no independence between the output events.
+* `programFailureBound` allows later operations to read earlier results.
+  It uses **independent evaluation-key error tapes at every step**.
+  A program writes one register at a time using a Boolean refresh or a
+  two-input gate. The allowed sum of absolute weights is 1, 2 or 4 as
+  specified by the search input. The setup must preserve the same high
+  secret, and every initial register must already be within tolerance.
+  The theorem covers every register after every step. The paired
+  specification bits follow the Boolean truth tables and take no part
+  in the ciphertext calculation. `ValidRegisters.decode` gives strict
+  signed decryption of each register.
+
+For a **whole-run** $2^{-40}$ goal with at most 1,024 calls, allocate
+$2^{-50}$ to each. For example, with two unit-weight inputs, run
+
+```sh
+scripts/pbs-check --tfhepp-proof --radius 115 search tfhepp 50 nand rn45 > build/Program40.lean
+```
+
+This selects `2 8 9 3`. The exported `totalBudget40` proves the conversion
+for $q\le 1024$. [`program40`](../FormalProof4FHETest/PBSProbability.lean)
+proves the combined result for the second experiment. Each step can use
+any of the eight gates with unit weights or a refresh. The two weight-2
+gates, XOR and XNOR, need a larger input reserve. Fresh evaluation keys
+are expensive here. A single set of tables has 127,290,368 switching
+bytes and 185,794,560 FFT bytes. These results leave open the case of
+feeding outputs back into calls with the same noisy evaluation key.
+
+## Run and export proofs
+
+```text
+scripts/pbs-check [EXPORT] [--masses FILE] [--radius D] [--lut TABLE CENTER BIT] tail PROFILE BITS INPUT U [T K L G]
+scripts/pbs-check [EXPORT] [--masses FILE] [--radius D] [--lut TABLE CENTER BIT] search PROFILE BITS INPUT U
+scripts/pbs-check [EXPORT] [--masses FILE] [--lut TABLE CENTER BIT] means PROFILE BITS INPUT U LOW HIGH [T K L G]
+scripts/pbs-check [--certificate | --proof] PROFILE BITS INPUT [T K L G]
+```
+
+* `EXPORT` is one of `--certificate`, `--proof`, `--table-proof` or
+  `--tfhepp-proof`. The last two require a supported FFT shape and
+  accept an optional `--masses FILE` before the other arguments.
+* `BITS` is the positive exponent of the budget $2^{-\mathrm{BITS}}$.
+  Besides the gate names, `INPUT` accepts `fresh` for the profile's squared level-1 noise scale, `0`
+  for zero error, or a positive exponent $m$ for $2^{-m}$. Both numeric
+  exponents are limited to 512. The tail tests need a sub-Gaussian proxy.
+  A variance estimate alone is insufficient. For a numeric proxy the
+  exported example uses a centered normal with that variance, then
+  quantizes it. See the finite-law option below for the fresh proxy. `inputFailureBound` accepts other incoming laws.
+* `U` is a total phase cap, a pair `KEY,CMUX` of coefficient caps or a
+  transform accuracy hypothesis `fftD` or `rnD`. `LOW` and `HIGH` are nonnegative
+  integer caps on the absolute conditional means per signed rounding
+  term in low and high torus units.
+* `T K L G` overrides switching rows, switching base bits, gadget levels
+  and gadget base bits together. `8 2 3 8` retains 16 and 24 bits.
+  `valid` checks the arithmetic domain. Custom overrides need compatible
+  C++ templates. The `search` mode selects all four fields automatically.
+* A valid run exits with 0 for acceptance, 1 for rejection or 2 for
+  invalid input. Build errors are reported separately. Displayed decimals
+  round up. Only exact rationals affect acceptance.
+
+The wrapper `scripts/pbs-check` has Lean's kernel replay every acceptance
+using `decide +kernel`. `--certificate` saves the parameter record and
+arithmetic proofs using Std. `--proof` builds the dependencies and saves
+a specialized theorem about failure, with all hypotheses visible.
+
+```sh
+git submodule update --init vendor/VCVio vendor/ArkLib
+scripts/check-pbs --cache
+scripts/pbs-check --proof tail tfhepp 40 fresh fft44 8 2 4 6 > build/PBS40.lean
+scripts/pbs-check --tfhepp-proof --lut 10 1610612736 0 tail tfhepp 40 fresh rn45 8 2 3 8 > build/PBSLookup40.lean
+scripts/pbs-check --proof means tfhepp 40 fresh fft44 1 256 > build/PBSStock40.lean
+scripts/in-container lake env lean -s 64000 build/PBSLookup40.lean
+```
+
+`--tfhepp-proof` invokes the native exporter on the host, then runs
+`--table-proof` on its output. The exporter checks the layouts of both
+twist and butterfly arrays from SPQLIOS-Intl and emits 2,048 lines in
+positive-angle order. Each line gives the real and imaginary coordinates
+as signed decimal integers in units of $2^{-107}$. The exported proof
+checks the data again using [integer arithmetic](#finite-precision-transform).
+This flag takes the **coefficient table** from the local checkout. The
+requested profile and decomposition still select the parameters.
+
+For repeated screening, compile the same Lean source once. The native
+program prints diagnostics or emits Lean source. Replay that source
+to check the claim and inspect `candidate` and the theorem statements.
+The compiled checker itself needs neither Python nor Mathlib at runtime. Obtaining the table from TFHEpp requires the native test
+dependencies listed [below](#profiles-and-native-checks).
+
+```sh
+scripts/in-container lake build pbs-check
+scripts/check-pbs-tfhepp --twiddles > build/roots.txt
+.lake/build/bin/pbs-check search tfhepp 40 fresh rn45
+.lake/build/bin/pbs-check --table-proof search tfhepp 40 fresh rn45 < build/roots.txt > build/Native40.lean
+scripts/in-container lake env lean -s 64000 build/Native40.lean
+```
+
+`scripts/check-pbs --cache` fetches the relevant Mathlib cache, builds
+the targeted modules and executable, compares native and interpreted
+outputs, tests acceptance and rejection, replays exported theorems
+and rejects unexpected axioms. Omit `--cache` on subsequent runs.
+
+| Exported theorem | Available for | Meaning |
+|---|---|---|
+| `accepted` | Every certificate or proof | The ordinary arithmetic test passes |
+| `radiusAccepted` | `--radius` | Both stricter margins pass |
+| `renewalFailureBound` | `--radius` proof | Output deviation under the phase cap and input proxy |
+| `finiteRadiusFailureBound` | `--radius` with supported transform | Output deviation for the modeled transform |
+| `restoredFailureBound` | Same, 16-bit low level | Output tolerance for arbitrary fixed ciphertexts satisfying the input tolerance |
+| `sharedKeyFailureBound` | Same | A fixed batch may share one sampled key |
+| `programFailureBound` | Same | Later calls may consume earlier outputs with independent key errors per step |
+| `totalBudget40` | Same, at least 40 bits | Maximum count under a whole-run $2^{-40}$ budget |
+| `minimumKeys` | `search` | No passing decomposition uses a smaller table in either stage |
+| `parameterRange` | `tail` proof | All accepted proxies and backend caps |
+| `failureBound` | Every full proof | Probability or fraction bound under the stated model |
+| `correctWindow` | `--lut` proof | The table has the required margin |
+| `inputFailureBound` | `tail` proof | Any independent input law with the certified proxy |
+| `exactFailureBound` | `tail` proof | Specified input law and exact products |
+| `idealFailureBound` | `tail` proof | Any causal backend with the phase cap |
+| `conditionalFailureBound` | `means` proof | Specified law and additional rounding forecasts |
+| `numericFailureBound` | Proof using component caps or a transform | Separate key and CMUX coefficient caps |
+| `fftFailureBound` | Proof using `fftD` or `rnD` | Library satisfying `Fourier.Accurate` |
+| `stockhamFailureBound` | Supported transform | Library satisfying the local butterfly and dot-product contract |
+| `finiteFailureBound` | Supported transform | Finite-exponent transform with coefficients meeting `Stockham.Twiddles` |
+| `tableFailureBound` | Either table export | The same program with the supplied, checked coefficients |
+| `wordFailureBound` | Table export for a 16-bit profile | Explicit word-level switch, CMUX and signed decryption with those coefficients |
+| `samplerFailureBound` | Either table export | Any independent row laws with certified proxies after quantization |
+| `sourceFailureBound` | Either table export | Independent torus error words and a separate random source of secrets and masks |
+| `finiteLawFailureBound` | Table export with `--masses` | The exact symmetric error laws from the supplied weights |
+
+After selection, `search` exports the same results as `tail`. All
+probability results in `means` retain the forecast hypotheses.
+
+### What the example tolerates
+
+For `8 2 3 8`, the exported `parameterRange` proves that all and only
+the pairs of nonnegative input proxies and phase caps within the
+following limits pass. The first two columns use the fresh input and
+`rn45`. The limits in the last column apply simultaneously.
+
+| Stage | Deterministic radius, rounded up | Proxy, rounded up | Limit at 40 bits |
+|---|---:|---:|---|
+| Address | 0.084976196290 | 0.000026976297 | Input proxy up to about $5.36325\times10^{-7}$ |
+| Output | 0.048112124205 | 0.000056326390 | Phase cap up to 330,560 units per CMUX |
+
+```sh
+scripts/pbs-check tail tfhepp 40 21 330560 8 2 3 8
+```
+
+This passes. Changing `21` to `20`, increasing `330560` by one, or asking
+for 41 bits with `fresh rn45` makes the check reject.
+
+For $(8,2,4,6)$ at 40 bits, [`range40`](../FormalProof4FHETest/PBSProbability.lean)
+proves the proxy must be between zero and `Tail.inputLimit extraRows 40`
+(about $5.36325\times10^{-7}$) and the backend phase cap must be at most
+**608,272** units per CMUX. The two limits can be used simultaneously.
+
+```sh
+scripts/pbs-check tail tfhepp 40 21 608272 8 2 4 6
+```
+
+With the fresh proxy,
+fixed widths 2 and 6 and a cap of 1025, `fixedBaseCounts` proves that
+the only passing row counts are $(8,4)$ and $(8,5)$. `bothChangesNecessary`
+proves that keeping either stock decomposition unchanged prevents passing
+that worst-case test.
+
+## What the tail proof checks
+
+Let $H(d)=\lfloor 2^d/2\rfloor$, $b$ be the low word width, $n$ the
+low dimension, $c$ the copied prefix length ($n$ for subset switching,
+zero for full switching) and $s=1024-c$. The high word width is 32.
+[PBSTail](../FormalProof4FHE/TFHE/PBSTail.lean) computes the bounds below
+in normalized torus units. With switching settings $(t,k)$, gadget
+settings $(l,g)$, backend cap $u$ and input proxy $v_0$, it uses
+
+$$
+\begin{aligned}
+r_{\rm KS}&=((c+1)H(32-b)+s H(32-tk))/2^{32},\\
+r_{\rm addr}&=r_{\rm KS}+((n/2+1)H(b-11)+1/2)/2^b,\\
+v_{\rm addr}&=v_0+st\,\sigma_{\rm KS}^2,\\
+r_{\rm out}&=n(1025 H(32-lg)+u)/2^{32},\\
+v_{\rm out}&=n(2l\cdot1024)(2^{g-1}\sigma_{\rm BK})^2.
+\end{aligned}
+$$
+
+With `--radius D` the checker adds $w/D$ to $r_{\rm addr}$ and
+$1/8-1/D$ to $r_{\rm out}$. Equivalently the available margins
+before subtracting rounding are $1/8-w/D$ and $1/D$.
+For each stage with radius $r$ and proxy $v$, the checker requires
+$0\le r<1/8$, $v>0$ and
+
+$$
+2v(\mathrm{BITS}+2)\,\frac{693147181}{10^9}\ \le\ (1/8-r)^2.
+$$
+
+[PBSProbability](../FormalProof4FHE/TFHE/PBSProbability.lean) proves the
+rational constant bounds $\log 2$ from above. Each of the two signs at
+each of the two decisions receives a quarter of the budget. A union bound
+combines them without assuming independence between the decisions.
+
+### From random draws to the output bit
+
+[`Setup`](../FormalProof4FHE/TFHE/PBSProgram.lean) fixes a binary low
+secret, the high secret suffix with entries of magnitude at most one,
+the shared prefix when applicable, and all ciphertext masks. It defines
+the input body, the entire switching table, the encryptions of zero for
+the bootstrapping key and the accumulator updates on integer words.
+[`idealLaw`](../FormalProof4FHE/TFHE/PBSTape.lean) gives the input and
+each key error its own independent centered normal coordinate with the
+configured scale. [`sampleWord_phase`](../FormalProof4FHE/TFHE/PBSGaussian.lean)
+proves the phase identity for the real-arithmetic analogue of `dtot16`
+and `dtot32`. Truncation toward zero preserves the sub-Gaussian proxy.
+
+The proof then connects those variables to the two decisions.
+
+1. [Switching](../FormalProof4FHE/TFHE/PBSWordSwitch.lean) uses slot
+   $|d|-1$ and the sign of each nonzero digit. The proof numbers rows
+   least significant first, reversing the C++ array order.
+   [Rounding](../FormalProof4FHE/TFHE/PBSRounding.lean) accounts for the
+   copied masks, the body, the signed mask correction in `BRModSwitch`
+   and integer division toward zero.
+2. [External products](../FormalProof4FHE/TFHE/PBSProduct.lean) include
+   both TRLWE components, the gadget diagonal, negacyclic convolution,
+   reduction modulo $2^{32}$ and sample extraction. The zero-shift
+   branch has all-zero digits. The
+   [rotation proof](../FormalProof4FHE/TFHE/PBSRingTrace.lean) follows
+   the extracted coefficient backwards, indexing each raw row error
+   once with its correct wrap sign.
+3. [Causality](../FormalProof4FHE/TFHE/PBSCausality.lean) shows that changing
+   a current or later row error cannot change the multiplier of the
+   current row. [Conditional sampling](../FormalProof4FHE/TFHE/PBSSampling.lean)
+   and the [ideal experiment](../FormalProof4FHE/TFHE/PBSIdeal.lean)
+   justify the row law even for adaptively chosen digits.
+4. [`Execution`](../FormalProof4FHE/TFHE/PBSExecution.lean) derives the
+   phase identities from local updates. [`decodeWord`](../FormalProof4FHE/TFHE/PBSPhase.lean)
+   tests strict signed positivity. The table and tail proofs show that
+   if both errors have magnitude strictly below $1/8$ then the decrypted
+   bit is correct.
+
+[`Native.execute_eq`](../FormalProof4FHE/TFHE/PBSNative.lean) connects
+this ring proof to a program with explicit bit vectors on the 16-bit
+path. The [switch](../FormalProof4FHE/TFHE/PBSNativeSwitch.lean) uses
+unsigned shifts and masks in most-significant-first order. It adds or
+subtracts one table entry per nonzero digit modulo $2^{16}$. The
+[word identities](../FormalProof4FHE/TFHE/PBSMachineWords.lean) distinguish
+a promoted mask carry producing index 2048 from a zero index that skips
+the update. The corrected body wraps before shifting. The program
+performs CMUX decomposition and accumulator updates modulo $2^{32}$,
+reverses and negates the nonconstant mask coefficients at extraction,
+and decrypts with a strict signed comparison. This refinement holds for
+every error tape, independently of the probability argument.
+
+[`InputLaw`](../FormalProof4FHE/TFHE/PBSRun.lean) allows any distribution
+whose quantized phase error satisfies the proxy, independent of the ideal
+key errors in `lawWith`. For a different row law, `failureBound` uses `NoiseModel`
+and `Execution` or `Lookup`. It requires a centered sub-Gaussian input
+and a conditional sub-Gaussian bound on each signed row increment given a
+history determining the preceding sum. Proxy $v$ means
+$\mathbb E[\exp(tX)]\le\exp(vt^2/2)$ for all real $t$.
+[`weightedRow`](../FormalProof4FHE/TFHE/PBSRows.lean) allows predictable
+signed weights. For a refresh at the fresh proxy, `freshFailureBound`
+accepts a `TableModel` and `runFailureBound` accepts the individual
+word equations in [`Run`](../FormalProof4FHE/TFHE/PBSRun.lean). The
+caller must establish those hypotheses for its own probability space.
+
+### Error words and random masks
+
+The sampler interface can also be stated entirely in terms of torus
+words. [`WordSource`](../FormalProof4FHE/TFHE/PBSWordLaw.lean) takes
+one word for the input phase error and one for each candidate switching
+entry and ring-row error coefficient. The switching words have width
+`lowBits` and the others have width 32. The draws must be jointly
+independent with the specified per-coordinate word laws. A gate's input
+slot has the law of the combined word after quantizing each operand.
+
+The exported `sourceFailureBound` proves the bound in any probability
+space satisfying this contract. The setup may be any function of a
+separate finite or countable random variable independent of the error
+words. This permits a shared secret prefix and correlated masks. The
+setup need not be uniform. `WordSource.joint` proves that these
+conditions suffice to recover the full product law of the error words.
+`mass_word_law` connects finite signed weights to the probabilities of
+their residues, including collisions modulo $2^b$. The theorem assumes
+the sampler contract. Using one seeded PRNG to generate all words still
+requires a justification for the application.
+
+### Finite symmetric errors
+
+The default theorem uses independent normal draws. For an implementation
+with a specified **exact discrete error distribution** the same proof
+can instead certify two lists of integer weights. In a product experiment,
+`RowLaws.ks` governs errors of switching-table entries and `RowLaws.br`
+governs the bootstrapping-key entries. With `fresh`, the input uses a
+separate draw from the second law. A two-input gate uses two independent
+draws from it. A numeric proxy different from the fresh proxy continues
+to use its specified normal input. The masks and secrets remain fixed.
+
+Pass a file containing two lines of space-separated nonnegative decimal
+integers. The first is for the low torus and the second for the high
+torus. Entry $i$ is the weight $w_i$ of absolute error $i$ word units,
+starting at zero. The total $W=\sum_i w_i$ must be positive. Draw
+magnitude $i$ with probability $w_i/W$ and choose a fair sign.
+For example, `3 2 1` assigns probabilities $1/2$ to zero, $1/6$ to
+each of $-1,+1$ and $1/12$ to each of $-2,+2$.
+
+```sh
+# Small synthetic test laws for exercising the interface only
+printf '3 2 1\n1 2 3 4\n' > build/masses.txt
+scripts/pbs-check --tfhepp-proof --masses build/masses.txt search tfhepp 40 fresh rn45 > build/Discrete40.lean
+```
+
+The proof embeds both lists. Use `finiteLawFailureBound` for this
+experiment. The default normal-law theorem is still in the file.
+The example weights are test data. They have no security assessment
+and are unrelated to TFHEpp's `std::normal_distribution`. A frequency
+histogram from repeated trials cannot justify an exact sampling law.
+
+For a $b$-bit word and scale $\sigma$, set $V=(2^b\sigma)^2$ and let
+$R$ be the last index. The [integer checker](../FormalProof4FHE/TFHE/PBSMassCheck.lean)
+requires
+
+$$
+  \sum_i w_i i^{2j} \le W (2j-1)!! V^j
+  \quad (0 \le j \le k), \qquad R^2 \le (2k+1)V .
+$$
+
+Here $(-1)!!=1$. [`Mass.moment_bound`](../FormalProof4FHE/TFHE/PBSMass.lean)
+extends this inequality to every higher order using the support bound.
+Pairing opposite signs cancels odd powers. Comparing the series of
+$\cosh$ with that of $\exp$ proves the required moment generating
+function bound for every real argument. Failure of this sufficient
+test leaves the law uncertified.
+
+### Numerical arithmetic
+
+The three forms of `U` give different ways to bound the backend error.
+
+* A nonnegative integer bounds the absolute **phase** discrepancy per
+  CMUX in high-word units of $2^{-32}$, including numerical errors in
+  the key rows. For instance, `1025` covers exact key generation and
+  one unit of error in each output component.
+* `KEY,CMUX` specifies integer bounds $k,c$ on every TRLWE key-generation
+  body coefficient and every CMUX output coefficient respectively.
+  [`Numerical.bounded`](../FormalProof4FHE/TFHE/PBSBackend.lean) proves
+  $u=2l\cdot1024\cdot2^{g-1}k+1025c$. The digit-weighted first term
+  matters even if the same routine implements both calls. For extra rows
+  at 40 bits and a fresh input, `componentRange40` gives the exact
+  alternatives $(k=0,c\le593)$, $(k=1,c\le337)$ or $(k=2,c\le81)$.
+* `fftD` or `rnD` for $1\le D\le512$ sets $\epsilon=2^{-D}$ in
+  [`Fourier.Accurate`](../FormalProof4FHE/TFHE/PBSFFTBackend.lean).
+  It is a deterministic accuracy requirement on the implementation.
+  Choosing a floating-point format alone does not establish it.
+
+For $R$ products with input coefficient magnitudes bounded by $A,B$,
+the Fourier contract uses $N=1024$ and the full set of odd roots of
+unity. Complete a packed transform by conjugation. Each unnormalized
+forward transform must have Euclidean error at most $NA\epsilon$ or
+$NB\epsilon$. At each frequency the dot product error must be at most
+$\epsilon\sum_r|\widehat a_r||\widehat b_r|$ for the **computed** inputs.
+The inverse error at each coefficient must be at most $\epsilon/N$
+times the sum of magnitudes of the computed spectrum. Conversion to
+an integer before modular reduction costs at most $\rho=1$ for `fftD`
+and $\rho=1/2$ for `rnD`.
+
+[Fourier inversion and Parseval](../FormalProof4FHE/TFHE/PBSSpectrum.lean)
+and the [error proof](../FormalProof4FHE/TFHE/PBSFFT.lean) give the
+integer cap $\lfloor RNAB((1+\epsilon)^4-1)+\rho\rfloor$. For key
+generation $(R,A)=(1,1)$ and for CMUX $(R,A)=(2l,2^{g-1})$. Both use
+$B=2^{31}$ for signed lifts. With extra rows, `fft44` gives `1,129`,
+or 394,369 phase units. `fft43` gives `2,257` and rejects.
+
+For the three-level selection, `rn45` gives $(k,c)=(0,192)$ and
+$u=196{,}800$. The tighter conversion bound matters. The key-generation
+allowance is strictly below one unit before taking the floor, so every
+integer key product is exact. Either `fft45` or `rn44` gives a positive
+key-generation cap and fails for these same parameters.
+
+### Finite-precision transform
+
+The proof discharges the numerical contract for a particular
+[interleaved transform](../FormalProof4FHE/TFHE/PBSInterleaved.lean).
+It packs two real halves into 512 complex inputs, applies the twist,
+four radix-four passes and a radix-two pass, and handles the inverse
+twist with the factor $1/512$. The fused row sum follows mask rows
+then body rows, most significant field first.
+
+1. [`Roots.verified`](../FormalProof4FHE/TFHE/PBSTwiddles.lean) proves
+   that each supplied complex coefficient is within $4\cdot2^{-53}$
+   of its exact root. A [seed proof](../FormalProof4FHE/TFHE/PBSRoots.lean)
+   uses nine halvings of a quarter-turn. An integer recurrence and
+   grid checks cover the entire table, without relying on library
+   implementations of sine and cosine.
+2. [Local roundoff](../FormalProof4FHE/TFHE/PBSRoundoff.lean) accounts
+   for the complex product, including fused multiply-add and the
+   separate accumulation. With unit roundoff $2^{-53}$ the twist and
+   butterfly error is bounded by $\delta=2^{-49}$ times the sum of
+   input magnitudes. A dot-product step costs at most $2^{-50}$
+   times the previous magnitude plus product magnitude, taken together.
+   The [propagated bounds](../FormalProof4FHE/TFHE/PBSStockhamError.lean)
+   are $(1+2\delta)^5(1+\delta)-1$ and $(1+2^{-50})^R-1$.
+3. [Exponent and grid proofs](../FormalProof4FHE/TFHE/PBSFinitePasses.lean)
+   cover finite binary64 exponents and gradual underflow. The dyadic
+   grids need up to 351 fractional bits for a forward transform, 702
+   for a product and 1,062 through the inverse. This fits the subnormal
+   grid with 1,074 fractional bits. Overflow is excluded. The proof
+   tracks the exceptional near-zero quarter-turn coordinate separately.
+4. [`Call.range`](../FormalProof4FHE/TFHE/PBSStockhamBackend.lean) bounds
+   the unconverted output by $2^{51}$ in magnitude. For this range the
+   [AVX2 conversion proof](../FormalProof4FHE/TFHE/PBSFiniteFFT.lean)
+   accounts for adding $3\cdot2^{51}$, subtracting the corresponding
+   bit pattern and taking the low 32 bits. It proves the half-unit
+   allowance using ties-to-even rounding.
+
+The finite program covers $2l\cdot2^{g-1}\le1023$ with at most 62 rows
+for $D\le44$, or at most 31 rows for $D=45$. Outside this range `--proof`
+can still produce an explicit `Fourier.Accurate` hypothesis.
+`--table-proof` and `--tfhepp-proof` reject unsupported requests.
+
+### Additional obligations for stock parameters
+
+[PBSConditional](../FormalProof4FHE/TFHE/PBSConditional.lean) proves
+`soundMeanWords` together with `PBSPhase`. For low mask residual $r_i$,
+the signed term in low units is $(s_i-1/2)r_i$ for binary key bit $s_i$.
+For the output, each term is one gadget rounding residual times a signed
+weight of magnitude at most one. `MeanModel` requires a reveal order
+within each family and a conditional expectation for each term whose
+absolute value is bounded by its cap. The history must determine the
+previous centered sum and the forecast. An unconditional mean or an
+empirical average does not establish this hypothesis.
+
+The checker charges the full possible drift from the caps and uses
+Hoeffding's bound for the centered fluctuations. It splits each remaining
+margin and stage budget equally between the row noise and rounding.
+There is no independence assumption between those groups. The example
+caps 1 and 256 remain to be proved for TFHEpp. Raising them to 4 and 256,
+or 1 and 1024, makes the example reject.
+
+## Profiles and native checks
+
+* `tfhepp` follows `include/params/128bit.hpp` at TFHEpp revision
+  `8861f357fa66c2bc557a6397b97581e2f6605a38`. Use the conventional
+  binary path with `USE_BLOCK_BINARY=OFF`, `USE_KEY_BUNDLE=OFF` and
+  `USE_LVL1_SIGMA256=OFF`. This checkout enables block-binary parameters
+  by default in CMake. `EvalIdentityKeySwitch<lvl10param>` selects subset
+  switching for the stock type. A new C++ type derived from `lvl10param`
+  takes the full-switch fallback in this dispatcher. The native tests call
+  `SubsetIdentityKeySwitch` explicitly for the overrides. Integration must
+  preserve that choice and the shared key prefix.
+  The first 630 high secret coefficients equal the low binary secret and the
+  remaining 394 use a ternary secret. The low torus has 16 bits.
+* `tfhepp-full` uses the same constants with hypothetical full switching.
+* `python128` mirrors `python/noiseestimation/params/λ128bit.py` with
+  dimension 636, a 32-bit low torus and full switching. All profiles use
+  the exact rational values of the binary64 noise constants.
+
+All profiles assume one lane, rank one, $N=1024$, rotation modulus 2048,
+equal mask and body gadget settings and trivial auxiliary decomposition.
+To check the templates, run `scripts/check-pbs-tfhepp` with TFHEpp next
+to Parameter-Selection, or pass the TFHEpp directory as the argument.
+It requires the BLAKE3, cereal and SPQLIOS-Intl sources, a C++20 compiler
+and a compatible x86 host with AVX2 and FMA. It builds in a temporary
+directory with a deterministic public test seed. It checks torus
+conversions, every 16-bit word in a single-mask rounding fixture, all 2048 indices for two tables,
+signed decryption boundaries, sampled switch and address identities,
+identity rotations, 32 refreshes, four programmed bootstraps and
+40 two-input gate cases per configuration. For `4 4 7 4` it exercises both
+extreme input deviations inside the $1/90$ radius at all four lookup
+centers and checks the output radius. For `2 8 9 3` it repeatedly applies
+NAND with identical operands for three steps, regenerating the keys
+for each step and checking the $1/115$ radius. For the stock type it also
+checks word equality against TFHEpp's public gate functions. It compares
+sampled forward transforms, dot products, inverse transforms and conversion against an independent
+long-double DFT. A full rotation checks the selected path, digit-weighted
+row errors, FFT discrepancies against schoolbook arithmetic, phase
+allowances and the extracted word. It also compares a scalar replay of each sampled butterfly
+pass and dot-product accumulation with the native packed outputs. The converter
+is exercised at exact half ties and the endpoints $\pm 2^{51}$ using
+constant spectra. These tests can detect implementation drift. They
+cannot establish a $2^{-40}$ tail or a uniform FFT bound.
+
+### Using the selected C++ types
+
+[`interop/tfhepp/PBS40.hpp`](../interop/tfhepp/PBS40.hpp) defines
+`TFHEpp::pbs40::High`, `KS` and `BR` and an `evaluate` adapter for
+`8 2 3 8`. It leaves the TFHEpp checkout unchanged. Use the conventional
+parameters above, `USE_OPTIMAL_DECOMPOSITION=OFF`, SPQLIOS-Intl,
+interleaved layout, the AVX2/FMA branch, round-to-nearest ties-to-even
+and gradual underflow. Fast math and the `USE_AVX512` truncating
+conversion branch are outside this proof.
+
+With `low` and `high` generated as in the
+[native test](../FormalProof4FHETest/PBSCheck.cpp), the first 630
+entries of `high` must equal `low`. Allocate the keys on the heap.
+The input `in` and output `out` have type `TLWE<pbs40::High>`.
+
+```cpp
+using namespace TFHEpp;
+auto switching = std::make_unique<SubsetKeySwitchingKey<pbs40::KS>>();
+auto rotation = std::make_unique<BootstrappingKeyFFT<pbs40::BR>>();
+subikskgen<pbs40::KS>(*switching, high);
+bkfftgen<pbs40::BR>(*rotation, low, high);
+auto table = μpolygen<pbs40::High, pbs40::High::μ>();
+pbs40::evaluate(out, in, *switching, *rotation, table);
+```
+
+Replace the positive table with a validated polynomial to program a
+lookup. For the `4 4 7 4` configuration, use `Refresh`, `RefreshKS`,
+`RefreshBR` and `renew` in place of `High`, `KS`, `BR` and `evaluate`.
+The integration test exercises the adapter at the four centers
+of `--lut 10`. Its public deterministic test seed is unsuitable for
+real keys.
+
+## Legacy second moments
+
+The no-mode command runs [PBSCheck](../FormalProof4FHE/TFHE/PBSCheck.lean).
+
+```sh
+scripts/pbs-check tfhepp 9 30
+scripts/pbs-check python128 7 30 4 3 2 8
+```
+
+For a finite list of equally weighted traces satisfying `Model`, `sound`
+bounds the fraction with address or final coefficient error of magnitude
+at least $1/8$. It assumes bounds on the incoming second moment and the
+increments during switching, address rounding and each CMUX. A second
+moment bound charges 64 times the squared error at each threshold.
+This is too loose for the main $2^{-40}$ target.
+
+The Python references are `iksnoisecalc` and `brnoisecalc` from
+`keyvariation.py` and `address_variance` from `clpx.py`, normalized by
+the respective squared moduli. The [regression tests](../FormalProof4FHETest/PBSCheck.lean)
+pin representative values. The checker prints both the reference
+estimates and the allowances it actually uses. To compare the installed
+Lean executable directly with the Python sources, run the optional test
+
+```sh
+scripts/check-pbs-python
+```
+
+This needs Python with NumPy and SciPy, after building `pbs-check`.
+The test checks three profiles and eight decompositions for each. The
+two full-switch comparisons use `params/λ128bit.py` and `params/clpx.py`.
+For the TFHEpp subset switch, the test charges Python's `iksnoisecalc`
+for the 394 suffix coordinates and the one body. It adds direct narrowing
+for the 630 shared binary masks. The test checks displayed values to
+their rounding precision. The proofs use exact rational expressions.
+
+[PBSMoments](../FormalProof4FHE/TFHE/PBSMoments.lean) proves the rules
+for uncorrelated sums and products with factorizable first and second
+moments over equally weighted finite spaces. It derives the mean and
+variance of a uniform signed field. `rounding_moment` and `digit_moment`
+connect the integer operations to that distribution, including full precision. Specializing
+those rules gives the conventional formulas and the following corrections.
+
+* For subset switching, independent uniform discarded fields give a net
+  mean of $-157/2^{32}$ from the body and the 630 shared masks. The
+  subset `iks` expression charges the second moment of each shared mask
+  term, exceeding the centered variance by $630/(16\cdot2^{64})$ in
+  total. `iksMSE` adds the square of the net mean. The full-width Python
+  profile has zero narrowing bias.
+* The Python address formula uses a centered continuous approximation.
+  With independent discrete ties-up residuals, the second moment for the
+  16-bit profile increases by $317/(12\cdot 2^{32})$ before the integer
+  correction. `addressMSE` also charges the remaining half-unit from
+  integer division. Young's inequality allows that remainder to depend
+  on the mask terms.
+* The Python CMUX formula models ternary coefficients throughout.
+  `cmuxMSE` includes the squared mean for a full switch. In subset mode,
+  the allowance includes the maximum binary-prefix bias over fixed
+  negacyclic signs and bounds the selected projection by its entire
+  second moment. This allows correlation between the selector and
+  projection. The row contribution still needs a bound on its mixed
+  moment with the selected projection.
+
+The [moment tests](../FormalProof4FHETest/PBSMoments.lean) check these
+differences exactly. For real executions, the model still needs justification
+of the field distributions, cross terms with the preceding accumulator,
+shared keys and numerical errors. A successful second-moment check does
+not imply the conditional sub-Gaussian assumptions used in the tail modes.

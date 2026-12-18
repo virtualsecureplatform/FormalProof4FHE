@@ -1,3 +1,7 @@
+import FormalProof4FHETest.PBSCheck
+import FormalProof4FHETest.PBSMoments
+import FormalProof4FHETest.PBSProbability
+import FormalProof4FHETest.PBSAudit
 import FormalProof4FHETest.HasteBootsAccumulatorEndpointSmoke
 import FormalProof4FHETest.HasteBootsAccumulatorEndpointAudit
 import FormalProof4FHETest.HasteBootsAccumulatorMatrixSmoke

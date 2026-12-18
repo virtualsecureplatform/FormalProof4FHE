@@ -24,6 +24,21 @@ The optimized
 shared-randomness IKSK is proved to introduce no security assumption beyond the conventional
 full-size IKSK between independent keys.
 
+## Boolean programmable bootstrapping
+
+The [Lean parameter checker](docs/PBSCheck.md) checks a per-bootstrap
+failure budget for the conventional TFHEpp Boolean path. It can verify
+a lookup table, search for minimum key sizes and export a Lean proof.
+Run `scripts/pbs-check search tfhepp 40 fresh rn45`. For the per-call
+`2^-40` target this selects `8 2 3 8`. Add `--tfhepp-proof` before
+`search` to capture the local transform coefficients and export a
+kernel-checked proof for the word program with ideal sampling. Add
+`--radius 90` before `search` to require that inputs within 1/90 of a turn
+produce outputs within the same tolerance, with independent evaluation-key
+errors for this call. This stronger test selects `4 4 7 4`. The guide
+explains how to use the [C++ adapter](interop/tfhepp/PBS40.hpp) and
+which assumptions remain when applying the proof to a compiled binary.
+
 ## Build
 
 Initialize the pinned proof-framework dependency and build the Singularity image:
