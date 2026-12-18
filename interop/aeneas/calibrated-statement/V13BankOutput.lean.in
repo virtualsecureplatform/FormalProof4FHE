@@ -1,0 +1,120 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open gold_arithmetic (VeilCell veilValue)
+noncomputable section
+
+private def asQuartic (v : Four) : VeilCell := (item4 v 0,item4 v 1,item4 v 2,item4 v 3)
+
+private theorem asQuarticRun (v : Four) :
+    lanes.as_quartic v = ok (asQuartic v) := by
+  simp only [lanes.as_quartic,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok,asQuartic]
+
+theorem columnValueExact (v : Four) : veilValue (asQuartic v) = fromColumn v := by
+  rw [asQuartic,gold_arithmetic.veil_basis_exact,fromColumn]
+  apply congrArg basis.equivFun.symm
+  funext i
+  fin_cases i <;> rfl
+
+private theorem asBankCell (a b c d : U64) :
+    canonicalFour (Array.make 4#usize [a,b,c,d]) = bankCell (veilValue (a,b,c,d)) := by
+  let v := Array.make 4#usize [a,b,c,d]
+  change canonicalFour v = bankCell (veilValue (asQuartic v))
+  rw [columnValueExact,fromColumn,bankCell,LinearEquiv.apply_symm_apply]
+  rfl
+
+theorem bankHornerExact (gamma : Four) (c : Fin 4 → Four) (pad : Four) :
+    lanes.horner gamma (c 0) (c 1) (c 2) (c 3) pad =
+      ok (bankCell (fromColumn pad + otpHorner (fromColumn gamma) (fromColumn ∘ c))) := by
+  obtain ⟨⟨a,b,d,e⟩,run,value⟩ := gold_arithmetic.veil_horner_exact (asQuartic gamma)
+    (asQuartic (c 0)) (asQuartic (c 1)) (asQuartic (c 2)) (asQuartic (c 3)) (asQuartic pad)
+  simp only [columnValueExact] at value
+  simp only [lanes.horner,asQuarticRun,bind_tc_ok,run,canonicalCellExact,asBankCell]
+  change ok (bankCell (veilValue (a,b,d,e))) = _
+  rw [value]
+  rfl
+
+variable {N : Usize} (a : Allocation N.val) (coins : Pads)
+
+private theorem readBankMemory (mem : WhirOtp.Memory) (size p : Usize) (lt : p.val < size.val) :
+    Array.index_usize (bankMemory mem size) p = ok (encodeWord (mem p.val)) := by
+  obtain ⟨v,run,val⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec (bankMemory mem size) p (by rw [Array.length,Array.length_eq]; exact lt))
+  rw [run,val]
+  simp only [bankMemory,List.getElem_ofFn]
+
+private theorem readPadLane (p : Usize) (j : Fin 4) (eq : p.val = a.off + N.val*4 + j.val) :
+    Array.index_usize (bankMemory (coins 0) 32768#usize) p =
+      ok (item4 (bankCell (WhirOtp.pad (coins 0) (a.off + N.val*4))) j) := by
+  have fit := a.fits.trans (show WhirStageWeights.usable ≤ 32768 by decide +kernel)
+  rw [readBankMemory _ _ _ (by change p.val < 32768; omega)]
+  simp only [item4,bankCell,List.getElem_ofFn,WhirOtp.pad,LinearEquiv.apply_symm_apply,eq]
+
+private theorem fourEntries (x : Four) :
+    Array.make 4#usize [item4 x 0,item4 x 1,item4 x 2,item4 x 3] = x := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj _
+  rw [Array.length_eq] at hj
+  change j < 4 at hj
+  interval_cases j <;> rfl
+
+theorem bankOtpExact (x : K) (ts : Fin N.val → K) (off : Usize) (offset : off.val = a.off) :
+    lanes.bank_otp (bankCell x) (bankWeights (N := N) ts) (bankMemory (coins 0) 32768#usize) off =
+      ok (bankCell (veilOtp a (coins 0) x ts)) := by
+  have fit := a.fits.trans (show WhirStageWeights.usable ≤ 32768 by decide +kernel)
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨out,work,run,_,val⟩ := otpColumnsExact a (coins 0) ts (bankWeights ts)
+    (bankMemory (coins 0) 32768#usize) (bankWeightsExact ts)
+    (bankMemoryExact (coins 0) 32768#usize) (otpIndex a)
+    (fun j => by simp only [otpIndex,Usize.ofNatCore_val_eq]) x
+  have atCol (j : Fin 4) (p : Usize) (eq : p.val = a.off+j.val) :
+      lanes.weighted_column (Array.repeat 4#usize 0#u64) (bankWeights (N := N) ts)
+        (bankMemory (coins 0) 32768#usize) 4#usize p = ok (out j) := by
+    have same : p = otpIndex a j := UScalar.eq_of_val_eq (by rw [eq,otpIndex,Usize.ofNatCore_val_eq])
+    rw [same]
+    exact (run j).1
+  obtain ⟨a1,e1,v1⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 1#usize) (by change off.val+1 ≤ _; omega))
+  obtain ⟨a2,e2,v2⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 2#usize) (by change off.val+2 ≤ _; omega))
+  obtain ⟨a3,e3,v3⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 3#usize) (by change off.val+3 ≤ _; omega))
+  change a1.val = off.val+1 at v1
+  change a2.val = off.val+2 at v2
+  change a3.val = off.val+3 at v3
+  have w0 := atCol 0 off offset
+  have w1 := atCol 1 a1 (by rw [v1,offset]; rfl)
+  have w2 := atCol 2 a2 (by rw [v2,offset]; rfl)
+  have w3 := atCol 3 a3 (by rw [v3,offset]; rfl)
+  obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 4#usize) (y := N) (by change 4*N.val ≤ _; omega))
+  change u.val = 4*N.val at vu
+  obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := u) (by omega))
+  change p.val = off.val+u.val at vp
+  obtain ⟨p1,h1,q1⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := p) (y := 1#usize) (by change p.val+1 ≤ _; omega))
+  obtain ⟨p2,h2,q2⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := p) (y := 2#usize) (by change p.val+2 ≤ _; omega))
+  obtain ⟨p3,h3,q3⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := p) (y := 3#usize) (by change p.val+3 ≤ _; omega))
+  change p1.val = p.val+1 at q1
+  change p2.val = p.val+2 at q2
+  change p3.val = p.val+3 at q3
+  have r0 := readPadLane a coins p 0 (by change p.val = a.off + N.val*4+0; omega)
+  have r1 := readPadLane a coins p1 1 (by change p1.val = a.off + N.val*4+1; omega)
+  have r2 := readPadLane a coins p2 2 (by change p2.val = a.off + N.val*4+2; omega)
+  have r3 := readPadLane a coins p3 3 (by change p3.val = a.off + N.val*4+3; omega)
+  have decode (z : K) : fromColumn (bankCell z) = z := by
+    rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
+  simp only [lanes.bank_otp,w0,e1,w1,e2,w2,e3,w3,eu,ep,r0,h1,r1,h2,r2,h3,r3,bind_tc_ok,fourEntries]
+  rw [bankHornerExact _ out,decode,decode,val]
+
+end
+end v13_kernel

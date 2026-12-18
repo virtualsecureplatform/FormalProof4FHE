@@ -29,18 +29,15 @@ open WhirHonestNativeBook (left right)
 open WhirJointSource (Values)
 open InputIndexedOracle (Input)
 
-/-- Only gamma and the row weights enter these single-stage computations. -/
-def bankFinish (tail : Array Four N → Result (Vec Four)) (xs : Slice (Vec U64)) :
-    Result VeilWords := do
-  let (first,ws) ← lanes.bank_challenges N xs
-  let z ← bankOtp a coins (fromColumn first) ws
-  let v ← tail ws
+/-- The registered adapter chooses the bank and passes its private buffers
+to the extracted Rust computation before constructing the two payloads. -/
+def bankFinish (N : Usize) (off : Usize) (tail : Fin 9)
+    (rows : Option (Array U64 5700#usize)) (xs : Slice (Vec U64)) : Result VeilWords := do
+  let (z,v) ← lanes.bank_output N xs (bankMemory (coins 0) 32768#usize) off
+    (bankMemory (coins tail) 912#usize) rows
   match ← VeilWords.new z v with
   | some w => ok w
   | none => .fail .panic
-
-def bankSource (tail : Pads → Array Four N → Result (Vec Four)) : VeilSource Pads where
-  finish c xs := bankFinish a c (tail c) xs
 
 def rotationTail (c : Pads) (ws : Array Four 186#usize) :=
   lanes.bank_tail ws (bankMemory (c 4) 912#usize) none
@@ -49,18 +46,21 @@ theorem rotationTailExact (ws : Array Four 186#usize) :
     rotationTail coins ws = ok (tailWords fun i => bankCell (WhirOtp.pad (coins 4) (4*i.val))) :=
   (bankTailExact ws (coins 4) none _ (fun _ => rfl)).1
 
-def rotationSource := bankSource (N := 186#usize) left rotationTail
-def switchingSource := bankSource (N := 25#usize) right switchTail
+def rotationSource : VeilSource Pads where
+  finish c := bankFinish c 186#usize 29000#usize 4 none
 
-private theorem bankFinishExact (tail : Array Four N → Result (Vec Four))
-    (x y : K) (ts : Fin N.val → K) (v : Vec Four) (run : tail (bankWeights ts) = ok v)
+def switchingSource : VeilSource Pads where
+  finish c := bankFinish c 25#usize 30000#usize 6 (some (bankMemory (c 7) 5700#usize))
+
+theorem bankOutputExact (off : Usize) (offset : off.val = a.off) (tail : Fin 9)
+    (rows : Option (Array U64 5700#usize)) (x y : K) (ts : Fin N.val → K) (v : Vec Four)
+    (run : lanes.bank_tail (bankWeights (N := N) ts) (bankMemory (coins tail) 912#usize) rows = ok v)
     (size : v.val.length = 228) (xs : Slice (Vec U64)) (valid : ∀ row ∈ xs.val, rowValid row)
     (hist : xs.val.map coordinates = x :: y :: List.ofFn ts) :
-    bankFinish a coins tail xs = ok ⟨bankCell (veilOtp a (coins 0) x ts),v⟩ := by
+    bankFinish coins N off tail rows xs = ok ⟨bankCell (veilOtp a (coins 0) x ts),v⟩ := by
   have read := (bankChallengesExact xs valid x y ts hist).1
-  have first : fromColumn (bankCell x) = x := by
-    rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
-  simp only [bankFinish,read,bind_tc_ok,first,bankOtpExact,run,veilWordsChecked,ite_eq_left size]
+  have otpRun := bankOtpExact a coins x ts off offset
+  simp only [bankFinish,lanes.bank_output,read,bind_tc_ok,otpRun,run,veilWordsChecked,ite_eq_left size]
 
 variable (xy : Pair) (q : WhirStageRows.Query 0) (head : Input)
 
@@ -74,7 +74,7 @@ theorem rotationSourceExact (src : Values 186) :
   intro xs valid x y ts hist
   let v := tailWords fun i => bankCell (WhirOtp.pad (coins 4) (4*i.val))
   refine ⟨⟨bankCell (veilOtp left (coins 0) x ts),v⟩,?_,bankCellWire _,List.length_ofFn,?_⟩
-  · exact bankFinishExact (N := 186#usize) left coins (rotationTail coins) x y ts v
+  · exact bankOutputExact (N := 186#usize) left coins 29000#usize rfl 4 none x y ts v
       (rotationTailExact coins _) List.length_ofFn (Vec.deref xs) valid hist
   intro i
   unfold v tailWords
@@ -93,7 +93,8 @@ theorem switchingSourceExact (src : Values 25) :
   intro xs valid x y ts hist
   obtain ⟨v,run,post⟩ := switchTailExact coins xy ts
   refine ⟨⟨bankCell (veilOtp right (coins 0) x ts),v⟩,?_,bankCellWire _,post⟩
-  exact bankFinishExact (N := 25#usize) right coins (switchTail coins) x y ts v run
+  exact bankOutputExact (N := 25#usize) right coins 30000#usize rfl 6
+    (some (bankMemory (coins 7) 5700#usize)) x y ts v run
     (by obtain ⟨h,_⟩ := post; exact h) (Vec.deref xs) valid hist
 
 open NativeRootMessage (Digest)

@@ -499,13 +499,15 @@ def extract_veil_horner(source: Path) -> str:
     ):
         if "".join((algebra / path).read_text().split()).count("".join(expected.split())) != 1:
             raise SystemExit(f"Review VEIL field adapter in {path}")
-    # Keep the Rust expression and its evaluation order. Only the four
-    # independent column results and the last memory quartet become inputs.
-    expression, = re.findall(r"^    (let poly = .*?;\n    let otp = .*?;)$", code, re.M)
-    pad = "quartic(&memory[offset + 4 * N..])"
-    if expression.count(pad) != 1 or sorted(re.findall(r"column\((\d+)\)", expression)) != list("0123"):
-        raise SystemExit("Review the VEIL Horner inputs")
-    expression = re.sub(r"column\(([0-3])\)", r"c\1", expression.replace(pad, "pad"))
+    # Pin all six conversions in order and keep the expression verbatim.
+    adapter, = re.findall(r"^pub\(super\) fn horner\(.*?^}", code, re.M | re.S)
+    expression, = re.findall(r"^    (let poly = .*?;\n    let otp = .*?;)$", adapter, re.M)
+    inputs = ("gamma", "c0", "c1", "c2", "c3", "pad")
+    args = "".join(f"{x}: fold::Cell," for x in inputs)
+    conversions = "".join(f"let {x} = quartic(&{x});" for x in inputs)
+    expected = f"pub(super) fn horner({args}) -> fold::Cell {{ {conversions} {expression} canonical(otp) }}"
+    if "".join(adapter.split()) != "".join(expected.split()):
+        raise SystemExit("Review the registered Horner input and output conversions")
     args = ", ".join(f"{side}.{i}" for side in ("self", "rhs") for i in range(4))
     products = ", ".join(f"ext4_mul_c{i}({args})" for i in range(4))
     sums = ", ".join(f"add_reduce(self.{i}, rhs.{i})" for i in range(4))
