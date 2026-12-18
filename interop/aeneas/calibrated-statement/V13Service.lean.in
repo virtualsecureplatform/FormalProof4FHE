@@ -2428,3 +2428,277 @@ theorem capturedExact (t : Trusted) (p : Pair) :
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativePhysical (rows)
+noncomputable section
+
+/-- Offset in the concatenation of the three physical rows for a polynomial stream. -/
+def offset (r c : ℕ) := r % 3 * 262144 + c
+
+theorem positionExact (r c : Usize) (hc : c.val < 262144) :
+    let k := offset r.val c.val
+    if k < 745472 then
+      ∃ i j, row_position r c = ok (some (i,j)) ∧ i.val = k / 1024 ∧ j.val = k % 1024
+    else row_position r c = ok none := by
+  have m : 786432 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.rem_spec r (y := 3#usize) (by decide))
+  rw [show (3#usize).val = 3 by rfl] at va
+  have size : (262144#usize).val = 262144 := rfl
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := a) (y := 262144#usize) (by rw [va,size]; omega))
+  rw [va,size] at vb
+  obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := b) (y := c) (by omega))
+  have eq : k.val = offset r.val c.val := by rw [vk,vb]; rfl
+  have lt : k < 745472#usize ↔ k.val < 745472 := Iff.rfl
+  simp only [row_position,ea,eb,ek,bind_tc_ok,lt,eq]
+  split
+  · obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 1024#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 1024#usize) (by decide))
+    refine ⟨i,j,by simp only [ei,ej,bind_tc_ok],?_,?_⟩
+    · rw [vi,eq]; rfl
+    · rw [vj,eq]; rfl
+  · rfl
+
+theorem rowSourceExact (r : Usize) (hr : r.val < 84 ∨ 180 ≤ r.val ∧ r.val < 186) :
+    if r.val < 48 then
+      ∃ h l, row_source r = ok (.Digit h l) ∧ h.val = r.val / 24 ∧ l.val = r.val / 3 % 8
+    else if r.val < 78 then
+      ∃ h a, row_source r = ok (.Accumulator h a) ∧ h.val = (r.val-48)%6/3 ∧ a.val = (r.val-48)/6
+    else if r.val < 84 then
+      ∃ h, row_source r = ok (.Difference h) ∧ h.val = (r.val-78)/3
+    else ∃ h, row_source r = ok (.Flag h) ∧ h.val = (r.val-180)/3 := by
+  simp only [row_source,show r < 48#usize ↔ r.val < 48 from Iff.rfl,
+    show r < 78#usize ↔ r.val < 78 from Iff.rfl,show r < 84#usize ↔ r.val < 84 from Iff.rfl]
+  split
+  · obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec r (y := 24#usize) (by decide))
+    obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.div_spec r (y := 3#usize) (by decide))
+    obtain ⟨l,el,vl⟩ := WP.spec_imp_exists (Usize.rem_spec n (y := 8#usize) (by decide))
+    exact ⟨h,l,by simp only [eh,en,el,bind_tc_ok],vh,by rw [vl,vn]; rfl⟩
+  split
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 48#usize)
+      (by change 48 ≤ r.val; omega))
+    obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.rem_spec n (y := 6#usize) (by decide))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec s (y := 3#usize) (by decide))
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 6#usize) (by decide))
+    exact ⟨h,a,by simp only [en,es,eh,ea,bind_tc_ok],by rw [vh,vs,vn.1]; rfl,
+      by rw [va,vn.1]; rfl⟩
+  split
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 78#usize)
+      (by change 78 ≤ r.val; omega))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 3#usize) (by decide))
+    exact ⟨h,by simp only [en,eh,bind_tc_ok],by rw [vh,vn.1]; rfl⟩
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 180#usize)
+      (by change 180 ≤ r.val; omega))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 3#usize) (by decide))
+    exact ⟨h,by simp only [en,eh,bind_tc_ok],by rw [vh,vn.1]; rfl⟩
+
+def fromHalf (h : Usize) (f : Bool → Result Goldilocks) : Result Goldilocks :=
+  if h.val < 2 then f (decide (h.val = 1)) else fail .panic
+
+def readSource (s : SavedRound) (j : Fin 1024) : RowSource → Result Goldilocks
+  | .Digit h l => fromHalf h fun b => do
+    let y ← gadget_digit (encodeWord (s.delta b j)) 8#usize l
+    ok (y.val : Goldilocks)
+  | .Flag h => fromHalf h fun b => do
+    let y ← top_flag (encodeWord (s.delta b j))
+    ok (y.toNat : Goldilocks)
+  | .Difference h => fromHalf h fun b => ok (s.delta b j)
+  | .Accumulator h a => fromHalf h fun b =>
+    let v := s.before b j
+    let d := s.delta b j
+    let e := s.product b j
+    ok (match a.val with
+      | 0 => e
+      | 1 => v
+      | 2 => d + v
+      | 3 => d
+      | _ => v + e)
+
+/-- Interpretation of Trace::witness, with failed bounds checks explicit. -/
+def readWitness (buf : List SavedRound) (r c : Usize) : Result Goldilocks := do
+  match ← row_position r c with
+  | none => ok 0
+  | some (i,j) =>
+    match buf[i.val]? with
+    | none => fail .panic
+    | some s =>
+      if h : j.val < 1024 then do
+        let src ← row_source r
+        readSource s ⟨j.val,h⟩ src
+      else fail .panic
+
+open WhirHonestNativePhysical (before product accumulator)
+open WhirHonestNativeSources (delta difference atPos)
+
+def savedAt (t : Trusted) (p : Pair) (i : Fin 728) : SavedRound :=
+  ⟨before t p.1 p.2 i, delta t p.1 p.2 i.val, product t p.1 p.2 i⟩
+
+def privateRow (s : SavedRound) (j : Fin 1024) (r : Fin 186) : Goldilocks :=
+  let x : Fin 2 → Goldilocks := fun h => s.delta (h.val == 1) j
+  if h : r.val < 48 then WhirHonestNativeSlots.rotation x ⟨r.val/3,by omega⟩
+  else if h' : r.val < 78 then
+    let b := decide (3 ≤ (r.val-48)%6)
+    let a := s.before b j
+    let d := s.delta b j
+    let e := s.product b j
+    ![e,a,d+a,d,a+e] ⟨(r.val-48)/6,by omega⟩
+  else if h'' : r.val < 84 then x ⟨(r.val-78)/3,by omega⟩
+  else WhirHonestNativeSlots.rotation x ⟨16+(r.val-180)/3,by omega⟩
+
+theorem selectExact (s : SavedRound) (j : Fin 1024) (r : Fin 186) (u : Usize)
+    (hu : u.val = r.val) (hr : r.val < 84 ∨ 180 ≤ r.val) :
+    (do let src ← row_source u; readSource s j src) = ok (privateRow s j r) := by
+  have pick := rowSourceExact u (by omega)
+  rw [hu] at pick
+  unfold privateRow
+  dsimp only
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at pick
+    obtain ⟨h,l,call,vh,vl⟩ := pick
+    let b := decide (h.val = 1)
+    let x := s.delta b j
+    obtain ⟨y,run,vy⟩ := gadgetExact (encodeWord x) 8#usize l x
+      (by rw [encodeWord,U64.ofNatCore_val_eq]) (Or.inl ⟨rfl,by omega⟩)
+    have side : (r.val / 3 / 8 == 1) = b := by
+      simp only [b]
+      rw [Nat.div_div_eq_div_mul,vh]
+      rfl
+    simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),
+      WhirHonestNativeSlots.rotation,dite_eq_left (show r.val / 3 < 16 by omega),side]
+    unfold x b at run vy
+    simp only [run,bind_tc_ok,vy,vl]
+    rfl
+  · rename_i lo
+    rw [ite_eq_right lo] at pick
+    split
+    · rename_i lt
+      rw [ite_eq_left lt] at pick
+      obtain ⟨h,a,call,vh,va⟩ := pick
+      have side : (h.val = 1) ↔ 3 ≤ (r.val-48)%6 := by omega
+      simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),side]
+      have choose (v d e : Goldilocks) (k : Fin 5) :
+          (match k.val with | 0 => e | 1 => v | 2 => d+v | 3 => d | _ => v+e) =
+            ![e,v,d+v,d,v+e] k := by
+        fin_cases k <;> rfl
+      rw [va]
+      exact congrArg ok (choose _ _ _ ⟨(r.val-48)/6,by omega⟩)
+    · rename_i lo'
+      rw [ite_eq_right lo'] at pick
+      split
+      · rename_i lt
+        rw [ite_eq_left lt] at pick
+        obtain ⟨h,call,vh⟩ := pick
+        simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega)]
+        rw [vh]
+        rfl
+      · rename_i lo''
+        rw [ite_eq_right lo''] at pick
+        obtain ⟨h,call,vh⟩ := pick
+        let x := s.delta (decide (h.val = 1)) j
+        obtain ⟨y,run,vy⟩ := markExact (encodeWord x) x (by rw [encodeWord,U64.ofNatCore_val_eq])
+        unfold x at run vy
+        simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),
+          run,vy,WhirHonestNativeSlots.rotation,dite_eq_right (show ¬16+(r.val-180)/3 < 16 by omega),
+          Nat.add_sub_cancel_left]
+        rw [vh]
+        rfl
+
+theorem physicalExact (t : Trusted) (p : Pair) (r : Fin 186) (c : ℕ)
+    (hr : r.val < 84 ∨ 180 ≤ r.val) (hc : c < 262144) :
+    let k := offset r.val c
+    rows t p.1 p.2 r c =
+      if hk : k < 745472 then
+        privateRow (savedAt t p ⟨k/1024,by omega⟩) ⟨k%1024,by omega⟩ r
+      else 0 := by
+  have small : (r.val%3*262144+c)%1048576 = r.val%3*262144+c :=
+    Nat.mod_eq_of_lt (by omega)
+  dsimp only [offset]
+  split
+  · rename_i hk
+    have data : atPos t p.1 p.2 (r.val%3*262144+c) =
+        fun h => delta t p.1 p.2 ((r.val%3*262144+c)/1024) (h.val == 1)
+          ⟨(r.val%3*262144+c)%1024,by omega⟩ := by
+      funext h
+      simp only [atPos,ite_eq_left hk]
+    simp only [rows,WhirHonestNativePhysical.src,difference,small,data,privateRow,savedAt]
+    by_cases lo : r.val < 48
+    · simp only [dite_eq_left lo]
+    simp only [dite_eq_right lo]
+    by_cases mid : r.val < 78
+    · simp only [dite_eq_left mid]
+      have pos : (r.val-48)%6%3 = r.val%3 := by omega
+      simp only [WhirHonestNativePhysical.full,pos,dite_eq_left hk,accumulator]
+      have eval (a d e : Acc) (i : Fin 5) (b : Bool) (j : Fin 1024) :
+          ![e,a,d+a,d,a+e] i b j =
+            ![e b j,a b j,d b j+a b j,d b j,a b j+e b j] i := by
+        fin_cases i <;> rfl
+      rw [eval]
+    simp only [dite_eq_right mid]
+    by_cases hi : r.val < 84
+    · simp only [dite_eq_left hi]
+    · simp only [dite_eq_right hi,dite_eq_right (show ¬ r.val < 180 by omega)]
+  · rename_i hk
+    have data : atPos t p.1 p.2 (r.val%3*262144+c) = 0 := by
+      funext h
+      simp only [atPos,ite_eq_right hk,Pi.zero_apply]
+    simp only [rows,WhirHonestNativePhysical.src,difference,small,data,WhirHonestNativePhysical.zero,Pi.zero_apply]
+    split
+    · rfl
+    · rename_i lo
+      split
+      · have pos : (r.val-48)%6%3 = r.val%3 := by omega
+        simp only [WhirHonestNativePhysical.full,pos,dite_eq_right hk]
+      · split
+        · rfl
+        · simp only [dite_eq_right (show ¬ r.val < 180 by omega)]
+
+theorem witnessExact (t : Trusted) (p : Pair) (buf : List SavedRound)
+    (read : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i))
+    (r : Fin 186) (u c : Usize) (hu : u.val = r.val)
+    (hr : r.val < 84 ∨ 180 ≤ r.val) (hc : c.val < 262144) :
+    readWitness buf u c = ok (rows t p.1 p.2 r c.val) := by
+  have pos := positionExact u c hc
+  rw [hu] at pos
+  rw [physicalExact t p r c.val hr hc]
+  dsimp only at pos ⊢
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at pos
+    obtain ⟨i,j,call,vi,vj⟩ := pos
+    have eq := read ⟨offset r.val c.val / 1024,by omega⟩
+    simp only [readWitness,call,bind_tc_ok,vi,vj,eq,dite_eq_left (Nat.mod_lt _ (by decide : 0 < 1024))]
+    exact selectExact _ _ _ u hu hr
+  · rename_i hi
+    rw [ite_eq_right hi] at pos
+    simp only [readWitness,pos,bind_tc_ok]
+
+/-- The extracted loop supplies a single buffer for both private rotation trees. -/
+theorem rotationTreesExact {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (t : Trusted) (p : Pair) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
+      buf.length = 728 ∧
+      (∀ (r : Fin 84) (c : Usize), c.val < 262144 →
+        readWitness buf (wordIndex r.val (by omega)) c =
+          ok (WhirHonestNativeRegistry.witnessRows t p.1 p.2 r c.val)) ∧
+      (∀ (r : Fin 6) (c : Usize), c.val < 262144 →
+        readWitness buf (wordIndex (180+r.val) (by omega)) c =
+          ok (WhirHonestNativeRegistry.flags t p.1 p.2 r c.val)) := by
+  obtain ⟨buf,run,len,read⟩ := capturedExact built t p
+  refine ⟨buf,run,len,?_,?_⟩
+  · intro r c hc
+    exact witnessExact t p buf read ⟨r.val,by omega⟩ _ c (indexVal _ _) (Or.inl r.isLt) hc
+  · intro r c hc
+    exact witnessExact t p buf read ⟨180+r.val,by omega⟩ _ c (indexVal _ _)
+      (Or.inr (Nat.le_add_right _ _)) hc
+
+end
+end v13_kernel

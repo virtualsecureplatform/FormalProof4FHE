@@ -37,7 +37,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next"):
+    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next", "RowSource"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     proof = (root / "interop/aeneas/calibrated-statement/V13Service.lean.in").read_text()
@@ -57,7 +57,9 @@ def main():
                      "honestRoundtrip", "staticComplete", "staticChecked", "rotateExact",
                      "gadgetExact", "initialExact", "blindProductExact", "switchProductExact",
                      "planExists", "scalarPBSExact", "evaluateKeyExact", "scalarSound",
-                     "controlsExact", "runPBSExact", "transformBudget", "capturedExact"):
+                     "controlsExact", "runPBSExact", "transformBudget", "capturedExact",
+                     "positionExact", "rowSourceExact", "selectExact", "physicalExact",
+                     "witnessExact", "rotationTreesExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
