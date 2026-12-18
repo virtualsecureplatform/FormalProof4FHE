@@ -1,0 +1,147 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+
+def linearClaims (x y : Four) : WhirAuxWire.Pair :=
+  ![scalarRep.read x,scalarRep.read y]
+
+private def linearFrame := Array.make 42#usize [
+  72#u8,97#u8,115#u8,116#u8,101#u8,66#u8,111#u8,111#u8,116#u8,115#u8,
+  32#u8,65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,109#u8,117#u8,108#u8,116#u8,32#u8,116#u8,105#u8,108#u8,
+  100#u8,101#u8,32#u8,99#u8,108#u8,97#u8,105#u8,109#u8,115#u8,32#u8,
+  118#u8,49#u8]
+private def linearTag := Array.make 23#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,104#u8,
+  32#u8,103#u8,97#u8,109#u8,109#u8,97#u8,95#u8,108#u8,105#u8,110#u8,
+  32#u8,118#u8,49#u8]
+
+set_option maxRecDepth 8192 in
+private theorem linearStride (pr : Digest) : WhirRowReplay.stride pr linTag = 1342 := by
+  change WhirRowReplay.stride (fun _ => 0) linTag = _
+  decide +kernel
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec prefixEq in
+private theorem linearDraw (v : Vec U8) (x y : Four)
+    (fit : v.val.length + 1467 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ (pre : Vec U8), ∃ out log, gate_linear ops d v descriptor fuel x y = ok out ∧
+      octets pre.val = octets v.val ++ multFrame (linearClaims x y) ∧
+      pre.val.length = v.val.length + 125 ∧ SeedDraw pre fuel linTag pr w out log := by
+  obtain ⟨l,hl,el⟩ := (gateScalarBytes x).2 (Vec.new U8) (by change 0 + 33 ≤ _; scalar_tac)
+  change octets l.val = WhirGateWire.scalar (scalarRep.read x) at el
+  have len := congrArg List.length el
+  rw [octets,List.length_map,(gateScalarBytes x).1] at len
+  obtain ⟨r,hr,er⟩ := (gateScalarBytes y).2 l (by rw [len]; scalar_tac)
+  rw [el] at er
+  have size := congrArg List.length er
+  rw [octets,List.length_map,List.length_append,(gateScalarBytes x).1,
+    (gateScalarBytes y).1] at size
+  obtain ⟨frame,hf,ef,_⟩ := stageFrameExact linearFrame (Vec.deref r)
+    (by change 17+42+r.val.length ≤ _; rw [size]; scalar_tac)
+  have eq : octets frame.val = multFrame (linearClaims x y) := by
+    rw [ef]
+    unfold multFrame
+    congr 2
+  have width := congrArg List.length eq
+  simp only [octets,List.length_map,(WhirAuxWire.lengths _ (fun _ => scalarRep.read x)).1] at width
+  have width' : WhirAuxWire.multSize = 125 := by decide +kernel
+  rw [width'] at width
+  obtain ⟨pre,append,h⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change pre.val = v.val ++ frame.val at h
+  have plen : pre.val.length = v.val.length + 125 := by rw [h,List.length_append,width]
+  obtain ⟨out,log,run,drawn⟩ := seedDrawExact spec descriptor prefixEq fuel pr pre
+    (Array.to_slice linearTag) linTag (by decide +kernel)
+    (by change pre.val.length + 2*23 + 1296 ≤ _; omega) space
+  refine ⟨pre,out,log,?_,by rw [← eq,h,octets,List.map_append]; rfl,plen,drawn⟩
+  unfold linearTag at run
+  unfold linearFrame at hf
+  simp only [gate_linear,hl,hr,hf,append,lift,run,bind_tc_ok]
+
+
+/-- Rust driver after domain selection and reservation of transcript capacity. -/
+def linearGateExecution (ops : LiveXof D S) (d : D)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (v : Vec U8) (x y : Four)
+    (aux : AuxWords) (gates : Slice lanes.Gate) (ledger : Slice lanes.GateExpr)
+    (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable) :
+    Result (Option (Four × Four × GateSeeds × GateTrace × Usize)) := do
+  let some (pre,lin,first) ← gate_linear ops d v descriptor fuel x y | ok none
+  let some (claim,s,t) ← gateExecution ops d descriptor fuel pre aux gates ledger gm lin row
+    weights table | ok none
+  let total ← first + t.trials
+  ok (some (lin,claim,s,t,total))
+
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory)
+    (gs : GateSizes c) (ls : LedgerSizes c) (gm : Usize) (off : gm.val = c.gm)
+
+include off spec prefixEq in
+/-- The multiplicity claims determine the ledger coefficient through the
+registered scalar sampler. The same world supplies all subsequent gate draws. -/
+theorem linearGateExecutionExact (row : AuxWords) (weights : EqWords) (table : CoreTable)
+    (v : Vec U8) (x y : Four) (fit : v.val.length + 34553 ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) (budget : 24*fuel.val ≤ Usize.max) :
+    ∃ out log, linearGateExecution ops d descriptor fuel v x y (bankMemory a 32768#usize)
+        (circuitWords c gs) (ledgerWords c ls) gm row weights table = ok out ∧
+      let drawLin := scalar pr fuel.val linTag (octets v.val ++ multFrame (linearClaims x y))
+      let full := (OracleProgram.run (next drawLin fun l =>
+        WhirHonestGate.generate pr fuel.val c a l.2 l.1) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 24*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 24*(8*fuel.val+64)
+      | some (lin,claim,s,t,total) => ∃ (b : WhirGateLoop.Batch 11) (z : K), ∃ pre first rest,
+          full = (some (octets t.post.val,b),log) ∧
+          log = first ++ rest ∧ lin = bankCell z ∧
+          (OracleProgram.run drawLin (shared w)).run = (some (pre,z),first) ∧
+          gateRep.read ⟨claim,t.polys,t.sent⟩ = WhirHonestGate.proof b ∧
+          WhirHonestLoop.Run w (WhirForkExecution.gate pr fuel.val
+            (gateRep.read ⟨claim,t.polys,t.sent⟩) pre) (octets t.post.val,b) rest ∧
+          s.point = gatePoints b.rs ∧ s.rho = bankCell b.rho ∧ t.z = gatePoints b.zs ∧
+          b.rho ≠ 0 ∧ t.post.val.length = v.val.length + 34553 ∧
+          total.val ≤ 24*fuel.val ∧ log.length = total.val + 72 ∧
+          (log.map liveOutput).sum = 8*total.val + 1536 := by
+  obtain ⟨p,out,l,run,eq,len,h⟩ := linearDraw spec descriptor prefixEq fuel pr v x y
+    (by omega) space
+  simp only [linearGateExecution,run,bind_tc_ok,← eq]
+  cases h with
+  | stop fail limit =>
+    unfold seedLimit at limit
+    exact ⟨none,l,rfl,seedStop fail,by omega,by omega⟩
+  | @ok post z used _ draw size cap cmds bytes =>
+    rw [linearStride] at size
+    obtain ⟨result,r,gate,rel⟩ := gateExecutionExact c a z gs ls gm off spec descriptor
+      prefixEq fuel pr row weights table post (by omega) space (by omega)
+    simp only [gate,bind_tc_ok]
+    rcases result with _ | ⟨claim,s,t⟩
+    · obtain ⟨fail,limit,cost⟩ := rel
+      refine ⟨none,l ++ r,rfl,seedJoin draw fail,?_,?_⟩
+      · rw [List.length_append]; omega
+      · rw [List.map_append,List.sum_append]; omega
+    obtain ⟨b,gen,proof,verify,point,mask,fold,nz,width,limit,count,cost⟩ := rel
+    obtain ⟨_,total,_,_,add,val⟩ := seedAdd used t.trials (by omega)
+    simp only [add,bind_tc_ok]
+    refine ⟨some (bankCell z,claim,s,t,total),l ++ r,rfl,b,z,octets post.val,l,r,
+      seedJoin draw gen,rfl,rfl,draw,proof,verify,point,mask,fold,nz,by omega,by omega,?_,?_⟩
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

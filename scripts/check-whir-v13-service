@@ -36,9 +36,10 @@ def lane_source(source):
         if fuel < 4 || fuel > (usize::MAX - 34) / 8 { return None; }
         let end = pre.len().checked_add(SEGMENT_BYTES)?;
         pre.try_reserve_exact(SEGMENT_BYTES).ok()?;
-        let Circuit { aux, gates, equations, gm, lin, } = circuit;
-        let y = fold::gate_claim(aux, gates, equations, lin, row)?;
+        let Circuit { aux, gates, equations, gm, claims, } = circuit;
         let domain = Domain::Online(slot, salt).shake();
+        let (pre,lin,first) = kernel::gate_linear(&domain,pre,include_bytes!("scalar.bin"),fuel,&claims[0],&claims[1])?;
+        let y = fold::gate_claim(aux, gates, equations, lin, row)?;
         let kernel::GateSeeds { input, point:r, rho, trials, } =
             kernel::gate_seeds(&domain, pre, include_bytes!("scalar.bin"), fuel, &y)?;
         let claim = fold::gate_initial(aux, gm, rho)?;
@@ -50,11 +51,11 @@ def lane_source(source):
             kernel::gate_rounds(&domain, include_bytes!("scalar.bin"), fuel,
                 &mut engine, input, claim, trials)?;
         if post.len() != end { return None; }
-        Some(Segment { proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials, })
+        Some(Segment { lin, proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials:first.checked_add(trials)?, })
     }"""
-    for part in (engine, schedule, "pub const SEGMENT_BYTES: usize = 33086;"):
+    for part in (engine, schedule, "pub const SEGMENT_BYTES: usize = 34553;"):
         if gate.count(compact(part)) != 1:
-            raise SystemExit("Review the registered gate driver against gateExecution")
+            raise SystemExit("Review the registered gate driver against linearGateExecution")
 
     # The extracted histogram loops take references. Pin the owning adapter
     # that selects the private tail, sets the registered height and discards failures.
@@ -442,7 +443,7 @@ def main():
                        "V13LiveTail.lean.in", "V13LiveWire.lean.in", "V13LiveWorld.lean.in",
                        "V13SeedDraw.lean.in", "V13SeedPoint.lean.in", "V13SeedWire.lean.in",
                        "V13RoundEngine.lean.in", "V13RoundFinish.lean.in", "V13RoundLoop.lean.in",
-                       "V13RoundStart.lean.in", "V13RoundWire.lean.in",
+                       "V13RoundStart.lean.in", "V13RoundWire.lean.in", "V13Linear.lean.in",
                        "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -577,7 +578,8 @@ def main():
                      "gateYFrameExact", "gatePolyFrameExact", "gateEndFrameExact",
                      "gateSegmentLength", "gateFrameRun",
                      "livePathRun", "livePathCost", "livePathBound", "liveScalarExact",
-                     "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact"):
+                     "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact",
+                     "linearGateExecutionExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
