@@ -40,7 +40,13 @@ def main():
     for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next", "RowSource"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
-    proof = (root / "interop/aeneas/calibrated-statement/V13Service.lean.in").read_text()
+    sources = root / "interop/aeneas/calibrated-statement"
+    # Share the exact stage and transform definitions used by the extracted
+    # visit_monomial_stages driver in check-hasteboots-lift-budget.
+    stages, boundary, _ = (sources / "LiftMobius.lean.in").read_text().partition("abbrev Visitor ")
+    if not boundary or not stages.startswith("namespace lift_budget.Mobius\n"):
+        raise SystemExit("Review the shared Möbius stage definitions")
+    proof = stages + "end lift_budget.Mobius\n" + (sources / "V13Service.lean.in").read_text()
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
@@ -63,7 +69,9 @@ def main():
                      "blindEntryExact", "switchPositionExact", "keyForwardExact",
                      "coefficientExact", "borrowCellExact", "blindKeyExact", "switchKeyExact",
                      "encodedValueExact", "encodedLiftExact", "encodedPlainExact",
-                     "allTreesExact", "bufferedPacketExact"):
+                     "lastStride", "mobiusBlock", "mobiusExact", "meteredExact",
+                     "differenceCosts", "differenceBudget", "transformedExact",
+                     "stagedLiftExact", "stagedPlainExact", "allTreesExact", "bufferedPacketExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

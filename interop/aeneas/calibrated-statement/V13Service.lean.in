@@ -3023,17 +3023,152 @@ def readBorrow (v : Polynomial × Acc) (r c : Usize) : Result Goldilocks := do
   let b ← borrow_cell switchReads v r c
   ok (b.toNat : Goldilocks)
 
+open lift_budget.Mobius (stage transform)
+open WhirBooleanRows (encode join)
+open WhirCosetEvaluation (value coeffs)
+open WhirAuxLinear (combine)
+
+/-- The serial driver completes all smaller strides before its last subtraction. -/
+theorem lastStride {n : ℕ} (k s : ℕ) (x : Fin n → Goldilocks) :
+    transform (k+1) s x = stage (2^k*s) (transform k s x) := by
+  induction k generalizing s x with
+  | zero => simp [transform]
+  | succ k ih =>
+    rw [transform,ih,transform]
+    rw [pow_succ,mul_assoc,two_mul]
+
+/-- Each completed aligned block holds the coefficients of its own raw cells. -/
+theorem mobiusBlock {n : ℕ} (d : ℕ) (x : Fin n → Goldilocks) (a : ℕ → Goldilocks)
+    (base : ℕ) (aligned : 2^d ∣ base) (fit : base + 2^d ≤ n)
+    (read : ∀ k, (hk : k < 2^d) → x ⟨base+k,by omega⟩ = a k)
+    (i : ℕ) (hi : i < 2^d) :
+    transform d 1 x ⟨base+i,by omega⟩ = encode d a i := by
+  induction d generalizing base a i with
+  | zero => exact read i hi
+  | succ d ih =>
+    rw [pow_succ] at aligned fit hi
+    have size := pow_succ (2:ℕ) d
+    have al : 2^d ∣ base := dvd_trans (dvd_mul_right _ 2) aligned
+    have lo := ih a base al (by omega) (fun k hk => read k (by omega))
+    have upper (k : ℕ) (hk : k < 2^d) : x ⟨base+2^d+k,by omega⟩ = a (2^d+k) := by
+      simpa only [Nat.add_assoc] using read (2^d+k) (by omega)
+    have up := ih (fun j => a (2^d+j)) (base+2^d) (dvd_add al (dvd_refl _)) (by omega) upper
+    have off : (base+i) % (2^d+2^d) = i := by
+      rw [← Nat.mul_two,Nat.add_mod,Nat.mod_eq_zero_of_dvd aligned,Nat.zero_add,
+        Nat.mod_eq_of_lt hi,Nat.mod_eq_of_lt hi]
+    rw [lastStride,mul_one,encode]
+    simp only [stage,off,join]
+    by_cases lt : i < 2^d
+    · rw [dite_eq_right (by omega),ite_eq_left lt]
+      exact lo i lt
+    · rw [dite_eq_left (by omega),ite_eq_right lt,Pi.sub_apply]
+      have high := up (i-2^d) (by omega)
+      have low := lo (i-2^d) (by omega)
+      simp only [show base+2^d+(i-2^d) = base+i by omega] at high
+      simp only [show base+(i-2^d) = base+i-2^d by omega] at low
+      rw [high,low]
+
+theorem mobiusExact (d : ℕ) (a : ℕ → Goldilocks) :
+    transform d 1 (fun i : Fin (2^d) => a i.val) = coeffs d a := by
+  funext i
+  have eq := mobiusBlock d (fun j : Fin (2^d) => a j.val) a 0 (dvd_zero _)
+    (by omega) (fun k _ => congrArg a (Nat.zero_add k)) i.val i.isLt
+  simpa only [Nat.zero_add,Fin.eta,coeffs] using eq
+
+/-- At stride s the serial visitor subtracts s lanes in each full chunk
+of length 2*s. The counter measures field subtractions, including padding. -/
+def differences (n : ℕ) : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | d+1, s => n / (s+s) * s + differences n d (s+s)
+
+def metered {n : ℕ} : ℕ → ℕ → (Fin n → Goldilocks) → (Fin n → Goldilocks) × ℕ
+  | 0, _, x => (x,0)
+  | d+1, s, x =>
+    let y := metered d (s+s) (stage s x)
+    (y.1, n / (s+s) * s + y.2)
+
+theorem meteredExact {n : ℕ} (d s : ℕ) (x : Fin n → Goldilocks) :
+    metered d s x = (transform d s x,differences n d s) := by
+  induction d generalizing s x with
+  | zero => rfl
+  | succ d ih => rw [metered,ih,transform,differences]
+
+def treeDifferences (k : Tree) :=
+  let (h,r,w,_) := dimensions k
+  let d := Nat.log2 (2^h * w / 4)
+  r * differences (2^d) d 1
+
+def totalDifferences (installed : ℕ) :=
+  treeDifferences .Blind + treeDifferences .Switch +
+    (treeDifferences .Witness + treeDifferences .Flags +
+      treeDifferences .Coefficients + treeDifferences .Borrows) * installed
+
+theorem differenceCosts (installed : ℕ) :
+    totalDifferences installed = 226638848 + 212640768 * installed := by
+  have keys : treeDifferences .Blind + treeDifferences .Switch = 226638848 := by decide +kernel
+  have packet : treeDifferences .Witness + treeDifferences .Flags +
+      treeDifferences .Coefficients + treeDifferences .Borrows = 212640768 := by decide +kernel
+  rw [totalDifferences,keys,packet]
+
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13RustCost (bill)
+open WhirDynamicGame (Registry Realization)
+open WhirConcreteV13ClassicalMachine (Machine run)
+open WhirConcreteV13Protocol (Pads)
+
+theorem differenceBudget {n : ℕ} {S : Type} (t : Trusted) (pads : Fin n → Pads)
+    (z : Realization n) (d : Registry n) (u : World) (m : Machine n S) (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    totalDifferences (total installs (run t pads z u m fuel s d).trace) ≤
+      226638848 + 212640768 * min (vacant d) (W/2) := by
+  have raw := (rowBudget t pads z d u m fuel s W paid).1
+  rw [(rowVolume _).1] at raw
+  rw [differenceCosts]
+  omega
+
+def transformedValue (d : ℕ) (a : ℕ → Goldilocks) (z : Goldilocks) :=
+  combine (metered d 1 (fun i : Fin (2^d) => a i.val)).1 z
+
+theorem transformedExact (d : ℕ) (a : ℕ → Goldilocks) (z : Goldilocks) :
+    transformedValue d a z = value d a z := by
+  simp only [transformedValue,meteredExact,mobiusExact,WhirCosetEvaluation.power_sum]
+
+def stagedLift {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
+  matrixRoot (r := n) (s := 2) w ctx (NativeTranscript.utf8 "LWH1") 19 fun i j k =>
+    WhirClaimWords.word (transformedValue 18 (v j)
+      (WhirHonestNativeSymbols.atPoint (WhirHonestNativeSymbols.block i) k)) false
+
+def stagedPlain {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
+  matrixRoot (r := n) (s := 4) w ctx (NativeTranscript.utf8 "WHG1") 11 fun i j k =>
+    WhirClaimWords.word (transformedValue 11 (v j)
+      (WhirHonestNativeKeys.atPoint (Fin.ofNat _ i) k)) false
+
+theorem stagedLiftExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
+    stagedLift w ctx v = liftRoot w ctx v := by
+  unfold stagedLift liftRoot
+  apply congrArg (matrixRoot w ctx _ 19)
+  funext i j k
+  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,transformedExact,
+    WhirAuxLinear.combine,Pi.zero_apply,mul_zero,Finset.sum_const_zero,add_zero]
+
+theorem stagedPlainExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
+    stagedPlain w ctx v = plainRoot w ctx v := by
+  unfold stagedPlain plainRoot
+  apply congrArg (matrixRoot w ctx _ 11)
+  funext i j k
+  simp only [WhirHonestNativeKeys.blocks,transformedExact]
+
 def fromBuffers (t : Trusted) (a : Acc) (buf : List SavedRound) (w : World) : Tree → Digest
-  | .Blind => liftRoot w config.lc (materialize (n := 96)
+  | .Blind => stagedLift w config.lc (materialize (n := 96)
       fun i => readBlindKey built t (wordIndex i.val (by omega)))
-  | .Switch => plainRoot w config.rc (materialize (readSwitchKey built t))
-  | .Witness => liftRoot w config.lc (materialize (n := 84)
+  | .Switch => stagedPlain w config.rc (materialize (readSwitchKey built t))
+  | .Witness => stagedLift w config.lc (materialize (n := 84)
       fun i => readWitness buf (wordIndex i.val (by omega)))
-  | .Flags => liftRoot w config.lc (materialize (n := 6)
+  | .Flags => stagedLift w config.lc (materialize (n := 6)
       fun i => readWitness buf (wordIndex (180+i.val) (by omega)))
-  | .Coefficients => plainRoot w config.rc (materialize (n := 15)
+  | .Coefficients => stagedPlain w config.rc (materialize (n := 15)
       fun i => readCoefficient (switchBuffers built t a) (wordIndex i.val (by omega)))
-  | .Borrows => plainRoot w config.rc (materialize (n := 12)
+  | .Borrows => stagedPlain w config.rc (materialize (n := 12)
       fun i => readBorrow (switchBuffers built t a) (wordIndex i.val (by omega)))
 
 /-- The WHIR encoders are interpreted by their Lean symbol functions.
@@ -3048,7 +3183,7 @@ theorem allTreesExact (t : Trusted) (p : Pair) :
   intro w
   rw [← rootsExact]
   funext k
-  cases k <;> simp only [fromBuffers,framedTrees]
+  cases k <;> simp only [fromBuffers,framedTrees,stagedLiftExact,stagedPlainExact]
   · apply encodedLiftExact
     intro i c hc
     exact blindKeyExact built t i _ c (indexVal _ _) hc
