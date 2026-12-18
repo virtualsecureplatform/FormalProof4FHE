@@ -59,7 +59,11 @@ def main():
                      "planExists", "scalarPBSExact", "evaluateKeyExact", "scalarSound",
                      "controlsExact", "runPBSExact", "transformBudget", "capturedExact",
                      "positionExact", "rowSourceExact", "selectExact", "physicalExact",
-                     "witnessExact", "rotationTreesExact", "rowVolume", "rowBudget"):
+                     "witnessExact", "rotationTreesExact", "rowVolume", "rowBudget",
+                     "blindEntryExact", "switchPositionExact", "keyForwardExact",
+                     "coefficientExact", "borrowCellExact", "blindKeyExact", "switchKeyExact",
+                     "encodedValueExact", "encodedLiftExact", "encodedPlainExact",
+                     "allTreesExact", "bufferedPacketExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
