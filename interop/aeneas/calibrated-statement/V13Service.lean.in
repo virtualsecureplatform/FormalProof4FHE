@@ -717,15 +717,20 @@ noncomputable section
 abbrev Inputs := Array U64 1458#usize
 abbrev Position := Fin 1458
 
-def cell (p : Inputs) (i : Position) := p.val[i.val]'(by
+def wordAt {N : Usize} (p : Array U64 N) (i : Fin N.val) := p.val[i.val]'(by
   rw [Array.length_eq]; exact i.isLt)
 
-private theorem lookup (p : Inputs) (i : Usize) (h : i.val < 1458) :
-    Array.index_usize p i = ok (cell p ⟨i.val,h⟩) := by
+private theorem lookupWord {N : Usize} (p : Array U64 N) (i : Usize) (h : i.val < N.val) :
+    Array.index_usize p i = ok (wordAt p ⟨i.val,h⟩) := by
   obtain ⟨v,eq,hv⟩ := WP.spec_imp_exists
     (Array.index_usize_spec p i (by rw [Array.length,Array.length_eq]; exact h))
   rw [eq,hv]
   rfl
+
+def cell (p : Inputs) (i : Position) := wordAt p i
+
+private theorem lookup (p : Inputs) (i : Usize) (h : i.val < 1458) :
+    Array.index_usize p i = ok (cell p ⟨i.val,h⟩) := lookupWord p i h
 
 def flag (P : Prop) : Bool := @decide P (Classical.propDecidable P)
 private theorem flagYes {P : Prop} (h : P) : flag P = true := by
@@ -734,26 +739,26 @@ private theorem flagYes {P : Prop} (h : P) : flag P = true := by
 private theorem flagNo {P : Prop} (h : ¬ P) : flag P = false := by
   rw [flag,decide_eq_false h]
 
-private theorem walk (body : Usize → Result (ControlFlow Usize Bool)) (P : Position → Prop)
-    (finish : ∀ i : Usize, ¬ i.val < 1458 → body i = ok (done true))
-    (good : ∀ (i : Usize) (lt : i.val < 1458), P ⟨i.val,lt⟩ →
+private theorem walk (len : ℕ) (body : Usize → Result (ControlFlow Usize Bool)) (P : Fin len → Prop)
+    (finish : ∀ i : Usize, ¬ i.val < len → body i = ok (done true))
+    (good : ∀ (i : Usize) (lt : i.val < len), P ⟨i.val,lt⟩ →
       ∃ z : Usize, z.val = i.val + 1 ∧ body i = ok (cont z))
-    (bad : ∀ (i : Usize) (lt : i.val < 1458), ¬ P ⟨i.val,lt⟩ → body i = ok (done false))
+    (bad : ∀ (i : Usize) (lt : i.val < len), ¬ P ⟨i.val,lt⟩ → body i = ok (done false))
     (i : Usize) :
-    loop body i = ok (flag (∀ j : Position, i.val ≤ j.val → P j)) := by
-  generalize h : 1458 - i.val = n
+    loop body i = ok (flag (∀ j : Fin len, i.val ≤ j.val → P j)) := by
+  generalize h : len - i.val = n
   induction n generalizing i with
   | zero =>
-    have lt : ¬ i.val < 1458 := by omega
-    have yes : ∀ j : Position, i.val ≤ j.val → P j := by intro j le; omega
+    have lt : ¬ i.val < len := by omega
+    have yes : ∀ j : Fin len, i.val ≤ j.val → P j := by intro j le; omega
     rw [loop]
     simp only [finish i lt,flagYes yes]
   | succ n ih =>
-    have lt : i.val < 1458 := by omega
+    have lt : i.val < len := by omega
     rw [loop]
     by_cases hp : P ⟨i.val,lt⟩
     · obtain ⟨z,hz,hb⟩ := good i lt hp
-      have eq : (∀ j : Position, i.val ≤ j.val → P j) ↔ (∀ j : Position, z.val ≤ j.val → P j) := by
+      have eq : (∀ j : Fin len, i.val ≤ j.val → P j) ↔ (∀ j : Fin len, z.val ≤ j.val → P j) := by
         constructor
         · intro f j le; exact f j (by omega)
         · intro f j le
@@ -762,7 +767,7 @@ private theorem walk (body : Usize → Result (ControlFlow Usize Bool)) (P : Pos
           · exact f j (by omega)
       simp only [hb,eq]
       exact ih z (by omega)
-    · have no : ¬ (∀ j : Position, i.val ≤ j.val → P j) := fun f => hp (f _ le_rfl)
+    · have no : ¬ (∀ j : Fin len, i.val ≤ j.val → P j) := fun f => hp (f _ le_rfl)
       simp only [bad i lt hp,flagNo no]
 
 private theorem inc (i : Usize) (lt : i.val < 1458) :
@@ -775,26 +780,31 @@ private theorem inc (i : Usize) (lt : i.val < 1458) :
   obtain ⟨z,run,value⟩ := WP.spec_imp_exists (Usize.add_spec h)
   exact ⟨z,value,run⟩
 
+def canonicalWords {N : Usize} (p : Array U64 N) := ∀ i : Fin N.val, (wordAt p i).val < NativeFields.goldilocksModulus
+
+theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 N) :
+    canonical p = ok (flag (canonicalWords p)) := by
+  let P := fun j : Fin N.val => (wordAt p j).val < NativeFields.goldilocksModulus
+  have eq : canonicalWords p ↔ (∀ j : Fin N.val, (0#usize).val ≤ j.val → P j) :=
+    ⟨fun h j _ => h j,fun h j => h j (Nat.zero_le _)⟩
+  rw [eq]
+  refine walk N.val (canonical_loop.body p) P ?_ ?_ ?_ 0#usize
+  · intro i h
+    simp only [canonical_loop.body,ite_eq_right (show ¬ i < N from h)]
+  · intro i h okp
+    obtain ⟨z,hz,add⟩ := inc i (lt_of_lt_of_le h small)
+    have le : ¬ wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.not_le.mpr okp
+    exact ⟨z,hz,by simp only [canonical_loop.body,ite_eq_left (show i < N from h),
+      lookupWord p i h,bind_tc_ok,ite_eq_right le,add]⟩
+  · intro i h no
+    have le : wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.le_of_not_gt no
+    simp only [canonical_loop.body,ite_eq_left (show i < N from h),
+      lookupWord p i h,bind_tc_ok,ite_eq_left le]
+
 def validWords (p : Inputs) := ∀ i : Position, (cell p i).val < NativeFields.goldilocksModulus
 
 theorem canonicalExact (p : Inputs) :
-    canonical p = ok (flag (validWords p)) := by
-  let P := fun j : Position => (cell p j).val < NativeFields.goldilocksModulus
-  have eq : validWords p ↔ (∀ j : Position, (0#usize).val ≤ j.val → P j) :=
-    ⟨fun h j _ => h j,fun h j => h j (Nat.zero_le _)⟩
-  rw [eq]
-  refine walk (canonical_loop.body p) P ?_ ?_ ?_ 0#usize
-  · intro i h
-    simp only [canonical_loop.body,ite_eq_right (show ¬ i < 1458#usize from h)]
-  · intro i h okp
-    obtain ⟨z,hz,add⟩ := inc i h
-    have le : ¬ cell p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.not_le.mpr okp
-    exact ⟨z,hz,by simp only [canonical_loop.body,ite_eq_left (show i < 1458#usize from h),
-      lookup p i h,bind_tc_ok,ite_eq_right le,add]⟩
-  · intro i h no
-    have le : cell p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.le_of_not_gt no
-    simp only [canonical_loop.body,ite_eq_left (show i < 1458#usize from h),
-      lookup p i h,bind_tc_ok,ite_eq_left le]
+    canonical p = ok (flag (validWords p)) := canonicalWordsExact (by decide) p
 
 theorem matchesExact (p q : Inputs) :
     same_inputs p q = ok (flag (p = q)) := by
@@ -810,7 +820,7 @@ theorem matchesExact (p q : Inputs) :
         rw [Array.length_eq] at hi
         exact h ⟨i,hi⟩ (Nat.zero_le _)
   rw [eq]
-  refine walk (same_inputs_loop.body p q) P ?_ ?_ ?_ 0#usize
+  refine walk 1458 (same_inputs_loop.body p q) P ?_ ?_ ?_ 0#usize
   · intro i h
     simp only [same_inputs_loop.body,ite_eq_right (show ¬ i < 1458#usize from h)]
   · intro i h hp
@@ -874,7 +884,7 @@ def pack (p : Pair) : Inputs :=
   ⟨List.ofFn (fun i => encodeWord (atWord p i)),by rw [List.length_ofFn]; rfl⟩
 
 theorem packedWord (p : Pair) (i : Position) : cell (pack p) i = encodeWord (atWord p i) := by
-  simp only [cell,pack,List.getElem_ofFn]
+  simp only [cell,wordAt,pack,List.getElem_ofFn]
 
 theorem packedValid (p : Pair) : canonical (pack p) = ok true := by
   have valid : validWords (pack p) := by
@@ -1763,6 +1773,137 @@ theorem staticChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
       exact ⟨r,run.trans (congrArg (fun b => ok (b,r)) yes),budget⟩
   · cases yes
 
+open WhirConcreteV13Protocol (Pads job prove)
+open WhirDynamicScript (Slot)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Profile (config)
+open WhirPbsRows (Ciphertext)
+
+abbrev OutputWords := Array U64 729#usize
+
+def packOutput (o : Ciphertext 728) : OutputWords :=
+  ⟨List.ofFn (fun i : Fin 729 => encodeWord
+    (if h : i.val < 728 then o.mask ⟨i.val,h⟩ else o.body)),by rw [List.length_ofFn]; rfl⟩
+
+def unpackOutput (v : OutputWords) : Ciphertext 728 :=
+  ⟨fun i => ((wordAt v ⟨i.val,by have := i.isLt; change i.val < 729; omega⟩).val : NativeFields.Goldilocks),
+    (wordAt v (728 : Fin 729)).val⟩
+
+theorem outputCanonical (v : OutputWords) :
+    canonical v = ok (flag (canonicalWords v)) :=
+  canonicalWordsExact (by decide) v
+
+theorem outputValid (o : Ciphertext 728) : canonical (packOutput o) = ok true := by
+  rw [outputCanonical]
+  apply congrArg Result.ok
+  apply flagYes
+  intro i
+  simp only [wordAt,packOutput,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq]
+  exact ZMod.val_lt _
+
+theorem outputRoundtrip (o : Ciphertext 728) : unpackOutput (packOutput o) = o := by
+  rcases o with ⟨m,b⟩
+  simp only [unpackOutput,wordAt,packOutput,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq,
+    ZMod.natCast_zmod_val]
+  congr 1
+  · funext i
+    simp only [dite_eq_left i.isLt]
+
+def outputAt (o : Ciphertext 728) (i : Fin 729) :=
+  if h : i.val < 728 then o.mask ⟨i.val,h⟩ else o.body
+
+theorem outputRepack (v : OutputWords) (valid : canonical v = ok true) :
+    packOutput (unpackOutput v) = v := by
+  have good : canonicalWords v := by
+    by_contra no
+    rw [outputCanonical,flagNo no] at valid
+    cases valid
+  have get (i : Fin 729) :
+      outputAt (unpackOutput v) i = ((wordAt v i).val : NativeFields.Goldilocks) := by
+    unfold outputAt unpackOutput
+    dsimp only
+    split
+    · rfl
+    · rw [show i = 728 from Fin.ext (by change i.val = 728; omega)]
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  · intro k hk _
+    rw [Array.length_eq] at hk
+    let i : Fin 729 := ⟨k,hk⟩
+    have cellEq : wordAt (packOutput (unpackOutput v)) i =
+        encodeWord (outputAt (unpackOutput v) i) := by
+      simp only [wordAt,packOutput,List.getElem_ofFn,outputAt]
+    change wordAt (packOutput (unpackOutput v)) i = wordAt v i
+    rw [cellEq,get]
+    apply UScalar.eq_of_val_eq
+    rw [encodeWord,U64.ofNatCore_val_eq,ZMod.val_natCast_of_lt (good i)]
+
+abbrev ClaimedOutput := { v : OutputWords // canonical v = ok true }
+
+def claimWords (o : Ciphertext 728) : ClaimedOutput := ⟨packOutput o,outputValid o⟩
+
+theorem claimWordsExact (v : ClaimedOutput) : claimWords (unpackOutput v.val) = v :=
+  Subtype.ext (outputRepack _ v.property)
+
+/-- The verifier supplies both the reusable key and the registered inputs. -/
+structure RegisteredRequest where
+  c : WhirLogSelection.Case
+  output : ClaimedOutput
+  aux : WhirOtp.Memory
+  br : WhirHonestEncodedReader.Bank c.rl
+  ks : WhirHonestEncodedReader.Bank c.rr
+  seed : WhirHonestQueryInputs.Seed c br ks
+  fields : WhirHonestCommitPlan.Fields c.index c.k
+
+def restoreClaim (t : Trusted) (p : Pair) (v : RegisteredRequest) : StaticRequest :=
+  ⟨v.c,⟨1024,by infer_instance,728,by decide,8,13,8,5,1,t.key,p,unpackOutput v.output.val⟩,
+    v.aux,v.br,v.ks,v.seed,v.fields⟩
+
+def stripClaim (v : StaticRequest) : Option RegisteredRequest :=
+  if h : v.claim.d = 728 then
+    some ⟨v.c,claimWords (h ▸ v.claim.output),v.aux,v.br,v.ks,v.seed,v.fields⟩
+  else none
+
+theorem registeredPair (t : Trusted) (a : Pads) (p : Pair) (v : RegisteredRequest) :
+    WhirDynamicBinding.matchesPair t (job a p) (expand (restoreClaim t p v)) :=
+  ⟨unpackOutput v.output.val,rfl⟩
+
+theorem registeredRoundtrip (t : Trusted) (p : Pair) (v : RegisteredRequest) :
+    stripClaim (restoreClaim t p v) = some v := by
+  simp [stripClaim,restoreClaim,claimWordsExact]
+
+theorem matchedRequest (t : Trusted) (a : Pads) (p : Pair) (v : StaticRequest)
+    (hit : WhirDynamicBinding.matchesPair t (job a p) (expand v)) :
+    ∃ r, stripClaim v = some r ∧ restoreClaim t p r = v := by
+  obtain ⟨o,eq⟩ := hit
+  change v.claim = WhirDynamicBinding.statement t (job a p) o at eq
+  rcases v with ⟨c,claim,aux,br,ks,seed,fields⟩
+  dsimp only at eq
+  subst claim
+  refine ⟨⟨c,claimWords o,aux,br,ks,seed,fields⟩,?_,?_⟩
+  · rfl
+  · simp only [restoreClaim,claimWords,outputRoundtrip]
+    rfl
+
+theorem registeredChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ v, ((prove t a p u).map freeze).bind stripClaim = some v ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand (restoreClaim t p v)))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand (restoreClaim t p v))) w = cap := by
+  obtain ⟨v,sent,hit,check⟩ := staticChecked t a p u good
+  obtain ⟨r,eq,restore⟩ := matchedRequest t a p v hit
+  refine ⟨r,?_,?_⟩
+  · rw [sent]; exact eq
+  · rw [restore]; exact check
+
 end
 end v13_kernel
 
@@ -2226,6 +2367,32 @@ theorem nativeSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
     q.table.design.claim = WhirDynamicBinding.statement t (job a p) (evaluateKey cpu t.key p) := by
   rw [evaluateKeyExact]
   exact WhirConcreteV13Protocol.sound t u (job a p) s packet q good yes
+
+/-- Recover the precise canonical words asserted in a valid accepting submission. -/
+theorem registeredOutputSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (v : RegisteredRequest)
+    (good : WhirDynamicLifetime.valid t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))))
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) = WhirDynamicScript.bit true) :
+    v.output.val = packOutput (evaluateKey cpu t.key p) := by
+  have eq := nativeSound cpu t a p u s packet _ good yes
+  let read := fun c : WhirPbsRelation.Claim =>
+    if h : c.d = 728 then some (packOutput (h ▸ c.output)) else none
+  have words : some (packOutput (unpackOutput v.output.val)) =
+      some (packOutput (evaluateKey cpu t.key p)) := congrArg read eq
+  exact (outputRepack _ v.output.property).symm.trans (Option.some.inj words)
+
+theorem wrongOutputFault (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (v : RegisteredRequest)
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) = WhirDynamicScript.bit true)
+    (wrong : v.output.val ≠ packOutput (evaluateKey cpu t.key p)) :
+    WhirDynamicCharge.fault t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) := by
+  by_contra safe
+  exact wrong (registeredOutputSound cpu t a p u s packet v
+    (WhirDynamicLifetime.step t config u _ _ safe) yes)
 
 end
 end v13_kernel
