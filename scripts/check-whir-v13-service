@@ -31,13 +31,20 @@ def lane_source(source):
             fold::gate_sent(self.aux, self.gates, self.row, self.weights)
         }
     }"""
-    schedule = """pub fn prove(slot:u64, salt:super::Salt, mut pre:Vec<u8>, fuel:usize,
+    frames = """static FORK: kernel::ForkFrames = kernel::ForkFrames {
+        ask:*include_bytes!("ask.bin"),reply:*include_bytes!("reply.bin"),
+        checkpoint:*include_bytes!("checkpoint.bin"),child:*include_bytes!("child.bin"),
+        identity:*include_bytes!("identity.bin"),receipt:*include_bytes!("receipt.bin"),
+    };"""
+    schedule = """pub fn prove(slot:u64, salt:super::Salt, mut prior:Vec<u8>, finish:&ForkFinish, fuel:usize,
             circuit:Circuit<'_>, row:&mut Auxiliary, table:&mut GateTable) -> Option<Segment> {
         if fuel < 4 || fuel > (usize::MAX - 34) / 8 { return None; }
-        let end = pre.len().checked_add(SEGMENT_BYTES)?;
+        prior.try_reserve_exact(578).ok()?;
+        let domain = Domain::Online(slot, salt).shake();
+        let mut pre = kernel::fork_child(&domain, prior, finish, &FORK);
+        let end = 1716 + SEGMENT_BYTES;
         pre.try_reserve_exact(SEGMENT_BYTES).ok()?;
         let Circuit { aux, gates, equations, gm, claims, } = circuit;
-        let domain = Domain::Online(slot, salt).shake();
         let (pre,lin,first) = kernel::gate_linear(&domain,pre,include_bytes!("scalar.bin"),fuel,&claims[0],&claims[1])?;
         let y = fold::gate_claim(aux, gates, equations, lin, row)?;
         let kernel::GateSeeds { input, point:r, rho, trials, } =
@@ -53,9 +60,9 @@ def lane_source(source):
         if post.len() != end { return None; }
         Some(Segment { lin, proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials:first.checked_add(trials)?, })
     }"""
-    for part in (engine, schedule, "pub const SEGMENT_BYTES: usize = 34553;"):
+    for part in (engine, frames, schedule, "pub const SEGMENT_BYTES: usize = 34553;"):
         if gate.count(compact(part)) != 1:
-            raise SystemExit("Review the registered gate driver against linearGateExecution")
+            raise SystemExit("Review the registered gate driver against forkGateExecution")
 
     # The extracted histogram loops take references. Pin the owning adapter
     # that selects the private tail, sets the registered height and discards failures.
@@ -404,6 +411,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.CoefficientTraceWork\n"
                         "import FormalProof4FHE.HasteBoots.WhirWeightedLookup\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex\n"
+                        "import FormalProof4FHE.HasteBoots.WhirRegisteredFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
@@ -444,6 +452,8 @@ def main():
                        "V13SeedDraw.lean.in", "V13SeedPoint.lean.in", "V13SeedWire.lean.in",
                        "V13RoundEngine.lean.in", "V13RoundFinish.lean.in", "V13RoundLoop.lean.in",
                        "V13RoundStart.lean.in", "V13RoundWire.lean.in", "V13Linear.lean.in",
+                       "V13ForkModel.lean.in", "V13ForkParent.lean.in",
+                       "V13ForkWire.lean.in", "V13ForkWrap.lean.in",
                        "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -579,7 +589,8 @@ def main():
                      "gateSegmentLength", "gateFrameRun",
                      "livePathRun", "livePathCost", "livePathBound", "liveScalarExact",
                      "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact",
-                     "linearGateExecutionExact"):
+                     "linearGateExecutionExact", "forkFinishExact", "forkChildExact",
+                     "forkGateExecutionExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -595,6 +606,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
+         'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '
          'FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex '
@@ -623,6 +635,12 @@ def main():
     for name, path in (("lead.bin", "pcs/src/v13/lead.bin"),
                        ("middle.bin", "pcs/src/v13/middle.bin"),
                        ("roles.bin", "pcs/src/v13/roles.bin"),
+                       ("ask.bin", "pcs/src/v13/ask.bin"),
+                       ("reply.bin", "pcs/src/v13/reply.bin"),
+                       ("checkpoint.bin", "pcs/src/v13/checkpoint.bin"),
+                       ("child.bin", "pcs/src/v13/child.bin"),
+                       ("identity.bin", "pcs/src/v13/identity.bin"),
+                       ("receipt.bin", "pcs/src/v13/receipt.bin"),
                        ("scalar.bin", "pcs/src/v13/scalar.bin"),
                        ("public.bin", "pcs/tests/data/v13_public.bin")):
         if (out / name).read_bytes() != (source / path).read_bytes():
