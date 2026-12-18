@@ -1,0 +1,130 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open scoped Classical
+noncomputable section
+
+variable {N : Usize}
+variable (draws : Slice (Vec U64))
+
+private theorem challengeRead (valid : ∀ row ∈ draws.val, rowValid row)
+    (i : Usize) (x : K) (atIndex : (draws.val.map coordinates)[i.val]? = some x) :
+    lanes.challenge draws i = ok (bankCell x) := by
+  rw [List.getElem?_map] at atIndex
+  obtain ⟨row,lookup,rfl⟩ := Option.map_eq_some_iff.mp atIndex
+  obtain ⟨lt,h⟩ := List.getElem?_eq_some_iff.mp lookup
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec draws i lt)
+  rw [h] at read
+  obtain ⟨len,bound⟩ := valid row (List.mem_of_getElem? lookup)
+  have coord (k : Fin 4) (p : Usize) (eq : p.val = k.val) :
+      Vec.index_usize row p = ok (item4 (bankCell (coordinates row)) k) := by
+    have fit : p.val < row.val.length := by rw [len,eq]; exact k.isLt
+    obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Vec.index_usize_spec row p fit)
+    rw [ew,hw]
+    congr 1
+    apply UScalar.eq_of_val_eq
+    simp only [item4,bankCell,coordinates,TypedFieldRequest.scalarValue,
+      LinearEquiv.apply_symm_apply,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq]
+    rw [List.getElem?_map,List.getElem?_eq_getElem (by rw [len]; exact k.isLt)]
+    simp only [Option.map_some,Option.getD_some,eq,ZMod.val_natCast_of_lt
+      (bound _ (List.getElem_mem (l := row.val) (n := k.val) (by rw [len]; exact k.isLt)))]
+  simp only [lanes.challenge,read,bind_tc_ok,Vec.index_slice_index,coord 0 0#usize rfl,
+    coord 1 1#usize rfl,coord 2 2#usize rfl,coord 3 3#usize rfl]
+  apply congrArg Result.ok
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj _
+  rw [Array.length_eq] at hj
+  change j < 4 at hj
+  interval_cases j <;> rfl
+
+/-- Each transition reads the four coordinates of one row challenge,
+skipping the gamma and beta slots, then writes one weight. -/
+inductive WeightPath : Array Four N → Usize → Array Four N → ℕ → Prop
+  | stop {v i} (halt : lanes.bank_challenges_loop.body draws v i = ok (done v)) :
+      WeightPath v i v 0
+  | more {v i u j out n}
+      (step : lanes.bank_challenges_loop.body draws v i = ok (cont (u,j)))
+      (tail : WeightPath u j out n) : WeightPath v i out (n+1)
+
+theorem weightPathRun {v out : Array Four N} {i n} (path : WeightPath draws v i out n) :
+    lanes.bank_challenges_loop draws v i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.bank_challenges_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.bank_challenges_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem weightLoop (valid : ∀ row ∈ draws.val, rowValid row)
+    (x y : K) (ts : Fin N.val → K)
+    (hist : draws.val.map coordinates = x :: y :: List.ofFn ts)
+    (v : Array Four N) (i : Usize) (le : i.val ≤ N.val)
+    (prev : ∀ j : Fin N.val, j.val < i.val → v.val[j.val]? = some (bankCell (ts j))) :
+    WeightPath draws v i (bankWeights ts) (N.val-i.val) := by
+  have len := congrArg List.length hist
+  rw [List.length_map,List.length_cons,List.length_cons,List.length_ofFn] at len
+  have cap : draws.val.length ≤ Usize.max := draws.property
+  induction rem : N.val-i.val generalizing i v with
+  | zero =>
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    have doneEq : v = bankWeights ts := by
+      apply Subtype.ext
+      apply List.ext_getElem
+      · rw [Array.length_eq,Array.length_eq]
+      intro k hk _
+      have lt : k < N.val := by rwa [Array.length_eq] at hk
+      have h := prev ⟨k,lt⟩ (by dsimp; omega)
+      rw [List.getElem?_eq_getElem hk,Option.some.injEq] at h
+      simpa only [bankWeights,List.getElem_ofFn] using h
+    subst v
+    exact .stop (by simp only [lanes.bank_challenges_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    have lt : i < N := by change i.val < N.val; omega
+    let j : Fin N.val := ⟨i.val,lt⟩
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 2#usize) (by change i.val+2 ≤ _; omega))
+    change p.val = i.val+2 at vp
+    have get := challengeRead draws valid p (ts j) (by
+      rw [hist,vp,List.getElem?_cons_succ,List.getElem?_cons_succ,List.getElem?_ofFn,
+        dite_eq_left j.isLt])
+    obtain ⟨_,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i (bankCell (ts j))
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change next.val = i.val+1 at vn
+    refine .more (u := v.set i (bankCell (ts j))) (j := next) ?_ (ih _ _ (by omega) ?_ (by omega))
+    · simp only [lanes.bank_challenges_loop.body,ite_eq_left lt,ep,get,eu,en,bind_tc_ok]
+    intro k hk
+    rw [Array.set_val_eq,List.getElem?_set]
+    by_cases same : i.val = k.val
+    · rw [ite_eq_left same,ite_eq_left (by rw [Array.length_eq]; exact lt)]
+      exact congrArg (fun l => some (bankCell (ts l))) (Fin.ext same)
+    rw [ite_eq_right same]
+    exact prev k (by omega)
+
+theorem bankChallengesExact (valid : ∀ row ∈ draws.val, rowValid row)
+    (x y : K) (ts : Fin N.val → K)
+    (hist : draws.val.map coordinates = x :: y :: List.ofFn ts) :
+    lanes.bank_challenges N draws = ok (bankCell x,bankWeights ts) ∧
+    WeightPath draws (Array.repeat N emptyColumn) 0#usize (bankWeights ts) N.val := by
+  have gamma := challengeRead draws valid 0#usize x (by rw [hist]; rfl)
+  have path := weightLoop draws valid x y ts hist (Array.repeat N emptyColumn) 0#usize
+    (Nat.zero_le _) (fun j h => False.elim ((Nat.not_lt_zero _) h))
+  rw [show (0#usize).val = 0 from rfl,Nat.sub_zero] at path
+  refine ⟨?_,path⟩
+  have run := weightPathRun draws path
+  unfold emptyColumn at run
+  simp only [lanes.bank_challenges,gamma,bind_tc_ok,run]
+
+end
+end v13_kernel
