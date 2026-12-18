@@ -64,7 +64,7 @@ theorem counted (w : World) (a : Request) (H T : ℕ) {q v n : ℕ}
       (WhirHonestWorkLimit.full w t r parse 9 _)).trans limit
   exact ⟨Or.inl (aux 106),Or.inl (aux 78),Or.inl (aux 47),Or.inl (aux 34)⟩
 
-theorem ranked (size : r.n ≤ 2^22) (H T : ℕ) (hi : H + cap ≤ 2^128 + 2^48)
+theorem ranked (size : r.n ≤ 2^22) (H T : ℕ) (hi : H + cap ≤ 2^128 + 2^120)
     (B : ℕ → ℕ → ℕ → Prop)
     (fitsBudget : ∀ q v n, 0 < n → v ≤ n * cap → B q v n → q + v ≤ H ∧ q + n * 71 + 71 ≤ T) :
     law (event r parse s B) ≤ estimate (H + cap) T := by

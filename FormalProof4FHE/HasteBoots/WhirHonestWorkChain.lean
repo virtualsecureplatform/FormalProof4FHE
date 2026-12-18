@@ -25,7 +25,7 @@ open WhirHonestJointPlan (program)
 variable {n m k g : ℕ} [NeZero k] {X : Type} (pre : OracleProgram.Program X)
     (choose : X → Setup n m k g) (pr ctx : Digest) (q : ℕ) (z : Geometry g) (t : ℕ)
 
-theorem machine (guarded : Fresh pre pr) (hi : q ≤ 2^128 + 2^48) :
+theorem machine (guarded : Fresh pre pr) (hi : q ≤ 2^128 + 2^120) :
     ∃ e : Set World, law e ≤ overhead q + WhirHonestWorkTrials.price t g ∧
       ∀ w ∉ e, Within q (program pre (fixed choose z) pr ctx q) t w →
       let v := joined pre (fixed choose z) pr ctx q (answer pre w)
@@ -47,7 +47,7 @@ theorem machine (guarded : Fresh pre pr) (hi : q ≤ 2^128 + 2^48) :
   have all := WhirHonestJointChecks.assemble v w ready checked (ho w no) (hf w nf ok)
   exact ⟨not_not.mp (fun h => ready (.inl h)),link _ w all (hb w nb ready)⟩
 
-theorem direct (guarded : Fresh pre pr) (hi : q ≤ 2^128 + 2^48) :
+theorem direct (guarded : Fresh pre pr) (hi : q ≤ 2^128 + 2^120) :
     ∃ e : Set World, law e ≤ overhead q + WhirHonestWorkTrials.price t g ∧
       ∀ w ∉ e, Within q (program pre (fixed choose z) pr ctx q) t w → detailed pre choose pr ctx q z w := by
   obtain ⟨e,se,he⟩ := machine pre choose pr ctx q z t guarded hi

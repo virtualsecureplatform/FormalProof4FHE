@@ -31,7 +31,7 @@ variable {n m k : ℕ} [NeZero k] (pow18 : Bool) (pr : Digest) (pub : Public n m
   (q fuel : ℕ) (produce : Check (Parent × Wire k))
 
 set_option maxHeartbeats 1800000 in
-theorem machine (t : ℕ) (hq : q ≤ 2^128 + 2^48) :
+theorem machine (t : ℕ) (hq : q ≤ 2^128 + 2^120) :
     ∃ e : Set World, law e ≤ risk pow18 q n t ∧ ∀ w ∉ e,
       Within q (run pow18 pr pub q fuel produce) t w →
       ∀ a p o, (history (step k) q (run pow18 pr pub q fuel produce) w).1 =

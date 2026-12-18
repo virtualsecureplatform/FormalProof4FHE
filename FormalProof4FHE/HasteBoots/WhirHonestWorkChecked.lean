@@ -52,7 +52,7 @@ def Counted (q t : ℕ) (u : World) :=
   ∀ fallback, WhirHonestWorkTrials.Within q (joint r parse fuel p route q fallback) t u
 
 set_option maxHeartbeats 900000 in
-theorem ranked (q t : ℕ) (room : Q + WhirHonestStreamPrice.cap ≤ q) (hq : q ≤ 2^128 + 2^48) :
+theorem ranked (q t : ℕ) (room : Q + WhirHonestStreamPrice.cap ≤ q) (hq : q ≤ 2^128 + 2^120) :
     law (forged r parse fuel p route Q ∩ {u | Counted r parse fuel p route q t u}) ≤
       WhirHonestWorkRanked.risk r.pow18 q r.n t := by
   let _ := r.nz
@@ -83,7 +83,7 @@ theorem ranked (q t : ℕ) (room : Q + WhirHonestStreamPrice.cap ≤ q) (hq : q 
   rw [claim] at right
   exact no ⟨right,WhirHonestStreamContactBase.canonical _ right⟩
 
-theorem sound (q : ℕ) (room : Q + WhirHonestStreamPrice.cap ≤ q) (hq : q ≤ 2^128 + 2^48) :
+theorem sound (q : ℕ) (room : Q + WhirHonestStreamPrice.cap ≤ q) (hq : q ≤ 2^128 + 2^120) :
     law (forged r parse fuel p route Q) ≤ WhirHonestWorkRanked.risk r.pow18 q r.n q := by
   refine (measure_mono ?_).trans (ranked r parse fuel p route Q q q room hq)
   exact fun u h => ⟨h,fun _ => WhirHonestWorkTrials.full q _ u⟩

@@ -30,7 +30,7 @@ theorem trials (t g : ℕ) (grind : g = 17 ∨ g = 18) :
     ENNReal.ofReal_mul, ENNReal.ofReal_pow] at h
   exact h
 
-theorem combine (q n t g : ℕ) (size : n ≤ 2^22) (lo : 1 ≤ q) (hi : q ≤ 2^128 + 2^48)
+theorem combine (q n t g : ℕ) (size : n ≤ 2^22) (lo : 1 ≤ q) (hi : q ≤ 2^128 + 2^120)
     (grind : g = 17 ∨ g = 18) :
     directBudget q q n + (overhead q + price t g) ≤ estimate q t := by
   rw [← add_assoc]
