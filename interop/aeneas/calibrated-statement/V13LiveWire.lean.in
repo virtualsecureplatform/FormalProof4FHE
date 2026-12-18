@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript Observation absorb)
+open InputIndexedOracle (Input World bytes)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+variable {S D : Type} {ops : LiveXof D S} {d : D} {world : World}
+
+theorem livePathBound {label fuel pending s w j u out log n}
+    (path : LivePath ops d label fuel pending s w j u out log n) :
+    u.val+n ≤ fuel.val := by
+  induction path with
+  | stop _ spent => simp [spent]
+  | finish _ _ cap => simpa only [Nat.add_zero] using cap
+  | more _ _ _ inc _ ih => omega
+
+/-- A single scalar in any fixed oracle world. The matching observation
+list counts every trial, plus the initial start and any receipt commands. -/
+theorem liveScalarExact (spec : StreamSpec ops d world)
+    (v : Vec U8) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (label : Slice U8) (fuel : Usize)
+    (pr : Digest) (fit : v.val.length + 2*label.val.length + 1296 ≤ Usize.max)
+    (space : 34 + 8*fuel.val ≤ Usize.max) :
+    ∃ out log n, live_scalar ops d v descriptor label fuel = ok out ∧
+      LiveCanonical out ∧
+      (OracleProgram.run (WhirForkExecution.scalar pr fuel.val (octets label.val)
+        (octets v.val)) world).run = (liveValue out,log) ∧
+      n ≤ fuel.val ∧
+      (match out with | none => n = fuel.val | some (_,_,u) => n = u.val) ∧
+      log.length = 1 + (n + (if out.isSome then 2 else 0)) ∧
+      (log.map liveOutput).sum = 8*n + (if out.isSome then 64 else 0) := by
+  let t := NativeExtensionRequest.prepare
+    (TypedFieldRequest.prepare ⟨octets v.val,pr⟩ .scalar) 4 7
+  obtain ⟨w,run,eq⟩ := (emitBlockExact descriptor).2 v (by change v.val.length + 1158 ≤ _; omega)
+  have size := congrArg List.length eq
+  simp only [octets,List.length_map,List.length_append,Array.length_eq] at size
+  change w.val.length = v.val.length + 1158 at size
+  have prepared : octets w.val = t.input := by
+    rw [eq,prefixEq]
+    simp only [t,scalarPrefix,NativeExtensionRequest.prepare_input,TypedFieldRequest.prepare,
+      NativeTranscript.appendBytes,absorb,List.nil_append,List.append_assoc]
+  obtain ⟨z,pending,message⟩ := goldPending w t prepared label 4#usize
+    (by omega)
+  let st := NativeFieldVector.initial (goldPhase t (octets label.val) 4) 4
+  change octets z.val = (goldPhase t (octets label.val) 4).pending.input at message
+  have zsize := congrArg List.length message
+  simp only [goldPhase,absorb,← prepared,List.length_append,TranscriptFrame.encode_length,
+    TranscriptFrame.littleEndian_length,octets,List.length_map] at zsize
+  change z.val.length = w.val.length + (17 + label.val.length + (16+8)) at zsize
+  obtain ⟨s,start,track⟩ := spec.start (Vec.deref z) receiptTag
+  change spec.tracks s (octets z.val) 0 (octets receiptTag.val) at track
+  change octets z.val = st.phase.pending.input at message
+  rw [message,tagExact] at track
+  have init : LiveInv spec label fuel z pr s (Array.repeat 4#usize 0#u64) 0#usize 0#usize
+      st fuel.val := by
+    refine ⟨message,rfl,rfl,rfl,Nat.zero_add _,rfl,rfl,?_,?_⟩
+    · intro x hx
+      cases hx
+    · change spec.tracks s _ 0 (domain ++ [])
+      rw [List.append_nil]
+      exact track
+  obtain ⟨out,log,n,path,can,val⟩ := liveLoop spec label fuel z pr (by omega) (by omega) init
+  obtain ⟨cost,len,total⟩ := livePathCost _ _ _ _ _ path
+  have bound := livePathBound path
+  simp only [show (0#usize).val = 0 by rfl,Nat.zero_add] at cost bound
+  refine ⟨out,.start st.phase.pending.input :: log,n,?_,can,?_,bound,?_,?_,?_⟩
+  · change emit_block v descriptor = ok w at run
+    unfold receiptTag at start
+    simp only [live_scalar,run,pending,start,bind_tc_ok,livePathRun _ _ _ _ _ path]
+  · change (OracleProgram.run (.start st.phase.pending.input
+      (OracleProgram.bind (drive goldilocksModulus fuel.val st) (returned pr))) world).run = _
+    rw [OracleProgram.run,ObservationReplay.run_bind]
+    change ((liveRun fuel.val st pr world).1, _ :: (liveRun fuel.val st pr world).2) = _
+    rw [val]
+  · rcases out with _ | ⟨post,words,used⟩ <;> exact cost
+  · rw [List.length_cons,len,Nat.add_comm 1]
+  · simp only [List.map_cons,List.sum_cons,liveOutput,Nat.zero_add,total]
+
+end
+end v13_kernel

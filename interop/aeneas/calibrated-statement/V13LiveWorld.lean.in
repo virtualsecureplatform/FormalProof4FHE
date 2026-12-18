@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript Observation absorb)
+open InputIndexedOracle (Input World bytes)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+private def liveArray (world : World) (key : Input) (off : ℕ) (n : Usize) : Array U8 n :=
+  ⟨(bytes world key off n.val).map (fun b => (⟨⟨b⟩⟩ : U8)),
+    by rw [List.length_map,InputIndexedOracle.bytes_length]⟩
+
+private theorem liveArrayRead (world : World) (key : Input) (off : ℕ) (n : Usize) :
+    octets (liveArray world key off n).val = bytes world key off n.val := by
+  simp only [liveArray,octets,List.map_map]
+  exact List.map_id _
+
+/-- Direct interpretation of the four streaming operations in the
+registered input-indexed byte oracle. No distribution assumption is needed. -/
+def oracleStream : LiveXof World (Input × ℕ × Input) where
+  «open» _ msg tag := ok (octets msg.val,0,octets tag.val)
+  trial world s := ok (liveArray world s.1 s.2.1 8#usize,(s.1,s.2.1+8,s.2.2))
+  absorb _ s a := ok (s.1,s.2.1,s.2.2 ++ octets a.val)
+  digest world s := ok (liveArray world s.2.2 0 64#usize)
+
+def oracleStreamSpec (world : World) : StreamSpec oracleStream world world where
+  tracks s key off data := s = (key,off,data)
+  start _ _ := ⟨_,rfl,rfl⟩
+  read := by
+    intro s key off data h
+    subst s
+    exact ⟨_,_,rfl,liveArrayRead world key off 8#usize,rfl⟩
+  append := by
+    intro s key off data h a
+    subst s
+    exact ⟨_,rfl,rfl⟩
+  finish := by
+    intro s key off data h
+    subst s
+    exact ⟨_,rfl,liveArrayRead world data 0 64#usize⟩
+
+theorem oracleScalar (world : World) (v : Vec U8) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (label : Slice U8) (fuel : Usize)
+    (pr : Digest) (fit : v.val.length + 2*label.val.length + 1296 ≤ Usize.max)
+    (space : 34 + 8*fuel.val ≤ Usize.max) :
+    ∃ out log, live_scalar oracleStream world v descriptor label fuel = ok out ∧
+      LiveCanonical out ∧
+      (OracleProgram.run (WhirForkExecution.scalar pr fuel.val (octets label.val)
+        (octets v.val)) world).run = (liveValue out,log) ∧
+      log.length ≤ fuel.val + 3 ∧ (log.map liveOutput).sum ≤ 8*fuel.val + 64 := by
+  obtain ⟨out,log,n,run,valid,eq,bound,_,len,total⟩ :=
+    liveScalarExact (oracleStreamSpec world) v descriptor prefixEq label fuel pr fit space
+  refine ⟨out,log,run,valid,eq,?_⟩
+  rw [len,total]
+  split <;> constructor <;> omega
+
+end
+end v13_kernel
