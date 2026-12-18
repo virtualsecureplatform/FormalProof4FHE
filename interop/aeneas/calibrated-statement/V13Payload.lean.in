@@ -104,8 +104,8 @@ theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
 
 /-- A collector may use any state representation. Only completed outputs,
 requested widths and transitions on answers of that width are observable. -/
-def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop) :=
-  ∀ state p, rel state p →
+def CollectorStep (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop)
+    (state : S) (p : OracleProgram.Program T) : Prop :=
     (∃ x, p = .pure x ∧ c.step state = ok (.Done x)) ∨
     ∃ (pending : S) (n : Usize) (next : Input → OracleProgram.Program T),
       c.step state = ok (.Need pending n) ∧
@@ -113,6 +113,9 @@ def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.
       (∀ a, collector.resume p a = ok (next a)) ∧
       ∀ v : Vec U8, v.val.length = n.val →
         ∃ t, c.resume pending v = ok t ∧ rel t (next (octets v.val))
+
+def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop) :=
+  ∀ state p, rel state p → CollectorStep c rel state p
 
 /-- A failed reservation rejects immediately after the command debit.
 It can never make an unsuccessful replay succeed. -/
