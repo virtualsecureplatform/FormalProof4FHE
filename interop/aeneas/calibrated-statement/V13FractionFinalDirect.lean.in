@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+open WhirHonestMining (Good)
+open WhirJointQueries (Nonce)
+open WhirGroundQueries renaming answer → stageValue
+variable (ready : RoundInputs p src)
+
+theorem legGenerated {res : WhirHonestStage.Result k} {v bill}
+    (leg : Leg e p w src res v bill) :
+    WhirHonestStage.generate p.edge w R 9 p.s p.a Pre p.digest res.stage.msg.nonce = some res := by
+  obtain ⟨y,rfl,_,_⟩ := leg.execution
+  have exec := y.execution
+  unfold appliedShift at exec
+  obtain ⟨_,_,done⟩ := exec.evidence.replay.replay
+  exact done.direct
+
+end
+end v13_kernel

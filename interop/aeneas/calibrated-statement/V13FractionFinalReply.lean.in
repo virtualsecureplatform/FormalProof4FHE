@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+variable (ready : FinalInputs s pre src) (f : FinalChecks e w s pre src)
+local notation "TrAt" => lastTranscript s pre (FinalChecks.o f)
+local notation "SeedAt" => stageValue (WhirGroundQueries.seedProgram TrAt) w
+
+def lastMine (after : Vec U8) (seed : Array U8 32#usize) (out : Option U64) (ls : SeedLog) :=
+  PowRun (ops := e.challenge) (domain := e.domain) (fork := e.fork) (w := w)
+    TrAt f.cursor after seed out ls
+
+structure FinalReply where
+  checks : FinalChecks e w s pre src
+  after : Vec U8
+  seed : Array U8 32#usize
+  id : U64
+  attempts : SeedLog
+  cursor : Vec U8
+  locs : Array Usize 34#usize
+  search : lastMine e w s pre src checks after seed (some id) attempts
+  cosets : CosetWork (ops := e.challenge) (domain := e.domain) (w := w) (N := 272#usize) 8191#u64
+    13 (stageValue (WhirGroundQueries.seedProgram (lastTranscript s pre checks.o)) w) after id cursor locs
+
+def finalCheckBill := SenderBill.draws f.log
+
+def finalMinedBill (ls : SeedLog) :=
+  (finalCheckBill e w s pre src f).join (mineBill TrAt ls)
+
+def finalBill (u : FinalReply e w s pre src) :=
+  (finalMinedBill e w s pre src u.checks u.attempts).join
+    (cosetBill (stageValue (WhirGroundQueries.seedProgram (lastTranscript s pre u.checks.o)) w) u.id 34)
+
+inductive FinalStopped : SenderBill → Prop
+  | alpha {work log}
+      (run : checkedRounds e.live e.domain e.desc 3 1 0 src = ok none)
+      (cost : QuadLedger 1 s src none work)
+      (path : QuadRun w 3 0 s pre StartN 1 none log) : FinalStopped (SenderBill.draws log)
+  | nonce (h : FinalChecks e w s pre src) {after seed log}
+      (path : lastMine e w s pre src h after seed none log) :
+      FinalStopped (finalMinedBill e w s pre src h log)
+
+def finalOutcome :=
+  (∃ fee, FinalStopped e w s pre src fee) ∨ Nonempty (FinalReply e w s pre src)
+
+end
+end v13_kernel

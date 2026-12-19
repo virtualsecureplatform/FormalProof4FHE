@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+variable (poly : Array Four 64#usize)
+
+def lastLabel := Array.make 18#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,102#u8,105#u8,110#u8,97#u8,108#u8,32#u8,
+  112#u8,111#u8,108#u8,121#u8,32#u8,118#u8,49#u8]
+
+def finalRead := (arrayRep 64#usize scalarRep).read poly
+
+theorem finalBytes :
+    poly.val.flatMap finalEncode = WhirMultiProof.array scalar (finalRead poly) := by
+  have h : List.ofFn (finalRead poly) = poly.val.map scalarRep.read := by
+    apply List.ext_getElem
+    · rw [List.length_ofFn,List.length_map,Array.length_eq]
+    intro i hx hy
+    rw [List.getElem_ofFn,List.getElem_map]
+    rfl
+  change _ = (List.ofFn (finalRead poly)).flatMap scalar
+  rw [h]
+  exact (List.flatMap_map (l := poly.val) (f := scalarRep.read) (g := scalar)).symm
+
+structure FinalWrite (data : Vec U8) : Prop where
+  loop : ∃ start, stage_length (Vec.new U8) 64#u64 = ok start ∧
+    WriterLoop (finalBody poly) (start,0#usize) data 64
+  width : data.val.length = 2113
+  content : octets data.val = NativeUsizeMessage.encode 64 ++
+    WhirMultiProof.array scalar (finalRead poly)
+
+theorem finalPayload : ∃ data, FinalWrite poly data := by
+  have send := stageLengthExact 64#u64 64 rfl
+  obtain ⟨v,emit,eq⟩ := send.2 (Vec.new U8) (by change 0+1 ≤ Usize.max; scalar_tac)
+  change octets v.val = NativeUsizeMessage.encode 64 at eq
+  have len := congrArg List.length eq
+  rw [octets,List.length_map] at len
+  change v.val.length = 1 at len
+  obtain ⟨out,run,bytes,width⟩ := finalLoop poly 64 0#usize v rfl (by
+    rw [len]; scalar_tac)
+  refine ⟨out,⟨v,emit,run⟩,by omega,?_⟩
+  rw [bytes,eq,← finalBytes]
+  rfl
+
+end
+end v13_kernel

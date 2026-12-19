@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+variable (ready : FinalInputs s pre src) (f : FinalChecks e w s pre src)
+local notation "TrAt" => lastTranscript s pre (FinalChecks.o f)
+local notation "SeedAt" => stageValue (WhirGroundQueries.seedProgram TrAt) w
+
+variable (u : FinalReply e w s pre src)
+local notation "DoneAt" => FinalReply.checks u
+local notation "CommittedAt" => lastTranscript s pre (FinalChecks.o DoneAt)
+local notation "N" => nonceOf (FinalReply.id u)
+local notation "QueriesAt" => queries w CommittedAt N 13 34
+local notation "Terminal" => WhirHonestQuadratic.program profile 3 9 1 s 0 pre
+
+def FinalLimit (fee : SenderBill) := IoBound fee 69992464 4479517112
+
+theorem finalSearchBound {v seed out log} (h : lastMine e w s pre src f v seed out log) :
+    IoBound (finalMinedBill e w s pre src f log) (12+(2+69992448)) (136+(32+69992448*64)) := by
+  have cap := f.receipt.bill.high
+  have calls := f.receipt.bill.commands
+  have sent := f.receipt.bytes
+  have base : IoBound (finalCheckBill e w s pre src f) 12 136 := by
+    constructor <;> simp only [finalCheckBill,SenderBill.draws] <;> omega
+  unfold lastMine at h
+  have m := h.bound seed _ _
+  unfold finalMinedBill
+  rw [h.price]
+  exact base.join ⟨Nat.add_le_add_left m _,Nat.add_le_add_left (Nat.mul_le_mul_right _ m) _⟩
+
+theorem FinalStopped.limit {fee} (h : FinalStopped e w s pre src fee) :
+    FinalLimit fee ∧ (stageValue Terminal w = none ∨ ¬Good 18 267 w) := by
+  cases h with
+  | @alpha _ log _ _ path =>
+    cases path with
+    | stop stop limit =>
+      have small : IoBound (SenderBill.draws log) 12 136 := ⟨limit.1,limit.2⟩
+      exact ⟨small.increase (by decide) (by decide),.inl (uniqueDraw w stop)⟩
+  | @nonce start v seed log path =>
+    have cap := finalSearchBound e w s pre src start path
+    unfold lastMine at path
+    exact ⟨cap.increase (by decide) (by decide),.inr (((path.outcome seed _ _).1 rfl).2)⟩
+
+theorem finalLimit : FinalLimit (finalBill e w s pre src u) :=
+  (finalSearchBound e w s pre src u.checks u.search).join
+    (y := cosetBill (stageValue (WhirGroundQueries.seedProgram CommittedAt) w) u.id 34)
+    (c := 2) (j := 272) ⟨le_rfl,le_rfl⟩
+
+include backend ready in
+theorem finalOnSuccess (good : Good 18 267 w) {o : WhirHonestExecute.Result 1}
+    (hit : stageValue Terminal w = some o) :
+    ∃ y : FinalReply e w s pre src, y.checks.o = o := by
+  rcases runFinal e w s pre src backend ready with ⟨_,stop⟩ | pos
+  · rcases (stop.limit e w s pre src).2 with fail | exhausted
+    · rw [hit] at fail
+      contradiction
+    exact (exhausted good).elim
+  obtain ⟨y⟩ := pos
+  have actual := y.checks.receipt.both.generated
+  have eq : stageValue Terminal w = some y.checks.o := congrArg Prod.fst actual
+  exact ⟨y,Option.some.inj (eq.symm.trans hit)⟩
+
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+variable (poly : Array Four 64#usize)
+
+def finalBody (x : Vec U8 × Usize) := whir_final_loop.body poly x.1 x.2
+
+def finalEncode (x : Four) := scalar (scalarRep.read x)
+
+theorem finalLoop (k : ℕ) (i : Usize) (v : Vec U8)
+    (len : i.val+k = 64) (cap : v.val.length+33*k ≤ Usize.max) :
+    ∃ out, WriterLoop (finalBody poly) (v,i) out k ∧
+      octets out.val = octets v.val ++ (poly.val.drop i.val).flatMap finalEncode ∧
+      out.val.length = v.val.length + 33*k := by
+  have size : poly.val.length = 64 := Array.length_eq _
+  induction k generalizing v i with
+  | zero =>
+    have ge : ¬i < 64#usize := by change ¬i.val < 64; omega
+    refine ⟨v,.stop ?_,?_,by omega⟩
+    · simp only [finalBody,whir_final_loop.body,ite_eq_right ge]
+    · rw [List.drop_eq_nil_of_le (by omega : poly.val.length ≤ i.val),List.flatMap_nil,List.append_nil]
+  | succ k ih =>
+    have lt : i.val < poly.val.length := by omega
+    have h : i.val < 64 := by omega
+    have send := gateScalarBytes poly.val[i.val]
+    obtain ⟨b,emit,bytes⟩ := send.2 v (by omega)
+    have width := congrArg List.length bytes
+    rw [octets,List.length_map,List.length_append,octets,List.length_map,send.1] at width
+    have big : 64 ≤ Usize.max := by scalar_tac
+    obtain ⟨j,add,move⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at move
+    obtain ⟨out,run,data,s⟩ := ih j b (by omega) (by omega)
+    refine ⟨out,.more (u := (b,j)) ?_ run,?_,by omega⟩
+    · simp only [finalBody,whir_final_loop.body,ite_eq_left (show i < 64#usize from h),
+        emitIndex poly i h,bind_tc_ok,emit,add]
+    · rw [data,bytes,List.drop_eq_getElem_cons lt,List.flatMap_cons,move,List.append_assoc]
+      rfl
+
+end
+end v13_kernel

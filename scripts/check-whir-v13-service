@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "2a665e5c9c049a851f96bdd7502f75f959438f87fa46738e1988d929a9f709a3"
+    linear_digest = "ab4adce6d8d9af502b9ba4e6329075c54c3f7b5b2d57b2eca75955157302cc7b"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -1327,6 +1327,15 @@ def main():
                        "V13FractionRoundOne.lean.in", "V13FractionRoundTwo.lean.in",
                        "V13FractionRoundThree.lean.in", "V13FractionRoundTriple.lean.in",
                        "V13FractionRoundCombined.lean.in", "V13FractionRoundReceipt.lean.in",
+                       "V13FractionFinalLoop.lean.in", "V13FractionFinalPayload.lean.in",
+                       "V13FractionFinalFrame.lean.in", "V13FractionFinalCells.lean.in",
+                       "V13FractionFinalChecks.lean.in", "V13FractionFinalReply.lean.in",
+                       "V13FractionFinalRun.lean.in", "V13FractionFinalReplay.lean.in",
+                       "V13FractionFinalPrice.lean.in", "V13FractionFinalBound.lean.in",
+                       "V13FractionFinalCollect.lean.in", "V13FractionFinalDirect.lean.in",
+                       "V13FractionFinalStart.lean.in", "V13FractionFinalWinner.lean.in",
+                       "V13FractionFinalBuild.lean.in", "V13FractionFinalTotal.lean.in",
+                       "V13FractionFinalRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1786,7 +1795,12 @@ def main():
                      "plan1Valid", "plan2Valid", "plan3Valid", "cursorRound", "cursorLength",
                      "cursorInputs", "roundDimensions", "matchedStage", "legOne", "legTwo", "legThree",
                      "registeredRounds", "roundLimit1", "roundLimit2", "roundLimit3", "tripleLimits",
-                     "threeReceipt", "registeredThreeShifts"):
+                     "threeReceipt", "registeredThreeShifts", "finalLoop", "finalBytes", "finalPayload",
+                     "finalFrame", "finalCells", "lastCells", "finalCommittedSize", "afterFinalChecks",
+                     "runFinal", "finalReplay", "finalPrice", "finalSearchBound", "FinalStopped.limit",
+                     "finalLimit", "finalOnSuccess", "finishWinner", "splitRounds", "legGenerated",
+                     "finalInputs", "finalRegistered", "lastWinner", "lastBuild", "allPrices",
+                     "registeredPost"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
