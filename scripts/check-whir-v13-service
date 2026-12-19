@@ -57,7 +57,7 @@ def lane_source(source):
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
-    # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix and WhirWeights dictionaries.
+    # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix, WhirWeights and WhirMatrix dictionaries.
     arithmetic = """pub(super) struct Arithmetic;
 
 impl kernel::WhirField for Arithmetic {
@@ -117,6 +117,60 @@ impl kernel::WhirWeights for Arithmetic {
     #[inline]
     fn add64(&self, weights: &mut [Cell; 32768], power: Cell, point: Cell, base: bool) {
         fold::opening::shift_one(weights, 64, power, point, base)
+    }
+}
+
+impl kernel::WhirMatrix for Arithmetic {
+    #[inline]
+    fn equality(&self, r: &[Cell; 11], z: &[Cell; 11]) -> Cell {
+        fold::opening::gate_equality(r, z)
+    }
+
+    #[inline]
+    fn diagonal(
+        &self,
+        fold: Cell,
+        rho: Cell,
+        eq: Cell,
+        y: Cell,
+        sent: &[Cell; 4],
+        initial: Cell,
+        terminal: Cell,
+        constants: &[Cell; 3],
+    ) -> Cell {
+        fold::opening::gate_diagonal(fold, rho, eq, y, sent, initial, terminal, constants)
+    }
+
+    #[inline]
+    fn claims(
+        &self,
+        beta: Cell,
+        aux: Cell,
+        br: Cell,
+        ks: Cell,
+        y: Cell,
+        fold: Cell,
+        terminal: Cell,
+        cross: &[Cell; 12],
+    ) -> [Cell; 4] {
+        fold::opening::claims(beta, aux, br, ks, y, fold, terminal, cross)
+    }
+
+    #[inline]
+    fn sigma(&self, eta: Cell, values: &[Cell; 4], mask: Cell) -> Cell {
+        fold::opening::sigma(eta, values, mask)
+    }
+
+    #[inline]
+    fn weights(
+        &self,
+        beta: Cell,
+        aux: &mut [Cell; 32768],
+        br: &[Cell; 1534],
+        ks: &[Cell; 255],
+        gate: &[Cell; 32768],
+    ) {
+        fold::opening::public_weights(beta, aux, br, ks, gate)
     }
 }"""
     if gate.count(compact(arithmetic)) != 1:
@@ -1519,7 +1573,8 @@ def main():
                        "V13FractionVerifyFlagClaims.lean.in", "V13FractionVerifyRootOrder.lean.in",
                        "V13FractionVerifySingleton.lean.in", "V13FractionVerifyLayoutCheck.lean.in",
                        "V13FractionVerifyTable.lean.in", "V13FractionVerifyWeightsPublic.lean.in",
-                       "V13FractionVerifyWeightData.lean.in",
+                       "V13FractionVerifyWeightData.lean.in", "V13FractionVerifyEtaDraw.lean.in",
+                       "V13FractionVerifyReady.lean.in", "V13FractionVerifyInstance.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2088,7 +2143,9 @@ def main():
                      "representClaims", "verifyClaimsRead", "digestInput", "orderedRead",
                      "installedRootOrder", "singletonFields", "singletonRead", "registeredRows",
                      "flagSays", "flagInput", "verifyLayout", "prepareRegistered", "publicWeightEntry",
-                     "publicLoop", "publicWeights", "verifyWeightData"):
+                     "publicLoop", "publicWeights", "verifyWeightData", "matrixRead", "instanceRead",
+                     "alignedEta", "nextReassoc", "nextValue", "verifySplit", "readReady",
+                     "forkVerifyCharges", "instanceSteps", "alignedInstance"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
