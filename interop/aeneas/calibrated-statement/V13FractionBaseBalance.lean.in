@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad)
+open WhirHonestMultiplicity (prepare setBlind)
+open WhirStageWeights (blind)
+open WhirGoldFour (basis)
+
+def basePrefix (a m : Memory) (src len dest n j : ℕ) :=
+  if dest ≤ j ∧ j < dest+n then
+    a (src+(j-dest)) - m (len+(j-dest))
+  else m j
+
+theorem baseBalancePath (a m : Memory) (aux row : AuxWords) (src len dest : Usize)
+    (pa : src.val ≤ 32260) (pl : len.val ≤ 32260)
+    (pd : 32264 ≤ dest.val ∧ dest.val ≤ 32276)
+    (i : Usize) (le : i.val ≤ 4)
+    (va : HistogramRow aux a)
+    (vm : HistogramRow row (basePrefix a m src.val len.val dest.val i.val)) :
+    ∃ out, HistogramPath (lanes.balance_lookup_loop.body aux src len dest) row i out (4-i.val) ∧
+      HistogramRow out (basePrefix a m src.val len.val dest.val 4) := by
+  induction rem : 4-i.val generalizing i row with
+  | zero =>
+    have eq : i.val = 4 := by omega
+    rw [eq] at vm
+    refine ⟨row,.stop ?_,vm⟩
+    simp only [lanes.balance_lookup_loop.body,ite_eq_right (show ¬ i < 4#usize from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : i.val < 4 := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := src) (y := i) (by omega))
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.add_spec (x := len) (y := i) (by omega))
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.add_spec (x := dest) (y := i) (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have rp := histogramRead va p (by omega)
+    have rq := histogramRead vm q (by omega)
+    rw [basePrefix,ite_eq_right (show ¬ (dest.val ≤ q.val ∧ q.val < dest.val+i.val) by omega)] at rq
+    obtain ⟨z,ez,vz⟩ := laneMacExact (encodeWord (a p.val)) (encodeWord (m q.val))
+      18446744069414584320#u64
+    obtain ⟨u,eu,vu⟩ := histogramWrite vm r (by omega) (basePrefix a m src.val len.val dest.val j.val)
+      (by intro k ne; unfold basePrefix
+          simp only [show (dest.val ≤ k ∧ k < dest.val+j.val) = (dest.val ≤ k ∧ k < dest.val+i.val) by
+            apply propext; omega])
+    have val : laneField z = basePrefix a m src.val len.val dest.val j.val r.val := by
+      rw [vz,gateMinusOne,basePrefix,ite_eq_left (by omega)]
+      simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,
+        vp,vq,vr,Nat.add_sub_cancel_left,mul_neg,mul_one,sub_eq_add_neg]
+    obtain ⟨out,path,post⟩ := ih u j (by omega) vu (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.balance_lookup_loop.body,ite_eq_left (show i < 4#usize from lt),
+      ep,rp,eq,rq,ez,canonicalLane,val,er,eu,ej,bind_tc_ok]
+
+theorem baseCompleted (a m : Memory) (j : Fin 4) (off len : ℕ) :
+    basePrefix a m (off+len) len (blind j) 4 = prepare j a m off len := by
+  funext k
+  unfold basePrefix prepare setBlind
+  split_ifs
+  · simp only [pad,map_sub,Pi.sub_apply,LinearEquiv.apply_symm_apply]
+  rfl
+
+end
+end v13_kernel

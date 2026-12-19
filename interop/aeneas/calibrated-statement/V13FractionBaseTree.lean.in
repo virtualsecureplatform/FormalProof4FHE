@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirMultiProof (plain array raw)
+open WhirHonestLayout (standalone tree)
+
+def baseFrame (i : U64) (v : Fin 4 → Raw) : Input :=
+  match base_header, base_leaf i (baseWords v) with
+  | .ok (tag,ctx,round), .ok b =>
+    octets tag.val ++ octets ctx.val ++ octets round.val ++ baseBytes b
+  | _,_ => []
+
+theorem baseFrameExact (i : U64) (v : Fin 4 → Raw) :
+    baseFrame i v = plain aux i.val (fun _ : Fin 1 => v) := by
+  obtain ⟨tag,ctx,round,run,p,q,r⟩ := baseHeaderExact
+  obtain ⟨b,step,h⟩ := baseLeafExact i v
+  simp only [baseFrame,run,p,q,r,step,h,plain,WhirMultiProof.header,ite_true,array,
+    List.ofFn_succ,List.ofFn_zero,List.flatMap_cons,List.flatMap_nil,List.append_nil,
+    List.append_assoc]
+
+def baseLeaves (w : World) (backend : FFTBackend) (a : Memory) : ℕ → Digest :=
+  fun i => digest w (baseFrame (trunc64 i) (baseCells backend a i))
+
+def baseTree (w : World) (backend : FFTBackend) (a : Memory) :=
+  reduceLayers w 15 0 (baseLeaves w backend a)
+
+theorem baseTreeExact (w : World) (backend : FFTBackend) (a : Rows) (r : Row) :
+    baseTree w backend (a r) =
+      tree standalone w aux (WhirHonestSource.blocks (generator 17) a baseHalf) r := by
+  unfold baseTree tree WhirHonestLayout.hash WhirHonestTree.root
+  apply merkleExact _ _ _ _ _ (by decide)
+  intro i hi
+  simp only [baseLeaves,baseFrameExact,baseCellsExact,trunc64,U64.ofNatCore_val_eq,
+    Nat.mod_eq_of_lt (show i < 2^64 by omega)]
+  rfl
+
+end
+end v13_kernel

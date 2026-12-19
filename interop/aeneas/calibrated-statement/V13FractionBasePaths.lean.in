@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+/-- The committed rows use every counted histogram entry and keep the
+two absolute sampled tails outside the four replacement words. -/
+structure BaseRowPath {T : Type} (access : LookupTrace T) (tr : T)
+    (rot : Bool) (mem tail result : Memory) (off width : Usize) (writes updates : ℕ) : Prop where
+  path : ∃ init row,
+    histogram_init (bankMemory tail 32768#usize) (bankMemory mem 32768#usize) off width = ok init ∧
+    HistogramPath (histogram_init_loop.body (bankMemory mem 32768#usize) off width)
+      (bankMemory tail 32768#usize) 0#usize init writes ∧
+    lookup_histogram access tr rot init = ok (true,row) ∧
+    LookupPath access tr rot init 0#usize row (wordLimit rot).val updates ∧
+    lanes.balance_lookup (bankMemory mem 32768#usize) row rot = ok (bankMemory result 32768#usize) ∧
+    let (src,len,dest) := baseArgs rot
+    HistogramPath (lanes.balance_lookup_loop.body (bankMemory mem 32768#usize) src len dest)
+      row 0#usize (bankMemory result 32768#usize) 4
+
+structure BasePaths (gates : Slice lanes.Gate) : Prop where
+  shape : base_shape (Slice.len gates) = ok true
+  rotation : BaseRowPath Readers buf true (v 0) (v 1) (BR A0) 0#usize 1534#usize 1534 13418505
+  switching : BaseRowPath Readers buf false (v 0) (v 2) (KS A0) 21504#usize 255#usize 255 13312
+  products : ∀ scratch, lanes.gate_row V0 gates scratch =
+    ok (true,bankMemory (balanced TPL (v 0)) 32768#usize)
+
+theorem basePaths (gates : Slice lanes.Gate) (rep : GatesRep TPL gates)
+    (saved : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i)) :
+    BasePaths t p a b bd v built cpu buf w fft gates := by
+  have reads := capturedLookupReads t p built cpu buf saved
+  refine ⟨?_,?_,?_,gateRowExact TPL (v 0) gates rep⟩
+  · rw [baseShapeExact]
+    have eq : (Slice.len gates).val = WhirHonestNativeAllocation.gates+1 := rep.1
+    rw [eq,decide_eq_true rfl]
+  · obtain ⟨i,r,u,first,run,steps,valid⟩ := weightedRotation _ _ t p a b bd v reads
+    have e := balanceLookupExact true (v 0) _ _ _ (histogramMemory _) valid
+    rw [baseRotationExact]
+    exact ⟨i,r,u,first,run,steps,e⟩
+  · obtain ⟨i,r,u,first,run,steps,valid⟩ := weightedSwitching _ _ t p a b bd v reads
+    have e := balanceLookupExact false (v 0) _ _ _ (histogramMemory _) valid
+    rw [baseSwitchingExact]
+    exact ⟨i,r,u,first,run,steps,e⟩
+
+end
+end v13_kernel
