@@ -1578,6 +1578,7 @@ def main():
                        "V13FractionVerifyResponse.lean.in", "V13FractionVerifyResponseTail.lean.in",
                        "V13FractionVerifyResponseBody.lean.in", "V13FractionVerifyRespond.lean.in",
                        "V13FractionVerifyFactorSum.lean.in", "V13FractionVerifyFactorConstants.lean.in",
+                       "V13FractionVerifyPublicColumns.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2152,7 +2153,8 @@ def main():
                      "responseSplit", "responseWeights", "tailSteps", "alignedTail", "bodySteps",
                      "responseCharges", "alignedBody", "orderedCall", "responseSteps", "alignedResponse",
                      "factorZero", "factorNext", "factorTotal", "constantUpdate", "constantStep",
-                     "constantRun", "factorConstants"):
+                     "constantRun", "factorConstants", "publicFactors", "sameWeightTerms",
+                     "sameGateParts", "batchZ", "samePublicWeights", "publicColumns"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
