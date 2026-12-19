@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirHonestNativeBook (Allocation shape cfg)
+open WhirHonestStageSampler (generate)
+open WhirHonestNativeBlinding (Blinding)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+open WhirStageReader (Message)
+open WhirStageWire (rowFrame crossFrame)
+variable {T : Type} (source : VeilSource T) (s : T)
+    {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0) (src : Values r)
+    (mem : Memory) (blind : Blinding r) (preBytes : Vec U8)
+local notation "Head" => octets preBytes.val
+local notation "Cfg" => veilCfg a q Head
+local notation "Sampler" => generate Cfg pr 9 mem (veilInput a q src blind Head)
+local notation "Fun" => installedVeil a q src mem blind Head
+local notation "Frm" => rowFrame (shape a) (nativeValues a q src mem)
+local notation "Cross" => WhirStageWire.crossFrame (shape a) (nativeCross a)
+local notation "Tree" => veilTree Fun Frm Cross [] r
+local notation "Machine" => VeilPlan.Insts.V13_kernelDrawPlan source
+
+def stageGrow (len r : ℕ) := len + 50 + 13081 + 1356*r
+
+structure StageLive (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
+    (stage : StagePlan) (len : ℕ) (w : World) (out : FoldRaw) (l : SeedLog) : Prop where
+  executed : live_veil ops source d preBytes desc stage s = ok out
+  rounds : ∃ plan n, VeilPlan.new source stage s = ok (some plan) ∧
+    WriterLoop (liveBody ops Machine d desc) (preBytes,plan,Vec.new _) out n ∧
+    n ≤ r+4 ∧ (out.isSome → n = r+4)
+  format : FoldShape (preBytes.val.length + stageGrow len r,r+4) out
+  history : SeedRun w (OracleProgram.bind Sampler (veilAnswer a q Head)) (foldAnswer out) l
+  charge : out.isSome → ∃ t, Traffic l (r+4) t (stageFee preBytes.val.length len r)
+
+include stream layout in
+theorem liveVeilExact {stage : StagePlan} {k : Usize} {len : ℕ} (count : k.val = r)
+    (plan : FracPlan a q src mem (ok stage) k len)
+    (fit : preBytes.val.length + stageGrow len r ≤ Usize.max)
+    (compute : VeilComputation source s Fun r) :
+    ∃ out l, StageLive pr source s a q src mem blind preBytes ops d desc stage len w out l := by
+  obtain ⟨row,cross,h,er,ec,lr,lc⟩ := plan
+  cases h
+  have model := veilModel source s Fun row cross (Vec.new U8) k
+    (by change 0+7663 ≤ Usize.max; scalar_tac) (by rw [count]; exact compute)
+  have total : row.val.length + cross.val.length + (Vec.new U8).val.length +
+      13081 + 1356*k.val = stageGrow len r := by
+    rw [show (Vec.new U8).val.length = 0 by rfl,count,lr,lc]; rfl
+  rw [total,er,ec,count] at model
+  have small : r + 4 ≤ Usize.max := by unfold stageGrow at fit; omega
+  obtain ⟨out,l,n,path,le,eq,valid,hist⟩ := liveChainPath stream layout pr model preBytes fit
+    (by change 0+(r+4) ≤ _; omega) (by intro row h; cases h)
+  let fresh : VeilPlan T := ⟨.Gamma row cross (Vec.new _) (Vec.new _) k,s⟩
+  have run : live_chain ops Machine d preBytes desc fresh = ok out := path.run
+  refine ⟨out,l,?_,⟨fresh,n,rfl,path,le,eq⟩,?_,?_,?_⟩
+  · simp only [live_veil,stageCopy,bind_tc_ok]
+    exact run
+  · simpa only [show (Vec.new (Vec U64)).val.length = 0 by rfl,Nat.zero_add] using valid
+  · rw [veilProgramExact]
+    exact hist
+  · intro yes
+    rcases out with _|⟨v,xs⟩
+    · contradiction
+    have cap : (Cross).length = 50 := by rw [← ec,octets,List.length_map,lc]
+    have lenRow : (Frm).length = len := by rw [← er,octets,List.length_map,lr]
+    have price := stagePrice Fun r preBytes.val.length Frm Cross cap
+    rw [lenRow] at price
+    exact stageTraffic pr price (a := Head) (xs := []) (out := (octets v.val,foldWords xs))
+      (List.length_map _) hist
+
+end
+end v13_kernel

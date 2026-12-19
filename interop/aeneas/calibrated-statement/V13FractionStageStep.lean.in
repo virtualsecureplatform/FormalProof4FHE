@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+abbrev StageWords := Vec (Vec U64)
+
+def liveBody (ops : LiveXof D S) (m : DrawPlan P) (d : D) (desc : Array U8 1158#usize)
+    (z : Vec U8 × P × StageWords) := live_chain_loop.body ops m d desc z.1 z.2.1 z.2.2
+
+inductive StageStep (w : World) (pr : Digest) (v x label : Vec U8)
+    (xs : StageWords) (out : LiveResult) (l : SeedLog) : Prop where
+  | stop (empty : out = none)
+      (run : SeedRun w (scalar pr 9 (octets label.val) (octets v.val ++ octets x.val)) none l) :
+      StageStep w pr v x label xs out l
+  | ok (post : Vec U8) (cell : Four) (used : Usize) (row : Vec U64) (ys : StageWords)
+      (live : out = some (post,cell,used))
+      (append : Vec.extend_from_slice core.clone.CloneU64 (Vec.new U64) (Array.to_slice cell) = ok row)
+      (valid : rowValid row)
+      (push : Vec.push xs row = ok ys)
+      (added : ys.val = xs.val ++ [row])
+      (run : Run w (scalar pr 9 (octets label.val) (octets v.val ++ octets x.val))
+        (octets post.val,coordinates row) l)
+      (size : post.val.length = v.val.length + x.val.length + 1296 + 2*label.val.length) :
+      StageStep w pr v x label xs out l
+
+include stream layout in
+theorem liveChainStep (v x label : Vec U8) (xs : StageWords)
+    (fit : v.val.length + x.val.length + 1296 + 2*label.val.length ≤ Usize.max)
+    (room : xs.val.length < Usize.max) :
+    ∃ input out l, Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref x) = ok input ∧
+      live_scalar ops d input desc (Vec.deref label) 9#usize = ok out ∧
+      StageStep w pr v x label xs out l := by
+  obtain ⟨input,extend,h⟩ := appendCursor v (Vec.deref x)
+    (by change v.val.length + x.val.length ≤ _; omega)
+  change input.val = v.val ++ x.val at h
+  have width := congrArg List.length h
+  rw [List.length_append] at width
+  obtain ⟨out,l,n,draw,can,run,_⟩ := liveScalarExact stream input desc layout
+    (Vec.deref label) 9#usize pr
+    (by change input.val.length + 2*label.val.length + 1296 ≤ _; omega) (by scalar_tac)
+  have same : octets input.val = octets v.val ++ octets x.val := by rw [h]; exact List.map_append
+  rw [same] at run
+  refine ⟨input,out,l,extend,draw,?_⟩
+  rcases out with _ | ⟨post,cell,used⟩
+  · exact .stop rfl run
+  obtain ⟨row,append,e,good⟩ := sampledCell cell can
+  obtain ⟨ys,push,added⟩ := WP.spec_imp_exists (Vec.push_spec xs row room)
+  have ok : Run w (scalar pr 9 (octets label.val) (octets v.val ++ octets x.val))
+      (octets post.val,coordinates row) l := by
+    rw [coordinates,e]
+    exact run
+  have len := grow ok
+  simp only [List.length_append,octets,List.length_map] at len
+  exact .ok post cell used row ys rfl append good push added ok (by omega)
+
+end
+end v13_kernel

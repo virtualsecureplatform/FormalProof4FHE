@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirLookupLayout (count slots rows)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirGkrTerminal (Data)
+open WhirDeltaParent (Parent child)
+open WhirDeltaExecution (Built)
+open WhirOtp (Memory)
+open NativeRootMessage (Digest)
+open WhirNativeFractionFork (registered)
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirNativeFractionWidths (headSize)
+
+variable {s : Setup} {n m r : ℕ} {c : Chain s n m} {a : Memory} {p : Plan s r}
+    {aux : AuxWords} {D E T : Type} {e : FracEngine D E} {pre : Vec U8}
+    {d : Data s} {fit : slots s.keys ≤ Usize.max}
+    {reader : LookupTrace T} {tr : T} {rot : Bool}
+    {deliver : Chain s n m → FracDelivery} {out : FracResponse} {z : Built} {log : SeedLog}
+    {fork : ForkOracle D} {f : LookupFrames} {u v : Array U8 64#usize} {x y : Digest}
+    {events : SeedLog} {sources : ℕ}
+local notation "N" => count s.keys
+local notation "M" => slots s.keys
+
+theorem savedBranchHead (width : WhirLookupLayout.length s.keys ≤ Usize.max)
+    (slotsEq : (fracSlots rot).val = M)
+    (room : FracRoom e 1#usize pre s sources)
+    (start : FracChild fork e.domain f e.pr e.w u v x y pre events)
+    (run : FracProduction c a p aux e 1#usize pre d fit (registered x y)
+      reader tr rot deliver out z log) :
+    ∃ head, SavedHead e pre rot out head ∧
+      octets head.val = branchHead e.pr e.fuel.val 1 (registered x y) e.w (fracWrite c a p (fracFlags s)) ∧
+      head.val.length = headSize N M ∧
+      ∃ base delta mu rho vs, c = WhirHonestBranchProducer.install base delta ∧
+        deliver base mu rho vs out.stage := by
+  obtain ⟨base,delta,post,h,t,k,rows,rfl,beg,eq,path⟩ := run.run
+  obtain ⟨first,mid,l,b,z,cur,shape,online,mu,rho,vs,_,hit,front,bank,_⟩ := path.sequence
+  obtain ⟨head,loc,bytes,len⟩ := stageHeadBytes width slotsEq room start.prefixEq start.width
+    hit front
+  exact ⟨head,loc,bytes,len,base,delta,mu,rho,vs,rfl,bank⟩
+
+end
+end v13_kernel
