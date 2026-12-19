@@ -2536,6 +2536,16 @@ import FormalProof4FHE.TFHE.PBSFiberStock
 import FormalProof4FHE.TFHE.PBSFiberLocal
 import FormalProof4FHE.TFHE.PBSFiberChain
 import FormalProof4FHE.TFHE.PBSFiberExtension
+import FormalProof4FHE.TFHE.PBSSlideOrder
+import FormalProof4FHE.TFHE.PBSSlideTrace
+import FormalProof4FHE.TFHE.PBSSlideStep
+import FormalProof4FHE.TFHE.PBSSlideInput
+import FormalProof4FHE.TFHE.PBSSlideGrid
+import FormalProof4FHE.TFHE.PBSSlideMotion
+import FormalProof4FHE.TFHE.PBSSlideFirst
+import FormalProof4FHE.TFHE.PBSSlideRank
+import FormalProof4FHE.TFHE.PBSSlideStock
+import FormalProof4FHE.TFHE.PBSSlideExample
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

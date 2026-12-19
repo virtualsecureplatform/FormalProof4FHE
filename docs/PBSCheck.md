@@ -647,6 +647,44 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Branching circuits through 847 gates
+
+[`Slide.check`](../FormalProof4FHE/TFHE/PBSSlideRank.lean) checks a
+fixed instruction list from the wiring alone. In chronological order,
+at least one operand of each gate must be read for the first time.
+Either slot may supply it and a doubled first read counts. The other
+operand can have arbitrarily many earlier readers. This applies to
+the [linked circuits](#linked-nand-circuits-through-847-gates) below
+and also to branching computations. No ciphertext is added or refreshed
+to meet the check. Primary aliases wrap modulo the actual input count.
+For $I$ inputs use `Slide.check (I-1) os`, with $I>0$.
+
+[`Slide.joint`](../FormalProof4FHE/TFHE/PBSSlideStock.lean) proves the
+same strict $1/48$ bound for $G\le847$ gates as `Fiber.linked_bound`.
+`Slide.outputs43` gives $G/2^{43}$ for decoded outputs with their word
+radii, `Slide.used29` gives a single $2^{-40}$ budget through 29 gates,
+and `Slide.local40` proves the local implication for each gate.
+[`Slide.forks40`](../FormalProof4FHE/TFHE/PBSSlideExample.lean)
+certifies seven NANDs on three inputs. In chronological order they
+are $A=(a,b)$, $B=(a,c)$, $C=(A,b)$, $D=(B,a)$, $E=(C,D)$,
+$F=(E,B)$ and $G=(F,F)$.
+
+* A first read of a computed register permits moving its producer
+  immediately before its consumer in the proof.
+  [`Slide.pull`](../FormalProof4FHE/TFHE/PBSSlideTrace.lean)
+  preserves the expression for every wire and permutes the query
+  list. `Slide.permute` carries the pivot property across this
+  permutation. The first pivot loss still costs at most $2^{-50}$.
+* On a first read of a primary ciphertext, translate its original
+  suffix mask in steps of 256 word units, or 128 for a double read.
+  The preceding history stays fixed. The grid count gives at most
+  $2^{-980}$ for each of at most $2^{846}$ patterns.
+  [`Slide.first_bound`](../FormalProof4FHE/TFHE/PBSSlideFirst.lean)
+  gives $2^{-134}$ for the first pivot loss there.
+
+A failed wiring check indicates the need for another argument.
+It gives no lower bound on the probability of a wrong result.
+
 #### Linked NAND circuits through 847 gates
 
 [`Fiber.used43`](../FormalProof4FHE/TFHE/PBSFiberStock.lean)
