@@ -627,6 +627,68 @@ and any out-of-range secret probability must together fit in
 $3071/2^{53}$ with this allocation. That step is open. The theorem makes
 no accumulated-noise distribution assumption.
 
+### Three conventional NANDs with one key
+
+[Triple.law](../FormalProof4FHE/TFHE/PBSTripleStock.lean) samples the
+binary and ternary secret, the two evaluation-key mask tables and the
+primitive evaluation-key errors once. For the ordinary circuit it samples
+four independent input encryptions. Equal plaintext bits are allowed.
+[Triple.shared and Triple.eval_eq](../FormalProof4FHE/TFHE/PBSTripleCircuit.lean)
+identify the prepared key used in all three calls to the native word model.
+No ciphertext of zero is added. The Stockham table and primitive row laws
+are parameters of the proof.
+
+For $y=\mathrm{NAND}(a,b)$ and $z=\mathrm{NAND}(c,d)$ the two results
+below concern different events.
+
+* [Triple.child41 and Triple.children40](../FormalProof4FHE/TFHE/PBSTripleStock.lean)
+  bound each child's failure at radius $1/44$ by $2^{-41}$ and the union
+  by $2^{-40}$. The proof checks each marginal under the same joint draw.
+* [Triple.parent_budget](../FormalProof4FHE/TFHE/PBSTripleBudget.lean)
+  bounds the probability that both children are within $1/42$ of their
+  intended encodings and $\mathrm{NAND}(y,z)$ misses that radius by
+  $5633/2^{53}+\Pr(\mathrm{silent})+\Pr(\mathrm{largeRows})$.
+  The constant includes $2^{-44}$ for the secret weights. This is a
+  joint probability, without conditioning on the children succeeding.
+
+The two remaining terms must sum to at most $2559/2^{53}$ to certify
+the parent at $2^{-40}$ using this allocation. **This is open.**
+The event `silent` requires all parent key-switch digits to vanish
+and a signed switching, gadget projection or energy check to fail.
+[Triple.inactive_range](../FormalProof4FHE/TFHE/PBSTripleSilent.lean)
+shows that then every one of the 394 suffix words lies in
+$[-2^{17},2^{17})$ modulo $2^{32}$. For a repeated child,
+`Triple.repeated_range` restricts the original child words to intervals
+around zero and the half turn. These restrictions alone give no
+probability estimate without a joint distribution bound.
+The event `largeRows` requires the row threshold to be exceeded for
+every primitive tape giving the sampled row words with zero input slot.
+[Triple.pending](../FormalProof4FHE/TFHE/PBSTripleBound.lean) applies
+pointwise to the actual tape. A fixed-input estimate alone cannot
+justify the row tail because the query depends on those very rows.
+
+#### Why the linear history test disappears
+
+[Triple.invariant](../FormalProof4FHE/TFHE/PBSTripleChild.lean) compensates
+a translation of the existing switch table by translating the original
+left input prefix of each child. The suffix digits stay fixed. A shift
+by a multiple of 65536 before narrowing shifts the 16-bit word exactly,
+including carries and wraparound. The body follows the secret dot
+product. Both switched addresses and both full child outputs stay fixed.
+[Triple.uniform_mask](../FormalProof4FHE/TFHE/PBSTriplePair.lean)
+therefore only needs a single nonzero parent digit to translate the
+parent's mask. That digit may have been used by both children. The
+translations are permutations used in the proof and require no runtime
+randomness.
+
+Setting `reuse = true` feeds $y$ to both parent inputs.
+`Triple.reuse_bound` counts the one child failure once. Separately,
+`Child.other = none` models a child receiving the same ciphertext twice.
+Its proof uses a prefix shift in multiples of 32768 to account for
+doubling. This latter case is covered by the rounding argument only.
+The stock four-input sampling theorem does not cover arbitrary sharing
+of leaf ciphertexts between the two children.
+
 ### Two previously bootstrapped operands
 
 [Shared.Circuit.stock_bound](../FormalProof4FHE/TFHE/PBSMergeStock.lean)

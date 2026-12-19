@@ -1,5 +1,6 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSDirectRow
+import FormalProof4FHE.TFHE.PBSTripleBudget
+import FormalProof4FHE.TFHE.PBSTripleSilent
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -197,4 +198,21 @@ example (s : Setup stock) (t : Stockham.Twiddles) (x : Tape stock)
   renewal s t x _ _ i j hk hx
 
 end Conventional
+
+namespace ThreeNand
+open Gates.Renew.Direct.Triple
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (i j k l : Bool) :
+    (law rows).real {w | childFail t false i j w ∨ childFail t true k l w} ≤ 1/2^40 :=
+  children40 rows t i j k l
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (i j k l : Bool) :
+    (law rows).real (Set.ofPred (parentFail t false i j k l)) ≤
+      5633/2^53 + unpaid t false i j k l rows :=
+  parent_budget t false i j k l rows
+
+example (t : Stockham.Twiddles) (i j k l : Bool) (v : Sample) :
+    (wires t true i j k l v).1 = (wires t true i j k l v).2 := by
+  rw [wires_eq]
+  rfl
+end ThreeNand
 end FormalProof4FHETest.PBSStock
