@@ -23,14 +23,18 @@ variable {s : Setup} {n m r : ℕ} (d : Data s) (width : d.shape.extra = 0)
     (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
     (wire : Wires s) (pre : Input) (ds : Draws s)
 
+def replayChain (result : WhirGkrExecution.Draws s) : WhirGkrLayout.Chain s n m :=
+  { c with mu := result.mu, zk := result.zk, layers := result.layers }
+
 def terminalCheck :=
-  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ _ => .pure (some (suffix a x d (terminal d) c))⟩
+  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ result =>
+    .pure (some (suffix a x d (terminal d) (replayChain c result)))⟩
   next (segment pr fuel.val session pre ds) fun rest =>
     scalar pr fuel.val deltaTag (pre ++ rest)
 
 private theorem terminalJoin {mid : Input} {values} {log more : SeedLog} {out}
     (path : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (mid,values) log)
-    (last : SeedRun w (scalar pr fuel.val deltaTag (mid ++ suffix a x d (terminal d) c)) out more) :
+    (last : SeedRun w (scalar pr fuel.val deltaTag (mid ++ suffix a x d (terminal d) (replayChain c values))) out more) :
     SeedRun w (terminalCheck d a x c fuel pr wire pre ds) out (log ++ more) := by
   have pass : Passed w log (WhirGkrExecution.execute pr fuel.val wire pre) (mid,values) := by
     unfold Passed
@@ -41,9 +45,10 @@ private theorem terminalJoin {mid : Input} {values} {log more : SeedLog} {out}
   have eq : pre ++ mid.drop pre.length = mid :=
     (congrArg (· ++ mid.drop pre.length) (List.prefix_iff_eq_take.mp sub)).trans
       (List.take_append_drop _ _)
-  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ _ => .pure (some (suffix a x d (terminal d) c))⟩
+  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ result =>
+    .pure (some (suffix a x d (terminal d) (replayChain c result)))⟩
   have part : Run w (segment pr fuel.val session pre ds)
-      (mid.drop pre.length ++ suffix a x d (terminal d) c) log := by
+      (mid.drop pre.length ++ suffix a x d (terminal d) (replayChain c values)) log := by
     rw [WhirGkrLink.segment,← List.append_nil log,← List.append_nil ([] : SeedLog)]
     exact WhirHonestLoop.join path (WhirHonestLoop.join (pure_run _ _) (pure_run _ _))
   unfold terminalCheck
@@ -54,13 +59,13 @@ private theorem terminalJoin {mid : Input} {values} {log more : SeedLog} {out}
 def layerDraws (s : Setup) := 2 + 2*s.layers + s.layers*(s.layers+1)/2
 
 include spec prefixEq in
-theorem terminalDeltaExact (vs : Vec Four) (aux : Array U64 32768#usize) (start : Usize)
-    (size : vs.val.length = d.bank.size) (folds : TerminalValues vs d width size x c)
+theorem terminalDeltaExact {result : WhirGkrExecution.Draws s} (vs : Vec Four) (aux : Array U64 32768#usize) (start : Usize)
+    (size : vs.val.length = d.bank.size) (folds : TerminalValues vs d width size x (replayChain c result))
     (base : start.val = WhirGkrTerminal.start s)
     (room : start.val + 4*d.bank.size ≤ 32264)
     (source : ∀ j < 32768, laneField (laneAt aux j) = a j)
     (mid : Vec U8) (prior : Usize)
-    {result} {log : SeedLog}
+    {log : SeedLog}
     (path : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (octets mid.val,result) log)
     (fit : mid.val.length + terminalSize d.bank.size + 1378 ≤ Usize.max)
     (budget : prior.val + layerDraws s * fuel.val + fuel.val ≤ Usize.max)
@@ -72,7 +77,7 @@ theorem terminalDeltaExact (vs : Vec Four) (aux : Array U64 32768#usize) (start 
       live_delta ops domain before descriptor fuel spent = ok out ∧
       prior.val ≤ spent.val ∧
       GkrLive ops domain descriptor fuel pr w pre (octets mid.val) (layerDraws s) log
-        (spent.val - prior.val) ∧
+        (spent.val - prior.val) (gkrEvents result) ∧
       let program := terminalCheck d a x c fuel pr wire pre ds
       let history := log ++ more
       let draws := layerDraws s + 1
@@ -93,14 +98,14 @@ theorem terminalDeltaExact (vs : Vec Four) (aux : Array U64 32768#usize) (start 
   let spent := Usize.ofNatCore (prior.val + used) (by omega)
   have val : spent.val = prior.val + used := by simp only [spent,Usize.ofNatCore_val_eq]
   obtain ⟨rows,build,work,len,values,pads⟩ :=
-    terminalInputsExact vs aux start d width size a x c folds base room source
-  obtain ⟨fr,make,frameSize,msg⟩ := terminalSuffixExact d width rows len a x c values pads
+    terminalInputsExact vs aux start d width size a x (replayChain c result) folds base room source
+  obtain ⟨fr,make,frameSize,msg⟩ := terminalSuffixExact d width rows len a x (replayChain c result) values pads
   obtain ⟨before,append,eq⟩ := appendCursor mid (Vec.deref fr)
     (by change mid.val.length + fr.val.length ≤ _; omega)
   change before.val = mid.val ++ fr.val at eq
   have lenBefore : before.val.length = mid.val.length + terminalSize d.bank.size := by
     rw [eq,List.length_append,frameSize]
-  have input : octets before.val = octets mid.val ++ suffix a x d (terminal d) c := by
+  have input : octets before.val = octets mid.val ++ suffix a x d (terminal d) (replayChain c result) := by
     rw [eq,octets,List.map_append]
     exact congrArg (octets mid.val ++ ·) msg
   obtain ⟨out,more,delta,last⟩ := liveDeltaExact spec descriptor prefixEq fuel pr before spent

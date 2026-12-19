@@ -23,16 +23,16 @@ variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
 
 inductive GkrLive (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
     (fuel : Usize) (pr : Digest) (w : World) :
-    Input → Input → ℕ → SeedLog → ℕ → Prop
-  | frame (pre extra : Input) : GkrLive ops d desc fuel pr w pre (pre ++ extra) 0 [] 0
+    Input → Input → ℕ → SeedLog → ℕ → GkrEvents → Prop
+  | frame (pre extra : Input) : GkrLive ops d desc fuel pr w pre (pre ++ extra) 0 [] 0 []
   | draw (v out : Vec U8) (label : Slice U8) (x : K) (used : Usize) (log : SeedLog)
       (observed : Run w (scalar pr fuel.val (octets label.val) (octets v.val))
         (octets out.val,x) log)
       (exec : live_scalar ops d v desc label fuel = ok (some (out,bankCell x,used))) :
-      GkrLive ops d desc fuel pr w (octets v.val) (octets out.val) 1 log used.val
-  | seq {a b c n m l r u v} (left : GkrLive ops d desc fuel pr w a b n l u)
-      (right : GkrLive ops d desc fuel pr w b c m r v) :
-      GkrLive ops d desc fuel pr w a c (n+m) (l++r) (u+v)
+      GkrLive ops d desc fuel pr w (octets v.val) (octets out.val) 1 log used.val [(octets label.val,x)]
+  | seq {a b c n m l r u v xs ys} (left : GkrLive ops d desc fuel pr w a b n l u xs)
+      (right : GkrLive ops d desc fuel pr w b c m r v ys) :
+      GkrLive ops d desc fuel pr w a c (n+m) (l++r) (u+v) (xs++ys)
 
 private theorem gkrBytes (bs : Input) (fit : bs.length ≤ Usize.max) :
     ∃ v : Vec U8, octets v.val = bs := by
@@ -41,10 +41,10 @@ private theorem gkrBytes (bs : Input) (fit : bs.length ≤ Usize.max) :
   exact List.map_id bs
 
 include spec prefixEq in
-private theorem gkrCharge {a b : Input} {n : ℕ} {log : SeedLog}
-    (space : 34+8*fuel.val ≤ Usize.max) (path : GkrPath pr fuel w a b n log)
+private theorem gkrCharge {a b : Input} {n : ℕ} {log : SeedLog} {events : GkrEvents}
+    (space : 34+8*fuel.val ≤ Usize.max) (path : GkrPath pr fuel w a b n log events)
     (fit : b.length ≤ Usize.max) :
-    a.length ≤ b.length ∧ ∃ used, GkrLive ops d descriptor fuel pr w a b n log used ∧
+    a.length ≤ b.length ∧ ∃ used, GkrLive ops d descriptor fuel pr w a b n log used events ∧
       used ≤ n*fuel.val ∧ log.length = used+3*n ∧ (log.map liveOutput).sum = 8*used+64*n := by
   induction path with
   | frame pre extra =>
@@ -91,7 +91,7 @@ theorem gkrWorkExact {s : Setup} (wire : Wires s) {pre post : Input} {ds} {log :
     (run : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (post,ds) log)
     (fit : post.length ≤ Usize.max) :
     let n := 2 + 2*s.layers + s.layers*(s.layers+1)/2
-    ∃ used, GkrLive ops d descriptor fuel pr w pre post n log used ∧
+    ∃ used, GkrLive ops d descriptor fuel pr w pre post n log used (gkrEvents ds) ∧
       used ≤ n*fuel.val ∧ log.length = used+3*n ∧ (log.map liveOutput).sum = 8*used+64*n :=
   (gkrCharge spec descriptor prefixEq fuel pr space (gkrExecutionPath pr fuel wire run) fit).2
 
