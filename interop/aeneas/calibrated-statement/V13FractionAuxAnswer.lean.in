@@ -55,7 +55,7 @@ theorem auxAnswer (plan : AuxPlan d l r)
   refine ⟨plan,angles,fun z => ?_⟩
   obtain ⟨word,h⟩ := active z
   obtain ⟨v,run,work⟩ := auxColumnExact d l r z plan
-  have init : sparseTerms (Vec.with_capacity (Usize × Four) 17764#usize) = [] := rfl
+  have init : sparseTerms (Vec.with_capacity (Usize × Four) 21813#usize) = [] := rfl
   refine ⟨v,word,run,work,h,fun a => ?_⟩
   rw [work.writes.terms,init,List.nil_append,h.word,decodeGateWord,terms]
 

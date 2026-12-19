@@ -25,7 +25,7 @@ open lanes.chain (LayerProof)
 open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
 open WhirNativeTableLayout (rotationLength switchingLength)
 variable (p : NativePlan) (l r : FracResponse) (z : K)
-local notation "Empty" => Vec.with_capacity (Usize × Four) 17764#usize
+local notation "Empty" => Vec.with_capacity (Usize × Four) 21813#usize
 local notation "RunAux" => lanes.ledger.aux_comparisons (bankCell z) l.fst l.zk
     (Vec.deref l.layers) r.fst r.zk (Vec.deref r.layers)
 
