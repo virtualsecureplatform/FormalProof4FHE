@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMergeStock
+import FormalProof4FHE.TFHE.PBSDirectRow
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -185,4 +185,16 @@ example (bits : ℕ → Bool) (i : ℕ) (ops : List Op) :
   rw [xor_truth]
   simp
 end Merge
+
+namespace Conventional
+open Gates.Renew.Direct
+open scoped BigOperators
+
+example (s : Setup stock) (t : Stockham.Twiddles) (x : Tape stock)
+    (a b c d : Tree) (i j : Bool) (hk : FitsKey Gates.joint s) (hx : x none = 0) :
+    (𝔼 R, 𝔼 W, flag (Gates.Renew.Direct.failure s t x (.gate a b) (.gate c d) i j R W)) ≤
+      5121/2^53 + remainder s t x (.gate a b) (.gate c d) hk :=
+  renewal s t x _ _ i j hk hx
+
+end Conventional
 end FormalProof4FHETest.PBSStock

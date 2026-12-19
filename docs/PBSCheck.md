@@ -577,6 +577,56 @@ example, `[⟨.nand,false,by decide⟩,⟨.xorGate,true,by decide⟩]` applies
 XOR with a fresh encryption of true and then NAND with a fresh
 encryption of false.
 
+### Conventional NAND on two previous outputs
+
+[Direct.renewal](../FormalProof4FHE/TFHE/PBSDirectRenew.lean) gives a
+**partial bound** for the ordinary NAND evaluator with one shared key.
+Each operand may be an arbitrary fixed NAND tree. Evaluation uses the
+same switch masks $W$, ring masks $R$ and row errors throughout both
+trees and at the parent. It draws no extra ciphertexts or operand masks.
+
+Fix the leaves, the Stockham table, a secret of low weight at most 409
+and high weight at most 694, and any primitive error tape $x$ with
+$x(\mathrm{none})=0$. This zero slot ensures that the already encrypted
+input receives no second input error. Average over independent uniform
+$W,R$. For any fixed input bits, let $F$ mean that both child phases
+are within $1/42$ turn of their respective encodings and the parent
+misses the same strict radius around the NAND result. Lean proves
+
+$$
+\Pr(F)\le 5121/2^{53}+\Pr(\mathrm{gap}\cap\mathrm{rounding})
+  +\Pr(\mathrm{rowsBad}).
+$$
+
+This bounds a joint event. Dividing by the probability of correct children
+would change the bound. [Direct.radius](../FormalProof4FHE/TFHE/PBSDirectRadius.lean)
+uses the $2/42$ input margin, including wraparound, and proves a strict
+$1/42$ output margin when the checks pass. Neither radius depends on
+tree depth.
+
+[Direct.Free](../FormalProof4FHE/TFHE/PBSDirectHistory.lean) asks whether
+a linear combination of switch-mask translations over $\mathbb Z/65536$
+leaves every prior switch response fixed and translates the current
+mask by an arbitrary vector. The proof averages permutations of the
+original table. [One unused row](../FormalProof4FHE/TFHE/PBSDirectRow.lean)
+selected by a nonzero digit suffices. An exact repeat of a previous
+query always fails this test. Such a repeat alone implies no error.
+
+On histories passing the test, the joint cost of exceeding the signed
+switch threshold $1200/65536$ is at most $2^{-53}$. The joint cost of
+a gadget projection or digit energy exception is at most $5/2^{43}$,
+including a union over 2048 possible initial rotations. Their sum gives
+the first term above. The second term counts rounding exceptions on
+histories failing the test. The third counts large signed key-switch or
+blind-rotation row sums. Earlier outputs depend on the same error tape
+that supplies those rows, so a fixed-input row tail cannot be applied
+directly to the selected input.
+
+To reach $2^{-40}$, the remaining terms averaged under primitive sampling
+and any out-of-range secret probability must together fit in
+$3071/2^{53}$ with this allocation. That step is open. The theorem makes
+no accumulated-noise distribution assumption.
+
 ### Two previously bootstrapped operands
 
 [Shared.Circuit.stock_bound](../FormalProof4FHE/TFHE/PBSMergeStock.lean)
