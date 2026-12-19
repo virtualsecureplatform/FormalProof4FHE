@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open scoped Classical
+variable {N : Usize} (b : SourceBank 0) (size : N.val = b.size)
+
+local notation "RootsSrc" => publicRootArray N (fun i => b.root (Fin.cast size i))
+
+def sourceComparisons (x : SourceId b) :=
+  if srcRep b x = x then x.val else (srcRep b x).val + 1
+
+theorem sourceBudget :
+    (∑ x, sourceComparisons b x) ≤ b.size*(b.size-1)/2 := by
+  have point (x : SourceId b) : sourceComparisons b x ≤ x.val := by
+    rw [sourceComparisons]
+    split
+    · exact le_rfl
+    · rename_i ne
+      exact (lt_of_le_of_ne (srcFirst b (i := x) (j := x) rfl) ne : srcRep b x < x)
+  have eq : (∑ x : SourceId b, x.val) = b.size*(b.size-1)/2 := by
+    rw [← Finset.sum_range_id,← Fin.sum_univ_eq_sum_range]
+  rw [← eq]
+  exact Finset.sum_le_sum fun x _ => point x
+
+structure SourceLayout (v : Array Usize N × Usize) : Prop where
+  run : root_layout RootsSrc = ok v
+  path : WriterLoop (SourceStep b size) (Array.repeat N 0#usize,0#usize,0#usize) v b.size
+  roots : SourceMap b v.1 b.size
+  rows : v.2.val = WhirUsedSources.count b
+  search : ∀ (x : SourceId b) (i : Usize), i.val = x.val →
+    ∃ r, v.1.val[x.val]? = some r ∧ first_root RootsSrc i = ok r ∧
+      WriterLoop (first_root_loop.body RootsSrc i) 0#usize r (srcRep b x).val
+  budget : (∑ x, sourceComparisons b x) ≤ b.size*(b.size-1)/2
+
+theorem rootLayoutExact (cap : b.size ≤ 25) :
+    ∃ v, SourceLayout b size v := by
+  obtain ⟨w,k,path,roots,paid⟩ := sourceRun b size cap b.size (Array.repeat N 0#usize)
+    0#usize 0#usize (Nat.zero_add _) (by intro j lt; exact False.elim (Nat.not_lt_zero _ lt))
+    (by rw [show (0#usize).val = 0 by rfl,aliasZero])
+  refine ⟨(w,k),path.run,path,roots,paid,?_,sourceBudget b⟩
+  intro x i h
+  obtain ⟨r,get,val⟩ := roots x x.isLt
+  obtain ⟨r',run,vr,walk⟩ := sourceFirstExact b size i x h
+  have eq : r = r' := UScalar.eq_of_val_eq (val.trans vr.symm)
+  subst r'
+  exact ⟨r,get,run,walk⟩
+
+end
+end v13_kernel

@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirNativeFractionMultiTerms (column)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionAuxGkr (mult)
+open WhirGkrCircuit (spec)
+open WhirOtp (Memory eval pad)
+open WhirHonestNativeSchema (blind switchBank)
+open NativeRootMessage (Digest)
+open WhirDeltaExecution (Built)
+variable (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (c : Circuit equations gates 11) (d : NativePlan)
+    (x y : Built) (l r : FracResponse) (rest : Memory → K → K)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+structure MultiAnswer (u : SM) (v : TM) (angles : PbsAngles) (z : K)
+    (aux : SparseWords) (w : Four) (out : SparseWords) : Prop where
+  previous : AuxAnswer p c d l r rest angles z aux w
+  run : lanes.ledger.multiplicities (bankCell z) (shortWeights x.1 1534#usize)
+    (shortWeights y.1 255#usize) l.delta r.delta u.2 v.2 = ok (some out)
+  work : MultiWork d u.2 v.2 z out
+  ledger : ∀ mem, total mem z c = eval mem (sparseTerms aux) + (fromColumn w * pad mem 0 +
+    (eval mem (sparseTerms out) + rest mem z))
+
+structure MultiHeader : Prop where
+  plan : AuxPlan d l r
+  links : MultiLinks a b d x y l r
+  columns : FracColumnsResult x y l r
+  run : ∃ u v angles, SourcePair a b u v ∧ ∀ z, ∃ aux w out,
+    MultiAnswer p c d x y l r rest u v angles z aux w out
+
+theorem multiAnswer (prev : AuxHeader p c d l r rest)
+    (h : MultiLinks a b d x y l r) (cols : FracColumnsResult x y l r) :
+    MultiHeader p a b c d x y l r rest := by
+  obtain ⟨u,v,sources⟩ := sourcePair a b
+  have pos := multiPositions a b d x y l r h sources
+  obtain ⟨angles,run⟩ := prev.run
+  refine ⟨prev.plan,h,cols,u,v,angles,sources,fun z => ?_⟩
+  obtain ⟨aux,w,part⟩ := run z
+  obtain ⟨out,work⟩ := multiColumn d u.2 v.2 z pos
+  refine ⟨aux,w,out,part,?_,work,fun mem => ?_⟩
+  · rw [h.rotation,h.switching,h.first,h.second]
+    exact work.run
+  · rw [part.ledger,work.terms,WhirNativeFractionMultiTerms.compiled]
+
+end
+end v13_kernel

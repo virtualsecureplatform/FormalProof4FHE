@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (rot : Bool) (f n : Usize) (p d : K) (fit : f.val+28*n.val ≤ 32264)
+
+def multSumRow (k : Fin n.val) :=
+  limb (f.val+28*k.val+16) (groupWeight p d (groupAt rot k.val))
+
+def multSumBody (pair : SparseWords × Usize) :=
+  lanes.ledger.mult_sums_loop.body rot f n (multPowers p d) pair.1 pair.2
+
+include fit in
+theorem multSumStep (x : SparseWords) (i : Usize) (lt : i.val < n.val)
+    (room : (sparseTerms x).length+4 ≤ Usize.max) :
+    ∃ y j, multSumBody rot f n p d (x,i) = ok (cont (y,j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x y (multSumRow rot f n p d ⟨i.val,lt⟩) 4 := by
+  obtain ⟨g,eg,vg⟩ := multiGroup rot i
+  obtain ⟨r,b,er,eb,vb⟩ := fracScaledAdd f 28#usize i
+    (by change f.val+28*i.val ≤ _; omega)
+  change b.val = f.val+28*i.val at vb
+  have value := multiPowerAt p d g (by rw [vg]; exact multiGroupBound _ _)
+  rw [vg] at value
+  obtain ⟨o,y,eo,ey,h⟩ := auxAppend x b 16#usize (groupWeight p d (groupAt rot i.val))
+    (by change b.val+16+4 ≤ _; omega) room
+  rw [vb] at h
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  refine ⟨y,j,?_,vj,h⟩
+  simp only [multSumBody,lanes.ledger.mult_sums_loop.body,ite_eq_left
+    (show i < n from lt),eg,er,eb,eo,value,ey,ej,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (rot : Bool) (f n : Usize) (p d : K) (fit : f.val+28*n.val ≤ 32264)
+
+include fit in
+theorem multSumRun (x : SparseWords)
+    (room : (sparseTerms x).length+n.val*4 ≤ Usize.max) :
+    ∃ y, lanes.ledger.mult_sums x rot f n (bankCell p) (bankCell d) = ok y ∧
+      WriterLoop (multSumBody rot f n p d) (x,0#usize) y n.val ∧
+      LedgerEmit x y (sums rot f.val n.val p d) (n.val*4) := by
+  have aux (r : ℕ) (t : SparseWords) (i : Usize)
+      (eq : i.val+r = n.val) (size : (sparseTerms t).length + r*4 ≤ Usize.max) :
+      ∃ y, WriterLoop (multSumBody rot f n p d) (t,i) y r ∧
+        LedgerEmit t y (factorSuffix (multSumRow rot f n p d) i.val) (r*4) := by
+    induction r generalizing t i with
+    | zero =>
+      have fin : i.val = n.val := by omega
+      have no : ¬ i < n := by change ¬ i.val < n.val; omega
+      refine ⟨t,.stop ?_,?_⟩
+      · simp only [multSumBody,lanes.ledger.mult_sums_loop.body,no,ite_false]
+      · rw [fin,factorStop,Nat.zero_mul]
+        exact .empty _
+    | succ r ih =>
+      have lt : i.val < n.val := by omega
+      rw [Nat.succ_mul] at size
+      obtain ⟨y,j,step,pos,part⟩ := multSumStep rot f n p d fit t i lt (by omega)
+      obtain ⟨u,path,rest⟩ := ih y j (by omega) (by rw [part.length]; omega)
+      rw [pos] at rest
+      refine ⟨u,.more step path,?_⟩
+      rw [factorStep _ lt,Nat.succ_mul,Nat.add_comm (r*4) 4]
+      exact part.append rest
+  obtain ⟨y,path,done⟩ := aux n.val x 0#usize (Nat.zero_add _) room
+  rw [show (0#usize).val = 0 by rfl,factorStart] at done
+  refine ⟨y,?_,path,done⟩
+  simp only [lanes.ledger.mult_sums,auxMinus,ledgerTimes,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

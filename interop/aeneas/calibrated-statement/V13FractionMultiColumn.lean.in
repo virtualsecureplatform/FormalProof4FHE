@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirNativeFractionMultiTerms (column)
+
+variable (d : NativePlan) (l r : Usize) (z : K)
+local notation "StartM" => Vec.with_capacity (Usize × Four) 1921#usize
+local notation "PL" => z^(d.left.stage.mult.val+1)
+local notation "PR" => z^(d.right.stage.mult.val+1)
+local notation "RunMult" => lanes.ledger.multiplicities (bankCell z)
+  (shortWeights (reg d.left) 1534#usize) (shortWeights (reg d.right) 255#usize)
+  (bankCell d.left.stage.delta) (bankCell d.right.stage.delta) l r
+
+structure MultiWork (v : SparseWords) : Prop where
+  run : RunMult = ok (some v)
+  left : MultiPower z 131#usize l (d.left.stage.mult.val+1) 8
+  right : MultiPower z 262230#usize r (d.right.stage.mult.val+1) 19
+  paths : ∃ t, MultiSide d.left true 4138#usize 18#usize 0#usize 1534#usize PL StartM t ∧
+    MultiSide d.right false 22463#usize 13#usize 21504#usize 255#usize PR t v
+  terms : sparseTerms v = doubleColumn z d
+  count : (sparseTerms v).length = 1921
+  fit : Fits usable (sparseTerms v)
+
+theorem multiColumn (pos : MultiSlots d l r) : ∃ v, MultiWork d l r z v := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have empty : sparseTerms StartM = [] := rfl
+  obtain ⟨t,a⟩ := multiSideRun d.left true 4138#usize 18#usize 0#usize 1534#usize PL StartM
+    leftStart.symm leftWidth.symm (by decide) rfl rotationLength.symm
+    (by rw [empty]; exact le_trans (by decide) cap)
+  have done : (sparseTerms t).length = 1610 := by rw [a.count,empty]; rfl
+  obtain ⟨v,b⟩ := multiSideRun d.right false 22463#usize 13#usize 21504#usize 255#usize PR t
+    rightStart.symm rightWidth.symm (by decide) rfl switchingLength.symm
+    (by rw [done]; exact le_trans (by decide) cap)
+  obtain ⟨lp,rp⟩ := multPowerSlots z d l r pos
+  have h : sparseTerms v = doubleColumn z d := by rw [b.written,a.written,empty,List.nil_append]; rfl
+  refine ⟨v,?_,lp,rp,⟨t,a,b⟩,h,by rw [b.count,done]; rfl,by rw [h]; exact fits_append a.fit b.fit⟩
+  obtain ⟨i,ei,_,p1,_⟩ := lp
+  obtain ⟨j,ej,_,p2,_⟩ := rp
+  obtain ⟨u,_,run1,_,_,end1,_,_⟩ := a.sumAndWeights
+  obtain ⟨w,_,run2,_,_,end2,_,_⟩ := b.sumAndWeights
+  have sl : ¬ l > 72#usize := Nat.not_lt.mpr pos.left
+  have sr : ¬ r > 100#usize := Nat.not_lt.mpr pos.right
+  simp only [lanes.ledger.multiplicities,ite_eq_right sl,ite_eq_right sr,
+    ei,p1,run1,end1,ej,p2,run2,end2,bind_tc_ok]
+
+end
+end v13_kernel

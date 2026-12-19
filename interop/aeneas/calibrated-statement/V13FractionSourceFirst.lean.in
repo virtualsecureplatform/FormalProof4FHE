@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open scoped Classical
+variable {N : Usize} (b : SourceBank 0) (size : N.val = b.size)
+
+local notation "RootsSrc" => publicRootArray N (fun i => b.root (Fin.cast size i))
+
+theorem sourceTerminal (i j : Usize) (x : SourceId b) (xi : i.val = x.val)
+    (yj : j.val = (srcRep b x).val) :
+    first_root_loop.body RootsSrc i j = ok (done j) := by
+  have le : (srcRep b x).val ≤ x.val := srcFirst b (i := x) (j := x) rfl
+  by_cases eq : j = i
+  · subst j
+    simp only [first_root_loop.body,lt_irrefl,ite_false]
+  have ne : j.val ≠ i.val := fun e => eq (UScalar.eq_of_val_eq e)
+  rw [sourceCompare b size i j x (srcRep b x) xi yj (by omega),
+    ite_eq_left (WhirUsedSources.same_root b x)]
+
+theorem sourceFirstExact (i : Usize) (x : SourceId b) (xi : i.val = x.val) :
+    ∃ r, first_root RootsSrc i = ok r ∧ r.val = (srcRep b x).val ∧
+      WriterLoop (first_root_loop.body RootsSrc i) 0#usize r (srcRep b x).val := by
+  have le : (srcRep b x).val ≤ x.val := srcFirst b (i := x) (j := x) rfl
+  have walk (n : ℕ) (j : Usize) (rest : j.val + n = (srcRep b x).val) :
+      ∃ r : Usize, r.val = (srcRep b x).val ∧ WriterLoop (first_root_loop.body RootsSrc i) j r n := by
+    induction n generalizing j with
+    | zero => exact ⟨j,rest,.stop (sourceTerminal b size i j x xi rest)⟩
+    | succ n ih =>
+      have lt : j.val < i.val := by omega
+      let y : SourceId b := ⟨j.val,by omega⟩
+      have diff : b.root y ≠ b.root x := by
+        intro eq
+        have h : (srcRep b x).val ≤ j.val := srcFirst b eq
+        omega
+      obtain ⟨k,inc,vk⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := j) (y := 1#usize)
+          (by change j.val+1 ≤ _; exact lt.trans_le (by scalar_tac : i.val ≤ Usize.max)))
+      change k.val = j.val+1 at vk
+      obtain ⟨r,vr,path⟩ := ih k (by omega)
+      refine ⟨r,vr,.more ?_ path⟩
+      rw [sourceCompare b size i j x y xi rfl lt,ite_eq_right diff,inc,bind_tc_ok]
+  obtain ⟨r,vr,path⟩ := walk _ 0#usize (Nat.zero_add _)
+  exact ⟨r,path.run,vr,path⟩
+
+end
+end v13_kernel

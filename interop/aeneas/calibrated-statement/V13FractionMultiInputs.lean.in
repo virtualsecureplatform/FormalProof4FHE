@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirNativeFractionMultiTerms (column)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionAuxGkr (mult)
+open WhirGkrCircuit (spec)
+open WhirOtp (Memory eval pad)
+open WhirHonestNativeSchema (blind switchBank)
+open NativeRootMessage (Digest)
+open WhirDeltaExecution (Built)
+variable (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (c : Circuit equations gates 11) (d : NativePlan)
+    (x y : Built) (l r : FracResponse) (rest : Memory → K → K)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+structure SourcePair (u : SM) (v : TM) : Prop where
+  rotation : SourceLayout (blind a).bank rfl u
+  switching : SourceLayout (switchBank b).bank rfl v
+  left : root_layout (publicRootArray 18#usize a) = ok u
+  right : root_layout (publicRootArray 25#usize b) = ok v
+  rotationBudget : (∑ i, sourceComparisons (blind a).bank i) ≤ 153
+  switchingBudget : (∑ i, sourceComparisons (switchBank b).bank i) ≤ 300
+
+theorem sourcePair : ∃ u v, SourcePair a b u v := by
+  obtain ⟨u,hu⟩ := rootLayoutExact (N := 18#usize) (blind a).bank rfl (by change 18 ≤ 25; decide)
+  obtain ⟨v,hv⟩ := rootLayoutExact (N := 25#usize) (switchBank b).bank rfl (by exact le_rfl)
+  exact ⟨u,v,hu,hv,hu.run,hv.run,hu.budget.trans (by change 18*(18-1)/2 ≤ 153; decide),
+    hv.budget.trans (by change 25*(25-1)/2 ≤ 300; decide)⟩
+
+structure MultiLinks : Prop where
+  rotation : x.1 = reg d.left
+  switching : y.1 = reg d.right
+  first : l.delta = bankCell d.left.stage.delta
+  second : r.delta = bankCell d.right.stage.delta
+  left : d.left.stage.mult.val+1 = 131+WhirUsedSources.count (blind a).bank
+  right : d.right.stage.mult.val+1 = 262230+WhirUsedSources.count (switchBank b).bank
+
+theorem multiPositions (h : MultiLinks a b d x y l r) {u : SM} {v : TM}
+    (s : SourcePair a b u v) : MultiSlots d u.2 v.2 := by
+  have cap (u : WhirUsedSources.Bank 0) : WhirUsedSources.count u ≤ u.size*4 :=
+    (aliasFull u).symm.trans_le (aliasBound u _)
+  exact ⟨s.rotation.rows.trans_le (cap (blind a).bank),
+    s.switching.rows.trans_le (cap (switchBank b).bank),
+    h.left.trans (congrArg (131+·) s.rotation.rows.symm),
+    h.right.trans (congrArg (262230+·) s.switching.rows.symm)⟩
+
+end
+end v13_kernel
