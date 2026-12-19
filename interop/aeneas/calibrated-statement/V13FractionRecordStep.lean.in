@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirNativeFractionMeter (start rate)
+
+structure FracStep (x : ReplyTape) (e : Observation) (y : ReplyTape) : Prop where
+  commands : y.commands.val = x.commands.val + 1
+  opened : y.starts.val = x.starts.val + start e
+  sent : y.absorbed.val = x.absorbed.val + input e
+  padded : y.blocks.val = x.blocks.val + rate e
+  written : octets y.bytes.val = octets x.bytes.val ++ WhirHonestNativeReplies.bytesOf e
+
+theorem fractionRequest (t : ReplyTape) (msg : Input) (n : Usize)
+    (size : n.val = msg.length) (room : t.commands.val+1 ≤ Usize.max)
+    (count : t.starts.val+1 ≤ Usize.max)
+    (space : t.absorbed.val+msg.length+42 ≤ Usize.max)
+    (pad : t.blocks.val+(1+(42+msg.length)/136) ≤ Usize.max) :
+    ∃ u, t.request n = ok u ∧ FracStep t (.start msg) u := by
+  obtain ⟨a,ha,va⟩ := WP.spec_imp_exists (Usize.add_spec (x := t.commands) (y := 1#usize) room)
+  obtain ⟨b,hb,vb⟩ := WP.spec_imp_exists (Usize.add_spec (x := t.starts) (y := 1#usize) count)
+  obtain ⟨c,hc,vc⟩ := WP.spec_imp_exists (Usize.add_spec (x := t.absorbed) (y := n) (by omega))
+  obtain ⟨d,hd,vd⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 42#usize) (y := n) (by change 42+n.val ≤ _; omega))
+  change d.val = 42 + n.val at vd
+  obtain ⟨e,he,ve⟩ := WP.spec_imp_exists (Usize.div_spec d (y := 136#usize) (by decide))
+  change e.val = d.val / 136 at ve
+  obtain ⟨f,hf,vf⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 1#usize) (y := e) (by change 1+e.val ≤ _; omega))
+  change f.val = 1+e.val at vf
+  obtain ⟨g,hg,vg⟩ := WP.spec_imp_exists (Usize.add_spec (x := t.blocks) (y := f) (by omega))
+  rw [size] at vc
+  rw [vf,ve,vd,size] at vg
+  refine ⟨⟨t.bytes,a,b,c,g⟩,?_,va,vb,vc,vg,(List.append_nil _).symm⟩
+  simp only [ReplyTape.request,ha,hb,hc,hd,he,hf,hg,bind_tc_ok]
+
+theorem fractionRead {N : Usize} (t : ReplyTape) (key : Input) (off : ℕ)
+    (data : Array U8 N) (room : t.commands.val+1 ≤ Usize.max)
+    (fit : t.bytes.val.length + N.val ≤ Usize.max) :
+    ∃ u, t.read data = ok u ∧ FracStep t (.output key off (octets data.val)) u := by
+  obtain ⟨a,ha,va⟩ := WP.spec_imp_exists (Usize.add_spec (x := t.commands) (y := 1#usize) room)
+  obtain ⟨v,hv,eq⟩ := appendCursor t.bytes (Array.to_slice data)
+    (by change t.bytes.val.length + data.val.length ≤ _; rwa [Array.length_eq])
+  refine ⟨{t with commands := a, bytes := v},?_,va,rfl,rfl,rfl,?_⟩
+  · simp only [ReplyTape.read,ha,lift,hv,bind_tc_ok]
+  · change octets v.val = octets t.bytes.val ++ octets data.val
+    rw [eq,octets,List.map_append]
+    rfl
+
+end
+end v13_kernel

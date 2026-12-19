@@ -20,9 +20,60 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "349dfe25b24d2016395bf49ca718e372fdcf82455f955bec45d34ad0f91a5755"
+    writer_digest = "0d16c0c9cd1cc70af6531c0a37ccdfce907ba6ecc6b353410f07d45d8d257d4f"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
+    fork_oracle = """impl kernel::ForkOracle for Shake256 {
+    fn read64(&self, input: &[u8]) -> [u8; 64] {
+        let mut state = self.clone();
+        state.update(input);
+        let mut out = [0; 64];
+        state.finalize_xof().read(&mut out);
+        out
+    }
+
+    fn start(&self, input: &[u8]) {
+        let mut state = self.clone();
+        state.update(input);
+        let _ = state.finalize_xof();
+    }
+}"""
+    live_xof = """struct Streams {
+    reader: sha3::Shake256Reader,
+    receipt: Shake256,
+    receipt_len: usize,
+}
+
+impl kernel::LiveXof<Streams> for Shake256 {
+    fn open(&self, pending: &[u8], tag: &[u8; 34]) -> Streams {
+        let mut request = self.clone();
+        request.update(pending);
+        let mut receipt = self.clone();
+        receipt.update(tag);
+        Streams {
+            reader: request.finalize_xof(),
+            receipt,
+            receipt_len: tag.len(),
+        }
+    }
+
+    fn trial(&self, state: &mut Streams) -> [u8; 8] {
+        let mut bytes = [0; 8];
+        state.reader.read(&mut bytes);
+        bytes
+    }
+
+    fn absorb(&self, state: &mut Streams, bytes: &[u8; 8]) {
+        state.receipt.update(bytes);
+        state.receipt_len += bytes.len();
+    }
+
+    fn digest(&self, state: Streams) -> [u8; 64] {
+        let mut digest = [0; 64];
+        state.receipt.finalize_xof().read(&mut digest);
+        digest
+    }
+}"""
     engine = """impl kernel::GateEngine for Engine<'_> {
         fn message(&self, i: usize, claim: Cell) -> Option<[Cell; 4]> {
             fold::gate_round(self.aux, self.gm, self.table, i, self.rho, claim)
@@ -101,6 +152,19 @@ impl BranchDraws {
 pub fn draw_tables(
     slot: u64,
     salt: super::Salt,
+    pre: Vec<u8>,
+    tables: &[LiveTable<'_>],
+    fuel: usize,
+    attempts: usize,
+) -> Option<BranchDraws> {
+    let domain = Domain::Online(slot, salt).shake();
+    draw_tables_with(&domain, slot, salt, pre, tables, fuel, attempts)
+}
+
+fn draw_tables_with(
+    domain: &impl kernel::LiveXof<Streams>,
+    slot: u64,
+    salt: super::Salt,
     mut pre: Vec<u8>,
     tables: &[LiveTable<'_>],
     fuel: usize,
@@ -121,9 +185,8 @@ pub fn draw_tables(
         pre.try_reserve_exact(growth.checked_mul(tables.len())?)
             .ok()?;
     }
-    let domain = Domain::Online(slot, salt).shake();
     let (post, pairs, groups, trials) = kernel::live_tables(
-        &domain,
+        domain,
         pre,
         include_bytes!("scalar.bin"),
         fuel,
@@ -290,17 +353,17 @@ fn terminal_bank<S: fold::StageRead>(
     }
 }
 
-struct LayerCursor {
+struct LayerCursor<'a, D> {
     post: Vec<u8>,
     trials: usize,
-    domain: Shake256,
+    domain: &'a D,
     fuel: usize,
 }
 
-impl LayerCursor {
+impl<D: kernel::LiveXof<Streams>> LayerCursor<'_, D> {
     fn draw(&mut self, request: kernel::GkrRequest) -> Option<Cell> {
         let (post, x, total) = kernel::gkr_draw(
-            &self.domain,
+            self.domain,
             std::mem::take(&mut self.post),
             include_bytes!("scalar.bin"),
             request,
@@ -313,7 +376,7 @@ impl LayerCursor {
     }
 }
 
-impl fold::LayerDraw for LayerCursor {
+impl<D: kernel::LiveXof<Streams>> fold::LayerDraw for LayerCursor<'_, D> {
     fn alpha(&mut self) -> Option<Cell> {
         self.draw(kernel::GkrRequest::Alpha)
     }
@@ -352,14 +415,25 @@ impl BranchLayers {
         writer: &mut W,
         terminal: impl FnOnce(&mut W, Cell, &[Cell]) -> Option<(Vec<Cell>, T)>,
     ) -> Option<(RegisteredBranch, T)> {
+        let domain = Domain::Online(self.draws.slot, self.draws.salt).shake();
+        self.run_layers_with(&domain, layout, aux, writer, terminal)
+    }
+
+    fn run_layers_with<W: GkrWriter, T>(
+        self,
+        domain: &impl kernel::LiveXof<Streams>,
+        layout: GkrLayout,
+        aux: &Auxiliary,
+        writer: &mut W,
+        terminal: impl FnOnce(&mut W, Cell, &[Cell]) -> Option<(Vec<Cell>, T)>,
+    ) -> Option<(RegisteredBranch, T)> {
         let BranchDraws {
-            slot,
-            salt,
             fuel,
             post,
             groups,
             trials,
             pairs,
+            ..
         } = self.draws;
         let slots = self.top.sums.len();
         let (offset, rounds, region) = layout.regions(slots)?;
@@ -367,7 +441,7 @@ impl BranchLayers {
         let mut cursor = LayerCursor {
             post,
             trials,
-            domain: Domain::Online(slot, salt).shake(),
+            domain,
             fuel,
         };
         // Each draw adds at most 1360 bytes. Allow nine bytes per ordinal.
@@ -398,7 +472,7 @@ impl BranchLayers {
             .ok()?;
         cursor.post.extend_from_slice(&suffix);
         let (post, delta, trials) = kernel::live_delta(
-            &cursor.domain,
+            cursor.domain,
             cursor.post,
             include_bytes!("scalar.bin"),
             fuel,
@@ -496,7 +570,8 @@ impl RegisteredBranch {
     segment = gate.split("pubstructSegment<'a>{", 1)
     if len(segment) != 2 or "pub" in segment[1].split("}", 1)[0]:
         raise SystemExit("Review retained gate state visibility")
-    for part in (engine, frames, lookup, ordered, columns, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
+    for part in (fork_oracle, live_xof, engine, frames, lookup, ordered, columns, schedule, stage,
+                 "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
             raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
 
@@ -885,7 +960,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionFork\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionWidths\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1017,7 +1092,11 @@ def main():
                        "V13FractionMaskPlan.lean.in", "V13FractionChoice.lean.in",
                        "V13FractionSplit.lean.in", "V13FractionSideCost.lean.in",
                        "V13FractionPairCost.lean.in", "V13FractionComparisons.lean.in",
-                       "V13FractionGuardReplay.lean.in",
+                       "V13FractionGuardReplay.lean.in", "V13FractionUsage.lean.in",
+                       "V13FractionUsageBranch.lean.in", "V13FractionUsageProfile.lean.in",
+                       "V13FractionUsagePair.lean.in", "V13FractionRecordStep.lean.in",
+                       "V13FractionResponseLog.lean.in", "V13FractionRecordFull.lean.in",
+                       "V13FractionRecording.lean.in", "V13FractionRegisteredRecord.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1039,7 +1118,9 @@ def main():
                    "WhirNativeFractionCost", "WhirNativeFractionSource", "WhirNativeFractionIndex",
                    "WhirNativeFractionGroups", "WhirNativeFractionReplay", "WhirNativeFractionEvents",
                    "WhirNativeFractionProgram", "WhirNativeFractionBounds", "WhirNativeFractionProducts",
-                   "WhirNativeFractionGrowth", "WhirNativeFractionAddress", "WhirNativeFractionFork"):
+                   "WhirNativeFractionGrowth", "WhirNativeFractionAddress", "WhirNativeFractionFork",
+                   "WhirNativeFractionMeter", "WhirNativeFractionWords", "WhirNativeFractionScalar",
+                   "WhirNativeFractionTraffic", "WhirNativeFractionSchedule", "WhirNativeFractionWidths"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1265,7 +1346,11 @@ def main():
                      "fractionRotationDimensions", "fractionSwitchingDimensions", "fractionRotationRoom",
                      "fractionSwitchingRoom", "fractionMaskPlan", "fractionRecipeLeft",
                      "fractionRecipeRight", "fractionGuarded", "fractionPairSplit", "fractionSideCost",
-                     "fractionPairCost", "fractionComparisons", "fractionGuardReplay"):
+                     "fractionPairCost", "fractionComparisons", "fractionGuardReplay", "fractionUnion",
+                     "fractionUsage", "fractionUsageFork", "fractionUsageBranch", "fractionRotationCost",
+                     "fractionSwitchingCost", "fractionTotalCost", "fractionUsagePair", "fractionRequest",
+                     "fractionRead", "fractionRecordCons", "fractionRecordFull", "fractionRecording",
+                     "fractionRegisteredRecord"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1284,7 +1369,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionFork '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionWidths '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

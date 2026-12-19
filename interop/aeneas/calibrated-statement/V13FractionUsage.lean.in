@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+
+structure FracUsage (l : Log) (requests inputBytes outputBytes : ℕ) : Prop where
+  valid : Valid l
+  opens : starts l = requests
+  sent : absorbed l = inputBytes
+  received : (answers l).length = outputBytes
+
+theorem fractionUnion {l r : Log} {s t i j a b : ℕ}
+    (h : FracUsage l s i a) (k : FracUsage r t j b) :
+    FracUsage (l ++ r) (s+t) (i+j) (a+b) := by
+  refine ⟨WhirNativeFractionMeter.union h.valid k.valid,?_,?_,?_⟩
+  · rw [← h.opens,← k.opens]
+    simp only [starts,List.map_append,List.sum_append]
+  · rw [← h.sent,← k.sent]
+    simp only [absorbed,List.map_append,List.sum_append]
+  · rw [← h.received,← k.received]
+    simp only [answers,List.flatMap_append,List.length_append]
+
+theorem fractionUsage {l : Log} {n t c : ℕ} (h : Traffic l n t c) :
+    FracUsage l (2*n) (c+8*t) (8*t+64*n) := ⟨h.valid,h.opened,h.hashed,h.received⟩
+
+theorem fractionUsageFork {D : Type} {ops : ForkOracle D} {d : D} {f : LookupFrames}
+    {pr : Digest} {w : World} {a b : Array U8 64#usize} {x y : Digest}
+    {pre : Vec U8} {l : Log} (h : FracChild ops d f pr w a b x y pre l) :
+    FracUsage l 4 2620 192 := by
+  have run := fractionForkNative pr (registered x y) w
+  have eq := (congrArg Prod.snd h.begin).symm.trans (congrArg Prod.snd run)
+  change l = detachedLog w _ _ _ at eq
+  have cap : absorbed l = 2620 := by
+    have same : input = forkAbsorb := by funext z; cases z <;> rfl
+    rw [absorbed,same]
+    exact h.absorbed
+  refine ⟨?_,?_,cap,?_⟩
+  · rw [eq]
+    simp [detachedLog,forkLog,Valid,Allowed,InputIndexedOracle.bytes_length]
+  · rw [eq]
+    rfl
+  · rw [eq]
+    simp [detachedLog,forkLog,answers,WhirHonestNativeReplies.bytesOf,
+      InputIndexedOracle.bytes_length]
+
+end
+end v13_kernel

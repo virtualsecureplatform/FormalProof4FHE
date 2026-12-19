@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+structure FracRecording (l : Log) (trials : ℕ) (result : ReplyTape) : Prop where
+  capture : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init l result
+  replies : octets result.bytes.val = answers l
+  width : result.bytes.val.length = 22592 + 8*trials
+  room : result.bytes.val.length ≤ 47576
+  commands : result.commands.val = 1055 + trials
+  starts : result.starts.val = 702
+  sent : result.absorbed.val = 65426745 + 8*trials
+  padded : result.blocks.val = rateBlocks l
+  bound : result.blocks.val ≤ 482181
+
+theorem fractionRecording {l : Log} {t : ℕ} (counts : FracMeter l t) :
+    ∃ result, FracRecording l t result := by
+  let empty : ReplyTape := ⟨Vec.new U8,0#usize,0#usize,0#usize,0#usize⟩
+  obtain ⟨size,low,high,ok⟩ := counts
+  obtain ⟨valid,opened,sent,received⟩ := ok
+  have pad := WhirNativeFractionMeter.blockBound l
+  rw [opened,sent] at pad
+  have cap : 65451771 ≤ Usize.max := by scalar_tac
+  obtain ⟨z,full⟩ := fractionRecordFull l valid empty
+    (by change 0+l.length ≤ _; omega) (by change 0+starts l ≤ _; omega)
+    (by change 0+absorbed l+42 ≤ _; omega) (by change 0+rateBlocks l ≤ _; omega)
+    (by change 0+(answers l).length ≤ _; omega)
+  have bytes : octets z.bytes.val = answers l := full.written
+  have len := congrArg List.length bytes
+  simp only [octets,List.length_map,received] at len
+  have n := full.commands
+  have k := full.opened
+  have s := full.sent
+  have b := full.padded
+  change z.commands.val = 0 + _ at n
+  change z.starts.val = 0 + _ at k
+  change z.absorbed.val = 0 + _ at s
+  change z.blocks.val = 0 + _ at b
+  refine ⟨z,⟨empty,rfl,full⟩,bytes,len,by omega,by omega,by omega,by omega,by omega,by omega⟩
+
+end
+end v13_kernel
