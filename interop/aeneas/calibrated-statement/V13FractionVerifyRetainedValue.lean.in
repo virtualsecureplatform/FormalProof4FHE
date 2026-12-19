@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book affine Expr)
+open WhirGateBalance (balanced y ledger)
+open WhirOtp (Memory pad eval eval_block eval_scaled)
+open WhirStageWeights (blind End auxCols eval_append Book)
+open WhirAuxLinear (Ledger)
+variable (c : Circuit equations gates 11) (m : Memory) (z : K)
+    (a g : SparseWords) (aliases : ℕ)
+local notation "A" => bankMemory m 32768#usize
+local notation "G" => bankMemory (balanced c m) 32768#usize
+local notation "T" => WhirGateLayout.Expr.mk (pad m 32264) (sparseTerms a)
+local notation "P" => WhirRadixRows.Valid c m (WhirPbsWord.memory c m)
+local notation "C" => Ledger.constant (Book.bind (book c) 0 0) z
+local notation "F" => Ledger.auxValue (ledger c m) z
+
+theorem retainedAuxValue (first : FirstAux c z a aliases) :
+    affine m T = F := by
+  let e : End := ⟨0,0,0,fun _ => [],[],fun _ => 0,0,0,0,0⟩
+  rw [affine,first.apply e m]
+  simp only [auxCols,Fin.cons_zero,eval_append,eval_scaled,eval_block,
+    ledger,Ledger.auxValue,Ledger.auxTerms,Book.bind,neg_one_mul,sub_eq_add_neg,add_assoc]
+  rfl
+
+theorem retainedIdentity (valid : P) : (0 - F) - y c m z = C := by
+  rw [WhirGateBalance.aux c m valid z,zero_sub,neg_neg,add_sub_cancel_right]
+  rfl
+
+end
+end v13_kernel

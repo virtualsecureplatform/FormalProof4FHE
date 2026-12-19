@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book affine Expr)
+open WhirGateBalance (balanced y ledger)
+open WhirOtp (Memory pad eval eval_block eval_scaled)
+open WhirStageWeights (blind End auxCols eval_append Book)
+open WhirAuxLinear (Ledger)
+variable (c : Circuit equations gates 11) (m : Memory) (z : K)
+    (a g : SparseWords) (aliases : ℕ)
+local notation "A" => bankMemory m 32768#usize
+local notation "G" => bankMemory (balanced c m) 32768#usize
+local notation "T" => WhirGateLayout.Expr.mk (pad m 32264) (sparseTerms a)
+local notation "P" => WhirRadixRows.Valid c m (WhirPbsWord.memory c m)
+local notation "C" => Ledger.constant (Book.bind (book c) 0 0) z
+local notation "F" => Ledger.auxValue (ledger c m) z
+
+theorem retainedConstantExact (d : NativePlan) (l r : FracResponse)
+    (valid : P) (first : FirstAux c z a aliases) (last : LedgerResult d l r z c m g) :
+    lanes.ledger.retained_constant A G a g = ok (some (bankCell C,a,g)) ∧
+      ∃ x, AffinePath A a (bankCell (pad m 32264)) 0#usize x (sparseTerms a).length ∧
+        fromColumn x = F := by
+  have h := fracPad A m (histogramMemory _) 32264#usize (by decide)
+  change lanes.gate_pad A 32264#usize = ok (bankCell (pad m 32264)) at h
+  let expr : lanes.GateExpr := ⟨bankCell (pad m 32264),a⟩
+  have e : ExprRep expr T := ⟨decodeGateWord _,rfl⟩
+  obtain ⟨x,run,path,val⟩ := gateAffineExact A m (histogramMemory _) expr T e first.fit
+  have hx : fromColumn x = F := val.trans (retainedAuxValue c m z a aliases first)
+  refine ⟨?_,x,path,hx⟩
+  unfold expr at run
+  simp only [lanes.ledger.retained_constant,h,run,last.claim,bind_tc_ok,rawDifference,
+    emitZero,hx,decodeGateWord,retainedIdentity c m z valid]
+
+end
+end v13_kernel
