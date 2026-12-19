@@ -2438,7 +2438,7 @@ import FormalProof4FHE.TFHE.PBSFFTBackend
 import FormalProof4FHE.TFHE.PBSFiniteFFT
 import FormalProof4FHE.TFHE.PBSFinitePasses
 import FormalProof4FHE.TFHE.PBSGates
-import FormalProof4FHE.TFHE.PBSTripleBudget
+import FormalProof4FHE.TFHE.PBSAdaptiveFinal
 import FormalProof4FHE.TFHE.PBSTripleSilent
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid

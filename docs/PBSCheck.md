@@ -644,28 +644,73 @@ below concern different events.
 * [Triple.child41 and Triple.children40](../FormalProof4FHE/TFHE/PBSTripleStock.lean)
   bound each child's failure at radius $1/44$ by $2^{-41}$ and the union
   by $2^{-40}$. The proof checks each marginal under the same joint draw.
-* [Triple.parent_budget](../FormalProof4FHE/TFHE/PBSTripleBudget.lean)
-  bounds the probability that both children are within $1/42$ of their
-  intended encodings and $\mathrm{NAND}(y,z)$ misses that radius by
-  $5633/2^{53}+\Pr(\mathrm{silent})+\Pr(\mathrm{largeRows})$.
-  The constant includes $2^{-44}$ for the secret weights. This is a
-  joint probability, without conditioning on the children succeeding.
+* [Triple.enabled40 and Triple.parent_residual](../FormalProof4FHE/TFHE/PBSAdaptiveFinal.lean)
+  concern the event $F$ that both children are within $1/42$ turn of
+  their intended encodings and the parent misses that same strict
+  radius. Write $E$ for at least one nonzero parent switch digit.
+  Both results allow feeding the same child output to both parent inputs.
 
-The two remaining terms must sum to at most $2559/2^{53}$ to certify
-the parent at $2^{-40}$ using this allocation. **This is open.**
-The event `silent` requires all parent key-switch digits to vanish
-and a signed switching, gadget projection or energy check to fail.
+$$
+\Pr(F\cap E)\le 6815/2^{53}+2^{-630}<2^{-40},\qquad
+\Pr(F)\le 6815/2^{53}+2^{-630}+\Pr(\mathrm{dormancy}).
+$$
+
+The first probability is joint. There is no division by the probability
+that the children succeed or that a parent digit is nonzero.
+**The unconditional parent certificate remains open.** With this
+allocation the remaining allowance is $1377/2^{53}-2^{-630}$.
+
+#### Adaptive evaluation-key rows
+
+The proof uses the primitive row laws throughout. It does not assume
+a distribution for accumulated noise or independence of the chosen
+digits from the reused errors. The contributions below are union bounds.
+
+| Event | Probability bound |
+|---|---:|
+| Secret outside the two weight limits | $2^{-44}$ |
+| No unit coefficient in the high secret | $2^{-630}$ |
+| Signed switching, gadget projection or energy exception with a nonzero switch digit | $5121/2^{53}$ |
+| Blind-rotation row tail with a nonzero digit, valid window and both energy checks passing | $511/2^{52}$ |
+| Larger key-switch row tail | $2^{-46}$ |
+| Smaller key-switch row tail together with unfavorable signed rounding and a nonzero digit | $2^{-48}$ |
+
+For blind rotation, [Triple.same_path](../FormalProof4FHE/TFHE/PBSAdaptivePath.lean)
+matches the actual signed row sum and both digit energies to a reference
+execution with the same switched mask and initial rotation. Each fixed
+reference costs at most $2^{-52}$ by
+[Triple.fixed_tail](../FormalProof4FHE/TFHE/PBSAdaptiveRows.lean).
+The strict NAND window contains 511 possible rotation indices.
+[Triple.br_bound](../FormalProof4FHE/TFHE/PBSAdaptiveBR.lean) sums
+over those choices and averages the original mask tables. The reference
+executions exist only in the proof.
+
+For key switching, fix the blind-rotation rows and vary the switching
+errors. [Triple.same_parent](../FormalProof4FHE/TFHE/PBSAdaptiveChild.lean)
+proves that the two child rotation indices determine the entire
+parent query with the other draws fixed. [Triple.ks_adaptive](../FormalProof4FHE/TFHE/PBSAdaptiveKS.lean)
+charges for at most $2048^2$ possible pairs. A single threshold would
+give a loose bound. Instead, when the absolute signed rounding statistic
+is below 51, the switching term is at most $816/65536$ turn. This leaves
+an extra $24/4096$ turn for row noise compared with the original
+$1200/65536$ allowance. For the other values of the statistic,
+[Triple.weighted](../FormalProof4FHE/TFHE/PBSAdaptiveJoint.lean)
+uses permutations preserving the parent query to obtain a factor of
+$2^{-18}$ on the original row tail. No new row or mask is sampled at
+evaluation time.
+
+#### Remaining all-zero case
+
+[Triple.dormancy](../FormalProof4FHE/TFHE/PBSAdaptiveBudget.lean)
+requires every parent switch digit to vanish and at least one of the
+signed switching, gadget projection, digit energy or blind-rotation row
+checks to fail. [Triple.inactive_zero](../FormalProof4FHE/TFHE/PBSAdaptiveIdle.lean)
+proves that the signed key-switch row sum is exactly zero on that branch.
 [Triple.inactive_range](../FormalProof4FHE/TFHE/PBSTripleSilent.lean)
-shows that then every one of the 394 suffix words lies in
-$[-2^{17},2^{17})$ modulo $2^{32}$. For a repeated child,
-`Triple.repeated_range` restricts the original child words to intervals
-around zero and the half turn. These restrictions alone give no
-probability estimate without a joint distribution bound.
-The event `largeRows` requires the row threshold to be exceeded for
-every primitive tape giving the sampled row words with zero input slot.
-[Triple.pending](../FormalProof4FHE/TFHE/PBSTripleBound.lean) applies
-pointwise to the actual tape. A fixed-input estimate alone cannot
-justify the row tail because the query depends on those very rows.
+restricts all 394 suffix words to $[-2^{17},2^{17})$ modulo $2^{32}$.
+For a repeated child, `Triple.repeated_range` restricts the original child
+words to intervals around zero and the half turn. These restrictions
+alone give no probability estimate without a joint distribution bound.
 
 #### Why the linear history test disappears
 

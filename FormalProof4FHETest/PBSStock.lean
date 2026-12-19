@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTripleBudget
+import FormalProof4FHE.TFHE.PBSAdaptiveFinal
 import FormalProof4FHE.TFHE.PBSTripleSilent
 
 open FormalProof4FHE.TFHE.PBSCheck
@@ -214,5 +214,15 @@ example (t : Stockham.Twiddles) (i j k l : Bool) (v : Sample) :
     (wires t true i j k l v).1 = (wires t true i j k l v).2 := by
   rw [wires_eq]
   rfl
+
+-- Both distinct child outputs and a repeated wire. The event is joint.
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (reuse i j k l : Bool) :
+    (law rows).real {v | parentFail t reuse i j k l v ∧ enabled t reuse i j k l v} ≤ 1/2^40 :=
+  enabled40 t reuse i j k l rows
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (i j k l : Bool) :
+    (law rows).real (Set.ofPred (parentFail t false i j k l)) ≤
+      6815/2^53 + 1/2^630 + (law rows).real (Set.ofPred (dormancy t false i j k l)) :=
+  parent_residual t false i j k l rows
 end ThreeNand
 end FormalProof4FHETest.PBSStock
