@@ -759,6 +759,46 @@ doubling. This latter case is covered by the rounding argument only.
 The stock four-input sampling theorem does not cover arbitrary sharing
 of leaf ciphertexts between the two children.
 
+### Continuing a conventional NAND circuit at arbitrary depth
+
+[Feedback.nand40](../FormalProof4FHE/TFHE/PBSFeedback.lean) starts with
+either parent from the three-NAND theorem. Each later NAND takes the
+preceding ciphertext unchanged and one independently encrypted input
+bit. All gates use the same prepared key. No encryption of zero or
+mask refresh is required. With $m=3$ for distinct children or $m=2$
+for a repeated child, and $n$ subsequent NANDs, the joint bound is
+
+$$
+\Pr[\text{any used gate fails}]
+\le (m+1)2^{-41}+2^{-44}+n\cdot2955/2^{54}
+\le (m+n)2^{-40}.
+$$
+
+The child radius is $1/44$ turn. The parent and all later outputs
+have the same strict $1/42$-turn contract, including correct decoding.
+`Feedback.nandLinks` takes the subsequent plaintext bits in reverse
+execution order. The repeated case ignores the second child's inputs.
+
+[Feedback.reordered](../FormalProof4FHE/TFHE/PBSFeedbackLaw.lean)
+rearranges the primitive draw into the first gate's draw and the
+additional input samples. Both key tables occur once. `Feedback.start_eq`
+recovers the exact starting ciphertext and `Feedback.same_key` identifies
+the key in each later NAND. The starting ciphertext may be any function
+of the original draw, including its row errors.
+
+[Shared.edge_bound](../FormalProof4FHE/TFHE/PBSFeedbackStep.lean)
+and `Feedback.edge41` bound the joint event of an in-budget previous
+output and a failing next gate at any fixed depth by
+$2^{-44}+2955/2^{54}\le 2^{-41}$ after averaging over key generation.
+This allows earlier failures. `Shared.broken_bound` charges the secret
+exception only once when combined with `Feedback.risk_bound`. The
+proof uses independence of the next input encryption from the earlier
+draw. It imposes no independence on intermediate RLWE coefficients.
+
+Repeated use of a child as both operands is certified at the initial
+parent. Applying `NAND(x,x)` again at later links would remove the
+independent input used in the renewal proof and remains open.
+
 ### Two previously bootstrapped operands
 
 [Shared.Circuit.stock_bound](../FormalProof4FHE/TFHE/PBSMergeStock.lean)

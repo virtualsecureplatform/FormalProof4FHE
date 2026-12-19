@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSThreeNand
+import FormalProof4FHE.TFHE.PBSFeedback
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -213,6 +213,13 @@ example (t : Stockham.Twiddles) (i j k l : Bool) (v : Sample) :
     (wires t true i j k l v).1 = (wires t true i j k l v).2 := by
   rw [wires_eq]
   rfl
+
+-- Arbitrary depth after using the same output twice. Only two initial NANDs.
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : List Bool) (i j : Bool) :
+    (Feedback.draws rows (Feedback.nandLinks bits).length).real
+      (Set.ofPred (Feedback.failure t (Feedback.nandLinks bits) true i j false false)) ≤
+        (2 + (bits.length : ℝ))/2^40 := by
+  simpa [Feedback.gates] using Feedback.nand40 rows t true i j false false bits
 
 -- Both distinct child outputs and a repeated wire. The event is joint.
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (reuse i j k l : Bool) :
