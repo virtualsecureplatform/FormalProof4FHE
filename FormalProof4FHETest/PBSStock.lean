@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSFeedback
+import FormalProof4FHE.TFHE.PBSHistoryFinal
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -195,6 +195,22 @@ example (s : Setup stock) (t : Stockham.Twiddles) (x : Tape stock)
     (𝔼 R, 𝔼 W, flag (Gates.Renew.Direct.failure s t x (.gate a b) (.gate c d) i j R W)) ≤
       5121/2^53 + remainder s t x (.gate a b) (.gate c d) hk :=
   renewal s t x _ _ i j hk hx
+
+-- One initial NAND can use exactly the same encrypted wire twice.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (failed t bits [(0,0)])) ≤ 1/2^40 := by
+  simpa using layer40 t bits rows [(0,0)] (by decide) (by decide)
+    (by simp [onlyInputs,direct])
+
+-- Repeated NAND feedback does not duplicate key draws.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (d : ℕ) :
+    let os := List.replicate (d+1) ((0,0) : Op)
+    (stockLaw rows 1).real (Set.ofPred (failed t bits os)) ≤
+      os.length * (6816/2^53) + (stockLaw rows 1).real (Set.ofPred (remaining t bits os)) := by
+  intro os
+  apply stock_bound <;> simp [os]; omega
 
 end Conventional
 

@@ -577,6 +577,91 @@ example, `[⟨.nand,false,by decide⟩,⟨.xorGate,true,by decide⟩]` applies
 XOR with a fresh encryption of true and then NAND with a fresh
 encryption of false.
 
+### Conventional NAND circuits with arbitrary wiring
+
+[History.Circuit.execute](../FormalProof4FHE/TFHE/PBSHistoryCircuit.lean)
+evaluates a fixed list of NAND instructions using one prepared evaluation key.
+The last instruction is at the head. Each pair reads two registers, which
+may coincide, and pushes the result at register zero. All older wires remain
+available. For instance, `[(0,0),(0,1)]` computes $y=\mathrm{NAND}(a,b)$
+and then $\mathrm{NAND}(y,y)$. `eval_tree` proves agreement with the
+tree semantics even for shared ancestors. A gate is charged once regardless
+of its fan-out.
+
+[History.Circuit.stockLaw](../FormalProof4FHE/TFHE/PBSHistoryStock.lean)
+draws one binary and ternary secret, one mask and error per primary input,
+and one pair of mask tables with one primitive row-error tape for the
+entire circuit. Inputs use the ring error law. Evaluation consumes no
+other samples. The Stockham table, circuit, and plaintext bits are fixed
+before sampling. The failure event covers every register, including
+the original inputs. Success implies correct decoding and a strict
+$1/42$-turn radius throughout.
+
+**The general result has an open remainder.** For $G\ge 1$ instructions
+and at most $2G$ primary inputs,
+[History.Circuit.stock_bound](../FormalProof4FHE/TFHE/PBSHistoryFinal.lean)
+proves
+
+$$
+\Pr[\mathrm{failed}]\le G\frac{6816}{2^{53}}+\Pr[\mathrm{remaining}].
+$$
+
+The input count covers a circuit with unused primary inputs removed.
+`circuit_bound` retains the input count explicitly for larger input sets.
+`sufficient40` isolates the missing estimate
+$\Pr[\mathrm{remaining}]\le G\,1376/2^{53}$.
+The proof of `layer40` closes the bound for an arbitrary first layer
+including repeated reads of any primary input.
+
+#### What is charged
+
+* Secret weight and the absence of a unit high-secret coefficient cost
+  at most $2^{-44}+2^{-630}$ once. Each primary input costs $2^{-80}$.
+* For [a gate passing the mask tests](../FormalProof4FHE/TFHE/PBSHistoryRenew.lean),
+  signed switching and gadget rounding cost $5121/2^{53}$. The adaptive
+  row tails cost $1182/2^{53}$ in total. These are joint event bounds.
+  The proofs do not condition on passing the tests or on earlier success.
+* An [inactive first-layer query](../FormalProof4FHE/TFHE/PBSHistoryLeaf.lean)
+  costs at most $2^{-80}$ per gate. Translating eight suffix coordinates
+  of one original mask works even if both operands use it.
+
+The current query needs a translation of the existing switch table
+that preserves both operand histories. For the adaptive switching-error
+bound, each non-leaf operand needs a translation at its own root.
+The newer root's translation also preserves the older subtree.
+A repeated register requires just one operand translation.
+[History.peel](../FormalProof4FHE/TFHE/PBSHistoryMask.lean) preserves
+the other subtree's full trace, and
+[History.joint_test](../FormalProof4FHE/TFHE/PBSHistoryPath.lean)
+bounds a nonnegative indicator using reference outputs with at most
+$2048^2$ possible pairs of rotation cells. Those outputs use the same
+ring masks and ring errors. No independence of intermediate polynomial
+coefficients or of the two subtrees is assumed.
+
+[History.ks_bound and moderate](../FormalProof4FHE/TFHE/PBSHistoryKS.lean)
+give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
+[History.br_bound](../FormalProof4FHE/TFHE/PBSHistoryBR.lean) charges
+$511/2^{52}$ for blind rotation. None of these costs grows with the
+number of earlier gates.
+
+#### Where the proof stops
+
+`remaining` requires good primary inputs and secret, followed by a first
+failure at a gate with at least one feedback operand, a combined ciphertext
+never previously submitted, and a failed mask test.
+[History.Circuit.novel](../FormalProof4FHE/TFHE/PBSHistoryRepeat.lean)
+excludes exact repeats because valid operands determine the truth value
+from the combined phase and the same query produces the same ciphertext.
+
+[History.loop_limit](../FormalProof4FHE/TFHE/PBSHistoryCapacity.lean)
+shows that every chain $x_{i+1}=\mathrm{NAND}(x_i,x_i)$ of length
+greater than 5,516 has a query failing the current linear test.
+If every test passed, the table directions would realize all possible
+16-bit responses to the chain. There are only $394\cdot7\cdot2=5516$
+row coordinates. This limits that proof strategy. It gives no lower
+bound on decryption failure. A depth-independent proof must control
+failures on dependent histories even when those histories are common.
+
 ### Conventional NAND on two previous outputs
 
 [Direct.renewal](../FormalProof4FHE/TFHE/PBSDirectRenew.lean) gives a
