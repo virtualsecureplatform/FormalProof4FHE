@@ -1927,6 +1927,65 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Comparing two actual prefixes under one key
+
+The [window test](../FormalProof4FHE/TFHE/PBSWindowTests.lean)
+uses the real primary law and makes no rank check on the long
+continuation. It applies at every denominator $42\le d\le69$.
+At a fixed key $k$, let $p_i(k,z)$ be the primary probability that
+the key is active, gates 1 through $i+1$ are accurate and the last
+rotation frame is $z$. Keep that mass unnormalized. For the same
+transition and danger sets $U_j$ as above put
+
+$$
+ R_m(k,z)=\sum_{j<m}\mathbf 1\{z\in U_j(k)\},\qquad
+ D_h(m)=\mathbb E_k\sum_z (p_h(k,z)-p_0(k,z))R_m(k,z).
+$$
+
+A frame in the first-hit layer $L_i$ contributes $(m-1-i)_+$ to
+$R_m$. Safe cycles contribute zero. The signed difference compares
+just two **short** prefixes. The long continuation still uses
+exactly the key and errors that produced those prefixes.
+
+Let $F(i)$ be the probability of an active key and a failure among
+the first $i+1$ gates. The [disjoint first-hit split](../FormalProof4FHE/TFHE/PBSWindowSplit.lean)
+and [finite sum identity](../FormalProof4FHE/TFHE/PBSWindowBalance.lean) give
+
+$$
+ \sum_{i<h}\big(F(m+i)-F(i)\big)
+ =m\big(F(h)-F(0)\big)+D_h(m).
+$$
+
+The left side is at least $h(F(g)-F(h))$ whenever $g\le m$.
+The [prefix estimates](../FormalProof4FHE/TFHE/PBSWindowEarly.lean)
+give $F(5116)\le15/2^{44}$ and $F(4096)\le2^{-53}$. The
+inactive-key charge is at most $2^{-630}$. The factor 2,786
+from comparison with uniform frames is absent.
+
+For each row of the table take $m=r(4096/p)2^k$ with $p<r\le2p$
+and $0\le k<28$. These [endpoints](../FormalProof4FHE/TFHE/PBSWindowGrid.lean)
+round any remaining $g$ up by at most a factor $(p+1)/p$.
+Compare $D_h(m)$ to $mv/2^{40}$ at each listed point.
+
+| Prefix shift $h$ | $p$ | Points | Sufficient $v$ | Necessary $v$ |
+|---:|---:|---:|---:|---:|
+| 5,116 | 16 | 448 | 4,814 | 8,124 |
+| 256 | 16 | 448 | 240 | 264 |
+| 64 | 64 | 1,792 | 63 | 64.5 |
+
+If **any one row** passes with its sufficient value, the joint risk is at most
+$G/2^{40}$ for **every** length $G$ of the self-NAND chain. Conversely,
+that all-length guarantee implies all [three necessary tests](../FormalProof4FHE/TFHE/PBSWindowClose.lean),
+by $D_h(m)\le h(m+(h+1)/2)2^{-40}$. The last row leaves a factor
+$43/42$ between thresholds. A violation of a necessary test would
+contradict the requested guarantee. Failure of a sufficient test
+alone would be inconclusive.
+
+**Open.** Lean proves the reduction and both directions of the
+threshold comparison. The long-future values of the signed sums
+are unknown. The small number of endpoints does not make the sums
+over the key and frame spaces computationally small.
+
 ##### Why exact uniform marginals and one-step collision bounds do not suffice
 
 This is a **counterexample to an inference about finite maps**.

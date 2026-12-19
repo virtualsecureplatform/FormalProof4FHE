@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCompensatedGates
+import FormalProof4FHE.TFHE.PBSWindowClose
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1079,6 +1079,18 @@ example : Compensated.checkChain 86 5162 5162 40 = false := Compensated.stop_516
 example : Compensated.checkChain 84 5176 5176 40 := Compensated.self_5176
 set_option maxRecDepth 16000 in
 example : Compensated.checkChain 42 5117 1 40 := by decide +kernel
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Window.covers r t b 48 256 16 256 240) (g : ℕ) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Window.medium r t b (by decide) (by decide) hc g
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : ∀ g, Window.price r t b 48 g ≤ (g+1:ℕ)*(1/2^40)) :
+    Window.covers r t b 48 256 16 256 264 :=
+  Window.need_medium r t b (by decide) hc
 end Conventional
 
 namespace ThreeNand

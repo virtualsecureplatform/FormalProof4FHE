@@ -13,6 +13,42 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitWindow : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.nonnegative,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.monotone,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.below,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.above,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.after,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.add,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.at_key,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.weight_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.no_hit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.ramp_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.signed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.telescope,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.weighted_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.balance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.hit_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.total_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.le_total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.affine_sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.necessary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.endpoint,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.schedule,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.early,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.front,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.arithmetic,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.sufficient,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.long,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.medium,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.inevitable,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.need_long,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.need_medium,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Window.need_short]
+
 private def pbsAuditCircuitCompensated : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Compensated.fourth_sum,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Compensated.fourth,
@@ -3415,6 +3451,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitWindow,
     pbsAuditCircuitCompensated,
     pbsAuditCircuitCollapse,
     pbsAuditCircuitBackward,
