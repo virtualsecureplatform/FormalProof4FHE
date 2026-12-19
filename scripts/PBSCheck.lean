@@ -487,15 +487,15 @@ private def parseCircuit : List String → Option CircuitSpec
     let g ← count.toNat?
     guard (0 < g && g ≤ 5517)
     let (d, mode) ← match args with
-      | [] => some (81, "per-gate")
+      | [] => some (84, "per-gate")
       | [ds, mode] => ds.toNat?.map (·, mode)
       | _ => none
-    guard (42 ≤ d && d ≤ 82 && (mode == "joint" || mode == "per-gate"))
+    guard (42 ≤ d && d ≤ 86 && (mode == "joint" || mode == "per-gate"))
     return .chain (kind == "adjacent") g d (mode == "joint")
   | "stock-circuit" :: d :: mode :: inputs :: gates => do
     let d ← d.toNat?
     let n ← inputs.toNat?
-    guard (42 ≤ d && d ≤ 82 && 0 < n && !gates.isEmpty)
+    guard (42 ≤ d && d ≤ 86 && 0 < n && !gates.isEmpty)
     guard (mode == "joint" || mode == "per-gate")
     let mut os := []
     let mut nextWire := n
@@ -519,21 +519,21 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : Margin.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
+        s!"theorem accepted : Compensated.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
       (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
-        s!"Margin.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+        s!"Compensated.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
-      let e := if joint || d == 82 || g > 5168 then 40 else 41
+      let e := if joint || d == 86 || g > 5170 || (d == 85 && g > 5164) then 40 else 41
       let method := if adjacent then "adjacent" else "self"
       let os := if adjacent then "FourStep.adjacent" else "chain"
-      let setup := s!"theorem accepted : Margin.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
+      let setup := s!"theorem accepted : Compensated.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
       (n,d,b,e,setup,s!"Tilt.failure bits {t} {d} ({os} {g})",
-        s!"Margin.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
+        s!"Compensated.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSMarginGates\n"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSCompensatedGates\n"
   let instanceProof := fun name rows =>
     s!"theorem {name}{arg} (bits : Fin {n} → Bool) :\n" ++
     s!"    (stockLaw {rows} {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} :=\n" ++
@@ -566,7 +566,7 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
 private def circuitCommand (full withTable : Bool) (args : List String)
     (massFile : Option String) : IO UInt32 := do
   let some spec := parseCircuit args | do
-    IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with 42 ≤ D ≤ 82."
+    IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with 42 ≤ D ≤ 86."
     IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
     IO.eprintln "For a chain use stock-chain (self|adjacent) G [D (joint|per-gate)] with 1 through 5517 gates."
     return 2
@@ -1171,8 +1171,8 @@ private def usage : String :=
   "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
-  "  [--masses file] stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 42 ≤ D ≤ 82)\n" ++
-  "  [--masses file] stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 81 per-gate)\n" ++
+  "  [--masses file] stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 42 ≤ D ≤ 86)\n" ++
+  "  [--masses file] stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 84 per-gate)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++

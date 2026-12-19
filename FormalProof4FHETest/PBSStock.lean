@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCollapseSize
+import FormalProof4FHE.TFHE.PBSCompensatedGates
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1055,6 +1055,30 @@ example (s : Collapse.Key Collapse.points) (x : Fin Collapse.points) :
   Collapse.fails s x
 
 example : Fintype.card Merge.Frame = Collapse.points := Collapse.size
+
+open Gates.Renew.Direct.History.Circuit
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 79 os)) ≤ 1/2^40 :=
+  Compensated.joint79 b r t os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : ∀ p o q, os = p ++ o::q →
+      (Cone.distinct n (Cone.schedule n q o)).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 86 os)) ≤
+      os.length * (1/2^40) :=
+  Compensated.each1356 b r t os h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h₀ : 0 < g.length) (h : g.length ≤ 1356) :
+    Compensated.checkProgram (n+1) 86 g.length g := Compensated.accepts86 g hv h₀ h
+
+example : Compensated.checkProgram 2 84 1 Program.xorNet := Compensated.xor_check
+example : Compensated.checkProgram 5 83 1 Program.adder := Compensated.adder_check
+example : Compensated.checkChain 86 5162 5162 40 = false := Compensated.stop_5162
+example : Compensated.checkChain 84 5176 5176 40 := Compensated.self_5176
+set_option maxRecDepth 16000 in
+example : Compensated.checkChain 42 5117 1 40 := by decide +kernel
 end Conventional
 
 namespace ThreeNand
