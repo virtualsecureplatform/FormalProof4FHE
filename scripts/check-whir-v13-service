@@ -168,15 +168,61 @@ impl BranchDraws {
     }
 }
 
-/// Registered branch layout. The number of request slots comes from the top.
+/// Native branch layout. The top must have the registered number of slots.
 #[derive(Clone, Copy)]
 pub struct GkrLayout {
     /// First word of the multiplicity vector in auxiliary memory.
-    pub offset: usize,
+    offset: usize,
     /// Total number of multiplicity words before the four blind words.
-    pub width: usize,
+    width: usize,
     /// Registered number of GKR layers.
-    pub layers: usize,
+    layers: usize,
+    /// Number of four-lane sources in the registered terminal bank.
+    sources: usize,
+    slots: usize,
+}
+
+impl GkrLayout {
+    /// Registered native blind rotation.
+    pub fn rotation() -> Self {
+        Self {
+            offset: 0,
+            width: kernel::rotation_width(),
+            layers: 20,
+            sources: 18,
+            slots: 18,
+        }
+    }
+
+    /// Registered native key switching.
+    pub fn switching() -> Self {
+        Self {
+            offset: 21504,
+            width: kernel::switching_width(),
+            layers: 10,
+            sources: 25,
+            slots: 13,
+        }
+    }
+
+    fn regions(self, slots: usize) -> Option<(usize, usize, std::ops::Range<usize>)> {
+        if slots != self.slots {
+            return None;
+        }
+        let offset = self.offset.checked_add(self.width)?.checked_add(4)?;
+        let n = self.layers;
+        let rounds = n.checked_mul(n.checked_add(1)?)? / 2;
+        let masks = rounds.checked_mul(12)?.checked_add(n.checked_mul(4)?)?;
+        let stride = n.checked_mul(28)?.checked_add(48)?;
+        let start = offset
+            .checked_add(masks)?
+            .checked_add(slots.checked_mul(stride)?)?;
+        let end = start.checked_add(self.sources.checked_mul(4)?)?;
+        if self.sources == 0 || end > 32264 {
+            return None;
+        }
+        Some((offset, rounds, start..end))
+    }
 }
 
 /// Online prover for a single lookup chain. Discard the writer on failure.
@@ -194,8 +240,8 @@ pub trait GkrWriter {
     fn children(&mut self) -> Option<Vec<[Cell; 4]>>;
     /// Fold the layer after committing the children.
     fn fold(&mut self, mu: Cell) -> Option<()>;
-    /// Only the terminal frame follows the final fold.
-    fn terminal(&mut self) -> Option<Vec<u8>>;
+    /// Unmasked folded evaluations in registry order after the final fold.
+    fn terminal(&mut self) -> Option<Vec<Cell>>;
 }
 
 struct LayerCursor {
@@ -230,6 +276,7 @@ impl BranchLayers {
     pub fn finish(
         self,
         layout: GkrLayout,
+        aux: &Auxiliary,
         writer: &mut impl GkrWriter,
     ) -> Option<RegisteredBranch> {
         let BranchDraws {
@@ -242,17 +289,8 @@ impl BranchLayers {
             ..
         } = self.draws;
         let slots = self.sums.len();
-        let offset = layout.offset.checked_add(layout.width)?.checked_add(4)?;
+        let (offset, rounds, region) = layout.regions(slots)?;
         let n = layout.layers;
-        let rounds = n.checked_mul(n.checked_add(1)?)? / 2;
-        let masks = rounds.checked_mul(12)?.checked_add(n.checked_mul(4)?)?;
-        if offset
-            .checked_add(masks)?
-            .checked_add(slots.checked_mul(28)?)?
-            > 32264
-        {
-            return None;
-        }
         let mut cursor = LayerCursor {
             post,
             trials,
@@ -290,7 +328,19 @@ impl BranchLayers {
             cursor.post.extend(kernel::gkr_children(depth, &children));
             writer.fold(cursor.draw(b"LogUp-GKR layer fold mu")?)?;
         }
-        let suffix = writer.terminal()?;
+        let values = writer.terminal()?;
+        if values.len() != layout.sources {
+            return None;
+        }
+        let rows = values
+            .into_iter()
+            .zip(aux[region].chunks_exact(4))
+            .map(|(folded, p)| kernel::TerminalSource {
+                folded,
+                pads: [p[0], p[1], p[2], p[3]],
+            })
+            .collect();
+        let suffix = kernel::gkr_terminal(&rows);
         cursor.trials.checked_add(fuel)?;
         cursor
             .post
@@ -759,6 +809,9 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirRegisteredFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
+                        "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
+                        "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
@@ -821,7 +874,8 @@ def main():
                        "V13BranchBytes.lean.in", "V13BranchFrame.lean.in",
                        "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
                        "V13GkrFrames.lean.in", "V13GkrPath.lean.in", "V13GkrWork.lean.in",
-                       "V13LookupLivePath.lean.in",
+                       "V13TerminalFrame.lean.in", "V13TerminalRegion.lean.in",
+                       "V13TerminalWork.lean.in", "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -981,7 +1035,9 @@ def main():
                      "lookupTopSize", "lookupTopReject", "lookupTopExact",
                      "liveDeltaExact", "branchRegistrationExact",
                      "gkrMasksExact", "gkrPolyExact", "gkrChildrenExact",
-                     "gkrExecutionPath", "gkrWorkExact"):
+                     "gkrExecutionPath", "gkrWorkExact", "terminalFrameExact",
+                     "terminalSendExact", "terminalStartExact", "terminalNativeRegions",
+                     "terminalSuffixExact", "terminalDeltaExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -998,6 +1054,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
+         'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
+         'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '
