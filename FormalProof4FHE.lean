@@ -3509,6 +3509,17 @@ import FormalProof4FHE.TFHE.PBSLeafLimits
 import FormalProof4FHE.TFHE.PBSLeafTable
 import FormalProof4FHE.TFHE.PBSLeafBranches
 import FormalProof4FHE.TFHE.PBSLeafXor
+import FormalProof4FHE.TFHE.PBSCountdownVisit
+import FormalProof4FHE.TFHE.PBSCountdownMatch
+import FormalProof4FHE.TFHE.PBSCountdownSelect
+import FormalProof4FHE.TFHE.PBSCountdownWorst
+import FormalProof4FHE.TFHE.PBSCountdownLater
+import FormalProof4FHE.TFHE.PBSCountdownWeight
+import FormalProof4FHE.TFHE.PBSCountdownCount
+import FormalProof4FHE.TFHE.PBSCountdownPay
+import FormalProof4FHE.TFHE.PBSCountdownTrim
+import FormalProof4FHE.TFHE.PBSCountdownDiscount
+import FormalProof4FHE.TFHE.PBSCountdownStock
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

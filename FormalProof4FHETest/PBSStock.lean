@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLeafXor
+import FormalProof4FHE.TFHE.PBSCountdownStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1213,6 +1213,28 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
     (stockLaw r 2).real (Set.ofPred (Leaf.failed b t 55 1278)) ≤ 1/2^40 :=
   Leaf.xor5116 b t r
 
+
+open Gates.Renew.Direct.History.Circuit
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (z : Response.Fixed → Merge.Frame)
+    (j : ℕ) (hj : j ≤ 5516) :
+    Response.mean rows (fun k => |Response.bias t 48 k (z k) j|) ≤ Parity.charge j :=
+  Countdown.selected rows t 48 (by decide) z j hj
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Response.running rows t 48 5103 ≤ 1/2^40 :=
+  Countdown.block rows t 48 (by decide)
+
+set_option synthInstance.maxSize 4096 in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Backward.mass (Merge.keys rows) (Backward.danger t 42 4096) ≤ 1/2^188 :=
+  Countdown.uniform42 rows t
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : ℕ)
+    (h : Countdown.remainder rows t 48 ≤ 711/2^61) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Countdown.all48 rows t b h g
 end Conventional
 
 namespace ThreeNand

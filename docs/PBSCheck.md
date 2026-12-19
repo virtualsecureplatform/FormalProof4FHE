@@ -2401,6 +2401,95 @@ This positive-part test is stronger than necessary. A large absolute
 change of a particular trajectory need not produce a positive signed
 correction.
 
+##### Removing the first 5,000 steps from the long-chain tests
+
+For a fixed secret, ring tape and all row errors $K$, let $W$ be
+the remaining switch-mask table. Use the actual repeated-operand
+transition and define $b_j(K,z)$ as in the
+[one-response identity](#conditioning-on-one-switch-response).
+Write $U_j$ for the frames that reach failure within $j$ steps as
+in the [backward calculation](#working-backward-from-the-first-failure).
+
+**A uniform bound over starting frames.** For $d\ge42$ and $j\le5516$,
+
+$$
+ \mathbb E_K\max_z|b_j(K,z)|
+ \le Q_j=\frac{209}{28}\,2^{40}(181/209)^{5516-j}.
+$$
+
+The absolute value is taken after the mean over $W$. The maximizing
+frame can depend on all of $K$ and on $j$. This does not allow
+selecting the frame based on $W$. The proof [identifies the first-hit
+test with failure of a register program](../FormalProof4FHE/TFHE/PBSCountdownVisit.lean)
+starting from any accurate frame. The bit determined by that frame
+is unique. On allowed frames this [identifies the signed differences](../FormalProof4FHE/TFHE/PBSCountdownMatch.lean).
+On other frames $b_j$ vanishes. The
+[choice of the initial frame](../FormalProof4FHE/TFHE/PBSCountdownSelect.lean)
+is then covered by the earlier stopped-trace estimate.
+
+For $g\le5516$ the [sum over $j<g$](../FormalProof4FHE/TFHE/PBSCountdownWorst.lean)
+is at most $181Q_g/28$, in particular $2^{-61}$ at $g=5000$
+and $2^{-40}$ at $g=5103$. Hence the 28 tests of
+[**Countdown.via42** through **via55**](../FormalProof4FHE/TFHE/PBSCountdownLater.lean)
+only require
+
+$$
+ \sum_{5103\le j<m}B_j \le m\,47/2^{58}-2^{-40},
+ \qquad m=2^{13},\ldots,2^{40}\ \text{in powers of two}.
+$$
+
+**Average fraction of frames leading to failure.** Now keep one
+table throughout each trajectory and average over the entire stock
+key. For $g\le5516$,
+
+$$
+ \rho(U_g)\le g\cdot2786(2\cdot2^{-e}+2^{-2075})+181Q_g/28.
+$$
+
+The same inequality holds with any nonnegative
+[weights depending on $K$](../FormalProof4FHE/TFHE/PBSCountdownWeight.lean)
+that sum to at most one at each $K$ and have each entry at most
+$2786/N$. Advancing the weights by the retained one-response
+operator preserves both bounds. [Iterating the identity](../FormalProof4FHE/TFHE/PBSCountdownCount.lean)
+pays the maximum signed error at each step. The maximum needs only
+the total mass bound, so there is no extra factor of 2,786 on $Q_g$.
+
+| Strict radius | $e$ | $\rho(U_{4096})$ at most |
+|---|---:|---:|
+| $1/42$ | 213 | $2^{-188}$ |
+| $1/44$ | 207 | $2^{-182}$ |
+| $1/46$ | 188 | $2^{-163}$ |
+| $1/48$ | 171 | $2^{-146}$ |
+| $1/55$ | 125 | $2^{-100}$ |
+
+[**Countdown.uniform_first**](../FormalProof4FHE/TFHE/PBSCountdownPay.lean)
+also proves $\rho(U_{5001})\le2^{-61}$ at all five radii.
+These are fractions of all frames. They are distinct from the
+failure probability with an actual primary encryption.
+
+**One remaining signed count.** Let $D_k(z)$ count allowed safe
+predecessors at the same full key $k=(K,W)$. For $h=5000$ and
+$M=2^{40}$ put
+
+$$
+ R_h=\mathbb E_k\frac1N\sum_z (D_k(z)-1)
+      \sum_{i<M}\frac{\mathbf1\{z\in U_i(k)\setminus U_h(k)\}}{i+1}.
+$$
+
+Only states reaching a first failure in more than 5,000 and fewer
+than $M$ steps enter $R_h$. Safe cycles give zero. The
+[first-hit identity](../FormalProof4FHE/TFHE/PBSCountdownTrim.lean)
+expresses each layer mass as the mass of layer $\min(i,h)$ plus
+the drift on $U_i\setminus U_h$. For the earlier discounted cost $C$,
+[**Countdown.bracket**](../FormalProof4FHE/TFHE/PBSCountdownDiscount.lean)
+therefore gives $R_h\le C\le R_h+41/2^{61}$ using the uniform bound.
+If $R_h\le711/2^{61}$ at one of the five radii,
+[**Countdown.all42** through **all55**](../FormalProof4FHE/TFHE/PBSCountdownStock.lean)
+give $G/2^{40}$ for actual encryptions at that radius at every length
+$G$. The 28 tests and this single test are separate sufficient
+conditions. Both remain open. Neither is assumed in the numerical
+bounds on the shorter runs.
+
 ##### Comparing two actual prefixes under one key
 
 The [window test](../FormalProof4FHE/TFHE/PBSWindowTests.lean)
