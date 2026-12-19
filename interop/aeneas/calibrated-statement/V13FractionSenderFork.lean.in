@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirGateBalance (balanced)
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirNativeFractionEmptyGates (compiledGates)
+open WhirNativeFractionGateShape (addresses)
+open Aeneas.Std.alloc.vec (Vec)
+
+
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Profile (profile)
+open TranscriptFrame (encodeMany)
+
+variable {D : Type} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (p : Parent) (rs : Roots)
+    (g : OracleProgram.Program Roots) (j : OracleProgram.Program InputIndexedOracle.Input)
+    (prior z : Vec U8) (c s : ReplyTape) (frames : ForkFrames)
+    (fft : Row → FFTBackend) (k : Circuit equations gates 11) (a b d u : Memory)
+    (l r : FracResponse) (gs : Vec lanes.Gate) (n : ℕ)
+local notation "T" => baseTree w (fft 3) u
+local notation "M" => installedFinish rs T
+local notation "U" => (![a,b,d,u] : Rows)
+
+include access in
+theorem senderFork (shape : FrameMatch frames profile)
+    (bill : RecordTraffic w g c s n) (opened : RecordIssued j g rs w prior z c s)
+    (pre : octets z.val = encodeMany p.prior) (h : FinishMatch M p.fields)
+    (work : SenderBuild w fft k a b d u l r gs) :
+    registered_finish (recordArray rs) (baseArray T) = ok M ∧
+    ∃ dst obs, SenderChild fork domain w p z M frames dst obs ∧
+      SenderCharge (w := w) g c s U obs n := by
+  have room : z.val.length ≤ 117143 := opened.opened.width.le.trans bill.room.2
+  obtain ⟨dst,obs,go⟩ := senderChild access p z M frames pre h shape room
+  exact ⟨registeredFinishExact rs T,dst,obs,go,senderCharge p z M frames g c s U obs bill work.tree go⟩
+
+end
+end v13_kernel

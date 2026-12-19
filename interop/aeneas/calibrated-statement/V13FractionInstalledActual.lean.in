@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirHonestLayout (standalone)
+open WhirHonestSource (Rows)
+open WhirHonestParent (before describe descriptors)
+open WhirHonestTemplate (sources template)
+open WhirHonestFourRoots (Roots)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (aux)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestRound (commitments)
+open WhirLogSelection (Case)
+open WhirHonestHeader (finish)
+open WhirOodBinding (Auxiliary)
+open Aeneas.Std.alloc.vec (Vec)
+variable {S T : Type} {n m : ℕ} (A : Auxiliary S T n m) (w : World) (fft : Row → FFTBackend)
+    (c : Case) (ctx : c.ctx = aux) (root : A.first.w = generator 17) (a b d : Memory)
+local notation "A0" => baseTree w (fft 0) a
+local notation "R" => descriptors A standalone w c a b d
+
+open WhirPbsRelation (circuit)
+variable (h : WhirHonestHeader.Header)
+local notation "F" => finish A standalone w c h a b d
+local notation "P" => template c A0
+
+include ctx root
+
+theorem installedActual : (circuit c F).gates = (P).gates := by
+  have first : WhirRootRegistration.root F = A0 :=
+    (WhirHonestParent.selected A standalone w c h.start a b d WhirHonestParent.early).trans
+      (installedDigest A w fft c ctx root a b d)
+  exact (WhirHonestTemplate.gates c F).trans (congrArg (fun r => (template c r).gates) first)
+
+theorem installedBalance : balanced (circuit c F) a = balanced P a :=
+  WhirHonestTemplate.balance a _ _ (installedActual A w fft c ctx root a b d h)
+
+theorem installedInputs :
+    WhirHonestProver.rows c F a b d = ![a,b,d,balanced P a] := by
+  unfold finish
+  rw [WhirHonestParent.actual A standalone w c h.start a b d WhirHonestParent.early]
+  unfold WhirHonestParent.input
+  rw [installedDigest A w fft c ctx root a b d]
+  rfl
+
+end
+end v13_kernel

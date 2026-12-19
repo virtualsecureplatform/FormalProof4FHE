@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeStage (Stage branch active)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestRegisteredPlan (plan)
+open WhirHonestNativeBlinding (Blinding install)
+open WhirHonestNativeMaskStage (Init put)
+open WhirHonestNativeAnchor (attach)
+
+variable {s : WhirLookupRegistration.Setup} {r : ℕ}
+    {c : WhirGkrLayout.Chain s equations gates} {d : WhirGkrTerminal.Data s}
+    (u : Stage c d r) (m : Blinding r) (f : Init) (b : InputIndexedOracle.Input)
+
+local notation "A" => attach (put (install m u) f) b
+
+theorem senderMaskPlan (mem : WhirOtp.Memory) :
+    plan (branch A) _ mem (active A) = plan (branch u) _ mem (active u) := by
+  rw [fracCoreEq,fracCoreEq]
+  rfl
+
+end
+end v13_kernel

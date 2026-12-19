@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestFourRoots (Roots)
+open WhirHonestSource (Rows)
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirConcreteV13Profile (aux profile)
+open WhirNativeFractionRootMeter (meter)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open Aeneas.Std.alloc.vec (Vec)
+open TranscriptFrame (encodeMany)
+open WhirHonestLoop (Run)
+
+variable {D : Type} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (p : Parent) (z : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+/-- Public frame, response parent and exact seven-command child fork. -/
+structure SenderChild (fork : ForkOracle D) (domain : D) (w : World)
+    (p : Parent) (z : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (dst : Vec U8) (obs : SeedLog) : Prop where
+  prior : octets z.val = encodeMany p.prior
+  fields : FinishMatch f p.fields
+  parent : ∃ out, fork_finish z f = ok out ∧ octets out.val = (WhirAuxFork.parent profile p).input ∧
+      out.val.length ≤ z.val.length + 331
+  extracted : fork_child fork domain z f frames = ok dst
+  generated : Run w (WhirForkVerifier.beginChild profile p) ⟨octets dst.val,profile⟩ obs
+  length : dst.val.length = 1716
+  commands : obs.length = 7
+  received : (obs.map liveOutput).sum = 192
+  sent : (obs.map forkAbsorb).sum = 2*(WhirAuxFork.parent profile p).input.length + 1988
+  bound : (obs.map forkAbsorb).sum ≤ 236936
+
+include access in
+theorem senderChild (encoded : octets z.val = encodeMany p.prior) (h : FinishMatch f p.fields)
+    (shape : FrameMatch frames profile) (room : z.val.length ≤ 117143) :
+    ∃ dst obs, SenderChild fork domain w p z f frames dst obs := by
+  have fit : z.val.length + 578 ≤ Usize.max := by
+    exact (Nat.add_le_add_right room 578).trans (by scalar_tac)
+  obtain ⟨out,go,wire,len⟩ := forkFinishExact profile p z f encoded h (by omega)
+  obtain ⟨dst,obs,run,ok,size,c,r,s⟩ := forkChildExact access profile p z f frames encoded h shape fit
+  refine ⟨dst,obs,encoded,h,⟨out,go,wire,len⟩,run,ok,size,c,r,s,?_⟩
+  have eq := congrArg List.length wire
+  simp only [octets,List.length_map] at eq
+  rw [s]
+  omega
+
+end
+end v13_kernel

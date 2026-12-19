@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirGateBalance (balanced)
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirNativeFractionEmptyGates (compiledGates)
+open WhirNativeFractionGateShape (addresses)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (w : World) (fft : Row → FFTBackend) (c : Circuit equations gates 11)
+  (a b d z : Memory) (l r : FracResponse)
+local notation "RowsAt" => (![a,b,d,z] : Rows)
+
+/-- The populated row and the arithmetic circuit of the actual parent
+share one ordered list of products. Only the last tree is new. -/
+structure SenderBuild (gs : Vec lanes.Gate) : Prop where
+  produced : ∃ p, InstalledPlan p l r ∧ InstalledBuild p l r gs ∧ c.gates = compiledGates p
+  exactGates : GatesRep c gs.deref
+  gates : gs.val.length = 1745
+  active : ((List.range gs.val.length).filter (fun i => (addresses i).isSome)).length = 1625
+  terms : installedTerms gs.val = 13000
+  row : z = balanced c a
+  write : ∀ dst, lanes.gate_row (bankMemory a 32768#usize) gs.deref dst =
+    ok (true,bankMemory z 32768#usize)
+  tree : InstalledMeter w (fft 3) RowsAt
+
+theorem senderBuild (p : NativePlan) (ready : InstalledPlan p l r)
+    (actual : c.gates = compiledGates p) (row : balanced c a = z) :
+    ∃ gs, SenderBuild w fft c a b d z l r gs := by
+  obtain ⟨gs,run⟩ := installedBuild p l r ready
+  obtain ⟨terms,len,cost⟩ := installedCost p l r run
+  refine ⟨gs,⟨p,ready,run,actual⟩,installedGateRep p l r run c actual,len,cost,terms,row.symm,
+    ?_,installedMeter w (fft 3) RowsAt⟩
+  intro dst
+  rw [installedGateRow p l r run c actual a dst,row]
+
+end
+end v13_kernel
