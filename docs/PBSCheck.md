@@ -652,13 +652,13 @@ number of earlier gates.
 Run these commands in the Lean project directory.
 
 ```sh
-scripts/pbs-check stock-circuit 71 joint 2 0,1 0,2 1,2 3,4
-scripts/pbs-check stock-circuit 72 per-gate 1 0,0 1,1 1,0 2,3
+scripts/pbs-check stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
+scripts/pbs-check stock-circuit 76 per-gate 1 0,0 1,1 1,0 2,3
 scripts/pbs-check stock-chain self 4933
-scripts/pbs-check stock-chain adjacent 4933 66 joint
+scripts/pbs-check stock-chain adjacent 4933 70 joint
 ```
 
-The circuit syntax takes a radius denominator (55 through 72), a
+The circuit syntax takes a radius denominator (55 through 76), a
 budget mode, a positive input count $N$ and a nonempty sequence of
 operand pairs in **execution order**. Inputs are numbered $0$ through
 $N-1$. Gate $k$, counting from zero, writes wire $N+k$. The two operands
@@ -671,9 +671,9 @@ NANDs of XOR. Wire 5 is their final result.
   for $G$ gates. Both include faults at unused gates. Neither conditions
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
-  two arguments selects `72 per-gate`. The chain certificate charges
+  two arguments selects `76 per-gate`. The chain certificate charges
   **half** the per-gate budget, $G/2^{41}$, through 4,933 gates. For
-  `66 joint`, even 4,933 gates fit in $2^{-40}$ for the entire chain. `self` starts with one input and
+  `70 joint`, even 4,933 gates fit in $2^{-40}$ for the entire chain. `self` starts with one input and
   applies NAND to two copies of the most recent ciphertext. `adjacent`
   starts with two inputs and always consumes the two newest registers.
 * A failure means either wrong decoded logic or an error outside the
@@ -681,23 +681,23 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Verifier.sound**](../FormalProof4FHE/TFHE/PBSVerifierProgram.lean)
+* [**RMS.sound**](../FormalProof4FHE/TFHE/PBSRMSProgram.lean)
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational estimate and the integer probability
-  charge. The [tests](../FormalProof4FHE/TFHE/PBSVerifierRoute.lean)
+  charge. The [tests](../FormalProof4FHE/TFHE/PBSRMSRoute.lean)
   include the total gate count, the 960-gate grouped estimate, linked
   wiring, duplicate removal and a local check of each gate's ancestors. Previously
-  accepted bounds remain available via `Program.sound`.
-* The XOR example passes `71 joint`. [**Verifier.xor71**](../FormalProof4FHE/TFHE/PBSVerifierExamples.lean)
+  accepted bounds remain available via `Verifier.sound`.
+* The XOR example passes `75 joint`. [**RMS.xor75**](../FormalProof4FHE/TFHE/PBSRMSExamples.lean)
   also proves the Boolean function computed on wire 5. The checker
-  rejects `72 joint` for this graph. Rejection means that the available
+  rejects `76 joint` for this graph. Rejection means that the available
   proof did not certify the budget. It gives no lower bound on errors.
 
 Use `--proof` to export the checked Lean file, or `--tfhepp-proof` to
 also extract and certify the local SPQLIOS-Intl transform table.
 
 ```sh
-scripts/pbs-check --tfhepp-proof stock-circuit 71 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
+scripts/pbs-check --tfhepp-proof stock-circuit 75 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
 scripts/in-container lake env lean -s 64000 Xor.lean
 ```
 
@@ -707,6 +707,83 @@ the candidate. The raw native executable emits **candidates** for
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Shared-key NAND certificates at 1/76 turn
+
+A strict radius of $1/76$ permits an absolute centered phase error
+of at most **56,512,727** units in a 32-bit torus word, measured from
+the intended encoding. The event includes incorrect decoding and
+**any** output outside the bound, even at unused wires. All programs
+and logical inputs are fixed before sampling. The table uses a single
+stock key and the original primitive laws.
+
+| Strict radius | Linked gates | Distinct gates with arbitrary wiring | Joint bound |
+|---|---:|---:|---:|
+| $1/69$ | 4,933 | | $2^{-42}$ |
+| $1/69$ | | 960 | $2^{-45}$ |
+| $1/70$ | 4,933 | | $2^{-40}$ |
+| $1/70$ | | 960 | $2^{-43}$ |
+| $1/71$ | 1,846 | 960 | $2^{-40}$ |
+| $1/72$ | | 437 | $2^{-40}$ |
+| $1/73$ | | 109 | $2^{-40}$ |
+| $1/74$ | | 29 | $2^{-40}$ |
+| $1/75$ | | 8 | $2^{-40}$ |
+| $1/76$ | | 2 | $2^{-40}$ |
+| $1/76$ | 4,933 | 960 | $G/2^{41}$ |
+
+[**RMS.linked76**, **used76**, and the linked bounds](../FormalProof4FHE/TFHE/PBSRMSStock.lean)
+use $G$ equal to the list length in a linked run or the number
+of distinct gates in the arbitrary wiring test. The latter also
+allows duplicate gates, repeated operands and arbitrary fan-out.
+[**RMS.joint69** through **joint76**](../FormalProof4FHE/TFHE/PBSRMSWide.lean)
+give the fixed joint budgets for arbitrary wiring. These are
+sufficient sizes. Larger programs may pass a different test.
+
+[**RMS.local76**](../FormalProof4FHE/TFHE/PBSRMSCone.lean)
+bounds the **joint** probability of two inputs within $1/42$ and
+a gate failure at $1/76$ by $435/2^{50}$. This is a statement about
+a selected gate in a fixed circuit. It does not condition on seeing
+good operands. [**RMS.each960**](../FormalProof4FHE/TFHE/PBSRMSScope.lean)
+charges $L/2^{41}$ for all $L$ gates at any width when the ancestor
+circuit of each output, including itself, has at most 960 distinct
+NANDs. [**RMS.accepts76**](../FormalProof4FHE/TFHE/PBSRMSProgram.lean)
+verifies acceptance by the numbered checker for every valid
+nonempty circuit of length at most 960 at the requested $L/2^{40}$.
+
+##### Cost of the complete run
+
+Let $d$ be the denominator of the requested radius. Write $R(d,t,n)$
+for the signed rotation bound after the polynomial energy tests.
+For a history interruption bound $b$, [**RMS.joint**](../FormalProof4FHE/TFHE/PBSRMSJoint.lean)
+proves the following upper bound, using the $1/42$ input test.
+
+$$
+  2^{-896}+2^{-630}+G2^{-79}+b+G(2^{23} B_A(36)+R(d,t,n)).
+$$
+
+These terms cover the shared mask table, inactive key, primary errors,
+loss of a permitted mask translation, address exit and blind rotation.
+The [energy bound on finite transforms](#bounding-the-sum-of-cmux-errors-by-polynomial-energy)
+replaces $8190(H+1)$ by $8190+3200H$ in the signed exponential moment.
+The [exact log estimate](../FormalProof4FHE/TFHE/PBSRMSGap.lean)
+uses both secret weights and their shared prefix. The [rotation
+table](../FormalProof4FHE/TFHE/PBSRMSTable.lean) gives
+$R(42,13438,213)\le2^{-197}$,
+$R(44,12811,193)\le2^{-177}$,
+$R(46,12230,175)\le2^{-159}$ and
+$R(48,11691,160)\le2^{-143}$.
+At $d=76,t=6912,n=59$ the [combined address and rotation charge](../FormalProof4FHE/TFHE/PBSRMSLocal.lean)
+is at most $427/2^{50}$. The two wiring tests above give $b=G2^{-57}$.
+[**RMS.withinBudget**](../FormalProof4FHE/TFHE/PBSRMSCharge.lean)
+checks the arithmetic with rationals, including the omitted energy
+tails. All 511 in-window cells and both signs are included.
+
+**Remaining obligation.** For unrestricted wiring, $b$ can still
+be the probability of losing the permitted mask translation.
+This event can occur without a gate error. A depth-independent
+theorem needs a bound on the failures on dependent histories or
+an argument that avoids that split. Tightening $R$ alone leaves
+that question open.
 
 #### Thirteen-unit CMUX bound and 1/72 renewal
 
@@ -1617,12 +1694,12 @@ limit. The other wiring tests can still certify larger programs.
 For instance, the following circuit adds two two-bit numbers with a carry-in.
 
 ```sh
-scripts/pbs-check stock-circuit 70 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+scripts/pbs-check stock-circuit 74 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
 ```
 
-For all 32 input patterns, [**Verifier.adder70**](../FormalProof4FHE/TFHE/PBSVerifierExamples.lean)
+For all 32 input patterns, [**RMS.adder74**](../FormalProof4FHE/TFHE/PBSRMSExamples.lean)
 bounds the probability of an incorrect integer result or **any** violation
-of the 18 gate contracts at $1/70$ turn by $2^{-40}$. The two addends use wires 0 and 3,
+of the 18 gate contracts at $1/74$ turn by $2^{-40}$. The two addends use wires 0 and 3,
 and 1 and 4 respectively, with the low bit first. Wire 2 supplies the
 carry-in. Wires 12, 21 and 22 give the result from least to most significant.
 The checker certifies the specified NAND program and radius.

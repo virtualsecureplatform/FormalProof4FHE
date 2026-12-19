@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSpectralShared
+import FormalProof4FHE.TFHE.PBSRMSExamples
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -893,6 +893,28 @@ example (x y : Spectral.Family) (hx : Spectral.squares x ≤ 1360800000)
     (hy : Spectral.squares y ≤ Spectral.maskCap) :
     (∑ i, Spectral.allowance (x i) (y i)) ≤ 3200 :=
   Spectral.summed x y hx hy
+
+open Gates.Renew.Direct.History.Circuit
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (g : List (ℕ × ℕ)) (hv : Program.valid (n+1) g) (h : g.length ≤ 960) :
+    (stockLaw r (n+1)).real (Set.ofPred (Program.failure b t 76 g)) ≤ g.length / 2^41 :=
+  RMS.numbered76 b r t g hv h
+
+example {n : ℕ} (g : List (ℕ × ℕ)) (hv : Program.valid (n+1) g)
+    (h₀ : 0 < g.length) (h : g.length ≤ 960) :
+    RMS.checkProgram (n+1) 76 g.length g := RMS.accepts76 g hv h₀ h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List (ℕ × ℕ)) (h : (Cone.distinct n os).length ≤ 960) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 71 os)) ≤ 1/2^40 :=
+  RMS.joint71 b r t os h
+
+example : RMS.checkProgram 2 75 1 Program.xorNet := RMS.xor_check
+example : RMS.checkProgram 2 76 1 Program.xorNet = false := RMS.xor_reject
+example : RMS.checkProgram 5 74 1 Program.adder := RMS.adder_check
+example : RMS.checkChain 76 4933 4933 41 := RMS.all_self
+example : RMS.checkChain 70 4933 1 40 := RMS.joint_self
+example : RMS.checkChain 71 4933 1 40 = false := RMS.reject_joint
 end Conventional
 
 namespace ThreeNand
