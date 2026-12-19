@@ -39,11 +39,11 @@ theorem inner (hf : Light F) (hg : Supplies v b G)
       Q R z x x' y → Q R z' x x' y)
     (hr : ∀ R z x x' y y', Q R z x x' y → Q R z x x' y' → rect x x' y y') :
     (𝔼 R, 𝔼 z, 𝔼 u, 𝔼 w, flag (v.ok R z b ∧ Q R z (F R u) (F R w) (v.get R z b))) ≤
-      1/2^621 := by
+      1/2^1296 := by
   refine (Finset.expect_le_expect fun R _ => middle v b F Q G hg hq R).trans ?_
   rw [Finset.expect_sum_comm]
   have he (i) : (𝔼 R, 𝔼 z, 𝔼 u, 𝔼 w, 𝔼 y,
-      flag (Q R z (F R u) (F R w) (G i R y))) ≤ 1/2^632 :=
+      flag (Q R z (F R u) (F R w) (G i R y))) ≤ 1/2^1307 :=
     Rectangle.second F (G i) hf (hg.1 i) (fun R z u w y => Q R z (F R u) (F R w) (G i R y))
       (fun R z _ _ _ _ => hr R z _ _ _ _)
   refine (Finset.sum_le_sum fun i _ => he i).trans ?_

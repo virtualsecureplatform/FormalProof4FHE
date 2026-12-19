@@ -2788,6 +2788,15 @@ import FormalProof4FHE.TFHE.PBSRectanglePoint
 import FormalProof4FHE.TFHE.PBSRectangleUniform
 import FormalProof4FHE.TFHE.PBSRectangleLift
 import FormalProof4FHE.TFHE.PBSRectangleTransfer
+import FormalProof4FHE.TFHE.PBSSchurDigit
+import FormalProof4FHE.TFHE.PBSSchurRate
+import FormalProof4FHE.TFHE.PBSSchurPositions
+import FormalProof4FHE.TFHE.PBSSchurTerms
+import FormalProof4FHE.TFHE.PBSSchurInvoice
+import FormalProof4FHE.TFHE.PBSSchurAverage
+import FormalProof4FHE.TFHE.PBSSchurCover
+import FormalProof4FHE.TFHE.PBSSchurBound
+import FormalProof4FHE.TFHE.PBSSchurMass
 import FormalProof4FHE.TFHE.PBSRectangleTwins
 import FormalProof4FHE.TFHE.PBSRectangleLoop
 import FormalProof4FHE.TFHE.PBSRectangleAverage

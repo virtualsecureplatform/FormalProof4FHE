@@ -37,7 +37,7 @@ theorem relation (hn : (graph n (o::os)).Nodup) (R : RingTape) (z : Masks n)
   exact detect (wire s t f w (n+1) os) _ _ hn hi hl
 
 theorem mean (hn : (graph n (o::os)).Nodup) :
-    (𝔼 R, 𝔼 z, flag (event bits k t e r os o R z)) ≤ 2^os.length/2^299 := by
+    (𝔼 R, 𝔼 z, flag (event bits k t e r os o R z)) ≤ 2^os.length/2^637 := by
   let es := insert (edge n os.length o) (graph n os).toFinset
   have hs (p : Op) (h : p ∈ es) : p.2 ≤ p.1 ∧ p.1 < n+1+os.length := by
     have hp : p ∈ graph n (o::os) := by

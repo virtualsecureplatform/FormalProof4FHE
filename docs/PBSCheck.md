@@ -702,10 +702,10 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
-#### Arbitrary wiring through 265 distinct gates
+#### Arbitrary wiring through 604 distinct gates
 
 [**Program.all66** and **accepts66**](../FormalProof4FHE/TFHE/PBSNetworkSize.lean)
-cover every well-formed, fixed program with at most 265 NAND instructions.
+cover every well-formed, fixed program with at most 604 NAND instructions.
 The two operands may be the same, both may be old outputs, and any wire
 may be read arbitrarily often. All calls use the original evaluation key.
 The probability of **any** decoded error or phase error exceeding
@@ -721,16 +721,16 @@ checks even the outputs whose wires are never used again.
 
 | Strict radius | Bound for any failure among all outputs | Sufficient $G$ |
 |---|---|---:|
-| $1/66$ | $G/2^{40}$ | 265 |
-| $1/65$ | $G/2^{42}$ | 263 |
-| $1/64$ | $G/2^{43}$ | 263 |
+| $1/66$ | $G/2^{40}$ | 604 |
+| $1/65$ | $G/2^{42}$ | 602 |
+| $1/64$ | $G/2^{43}$ | 602 |
 | $1/65$ | $2^{-40}$ | 5 |
 | $1/64$ | $2^{-40}$ | 19 |
 | $1/61$ | $2^{-40}$ | 45 |
 
 There is a separate [**local renewal guarantee**](../FormalProof4FHE/TFHE/PBSChronologyLocal.lean).
 For any gate, keep that gate and the instructions needed by its two
-operands. If this reduced program has at most 256 distinct gates,
+operands. If this reduced program has at most 594 distinct gates,
 the probability that **both inputs are within $1/42$ turn and the output
 misses $1/66$ turn** is at most $2^{-40}$. This is a joint event in
 the original experiment. It makes no claim about the conditional law
@@ -760,7 +760,7 @@ the two switch-slot parities at every signed digit add to zero modulo
 two. There are 394 suffix words and seven digits per word. The event
 also requires that the earlier mask translations work up to the most
 recent operand in the subset. [**Exposure.relation**](../FormalProof4FHE/TFHE/PBSExposureRelation.lean)
-bounds this intersection by $2^{-299}$. In particular, the choice of
+bounds this intersection by $2^{-637}$. In particular, the choice of
 operands need not expose a new leaf.
 
 * [**Chronology.available**](../FormalProof4FHE/TFHE/PBSChronologyAvailable.lean)
@@ -785,22 +785,42 @@ operands need not expose a new leaf.
   [**The carry calculation**](../FormalProof4FHE/TFHE/PBSRectangleCarry.lean)
   bounds the remaining digit patterns by 32 choices at each of six
   positions and 40 at the highest position.
-* In the finite density comparison each of the four words receives an
-  offset in $[0,22272)$. The same offset is used wherever that word
-  occurs, preserving the alternating sum. The translated residuals
-  fit in a common interval of width $W=306688$. Their equation
-  $A+D=B+C$ has at most $2\sum_{j=1}^W j^2$ solutions, by the sign
-  and magnitude of $A-B$ and two positions. Three of the mask sums
-  and one mask word determine the other three words modulo $2^{32}$.
-  The resulting [**uniform count**](../FormalProof4FHE/TFHE/PBSRectangleUniform.lean)
-  gives
-  $$\left(\frac{32^6\cdot40\cdot19230971097266688}{2^{96}}\right)^{394}
-  \le 2^{-2594}.$$
-* [**Rectangle.mass_bound**](../FormalProof4FHE/TFHE/PBSRectangleTransfer.lean)
-  compares that count to the gate projections for a fixed ring table.
-  The squared density bound averaged over the common table suffices
-  after one square root. Accounting for both cell choices and both
-  Cauchy–Schwarz steps gives the stated $2^{-299}$.
+* [**Schur.table**](../FormalProof4FHE/TFHE/PBSSchurDigit.lean)
+  fixes one corner $a$ and counts the other three. At each lower
+  digit the matrix of counts indexed by the digits of the two
+  opposite corners $a,d$ in the order $-2,-1,0,1$ is
+  $\begin{pmatrix}1&2&2&2\\2&1&2&3\\2&2&3&2\\2&3&2&1\end{pmatrix}.$
+  Multiplying by $(1000,1124,1283,1124)^T$ gives at most $8.064$
+  times that vector, entry by entry. The top digit has row sum 10.
+  The product of the fixed corner's digit weights is its potential.
+* The two opposite source words at the far end of the comparison
+  each get an offset in $[0,22272)$. These are counting variables.
+  The remaining two residuals $B,C$ range over intervals of width
+  284416. Given the first residual $A$, the integer $B+C-A$ lies in
+  $[0,306688)$ after translation. Pairing each possible value in the
+  lower half with the value 153344 higher gives at most
+  .53344\cdot415488$ choices for $(B,C)$.
+  [**Schur.locate**](../FormalProof4FHE/TFHE/PBSSchurPositions.lean)
+  gives the encoding. The two incident sums determine the two
+  translated source words.
+* [**Schur.row_sum**](../FormalProof4FHE/TFHE/PBSSchurInvoice.lean)
+  thus bounds the weighted count divided by the fixed corner's
+  potential in the uniform space by
+  $\left(\frac{8.064^6\cdot10\cdot63712591872}{2^{64}}\right)^{394}
+    \le 2^{-2646}.$
+  [**Schur.bound**](../FormalProof4FHE/TFHE/PBSSchurBound.lean)
+  uses symmetry between opposite corners to transfer the estimate.
+  If $u$ is the blurred density divided by the potential,
+  $2\le u(x)/u(y)+u(y)/u(x)$ for every contributing pair.
+  In either direction one density cancels, leaving the second
+  moment of the other. This avoids taking a square root of the
+  uniform bound at the transfer step.
+* [**Schur.sharp**](../FormalProof4FHE/TFHE/PBSSchurMass.lean)
+  applies at a fixed ring table. After the square root for the
+  second exposure the mean squared densities over the common table
+  suffice, yielding $2^{-1307}$. The 2048 choices for the second cell
+  give $2^{-1296}$. A square root and the 2048 choices for the first
+  cell give $2^{-637}$.
 
 At the first loss of a unit mask translation, a subset of earlier
 edges together with the new edge must satisfy this parity relation.
@@ -809,7 +829,7 @@ For $m$ earlier edges there are at most $2^m$ subsets.
 sums the geometric series. With the earlier bounds for secret weights,
 inputs and tests, [**Chronology.fixed_circuit**](../FormalProof4FHE/TFHE/PBSChronologyJoint.lean)
 gives
-$$2^{-44}+2^{-630}+G\,2^{-79}+(2^G-1)2^{-299}+G\,c\,2^{-50}.$$
+$$2^{-44}+2^{-630}+G\,2^{-79}+(2^G-1)2^{-637}+G\,c\,2^{-50}.$$
 Here $c=707,165,50,21$ for $d=66,65,64,61$ respectively. The integer
 checker rounds upward in units of $2^{-79}$. The exponential term
 bounds the loss of a proof technique. Above the sizes in the table,

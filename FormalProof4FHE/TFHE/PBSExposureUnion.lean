@@ -20,10 +20,10 @@ theorem union_bound (hs : orderedEdges (insert e s))
     (hv : ∀ p ∈ insert e s, Available v p.1 ∧ Available v p.2)
     (he : ∀ R z, E R z → ∀ p ∈ insert e s, v.ok R z p.1)
     (hd : ∀ R z, E R z → ∃ t ⊆ s, edgesum (insert e t) (v.get R z) = 0) :
-    (𝔼 R, 𝔼 z, flag (E R z)) ≤ 2^s.card / 2^299 := by
+    (𝔼 R, 𝔼 z, flag (E R z)) ≤ 2^s.card / 2^637 := by
   let T := s.powerset
   let P := fun (i : ↥T) R z => E R z ∧ edgesum (insert e i.val) (v.get R z) = 0
-  have hp (i : ↥T) : (𝔼 R, 𝔼 z, flag (P i R z)) ≤ 1/2^299 := by
+  have hp (i : ↥T) : (𝔼 R, 𝔼 z, flag (P i R z)) ≤ 1/2^637 := by
     have hi : insert e i.val ⊆ insert e s :=
       Finset.insert_subset_insert e (Finset.mem_powerset.mp i.property)
     exact relation v _ (fun p h => hs p (hi h)) (Finset.insert_nonempty _ _)

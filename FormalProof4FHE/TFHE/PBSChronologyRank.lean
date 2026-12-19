@@ -16,7 +16,7 @@ set_option exponentiation.threshold 1024
 /-- No length cutoff is needed for the comparison. Only the numerical
 corollaries restrict the size of the graph. -/
 theorem first_loss (os : List Op) (o : Op) (hn : (graph n (o::os)).Nodup) :
-    (stockLaw rows (n+1)).real (Set.ofPred (Slide.loss bits t os o)) ≤ 2^os.length/2^299 := by
+    (stockLaw rows (n+1)).real (Set.ofPred (Slide.loss bits t os o)) ≤ 2^os.length/2^637 := by
   apply Gates.average _ _ (by positivity)
   intro k
   rw [← (Layer.reordered rows (n+1)).measureReal_eq (p := fun z => Slide.loss bits t os o (k,z))
@@ -30,7 +30,7 @@ theorem first_loss (os : List Op) (o : Op) (hn : (graph n (o::os)).Nodup) :
   exact hu
 
 theorem rank_bound (os : List Op) (hn : (graph n os).Nodup) :
-    (stockLaw rows (n+1)).real (Set.ofPred (broke bits t os)) ≤ (2^os.length-1)/2^299 := by
+    (stockLaw rows (n+1)).real (Set.ofPred (broke bits t os)) ≤ (2^os.length-1)/2^637 := by
   induction os with
   | nil =>
     simpa only [List.length_nil,pow_zero,sub_self,zero_div,Nat.cast_zero,zero_mul] using
@@ -44,7 +44,7 @@ theorem rank_bound (os : List Op) (hn : (graph n os).Nodup) :
     exact le_of_eq (by ring)
 
 def stepTest (n : ℕ) : Star.TestStep := fun os o =>
-  decide (os.length ≤ 249 ∧ (graph n (o::os)).Nodup) || Star.step n os o
+  decide (os.length ≤ 587 ∧ (graph n (o::os)).Nodup) || Star.step n os o
 
 theorem valid : Star.valid n (stepTest n) := by
   intro b r t os o h
@@ -52,7 +52,7 @@ theorem valid : Star.valid n (stepTest n) := by
   · obtain ⟨hl,hn⟩ := of_decide_eq_true hh
     refine (first_loss b r t os o hn).trans ?_
     exact (div_le_div_of_nonneg_right (pow_le_pow_right₀ (show (1:ℝ) ≤ 2 by norm_num) hl)
-      (by positivity : (0:ℝ) ≤ 2^299)).trans (by norm_num)
+      (by positivity : (0:ℝ) ≤ 2^637)).trans (by norm_num)
   exact Star.step_valid _ _ _ _ _ hh
 end Circuit.Chronology
 end

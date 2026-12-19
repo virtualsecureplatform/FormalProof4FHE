@@ -23,7 +23,7 @@ theorem two (hab : b < a) (ha : Available v a) (hb : Available v b)
     (hq : ∀ R z z' x x' y, (∀ j < b, v.get R z j = v.get R z' j) →
       Q R z x x' y → Q R z' x x' y)
     (hr : ∀ R z x x' y y', Q R z x x' y → Q R z x x' y' → rect x x' y y') :
-    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^299 := by
+    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^637 := by
   obtain ⟨α,_,_,F,hf⟩ := ha
   obtain ⟨β,_,_,G,hg⟩ := hb
   refine charge v a F hf P hp ?_

@@ -13,32 +13,32 @@ open Double Triple.Dormant Fiber Smooth Rectangle Exposure
 variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 set_option exponentiation.threshold 1024
 
-theorem used66 (os : List Op) (h : (Cone.distinct n os).length ≤ 265) :
+theorem used66 (os : List Op) (h : (Cone.distinct n os).length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤
       (Cone.distinct n os).length * (1/2^40) :=
   per_gate bits rows t (by decide) (by decide) (Tilt.priced Tilt.check66).2
-    265 40 (by decide) (by decide +kernel) (by decide +kernel) os h
+    604 40 (by decide) (by decide +kernel) (by decide +kernel) os h
 
-theorem used65 (os : List Op) (h : (Cone.distinct n os).length ≤ 263) :
+theorem used65 (os : List Op) (h : (Cone.distinct n os).length ≤ 602) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 65 os)) ≤
       (Cone.distinct n os).length * (1/2^42) :=
   per_gate bits rows t (by decide) (by decide) (Tilt.priced Tilt.check65).2
-    263 42 (by decide) (by decide +kernel) (by decide +kernel) os h
+    602 42 (by decide) (by decide +kernel) (by decide +kernel) os h
 
-theorem used64 (os : List Op) (h : (Cone.distinct n os).length ≤ 263) :
+theorem used64 (os : List Op) (h : (Cone.distinct n os).length ≤ 602) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 64 os)) ≤
       (Cone.distinct n os).length * (1/2^43) :=
   per_gate bits rows t (by decide) (by decide) (Tilt.priced Tilt.check64).2
-    263 43 (by decide) (by decide +kernel) (by decide +kernel) os h
+    602 43 (by decide) (by decide +kernel) (by decide +kernel) os h
 
-theorem used61 (os : List Op) (h : (Cone.distinct n os).length ≤ 263) :
+theorem used61 (os : List Op) (h : (Cone.distinct n os).length ≤ 602) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 61 os)) ≤
       (Cone.distinct n os).length * (1/2^43) :=
   per_gate bits rows t (by decide) (by decide) (Tilt.priced Tilt.check61).2
-    263 43 (by decide) (by decide +kernel) (by decide +kernel) os h
+    602 43 (by decide) (by decide +kernel) (by decide +kernel) os h
 
 /-- No restriction on how the circuit is wired. -/
-theorem all66 (os : List Op) (h : os.length ≤ 265) :
+theorem all66 (os : List Op) (h : os.length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤
       os.length * (1/2^40) :=
   (used66 bits rows t os ((size n os).trans h)).trans

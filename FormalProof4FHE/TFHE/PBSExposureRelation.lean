@@ -15,10 +15,10 @@ variable {ρ : Type} [Fintype ρ] [Nonempty ρ] (v : Trace ρ) (s : Finset Op)
 
 theorem neighbor (hs : orderedEdges s) (hl : lastAt s a) (hb : witnessAt s a b)
     (ha : Available v a) (hv : Available v b) :
-    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^299 := by
+    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^637 := by
   let P := fun R z x => applied s a (v.get R z) x = 0
   let Q := fun R z x x' y => label x y - label x' y + rest s a b (v.get R z) x x' = 0
-  have hm : (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^299 := by
+  have hm : (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^637 := by
     apply two v a b P Q hb.1.2 ha hv
     · intro R z z' x he h
       exact (stable s a hs hl _ _ he x).symm.trans h
@@ -41,7 +41,7 @@ theorem neighbor (hs : orderedEdges s) (hl : lastAt s a) (hb : witnessAt s a b)
 
 theorem self (hs : orderedEdges s) (h₁ : (a,a) ∈ s) (hl : ∀ e ∈ s.erase (a,a), e.1 < a)
     (ha : Available v a) :
-    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^299 := by
+    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^637 := by
   let m := fun R z => -edgesum (s.erase (a,a)) (v.get R z)
   have he : orderedEdges (s.erase (a,a)) :=
     fun e h => hs e (Finset.mem_erase.mp h).2
@@ -57,7 +57,7 @@ theorem self (hs : orderedEdges s) (h₁ : (a,a) ∈ s) (hl : ∀ e ∈ s.erase 
 theorem relation (hs : orderedEdges s) (h : s.Nonempty)
     (hv : ∀ e ∈ s, Available v e.1 ∧ Available v e.2) (E : RingTape → ρ → Prop)
     (he : ∀ R z, E R z → ∀ e ∈ s, v.ok R z e.1) :
-    (𝔼 R, 𝔼 z, flag (E R z ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^299 := by
+    (𝔼 R, 𝔼 z, flag (E R z ∧ edgesum s (v.get R z) = 0)) ≤ 1/2^637 := by
   obtain ⟨p,hp,hl⟩ := Finset.exists_max_image s Prod.fst h
   refine le_trans (b := 𝔼 R, 𝔼 z, flag (v.ok R z p.1 ∧ edgesum s (v.get R z) = 0)) ?_ ?_
   · exact Finset.expect_le_expect fun R _ => Finset.expect_le_expect fun z _ =>

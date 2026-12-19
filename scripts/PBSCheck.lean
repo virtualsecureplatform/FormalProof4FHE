@@ -515,7 +515,7 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
         s!"theorem accepted : Program.check {n} {d} {b} network = true := by decide +kernel\n"
       (n,d,b,setup,s!"Program.failure bits {t} {d} network",
-        s!"Program.sound (n := {n-1}) bits rows {t} {b} network accepted")
+        s!"Program.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g =>
       let n := if adjacent then 2 else 1
       let method := if adjacent then "adjacent66" else "self66"

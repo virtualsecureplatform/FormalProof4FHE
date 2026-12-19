@@ -15,7 +15,7 @@ set_option exponentiation.threshold 1024
 
 theorem ordinary (hr : Coupled.Rate d c) (os : List Op) (o : Op) :
     (stockLaw rows (n+1)).real {v | ¬exceptional v.1 ∧ Coupled.fault d bits t os o v} ≤
-      (2^(Cone.distinct n (o::os)).length-1)/2^299 + (c:ℝ)/2^50 := by
+      (2^(Cone.distinct n (o::os)).length-1)/2^637 + (c:ℝ)/2^50 := by
   obtain ⟨ps,p,hp,hl,he⟩ := Chronology.reduce n d os o
   have hh := (measureReal_union_le _ _).trans
     (add_le_add (rank_bound bits rows t (p::ps) hp) (hr bits rows t ps p))
@@ -25,11 +25,11 @@ theorem ordinary (hr : Coupled.Rate d c) (os : List Op) (o : Op) :
     (sub_le_sub (pow_le_pow_right₀ (show (1:ℝ) ≤ 2 by norm_num) hl) le_rfl)
     (by positivity)) le_rfl
 
-def risk (g : ℕ) := 2^(g-249)
+def risk (g : ℕ) := 2^(g-587)
 def cost (n : ℕ) : Route.Score := fun os o => risk (Cone.distinct n (o::os)).length
 
-theorem risk_bound (g : ℕ) : ((2:ℝ)^g-1)/2^299 ≤ (risk g:ℝ)/2^50 := by
-  have h : (2:ℝ)^g ≤ 2^(g-249)*2^249 := by
+theorem risk_bound (g : ℕ) : ((2:ℝ)^g-1)/2^637 ≤ (risk g:ℝ)/2^50 := by
+  have h : (2:ℝ)^g ≤ 2^(g-587)*2^587 := by
     rw [←pow_add]
     exact pow_le_pow_right₀ (by norm_num) (by omega)
   rw [risk,Nat.cast_pow,Nat.cast_ofNat]

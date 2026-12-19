@@ -18,7 +18,7 @@ uses the entire earlier history and the same ring table. -/
 theorem loop (ha : Available v a) (m : RingTape → ρ → Marks)
     (hm : ∀ R z z', (∀ j < a, v.get R z j = v.get R z' j) → m R z = m R z') :
     (𝔼 R, 𝔼 z, flag (v.ok R z a ∧
-      label (v.get R z a) (v.get R z a) = m R z)) ≤ 1/2^299 := by
+      label (v.get R z a) (v.get R z a) = m R z)) ≤ 1/2^637 := by
   obtain ⟨α,_,_,F,hf⟩ := ha
   refine charge v a F hf (fun R z x => label x x = m R z)
     (fun R z z' x he h => h.trans (hm R z z' he)) ?_

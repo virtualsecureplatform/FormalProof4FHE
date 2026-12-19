@@ -14,7 +14,7 @@ variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twidd
 
 /-- A size-only acceptance theorem for every nonempty well-formed
 numbered NAND program, with no restrictions on fan-out or depth. -/
-theorem accepts66 (g : List Op) (h : valid (n+1) g) (h₀ : 0 < g.length) (hg : g.length ≤ 265) :
+theorem accepts66 (g : List Op) (h : valid (n+1) g) (h₀ : 0 < g.length) (hg : g.length ≤ 604) :
     check (n+1) 66 g.length g := by
   change (decide (0 < n+1) && checkWith (Chronology.stepTest n) n 66 50 735 707 g
     (g.length * 2^39)) = true
@@ -23,17 +23,17 @@ theorem accepts66 (g : List Op) (h : valid (n+1) g) (h₀ : 0 < g.length) (hg : 
   unfold fits
   have ha : Chronology.amount 707 (program (n+1) g).length ≤ g.length * 2^39 := by
     rw [length_program]
-    exact Chronology.interval 707 _ 265 (by decide +kernel) (by decide +kernel) _ h₀ hg
+    exact Chronology.interval 707 _ 604 (by decide +kernel) (by decide +kernel) _ h₀ hg
   simp only [decide_eq_true ha,Bool.true_or]
 
-theorem all66 (g : List Op) (h : valid (n+1) g) (hg : g.length ≤ 265) :
+theorem all66 (g : List Op) (h : valid (n+1) g) (hg : g.length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (failure bits t 66 g)) ≤ g.length / 2^40 := by
   refine (measureReal_mono (fun v hv => (equivalent bits t g h v).mp hv)).trans ?_
   have hh := Chronology.all66 bits rows t (program (n+1) g) (by rwa [length_program])
   rwa [length_program,mul_one_div] at hh
 
 theorem counted66 (g : List Op) (h : valid (n+1) g)
-    (hg : (Cone.distinct n (program (n+1) g)).length ≤ 265) :
+    (hg : (Cone.distinct n (program (n+1) g)).length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (failure bits t 66 g)) ≤
       (Cone.distinct n (program (n+1) g)).length / 2^40 := by
   refine (measureReal_mono (fun v hv => (equivalent bits t g h v).mp hv)).trans ?_

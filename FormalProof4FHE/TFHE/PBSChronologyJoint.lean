@@ -17,7 +17,7 @@ theorem joint (h₀ : 42 ≤ d) (hd : d ≤ 256) (hr : Coupled.Rate d c)
     (os : List Op) (hn : (graph n os).Nodup) :
     (stockLaw rows (n+1)).real {v | Radius.missed bits t d v os} ≤
       1/2^44 + 1/2^630 + os.length * (1/2^79) +
-        ((2^os.length-1)/2^299 + os.length * (c:ℝ)/2^50) := by
+        ((2^os.length-1)/2^637 + os.length * (c:ℝ)/2^50) := by
   have hh := (measureReal_union_le _ _).trans (add_le_add
     (rank_bound bits rows t os hn) (Radius.tested_bound bits rows t hr os))
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
@@ -26,7 +26,7 @@ theorem joint (h₀ : 42 ≤ d) (hd : d ≤ 256) (hr : Coupled.Rate d c)
     Radius.split_miss bits t h₀ hd os v hv hb hp
 
 def budget (c g : ℕ) : ℝ := 1/2^44 + 1/2^630 + g * (1/2^79) +
-  ((2^g-1)/2^299 + g * (c:ℝ)/2^50)
+  ((2^g-1)/2^637 + g * (c:ℝ)/2^50)
 
 theorem fixed_circuit (h₀ : 55 ≤ d) (hd : d ≤ 256) (hr : Coupled.Rate d c)
     (os : List Op) :
@@ -38,10 +38,10 @@ theorem fixed_circuit (h₀ : 55 ≤ d) (hd : d ≤ 256) (hr : Coupled.Rate d c)
 
 /-- A joint numerical bound in units of 2⁻⁷⁹. The rank term is
 rounded upward to an integer number of ticks. -/
-def amount (c g : ℕ) := 2^35 + 1 + g * (1 + c * 2^29) + 2^(g-220)
+def amount (c g : ℕ) := 2^35 + 1 + g * (1 + c * 2^29) + 2^(g-558)
 
 theorem ticks (c g : ℕ) : budget c g ≤ (amount c g:ℝ)/2^79 := by
-  have hh : (2:ℝ)^g ≤ 2^(g-220)*2^220 := by
+  have hh : (2:ℝ)^g ≤ 2^(g-558)*2^558 := by
     rw [← pow_add]
     exact pow_le_pow_right₀ (by norm_num) (by omega)
   unfold amount budget

@@ -37,8 +37,8 @@ def Available :=
 
 theorem charge (hf : Supplies v a F) (P : RingTape → ρ → Space → Prop)
     (hp : ∀ R z z' x, (∀ j < a, v.get R z j = v.get R z' j) → P R z x → P R z' x)
-    (h : ∀ i, (𝔼 R, 𝔼 z, 𝔼 u, flag (v.ok R z a ∧ P R z (F i R u))) ≤ 1/2^310) :
-    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^299 := by
+    (h : ∀ i, (𝔼 R, 𝔼 z, 𝔼 u, flag (v.ok R z a ∧ P R z (F i R u))) ≤ 1/2^648) :
+    (𝔼 R, 𝔼 z, flag (v.ok R z a ∧ P R z (v.get R z a))) ≤ 1/2^637 := by
   refine (Finset.expect_le_expect fun R _ => hf.2 R (P R) (hp R)).trans ?_
   rw [Finset.expect_sum_comm]
   refine (Finset.sum_le_sum fun i _ => h i).trans ?_

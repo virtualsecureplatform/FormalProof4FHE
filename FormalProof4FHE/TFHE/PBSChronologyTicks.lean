@@ -10,7 +10,7 @@ set_option synthInstance.maxSize 4096
 
 namespace Circuit.Chronology
 open Double Triple.Dormant Fiber Smooth Rectangle Exposure
-def marginal (c g : ℕ) := 1 + c * 2^29 + if 220 ≤ g then 2^(g-220) else 0
+def marginal (c g : ℕ) := 1 + c * 2^29 + if 558 ≤ g then 2^(g-558) else 0
 
 theorem amount_succ (c g : ℕ) :
     amount c (g+1) = amount c g + marginal c g := by
@@ -18,10 +18,10 @@ theorem amount_succ (c g : ℕ) :
   rw [Nat.succ_mul]
   split
   next h =>
-    rw [show g+1-220 = g-220+1 by omega,pow_succ]
+    rw [show g+1-558 = g-558+1 by omega,pow_succ]
     omega
   next h =>
-    rw [show g+1-220 = 0 by omega,show g-220 = 0 by omega]
+    rw [show g+1-558 = 0 by omega,show g-558 = 0 by omega]
     omega
 
 theorem marginal_mono (c : ℕ) : Monotone (marginal c) := by

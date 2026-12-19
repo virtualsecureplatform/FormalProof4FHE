@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSRectangleTransfer
+public import FormalProof4FHE.TFHE.PBSSchurMass
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -43,18 +43,18 @@ theorem doubled (P : ρ → α → α → β → Prop)
   intro x _
   exact twins (P z x) _ (h z x)
 
-set_option exponentiation.threshold 2400 in
+set_option exponentiation.threshold 4096 in
 theorem half (P : ρ → α → α → β → Prop)
     (h : ∀ z x x' y y', P z x x' y → P z x x' y' → rect (f x) (f x') (g y) (g y')) :
     (𝔼 z, 𝔼 x, 𝔼 x', 𝔼 y, flag (P z x x' y)) ≤
-      (norm2 f + norm2 g) * (1/2^649) := by
+      (norm2 f + norm2 g) * (1/2^1324) := by
   have hp := norm_nonneg f
   have hq := norm_nonneg g
   apply le_of_sq_le_sq _ (by positivity)
-  refine (doubled f g P h).trans ((mass_bound f g).trans ?_)
+  refine (doubled f g P h).trans ((Schur.sharp f g).trans ?_)
   have hb : norm2 f * norm2 g ≤ (norm2 f + norm2 g)^2 / 4 := by
     nlinarith [sq_nonneg (norm2 f - norm2 g)]
-  refine (mul_le_mul_of_nonneg_right hb (by positivity : (0:ℝ) ≤ 1/2^1296)).trans ?_
+  refine (mul_le_mul_of_nonneg_right hb (by positivity : (0:ℝ) ≤ 1/2^2646)).trans ?_
   rw [mul_pow,div_mul_eq_mul_div]
   exact le_of_eq (by ring)
 end Circuit.Rectangle

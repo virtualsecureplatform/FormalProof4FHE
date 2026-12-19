@@ -22,7 +22,7 @@ theorem scored (f : Star.TestStep) (hf : Star.valid n f)
 
 def cones (n : ℕ) : List Op → Prop
   | [] => True
-  | o::os => cones n os ∧ (Cone.distinct n (Cone.schedule n os o)).length ≤ 256
+  | o::os => cones n os ∧ (Cone.distinct n (Cone.schedule n os o)).length ≤ 594
 
 theorem from_cones (os : List Op) (h : cones n os) :
     Route.accepts (score (stepTest n) n 735 707) 835 os := by
@@ -30,7 +30,7 @@ theorem from_cones (os : List Op) (h : cones n os) :
   | nil => exact trivial
   | cons o os ih =>
     refine ⟨ih h.1,(min_le_right _ _).trans ?_⟩
-    have hl := Nat.pow_le_pow_right (n := 2) (by decide) (Nat.sub_le_sub_right h.2 249)
+    have hl := Nat.pow_le_pow_right (n := 2) (by decide) (Nat.sub_le_sub_right h.2 587)
     have hh : Route.reduced n (cost n) os o ≤ 128 := hl
     change min _ _ + 707 ≤ _
     exact Nat.add_le_add (le_trans (min_le_right _ _) hh) le_rfl

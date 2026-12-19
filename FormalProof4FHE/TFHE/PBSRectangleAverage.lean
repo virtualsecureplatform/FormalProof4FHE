@@ -34,11 +34,11 @@ variable [Nonempty ρ] [Nonempty α]
 theorem second (hf : Light F) (hg : Light G) (P : RingTape → ρ → α → α → β → Prop)
     (h : ∀ R z x x' y y', P R z x x' y → P R z x x' y' →
       rect (F R x) (F R x') (G R y) (G R y')) :
-    (𝔼 R, 𝔼 z, 𝔼 x, 𝔼 x', 𝔼 y, flag (P R z x x' y)) ≤ 1/2^632 := by
+    (𝔼 R, 𝔼 z, 𝔼 x, 𝔼 x', 𝔼 y, flag (P R z x x' y)) ≤ 1/2^1307 := by
   refine (Finset.expect_le_expect fun R _ => half _ _ _ (h R)).trans ?_
   rw [← Finset.expect_mul,Finset.expect_add_distrib]
   exact (mul_le_mul_of_nonneg_right (add_le_add hf hg)
-    (by positivity : (0:ℝ) ≤ 1/2^649)).trans (by norm_num)
+    (by positivity : (0:ℝ) ≤ 1/2^1324)).trans (by norm_num)
 end Circuit.Rectangle
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

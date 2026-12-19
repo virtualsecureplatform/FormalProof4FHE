@@ -627,17 +627,17 @@ example (f : Slide.Field → Native.Cipher) (h : Slide.travels f) (p : Signed.Fi
 
 example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
     (t : Stockham.Twiddles) (g : List Op) (h : Program.valid (n+1) g)
-    (hg : g.length ≤ 265) :
+    (hg : g.length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 66 g)) ≤ g.length / 2^40 :=
   Program.all66 bits rows t g h hg
 
 example {n : ℕ} (g : List Op) (h : Program.valid (n+1) g) (h₀ : 0 < g.length)
-    (hg : g.length ≤ 265) : Program.check (n+1) 66 g.length g :=
+    (hg : g.length ≤ 604) : Program.check (n+1) 66 g.length g :=
   Program.accepts66 g h h₀ hg
 
 example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
     (t : Stockham.Twiddles) (os : List Op) (o : Op)
-    (h : (Cone.distinct n (Cone.schedule n os o)).length ≤ 256) :
+    (h : (Cone.distinct n (Cone.schedule n os o)).length ≤ 594) :
     (stockLaw rows (n+1)).real (Set.ofPred (Coupled.fault 66 bits t os o)) ≤ 1/2^40 :=
   Chronology.cone66 bits rows t os o h
 
@@ -650,8 +650,16 @@ example (b : Fin 5 → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles) :
     (stockLaw rows 5).real {v | Program.number (Program.decoded b t v) ≠ Program.intended b ∨
       Program.failure b t 64 Program.adder v} ≤ 1/2^40 := Program.sum64 b t rows
 
-example : Chronology.amount 707 265 ≤ 265 * 2^39 ∧ 266 * 2^39 < Chronology.amount 707 266 ∧
+example : Chronology.amount 707 604 ≤ 604 * 2^39 ∧ 605 * 2^39 < Chronology.amount 707 605 ∧
     Chronology.amount 50 19 ≤ 2^39 ∧ 2^39 < Chronology.amount 50 20 := by decide +kernel
+
+example (b : Fin 1 → Bool) (r : RowLaws stock) (t : Stockham.Twiddles) (os : List Op)
+    (h : (Cone.distinct 0 os).length ≤ 604) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 66 os)) ≤
+      (Cone.distinct 0 os).length * (1/2^40) := Chronology.used66 b r t os h
+
+example : Schur.scale false = 8064 ∧ Fintype.card Schur.Location = 63712591872 :=
+  ⟨rfl,Schur.locations⟩
 end Conventional
 
 namespace ThreeNand
