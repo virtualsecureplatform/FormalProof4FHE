@@ -1197,6 +1197,68 @@ primitive sampler laws remain unchanged. At $G\ge2^{40}$ the target joint inequa
 probability being at most one. That observation gives no local renewal
 claim for a gate reached at such a depth.
 
+##### Joining two arms under one key
+
+For two previously bootstrapped operands, define a local failure as
+both inputs within $1/42$ of their intended encodings and the new
+output missing its requested radius. Charge the inactive-secret event
+separately. [**Paired.pair**](../FormalProof4FHE/TFHE/PBSPairedLocal.lean)
+bounds the average of this event over two uniform reference states
+and the stock key by
+$B_2=2^{-2075}+1081/2^{200}+B_R(d,t,n)$.
+The same bound holds with a common state and a common intended bit.
+The uniform states only enter the comparison. For a general pair of
+states obtained from an actual run,
+[**Paired.compare_pair**](../FormalProof4FHE/TFHE/PBSPairedComparison.lean)
+uses the second moment of the pair. For a repeated operand,
+**compare_self** uses just a single-state moment.
+
+[**Paired.apply_join**](../FormalProof4FHE/TFHE/PBSPairedApply.lean)
+allows another comparison. Group the key, all common inputs and
+any other shared primitive draws into $K$. Suppose the two arms are
+functions of $(K,x)$ and $(K,y)$, where the two private sets of
+primitive draws have a product law with $K$ and each other. Allow
+arbitrary selections $P(K,x)$ and $Q(K,y)$. Let $a,b$ bound the two
+arm moments, each computed by redrawing **only** its own private
+inputs, with the same $K$ on both sides of the comparison. Each
+moment includes the factor $N$ and the two copies of that arm's
+selection. Then the selected join failure has probability at most
+$(ab B_2)^{1/3}$.
+
+Indeed, at fixed $K$, the square of the selected probability is
+bounded by the product of the two conditional moments and the
+conditional reference probability. Since probabilities are at most
+one, the same holds for the cube. A rescaled arithmetic-geometric
+mean inequality then permits averaging the three factors separately.
+[**Paired.fork**](../FormalProof4FHE/TFHE/PBSPairedFork.lean)
+uses no independence between these three quantities, including their
+dependence on the common evaluation-key errors.
+
+For example, take one encrypted input per arm and $m+1,n+1$
+self-NANDs followed by a NAND of their outputs. Count failures on
+**all** $m+n+3$ gates, including the strict word-radius checks.
+[**Paired.terminal**](../FormalProof4FHE/TFHE/PBSPairedTerminal.lean)
+gives a sufficient test for a joint probability of at most
+$(m+n+3)/2^{40}$. It suffices for each arm to bound $N$ times the
+unfiltered probability of coincidence at its last state
+(index $m$ or $n$) as follows.
+
+| Strict radius | Sufficient bound for each arm | Join cost before inactive secret |
+|---|---:|---:|
+| $1/42$ | $2^{30}$ | $3/2^{42}$ |
+| $1/44$ | $2^{20}$ | $3/2^{42}$ |
+| $1/46$ | $2^{12}$ | $3/2^{42}$ |
+| $1/48$ | $2^5$ | $3/2^{42}$ |
+
+[**Paired.five42** and **five44**](../FormalProof4FHE/TFHE/PBSPairedFive.lean)
+apply the proved value 8,357 at $m=n=1$. The resulting five-gate
+joint bounds are $2^{-51}$ at $1/42$ and $2^{-44}$ at $1/44$,
+with no coincidence hypothesis. The bounded-circuit results also
+cover this size at tighter radii. For long arms these coincidence
+bounds remain open. A reconvergence with no private inputs on one
+side can have a very large conditional moment on that side. The
+two-arm comparison alone gives no general reconvergence proof.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)

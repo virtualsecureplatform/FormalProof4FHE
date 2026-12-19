@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRenewalOnce
+import FormalProof4FHE.TFHE.PBSPairedFive
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -854,6 +854,20 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : �
     (h : Renewal.coincide r t b Renewal.horizon ≤ 1/2^6839) :
     (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
       (g+1:ℕ)*(1/2^40) := Renewal.once42 r t b g h
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) :
+    ((Merge.keys r).prod ((inputLaw r 1).prod (inputLaw r 1))).real
+      (Set.ofPred (Paired.failure t b c 1 1 44)) ≤ 1/2^44 :=
+  Paired.five44 r t b c
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) (m n : ℕ)
+    (hx : Fintype.card Merge.Frame * Renewal.coincide r t b m ≤ 2^30)
+    (hy : Fintype.card Merge.Frame * Renewal.coincide r t c n ≤ 2^30) :
+    ((Merge.keys r).prod ((inputLaw r 1).prod (inputLaw r 1))).real
+      (Set.ofPred (Paired.failure t b c m n 42)) ≤ (m+n+3:ℕ)*(1/2^40) :=
+  Paired.terminal r t b c m n 42 Renewal.covers42 Paired.price42
+    (by norm_num) (by norm_num) hx hy
 end Conventional
 
 namespace ThreeNand
