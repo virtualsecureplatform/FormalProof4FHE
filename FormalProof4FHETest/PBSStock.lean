@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTransportPairs
+import FormalProof4FHE.TFHE.PBSAddressBudget
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -683,6 +683,28 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twi
     Transport.excess b t os o r P (2^81) ≤
       (stockLaw r (n+1)).real {w | P w ∧ ¬Transport.mobile b t os o w} :=
   Transport.compare_rank b t os o r P (by norm_num)
+
+example : Address.bill 42 ≤ 1/2^118 ∧ Address.bill 48 ≤ 1/2^140 ∧
+    Address.bill 66 ≤ 1/2^182 := ⟨Address.bill42,Address.bill48,Address.bill66⟩
+
+example (k : BinaryKey) (v : Address.LowFields) :
+    Address.decodeSum (Address.encodeSum k v) = Gates.Renew.signedSum k v :=
+  Address.decode k v
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (t : Stockham.Twiddles) (os : List Op)
+    (o : Op) (w : Batch (n+1)) (h : Address.outside b t os o 42 w) :
+    Address.alert 42 (Address.actual b t os o w) := Address.detect b t os o 42 w h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (P : Batch (n+1) → Prop) :
+    (stockLaw r (n+1)).real {w | P w ∧ Address.outside b t os o 42 w} ≤
+      1/2^42 + Address.excess b t os o r P (2^76) := Address.local42 b t os o r P
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (P : Batch (n+1) → Prop)
+    (h : Address.pairs b t os o r P ≤ 2^56) :
+    (stockLaw r (n+1)).real {w | P w ∧ Address.outside b t os o 48 w} ≤ 1/2^42 :=
+  Address.pairs48 b t os o r P h
 end Conventional
 
 namespace ThreeNand

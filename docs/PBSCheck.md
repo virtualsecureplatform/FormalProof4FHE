@@ -702,6 +702,59 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
+#### Joint signed address check
+
+[**Address.detect**](../FormalProof4FHE/TFHE/PBSAddressObserve.lean)
+projects the actual gate onto two integers. They suffice to flag every
+window exit when both incoming phases are within $1/d$ turn.
+
+* The first is the phase just after key switching minus the combined
+  input phase, in 32-bit units modulo $2^{32}$. It includes narrowing
+  the copied prefix and body, the switch-digit residuals, and the
+  errors of the actual selected rows.
+* The second is $Z$, the sum of the 630 signed five-bit residuals. It
+  fits in the range $[-10080,10080]$. The sign comes from the same
+  binary key used in the prefix. [The exact identity](../FormalProof4FHE/TFHE/PBSAddressWindow.lean)
+  gives its contribution as $Z/131072$ turns. Body rounding and integer
+  division together cost at most $16.5/65536$ more.
+
+Writing $D$ for the first integer, an alert requires
+
+$$
+  |D/2^{32} + Z/131072 + j|
+  \ge 1/8 - 16.5/65536 - 2/d \qquad\text{for every integer }j.
+$$
+
+The [reference calculation](../FormalProof4FHE/TFHE/PBSAddressReference.lean)
+starts with **the actual combined ciphertext**, selected by any earlier
+computation. For this one calculation it averages over the primitive
+switch-row law and uniform five-bit fields separately from the request.
+It changes no word of the evaluated circuit. If the binary and ternary
+weights are $L$ and $T$, the absolute deterministic switching residual
+is at most $(L+1)/131072+T/32768$.
+[**Address.price_eq**](../FormalProof4FHE/TFHE/PBSAddressRate.lean)
+uses the signed mean $315-L$ of $Z$ under this reference. For one
+sign the $L$ term cancels. For the other, the centered binary weight
+enters twice. Lean bounds both exponential moments at tilt 2560
+and averages over the two primitive key parts. This allows
+arbitrary dependence of the mask and body words in the original
+request.
+
+| Input radius $1/d$ | 42 | 44 | 46 | 48 | 50 | 52 | 55 | 64 | 65 | 66 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Verified $b$ for reference alert probability $\le 2^{-b}$ | 118 | 126 | 133 | 140 | 146 | 152 | 159 | 178 | 180 | 182 |
+
+For any selection event $P$, [**Address.local42** and **local48**](../FormalProof4FHE/TFHE/PBSAddressBudget.lean)
+bound the joint probability of $P$, accurate operands and a window
+exit by $2^{-42}+\sum_y\max\{m(y)-Kq(y),0\}$. Here $y=(D,Z)$,
+$m$ is the actual mass restricted to $P$, and $q$ is the unrestricted
+reference mass. The respective $K$ values are $2^{76}$ and $2^{98}$.
+[Support](../FormalProof4FHE/TFHE/PBSAddressSupport.lean) follows from
+the primitive product measure, even if some error words have zero mass.
+Alternatively, $\sum_{q(y)>0}m(y)^2/q(y)$ at most $2^{34}$ or $2^{56}$
+respectively suffices for a total of $2^{-42}$. Controlling these
+quantities for arbitrary shared-key histories is an open obligation.
+
 #### Comparing the last rotation request
 
 [**Transport.local42** and **local48**](../FormalProof4FHE/TFHE/PBSTransportBudget.lean)
