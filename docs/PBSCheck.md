@@ -647,6 +647,88 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Signed shifts on branching programs
+
+[**Branch.outputs**](../FormalProof4FHE/TFHE/PBSBranchStock.lean)
+applies to a fixed list of NAND instructions with $n+1$ primary
+inputs. `Branch.accepts n os` checks every gate. Success gives
+simultaneous correct decoding and error strictly below $1/55$ turn
+at all $G$ outputs, except with probability at most $G/2^{40}$.
+This includes every program previously accepted by `Cross.score`.
+[**Branch.local55**](../FormalProof4FHE/TFHE/PBSBranchStock.lean)
+bounds the event of two valid inputs and an invalid output at
+a single accepted gate by $2^{-40}$. All probabilities are over one
+joint draw of the inputs and shared key, for any fixed Boolean messages.
+
+* [**Branch.score**](../FormalProof4FHE/TFHE/PBSBranchScore.lean)
+  takes the least cost available from the unit-shift method and
+  a search for signed shifts at the two producers and current gate,
+  in the original order or after reducing to the required ancestors.
+  It counts the gate's analytic cost too. A score below 4096 passes
+  and [is at most 931](../FormalProof4FHE/TFHE/PBSBranchAccept.lean).
+  Each unit costs $2^{-50}$ on ordinary secrets.
+* [**Branch.starts**](../FormalProof4FHE/TFHE/PBSBranchPaths.lean)
+  proves that through **2,502 gates** it suffices to read either
+  the latest result or a primary input making its first appearance
+  in the program. This is a sufficient condition on wiring, with
+  no additional samples. The actual search can also bring forward
+  an older result that has not yet been read. The length restriction
+  may be applied to [each reduced ancestor program](../FormalProof4FHE/TFHE/PBSBranchCone.lean)
+  separately, without bounding the total number of gates.
+* [**Branch.single**](../FormalProof4FHE/TFHE/PBSBranchSingle.lean)
+  checks a single $2^{-40}$ budget when all gates pass and their
+  scores sum to at most 959. The seven-gate `Slide.forks` example
+  checks this in the kernel. It has shared primary inputs, a merge,
+  another use of a previously consumed wire and a repeated operand.
+  `Branch.share` and `Branch.compact_single` allow paying just once
+  for a gate and its exact or operand-swapped copies.
+
+For a first primary read with $m\le2501$ prior queries, the
+[signed-pattern estimate](../FormalProof4FHE/TFHE/PBSBranchSource.lean)
+bounds the probability of losing the translation by
+$4^{2501}/2^{5121}=2^{-119}$. Earlier queries may be dependent.
+[Pulling an unused result forward](../FormalProof4FHE/TFHE/PBSBranchVia.lean)
+and summing the losses along one path gives
+$2^{-119}+2^{m+1}/2^{2543}$. The two producer paths and current
+gate together [cost at most](../FormalProof4FHE/TFHE/PBSBranchCost.lean)
+$3(2^{-119}+2^{\max(1,m)}/2^{2543})$. When the latest result is
+used, the proof pays for losing the current translation only if
+the latest producer's translation still works. It adds the
+$113/2^{50}$ analytic estimate below.
+
+**Arbitrary programs.**
+[**Branch.arbitrary55**](../FormalProof4FHE/TFHE/PBSBranchStock.lean)
+proves that the probability of a miss at any read or output is at most
+
+$$
+2^{-44}+2^{-630}+G/2^{79}+\operatorname{total}/2^{50}
+  +\Pr(\mathrm{residual}).
+$$
+
+Here `Branch.total (Branch.score n) os` sums each passing score and
+charges 113 for each rejected gate. [The residual](../FormalProof4FHE/TFHE/PBSBranchAny.lean)
+requires an ordinary secret, primary reads inside $1/256$, a successful
+prefix and a **first actual miss** at a rejected gate. Its intended
+bit and full rotation code must be new together. Otherwise
+[deterministic replay](../FormalProof4FHE/TFHE/PBSBranchRepeat.lean)
+forces the same output as an earlier success. The remaining draw
+also [fails both tests](../FormalProof4FHE/TFHE/PBSBranchRisk.lean)
+and belongs to the earlier `Route.residual` for `Cross.score`.
+[**Branch.gap**](../FormalProof4FHE/TFHE/PBSBranchGap.lean)
+separates three disjoint cases on the actual sample.
+
+1. The address is inside the window. The current shift fails and the
+   blind-rotation error reaches the event `Coupled.large`.
+2. The address is outside. The signed switch term exceeds
+   $1560/65536$ in magnitude and the current shift fails.
+3. The address is outside and the signed term is within the bound.
+   The key-switch error reaches `FourStep.budget`'s tail threshold
+   and the producer shifts fail the joint test.
+
+All three exclude the events already charged by the signed-shift
+estimates. The general proof still needs a probability bound on these
+cases. A failed shift alone supplies no evidence of a wrong output.
+
 #### Two bootstrapped operands through 2,514 gates
 
 [**FourStep.outputs**](../FormalProof4FHE/TFHE/PBSFourStepWord.lean)
