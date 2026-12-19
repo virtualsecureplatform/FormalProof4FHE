@@ -36,15 +36,16 @@ def lane_source(source):
         checkpoint:*include_bytes!("checkpoint.bin"),child:*include_bytes!("child.bin"),
         identity:*include_bytes!("identity.bin"),receipt:*include_bytes!("receipt.bin"),
     };"""
-    schedule = """pub fn prove(slot:u64, salt:super::Salt, mut prior:Vec<u8>, finish:&ForkFinish, fuel:usize,
-            circuit:Circuit<'_>, row:&mut Auxiliary, table:&mut GateTable) -> Option<Segment> {
+    schedule = """pub fn prove<'a>(slot:u64, salt:super::Salt, mut prior:Vec<u8>, finish:&ForkFinish, fuel:usize,
+            circuit:Circuit<'a>, row:&'a mut Auxiliary, table:&mut GateTable) -> Option<Segment<'a>> {
         if fuel < 4 || fuel > (usize::MAX - 34) / 8 { return None; }
         prior.try_reserve_exact(578).ok()?;
         let domain = Domain::Online(slot, salt).shake();
         let mut pre = kernel::fork_child(&domain, prior, finish, &FORK);
         let end = 1716 + SEGMENT_BYTES;
         pre.try_reserve_exact(SEGMENT_BYTES + 1783).ok()?;
-        let Circuit { aux, gates, equations, auxiliary, gm, claims, } = circuit;
+        let Circuit { aux, gates, equations, auxiliary, gm, rotation,switching,br,ks, } = circuit;
+        let claims=fold::lookup_claims(rotation,switching,br,ks);
         let (pre,lin,first) = kernel::gate_linear(&domain,pre,include_bytes!("scalar.bin"),fuel,&claims[0],&claims[1])?;
         let y = fold::gate_claim(aux, gates, equations, lin, row)?;
         let kernel::GateSeeds { input, point:r, rho, trials, } =
@@ -64,26 +65,31 @@ def lane_source(source):
         let product=fold::product_column(&weights);
         let masks=fold::sumcheck_columns(gm,&z)?;
         let ledgers=fold::ledger_columns(gates,equations,auxiliary,lin)?;
-        Some(Segment { ledgers,masks,factors,product,domain,fuel,root,lin, proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials:trials.checked_add(used)?, })
+        Some(Segment { rows:[aux,rotation,switching,row],br,ks,claims,ledgers,masks,factors,product,domain,fuel,root,lin, proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials:trials.checked_add(used)?, })
     }"""
-    stage = """impl Segment {
+    stage = """impl Segment<'_> {
         /// Compute the twelve openings and bind them before sampling beta.
         pub fn open(self,m:Matrix<'_>) -> Option<Stage> {
-            let [a,b,d,g]=m.rows;
+            let [a,b,d,g]=self.rows;
             let (eval,sum)=self.masks;
             let (left,right,mask)=self.factors;
             let (ledger,gate_ledger)=self.ledgers;
-        let aux=[ledger,left,right,mask,eval,sum];
+            let aux=[ledger,left,right,mask,eval,sum];
             let gate=[gate_ledger,self.product];
             if !fold::fold_columns(&aux,self.root,false,m.aux_out)
                 || !fold::fold_columns(&gate,self.root,true,m.gate_out) { return None; }
-            let cross=fold::matrix_cross(a,b,d,g,m.aux_out,m.rotation,m.switching,m.gate_out);
+            let cross=fold::matrix_cross(a,b,d,g,m.aux_out,self.br,self.ks,m.gate_out);
             let (post,beta,used)=kernel::gate_beta(&self.domain,self.post,include_bytes!("scalar.bin"),self.fuel,&cross.to_vec())?;
             if post.len()!=39406 { return None; }
-            Some(Stage {proof:self.proof,cross,batching:[self.lin,self.root,beta],
+            Some(Stage {claims:self.claims,proof:self.proof,cross,batching:[self.lin,self.root,beta],
                 challenges:self.challenges,post,trials:self.trials.checked_add(used)?,})
         }
     }"""
+    # The checked transition assumes no caller can rewrite intermediate
+    # challenges, transcript, proof fields or accounting between calls.
+    segment = gate.split("pubstructSegment<'a>{", 1)
+    if len(segment) != 2 or "pub" in segment[1].split("}", 1)[0]:
+        raise SystemExit("Review retained gate state visibility")
     for part in (engine, frames, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
             raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
@@ -486,7 +492,8 @@ def main():
                        "V13SumMaskLoop.lean.in", "V13SumMaskResult.lean.in",
                        "V13LedgerColumnLoop.lean.in", "V13LedgerColumnResult.lean.in",
                        "V13FactorStage.lean.in", "V13SparseCount.lean.in",
-                       "V13BetaStage.lean.in"))
+                       "V13BetaStage.lean.in", "V13LookupLivePath.lean.in",
+                       "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -628,7 +635,8 @@ def main():
                      "productPathRun", "productColumnExact", "factorPathRun",
                      "factorColumnsExact", "appendCubicExact", "sumMaskPathRun",
                      "sumcheckColumnsExact", "ledgerColumnRun", "ledgerColumnsExact",
-                     "factorStageExact", "stageSparseCount"):
+                     "factorStageExact", "stageSparseCount", "liveDiagonalsExact",
+                     "liveLookupCircuit", "liveStageExact", "liveStageUnique"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

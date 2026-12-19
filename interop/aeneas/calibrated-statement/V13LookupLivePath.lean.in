@@ -1,0 +1,115 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base)
+open lift_budget
+open WhirForkExecution (Check next scalar)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirHonestMatrix (dot)
+open WhirGateBalance (balanced)
+
+/-- Only the canonical limbs are sent to the transcript. In particular
+the lookup template does not select alternative field representatives. -/
+def liveLookup {n m : ℕ} (l : Lookup n m 11) (b e : Memory) : Lookup n m 11 :=
+  { l with claims := ![WhirClaimWords.encode (dot b (vector l.br 1)) (fun _ => false),
+    WhirClaimWords.encode (dot e (vector l.ks 2)) (fun _ => false)] }
+
+theorem liveDiagonalsExact {n m : ℕ} (l : Lookup n m 11) (b e : Memory)
+    (rotation switching : AuxWords) (hb : HistogramRow rotation b) (he : HistogramRow switching e)
+    (hl : l.br.length = 1534) (hr : l.ks.length = 255) :
+    let x := bankCell (dot b (vector l.br 1))
+    let y := bankCell (dot e (vector l.ks 2))
+    lanes.lookup_claims rotation switching (shortWeights l.br 1534#usize) (shortWeights l.ks 255#usize)
+        = ok (Array.make 2#usize [x,y]) ∧
+      linearClaims x y = (liveLookup l b e).claims ∧
+      ShortWork rotation l.br 1534#usize 32268#usize (dot b (vector l.br 1)) ∧
+      ShortWork switching l.ks 255#usize 32272#usize (dot e (vector l.ks 2)) := by
+  have a := lookupDotExact rotation b hb l.br 1 1534#usize 32268#usize hl.symm (by decide)
+  have d := lookupDotExact switching e he l.ks 2 255#usize 32272#usize hr.symm (by decide)
+  exact ⟨by simp only [lanes.lookup_claims,a.1,d.1,bind_tc_ok],by
+    simp only [linearClaims,bankCellClaims,liveLookup],a,d⟩
+
+structure LiveStage where
+  claims : Four × Four
+  proof : body.Gate
+  cross : MatrixCells
+  lin : Four
+  root : Four
+  beta : Four
+  point : Array Four 11#usize
+  rho : Four
+  z : Array Four 11#usize
+  post : Vec U8
+  trials : Usize
+
+/-- Relate retained Rust buffers across the two calls. The equalities
+for gate_claim and gate_weights identify the row and table produced
+inside the gate prefix. They consume no second execution of either loop. -/
+def LiveStagePath {D S : Type} (fork : ForkOracle D) (ops : LiveXof D S) (d : D)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (descriptor : Array U8 1158#usize) (fuel : Usize)
+    (aux rotation switching : AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (gates : Slice lanes.Gate) (eqs : Slice lanes.GateExpr) (terms : Slice SparseWords)
+    (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable)
+    (left right : PackedWords) (out : Option LiveStage) : Prop :=
+  ∃ x y result, lanes.lookup_claims rotation switching br ks = ok (Array.make 2#usize [x,y]) ∧
+    rootExecution ops d descriptor fuel
+      (forkGateExecution fork ops d v f frames descriptor fuel x y aux gates eqs gm row weights table)
+        = ok result ∧
+    match result with
+    | none => out = none
+    | some (lin,claim,s,t,pre,root,spent) =>
+      ∃ g start w finish, lanes.gate_claim aux gates eqs lin row = ok (some claim,g) ∧
+        lanes.gate_weights s.point weights = ok start ∧ lanes.gate_weights t.z start = ok w ∧
+        factorStage gates w gm t.z eqs terms lin root left right
+          (fun u v' => betaExecution ops d descriptor fuel pre spent
+            (lanes.matrix_cross aux rotation switching g u br ks v')) = ok finish ∧
+        out = finish.map (fun (cross,post,beta,total) =>
+          ⟨(x,y),⟨claim,t.polys,t.sent⟩,cross,lin,root,beta,s.point,s.rho,t.z,post,total⟩)
+
+private theorem liveResultEq {A : Type} {r : Result A} {x y : A}
+    (a : r = ok x) (b : r = ok y) : x = y := by
+  exact Result.ok.inj (a.symm.trans b)
+
+/-- The scratch equalities in LiveStagePath give no choice of retained
+row, equality weights, result or exhaustion point. -/
+theorem liveStageUnique {D S : Type} (fork : ForkOracle D) (ops : LiveXof D S) (d : D)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (descriptor : Array U8 1158#usize) (fuel : Usize)
+    (aux rotation switching : AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (gates : Slice lanes.Gate) (eqs : Slice lanes.GateExpr) (terms : Slice SparseWords)
+    (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable)
+    (left right : PackedWords)
+    {first second : Option LiveStage}
+    (one : LiveStagePath fork ops d v f frames descriptor fuel aux rotation switching br ks
+      gates eqs terms gm row weights table left right first)
+    (two : LiveStagePath fork ops d v f frames descriptor fuel aux rotation switching br ks
+      gates eqs terms gm row weights table left right second) : first = second := by
+  obtain ⟨x,y,r,h,exec,post⟩ := one
+  obtain ⟨x',y',r',h',exec',post'⟩ := two
+  have cells : [x,y] = [x',y'] := congrArg Subtype.val (liveResultEq h h')
+  obtain ⟨rfl,rfl⟩ : x = x' ∧ y = y' := by simpa using cells
+  cases liveResultEq exec exec'
+  rcases r with _ | ⟨lin,claim,s,t,pre,root,spent⟩
+  · exact post.trans post'.symm
+  obtain ⟨g,a,w,z,gate,init,terminal,finish,eq⟩ := post
+  obtain ⟨g',a',w',z',gate',init',terminal',finish',eq'⟩ := post'
+  have same : g = g' := congrArg Prod.snd (liveResultEq gate gate')
+  subst g'
+  cases liveResultEq init init'
+  cases liveResultEq terminal terminal'
+  cases liveResultEq finish finish'
+  exact eq.trans eq'.symm
+
+end
+end v13_kernel
