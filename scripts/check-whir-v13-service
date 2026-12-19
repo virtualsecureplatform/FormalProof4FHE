@@ -1497,7 +1497,9 @@ def main():
                        "V13FractionVerifySavedRead.lean.in", "V13FractionVerifySavedEq.lean.in",
                        "V13FractionVerifySavedStep.lean.in", "V13FractionVerifySavedLoop.lean.in",
                        "V13FractionVerifyRebuild.lean.in", "V13FractionVerifyRebuildPrice.lean.in",
-                       "V13FractionVerifyContinuationWeight.lean.in",
+                       "V13FractionVerifyContinuationWeight.lean.in", "V13FractionVerifyExtend.lean.in",
+                       "V13FractionVerifyCarry.lean.in", "V13FractionVerifyStart.lean.in",
+                       "V13FractionVerifyAdvance.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2047,7 +2049,8 @@ def main():
                      "readWeights64", "slopeBase", "transportPoint", "transportLoop", "propagateOne",
                      "savedNext", "savedPointAt", "saveVerifierReply", "registeredSaved", "savedUpdate",
                      "SavedBill.runs", "savedLoop", "addSaved", "remainingDrop", "rebuildExact",
-                     "WeightRebuild.agrees", "rebuildTotals", "continuationWeights"):
+                     "WeightRebuild.agrees", "rebuildTotals", "continuationWeights", "Aligned.extend",
+                     "stepExact", "startSteps", "alignedStart", "advanceSteps", "alignedAdvance"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
