@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+open WhirHonestDraw (Valid)
+variable (s : Seed) (seed : Array U8 32#usize)
+    (shape : octets seed.val = s.1) (limit : U64)
+
+def hashCount (o : Option U64) (skipped : ℕ) :=
+  match o with
+  | some _ => skipped+1
+  | none => skipped
+
+include access shape in
+theorem powLoop (remaining : ℕ) (id : U64) (left : id.val + remaining = limit.val) :
+    ∃ out ls n, WriterLoop (whir_mine_loop.body fork domain seed limit) id out n ∧
+      Search w s remaining id.val (out.map nonceOf) ls ∧
+      ls.length = hashCount out n := by
+  induction remaining generalizing id with
+  | zero =>
+    have ge : ¬ id < limit := by change ¬ id.val < limit.val; omega
+    refine ⟨none,[],0,.stop ?_,.empty,rfl⟩
+    simp only [whir_mine_loop.body,ite_eq_right ge]
+  | succ k ih =>
+    have lt : id.val < limit.val := by omega
+    obtain ⟨b,read,check⟩ := powValid access s seed shape id
+    cases b with
+    | true =>
+      refine ⟨some id,[test w s id.val],0,.stop ?_,?_,rfl⟩
+      · simp only [whir_mine_loop.body,ite_eq_left (show id < limit from lt),read,bind_tc_ok,ite_true]
+      · rw [Option.map_some,nonceOfEq]
+        exact .hit (check.mp rfl)
+    | false =>
+      have fit : id.val + 1 ≤ U64.max := Nat.le_trans lt (by scalar_tac)
+      obtain ⟨x,add,vx⟩ := WP.spec_imp_exists (U64.add_spec (x := id) (y := 1#u64) fit)
+      change x.val = id.val+1 at vx
+      obtain ⟨out,ls,n,rest,trace,count⟩ := ih x (by omega)
+      refine ⟨out,test w s id.val :: ls,n+1,.more ?_ rest,.miss ?_ ?_,?_⟩
+      · simp only [whir_mine_loop.body,ite_eq_left (show id < limit from lt),read,bind_tc_ok,
+          Bool.false_eq_true,ite_false,add]
+      · exact fun h => Bool.false_ne_true (check.mpr h)
+      · rw [← vx]
+        exact trace
+      · rw [List.length_cons,count]
+        cases out <;> rfl
+
+end
+end v13_kernel

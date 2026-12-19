@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "b4bbf2587a9bbaa636fd1095ecd86dab1fce739674408bd48cdf735a1cf99d3b"
+    linear_digest = "0b53cbe8503f0f7c7f9ea1735716bcf24c227da5b8ac12fa4244b577970b9d7a"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -56,6 +56,15 @@ def lane_source(source):
     helper = rows[rows.index("fn encode(row:"):rows.index("fn tree(")]
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
+    challenge_oracle = """impl kernel::ChallengeOracle for Shake256 {
+    fn bytes<const N: usize>(&self, input: &[u8]) -> [u8; N] {
+        let mut state = self.clone();
+        state.update(input);
+        let mut out = [0; N];
+        state.finalize_xof().read(&mut out);
+        out
+    }
+}"""
     fork_oracle = """impl kernel::ForkOracle for Shake256 {
     fn read64(&self, input: &[u8]) -> [u8; 64] {
         let mut state = self.clone();
@@ -592,7 +601,7 @@ impl RegisteredBranch {
     segment = gate.split("pubstructSegment<'a>{", 1)
     if len(segment) != 2 or "pub" in segment[1].split("}", 1)[0]:
         raise SystemExit("Review retained gate state visibility")
-    for part in (fork_oracle, live_xof, engine, frames, lookup, ordered, columns, schedule, stage,
+    for part in (fork_oracle, challenge_oracle, live_xof, engine, frames, lookup, ordered, columns, schedule, stage,
                  "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
             raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
@@ -1004,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExtensionCode\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMining\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1281,6 +1290,11 @@ def main():
                        "V13FractionOodModel.lean.in", "V13FractionOodComputed.lean.in",
                        "V13FractionOodSampled.lean.in", "V13FractionOodPrice.lean.in",
                        "V13FractionOodFirst.lean.in", "V13FractionOodRegistered.lean.in",
+                       "V13FractionQueryAbsorb.lean.in", "V13FractionQueryBytes.lean.in",
+                       "V13FractionQuerySeed.lean.in", "V13FractionQueryPow.lean.in",
+                       "V13FractionQueryValid.lean.in", "V13FractionQueryMine.lean.in",
+                       "V13FractionQueryWork.lean.in", "V13FractionQueryOutcome.lean.in",
+                       "V13FractionQueryPrice.lean.in", "V13FractionQueryFirst.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1362,7 +1376,8 @@ def main():
                    "WhirNativeFractionMixBound", "WhirNativeFractionMixAttached",
                    "WhirNativeFractionQuadratic", "WhirNativeFractionQuadTraffic",
                    "WhirNativeFractionQuadReplay", "WhirNativeFractionExtension",
-                   "WhirNativeFractionExtensionCode"):
+                   "WhirNativeFractionExtensionCode", "WhirNativeFractionChallenge",
+                   "WhirNativeFractionSearch", "WhirNativeFractionMining"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1710,7 +1725,10 @@ def main():
                      "oodStep", "oodLoop", "oodLayer", "oneLine", "OodSteps.path", "oodHalf", "oodEval",
                      "oodExact", "oodOrdinal", "oodRootBytes", "oodValueBytes", "oodValueExact",
                      "oodDraw", "computedOod", "sampledOod", "PointPath.limit", "PointPath.price",
-                     "firstPointPrice", "firstPoint", "registeredPoint"):
+                     "firstPointPrice", "firstPoint", "registeredPoint", "whirAbsorb", "whirBytes",
+                     "challengeFee", "whirSeed", "unroll", "wireRecovery", "powFrame", "nonceOfEq",
+                     "digAt", "powOctet", "powRule", "powValid", "powLoop", "whirMine", "PowRun.outcome",
+                     "PowRun.bound", "PowRun.test", "PowRun.price1", "registeredMine"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1729,7 +1747,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionExtensionCode '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionMining '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+open WhirHonestDraw (Valid)
+variable (s : Seed) (seed : Array U8 32#usize)
+    (shape : octets seed.val = s.1) (limit : U64)
+
+variable (tr : Transcript) (v : Vec U8)
+local notation "Limit" => 69992448#u64
+local notation "Label" => utf8 "WHIR PoW seed v1"
+local notation "Phase" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+
+variable {ls : SeedLog} {p : Vec U8} {out : Option U64}
+local notation "Mined" => PowRun (ops := ops) (domain := domain) (w := w) (fork := fork) tr v p seed out ls
+
+structure FirstMinePrice (bill : SenderBill) (n : ℕ) (ls : SeedLog) : Prop where
+  work : PrefixPrice bill n (411404 + ls.length) (153408346 + ls.length*51)
+    (26252704 + ls.length*64) (1543460+ls.length)
+  calls : bill.calls ≤ 70409216
+  received : bill.received ≤ 4505812288
+
+theorem PowRun.price1 (got : Mined) {bill : SenderBill} {n : ℕ}
+    (len : tr.input.length = 46123) (commands : bill.calls ≤ 416766)
+    (received : bill.received ≤ 26295584)
+    (paid : PrefixPrice bill n 411402 153362182 26252672 1543120) :
+    FirstMinePrice (bill.join (mineBill tr ls)) n ls := by
+  have price := got.price
+  rw [len] at price
+  have max := got.bound seed tr v
+  have total := paid.extra price
+  simp only [SenderBill.join,price] at total ⊢
+  obtain ⟨a,b,c,d⟩ := total
+  simp only at a b c d
+  constructor
+  · constructor <;> simp only <;> omega
+  · dsimp only; omega
+  · dsimp only; omega
+
+end
+end v13_kernel

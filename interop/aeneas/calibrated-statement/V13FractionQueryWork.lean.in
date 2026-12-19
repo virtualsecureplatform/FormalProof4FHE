@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+open WhirHonestDraw (Valid)
+variable (s : Seed) (seed : Array U8 32#usize)
+    (shape : octets seed.val = s.1) (limit : U64)
+
+variable (tr : Transcript) (v : Vec U8)
+local notation "Limit" => 69992448#u64
+local notation "Label" => utf8 "WHIR PoW seed v1"
+local notation "Phase" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+
+def hashBill (ls : SeedLog) : SenderBill :=
+  ⟨ls.length,WhirNativeFractionMining.cost ls (fun x _ => x),
+   WhirNativeFractionMining.cost ls (fun _ y => y),
+   WhirNativeFractionMining.cost ls (fun x _ => 1+(42+x)/136)⟩
+
+def mineBill (ls : SeedLog) :=
+  (challengePrice tr Label 32).join (hashBill ls)
+
+structure PowRun (post : Vec U8) (seed : Array U8 32#usize) (out : Option U64) (ls : SeedLog) : Prop where
+  start : SeedPhase (ops := ops) (domain := domain) (w := w) v tr post seed
+  execute : whir_mine fork domain seed Limit = ok out
+  checked : ∃ n, WriterLoop (whir_mine_loop.body fork domain seed Limit) 0#u64 out n ∧
+    ls.length = hashCount out n
+  log : Search w Phase (cap 18 267) 0 (out.map nonceOf) ls
+  issued : Run w (WhirProofRounds.request (win 18 267 tr)) (Phase,out.map nonceOf) (seeds w tr ++ ls)
+  price : mineBill tr ls = ⟨2+ls.length,tr.input.length+41 + ls.length*51,
+    32+ls.length*64,1+(tr.input.length+83)/136+ls.length⟩
+
+include spec access in
+theorem whirMine (start : octets v.val = tr.input)
+    (fit : v.val.length+106 ≤ Usize.max) :
+    ∃ post seed out ls, PowRun (ops := ops) (domain := domain) (fork := fork) (w := w)
+      tr v post seed out ls := by
+  obtain ⟨post,seed,started⟩ := whirSeed spec v tr start fit
+  obtain ⟨out,ls,n,loop,search,amount⟩ := powLoop access Phase seed started.bytes
+    Limit (cap 18 267) 0#u64 (by decide)
+  refine ⟨post,seed,out,ls,started,loop.run,⟨n,loop,amount⟩,search,
+    WhirNativeFractionMining.mined search,?_⟩
+  have count := hashes search (outputSize _ _ _ _)
+  simp only [mineBill,SenderBill.join,challengePrice,hashBill,count,
+    show (Label).length = 16 by decide +kernel]
+  congr 1
+  omega
+
+end
+end v13_kernel

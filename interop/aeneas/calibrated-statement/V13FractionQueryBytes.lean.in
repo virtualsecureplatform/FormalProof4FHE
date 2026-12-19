@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+include spec in
+theorem whirBytes (v : Vec U8) (tr : Transcript) (start : octets v.val = tr.input)
+    {L : Usize} (label : Array U8 L) (N : Usize)
+    (fit : v.val.length+42+2*L.val+N.val ≤ Usize.max) :
+    let hit := (challengeBytes w tr (octets label.val) N.val).run.1
+    ∃ out data, whir_bytes N ops domain v label = ok (out,data) ∧
+      octets data.val = hit.1 ∧ octets out.val = hit.2.input := by
+  intro hit
+  let count := core.num.U64.to_le_bytes (UScalar.cast .U64 N)
+  obtain ⟨u,run,beginning,size⟩ := whirAbsorb v 2#u8 2 rfl label count
+    (by change v.val.length+17+L.val+8 ≤ _; omega)
+  change u.val.length = v.val.length+17+L.val+8 at size
+  obtain ⟨data,read,reply⟩ := spec.read N (Vec.deref u)
+  change octets data.val = bytes (shared w) (octets u.val) 0 N.val at reply
+  obtain ⟨out,finish,eq,_⟩ := whirAbsorb u 3#u8 3 rfl label data (by omega)
+  unfold count at beginning run
+  rw [start,goldCount] at beginning
+  rw [beginning,WhirSharedMachine.stream] at reply
+  refine ⟨out,data,?_,reply,?_⟩
+  · simp only [whir_bytes,lift,bind_tc_ok,run,read,finish]
+  · rw [eq,beginning,reply]
+    rfl
+
+def challengePrice (tr : Transcript) (label : Input) (n : ℕ) : SenderBill :=
+  let sz := tr.input.length + 25 + label.length
+  ⟨2,sz,n,1 + (42 + sz)/136 + (n-1)/136⟩
+
+theorem challengeFee (tr : Transcript) (label : Input) (n : ℕ) :
+    let ls := asked w tr label n
+    challengePrice tr label n = ⟨ls.length,WhirNativeFractionMeter.absorbed ls,
+      (ls.map liveOutput).sum,WhirNativeFractionMeter.blocks ls + (n-1)/136⟩ := by
+  simp only [challengePrice,asked,WhirNativeFractionMeter.absorbed,WhirNativeFractionMeter.blocks,
+    WhirNativeFractionMeter.input,WhirNativeFractionMeter.rate,liveOutput,
+    List.length_cons,List.length_nil,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,
+    Nat.add_zero,Nat.zero_add,pendingSize,bytes,List.length_ofFn]
+
+end
+end v13_kernel
