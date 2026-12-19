@@ -1,0 +1,196 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "Head" => baseArray (roots 0)
+local notation "LeftKey" => baseArray (roots 1)
+local notation "RightKey" => baseArray (roots 2)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+variable (l r : FracResponse) (lh rh : Vec U8)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+local notation "IL" => install BlL (recRotation t (Prod.fst p) (Prod.snd p) a b bd)
+local notation "IR" => install BlR (recSwitching t (Prod.fst p) (Prod.snd p) a b bd)
+variable (bs : Input × Input)
+
+local notation "S" => selectedHeaders t p a b bd v
+local notation "Selected" => value S w
+local notation "Issue" => issuedBytes t p a b bd v
+local notation "UT" => ((lc,x),(rc,y))
+
+local notation "U" => replayRecipe t p a b bd v bs
+variable (c s : ReplyTape) (prior z : Vec U8)
+
+open WhirHonestRetarget (Positions)
+open WhirHonestEncodedRecipe renaming recipe → encodedSeed
+open WhirHonestNativeSeed.Recipe (seed)
+local notation "Branches" => FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey lc rc x y obs fork f l r
+
+open WhirHonestNativeMaskStage (Init)
+open WhirTableInput (Side)
+open WhirHonestNativeMaskRequest (configured)
+open WhirHonestCompleteCollect (chosen)
+open WhirHonestCompleteInstalled (target)
+open WhirHonestRegistryReplay renaming key → installedKey
+open WhirNativeFractionEmptyGates (compiledGates publicEmpty)
+open WhirHonestCompleteResponse (rows)
+variable (iL iR : Init) (sideL : Side 41) (sideR : Side 25)
+local notation "Cfg" => configured config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2) bs iL iR sideL sideR
+local notation "Req" => setup t (Prod.fst p) (Prod.snd p) Cfg
+local notation "okR" => ready t (Prod.fst p) (Prod.snd p) Cfg
+local notation "FX" => fixed (base Req okR)
+local notation "J" => chosen Req okR w
+local notation "Ref" => rows (WhirHonestNativeSeed.Recipe.c Cfg)
+local notation "A" => WhirHonestCompleteResponse.config (WhirFixedAssignment.Fixed.base FX) Ref
+local notation "TI" => target A standalone FX w J
+local notation "CaseI" => compiled TI
+local notation "New" => encodedSeed (seed Cfg)
+
+local notation "NP" => Positions New lc rc
+
+local notation "B" => WhirHonestCompiledFields.br TI (WhirNativeFractionSender.rotation FX J w)
+local notation "G" => WhirHonestCompiledFields.ks TI (WhirNativeFractionSender.switching FX J w)
+local notation "Active" => template CaseI A0
+
+open WhirHonestHeader (finish)
+open WhirPbsRelation (circuit)
+open WhirHonestNativeBoundPlan (recordHeader)
+variable (rs : WhirHonestNativeResult.Roots)
+local notation "H" => recordHeader t (Prod.fst p) (Prod.snd p) U rs 0 w
+local notation "ParentAt" => finish A standalone w CaseI H (v 0) B G
+local notation "Actual" => circuit CaseI ParentAt
+local notation "RowAt" => balanced Active (v 0)
+local notation "TreeAt" => baseTree w (fft 3) RowAt
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+open TranscriptFrame (encodeMany)
+local notation "RowsAt" => (![v 0,BR A0,KS A0,RowAt] : Rows)
+variable (frames : ForkFrames)
+open WhirHonestStageRegistry renaming entry → stageEntry
+open WhirHonestPackageSampler renaming left → lPlan, right → rPlan
+open WhirHonestRetarget renaming plans → retargetPlans
+local notation "Pack" => stageEntry profile 9 (v 0) w
+open WhirHonestNativeInitial (guarded)
+local notation "NR" => WhirHonestRetarget.recipe New lc rc
+local notation "KR" => installedKey A standalone FX w
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+local notation "Live" => senderPlan t p a b bd v w lc rc bs iL iR sideL sideR
+local notation "V" => fracRecipe t p a b bd v
+local notation "LV" => fracRotationPlan t p a b bd v
+local notation "RV" => fracSwitchingPlan t p a b bd v
+local notation "LeftWritten" => fracWrite lc (v 0) LV (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) RV (fracFlags SwitchingSetup)
+local notation "SeedV" => encodedSeed (seed V)
+open WhirHonestLookupReplay (reg)
+open WhirHonestDenominators (Good)
+open WhirHonestBaseRows (claim)
+open WhirMultiplicity (vector)
+open WhirHonestMatrix (dot)
+open WhirNativeFractionClaims (view)
+local notation "Look" => WhirHonestCompiled.spec CaseI ParentAt
+
+
+
+open WhirHonestNativeMaskBound (Linked)
+open WhirHonestNativeDispatch (fill)
+open WhirHonestNativeRoute (publicDecoder)
+open WhirHonestParentChecked (accepted)
+open WhirNativeFractionVerifyAdmitted (voted recalled)
+open WhirForkVerifier (Wire)
+variable (pre : Vec U8) (ending : ForkFinish) (bl dr : Four)
+  (expected submitted : OutputWords) (code fields : body.Fields)
+  (check : OutputWords → body.Fields → Result (Option WhirReport))
+
+local notation "FN" => WhirHonestCompiled.spec CaseI
+local notation "Decoder" => publicDecoder t (Prod.fst p) (Prod.snd p) config (blind a)
+  (switchBank b) IL IR (v 0) (v 1) (v 2)
+local notation "Restored" => bodyWire (body.Fields.body fields) (linearClaims bl dr)
+local notation "Updated" => fill Req H Restored
+local notation "Verified" => ResponseEvidence FN ParentAt (w := w) pre ending bl dr expected code check
+local notation "PrefixOK" => ExactEnvelope expected (Vec.deref pre) submitted fields
+local notation "GeometryOK" => RegisteredLayout (body.Fields.body fields) (orderedRoots ending)
+local notation "Passed" => (∃ r, check submitted fields = ok (some r))
+local notation "Kept" => accepted (WhirHonestStreamProfile.profile
+  (WhirHonestNativeSeed.Recipe.c Cfg)) Decoder 9 Updated w
+local notation "ClaimsOK" => linearClaims bl dr = WhirMultiplicity.Lookup.claims Look
+
+open WhirHonestStreamDesign renaming Request → TypedPlan
+variable (plan : TypedPlan)
+local notation "FullLink" => LinkedAt t p a b bd v w bs iL iR sideL sideR rs
+local notation "Recheck" => ResponseEvidence FN ParentAt (w := w) (body.Fields.prefix code) ending bl dr expected code check
+local notation "FullProfile" => WhirHonestStreamProfile.profile (WhirHonestNativeSeed.Recipe.c Cfg)
+local notation "CheckUnder" => (fun q => accepted FullProfile Decoder 9 q w)
+local notation "Accepting" => Validates plan code ending expected check CheckUnder
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 131000 in
+theorem validatesPlan (link : FullLink) (claims : ClaimsOK) (receipt : Recheck)
+    (stored : ∃ g, fill Req H g = plan) (read : DecodedAt code plan) : Accepting := by
+  obtain ⟨g,rfl⟩ := stored
+  refine validatesIff _ code ending expected check _ (fun msg =>
+    fill Req H (bodyWire msg.body (linearClaims bl dr))) ?_ ?_
+  · intro msg prior
+    exact reattachFilled t p Cfg H code msg g (bodyWire msg.body (linearClaims bl dr))
+      read prior (fun _ => rfl)
+  · intro output msg
+    exact planEquivalence t p a b bd v w bs iL iR sideL sideR rs code.prefix ending bl dr
+      expected output code msg check link claims receipt
+
+end
+end v13_kernel

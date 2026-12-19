@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+
+open WhirHonestParentChecked (accepted)
+open WhirDynamicBinding (matchesPair)
+open WhirDynamicScript (bit)
+open WhirHonestStreamDesign renaming Request → SubmittedRequest
+open WhirConcreteV13Protocol (job)
+open WhirHonestStreamPrice (cap)
+variable (packet : SubmittedRequest)
+local notation "Full" => job v p
+local notation "DecoderAt" => WhirDynamicLocal.decoder t config Full Pkt
+local notation "Profile" => WhirMultiCompose.Verifier.profile DecoderAt
+local notation "Decode" => WhirMultiCompose.Verifier.parse DecoderAt
+local notation "VerifiedAt" => WhirConcreteV13Protocol.verify t v p slot packet
+local notation "CheckPlan" => WhirHonestParentChecked.verify Profile Decode 9 packet
+local notation "Eval" => WhirMultiFeedback.check Profile Decode packet
+
+theorem checkedDecision (matchOk : matchesPair t Full packet) :
+    VerifiedAt = bit true ↔ accepted Profile Decode 9 packet SlotW := by
+  rw [WhirConcreteV13Protocol.verify,WhirDynamicGame.decideReply]
+  rw [ite_eq_left matchOk,← WhirMultiFeedback.response]
+  simp only [bit,Sum.inr.injEq,Sum.inl.injEq]
+
+theorem checkedWork (matchOk : matchesPair t Full packet) :
+    ∃ result rem, VerifiedAt = bit result ∧
+      interpret verifier stream SlotW CheckPlan 110580000000000#u64 = ok (result,rem) ∧
+      rem.val + cost Eval SlotW = cap := by
+  obtain ⟨rem,run,price⟩ := (checked SlotW Profile Decode packet).2
+  refine ⟨value Eval SlotW,rem,?_,run,price⟩
+  rw [WhirConcreteV13Protocol.verify,WhirDynamicGame.decideReply]
+  rw [ite_eq_left matchOk]
+
+end
+end v13_kernel

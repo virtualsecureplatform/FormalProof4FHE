@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestStreamDesign renaming Request → SentRequest
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestHeader (Header)
+open WhirForkVerifier (Wire)
+open WhirHonestNativeDispatch (fill)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestCompleteBody renaming body → strip
+open WhirHonestCommitPlan (Gap)
+variable (t : Trusted) (p : Pair) (r : Recipe) (h : Header) (s : SentRequest)
+    (saved candidate : body.Fields)
+
+/-- Decode into the fixed design of this installation. No table, seed or
+statement material is selected by the candidate fields. -/
+def reattach :=
+  let plan := freeze s
+  if hi : 0 = plan.c.index then
+    if hk : 11 = plan.c.k then
+      (decodeFields hi hk candidate).map fun data => expand {plan with fields := data}
+    else none
+  else none
+
+theorem reattachRead {out : SentRequest} (yes : reattach s candidate = some out) :
+    DecodedAt candidate out ∧ expand (freeze out) = out ∧
+    (freeze out).claim = (freeze s).claim := by
+  unfold reattach at yes
+  dsimp only at yes
+  split at yes
+  · next hi =>
+      split at yes
+      · next hk =>
+          obtain ⟨data,read,rfl⟩ := Option.map_eq_some_iff.mp yes
+          exact ⟨⟨hi,hk,read⟩,rfl,rfl⟩
+      · contradiction
+  · contradiction
+
+theorem reattachSaved (read : DecodedAt saved s) :
+    reattach s saved = some (expand (freeze s)) := by
+  obtain ⟨hi,hk,read⟩ := read
+  simp only [reattach,dite_eq_left hi,dite_eq_left hk,read,Option.map_some]
+
+end
+end v13_kernel
