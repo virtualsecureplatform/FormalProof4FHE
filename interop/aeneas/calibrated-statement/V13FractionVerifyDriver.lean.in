@@ -1,0 +1,121 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+open WhirNativeFractionVerifyLedger (entries increasing)
+open WhirMultiplicity (Lookup publicData circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirOtp (Memory)
+variable (look : Parent → Lookup equations gates 11) (par : Parent)
+    (gs : Slice lanes.Gate) (a b e : Memory) (rows : Fin 4 → AuxWords)
+local notation "At" => look par
+local notation "Pub" => publicData aux look
+local notation "C" => circuit At
+local notation "CS" => constantWords (entries C) (increasing C le_rfl)
+local notation "Loaded" => OpeningInputs p l r pl pr x y u v At a b e gs rows
+
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirHonestParentReplay (respond)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {sha : ChallengeOracle D} (hashes : ChallengeSpec sha domain (shared w))
+    (pre : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (pkt : body.Body) (ha hg : PackedWords) (q : ℕ)
+local notation "W" => bodyWire pkt (linearClaims bl dr)
+local notation "Response" => respond true profile Pub q 9 par W
+local notation "BuiltAt" => borrowedCircuit l r pl pr x y u v
+local notation "Start" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix retainedBuilder domain () desc frames pre f pkt bl dr BR KS
+
+open WhirNativeFractionClaims (Claims view)
+open lanes.ledger (RetainedCircuit)
+open WhirGateBalance (balanced)
+open WhirHonestParentPrice (bound)
+open scoped Classical
+variable (expected submitted : OutputWords) (fields : body.Fields)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+local notation "Mb" => bankMemory b 32768#usize
+local notation "Me" => bankMemory e 32768#usize
+local notation "Ma" => bankMemory a 32768#usize
+local notation "Mg" => bankMemory (balanced C a) 32768#usize
+local notation "Bundle" => Array.make 2#usize [bl,dr]
+local notation "Pre" => Vec.deref pre
+local notation "BodyAt" => body.Fields.body fields
+local notation "FromJob" => SenderClaims b e x y l r (view At) bl dr
+local notation "GoodJob" => WhirRadixRows.Valid C a (WhirPbsWord.memory C a)
+local notation "FromPre" => octets (Subtype.val pre) = TranscriptFrame.encodeMany
+  (WhirAuxFork.Parent.prior par)
+local notation "Entered" => ExactEnvelope expected Pre submitted fields
+local notation "RightBody" => installedResponse par f bl dr BodyAt Pub bound
+local notation "Recheck" => (fun lin => (reportResult
+  (whir_respond ops sha fork whirField verifyScale whirDomain whirMix verifyWeights
+    whirMatrix retainedBuilder domain () desc frames pre f BodyAt bl dr BR KS
+    (BuiltAt lin gs Pub par a) ha hg)))
+
+def serviceSource (l r : FracResponse) (pl pr : SampledStage)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (gs : Slice lanes.Gate) (angles : PbsAngles)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (mem row : AuxWords) : RetainedCircuit :=
+  ⟨⟨gs,⟨[],by simp⟩,angles,publicSide 186 l pl u,publicSide 25 r pr v,br,ks⟩,mem,row⟩
+
+/-- Source-level composition of the installed driver. The four rows
+and both comparison branches belong to the retained registration. -/
+def verifyResponse (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D) (domain : D)
+    (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (pair : Inputs) (expected : OutputWords) (pre : Vec U8) (f : ForkFinish)
+    (l r : FracResponse) (pl pr : SampledStage)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (gs : Slice lanes.Gate) (mem rot sw row : AuxWords)
+    (submitted : OutputWords) (fields : body.Fields)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (ha hg : PackedWords) : Result (Option WhirReport) := do
+  let .true ← whir_matches expected (Vec.deref pre) submitted fields | ok none
+  let some (i,j,left,right) ← shortInputs l r rot sw br ks | ok none
+  let angles ← ledger_angles pair
+  let src := serviceSource l r pl pr u v gs angles i j mem row
+  reportResult (whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+    verifyWeights whirMatrix retainedBuilder domain () desc frames pre f fields.body
+    left right i j src ha hg)
+
+local notation "Service" => verifyResponse ops sha fork domain desc frames (pack p)
+  expected pre f l r pl pr u v gs Ma Mb Me Mg submitted fields br ks ha hg
+
+def checkedProgram :=
+  if Entered then RightBody else .pure none
+
+theorem comparedHeader (entryOK : Entered) (claims : FromJob) (z : PbsAngles)
+    (shifts : ledger_angles (pack p) = ok z) : Service = Recheck z := by
+  have tested := whirMatchesExact expected Pre submitted fields
+  rw [flagYes entryOK] at tested
+  have done := shortInputsExact l r x y look par b e bl dr br ks claims
+  simp only [verifyResponse,tested,done,shifts,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel
