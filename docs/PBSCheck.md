@@ -789,6 +789,52 @@ the same key. They retain the primitive sampling and arithmetic model
 described above. The full-history translation limits still prevent
 these tests alone from proving the unrestricted depth claim.
 
+#### Bounding the sum of CMUX errors by polynomial energy
+
+[**Spectral.fused**](../FormalProof4FHE/TFHE/PBSSpectralFused.lean)
+uses the verified finite transforms and conversion. For one CMUX
+let $A_r,B_r$ be the root-mean-square values of the two integer
+input polynomials of row $r$. For **each** output coefficient the
+absolute error in word units is at most
+
+$$
+   \tfrac12 + F\sum_{r=1}^6 A_r B_r,\qquad
+   F=1024\bigl((1+\epsilon)^3(1+12u)-1\bigr)
+   \le 3232/10^{14}.
+$$
+
+The half unit covers the final rounding. The
+[forward error](../FormalProof4FHE/TFHE/PBSSpectralRMS.lean)
+uses Parseval and the energy estimate of the existing Stockham
+network on the actual polynomial. Cauchy-Schwarz across the six
+rows and 630 steps now gives the following sufficient conditions.
+
+* The sum of squares of the signed gadget digits over the 3,780
+  polynomials is at most 1,360,800,000.
+  [**Spectral.digit_sum**](../FormalProof4FHE/TFHE/PBSSpectralDigits.lean)
+  identifies this with exactly the energy used in the row-error
+  concentration proof. The six cutoff tests above imply this
+  condition through $n=222$.
+* The sum of squares of the 3,870,720 centered **mask** words of
+  the evaluation table after diagonal shifts is at most
+  $1\,330\,560\cdot 2^{62}$. For any fixed translations,
+  [**Spectral.table**](../FormalProof4FHE/TFHE/PBSSpectralTable.lean)
+  bounds the exceptional probability by $2^{-896}$. The proof uses
+  the exact centered sum of squares, a signed-word permutation and
+  an exponential moment at $1/32$ of the normalized square.
+  [**Spectral.shared**](../FormalProof4FHE/TFHE/PBSSpectralShared.lean)
+  applies it once to the shared key, regardless of circuit length.
+
+Under these tests, the sum of the absolute per-step bounds for the
+mask is at most **3,200** word units. The body retains $630\cdot13$
+units. Thus for full secret weight $H$,
+[**Spectral.sum**](../FormalProof4FHE/TFHE/PBSSpectralPhase.lean)
+bounds the absolute total contribution to the phase by
+$(8190+3200H)/2^{32}$ turns. The original 13-unit bound still applies
+at every step, including those used to prove the digit tests. The
+two energy sums can be dependent. No cancellation of numerical
+errors, resampling or conditional independence is used.
+
 #### Grouping relations for arbitrary NAND wiring
 
 [**Grouped.used72**](../FormalProof4FHE/TFHE/PBSGroupedStock.lean)

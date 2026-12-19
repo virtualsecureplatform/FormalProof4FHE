@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPairedFive
+import FormalProof4FHE.TFHE.PBSSpectralShared
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -883,6 +883,16 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twi
     (os : List (ℕ × ℕ)) (h : (Cone.distinct n os).length ≤ 960) :
     (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 67 os)) ≤ 1/2^41 :=
   Grouped.joint67 b r t os h
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (n : ℕ) :
+    (stockLaw r n).real (Set.ofPred Spectral.exception) ≤ 1/2^896 :=
+  Spectral.shared r n
+
+example (x y : Spectral.Family) (hx : Spectral.squares x ≤ 1360800000)
+    (hy : Spectral.squares y ≤ Spectral.maskCap) :
+    (∑ i, Spectral.allowance (x i) (y i)) ≤ 3200 :=
+  Spectral.summed x y hx hy
 end Conventional
 
 namespace ThreeNand
