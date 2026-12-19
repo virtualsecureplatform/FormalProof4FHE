@@ -102,11 +102,92 @@ pub fn draw_table(
         tables,
     )?;
     Some(BranchDraws {
+        slot,
+        salt,
+        fuel,
         post,
         pairs,
         groups,
         trials,
     })
+}
+
+pub use kernel::LookupTop;
+
+/// Branch state immediately after absorbing the registered top frame.
+pub struct BranchLayers {
+    draws: BranchDraws,
+    sums: Vec<Cell>,
+}
+
+/// Completed lookup branch, including the retained inputs to the gate.
+pub struct RegisteredBranch {
+    /// Transcript through the delta receipt.
+    pub post: Vec<u8>,
+    /// Eight-byte trials including the table, layer and delta draws.
+    pub trials: usize,
+    /// Masked sums in the order committed by the top frame.
+    pub sums: Vec<Cell>,
+    groups: Vec<fold::LookupGroup>,
+    delta: Cell,
+}
+
+impl BranchDraws {
+    /// Slots count request repetitions, which may exceed the table count.
+    pub fn begin_layers(mut self, slots: usize, top: LookupTop) -> Option<BranchLayers> {
+        let bound = slots.checked_mul(231)?.checked_add(80)?;
+        self.post.try_reserve_exact(bound).ok()?;
+        self.post = kernel::lookup_top(self.post, slots, &top)?;
+        Some(BranchLayers {
+            draws: self,
+            sums: top.sums,
+        })
+    }
+}
+
+impl BranchLayers {
+    /// Input and challenge pairs for the layer prover.
+    pub fn inputs(&self) -> (&[u8], &[(Cell, Cell)]) {
+        (&self.draws.post, &self.draws.pairs)
+    }
+
+    /// Append the layer frames, receipts and branch suffix exactly once.
+    /// The caller supplies the layer transcript extension and its word count.
+    pub fn finish(self, rest: &[u8], layer_trials: usize) -> Option<RegisteredBranch> {
+        let BranchDraws {
+            slot,
+            salt,
+            fuel,
+            mut post,
+            groups,
+            trials,
+            ..
+        } = self.draws;
+        let trials = trials.checked_add(layer_trials)?;
+        trials.checked_add(fuel)?;
+        post.try_reserve_exact(rest.len().checked_add(1378)?).ok()?;
+        post.extend_from_slice(rest);
+        let domain = Domain::Online(slot, salt).shake();
+        let (post, delta, trials) =
+            kernel::live_delta(&domain, post, include_bytes!("scalar.bin"), fuel, trials)?;
+        Some(RegisteredBranch {
+            post,
+            trials,
+            sums: self.sums,
+            groups,
+            delta,
+        })
+    }
+}
+
+impl RegisteredBranch {
+    /// Use the delta and groups from this branch together.
+    pub fn batch(&self) -> LookupBatch<'_> {
+        LookupBatch {
+            groups: &self.groups,
+            delta: self.delta,
+        }
+    }
 }"""
     columns = """impl<'a> LookupColumns<'a> {
         /// Return neither column on failure. Scratch can be reused after the last opening.
@@ -603,6 +684,8 @@ def main():
                        "V13RetryBase.lean.in", "V13RetryLoop.lean.in", "V13RetryTable.lean.in",
                        "V13OrderedJoin.lean.in", "V13OrderedMatch.lean.in",
                        "V13OrderedRun.lean.in", "V13OrderedWire.lean.in",
+                       "V13BranchBytes.lean.in", "V13BranchFrame.lean.in",
+                       "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -759,7 +842,9 @@ def main():
                      "lookupTryExact", "shiftPathRun", "lookupSelectExact", "shiftBuiltExact",
                      "retryReadsExact", "retrySelectExact", "shiftTestExact",
                      "liveShiftExact", "liveTableExact", "liveTablesExact", "orderedReadsExact",
-                     "orderedBatchExact", "registeredTablesExact"):
+                     "orderedBatchExact", "registeredTablesExact", "topPayloadExact",
+                     "lookupTopSize", "lookupTopReject", "lookupTopExact",
+                     "liveDeltaExact", "branchRegistrationExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
