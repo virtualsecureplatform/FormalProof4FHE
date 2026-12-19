@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {T : Type}
+
+/-- Only the live prefix is specified. In-place folds leave scratch
+values in the remainder. -/
+structure WriterSlice (rows : Slice T) (n : ℕ) (f : ℕ → T) : Prop where
+  room : n ≤ rows.val.length
+  entry : ∀ j (lt : j < n), rows.val[j]'(lt.trans_le room) = f j
+
+def writerList (n : ℕ) (f : ℕ → T) := List.ofFn fun i : Fin n => f i.val
+
+variable {xs : Slice T} {n : ℕ} {f : ℕ → T}
+
+theorem WriterSlice.ofList (eq : xs.val = writerList n f) : WriterSlice xs n f := by
+  have len : xs.val.length = n := by rw [eq,writerList,List.length_ofFn]
+  refine ⟨len.ge,fun j lt => ?_⟩
+  simp only [eq,writerList,List.getElem_ofFn]
+
+theorem WriterSlice.congr (h : WriterSlice xs n f) {g : ℕ → T}
+    (eq : ∀ j, j < n → f j = g j) : WriterSlice xs n g :=
+  ⟨h.room,fun j lt => (h.entry j lt).trans (eq j lt)⟩
+
+theorem WriterSlice.read (h : WriterSlice xs n f) (i : Usize) (lt : i.val < n) :
+    Slice.index_usize xs i = ok (f i.val) := by
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i (lt.trans_le h.room))
+  rw [read,h.entry _ lt]
+
+private theorem writerSucc (i : Usize) (safe : i.val < Usize.max) :
+    ∃ j, i + 1#usize = ok j ∧ j.val = i.val+1 :=
+  WP.spec_imp_exists (Usize.add_spec safe)
+
+private theorem writerDouble (i : Usize) (safe : 2*i.val ≤ Usize.max) :
+    ∃ j, 2#usize * i = ok j ∧ j.val = 2*i.val :=
+  WP.spec_imp_exists (Usize.mul_spec safe)
+
+theorem WriterSlice.both (h : WriterSlice xs n f) (i : Usize) (lt : 2*i.val+1 < n) :
+    ∃ j k, 2#usize * i = ok j ∧ Slice.index_usize xs j = ok (f (2*i.val)) ∧
+      j + 1#usize = ok k ∧ Slice.index_usize xs k = ok (f (2*i.val+1)) := by
+  have cap := h.room.trans (show xs.val.length ≤ Usize.max from xs.property)
+  obtain ⟨j,ej,vj⟩ := writerDouble i (by omega)
+  obtain ⟨k,ek,vk⟩ := writerSucc j (by omega)
+  refine ⟨j,k,ej,?_,ek,?_⟩
+  · rw [h.read _ (by omega),vj]
+  · rw [h.read _ (by omega),vk,vj]
+
+private theorem writerAppend (xs : Vec T) (h : xs.val = writerList n f) (lt : n < Usize.max) :
+    ∃ ys, Vec.push xs (f n) = ok ys ∧ ys.val = writerList (n+1) f := by
+  have len : xs.val.length = n := by rw [h,writerList,List.length_ofFn]
+  obtain ⟨ys,push,seq⟩ := WP.spec_imp_exists (Vec.push_spec xs (f n) (by omega))
+  refine ⟨ys,push,?_⟩
+  rw [seq,h,writerList,writerList,List.ofFn_succ',List.concat_eq_append]
+  rfl
+
+private theorem writerCollect (body : Vec T × Usize → Result (ControlFlow (Vec T × Usize) (Vec T)))
+    (n : ℕ) (f : ℕ → T) (cap : n ≤ Usize.max)
+    (step : ∀ (a : Vec T) (i : Usize), a.val = writerList i.val f → i.val < n →
+      ∀ b j, Vec.push a (f i.val) = ok b → i + 1#usize = ok j → body (a,i) = ok (cont (b,j)))
+    (stop : ∀ (a : Vec T) (i : Usize), i.val = n → body (a,i) = ok (done a))
+    (a : Vec T) (i : Usize) (rep : a.val = writerList i.val f) (le : i.val ≤ n) :
+    ∃ out, WriterLoop body (a,i) out (n-i.val) ∧ out.val = writerList n f := by
+  induction rem : n-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = n := by omega
+    exact ⟨a,.stop (stop a i eq),by rw [rep,eq]⟩
+  | succ d ih =>
+    obtain ⟨b,push,hb⟩ := writerAppend a rep (by omega)
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨out,path,post⟩ := ih b j (by rw [hb,vj]) (by omega) (by omega)
+    exact ⟨out,.more (step a i rep (by omega) b j push ej) path,post⟩
+
+end
+end v13_kernel

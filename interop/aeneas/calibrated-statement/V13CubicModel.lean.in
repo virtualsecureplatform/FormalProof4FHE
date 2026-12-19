@@ -9,30 +9,7 @@ open WhirGateMessages (message claim)
 open WhirGateMask (Cube)
 noncomputable section
 
-/-- Three evaluations relative to zero determine all positive degrees. -/
-private theorem cubicPositive (p q : Msg)
-    (eq : ∀ x, horner p x - horner p 0 = horner q x - horner q 0) :
-    p 1 = q 1 ∧ p 2 = q 2 ∧ p 3 = q 3 := by
-  have h := eq 1
-  have t := eq (-1)
-  have u := eq 2
-  unfold horner at h t u
-  have six : (6 : K) ≠ 0 := by
-    have small : (6 : NativeFields.Goldilocks) ≠ 0 := by
-      unfold NativeFields.Goldilocks NativeFields.goldilocksModulus
-      reduce_mod_char
-      decide
-    intro zero
-    apply small
-    apply (algebraMap NativeFields.Goldilocks K).injective
-    rw [map_ofNat,map_zero,zero]
-  have third : p 3 = q 3 := by
-    apply mul_left_cancel₀ six
-    linear_combination u - 3*h - t
-  have second : p 2 = q 2 := by
-    apply mul_left_cancel₀ two
-    linear_combination h + t
-  exact ⟨by linear_combination h - second - third,second,third⟩
+open WhirNativeFractionMessages (cubicPositive)
 
 variable {n m : ℕ} (c : Circuit n m 11) (a g : Memory) (r : Vec 11)
     (rho : K) (z : Vec 11) (i : Fin 11)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Re-extract the registered v13 Rust service and check the adaptive Lean proof."""
 import argparse
+import hashlib
 from pathlib import Path
 import re
 import runpy
@@ -17,6 +18,11 @@ def lane_source(source):
     # GateEngine connects the separately extracted lane and transcript crates.
     # Pin the forwarding code modeled by roundEngine and gateExecution.
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
+    # The Rayon orchestration is outside Charon. A source change needs
+    # review against the row order, callback model and cost counts below.
+    writer_digest = "1a51bd57a65e0b890d4a189adc484a00086b5a6df7b75bc22c299b1fe6ebf3fc"
+    if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
+        raise SystemExit("Review the registered writer schedule and update its checked digest")
     engine = """impl kernel::GateEngine for Engine<'_> {
         fn message(&self, i: usize, claim: Cell) -> Option<[Cell; 4]> {
             fold::gate_round(self.aux, self.gm, self.table, i, self.rho, claim)
@@ -140,7 +146,7 @@ pub use kernel::LookupTop;
 /// Branch state immediately after absorbing the registered top frame.
 pub struct BranchLayers {
     draws: BranchDraws,
-    sums: Vec<Cell>,
+    top: LookupTop,
 }
 
 /// Completed lookup branch, including the retained inputs to the gate.
@@ -149,6 +155,16 @@ pub struct RegisteredBranch {
     pub post: Vec<u8>,
     /// Eight-byte trials including the table, layer and delta draws.
     pub trials: usize,
+    /// Public table challenges, in first-occurrence order.
+    pub pairs: Vec<(Cell, Cell)>,
+    /// Masked root evaluations in request order.
+    pub evals: Vec<[Cell; 4]>,
+    /// Masked denominator products.
+    pub dens: Vec<Cell>,
+    /// Masked inverse witnesses.
+    pub invs: Vec<Cell>,
+    /// Absorbed terminal frame, including its tag and length prefixes.
+    pub terminal_frame: Vec<u8>,
     /// Masked sums in the order committed by the top frame.
     pub sums: Vec<Cell>,
     groups: Vec<fold::LookupGroup>,
@@ -161,10 +177,7 @@ impl BranchDraws {
         let bound = slots.checked_mul(231)?.checked_add(80)?;
         self.post.try_reserve_exact(bound).ok()?;
         self.post = kernel::lookup_top(self.post, slots, &top)?;
-        Some(BranchLayers {
-            draws: self,
-            sums: top.sums,
-        })
+        Some(BranchLayers { draws: self, top })
     }
 }
 
@@ -346,9 +359,9 @@ impl BranchLayers {
             post,
             groups,
             trials,
-            ..
+            pairs,
         } = self.draws;
-        let slots = self.sums.len();
+        let slots = self.top.sums.len();
         let (offset, rounds, region) = layout.regions(slots)?;
         let n = layout.layers;
         let mut cursor = LayerCursor {
@@ -395,7 +408,12 @@ impl BranchLayers {
             RegisteredBranch {
                 post,
                 trials,
-                sums: self.sums,
+                pairs,
+                evals: self.top.evals,
+                sums: self.top.sums,
+                dens: self.top.dens,
+                invs: self.top.invs,
+                terminal_frame: suffix,
                 groups,
                 delta,
             },
@@ -752,6 +770,15 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
     canonical_cell([z.0, z.1, z.2, z.3])
 }
 """
+    # The fraction-tree file is a child of fold. Redirect only the two
+    # field adapters, exactly as for its parent.
+    fractions = (source / "pcs/src/v13/fold/fractions.rs").read_text()
+    declaration = "pub(crate) mod fractions;"
+    methods = "use super::super::veil::{gate_product, horner};"
+    if code.count(declaration) != 1 or fractions.count(methods) != 1:
+        raise SystemExit("Review the fraction arithmetic adapters")
+    fractions = fractions.replace(methods, "use super::{gate_product, horner};")
+    code = code.replace(declaration, "pub mod fractions {\n" + fractions + "}\n")
     return "pub mod lanes {\n" + code.replace(imports, "use super::gold_arithmetic;").replace(
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
@@ -851,6 +878,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionOutput\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -923,6 +951,13 @@ def main():
                        "V13BankValues.lean.in", "V13BankValuesNative.lean.in", "V13BankValuesRegistered.lean.in",
                        "V13FinalQuery.lean.in", "V13CollectRounds.lean.in", "V13CollectSchedule.lean.in",
                        "V13OnlineClaim.lean.in", "V13OnlineSteps.lean.in", "V13OnlineWork.lean.in",
+                       "V13FractionNode.lean.in", "V13FractionLoop.lean.in", "V13FractionPad.lean.in",
+                       "V13FractionHeader.lean.in", "V13FractionBlind.lean.in",
+                       "V13FractionSlice.lean.in", "V13FractionAscend.lean.in",
+                       "V13FractionInPlace.lean.in", "V13FractionBind.lean.in",
+                       "V13FractionSuffix.lean.in", "V13FractionSamples.lean.in",
+                       "V13FractionLeafSamples.lean.in", "V13FractionCombine.lean.in",
+                       "V13FractionTop.lean.in", "V13FractionRound.lean.in", "V13FractionFrames.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1101,7 +1136,20 @@ def main():
                      "collectedSwitchingQuery", "gkrPendingExact", "cursorTotalExact",
                      "gkrDrawExact", "cursorFromRun", "onlineNextExact", "onlineClaimExact",
                      "onlineAlphaExact", "onlineRhoExact", "onlineMuExact", "onlineRoundsExact",
-                     "onlineScheduleExact", "onlineSuccessWork"):
+                     "onlineScheduleExact", "onlineSuccessWork",
+                     "fractionNodeExact", "fractionLeafExact", "fractionSiblingsExact",
+                     "fractionLeafRowExact", "fractionDifferenceExact", "fractionRepeatedExact",
+                     "fractionCubicExact", "WriterLoop.run", "WriterLoop.unique", "fractionInitialExact",
+                     "fractionMaskedExact", "fractionAdvanceExact", "fractionHeaderExact",
+                     "fractionBlindExact", "WriterSlice.ofList", "WriterSlice.congr", "WriterSlice.read",
+                     "WriterSlice.both", "fractionBottomExact", "fractionAscendExact", "fracBlendLeaf",
+                     "fractionBindExact", "fractionBindFinal", "fractionBindLeafExact",
+                     "fractionBindLeafFinal", "fractionWeightOne", "fractionSuffixExact",
+                     "fractionSamplesExact", "fractionLeafSamplesExact", "fractionCombineExact",
+                     "fractionNonzero", "fractionHeaderWritten", "fractionTopExact",
+                     "fractionOffsetBound", "fractionStartExact", "fractionUpdateExact",
+                     "fractionPolynomialExact", "fractionRhoMessage", "fractionClaimExact",
+                     "fractionChildWritten", "fractionMuMessage"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1120,6 +1168,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionOutput '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

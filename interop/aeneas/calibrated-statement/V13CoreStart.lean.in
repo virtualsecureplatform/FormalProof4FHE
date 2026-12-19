@@ -55,7 +55,7 @@ private theorem coreFirst (j : ℕ) :
       ![x,w,x*w,eqTable r j] := by
   have init : corePoint z 0 j = point (bits 11 j) := by
     funext p
-    simp [corePoint,point,bits]
+    simp [corePoint,WhirNativeFractionPoints.fixed,point,bits]
     rfl
   have weight : equality r (point (bits 11 j)) = eqTable r j := by
     apply Finset.prod_congr rfl

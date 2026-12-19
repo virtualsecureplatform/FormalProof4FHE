@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirOtp (Memory pad)
+
+/-- The four masked evaluations, masked sum, masked product, and
+masked inverse in the registered order. -/
+def fracHeader (a : Memory) (off : ℕ) (v : Msg) :=
+  let d := node v 1
+  (sentWords (fracMask a off v),bankCell (node v 0*d⁻¹ + pad a (off+16)),
+    bankCell (d + pad a (off+20)),bankCell (d⁻¹ + pad a (off+24)))
+
+theorem fractionHeaderExact (aux : AuxWords) (a : Memory) (valid : HistogramRow aux a)
+    (off : Usize) (r : Msg) (cap : off.val+28 ≤ 32768) :
+    let v := siblings (node r) (node r)
+    lanes.fractions.header aux off (sentWords r) =
+      ok (if node v 1 = 0 then none else some (fracHeader a off.val v)) := by
+  obtain ⟨w16,e16,v16⟩ := fracOffset off 16#usize (by change off.val+16 ≤ 32768; omega)
+  change w16.val = off.val+16 at v16
+  obtain ⟨w20,e20,v20⟩ := fracOffset off 20#usize (by change off.val+20 ≤ 32768; omega)
+  change w20.val = off.val+20 at v20
+  obtain ⟨w24,e24,v24⟩ := fracOffset off 24#usize (by change off.val+24 ≤ 32768; omega)
+  change w24.val = off.val+24 at v24
+  let v := siblings (node r) (node r)
+  simp only [lanes.fractions.header,fractionNodeExact,fractionSiblingsExact,bind_tc_ok]
+  simp only [bind_tc_ok,fracPair,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,lift,seedZero]
+  by_cases h : node v 1 = 0
+  · simp only [v] at h
+    simp only [h,ite_true]
+  · have inv := lookupInverseExact _ h
+    simp only [v] at inv h
+    simp only [ite_eq_right h,inv,bind_tc_ok,e16,e20,e24,
+      fracPad aux a valid w16 (by omega),fracPad aux a valid w20 (by omega),
+      fracPad aux a valid w24 (by omega),v16,v20,v24,gateProductExact,gateAddExact,
+      decodeGateWord,fractionMaskedExact aux a valid off _ (by omega)]
+    rfl
+
+end
+end v13_kernel

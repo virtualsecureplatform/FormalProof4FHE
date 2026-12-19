@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirNativeFractionSamples (sample)
+
+abbrev FracLeafState := FracPair × FracPair × Four × Usize
+
+def fracLeafState (v : Samples) (i : Usize) : FracLeafState :=
+  (fracPair (v 0),fracPair (v 1),bankCell (v 2 1),i)
+
+def fracLeafDone (v : Samples) := (fracPair (v 0),fracPair (v 1),bankCell (v 2 1))
+
+def fracLeafBody (rows : Slice FracPair) (ws : Slice Four) (st : FracLeafState) :=
+  lanes.fractions.leaf_samples_loop.body rows ws st.1 st.2.1 st.2.2.1 st.2.2.2
+
+private theorem fracTopZero (lo hi : Fin 2 → K) :
+    sample (fracLeaf lo) (fracLeaf hi) 2 0 = 0 := by
+  change (1-1)*(hi 1-lo 1)+(1-1)*(hi 0-lo 0) = 0
+  simp
+
+variable (rows : Slice FracPair) (ws : Slice Four) (f : ℕ → Fin 2 → K) (w : ℕ → K)
+  (rep : WriterSlice rows (2*ws.val.length) (fracPair ∘ f))
+  (weights : WriterSlice ws ws.val.length (bankCell ∘ w))
+
+include rep weights
+
+private theorem fracLeafLoop (i : Usize) (le : i.val ≤ ws.val.length) :
+    WriterLoop (fracLeafBody rows ws) (fracLeafState (fracTally w (fracLeaf ∘ f) i.val) i)
+      (fracLeafDone (fracTally w (fracLeaf ∘ f) ws.val.length)) (ws.val.length-i.val) := by
+  induction rem : ws.val.length-i.val generalizing i with
+  | zero =>
+    have eq : i.val = ws.val.length := by omega
+    have last : ¬ i < Slice.len ws := by change ¬ i.val < ws.val.length; omega
+    apply WriterLoop.stop
+    simp only [fracLeafBody,fracLeafState,lanes.fractions.leaf_samples_loop.body,
+      ite_eq_right last,eq]
+    rfl
+  | succ n ih =>
+    have cap : ws.val.length ≤ Usize.max := ws.property
+    have lt : i.val < ws.val.length := by omega
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨u,v,eu,lo,ev,hi⟩ := rep.both i (by omega)
+    refine .more ?_ (ih j (by omega) (by omega))
+    rw [vj,fracTallyStep]
+    simp only [fracLeafBody,fracLeafState,lanes.fractions.leaf_samples_loop.body,
+      ite_eq_left (show i < Slice.len ws from lt),weights.read i lt,eu,lo,ev,hi,ej,
+      bind_tc_ok,Function.comp_apply,fractionLeafExact,fracAccumulate]
+    simp only [fracPair,gateDifferenceExact,bind_tc_ok,gateProductExact,
+      emitZero,decodeGateWord,add_zero]
+    rfl
+
+theorem fractionLeafSamplesExact :
+    lanes.fractions.leaf_samples rows ws = ok (fracSamples (fracTally w (fracLeaf ∘ f) ws.val.length)) ∧
+    WriterLoop (fracLeafBody rows ws) (fracLeafState 0 0#usize)
+      (fracLeafDone (fracTally w (fracLeaf ∘ f) ws.val.length)) ws.val.length := by
+  have path := fracLeafLoop rows ws f w rep weights 0#usize (Nat.zero_le _)
+  have zero : fracTally w (fracLeaf ∘ f) (0#usize).val = 0 := by
+    funext a l
+    change fracTally w (fracLeaf ∘ f) 0 a l = (0:K)
+    simp [fracTally]
+  rw [zero] at path
+  refine ⟨?_,path⟩
+  have run : lanes.fractions.leaf_samples_loop rows ws (emptyColumn,emptyColumn)
+      (emptyColumn,emptyColumn) emptyColumn 0#usize =
+      ok (fracLeafDone (fracTally w (fracLeaf ∘ f) ws.val.length)) := by
+    have st : fracLeafState 0 0#usize =
+        ((emptyColumn,emptyColumn),(emptyColumn,emptyColumn),emptyColumn,0#usize) :=
+      by simp only [fracLeafState,fracPair,Pi.zero_apply,coreZero]
+    rw [st] at path
+    exact path.run
+  have z : fracTally w (fracLeaf ∘ f) ws.val.length 2 0 = 0 :=
+    by simp [fracTally,fracTopZero]
+  simp only [emptyColumn] at run
+  simp only [lanes.fractions.leaf_samples,run,bind_tc_ok,fracLeafDone,fracSamples,fracPair,
+    z,coreZero]
+  rfl
+
+end
+end v13_kernel

@@ -10,26 +10,10 @@ open WhirPbsWord (memory)
 noncomputable section
 
 def corePoint (z : Vec 11) (l j : ℕ) : Vec 11 :=
-  fun p => if p.val < l then z p else if j.testBit (p.val-l) then 1 else 0
+  WhirNativeFractionPoints.fixed z l j
 
 def coreBits (i : Fin 11) (j : ℕ) : Cube 11 :=
-  fun p => j.testBit (p.val-(i.val+1))
-
-private theorem coreBlocks (f : ℕ → K) (d w : ℕ) :
-    ∑ j ∈ Finset.range (d*w), f j =
-      ∑ j ∈ Finset.range d, ∑ l ∈ Finset.range w, f (j*w+l) := by
-  induction d with
-  | zero => simp
-  | succ d ih => rw [Nat.succ_mul,Finset.sum_range_add,Finset.sum_range_succ,ih]
-
-private theorem coreLow (f : K → K) (low : Low 1 f) (x : K) :
-    f x = f 0 + x*(f 1-f 0) := by
-  obtain ⟨p,h,eq⟩ := low
-  have val (y : K) : f y = p.coeff 0 + p.coeff 1 * y := by
-    rw [← eq,p.eval_eq_sum_range' (show p.natDegree < 2 from Nat.lt_succ_of_le h)]
-    simp [Finset.sum_range_succ]
-  rw [val,val 0,val 1]
-  ring
+  WhirNativeFractionPoints.suffix i j
 
 def coreCount (i : Fin 11) := 2^(10-i.val)
 
@@ -53,41 +37,22 @@ private theorem coreLinear (b : Cube 11) (k : Fin 4) :
       (WhirGateCubic.linear z i b (fun u => pad a (c.gates u).offset))
   · exact WhirGateCubic.eq_low z i b r
 
-private theorem coreEndpoint (j t : ℕ) (ht : t < 2) :
-    cut z i (coreBits i j) t = corePoint z i.val (2*j+t) := by
-  funext p
-  by_cases h : p < i
-  · simp only [cut,corePoint,ite_eq_left h,ite_eq_left (show p.val < i.val from h)]
-  rw [cut,ite_eq_right h,corePoint,ite_eq_right (show ¬ p.val < i.val from h)]
-  by_cases e : p = i
-  · subst p
-    rw [ite_eq_left rfl,Nat.sub_self,Nat.testBit_zero,Nat.mul_add_mod,Nat.mod_eq_of_lt ht]
-    interval_cases t <;> simp
-  rw [ite_eq_right e,point,coreBits,show p.val-i.val = p.val-(i.val+1)+1 by omega,
-    ← Nat.testBit_div_two,Nat.mul_add_div (by decide),Nat.div_eq_of_lt ht,add_zero]
-
 private theorem coreInterp (j : ℕ) (x : K) (k : Fin 4) :
     coreValue c a r (cut z i (coreBits i j) x) k =
       coreRow c a r z i.val (2*j) k + x * (coreRow c a r z i.val (2*j+1) k -
         coreRow c a r z i.val (2*j) k) := by
-  have lo := coreEndpoint z i j 0 (by decide)
-  have hi := coreEndpoint z i j 1 (by decide)
+  have lo := WhirNativeFractionPoints.endpoint z i j 0 (by decide)
+  have hi := WhirNativeFractionPoints.endpoint z i j 1 (by decide)
   simp only [Nat.cast_zero,Nat.cast_one,add_zero] at lo hi
-  have h := coreLow _ (coreLinear c a r z i (coreBits i j) k) x
-  simpa only [lo,hi,coreRow] using h
+  have h := WhirNativeFractionPoints.low _ (coreLinear c a r z i (coreBits i j) k) x
+  simpa only [lo,hi,coreRow,coreBits,corePoint] using h
 
 theorem coreBindValue (j : ℕ) (k : Fin 4) :
     coreRow c a r z (i.val+1) j k =
       coreRow c a r z i.val (2*j) k + z i * (coreRow c a r z i.val (2*j+1) k -
         coreRow c a r z i.val (2*j) k) := by
-  have h : corePoint z (i.val+1) j = cut z i (coreBits i j) (z i) := by
-    funext p
-    by_cases eq : p = i
-    · subst p
-      simp [corePoint,cut]
-    have le : p.val < i.val+1 ↔ p < i := by omega
-    simp only [corePoint,le,cut,ite_eq_right eq,point,coreBits]
-    rfl
+  have h : corePoint z (i.val+1) j = cut z i (coreBits i j) (z i) :=
+    WhirNativeFractionPoints.advancePoint z i j
   rw [coreRow,h,coreInterp]
 
 end

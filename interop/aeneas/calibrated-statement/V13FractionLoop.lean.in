@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+/-- A successful execution of the extracted loop, with n continuing
+iterations followed by one exit test. Its body includes all checked
+index and machine arithmetic operations. -/
+inductive WriterLoop {S T : Type} (body : S → Result (ControlFlow S T)) : S → T → ℕ → Prop
+  | stop {s out} (halt : body s = ok (done out)) : WriterLoop body s out 0
+  | more {s u out n} (step : body s = ok (cont u)) (tail : WriterLoop body u out n) :
+      WriterLoop body s out (n+1)
+
+section
+variable {S T : Type} {body : S → Result (ControlFlow S T)} {s : S} {out : T} {n : ℕ}
+
+theorem WriterLoop.run (path : WriterLoop body s out n) : loop body s = ok out := by
+  induction path with
+  | stop halt => rw [loop,halt]
+  | more step _ ih => rw [loop,step]; exact ih
+
+theorem WriterLoop.unique (path : WriterLoop body s out n) {u m} (other : WriterLoop body s u m) :
+    out = u ∧ n = m := by
+  induction path generalizing u m with
+  | stop halt =>
+    cases other with
+    | stop h => rw [halt] at h; cases h; exact ⟨rfl,rfl⟩
+    | more h => rw [halt] at h; cases h
+  | more step _ ih =>
+    cases other with
+    | stop h => rw [step] at h; cases h
+    | more h t =>
+      rw [step] at h
+      cases h
+      obtain ⟨rfl,rfl⟩ := ih t
+      exact ⟨rfl,rfl⟩
+end
+
+end
+end v13_kernel

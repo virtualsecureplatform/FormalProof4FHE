@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirOtp (Memory pad)
+open WhirNativeFractionMask (tail blind)
+
+variable (aux : AuxWords) (a : Memory) (valid : HistogramRow aux a)
+  (stop : Usize) (cap : stop.val ≤ 32768)
+
+def fracBlindBody (aux : AuxWords) (stop : Usize) (st : Four × Usize) :=
+  lanes.fractions.blind_loop.body aux stop st.1 st.2
+
+include valid cap
+
+private theorem fracTail (start n : ℕ) (span : start + 4*n = stop.val)
+    (i : Usize) (j : ℕ) (pos : i.val = start+4*j) (le : j ≤ n) :
+    WriterLoop (fracBlindBody aux stop) (bankCell (tail a start j),i)
+      (bankCell (tail a start n)) (n-j) := by
+  induction rem : n-j generalizing i j with
+  | zero =>
+    have eq : j = n := by omega
+    subst j
+    apply WriterLoop.stop
+    simp only [fracBlindBody,lanes.fractions.blind_loop.body,
+      ite_eq_right (show ¬ i < stop by change ¬ i.val < stop.val; omega)]
+  | succ d ih =>
+    have lt : i < stop := by change i.val < stop.val; omega
+    obtain ⟨w4,e4,v4⟩ := fracOffset i 4#usize (by change i.val+4 ≤ 32768; omega)
+    change w4.val = i.val+4 at v4
+    refine .more ?_ (ih w4 (j+1) (by omega) (by omega) (by omega))
+    simp only [fracBlindBody,lanes.fractions.blind_loop.body,ite_eq_left lt,
+      fracPad aux a valid i (by omega),e4,bind_tc_ok,gateAddExact,decodeGateWord,pos]
+    rw [tail,tail,Finset.sum_range_succ]
+
+theorem fractionBlindExact (off : Usize) (n : ℕ) (span : off.val+12+4*n = stop.val)
+    (v zk : K) (count : U64) (p : Msg) :
+    lanes.fractions.blind aux off stop (bankCell v) (bankCell zk) count (sentWords p) =
+      ok (sentWords (blind a off.val (v + 2⁻¹*tail a (off.val+12) n) (count.val*zk) p)) ∧
+    ∃ j, j.val = off.val+12 ∧ WriterLoop (fracBlindBody aux stop) (emptyColumn,j)
+      (bankCell (tail a (off.val+12) n)) n := by
+  obtain ⟨w4,e4,v4⟩ := fracOffset off 4#usize (by change off.val+4 ≤ 32768; omega)
+  change w4.val = off.val+4 at v4
+  obtain ⟨w8,e8,v8⟩ := fracOffset off 8#usize (by change off.val+8 ≤ 32768; omega)
+  change w8.val = off.val+8 at v8
+  obtain ⟨w12,e12,v12⟩ := fracOffset off 12#usize (by change off.val+12 ≤ 32768; omega)
+  change w12.val = off.val+12 at v12
+  have path := fracTail aux a valid stop cap _ n span w12 0 (by omega) (by omega)
+  rw [show tail a (off.val+12) 0 = 0 by simp [tail],coreZero,Nat.sub_zero] at path
+  have loopRun : lanes.fractions.blind_loop aux stop (Array.repeat 4#usize 0#u64) w12 =
+      ok (bankCell (tail a (off.val+12) n)) := path.run
+  have half : ((9223372034707292161#u64).val : K) = 2⁻¹ :=
+    eq_inv_of_mul_eq_one_left gateHalf
+  refine ⟨?_,w12,v12,path⟩
+  simp only [lanes.fractions.blind,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,bind_tc_ok,
+    e4,e8,e12,loopRun,fracPad aux a valid off (by omega),fracPad aux a valid w4 (by omega),
+    fracPad aux a valid w8 (by omega),v4,v8,gateAddExact,gateScaleExact,gateProductExact,
+    decodeGateWord,half]
+  rfl
+
+end
+end v13_kernel

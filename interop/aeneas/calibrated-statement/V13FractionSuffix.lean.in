@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirNativeFractionWeights (weight)
+open Aeneas.Std.alloc.vec (Vec)
+
+def fracSuffixBody (v : Slice Four) (z : Four) (st : Vec Four × Usize) :=
+  lanes.fractions.suffix_loop.body v z st.1 st.2
+
+variable {d : ℕ} (r : WhirGateCubic.Vec d) (i : Fin d) (stop : ℕ)
+
+def fracWeights (r : WhirGateCubic.Vec d) (start stop : ℕ) :=
+  writerList (2^(stop-start)) (bankCell ∘ weight r start stop)
+
+theorem fractionWeightOne : fracWeights r stop stop = [bankCell 1] := by
+  have eq : weight r stop stop = fun _ => 1 :=
+    funext fun j => WhirNativeFractionWeights.empty _ _ _ j le_rfl
+  rw [fracWeights,eq,Nat.sub_self,pow_zero]
+  rfl
+
+private theorem fracSuffixLoop (lt : i.val < stop) (v : Slice Four)
+    (cap : 2*v.val.length ≤ Usize.max)
+    (rep : WriterSlice v v.val.length (bankCell ∘ weight r (i.val+1) stop))
+    (a : Vec Four) (j : Usize) (le : j.val ≤ v.val.length)
+    (prev : a.val = writerList (2*j.val) (bankCell ∘ weight r i.val stop)) :
+    ∃ out, WriterLoop (fracSuffixBody v (bankCell (r i))) (a,j) out (v.val.length-j.val) ∧
+      out.val = writerList (2*v.val.length) (bankCell ∘ weight r i.val stop) := by
+  induction rem : v.val.length-j.val generalizing a j with
+  | zero =>
+    have eq : j.val = v.val.length := by omega
+    have last : ¬ j < Slice.len v := by change ¬ j.val < v.val.length; omega
+    exact ⟨a,.stop (by simp only [fracSuffixBody,lanes.fractions.suffix_loop.body,
+      ite_eq_right last]),by rw [prev,eq]⟩
+  | succ d ih =>
+    have small : j.val < v.val.length := by omega
+    obtain ⟨b,push,hb⟩ := writerAppend a prev (by omega)
+    obtain ⟨c,push',hc⟩ := writerAppend b hb (by omega)
+    obtain ⟨k,ek,vk⟩ := writerSucc j (by omega)
+    rw [show 2*j.val+1+1 = 2*k.val by omega] at hc
+    obtain ⟨out,path,post⟩ := ih c k (by omega) hc (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    have left : weight r i.val stop (2*j.val) =
+        weight r (i.val+1) stop j.val - weight r (i.val+1) stop j.val*r i := by
+      have e := WhirNativeFractionWeights.expand r i stop j.val 0 lt (by decide)
+      simp at e
+      rw [e]
+      ring
+    have right : weight r i.val stop (2*j.val+1) = weight r (i.val+1) stop j.val*r i := by
+      rw [WhirNativeFractionWeights.expand _ _ _ _ 1 lt (by decide),ite_eq_left rfl,mul_comm]
+    simp only [Function.comp_apply,left,right] at push push'
+    simp only [fracSuffixBody,lanes.fractions.suffix_loop.body,
+      ite_eq_left (show j < Slice.len v from small),rep.read j small,
+      Function.comp_apply,bind_tc_ok,gateProductExact,decodeGateWord,emitZero,add_zero,
+      gateDifferenceExact,push,push',ek]
+
+theorem fractionSuffixExact (lt : i.val < stop) (v : Slice Four)
+    (prev : v.val = fracWeights r (i.val+1) stop) (cap : 2*v.val.length ≤ Usize.max) :
+    ∃ out, lanes.fractions.suffix v (bankCell (r i)) = ok out ∧ out.val = fracWeights r i.val stop ∧
+      WriterLoop (fracSuffixBody v (bankCell (r i))) (Vec.new _,0#usize) out v.val.length := by
+  have len : v.val.length = 2^(stop-(i.val+1)) := by
+    rw [prev,fracWeights,writerList,List.length_ofFn]
+  obtain ⟨j,ej,_⟩ := writerDouble (Slice.len v) cap
+  obtain ⟨out,path,post⟩ := fracSuffixLoop r i stop lt v cap (WriterSlice.ofList (by rw [len]; exact prev))
+    (Vec.with_capacity _ j) 0#usize (Nat.zero_le _) rfl
+  refine ⟨out,?_,?_,path⟩
+  · simp only [lanes.fractions.suffix,ej,bind_tc_ok]
+    exact path.run
+  · rw [post,fracWeights,len,show stop-i.val = stop-(i.val+1)+1 by omega,pow_succ']
+
+end
+end v13_kernel

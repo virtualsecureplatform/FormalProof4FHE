@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Finset
+open WhirLookupRegistration (Setup)
+open WhirTopFraction (Row)
+open WhirLookupLayout (slots)
+
+def fracBatch (alpha acc : K) (v : Fin 2 → K) := alpha * (alpha * acc + v 1) + v 0
+
+private theorem fracBatchExact (alpha acc : K) (v : Fin 2 → K) :
+    lanes.fractions.batch (bankCell alpha) (fracPair v) (bankCell acc) =
+      ok (bankCell (fracBatch alpha acc v)) := by
+  simp only [lanes.fractions.batch,fracPair,gateProductExact,decodeGateWord,bind_tc_ok]
+  rfl
+
+def fracCombineBody (alpha : Four) (vs : Slice FracSamples) (st : Four × Four × Four × Usize) :=
+  lanes.fractions.combine_loop.body alpha vs st.1 st.2.1 st.2.2.1 st.2.2.2
+
+def fracCombineState (v : Triple) (i : Usize) := (bankCell (v 0),bankCell (v 1),bankCell (v 2),i)
+
+variable (alpha : K) (vs : Slice FracSamples) (f : ℕ → Samples)
+
+def fracWeighted (n : ℕ) (acc : Triple) : Triple := fun j =>
+  (∑ u ∈ range n, (alpha^(2*u)*f u j 0 + alpha^(2*u+1)*f u j 1)) + alpha^(2*n)*acc j
+
+private theorem fracStep (n : ℕ) (acc : Triple) :
+    fracWeighted alpha f (n+1) acc =
+      fracWeighted alpha f n (fun j => fracBatch alpha (acc j) (f n j)) := by
+  funext j
+  rw [fracWeighted,fracWeighted,sum_range_succ,mul_add,show 2*1=2 by rfl,
+    pow_add,pow_succ,fracBatch]
+  ring
+
+private theorem fracCombineLoop (rep : WriterSlice vs vs.val.length (fracSamples ∘ f))
+    (i : Usize) (le : i.val ≤ vs.val.length) (acc : Triple) :
+    WriterLoop (fracCombineBody (bankCell alpha) vs) (fracCombineState acc i)
+      (fracTriple (fracWeighted alpha f i.val acc)) i.val := by
+  induction h : i.val generalizing i acc with
+  | zero =>
+    have last : i = 0#usize := by scalar_tac
+    subst i
+    have eq : fracWeighted alpha f 0 acc = acc := by funext j; simp [fracWeighted]
+    rw [eq]
+    apply WriterLoop.stop
+    rfl
+  | succ n ih =>
+    have pos : i > 0#usize := by change i.val > 0; omega
+    obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize)
+      (by change 1 ≤ i.val; omega))
+    change j.val = i.val-1 at vj
+    have eq : j.val = n := by omega
+    rw [fracStep]
+    refine .more ?_ (ih j (by omega) _ eq)
+    simp only [fracCombineBody,fracCombineState,lanes.fractions.combine_loop.body,ite_eq_left pos,
+      ej,rep.read j (by omega),Function.comp_apply,eq,fracSamples,fracBatchExact,bind_tc_ok]
+
+def fracRow {s : Setup} (v : Row s → Samples) (j : ℕ) : Samples :=
+  if h : j < slots s.keys then v ⟨j,h⟩ else 0
+
+theorem fractionCombineExact {s : Setup} (v : Row s → Samples)
+    (values : vs.val = List.ofFn (fun j => fracSamples (v j))) :
+    lanes.fractions.combine (bankCell alpha) vs =
+      ok (fracTriple (WhirNativeFractionSamples.batch alpha v)) ∧
+    WriterLoop (fracCombineBody (bankCell alpha) vs) (fracCombineState 0 (Slice.len vs))
+      (fracTriple (WhirNativeFractionSamples.batch alpha v)) (slots s.keys) := by
+  have len : vs.val.length = slots s.keys := by rw [values,List.length_ofFn]
+  have rep : WriterSlice vs vs.val.length (fracSamples ∘ fracRow v) := by
+    apply WriterSlice.ofList
+    rw [len,values,writerList]
+    congr 1
+    funext j
+    simp only [Function.comp_apply,fracRow,dite_eq_left j.isLt]
+  have path := fracCombineLoop alpha vs _ rep (Slice.len vs) le_rfl 0
+  have total : fracWeighted alpha (fracRow v) (slots s.keys) 0 =
+      WhirNativeFractionSamples.batch alpha v := by
+    funext j
+    simp only [fracWeighted,Pi.zero_apply,mul_zero,add_zero,← Fin.sum_univ_eq_sum_range,
+      WhirNativeFractionSamples.batch]
+    apply sum_congr rfl
+    intro i _
+    rw [fracRow,dite_eq_left i.isLt]
+  change WriterLoop _ _ (fracTriple (fracWeighted _ _ vs.val.length _)) vs.val.length at path
+  rw [len,total] at path
+  refine ⟨?_,path⟩
+  simp only [fracCombineState,Pi.zero_apply,coreZero] at path
+  exact path.run
+
+end
+end v13_kernel

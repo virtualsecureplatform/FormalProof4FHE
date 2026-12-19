@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+
+def fracAscend (f : ℕ → Msg) (i : ℕ) :=
+  siblings (node (f (2*i))) (node (f (2*i+1)))
+
+def fracBottomBody (rows : Slice FracPair) (st : Vec Square × Usize) :=
+  lanes.fractions.bottom_loop.body rows st.1 st.2
+
+theorem fractionBottomExact (rows : Slice FracPair) (n : ℕ) (f : ℕ → Fin 2 → K)
+    (len : rows.val.length = 2*n) (rep : WriterSlice rows (2*n) (fracPair ∘ f)) :
+    ∃ out, lanes.fractions.bottom rows = ok out ∧ out.val = writerList n
+      (sentWords ∘ fracAscend (fracLeaf ∘ f)) ∧
+      WriterLoop (fracBottomBody rows) (Vec.new Square,0#usize) out n := by
+  have cap : rows.val.length ≤ Usize.max := rows.property
+  obtain ⟨half,div,vh⟩ := WP.spec_imp_exists
+    (Usize.div_spec (Slice.len rows) (y := 2#usize) (by decide))
+  change half.val = rows.val.length / 2 at vh
+  have eq : half.val = n := by omega
+  obtain ⟨out,path,post⟩ := writerCollect (fracBottomBody rows) n
+    (sentWords ∘ fracAscend (fracLeaf ∘ f)) (by omega)
+    (by
+      intro a i _ lt b j push add
+      obtain ⟨k,u,ek,lo,eu,hi⟩ := rep.both i (by omega)
+      have less : i < half := by change i.val < half.val; omega
+      simp only [Function.comp_apply,fracAscend] at push
+      simp only [fracBottomBody,lanes.fractions.bottom_loop.body,div,bind_tc_ok,
+        ite_eq_left less,ek,eu,lo,hi,Function.comp_apply,fractionLeafExact,fractionSiblingsExact,push,add])
+    (by
+      intro a i last
+      have stop : ¬ i < half := by change ¬ i.val < half.val; omega
+      simp only [fracBottomBody,lanes.fractions.bottom_loop.body,div,bind_tc_ok,ite_eq_right stop])
+    (Vec.with_capacity Square half) 0#usize rfl (Nat.zero_le _)
+  refine ⟨out,?_,post,path⟩
+  simp only [lanes.fractions.bottom,div,bind_tc_ok]
+  exact path.run
+
+def fracAscendBody (rows : Slice Square) (st : Vec Square × Usize) :=
+  lanes.fractions.ascend_loop.body rows st.1 st.2
+
+theorem fractionAscendExact (rows : Slice Square) (n : ℕ) (f : ℕ → Msg)
+    (len : rows.val.length = 2*n) (rep : WriterSlice rows (2*n) (sentWords ∘ f)) :
+    ∃ out, lanes.fractions.ascend rows = ok out ∧ out.val = writerList n
+      (sentWords ∘ fracAscend f) ∧
+      WriterLoop (fracAscendBody rows) (Vec.new Square,0#usize) out n := by
+  have cap : rows.val.length ≤ Usize.max := rows.property
+  obtain ⟨half,div,vh⟩ := WP.spec_imp_exists
+    (Usize.div_spec (Slice.len rows) (y := 2#usize) (by decide))
+  change half.val = rows.val.length / 2 at vh
+  have eq : half.val = n := by omega
+  obtain ⟨out,path,post⟩ := writerCollect (fracAscendBody rows) n
+    (sentWords ∘ fracAscend f) (by omega)
+    (by
+      intro a i _ lt b j push add
+      obtain ⟨k,u,ek,lo,eu,hi⟩ := rep.both i (by omega)
+      have less : i < half := by change i.val < half.val; omega
+      simp only [Function.comp_apply,fracAscend] at push
+      simp only [fracAscendBody,lanes.fractions.ascend_loop.body,div,bind_tc_ok,
+        ite_eq_left less,ek,eu,lo,hi,Function.comp_apply,fractionNodeExact,fractionSiblingsExact,push,add])
+    (by
+      intro a i last
+      have stop : ¬ i < half := by change ¬ i.val < half.val; omega
+      simp only [fracAscendBody,lanes.fractions.ascend_loop.body,div,bind_tc_ok,ite_eq_right stop])
+    (Vec.with_capacity Square half) 0#usize rfl (Nat.zero_le _)
+  refine ⟨out,?_,post,path⟩
+  simp only [lanes.fractions.ascend,div,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel
