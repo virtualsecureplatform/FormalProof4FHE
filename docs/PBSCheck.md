@@ -647,6 +647,84 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Reconvergence through a shared output
+
+[**Star.diamond65**, **Star.xor65** and **Star.reunion65**](../FormalProof4FHE/TFHE/PBSStarExamples.lean)
+give a **single** $2^{-40}$ budget over all four outputs in each
+of the following two fixed programs. The radius is strictly below
+$1/65$ turn, at most 66,076,419 word units. At $1/66$ turn the
+corresponding bounds are $4/2^{40}$. Both programs use just their
+listed primary ciphertexts and one common evaluation key. All
+probabilities include key generation.
+
+| Gate | Two-input diamond | One-input reuse |
+|---|---|---|
+| A | NAND(a,b) | NAND(a,a) |
+| B | NAND(a,A) | NAND(A,A) |
+| C | NAND(b,A) | NAND(A,a) |
+| D | NAND(B,C) | NAND(B,C) |
+
+[**Verified.diamond_logic**](../FormalProof4FHE/TFHE/PBSVerifiedLogic.lean)
+proves that D in the first column computes XOR. In both programs
+the old path test fails because both operands of C have already
+been read. The restrictions concern that test. The new bounds
+still apply to the same evaluator, including the exact earlier
+ciphertexts.
+
+**How the first shared result is handled.** Consider a prefix in which
+all requests use pairs from the primary inputs and the first NAND result
+A. Each unordered pair may occur once after duplicate elimination.
+For a new request involving a primary, a first loss of a unit shift
+[produces a binary relation containing the new pair](../FormalProof4FHE/TFHE/PBSStarDetect.lean).
+A relation supported only on (A,A) cannot be this witness.
+
+* Hold the value of A fixed for the counting step. If the relation
+  includes two different primaries paired together, four translations
+  of those primary masks isolate this pair. Otherwise a translation
+  by twice the stride toggles the parity of a selected (A,a) and
+  preserves (a,a). If only loops occur, one stride toggles the
+  selected primary loop. [**Star.witness**](../FormalProof4FHE/TFHE/PBSStarWitness.lean)
+  never needs to translate A.
+* At most three of four translations pass at each of 394 suffix
+  coordinates and seven digit positions, preserving all lower tests.
+  [**Star.one_relation**](../FormalProof4FHE/TFHE/PBSStarExtend.lean)
+  gives $(3/4)^{394\cdot7}\le2^{-1144}$ per relation.
+* In the real execution A depends on the primaries. Before the first
+  loss, the first gate has a unit translation. [**Star.by_table**](../FormalProof4FHE/TFHE/PBSStarLoss.lean)
+  permutes the original switch masks to bound the loss using a
+  reference address vector. It retains the same ring table, errors,
+  secret and twiddles. A union over 2,048 choices covers the actual
+  initial rotation cell. This leaves A fixed for the primary count
+  above without asserting independence between A and its inputs.
+  With at most 1,083 pairs, $2048\cdot2^{1083}/2^{1144}=2^{-50}$.
+  [**Star.tally**](../FormalProof4FHE/TFHE/PBSStarRank.lean) combines
+  these steps with the first-reader and primary-pair tests.
+
+#### Integer accounting for circuit checks
+
+[**Verified.amount**](../FormalProof4FHE/TFHE/PBSVerifiedBudget.lean)
+charges a successful schedule in units of $2^{-79}$. For $G$ instructions
+with total integer score $S$ in units of $2^{-50}$, the numerator is
+$2^{35}+1+G+2^{29}S$. This rounds $2^{-630}$ up to one unit.
+A joint $2^{-40}$ certificate requires a numerator at most $2^{39}$.
+A separate local criterion bounds the intersection of accurate inputs
+and an inaccurate output by $2^{-40}$ for any gate whose score is at
+most 959. Scores of 4,096 or more are rejected. Duplicate computations
+can be charged once using [**Star.compact**](../FormalProof4FHE/TFHE/PBSStarScore.lean).
+[**Verified.complete64** and **forks64**](../FormalProof4FHE/TFHE/PBSVerifiedExamples.lean)
+give one $2^{-40}$ budget each for eleven and seven gates at $1/64$.
+
+For unrestricted wiring [**Verified.arbitrary**](../FormalProof4FHE/TFHE/PBSVerifiedAny.lean)
+uses any proved scoring function and rational rate. It charges a rejected
+gate the signed-shift cost for the part already bounded, then retains
+the probability of a specific first miss. This requires an ordinary
+secret, safe primary operands, all earlier checks on actual values
+successful, a rejected instruction, a new labeled rotation code
+and one of the unresolved events in [**Branch.gap**](../FormalProof4FHE/TFHE/PBSBranchGap.lean).
+Replaying an already correct labeled code cannot realize that event.
+The theorem leaves the risk of these events open outside the
+certified classes.
+
 #### Signed digits through 4211 gates
 
 [**Pivot.outputs66**, **self66** and **adjacent66**](../FormalProof4FHE/TFHE/PBSPivotWord.lean)

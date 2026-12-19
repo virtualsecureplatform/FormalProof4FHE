@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPivotPaths
+import FormalProof4FHE.TFHE.PBSStarExamples
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -562,6 +562,41 @@ example {n : ℕ} (os : List Op) (h : Pivot.cones n os) :
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example : Route.accepts (Pivot.score 1 735 707) 933 [(0,1),(0,0),(0,1)] := by
   decide +kernel
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Verified.accepts n (Cone.distinct n os)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 66 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) := Verified.shared66 b rows t os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (q : ℕ) (h : Verified.check n 193 165 (Cone.distinct n os) q) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 65 os)) ≤ (q:ℝ)/2^79 :=
+  Verified.compact b rows t (by decide) (by decide) Tilt.check65 os q h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
+    (stockLaw rows 3).real (Set.ofPred (Tilt.failure b t 64 Cross.complete)) ≤ 1/2^40 :=
+  Verified.complete64 rows t b
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : ¬ Verified.accepts 1 (Cone.distinct 1 Verified.diamond) := Verified.needs_diamond
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
+    (stockLaw rows 2).real (Set.ofPred (Tilt.failure b t 65 Verified.diamond)) ≤ 1/2^40 :=
+  Star.diamond65 rows t b
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 65 Verified.reunion)) ≤ 1/2^40 :=
+  Star.reunion65 rows t b
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : ¬ Verified.accepts 0 (Cone.distinct 0 Verified.reunion) ∧
+    Star.check (Star.step 0) 0 193 165 (Cone.distinct 0 Verified.reunion) (2^39) :=
+  ⟨Verified.needs_more.2,Star.reunion_check⟩
 end Conventional
 
 namespace ThreeNand
