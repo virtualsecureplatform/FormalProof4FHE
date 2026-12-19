@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+theorem powerMultiply (g y : U64) (m : Usize) (bit : m.val < 2) :
+    ∃ z, (if m != 0#usize then lanes.lane_mac 0#u64 y g else ok y) = ok z ∧
+      laneField z = laneField y * laneField g^m.val := by
+  by_cases zero : m = 0#usize
+  · subst m
+    exact ⟨y,rfl,by change _ = _ * _^(0:ℕ); rw [pow_zero,mul_one]⟩
+  · have one : m.val = 1 := by
+      have ne : m.val ≠ 0 := fun h => zero (UScalar.eq_of_val_eq h)
+      omega
+    simp only [bne_iff_ne,ite_eq_left zero,one,pow_one]
+    exact baseProduct y g
+
+theorem wordRec (k j : ℕ) (bits : k+1 ≤ 32) (lt : j < 2^(k+1)) :
+    reversedWord (k+1) j = j%2 * 2^k + reversedWord k (j/2) := by
+  rw [pow_succ] at lt
+  have h := reverse_bit (by omega : k+1 ≤ 64) (by omega : j/2 < 2^k)
+  rcases (by omega : j%2 = 0 ∨ j%2 = 1) with e | e
+  · have f := h false
+    rw [Bool.toNat_false,show 2*(j/2)+0 = j by omega] at f
+    rw [e]; exact f
+  · have f := h true
+    rw [Bool.toNat_true,show 2*(j/2)+1 = j by omega] at f
+    rw [e]; exact f
+
+theorem powerStep (g x : U64) (n j : Usize) (pos : 0 < n.val) :
+    ∃ p y t, pointPower g (j,x,n) = ok (cont (p,y,t)) ∧
+      p.val = j.val/2 ∧ t.val = n.val-1 ∧
+      laneField y = laneField x^2 * laneField g^(j.val%2) := by
+  obtain ⟨a,sqre,wa⟩ := baseProduct x x
+  obtain ⟨m,r,wm⟩ := WP.spec_imp_exists (UScalar.rem_spec j (y := 2#usize) (by decide))
+  change m.val = j.val % 2 at wm
+  obtain ⟨y,mul,wy⟩ := powerMultiply g a m (by omega)
+  obtain ⟨p,div,wp⟩ := UScalar.div_spec j (y := 2#usize) (by decide)
+  obtain ⟨t,sub,wt,_⟩ := WP.spec_imp_exists (UScalar.sub_spec (x := n) (y := 1#usize) pos)
+  refine ⟨p,y,t,?_,wp,wt,by rw [wy,wa,sq,wm]⟩
+  simp only [pointPower,lanes.opening.coset_point_loop1.body,
+    ite_eq_left (show n > 0#usize from pos),sqre,r,div,sub,bind_tc_ok]
+  split <;> rename_i h
+  · rw [ite_eq_left h] at mul
+    simp only [mul,bind_tc_ok]
+  · rw [ite_eq_right h] at mul
+    exact congrArg (fun v => ok (cont (p,v,t))) (Result.ok.inj mul)
+
+end
+end v13_kernel

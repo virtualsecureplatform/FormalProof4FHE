@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+theorem powerExact (g : U64) (k : ℕ) (n j : Usize) (x : U64)
+    (eq : n.val = k) (bits : k ≤ 32) (lt : j.val < 2^k) :
+    ∃ z, WriterLoop (pointPower g) (j,x,n) (0#usize,z) k ∧
+      laneField z = laneField x^(2^k) * laneField g^(reversedWord k j.val) := by
+  induction k generalizing x n j with
+  | zero =>
+    have e : j = 0#usize := UScalar.eq_of_val_eq (by change j.val = 0; change j.val < 1 at lt; omega)
+    subst j
+    refine ⟨x,.stop ?_,?_⟩
+    · simp only [pointPower,lanes.opening.coset_point_loop1.body,ite_eq_right
+        (show ¬ n > 0#usize by change ¬ n.val > 0; omega)]
+    · rw [show (0#usize).val = 0 by rfl,ConcreteNTTBitReverse.word_zero 0 (by decide),pow_zero,pow_one,pow_zero,mul_one]
+  | succ k ih =>
+    obtain ⟨p,y,t,h,wp,wt,wy⟩ := powerStep g x n j (by omega)
+    have hp : p.val < 2^k := by rw [pow_succ] at lt; omega
+    obtain ⟨u,run,res⟩ := ih t p y (by omega) (by omega) hp
+    refine ⟨u,.more h run,?_⟩
+    rw [res,wy,wp,mul_pow,← pow_mul,← pow_succ',← pow_mul,mul_assoc,← pow_add,wordRec k _ bits lt]
+
+structure PointWork (b i : Usize) (x : U64) : Prop where
+  root : ∃ r z, WriterLoop rootSquaring (1753635133440165772#u64,b) r (32-b.val) ∧
+    WriterLoop (pointPower r) (i,1#u64,b) (0#usize,z) b.val ∧ x = encodeWord (laneField z)
+  execute : lanes.opening.coset_point i b = ok (some x)
+  direct : algebraMap Goldilocks K (laneField x) = generator b.val ^ reversedWord b.val i.val
+  canonical : x.val < NativeFields.goldilocksModulus
+
+theorem pointWork (b i : Usize) (width : b.val ≤ 32) (lt : i.val < 2^b.val) :
+    ∃ x, PointWork b i x := by
+  obtain ⟨r,root,hr⟩ := rootExact (32-b.val) b 1753635133440165772#u64 (by omega)
+  obtain ⟨z,loop,hz⟩ := powerExact r b.val b i 1#u64 rfl width lt
+  refine ⟨encodeWord (laneField z),⟨r,z,root,loop,rfl⟩,?_,?_,?_⟩
+  · have e : lanes.opening.coset_point_loop0 1753635133440165772#u64 b = ok r := root.run
+    have f : lanes.opening.coset_point_loop1 i r 1#u64 b = ok (0#usize,z) := loop.run
+    simp only [lanes.opening.coset_point,ite_eq_right (show ¬ b > 32#usize from Nat.not_lt.mpr width),
+      e,f,bind_tc_ok,bne_self_eq_false,Bool.false_eq_true,ite_false,canonicalCellExact,
+      read4 _ 0#usize 0 rfl]
+    rfl
+  · have one : laneField 1#u64 = 1 := by change ((1 : ℕ) : Goldilocks) = 1; simp
+    have top : laneField 1753635133440165772#u64 = goldilocksTop := by
+      change ((1753635133440165772 : ℕ) : Goldilocks) = _
+      rw [Nat.cast_ofNat]; rfl
+    rw [show laneField (encodeWord (laneField z)) = laneField z by
+      simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]]
+    rw [hz,one,one_pow,one_mul,hr,top,map_pow,generator,WhirDomain.shrink_eq]
+  · rw [encodeWord,U64.ofNatCore_val_eq]
+    exact (laneField z).val_lt
+
+end
+end v13_kernel

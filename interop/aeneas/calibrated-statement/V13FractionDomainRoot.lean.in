@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse (word)
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+def rootSquaring (p : U64 × Usize) :=
+  lanes.opening.coset_point_loop0.body p.1 p.2
+
+def pointPower (g : U64) (p : Usize × U64 × Usize) :=
+  lanes.opening.coset_point_loop1.body g p.1 p.2.1 p.2.2
+
+theorem baseProduct (x y : U64) :
+    ∃ z, lanes.lane_mac 0#u64 x y = ok z ∧ laneField z = laneField x * laneField y := by
+  obtain ⟨u,eq,h⟩ := laneMacExact 0#u64 x y
+  rw [show laneField 0#u64 = 0 by change ((0 : ℕ) : Goldilocks) = 0; simp,zero_add] at h
+  exact ⟨u,eq,h⟩
+
+theorem rootExact (k : ℕ) (n : Usize) (x : U64) (eq : n.val+k = 32) :
+    ∃ z, WriterLoop rootSquaring (x,n) z k ∧ laneField z = laneField x^(2^k) := by
+  induction k generalizing x n with
+  | zero =>
+    refine ⟨x,.stop ?_,by simp⟩
+    simp only [rootSquaring,lanes.opening.coset_point_loop0.body,ite_eq_right
+      (show ¬ n < 32#usize by change ¬ n.val < 32; omega)]
+  | succ k ih =>
+    have lt : n < 32#usize := by change n.val < 32; omega
+    have cap : 32 ≤ Usize.max := by scalar_tac
+    obtain ⟨y,mul,v⟩ := baseProduct x x
+    obtain ⟨t,e,wt⟩ := WP.spec_imp_exists (Usize.add_spec (x := n) (y := 1#usize)
+      (by change n.val+1 ≤ _; omega))
+    change t.val = n.val+1 at wt
+    obtain ⟨out,h,pow⟩ := ih t y (by omega)
+    refine ⟨out,.more ?_ h,?_⟩
+    · simp only [rootSquaring,lanes.opening.coset_point_loop0.body,ite_eq_left lt,mul,e,bind_tc_ok]
+    · rw [pow,v,pow_succ',pow_mul,sq]
+
+end
+end v13_kernel

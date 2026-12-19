@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+open WhirMultiProof (Quartic extValue)
+open WhirClaimWords (encode decoded)
+open WhirNativeFractionExtension (lane)
+variable (fft : MaskFFT) (h k d : ℕ) (fit : d ≤ h+k) (width : h+k ≤ 20)
+    (a : ℕ → K) {W : Usize} (slots : W.val = 2^k)
+
+def quarticBlock (i : Fin (2^h)) : Array Four W :=
+  ⟨List.ofFn (fun j : Fin (2^k) => bankCell
+    (extValue (extensionCells fft h k d fit width a i.val j))), by rw [List.length_ofFn,slots]⟩
+
+def codeSlice : Slice (Array Four W) :=
+  ⟨List.ofFn (quarticBlock fft h k d fit width a slots), by
+    rw [List.length_ofFn]
+    exact (Nat.pow_le_pow_right (by decide) (by omega : h ≤ 20)).trans
+      (show 2^20 ≤ Usize.max by scalar_tac)⟩
+
+
+theorem quarticAt (i : Fin (2^h)) (j : Fin (2^k)) :
+    (quarticBlock fft h k d fit width a slots i).val[j.val]'(by
+      rw [Array.length_eq,slots]; exact j.isLt) =
+    bankCell (value d a (WhirCosetEvaluation.domain (generator (h+k)) (h+k) (addr i j))) := by
+  let f := fun x : Fin (2^k) => bankCell (extValue (extensionCells fft h k d fit width a i.val x))
+  have hit := List.getElem_ofFn (f := f) (i := j.val) (by rw [List.length_ofFn]; exact j.isLt)
+  refine hit.trans ?_
+  dsimp only [f]
+  rw [extensionCellsExact,code,dite_eq_left i.isLt,decoded]
+
+/-- The typed slice uses the canonical lane words from the retained
+transforms. It does not evaluate the polynomial when a draw arrives. -/
+theorem quarticBlockCell (i : Fin (2^h)) (j : Fin (2^k)) (l : Fin 4) :
+    item4 ((quarticBlock fft h k d fit width a slots i).val[j.val]'(by
+      rw [Array.length_eq,slots]; exact j.isLt)) l =
+    encodeWord (rowOutput (fft l) d (h+k) fit width (lane a l) (addr i j)) := by
+  rw [quarticAt]
+  simp only [item4,bankCell,List.getElem_ofFn]
+  rw [rowOutputExact,fftCellExact d (h+k) fit (width.trans (by decide)),
+    transformedExact,← WhirNativeFractionExtension.project,map_pow]
+  rfl
+
+end
+end v13_kernel
