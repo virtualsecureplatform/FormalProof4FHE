@@ -724,6 +724,50 @@ later depth. `chain_bound` leaves only failures before any such return
 that also evade both tests. The recurrence argument supplies no estimate
 on the time to the first return.
 
+#### One encrypted input and two repeated NANDs
+
+For $y=\mathrm{NAND}(x,x)$ and $z=\mathrm{NAND}(y,y)$,
+[Double.twice](../FormalProof4FHE/TFHE/PBSDoubleTest.lean) proves that the
+probability of any of $x,y,z$ missing the strict $1/42$-turn contract is
+at most $2^{-40}$. Both calls use the same evaluation key. The stock draw
+contains exactly one encrypted input. Each repeated operand reads the same
+ciphertext. This is an unconditional circuit bound under the modeled
+primitive laws.
+
+The proof pays at most $2^{-55}$ for the second gate's remaining event.
+It does not multiply probabilities for two uses of a ciphertext.
+
+1. An inactive first switch query forces small sums in the input suffix.
+   The original mask bound charges at most $2^{-80}$.
+2. When the first query is active, permutations of the existing switching
+   table dominate its switched mask by a uniform reference vector. For a
+   fixed vector, initial rotation cell, ring mask table and row errors,
+   the entire first output is fixed. In particular, the reference second
+   query is fixed while varying the original input mask.
+3. If the second query is active but has no translation preserving the
+   first, [Double.matching](../FormalProof4FHE/TFHE/PBSDoubleDigit.lean)
+   forces equality of the lowest switch-digit parities in every suffix
+   position. Translating 80 coordinates of the original mask by optional
+   increments of $2^{17}$ flips the corresponding parities of the doubled
+   input. At most one of $2^{80}$ translations matches a fixed pattern.
+4. [Double.inactive](../FormalProof4FHE/TFHE/PBSDoubleReference.lean)
+   bounds an inactive reference second query by $2^{-68}$ for each initial
+   cell. The proof handles a rotation that never starts and uses the
+   repeated-child cancellation bound once it starts. Summing both cases
+   of conflict over 2,048 cells costs at most $2^{-56}$.
+
+For $D\ge2$ repeated gates, `Double.continuation` proves
+
+$$
+\Pr[\mathrm{failed}]\le
+\frac{2973 D+4921(D-1)}{2^{53}}+2^{-55}+\Pr[\mathrm{later}].
+$$
+
+The open event requires a first failure at gate three or later, a failed
+translation and counting test, and distinct labeled rotation codes up
+through that gate. The estimate for two gates does not justify treating
+the second output as a newly sampled input.
+
 #### Numerical checks for tighter radii
 
 [History.Radius](../FormalProof4FHE/TFHE/PBSHistoryRadius.lean) checks

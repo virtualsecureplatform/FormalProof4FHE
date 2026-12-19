@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSHistoryRadius
+import FormalProof4FHE.TFHE.PBSDoubleTest
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -228,6 +228,12 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 3 → Bool) :
         (stockLaw rows 3).real (Set.ofPred (excess t bits os)) := by
   intro os
   simpa [os,feedbackCount] using excess_bound t bits rows os (by simp [os]) (by simp [os])
+
+-- One encrypted bit, two consecutive gates, both operands aliased at each gate.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (failed t bits [(0,0),(0,0)])) ≤ 1/2^40 :=
+  Double.twice t bits rows
 
 end Conventional
 
