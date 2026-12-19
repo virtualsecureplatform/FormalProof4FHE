@@ -647,6 +647,67 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Signed digits through 4211 gates
+
+[**Pivot.outputs66**, **self66** and **adjacent66**](../FormalProof4FHE/TFHE/PBSPivotWord.lean)
+certify **all** gate outputs in a fixed linked NAND program of length
+$G\le4211$. The first gate may use any primary pair. Every later gate
+reads the preceding output on either side and any available register
+on the other. The theorem permits repeated operands, old registers,
+fan-out and a single shared evaluation key. The joint probability of
+a wrong bit or distance of at least $1/66$ turn from the intended
+encoding at any output is at most $G/2^{40}$. The maximum integer
+distance on success is 65,075,262. No gate consumes fresh random coins.
+For the same programs **used65**, **used64** and **used61** give
+$G/2^{41}$, $G/2^{42}$ and $G/2^{43}$ at strict radii $1/65$, $1/64$
+and $1/61$ respectively.
+
+[**Pivot.local66**](../FormalProof4FHE/TFHE/PBSPivotStock.lean) charges
+at most $2^{-40}$ at any one gate for the intersection of two
+accurate operands (within $1/55$) with an output miss at $1/66$.
+The joint bound pays the exceptional-secret probability only once.
+For the row and rounding cost $c/2^{50}$ below, the full
+[**joint_bound**](../FormalProof4FHE/TFHE/PBSPivotJoint.lean) is
+
+$$
+  2^{-44} + 2^{-630} + G(2^{-79}+2^{-56}+c/2^{50}).
+$$
+
+The $2^{-56}$ term follows by counting possible signed switch digits
+more closely. Fix the $m$ previous requests, with arbitrary linear
+dependencies. [**Pivot.select**](../FormalProof4FHE/TFHE/PBSPivotSelect.lean)
+eliminates one equation at a time over $\mathbb Z/65536$ using a
+coefficient of least 2-adic valuation. This selects at most $m$
+original slot coordinates. Among requests for which no stride-four
+translation exists, matching the selected responses modulo four
+implies equality of all signed marks. The earlier requests are
+preserved exactly in the full ring.
+
+At each of $394\cdot7=2758$ digit positions, selecting zero, one
+or two slots allows at most one, three or four possible codes.
+Both slots together encode one digit in $\{-2,-1,0,1\}$.
+[**Pivot.count**](../FormalProof4FHE/TFHE/PBSPivotSize.lean) bounds
+the number of codes for $m\le4210$ by
+$(9/4)^{2758}(4/3)^m\le 4^{2487}$. The list in
+[**Pivot.targets**](../FormalProof4FHE/TFHE/PBSPivotTarget.lean)
+can depend on the entire previous history. Applying the signed
+collision estimate to this list gives $2^{2487-2543}$ for a
+new loss of translation. This counts a proof event. It places no
+restriction on the observed values of the digits.
+
+[**Pivot.reach**](../FormalProof4FHE/TFHE/PBSPivotReach.lean) also
+searches backwards through unconsumed registers. Three such paths
+suffice for a gate and the roots of its operands. The path allowance
+is at most $3(m+1)/2^{56}$. [**Pivot.score**](../FormalProof4FHE/TFHE/PBSPivotScore.lean)
+chooses the least certified cost from this test, its reduced ancestor
+program and the unit-shift tests. At $1/66$, the path test costs at
+most $735+198=933$ units of $2^{-50}$. A sufficient condition in
+[**Pivot.from_cones**](../FormalProof4FHE/TFHE/PBSPivotPaths.lean)
+is that each reduced program has at most 4,211 gates and every gate
+either reads the latest result or is the first to use some primary
+input in that program. The entire circuit may be wider. Failure of
+this test leaves the gate unresolved.
+
 #### Joint row, mask and body error
 
 [**Tilt.used66**, **used65** and **used64**](../FormalProof4FHE/TFHE/PBSTiltStock.lean)

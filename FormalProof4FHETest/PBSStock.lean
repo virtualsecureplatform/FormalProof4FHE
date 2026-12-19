@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTiltLocal
+import FormalProof4FHE.TFHE.PBSPivotPaths
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -537,6 +537,31 @@ example : Tilt.limit 66 = 65075262 ∧ Tilt.limit 65 = 66076419 ∧ Tilt.limit 6
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example : FourStep.Rate 66 735 ∧ Coupled.Rate 66 707 := Tilt.priced Tilt.check66
 
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4211) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 66 os)) ≤ os.length * (1/2^40) :=
+  Pivot.outputs66 b rows t os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : os.length < 4211) :
+    (stockLaw rows (n+1)).real (Set.ofPred (FourStep.miss 66 b t os o)) ≤ 1/2^40 :=
+  Pivot.local66 b rows t os o h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 66 (chain 4211))) ≤ ((4211:ℕ):ℝ) * (1/2^40) :=
+  Pivot.self66 rows t b 4211 (by decide)
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (os : List Op) (h : Pivot.cones n os) :
+    Route.accepts (Pivot.score n 735 707) 933 os := Pivot.from_cones os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Route.accepts (Pivot.score 1 735 707) 933 [(0,1),(0,0),(0,1)] := by
+  decide +kernel
 end Conventional
 
 namespace ThreeNand
