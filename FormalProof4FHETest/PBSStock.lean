@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSInteriorAddress
+import FormalProof4FHE.TFHE.PBSDyadicTable
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -834,6 +834,14 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (z w : Merge.Frame) (i j : B
 
 example (r : RowLaws stock) (t : Stockham.Twiddles) (z : Merge.Frame) (i : Bool) :
     Interior.risk r t z z i i 42 ≤ 545/2^200 := Interior.repeated r t z i
+
+open Gates.Renew.Direct.History.Circuit
+example : Dyadic.bill Dyadic.use42 199 42 ≤ 1/2^183 := Dyadic.bill42
+example : Dyadic.bill Dyadic.use44 180 44 ≤ 1/2^163 := Dyadic.bill44
+example : Dyadic.bill Dyadic.use48 148 48 ≤ 1/2^132 := Dyadic.bill48
+
+example (q : Dyadic.Rate) (n d k b : ℕ) (h : Dyadic.check q n d k b) :
+    Dyadic.bill q n d ≤ 1/2^b := Dyadic.checked q n h
 end Conventional
 
 namespace ThreeNand

@@ -1087,6 +1087,72 @@ history can depend on all the primitive draws. To apply the bounds to
 it one still needs a distribution comparison, such as the first-merger
 estimate for self-NAND. The all-zero digit case requires its own bound.
 
+##### Choosing the signed moment and energy cutoff together
+
+[**Dyadic.centered**](../FormalProof4FHE/TFHE/PBSDyadicGrid.lean)
+proves, for $m=2^k$ and any real $x$,
+
+$$
+  m^{-1}\sum_{j=0}^{m-1}\exp(x(j-(m-1)/2))
+  \le \exp(x^2(m^2-1)/24).
+$$
+
+Split the sum into halves and bound the resulting hyperbolic cosine
+at each step. The powers of two come from a permutation of actual
+ring masks. No continuous approximation to the rounding law is needed.
+
+For displacement $d$ in word units, grid spacing $h$ and scaled
+moment parameter $x$, the resulting log cost is
+
+$$
+  P(x,h,d)=x(h/2+2d)+x^2(16384^2-h^2)/24.
+$$
+
+Choose an integer $1\le t\le14000$. The mask uses
+$P(32t/(31\cdot2^{32}),8,26)$ and the body uses
+$P(32t/2^{32},256,34)$. The wider displacement at the initial step
+still fits the half unit reserved for that purpose. The
+[combined moment](../FormalProof4FHE/TFHE/PBSDyadicForecast.lean)
+uses weights $31/32$ and $1/32$ on the same draw. The mask
+coefficient, body and row errors are projected along the realized
+rotation. [**Dyadic.joint_mean**](../FormalProof4FHE/TFHE/PBSDyadicPremium.lean)
+averages over the two secret weights with their common prefix.
+
+The [cutoff](../FormalProof4FHE/TFHE/PBSDyadicEnergy.lean) for one
+polynomial over 630 steps is the rational number
+
+$$
+  24576(128/3 + 630\cdot14.333 + (n+3)\cdot0.693147181).
+$$
+
+[**Dyadic.discard**](../FormalProof4FHE/TFHE/PBSDyadicCut.lean)
+charges at most $2^{-n}$ per starting cell for omitted steps and any
+of the six energy violations, for $n\le1003$. The threshold used on
+retained paths includes all six polynomials.
+
+[**Dyadic.checked**](../FormalProof4FHE/TFHE/PBSDyadicNumeric.lean)
+validates each choice by rational arithmetic. The following
+[reference bounds](../FormalProof4FHE/TFHE/PBSDyadicTable.lean)
+include both signs and all 511 in-window initial cells.
+They are for the rotation contribution alone, before paying for
+address exits and selection of the rotation request by the circuit.
+
+| Radius | Moment $t$ | Cutoff bits $n$ | Rotation risk at most |
+|---|---:|---:|---:|
+| $1/42$ | 12951 | 199 | $2^{-183}$ |
+| $1/43$ | 12631 | 189 | $2^{-173}$ |
+| $1/44$ | 12324 | 180 | $2^{-163}$ |
+| $1/45$ | 12029 | 171 | $2^{-155}$ |
+| $1/46$ | 11746 | 163 | $2^{-146}$ |
+| $1/47$ | 11473 | 155 | $2^{-139}$ |
+| $1/48$ | 11209 | 148 | $2^{-132}$ |
+| $1/50$ | 10709 | 135 | $2^{-119}$ |
+| $1/52$ | 10244 | 124 | $2^{-107}$ |
+| $1/55$ | 9604 | 109 | $2^{-92}$ |
+| $1/64$ | 8012 | 77 | $2^{-60}$ |
+| $1/66$ | 7713 | 72 | $2^{-54}$ |
+| $1/72$ | 6908 | 59 | $2^{-41}$ |
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
