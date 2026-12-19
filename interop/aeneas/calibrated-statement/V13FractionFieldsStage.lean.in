@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) {N : Usize} (p : RoundPlan U V q b N.val d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirProofRounds (Queries)
+open WhirHonestSiblings (Shape)
+variable (y : RoundResult e p w src)
+local notation "Rec" => RoundResult.received y
+local notation "M" => RoundReply.mined Rec
+local notation "Eval" => RoundNonce.eval M
+local notation "Body" => RoundEvaluation.checked Eval
+local notation "Packet" => RoundEvaluation.u Eval
+local notation "Tree" => RoundChecks.digest e p w src Body
+local notation "Dest" => RoundResult.res y
+
+def stageArray (pkt : QuadPacket N.val) : Array (Array Four 3#usize) N :=
+  ⟨List.ofFn pkt.checks,by rw [List.length_ofFn]⟩
+
+def stageParts : Result (body.Stage N) :=
+  whir_stage (stageArray (N := N) (Body).packet) (baseArray Tree) (Packet).evaluation (M).id
+
+structure StageWritten (a : body.Stage N) : Prop where
+  run : stageParts e p w src y = ok a
+  read : (stageRep N).read a = (Dest).stage
+  order : rawIndices (Rec).locs = (Dest).out.reply.queries.ordered
+  valid : Shape b (Dest).out.reply.queries.unique
+
+theorem writerPassed {A : Type} {u : WhirForkExecution.Check A} {a : A} {log : SeedLog}
+    (run : Run w u a log) : WhirForkExecution.Passed w log u a :=
+  ⟨congrArg Prod.fst run,by rw [run]⟩
+
+theorem stageWritten : ∃ a, StageWritten e p w src y a := by
+  have full := y.execution
+  unfold appliedShift at full
+  have matched := full.evidence.replay
+  obtain ⟨_,_,exchange⟩ := matched.replay
+  have shape := WhirHonestQueries.exchanged
+    ((F).small.trans (by decide)) (F).draws (writerPassed w exchange.inspected)
+  refine ⟨⟨stageArray (N := N) (Body).packet,baseArray Tree,(Packet).evaluation,(M).id⟩,
+    rfl,?_,matched.ordered,shape⟩
+  have checks : (arrayRep N polyRep).read (stageArray (N := N) (Body).packet) =
+      (Dest).stage.checks := by
+    rw [matched.checks]
+    funext j
+    simp only [arrayRep,getArray,stageArray,List.getElem_ofFn]
+    exact (Body).receipt.checks j
+  change WhirProofLoop.Stage.mk _ ⟨hashRep.read (baseArray Tree),
+    scalarRep.read (Packet).evaluation,rawRep.read (M).id⟩ = _
+  rw [checks,baseRead,← matched.tree,matched.evaluation,bankCellClaims,← matched.encoded,
+    show rawRep.read (M).id = nonceOf (M).id from rfl,← matched.nonce]
+
+end
+end v13_kernel

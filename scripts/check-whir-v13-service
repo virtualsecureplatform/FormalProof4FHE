@@ -27,20 +27,20 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "5a7e4eff86bcc21189c72277ba49df01122998552cddc9f378ce531ad83892b7"
+    linear_digest = "a6b04af52b8a4aa97b1663e6e3f60a49b66584506c6464bfa97b43e4591f1b12"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "96acd283ea581a9536b73fc1905e30fb6fd76b6c647419523077e5f8d4e14cf5"
+    base_digest = "a27a074c3e9c93cadcc1bd27006f6dc8e3dac13744c4ea6c15133bda7ed74b01"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "f0f038d9d580b6a886e82ccbf6ef6c72b839436468df288951d26c73145c30a9"
+    registered_digest = "bc9554815e2b51f0164bc0d0ee361db671ebbd4d1232ca2c5acfc9c8bf637a3b"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -1347,7 +1347,12 @@ def main():
                        "V13FractionPathCopy.lean.in", "V13FractionPathExact.lean.in",
                        "V13FractionPathTree.lean.in", "V13FractionPathBase.lean.in",
                        "V13FractionPathSymbols.lean.in", "V13FractionPathExtension.lean.in",
-                       "V13FractionPathGroups.lean.in",
+                       "V13FractionPathGroups.lean.in", "V13FractionFieldsStage.lean.in",
+                       "V13FractionFieldsSent.lean.in", "V13FractionFieldsRoot.lean.in",
+                       "V13FractionFieldsBase.lean.in", "V13FractionFieldsSecond.lean.in",
+                       "V13FractionFieldsThird.lean.in", "V13FractionFieldsLast.lean.in",
+                       "V13FractionFieldsTerminal.lean.in", "V13FractionFieldsProof.lean.in",
+                       "V13FractionFieldsOuter.lean.in", "V13FractionFieldsPost.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1821,7 +1826,11 @@ def main():
                      "carryLayer", "readGaps", "nodeNext", "nodeLoop", "nodesExact", "pathCapacity",
                      "openTree", "readBaseRaw", "readBaseWords", "readMaskWords", "readBaseTree",
                      "readMaskTree", "widthRead", "symbolsSlice", "symbolsRead", "readExtensionTree",
-                     "readBaseTreeReads"):
+                     "readBaseTreeReads", "writerPassed", "stageWritten", "sentStage", "stageCodeword",
+                     "sentRoot", "firstWritten", "secondWritten", "thirdWritten", "finalOpened",
+                     "terminalMatch", "finalBodyMatch", "partsAgree", "writeProof", "SentHead.emit",
+                     "SentHead.noFlags", "SentHead.read", "SentHead.recover", "SentHead.bytes",
+                     "registeredProof", "WrittenPost.unique"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
