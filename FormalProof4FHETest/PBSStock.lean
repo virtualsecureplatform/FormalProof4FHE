@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSWindowClose
+import FormalProof4FHE.TFHE.PBSResponseTrim
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1091,6 +1091,19 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (hc : ∀ g, Window.price r t b 48 g ≤ (g+1:ℕ)*(1/2^40)) :
     Window.covers r t b 48 256 16 256 264 :=
   Window.need_medium r t b (by decide) hc
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Response.later r t 42 3 43) (g : ℕ) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Response.via42 r t b hc g
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (g : ℕ) :
+    Response.shared r t b 48 g ≤ Window.price r t b 48 g ∧
+      Window.price r t b 48 g ≤ Overflow.entry + g * Response.limit 171 + Response.shared r t b 48 g :=
+  Response.sandwich r t b 48 (by decide) (by decide) Compensated.reference48 g
 end Conventional
 
 namespace ThreeNand

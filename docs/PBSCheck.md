@@ -1927,6 +1927,103 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Conditioning on one switch response
+
+The following identity isolates how key reuse changes the probability
+of a first failure. It applies to the actual self-NAND evaluation. Only
+one switch response is conditioned on at a time. All continuations
+use a single shared key.
+
+Separate the key into $K$ (secret, ring tape and **every** row error)
+and the uniform switch-mask table $W$. Write $T_W(z)$ for the next
+frame. Three exact facts matter here.
+
+* [**Response.initial**](../FormalProof4FHE/TFHE/PBSResponseEntry.lean)
+  proves that integrating the original primary draw makes the entire
+  first frame law independent of $W$ at each fixed $K$. A shift of
+  a table column is cancelled by a permutation of the primary mask
+  prefix. The shift can depend on the suffix and the input error.
+  This also preserves whether the first result is accurate. The proof
+  does not extend this symmetry to later ciphertexts.
+* For a fixed frame $z$, the switch query $c_z$ depends only on $K,z$.
+  Its 630-word switched mask $u$ determines the full switched address,
+  including the body, by [phase invariance](../FormalProof4FHE/TFHE/PBSResponsePhase.lean).
+  When a switch digit is nonzero, the [conditional identity](../FormalProof4FHE/TFHE/PBSResponseFiber.lean)
+  expresses an average over $W$ as an average over $u$ followed by
+  tables with this response. For a direction $a$ of unit coefficient,
+  the table in this inner count is $V+a(u-\mathrm{mask}(V))$ as $V$
+  ranges over all tables. Every row error stays fixed.
+* For such a query, an [individual output frame](../FormalProof4FHE/TFHE/PBSResponsePoint.lean)
+  has probability at most $2786/N$, with $N=2048\cdot2049^{630}$.
+  The initial cell may depend on all the angles.
+
+At fixed $K$, retain a transition when the incoming frame is allowed,
+the switch query is nonzero and the next output is accurate. Let
+$P(z,y)$ be the fraction of tables retaining a transition from $z$ to
+$y$. Start with the true first-frame mass $q_0$ restricted to active
+keys and accurate first outputs. The [weights](../FormalProof4FHE/TFHE/PBSResponseWeight.lean)
+$q_{i+1}=q_iP$ have total mass at most one and every entry at most
+$2786/N$ for **all** $i$. These are coefficients of a finite sum.
+They are not asserted to be the actual state distribution at depth $i$.
+
+Let $U_j(W,y)$ denote the indicator of reaching the first failure
+in the next $j$ steps from $y$, and $\bar U_j(y)$ its mean over $W$.
+Define the signed [one-response difference](../FormalProof4FHE/TFHE/PBSResponseProject.lean)
+
+$$
+ b_j(K,z)=\mathbb E_W\left[
+ \mathbf1_{\rm retained}\big(U_j(W,T_Wz)-\bar U_j(T_Wz)\big)\right].
+$$
+
+Equivalently, first average over $u$. For its target $y$, use
+$\mathbb E[U_j(W,y)\mid\mathrm{mask}(W)=u]-\bar U_j(y)$ when the
+transition is retained, and zero otherwise. Neither the conditioning
+identity nor the probability estimate assumes this difference vanishes.
+
+For $g+1$ outputs set
+
+$$
+ C_g=\sum_{i<g}\mathbb E_K\sum_z q_i(z)b_{g-1-i}(K,z).
+$$
+
+[**Response.sandwich**](../FormalProof4FHE/TFHE/PBSResponseUpper.lean)
+gives two unconditional bounds on the true joint failure probability
+$P_{\rm fail}$ at the requested radius,
+
+$$
+ C_g\le P_{\rm fail}\le C_g+2^{-630}+2^{-63}
+ +g\cdot2786(2\cdot 2^{-e}+2^{-2075}).
+$$
+
+Here $e=213,207,188,171$ respectively for denominators 42, 44, 46,
+48. The two terms in parentheses pay for the two possible incoming
+bits and for a zero switch query. At $1/42$ their combined charge
+including the factor 2,786 is at most $2^{-200}$ per transition.
+The [telescoping proof](../FormalProof4FHE/TFHE/PBSResponseDiagonal.lean)
+moves one step from the true continuation into the deterministic
+weights, retaining the signed correction exactly at each step.
+
+**A sufficient test with 28 endpoints.** Set
+$B_j=\mathbb E_K\mathbb E_{z\ {\rm uniform}}\max(b_j(K,z),0)$.
+The [positive part](../FormalProof4FHE/TFHE/PBSResponsePositive.lean)
+is taken **after** averaging over the current response. If
+
+$$
+ \sum_{j<m} B_j \le m\cdot47/2^{58},
+ \qquad m=2^{13},2^{14},\ldots,2^{40},
+$$
+
+then [**Response.by_response**](../FormalProof4FHE/TFHE/PBSResponseGrid.lean)
+gives $G/2^{40}$ for every length and either starting bit at each of
+the four radii. There is no starting-bit or primary distribution
+in this test. The prefix certificate handles short chains.
+[**Response.via42, via44 and via48**](../FormalProof4FHE/TFHE/PBSResponseTrim.lean)
+already pay for the first three summands at $1/42,1/44$ and the first
+two at $1/48$, from the primitive laws. The remaining bounds are open.
+This positive-part test is stronger than necessary. A large absolute
+change of a particular trajectory need not produce a positive signed
+correction.
+
 ##### Comparing two actual prefixes under one key
 
 The [window test](../FormalProof4FHE/TFHE/PBSWindowTests.lean)
