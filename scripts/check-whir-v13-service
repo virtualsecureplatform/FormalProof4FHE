@@ -26,7 +26,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "c2b983db96d29bf1f2473a795ef75e801dc0f8198423ea2570db3cc78ddc5444"
+    base_digest = "bc4b85cf03851b556438f19ca2b244ce5156deb22147250a54e294696af0ec4c"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton commitment and prover schedule")
     vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]()
@@ -638,8 +638,9 @@ impl RegisteredBranch {
                           }
                           Some((rotation, switching))
                       }""",
-                     """pub fn stage_trace(&self, pair: &Pair) -> StageTrace<'_> {
-                          StageTrace { key: self, trace: self.trace::<true>(pair), }
+                     """pub fn stage_trace<'a>(&'a self, pair: &'a Pair) -> StageTrace<'a> {
+                          let (trace, accumulator) = self.trace_and_accumulator::<true>(pair);
+                          StageTrace { key: self, pair, trace, accumulator, }
                       }""",
                      """fn blind_word(&self, row: usize, column: usize) -> F {
                           let Some((control, pos)) = kernel::row_position(row, column) else {
@@ -973,7 +974,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionGateProduct\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionRest\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1126,6 +1127,8 @@ def main():
                        "V13FractionStageRecord.lean.in", "V13FractionStageHead.lean.in",
                        "V13FractionStageBranch.lean.in", "V13FractionStageSources.lean.in",
                        "V13FractionStagePair.lean.in", "V13FractionStageSampling.lean.in",
+                       "V13FractionRecordHeader.lean.in", "V13FractionRecordDebit.lean.in",
+                       "V13FractionRecordFrame.lean.in", "V13FractionRecordPrepared.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1154,7 +1157,12 @@ def main():
                    "WhirNativeFractionEmptyGates", "WhirNativeFractionGateShape",
                    "WhirNativeFractionGateInputs", "WhirNativeFractionGateLocations",
                    "WhirNativeFractionGateOrder", "WhirNativeFractionGateExact",
-                   "WhirNativeFractionGateProduct"):
+                   "WhirNativeFractionGateProduct", "WhirNativeFractionCapture",
+                   "WhirNativeFractionIssue", "WhirNativeFractionIssued", "WhirNativeFractionHeads",
+                   "WhirNativeFractionSelect", "WhirNativeFractionStageView",
+                   "WhirNativeFractionStageViewPair", "WhirNativeFractionParameter",
+                   "WhirNativeFractionPoint", "WhirNativeFractionPointsAt", "WhirNativeFractionStageLogs",
+                   "WhirNativeFractionReplayAt", "WhirNativeFractionRest"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1396,7 +1404,14 @@ def main():
                      "stageCopy", "liveChainStep", "liveChainPath", "stageTraffic", "veilWidth",
                      "stageRowsPrice", "stagePrice", "liveVeilExact", "stageAnswerExact",
                      "liveVeilSuccess", "liveVeilFailed", "stageFees", "stageRecording", "stageHeadBytes",
-                     "savedBranchHead", "savedStageSources", "stagePairReady"):
+                     "savedBranchHead", "savedStageSources", "stagePairReady", "recordHeaderExact",
+                     "recordRootsExact", "recordSliceExact", "recordWireSplit", "recordWireLength",
+                     "recordFirstExact", "recordLastExact", "recordRange", "recordParts",
+                     "appendRecordExact", "recordArrayOrder", "openRecordExact", "stageRunExists",
+                     "stageTapeCharge", "recordTrafficExact", "recordDebitExact", "exactRecordHeader",
+                     "recordedAt", "recordedHeaders", "savedLog", "selectedSources", "recordStagesAt",
+                     "recordIssuedAt", "recordedLogsAt", "fullPhaseLog", "recordReceipt", "recordIssued",
+                     "preparedRecord", "registeredRecord"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1415,7 +1430,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionGateProduct '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionRest '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
