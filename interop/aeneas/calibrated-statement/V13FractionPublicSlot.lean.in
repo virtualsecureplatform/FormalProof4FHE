@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+noncomputable section
+
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound)
+open WhirHonestFourRoots (Roots)
+open WhirGroupSlots (Row)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestLoop (Run)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (profile)
+open WhirConcreteV13ClassicalDomain (session)
+open WhirSharedMachine (shared)
+variable {n : ℕ} (fit : n ≤ 2^64) (raw : WhirConcreteV13ClassicalDomain.Raw n) (i : Fin n)
+    (small : n ≤ Usize.max) (db : Fin n → Cell) (j : Usize) (hj : j.val = i.val)
+    (t : Trusted) (p : Pair) (v : Pads)
+local notation "Idx" => UScalar.cast UScalarTy.U64 j
+local notation "U" => session fit raw i
+local notation "Reg" => WhirConcreteV13Protocol.register t v p U
+local notation "Pkt" => Prod.fst Reg
+local notation "Salt0" => Prod.fst U
+local notation "World0" => Prod.snd (Prod.snd U Salt0)
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+theorem boundOnSlot (h : WhirMultiNative.good t p.1 p.2 Pkt) : Bound t p.1 p.2 A B := h
+
+theorem slotKey (coins : WhirConcreteV13Key.Coins) :
+    FixedPublic (WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes raw.2).1) :=
+  ⟨coins,WhirConcreteV13Setup.keyRoots coins _,rfl⟩
+
+theorem slotData :
+    (Pkt).1 = t.br ∧ (Pkt).2.1 = t.ks ∧
+    planData (Reg).2 = WhirDynamicLocal.roots Reg ∧
+    cachedPacket t p ((U).2 Salt0).1 = Reg :=
+  ⟨rfl,rfl,rfl,cachedExact t p _ v⟩
+
+variable (rs : Roots) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
+    (fft : Row → FFTBackend)
+    {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared ((session fit raw i).2 (session fit raw i).1).2))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared ((session fit raw i).2 (session fit raw i).1).2))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+
+include hj access shape in
+/-- Fresh pads may differ from the pads in the registration proof.
+The registered packet and both domains remain fixed. -/
+theorem recordOnSlot (key : FixedPublic t) (old : Pads)
+    (h : Bound t p.1 p.2 A B)
+    (slot : db i = some (p,Salt0,WhirConcreteV13Protocol.register t old p U))
+    (issued : value (baseStart t p A B h v) World0 = rs) (hit : Run World0 (fracGuard t p A B h v rs) ((lc,x),(rc,y)) obs)
+    (stages : stageAccept t p A B v World0 lc rc (value (selectedHeaders t p A B h v) World0)) :
+    installed (image small db) j = ok (some (Idx,p,saltBytes Salt0,Reg)) ∧
+    tape raw.2 (.Online Idx (saltBytes Salt0)) = World0 ∧
+    cachedPacket t p (tape raw.2 (.Setup Idx (saltBytes Salt0))) = Reg ∧
+    PublicRecord t p A B h v rs built cpu World0 fft spec layout lc rc x y obs (Reg).2 fork f := by
+  obtain ⟨entry,init,online⟩ := installedRegistration fit raw i small db j hj t v p old slot
+  have path := publicRecordExact t p A B h v rs built cpu World0 fft spec layout access shape
+    lc rc x y obs (Reg).2 key issued hit stages
+  exact ⟨entry,online,by rw [init]; exact (slotData fit raw i t p v).2.2.2,path⟩
+
+end
+end v13_kernel

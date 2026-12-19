@@ -9,7 +9,7 @@ open lift_budget
 noncomputable section
 
 open WhirHonestNativeProjection (Projection data)
-open WhirHonestNativePacked (Words Storage Consistent installed branch address)
+open WhirHonestNativePacked (Words Storage Consistent branch address)
 open WhirHonestNativeAllocation (equations gates)
 open WhirHonestRegisteredPlan (Member plan)
 open WhirHonestTerminalWriter (table)
@@ -24,8 +24,8 @@ variable {s : WhirLookupRegistration.Setup} {r : ℕ} (p : Projection s r)
 
 include same in
 theorem fractionReroute (i : Fin p.slots) :
-    (original c (installed p cols)).fold
-      (table (plan (branch p saved cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    (original c (WhirHonestNativePacked.installed p cols)).fold
+      (table (plan (branch p saved cols x v) v.values tail ok) (WhirHonestNativePacked.installed p cols) (p.roots i)) =
     let xs := (original c (data p)).toList
     MatrixFold.foldAll xs (WhirLiftPhysical.flatten p.depth xs
       (routedRows p.depth xs v.values (fun u =>

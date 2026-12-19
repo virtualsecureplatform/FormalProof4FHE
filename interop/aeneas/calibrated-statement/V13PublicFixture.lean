@@ -1,3 +1,4 @@
+import FormalProof4FHE.HasteBoots.WhirNativeFractionPublic
 import FormalProof4FHE.HasteBoots.WhirNativeFractionFork
 import FormalProof4FHE.HasteBoots.WhirRegisteredFork
 import FormalProof4FHE.HasteBoots.WhirConcreteV13Profile
@@ -5,7 +6,7 @@ import FormalProof4FHE.HasteBoots.WhirConcreteV13Profile
 namespace PublicFixture
 open FormalProof4FHE.HasteBoots
 open InputIndexedOracle (Input)
-open WhirConcreteV13Profile (descriptor profile contexts source finalSource)
+open WhirConcreteV13Profile (profile)
 open NativeRootMessage (Digest)
 open NativePrefixCodec (Vector)
 open WhirHonestDecoderWire (Header front frame)
@@ -16,12 +17,8 @@ def vec {A : Type} {n : ℕ} (f : Fin n → A) (h : n < 2^64 := by decide) : Vec
 
 def digest (i : ℕ) : Digest := fun j => Fin.ofNat _ (i + j.val)
 
-def header : Header :=
-  ⟨WhirHonestDecoderPrefix.preamble profile descriptor,
-    ⟨⟨1024,728,8,5,1,1⟩,
-      ⟨vec (fun i : Fin 16 => digest i.val),source,1024,728,8⟩,
-      ⟨⟨1024,728,5,1⟩,finalSource,vec (fun i : Fin 13 => digest (32+i.val))⟩⟩,
-    vec contexts, List.length_ofFn,8⟩
+def header : Header := WhirNativeFractionPublic.standard
+  (fun i => digest i.val) (fun i => digest (32+i.val))
 
 def words (k n : ℕ) (h : k < 2^64 := by decide) : Vector GoldWord :=
   vec (fun i : Fin k => Fin.ofNat _ (n+i.val)) h
@@ -37,17 +34,10 @@ def write (path : String) (bs : Input) : IO Unit :=
 def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "Expected an output directory")
   write (dir ++ "/public.bin") (TranscriptFrame.encodeMany (front header ++ [frame header body]))
-  -- Fixed sections between the two key vectors and the statement.
-  let message := frame header body
-  write (dir ++ "/lead.bin") (TranscriptFrame.encodeMany (front header) ++ [1] ++
-    TranscriptFrame.sized message.label ++ TranscriptFrame.littleEndian 8 message.message.length ++
-    [13,4] ++ NativeGoldPbsSetupWire.configCodec.encode header.setup.config ++ [16])
-  write (dir ++ "/middle.bin") (List.ofFn source ++
-    NativePrefixCodec.usize.encode header.setup.br.polynomialSize ++
-    NativePrefixCodec.usize.encode header.setup.br.rounds ++
-    NativeGoldPbsSetupWire.bitsCodec.encode header.setup.br.basisBits ++
-    NativeGoldPbsSetupWire.switchingCodec.encode header.setup.ks.config ++ List.ofFn finalSource ++ [13])
-  write (dir ++ "/roles.bin") (NativeGoldPbsSetupWire.rootsCodec.encode header.contexts)
+  -- Use the very same sections as the arbitrary-field correspondence proof.
+  write (dir ++ "/lead.bin") WhirNativeFractionPublic.lead
+  write (dir ++ "/middle.bin") WhirNativeFractionPublic.middle
+  write (dir ++ "/roles.bin") WhirNativeFractionPublic.roles
   let base : NativeTranscript.Transcript := ⟨[],digest 0⟩
   write (dir ++ "/scalar.bin")
     (NativeExtensionRequest.prepare (TypedFieldRequest.prepare base .scalar) 4 7).input

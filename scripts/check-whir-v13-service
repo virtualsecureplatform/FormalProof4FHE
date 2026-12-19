@@ -26,9 +26,18 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "bc4b85cf03851b556438f19ca2b244ce5156deb22147250a54e294696af0ec4c"
+    base_digest = "c75475fdffaefb739d7a14ca85ee0e8d47e42d1506e70349e481ceef28707b38"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton commitment and prover schedule")
+    # The lookup itself is translated. Keep the borrowing wrapper linked
+    # to the same registry, public key, trace and packet.
+    registered = source / "pcs/src/v13/rows/registered.rs"
+    registered_digest = "f0f038d9d580b6a886e82ccbf6ef6c72b839436468df288951d26c73145c30a9"
+    if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
+        raise SystemExit("Review the local registered prover and its slot binding")
+    tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
+    if compact(tables) not in compact((source / "pcs/src/v13/native.rs").read_text()):
+        raise SystemExit("Review public key selection for the registered prover")
     vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]()
     if f'let expected = "{vector.hex()}";' not in (base_path.parent / "base/tests.rs").read_text():
         raise SystemExit("Update the WHB1 test vector from the registered profile")
@@ -974,7 +983,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionRest\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPublic\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1129,6 +1138,8 @@ def main():
                        "V13FractionStagePair.lean.in", "V13FractionStageSampling.lean.in",
                        "V13FractionRecordHeader.lean.in", "V13FractionRecordDebit.lean.in",
                        "V13FractionRecordFrame.lean.in", "V13FractionRecordPrepared.lean.in",
+                       "V13FractionRegistered.lean.in", "V13FractionPublicData.lean.in",
+                       "V13FractionPublicPath.lean.in", "V13FractionPublicSlot.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1162,7 +1173,7 @@ def main():
                    "WhirNativeFractionSelect", "WhirNativeFractionStageView",
                    "WhirNativeFractionStageViewPair", "WhirNativeFractionParameter",
                    "WhirNativeFractionPoint", "WhirNativeFractionPointsAt", "WhirNativeFractionStageLogs",
-                   "WhirNativeFractionReplayAt", "WhirNativeFractionRest"):
+                   "WhirNativeFractionReplayAt", "WhirNativeFractionRest", "WhirNativeFractionPublic"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1174,7 +1185,7 @@ def main():
                      "markExact", "borrowExact", "commandBudget", "commitmentCosts",
                      "issueOnce", "slotsConserved", "capacity", "staticSender", "staticAdmission",
                      "honestRoundtrip", "staticComplete", "staticChecked",
-                     "canonicalWordsExact", "outputCanonical", "outputValid", "outputRoundtrip",
+                     "canonicalArrayWords", "canonicalWordsExact", "outputCanonical", "outputValid", "outputRoundtrip",
                      "outputRepack", "claimWordsExact", "registeredPair", "registeredRoundtrip",
                      "registeredOutputSound", "wrongOutputFault", "matchedRequest", "registeredChecked", "rotateExact",
                      "gadgetExact", "initialExact", "blindProductExact", "switchProductExact",
@@ -1411,7 +1422,15 @@ def main():
                      "stageTapeCharge", "recordTrafficExact", "recordDebitExact", "exactRecordHeader",
                      "recordedAt", "recordedHeaders", "savedLog", "selectedSources", "recordStagesAt",
                      "recordIssuedAt", "recordedLogsAt", "fullPhaseLog", "recordReceipt", "recordIssued",
-                     "preparedRecord", "registeredRecord"):
+                     "preparedRecord", "registeredRecord", "installedOutside", "installedExact",
+                     "registerIndependent", "installedRegistration", "installedAfterDuplicate",
+                     "publicWindow", "rootWindow", "publicWord", "fieldWords", "publicLeft",
+                     "publicRight", "publicOutput", "accCanonical", "accWordPosition", "accPublic",
+                     "planDataExact", "publicBlind", "publicSwitch", "publicPlan", "evaluationAccExact",
+                     "evaluationClaim", "evaluationArray", "statementResult", "publicBlockExact",
+                     "statementPair", "allPublicValues", "publicCallExact", "publicEntryShape",
+                     "publicHeaderAt", "publicFieldsReady", "preparedPublic", "publicRecordExact",
+                     "boundOnSlot", "slotKey", "slotData", "recordOnSlot"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1430,7 +1449,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionRest '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

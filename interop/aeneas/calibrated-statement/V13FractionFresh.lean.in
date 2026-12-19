@@ -9,7 +9,7 @@ open lift_budget
 noncomputable section
 
 open WhirHonestNativeProjection (Projection data)
-open WhirHonestNativePacked (Words Storage Consistent installed branch address)
+open WhirHonestNativePacked (Words Storage Consistent branch address)
 open WhirHonestNativeAllocation (equations gates)
 open WhirHonestRegisteredPlan (Member plan)
 open WhirHonestTerminalWriter (table)
@@ -31,7 +31,7 @@ theorem fractionFreshValues {N : Usize} (bank : Array U64 N)
       MatrixFold.foldAll high (WhirLiftSource.expand high
         (fun u => v.location i ((FlatMatrixFold.index _ u).cast (fracBlocks p c saved)))
         (fun k => cellField (foldedCell bank k)))) :
-    TerminalValues vs (installed p cols) rfl size (plan (branch p saved cols x v) v.values tail ok) c := by
+    TerminalValues vs (WhirHonestNativePacked.installed p cols) rfl size (plan (branch p saved cols x v) v.values tail ok) c := by
   intro i j
   have keyFold := (fractionReroute p c saved cols x v same tail ok i).trans
     (routedBankExact p.depth (original c (data p)).toList v.values

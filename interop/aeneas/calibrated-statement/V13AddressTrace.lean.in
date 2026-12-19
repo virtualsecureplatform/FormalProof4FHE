@@ -25,7 +25,7 @@ private theorem stageRaw {s : Setup} {r : ℕ} (p : Projection s r) (c : Chain s
     (tail : WhirOtp.Memory) (i : Req s.keys) (u : MatrixFold.Cube (s.layers+1)) :
     (stageEntries (stageFrom p c cols x v same ok) tail).raw i u =
       WhirHonestColumns.entry (x (address p c u).1 (address p c u).2.val) (cols i) := by
-  change WhirHonestPointers.raw (WhirGkrBooks.schema (installed p cols))
+  change WhirHonestPointers.raw (WhirGkrBooks.schema (WhirHonestNativePacked.installed p cols))
     (layout (branch p c cols x v)) v.values i u = _
   unfold WhirHonestPointers.raw WhirGkrBooks.schema
   rw [WhirHonestPointers.renamed]

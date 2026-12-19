@@ -1,7 +1,7 @@
 namespace v13_kernel
 open FormalProof4FHE.HasteBoots
 open WhirHonestNativeProjection (data query)
-open WhirHonestNativePacked (Words Storage Consistent installed branch dense)
+open WhirHonestNativePacked (Words Storage Consistent branch dense)
 open WhirHonestNativeAllocation (equations gates)
 open WhirHonestNativeBanks (left right)
 open WhirHonestNativeComparisons (br ks)
@@ -52,7 +52,7 @@ theorem registeredRotationValues (bank : Array U64 744#usize)
     let p := rotationLast a c
     ∃ out, lanes.rotation_values bank (bankCell (p 0)) (bankCell (p 1)) = ok out ∧
       ValueWork bank true (bankCell (p 0)) (bankCell (p 1)) 18#usize out ∧
-      ∃ len : out.val.length = 18, TerminalValues out (installed (left br a) cols) rfl len
+      ∃ len : out.val.length = 18, TerminalValues out (WhirHonestNativePacked.installed (left br a) cols) rfl len
         (plan (branch (left br a) c cols x v) v.values tail member) c := by
   obtain ⟨out,run,work,len,values⟩ := rotationValuesExact bank (rotationLast a c)
   refine ⟨out,run,work,len,registeredValuesExact (left br a) c cols x v same tail member bank
@@ -78,7 +78,7 @@ theorem registeredSwitchingValues (bank : Array U64 100#usize)
     (folded : FoldedLanes (query (right ks b) c) (dense (right ks b) c x).values bank) :
     ∃ out, lanes.switching_values bank = ok out ∧
       ValueWork bank false (Array.repeat 4#usize 0#u64) (Array.repeat 4#usize 0#u64) 25#usize out ∧
-      ∃ len : out.val.length = 25, TerminalValues out (installed (right ks b) cols) rfl len
+      ∃ len : out.val.length = 25, TerminalValues out (WhirHonestNativePacked.installed (right ks b) cols) rfl len
         (plan (branch (right ks b) c cols x (dense (right ks b) c x))
           (dense (right ks b) c x).values tail member) c := by
   obtain ⟨out,run,work,len,values⟩ := switchingValuesExact bank

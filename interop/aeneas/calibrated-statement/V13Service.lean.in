@@ -770,19 +770,19 @@ private theorem walk (len : ℕ) (body : Usize → Result (ControlFlow Usize Boo
     · have no : ¬ (∀ j : Fin len, i.val ≤ j.val → P j) := fun f => hp (f _ le_rfl)
       simp only [bad i lt hp,flagNo no]
 
-private theorem inc (i : Usize) (lt : i.val < 1458) :
+private theorem incBounded (i : Usize) (lt : i.val < Usize.max) :
     ∃ z : Usize, z.val = i.val + 1 ∧ (i + 1#usize) = ok z := by
-  have small : (1458#usize).val ≤ Usize.max := by scalar_tac
-  have h : i.val + (1#usize).val ≤ Usize.max := by
-    change 1458 ≤ Usize.max at small
-    change i.val + 1 ≤ Usize.max
-    omega
+  have h : i.val + (1#usize).val ≤ Usize.max := lt
   obtain ⟨z,run,value⟩ := WP.spec_imp_exists (Usize.add_spec h)
   exact ⟨z,value,run⟩
 
+private theorem inc (i : Usize) (lt : i.val < 1458) :
+    ∃ z : Usize, z.val = i.val + 1 ∧ (i + 1#usize) = ok z :=
+  incBounded i (lt.trans_le (by scalar_tac))
+
 def canonicalWords {N : Usize} (p : Array U64 N) := ∀ i : Fin N.val, (wordAt p i).val < NativeFields.goldilocksModulus
 
-theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 N) :
+theorem canonicalArrayWords {N : Usize} (p : Array U64 N) :
     canonical p = ok (flag (canonicalWords p)) := by
   let P := fun j : Fin N.val => (wordAt p j).val < NativeFields.goldilocksModulus
   have eq : canonicalWords p ↔ (∀ j : Fin N.val, (0#usize).val ≤ j.val → P j) :=
@@ -792,7 +792,7 @@ theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 
   · intro i h
     simp only [canonical_loop.body,ite_eq_right (show ¬ i < N from h)]
   · intro i h okp
-    obtain ⟨z,hz,add⟩ := inc i (lt_of_lt_of_le h small)
+    obtain ⟨z,hz,add⟩ := incBounded i (lt_of_lt_of_le h (by scalar_tac : N.val ≤ Usize.max))
     have le : ¬ wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.not_le.mpr okp
     exact ⟨z,hz,by simp only [canonical_loop.body,ite_eq_left (show i < N from h),
       lookupWord p i h,bind_tc_ok,ite_eq_right le,add]⟩
@@ -800,6 +800,9 @@ theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 
     have le : wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.le_of_not_gt no
     simp only [canonical_loop.body,ite_eq_left (show i < N from h),
       lookupWord p i h,bind_tc_ok,ite_eq_left le]
+
+theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 N) :
+    canonical p = ok (flag (canonicalWords p)) := canonicalArrayWords p
 
 def validWords (p : Inputs) := ∀ i : Position, (cell p i).val < NativeFields.goldilocksModulus
 

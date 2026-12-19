@@ -1,7 +1,7 @@
 namespace v13_kernel
 open FormalProof4FHE.HasteBoots
 open WhirHonestNativeProjection (Projection data)
-open WhirHonestNativePacked (Words Storage Consistent installed branch)
+open WhirHonestNativePacked (Words Storage Consistent branch)
 open WhirHonestNativeAllocation (equations gates)
 open WhirHonestRegisteredPlan (Member plan)
 open WhirHonestTerminalWriter (table)
@@ -16,8 +16,8 @@ variable {s : WhirLookupRegistration.Setup} {r : ℕ} (p : Projection s r)
 
 include same in
 theorem registeredFoldExact (i : Fin p.slots) :
-    (original c (installed p cols)).fold
-      (table (plan (branch p c cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    (original c (WhirHonestNativePacked.installed p cols)).fold
+      (table (plan (branch p c cols x v) v.values tail ok) (WhirHonestNativePacked.installed p cols) (p.roots i)) =
     let xs := (original c (data p)).toList
     MatrixFold.foldAll xs (WhirLiftPhysical.flatten p.depth xs
       (routedRows p.depth xs v.values (fun u => v.location i (FlatMatrixFold.index _ u)))) := by
@@ -42,8 +42,8 @@ theorem registeredFoldExact (i : Fin p.slots) :
 include same in
 theorem registeredBankExact (i : Fin p.slots) {N : Usize} (bank : Array U64 N)
     (folded : FoldedLanes (WhirHonestNativeProjection.query p c) v.values bank) :
-    (original c (installed p cols)).fold
-      (table (plan (branch p c cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    (original c (WhirHonestNativePacked.installed p cols)).fold
+      (table (plan (branch p c cols x v) v.values tail ok) (WhirHonestNativePacked.installed p cols) (p.roots i)) =
     let high := (original c (data p)).toList.drop p.depth
     MatrixFold.foldAll high (WhirLiftSource.expand high
       (fun u => v.location i (FlatMatrixFold.index _ u)) (fun k => cellField (foldedCell bank k))) := by
@@ -60,7 +60,7 @@ theorem registeredValuesExact {N : Usize} (bank : Array U64 N)
       let high := (original c (data p)).toList.drop p.depth
       MatrixFold.foldAll high (WhirLiftSource.expand high
         (fun u => v.location i (FlatMatrixFold.index _ u)) (fun k => cellField (foldedCell bank k)))) :
-    TerminalValues vs (installed p cols) rfl size (plan (branch p c cols x v) v.values tail ok) c := by
+    TerminalValues vs (WhirHonestNativePacked.installed p cols) rfl size (plan (branch p c cols x v) v.values tail ok) c := by
   intro i j
   have val := (highRows i).trans (registeredBankExact p c cols x v same tail ok i bank folded).symm
   have read (f : Four) (k : Fin 4) : laneField (laneAt f k.val) = cellField f k := by

@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+variable {n : ℕ} (fit : n ≤ 2^64) (x : Raw n) (i : Fin n)
+    (small : n ≤ Usize.max) (d : Fin n → Cell) (j : Usize) (hj : j.val = i.val)
+    (t : Trusted) (v : Pads) (p : Pair)
+local notation "Idx" => UScalar.cast UScalarTy.U64 j
+local notation "U" => session fit x i
+local notation "Words" => WhirConcreteV13Protocol.job v p
+local notation "Published" => WhirConcreteV13Protocol.register t v p U
+
+theorem installedOutside {P D : Type} (slots : Slice (Option (P × Bytes32 × D)))
+    (outside : j ≥ slots.len) : installed slots j = ok none := by
+  rw [installed]
+  simp only [ite_eq_left outside]
+
+include hj in
+theorem installedExact :
+    installed (image small d) j = ok ((store (d i)).map fun e => (Idx,e)) := by
+  simp only [installed,ite_eq_right (inBounds i small d j hj),readable i small d j hj,bind_tc_ok]
+  cases d i <;> rfl
+
+theorem registerIndependent (a : Pads) (u : Slot) :
+    WhirConcreteV13Protocol.register t a p u = WhirConcreteV13Protocol.register t v p u := rfl
+
+include hj in
+theorem installedRegistration (a : Pads)
+    (atSlot : d i = some (p,(U).1,WhirConcreteV13Protocol.register t a p U)) :
+    installed (image small d) j = ok (some (Idx,p,saltBytes (U).1,Published)) ∧
+    tape x.2 (.Setup Idx (saltBytes (U).1)) = ((U).2 (U).1).1 ∧
+    tape x.2 (.Online Idx (saltBytes (U).1)) = ((U).2 (U).1).2 := by
+  have hi := index64 fit i j hj
+  refine ⟨?_,setupTape fit x i Idx hi _,onlineTape fit x i Idx hi _⟩
+  rw [installedExact i small d j hj,atSlot,registerIndependent t v p a]
+  rfl
+
+include hj in
+theorem installedAfterDuplicate (a : Pads) (next : Pair)
+    (atSlot : d i = some (p,(U).1,WhirConcreteV13Protocol.register t a p U)) :
+    installed (image small (Function.update d i (nextCell t a U (d i)
+      (Command.Register (Q := Unit) next)))) j =
+    ok (some (Idx,p,saltBytes (U).1,Published)) := by
+  rw [installedExact i small _ j hj,Function.update_self,atSlot]
+  rfl
+
+end
+end v13_kernel
