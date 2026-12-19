@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativeProjection (Projection data)
+open WhirHonestNativePacked (Words Storage Consistent installed branch)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestRegisteredPlan (Member plan)
+open WhirHonestTerminalWriter (table)
+open WhirLiftSource (original)
+noncomputable section
+
+variable {s : WhirLookupRegistration.Setup} {r : ℕ} (p : Projection s r)
+    (c : WhirGkrLayout.Chain s equations gates)
+    (cols : WhirLookupLayout.Req s.keys → WhirGkrTerminal.Column (Fin p.slots))
+    (x : Words p c) (v : Storage p c x) (same : Consistent p c x)
+    (tail : WhirOtp.Memory) (ok : Member (branch p c cols x v) v.values)
+
+include same in
+theorem registeredFoldExact (i : Fin p.slots) :
+    (original c (installed p cols)).fold
+      (table (plan (branch p c cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    let xs := (original c (data p)).toList
+    MatrixFold.foldAll xs (WhirLiftPhysical.flatten p.depth xs
+      (routedRows p.depth xs v.values (fun u => v.location i (FlatMatrixFold.index _ u)))) := by
+  change (original c (data p)).fold (table (plan (branch p c cols x v) v.values tail ok)
+    (data p) (p.roots i)) = _
+  rw [PackedSumcheckSubclaim.Query.fold_eq_list]
+  dsimp only
+  congr 1
+  funext u j
+  let q := original c (data p)
+  let z := WhirHonestTerminalWriter.cell (data p).shape (q.cubeEquiv.symm u) j
+  refine (WhirHonestNativePacked.read p c cols x v same z i).trans ?_
+  unfold WhirHonestNativePacked.address
+  dsimp only [z,q]
+  rw [WhirHonestTerminalWriter.address]
+  dsimp only
+  rw [Equiv.apply_symm_apply,← v.load]
+  unfold WhirLiftPhysical.flatten routedRows
+  dsimp only
+  cases v.location i (FlatMatrixFold.index _ (WhirLiftPhysical.split p.depth (original c (data p)).toList u).1) <;> rfl
+
+include same in
+theorem registeredBankExact (i : Fin p.slots) {N : Usize} (bank : Array U64 N)
+    (folded : FoldedLanes (WhirHonestNativeProjection.query p c) v.values bank) :
+    (original c (installed p cols)).fold
+      (table (plan (branch p c cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    let high := (original c (data p)).toList.drop p.depth
+    MatrixFold.foldAll high (WhirLiftSource.expand high
+      (fun u => v.location i (FlatMatrixFold.index _ u)) (fun k => cellField (foldedCell bank k))) := by
+  rw [registeredFoldExact p c cols x v same tail ok i]
+  exact routedBankExact p.depth (original c (data p)).toList v.values
+    (fun u => v.location i (FlatMatrixFold.index _ u))
+    (WhirHonestNativeProjection.query p c) bank rfl folded
+
+include same in
+theorem registeredValuesExact {N : Usize} (bank : Array U64 N)
+    (folded : FoldedLanes (WhirHonestNativeProjection.query p c) v.values bank)
+    (vs : Aeneas.Std.alloc.vec.Vec Four) (size : vs.val.length = p.slots)
+    (highRows : ∀ i : Fin p.slots, cellField (topVector id vs size i) =
+      let high := (original c (data p)).toList.drop p.depth
+      MatrixFold.foldAll high (WhirLiftSource.expand high
+        (fun u => v.location i (FlatMatrixFold.index _ u)) (fun k => cellField (foldedCell bank k)))) :
+    TerminalValues vs (installed p cols) rfl size (plan (branch p c cols x v) v.values tail ok) c := by
+  intro i j
+  have val := (highRows i).trans (registeredBankExact p c cols x v same tail ok i bank folded).symm
+  have read (f : Four) (k : Fin 4) : laneField (laneAt f k.val) = cellField f k := by
+    have lt : k.val < f.val.length := by rw [Array.length_eq]; exact k.isLt
+    rw [laneAt,List.getElem?_eq_getElem lt,Option.getD_some]
+    rfl
+  exact (read (topVector id vs size i) j).trans (congrFun val j)
+
+theorem registeredPointExact :
+    (original c (data p)).toList =
+      pointPairs (WhirGkrTerminal.point c ⟨0,by omega⟩)
+        (WhirGkrTerminal.point c ⟨1,by have := p.size; omega⟩)
+        (WhirPulled.high (data p).shape (WhirGkrTerminal.point c)) := by
+  have low : WhirPulled.low (data p).shape (WhirGkrTerminal.point c) =
+      ![WhirGkrTerminal.point c ⟨0,by omega⟩,
+        WhirGkrTerminal.point c ⟨1,by have := p.size; omega⟩] := by
+    funext i
+    change Fin 2 at i
+    fin_cases i <;> rfl
+  unfold original WhirGkrTerminal.q WhirPulled.query
+  rw [low]
+  rfl
+
+end
+end v13_kernel
