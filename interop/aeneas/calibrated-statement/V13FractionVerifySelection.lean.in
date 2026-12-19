@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+variable {D S : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (v : Vec U8) (st : body.Stage H)
+local notation "MsgAt" => WhirProofLoop.Stage.msg (Representation.read (stageRep H) st)
+local notation "RootAt" => body.Stage.next_root st
+local notation "ValueAt" => body.Stage.ood st
+local notation "NonceAt" => body.Stage.nonce st
+local notation "PointAt" => roundKey r MsgAt (octets (Subtype.val v))
+local notation "OnePoint" => whir_point live domain v desc 9#usize i RootAt
+local notation "StageX" => whir_exchange N T live ops fork domain v desc i st mask
+local notation "ExchangeAt" => exchange profile r 9 b (UScalar.val T) 18 MsgAt (octets (Subtype.val v))
+
+open WhirProofRounds (draw)
+open WhirHonestSiblings (Shape)
+variable (positive : 0 < T.val)
+    (x : LiveTriple) (z : Input × K) (data : QueryPair T) (q : Queries)
+local notation "AtPoint" => afterPoint profile r MsgAt (Prod.fst z)
+local notation "SelectAt" => draw AtPoint (nonceOf NonceAt) 18 b (UScalar.val T)
+local notation "PostAt" => NativeTranscript.Transcript.input (Queries.post q)
+local notation "ReceiptAt" => verifierPositions N T ops fork domain mask i st x
+local notation "PriorSize" => List.length (Subtype.val v)
+
+structure QueryRead (b n : ℕ) (data : QueryPair T) (q : Queries) : Prop where
+  picked : Drew n data q
+  valid : Shape b q.unique
+
+include hr ord spec access bits field width positive in
+theorem alignedPositions (atPoint : ScalarRead (v.val.length+1430) x z)
+    (fit : v.val.length+1730+N.val ≤ Usize.max) :
+    Aligned w SelectAt ReceiptAt (QueryRead b (v.val.length+1497))
+      (queriesCap (v.val.length+1497) N.val) := by
+  have len := atPoint.len
+  obtain ⟨u,emit,size,post⟩ :=
+    rawEvalFrame i r hr ord (hashRep.read RootAt) ValueAt x.1 (by omega)
+  have eq : octets u.val = (AtPoint).input := by
+    rw [atPoint.post] at post
+    exact post
+  have charge := alignedDraw access spec mask b bits field width AtPoint u NonceAt eq (by omega)
+  have n : u.val.length = v.val.length+1497 := by omega
+  rw [n] at charge
+  have run : ReceiptAt = whir_draw N T ops fork domain u NonceAt mask := by
+    simp only [verifierPositions,emit,bind_tc_ok]
+  rw [run]
+  exact charge.observe (fun _ _ _ sel pass =>
+    ⟨sel,WhirHonestQueries.drawn (by omega) positive pass⟩)
+
+structure ReplyRead (b n : ℕ) (u : WhirReply T) (a : WhirProofRounds.Reply) : Prop where
+  point : u.point = bankCell a.z
+  gamma : u.gamma = bankCell a.gamma
+  post : octets u.post.val = a.post
+  len : u.post.val.length ≤ n+3064+8*T.val
+  trials : u.trials.val ≤ 18
+  ordered : rawIndices u.ordered = a.queries.ordered
+  shape : Shape b a.queries.unique
+
+end
+end v13_kernel

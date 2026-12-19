@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+/-- Bounds on oracle requests and traffic. The last field is the
+number of padded rate blocks times 136, in bytes. -/
+structure VerifyCap where
+  calls : ℕ
+  input : ℕ
+  output : ℕ
+  padded : ℕ
+
+def VerifyCap.plus (a b : VerifyCap) : VerifyCap :=
+  ⟨a.calls+b.calls,a.input+b.input,a.output+b.output,a.padded+b.padded⟩
+
+def VerifyCap.Within (a : VerifyCap) (l : SeedLog) :=
+  BelowBill l a.calls a.input a.output a.padded
+
+def VerifyCap.Leq (a b : VerifyCap) := a.calls ≤ b.calls ∧ a.input ≤ b.input ∧
+  a.output ≤ b.output ∧ a.padded ≤ b.padded
+
+variable {A B X Y : Type} {w : World} {s t : VerifyCap} {p : Check A}
+    {call : Result (Option X)} {rel : X → A → Prop} {rel' : Y → B → Prop}
+
+/-- Both executors terminate, even on a malformed submission. Record
+the same branch, the decoded output, and the ordered logical work. -/
+def Aligned (w : World) (p : Check A) (call : Result (Option X)) (rel : X → A → Prop)
+    (s : VerifyCap) : Prop :=
+  ∃ x a ls, call = ok x ∧ SeedRun w p a ls ∧ Option.Rel rel x a ∧ s.Within ls
+
+def onSuccess (x : Result (Option X)) (f : X → Result (Option Y)) := do
+  let some good ← x | ok none
+  f good
+
+theorem Aligned.raise (pass : Aligned w p call rel s) (cap : s.Leq t) :
+    Aligned w p call rel t := by
+  obtain ⟨x,a,ls,r,h,eq,b⟩ := pass
+  exact ⟨x,a,ls,r,h,eq,BelowBill.raise b cap.1 cap.2.1 cap.2.2.1 cap.2.2.2⟩
+
+theorem Aligned.more {f : A → Check B} {g : X → Result (Option Y)}
+    (pass : Aligned w p call rel s)
+    (tail : ∀ x a, rel x a → Aligned w (f a) (g x) rel' t) :
+    Aligned w (next p f) (onSuccess call g) rel' (s.plus t) := by
+  obtain ⟨x,a,ls,r,h,eq,b⟩ := pass
+  cases eq with
+  | none =>
+    refine ⟨none,none,ls,?_,seedStop h,.none,?_⟩
+    · simp only [onSuccess,r,bind_tc_ok]
+    · exact BelowBill.raise b (Nat.le_add_right ..) (Nat.le_add_right ..)
+        (Nat.le_add_right ..) (Nat.le_add_right ..)
+  | @some x a same =>
+    obtain ⟨y,z,us,r',h',eq',b'⟩ := tail x a same
+    refine ⟨y,z,ls++us,?_,seedJoin h h',eq',BelowBill.add b b'⟩
+    simp only [onSuccess,r,bind_tc_ok,r']
+
+theorem Aligned.pure {x : X} {a : A} (same : rel x a) :
+    Aligned w (.pure (some a)) (ok (some x)) rel s :=
+  ⟨_,_,[],rfl,rfl,.some same,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _⟩
+
+theorem Aligned.none : Aligned w (.pure none) (ok none) rel s :=
+  ⟨_,_,[],rfl,rfl,.none,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _⟩
+
+end
+end v13_kernel

@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionAuthPrice\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyScalar\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1387,7 +1387,14 @@ def main():
                        "V13FractionAuthBasePath.lean.in", "V13FractionAuthBaseStep.lean.in",
                        "V13FractionAuthBaseReceipt.lean.in", "V13FractionAuthBasePrice.lean.in",
                        "V13FractionAuthBaseTrace.lean.in", "V13FractionAuthBaseChecks.lean.in",
-                       "V13FractionAuthBase.lean.in",
+                       "V13FractionAuthBase.lean.in", "V13FractionVerifyDrawStop.lean.in",
+                       "V13FractionVerifyDraw.lean.in", "V13FractionVerifyMeter.lean.in",
+                       "V13FractionVerifyDrawPrice.lean.in", "V13FractionVerifyDrawBound.lean.in",
+                       "V13FractionVerifyValue.lean.in", "V13FractionVerifyAligned.lean.in",
+                       "V13FractionVerifyPositions.lean.in", "V13FractionVerifyScalar.lean.in",
+                       "V13FractionVerifyPoint.lean.in", "V13FractionVerifySteps.lean.in",
+                       "V13FractionVerifySelection.lean.in", "V13FractionVerifyPack.lean.in",
+                       "V13FractionVerifyExchange.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1479,7 +1486,10 @@ def main():
                    "WhirNativeFractionSentSample", "WhirNativeFractionSentLive",
                    "WhirNativeFractionSentEvent", "WhirNativeFractionAuth",
                    "WhirNativeFractionAuthLeaves", "WhirNativeFractionAuthBase",
-                   "WhirNativeFractionAuthPrice"):
+                   "WhirNativeFractionAuthPrice", "WhirNativeFractionAuthMeter",
+                   "WhirNativeFractionAuthLimit", "WhirNativeFractionAuthBudget",
+                   "WhirNativeFractionAuthTraffic", "WhirNativeFractionVerifyMeter",
+                   "WhirNativeFractionVerifyScalar"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1892,7 +1902,15 @@ def main():
                      "rowReads", "maskReads", "maskProgram", "rowProgram", "rowArray", "baseReach",
                      "rowStep", "BaseSteps.execution", "baseRowCharge", "BaseSteps.charge",
                      "BaseSteps.bound", "baseTrace", "matchLengths", "lengthsFour", "basePreflight",
-                     "baseShort", "fourOrdered", "checkBase"):
+                     "baseShort", "fourOrdered", "checkBase", "drawValid", "drawFailed", "logCharge",
+                     "DrawReplay.call", "DrawReplay.leanRun", "replayDraw", "replayAppend",
+                     "BelowBill.add", "BelowBill.raise", "scalarFee", "challengeAudit", "testFee",
+                     "checkedFee", "verifiedFee", "BelowBill.ofEq", "repliedFee", "replyLimit",
+                     "DrawReplay.bound", "rawEvalBytes", "rawEvalFrame", "Aligned.raise", "Aligned.more",
+                     "Aligned.pure", "Aligned.none", "alignedDraw", "alignedScalar", "Aligned.weaken",
+                     "Aligned.ofCall", "alignedPoint", "alignedGamma", "Aligned.observe", "exchangeSteps",
+                     "alignedPositions", "alignedPack", "alignedFinish", "exchangePrice",
+                     "alignedExchange"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1911,7 +1929,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionAuthPrice '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyScalar '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
