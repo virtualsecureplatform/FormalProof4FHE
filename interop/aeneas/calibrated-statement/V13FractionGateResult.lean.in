@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run parts done join pure_run)
+open WhirConcreteV13Profile (profile)
+open WhirForkExecution (next scalar gate Check)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirHonestGate (generate)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Memory)
+open WhirNativeFractionGateTraffic renaming gate → gateFee, root → rootFee
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirGateBalance (balanced)
+variable (c : Circuit equations gates 11) (a : Memory)
+    (l r : FracResponse) (p : Parent) (q : WhirAuxWire.Pair) (fork : SeedLog)
+
+structure GatePackage where
+  linear : Four
+  column : SparseWords
+  body : GateCompletion
+
+/-- The operations from the result of the linear draw through the
+root folding challenge, including the exact column retained for later. -/
+def installedGate (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
+    (aux : AuxWords) (gs : Slice lanes.Gate) (row : AuxWords) (l r : FracResponse)
+    (start : LiveResult) (weights : EqWords) (table : CoreTable) :
+    Result (Option GatePackage) := do
+  let some (v,z,first) := start | ok none
+  let some terms ← lanes.ledger.column z l.fst (Vec.deref l.layers) r.fst (Vec.deref r.layers)
+    | ok none
+  let some (claim,col) ← lanes.ledger.claim row terms | ok none
+  let some out ← installedRounds ops d desc aux gs row v claim first weights table | ok none
+  ok (some ⟨z,col,out⟩)
+
+structure GateMatch (o : GatePackage) (b : Batch 11) (z g : K) : Prop where
+  linear : o.linear = bankCell z
+  derived : ∃ plan, LedgerPlan plan l r ∧ Represents c plan ∧
+    LedgerResult plan l r z c a o.column
+  finish : GateCompleted c a z o.body b g
+
+inductive SenderGate (c : Circuit equations gates 11) (a : Memory)
+    (l r : FracResponse) (p : Parent) (q : WhirAuxWire.Pair) (w : World) (fork : SeedLog) :
+    Option GatePackage → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (rootPrefix profile p 9 q (generate profile 9 c a)) none (fork ++ log))
+      (calls : log.length ≤ 300) (words : (log.map liveOutput).sum ≤ 3400) :
+      SenderGate c a l r p q w fork none log
+  | success {o : GatePackage} {b : Batch 11} {z g : K} {log : SeedLog}
+      (run : Run w (rootPrefix profile p 9 q (generate profile 9 c a))
+        (octets o.body.post.val,b,z,g) (fork ++ log))
+      (check : Run w (rootPrefix profile p 9 q (fun _ => gate profile 9 o.body.read))
+        (octets o.body.post.val,b,z,g) (fork ++ log))
+      (cert : GateMatch c a l r o b z g)
+      (bill : Traffic log 25 o.body.trials.val 496884)
+      (words : (log.map liveOutput).sum = 8*o.body.trials.val+1600) :
+      SenderGate c a l r p q w fork (some o) log
+
+theorem gateJoin {first more : SeedLog} {v : Input} {z : K} {out}
+    {f : K → Input → Check (Input × Batch 11)}
+    (lin : Run w (senderStart p q) (v,z) first)
+    (tail : SeedRun w (afterLinear z v f) out more) :
+    SeedRun w (rootPrefix profile p 9 q f) out (first ++ more) := by
+  rw [senderStart] at lin
+  obtain ⟨_,_,_,child,draw,rfl⟩ := parts lin
+  rw [rootPrefix,List.append_assoc]
+  exact seedJoin child (seedJoin draw tail)
+
+end
+end v13_kernel

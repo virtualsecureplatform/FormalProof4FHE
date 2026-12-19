@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run parts done join pure_run)
+open WhirConcreteV13Profile (profile)
+open WhirForkExecution (next scalar gate Check)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirHonestGate (generate)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Memory)
+open WhirNativeFractionGateTraffic renaming gate → gateFee, root → rootFee
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+/-- Values needed after the scratch table is released. -/
+structure GateCompletion where
+  claim : Four
+  seeds : GateSeeds
+  trace : GateTrace
+  weights : EqWords
+  post : Vec U8
+  root : Four
+  trials : Usize
+
+def GateCompletion.read (o : GateCompletion) :=
+  gateRep.read ⟨o.claim,o.trace.polys,o.trace.sent⟩
+
+def installedRounds (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
+    (aux : AuxWords) (gs : Slice lanes.Gate) (row : AuxWords)
+    (v : Vec U8) (claim : Four) (first : Usize) (weights : EqWords) (table : CoreTable) :
+    Result (Option GateCompletion) := do
+  let some (s,t,last) ← gateChecked ops d desc 9#usize v aux gs 28000#usize claim row weights table
+    | ok none
+  let used ← first + t.trials
+  let some (post,root,k) ← gate_fold ops d t.post desc 9#usize | ok none
+  if post.val.length ≠ 37623 then return none
+  let total ← used + k
+  ok (some ⟨claim,s,t,last,post,root,total⟩)
+
+def afterLinear (z : K) (pre : Input) (f : K → Input → Check (Input × Batch 11)) :=
+  next (f z pre) fun checked =>
+  next (scalar profile 9 WhirAuxBatch.foldTag checked.1) fun root =>
+    .pure (some (root.1,checked.2,z,root.2))
+
+structure GateCompleted (c : Circuit equations gates 11) (a : Memory) (z : K)
+    (o : GateCompletion) (b : Batch 11) (g : K) : Prop where
+  claim : o.claim = bankCell (y c a z)
+  proof : o.read = WhirHonestGate.proof b
+  root : o.root = bankCell g
+  batch : b = WhirHonestBatch.batch c a z b.rs b.rho b.zs
+  point : o.seeds.point = gatePoints b.rs
+  rho : o.seeds.rho = bankCell b.rho
+  fold : o.trace.z = gatePoints b.zs
+  nz : b.rho ≠ 0
+  length : o.post.val.length = 37623
+  weights : EqTableRep b.zs o.weights
+
+inductive SenderRounds (c : Circuit equations gates 11) (a : Memory) (z : K)
+    (v : Vec U8) (w : World) (first : Usize) : Option GateCompletion → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (afterLinear z (octets v.val) (generate profile 9 c a)) none log)
+      (calls : log.length ≤ 288) (words : (log.map liveOutput).sum ≤ 3264) :
+      SenderRounds c a z v w first none log
+  | success {o : GateCompletion} {b : Batch 11} {g : K} {log : SeedLog} {t : ℕ}
+      (run : Run w (afterLinear z (octets v.val) (generate profile 9 c a))
+        (octets o.post.val,b,z,g) log)
+      (check : Run w (afterLinear z (octets v.val) (fun _ => gate profile 9 o.read))
+        (octets o.post.val,b,z,g) log)
+      (finish : GateCompleted c a z o b g)
+      (used : o.trials.val = first.val + t)
+      (bill : Traffic log 24 t 493787)
+      (words : (log.map liveOutput).sum = 8*t+1536) :
+      SenderRounds c a z v w first (some o) log
+
+end
+end v13_kernel

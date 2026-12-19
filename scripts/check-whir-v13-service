@@ -24,11 +24,12 @@ def lane_source(source):
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     # The installed gate driver owns both input columns and joins the
-    # extracted fork, weight, claim and scalar functions on one proof.
+    # extracted fork, claim, gate rounds and root draw on one proof.
+    # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "79d7b47c6c15574605cbd83f4c191d3622ac70116bd9dabfd2cdc3fa41877b1b"
+    linear_digest = "fe94a62279311842719a03fc55a45a63eeed606141c1fbd94227e6a566ac7580"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::GateStart;" not in gate):
+            "modregistered;pubuseregistered::{GateProof,GateStart};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -551,30 +552,19 @@ impl RegisteredBranch {
         prior.try_reserve_exact(578).ok()?;
         let domain = Domain::Online(slot, salt).shake();
         let mut pre = kernel::fork_child(&domain, prior, finish, &FORK);
-        let end = 1716 + SEGMENT_BYTES;
         pre.try_reserve_exact(SEGMENT_BYTES + 1783).ok()?;
         let Circuit { aux, gates, equations, auxiliary, gm, rotation,switching,columns:LookupColumns{br,ks}, } = circuit;
         let claims=fold::lookup_claims(rotation,switching,br,ks);
         let (pre,lin,first) = kernel::gate_linear(&domain,pre,include_bytes!("scalar.bin"),fuel,&claims[0],&claims[1])?;
         let y = fold::gate_claim(aux, gates, equations, lin, row)?;
-        let kernel::GateSeeds { input, point:r, rho, trials, } =
-            kernel::gate_seeds(&domain, pre, include_bytes!("scalar.bin"), fuel, &y)?;
-        let claim = fold::gate_initial(aux, gm, rho)?;
         let mut weights = [[0;4];2048];
-        fold::gate_weights(&r, &mut weights);
-        if !fold::gate_start(aux, gates, &weights, table) { return None; }
-        let mut engine = Engine { aux, gates, row, gm, rho, weights:&mut weights, table, };
-        let kernel::GateTrace { post, polys, z, sent, trials, } =
-            kernel::gate_rounds(&domain, include_bytes!("scalar.bin"), fuel,
-                &mut engine, input, claim, trials)?;
-        let trials = first.checked_add(trials)?;
-        let (post,root,used) = kernel::gate_fold(&domain,post,include_bytes!("scalar.bin"),fuel)?;
-        if post.len() != end { return None; }
+        let registered::Completed {proof,root,post,challenges,trials,} =
+            registered::Rounds {aux,gates,row,gm,fuel,pre,y,first,}.run(&domain,table,&mut weights)?;
         let factors=fold::factor_columns(gates,&weights)?;
         let product=fold::product_column(&weights);
-        let masks=fold::sumcheck_columns(gm,&z)?;
+        let masks=fold::sumcheck_columns(gm,&challenges.2)?;
         let ledgers=fold::ledger_columns(gates,equations,auxiliary,lin)?;
-        Some(Segment { rows:[aux,rotation,switching,row],br,ks,claims,ledgers,masks,factors,product,domain,fuel,root,lin, proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials:trials.checked_add(used)?, })
+        Some(Segment { rows:[aux,rotation,switching,row],br,ks,claims,ledgers,masks,factors,product,domain,fuel,root,lin, proof,post,challenges,trials, })
     }"""
     stage = """impl Segment<'_> {
         /// Compute the twelve openings and bind them before sampling beta.
@@ -1002,7 +992,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionLedgerOffset\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionGateTraffic\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1184,7 +1174,10 @@ def main():
                        "V13FractionLedgerEdges.lean.in", "V13FractionLedgerLayer.lean.in",
                        "V13FractionLedgerRun.lean.in", "V13FractionLedgerPower.lean.in",
                        "V13FractionLedgerColumn.lean.in", "V13FractionLedgerClaim.lean.in",
-                       "V13FractionLedgerRegistered.lean.in",
+                       "V13FractionLedgerRegistered.lean.in", "V13FractionGateBody.lean.in",
+                       "V13FractionGateRounds.lean.in", "V13FractionGateResult.lean.in",
+                       "V13FractionGateRun.lean.in", "V13FractionGateCharge.lean.in",
+                       "V13FractionGateRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1223,7 +1216,8 @@ def main():
                    "WhirNativeFractionDiagonals", "WhirNativeFractionClaims",
                    "WhirNativeFractionFreeRows", "WhirNativeFractionFreeTables",
                    "WhirNativeFractionLedger", "WhirNativeFractionLedgerPackage",
-                   "WhirNativeFractionLedgerSender", "WhirNativeFractionLedgerOffset"):
+                   "WhirNativeFractionLedgerSender", "WhirNativeFractionLedgerOffset",
+                   "WhirNativeFractionGateTraffic"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1508,7 +1502,8 @@ def main():
                      "ledgerEqNext", "ledgerEqExact", "ledgerLayerOffset", "ledgerLayerShape",
                      "ledgerLayersStep", "ledgerLayers", "ledgerBranchExact", "ledgerJump",
                      "ledgerLengths", "ledgerColumnExact", "ledgerClaimExact", "ledgerFromBranches",
-                     "senderLedgerPlan", "senderLedgerAt"):
+                     "senderLedgerPlan", "senderLedgerAt", "installedRoundsExact", "gateJoin",
+                     "installedGateExact", "gateCharge", "registeredGate"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1527,7 +1522,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionLedgerOffset '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionGateTraffic '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
