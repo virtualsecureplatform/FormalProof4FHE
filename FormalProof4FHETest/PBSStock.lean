@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMixedActive
+import FormalProof4FHE.TFHE.PBSOverflowArbitrary
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -925,6 +925,18 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (z w : Merge.Frame) (i j : B
 example (r : RowLaws stock) (t : Stockham.Twiddles) (i : Bool) :
     (𝔼 z, (Merge.keys r).real (Set.ofPred (Paired.reject t i i 42 (z,z)))) ≤ 1/2^197 :=
   Mixed.repeated42 r t i
+
+open Gates.Renew.Direct.History.Circuit
+set_option exponentiation.threshold 8192 in
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hp : Renewal.coincide r t b Renewal.horizon ≤ 1/2^6813) (g : ℕ) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ) * (1/2^40) := Overflow.once42 r t b g hp
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hv : Overflow.value r t b Renewal.horizon (2^102) ≤ 4934/2^41) (g : ℕ) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
+      (g+1:ℕ) * (1/2^40) := Overflow.chain48 r t b g hv
 end Conventional
 
 namespace ThreeNand

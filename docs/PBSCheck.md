@@ -1456,6 +1456,77 @@ primitive sampler laws remain unchanged. At $G\ge2^{40}$ the target joint inequa
 probability being at most one. That observation gives no local renewal
 claim for a gate reached at such a depth.
 
+##### Charging excess state mass once in a self-NAND chain
+
+Fix the input bit. Keep all primary draws, at every key, including
+any that would have failed a radius or stopping test. Let $m_j(k,z)$
+be the primary probability of $F_j(k,x)=z$. The unfiltered mass
+depends on the key. With $N=2048\cdot2049^{630}$ define
+
+$$
+ E_j(a) = \mathbb E_k \sum_z \max(m_j(k,z)-a/N,0).
+$$
+
+[**Overflow.iff_le**](../FormalProof4FHE/TFHE/PBSOverflowMass.lean)
+identifies the least additive charge over all state tests at a given
+key and multiplier $a$. For the same-key coincidence probability $p_j$,
+[**Overflow.previous_test**](../FormalProof4FHE/TFHE/PBSOverflowChain.lean)
+gives $E_j(a)\le Np_j/(4a)$ for $a>0$. This allows a small total
+amount of mass in very large classes. In particular,
+$E_1(a)\le8357/(4a)$ has already been derived from the primitive laws.
+
+For $G=g+1$ self-NANDs, pick any observation time $j\ge g-1$.
+For each transition $i<g$, project its possible failing input states
+through the next $j-i$ transitions at that same key. Images under a
+function never have a larger count than the original set. If an
+actual transition fails on an accurate operand, the terminal state
+must lie in the union of these images. This argument needs no
+independence or invertibility of the transitions, even **after**
+an earlier failure. [**Overflow.family**](../FormalProof4FHE/TFHE/PBSOverflowKeys.lean)
+therefore pays the excess just once for the entire union.
+
+[**Overflow.joint**](../FormalProof4FHE/TFHE/PBSOverflowRisk.lean)
+bounds the probability of any wrong output or radius miss by
+
+$$
+  2^{-630}+2^{-63}+ag\,2^{-e}+E_j(a).
+$$
+
+Here $2^{-e}$ is the reference cost including the all-zero switch
+case. The first two terms cover an inactive key and the first gate.
+There is no weight cutoff. The following [tests](../FormalProof4FHE/TFHE/PBSOverflowNumbers.lean)
+suffice for $G/2^{40}$ at every length with $j=2^{40}-3$.
+
+| Radius | $e$ | $a$ | Sufficient $E_j(a)$ | Alternatively $p_j$ at most |
+|---|---:|---:|---:|---:|
+| $1/42$ | 197 | $2^{156}$ | $4934/2^{41}$ | $2^{-6813}$ |
+| $1/44$ | 177 | $2^{136}$ | $4934/2^{41}$ | $2^{-6833}$ |
+| $1/46$ | 159 | $2^{118}$ | $4934/2^{41}$ | $2^{-6851}$ |
+| $1/48$ | 143 | $2^{102}$ | $4934/2^{41}$ | $2^{-6867}$ |
+
+[**Overflow.universal**](../FormalProof4FHE/TFHE/PBSOverflowBudget.lean)
+uses the known certificate through 4,933 gates. From 4,934 gates
+upwards the stated excess fits the remaining budget. For $G\ge2^{40}$
+the joint target is trivial. For just one chain of known length
+$G\ge2$ it suffices to prove $E_{G-2}(a)\le G/2^{41}$.
+
+**Local event at an arbitrary index.** At fixed key, successive images
+of the finite state space nest until the transition is a permutation
+of the remaining image. [**Overflow.upper**](../FormalProof4FHE/TFHE/PBSOverflowStable.lean)
+therefore proves $E_i(a)\le E_N(a)$ at **every** index.
+[**Overflow.any_index**](../FormalProof4FHE/TFHE/PBSOverflowArbitrary.lean)
+shows that $E_N(a)\le2^{-42}$ suffices for a local joint probability
+at most $2^{-40}$, even for gates beyond $2^{40}$. The event is
+an input within $1/42$ followed by a miss at the selected radius.
+No conditioning on success is involved.
+
+**Open.** The long-time values of $E_j(a)$ and $p_j$ are unproved.
+The local test uses a much longer time and a smaller allowance than
+the whole-chain test. In particular a transition concentrating on a
+small set of safe cycles could give large excess without any errors.
+An obstruction to this comparison does not by itself obstruct
+correctness.
+
 ##### Joining two arms under one key
 
 For two previously bootstrapped operands, define a local failure as
