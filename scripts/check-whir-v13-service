@@ -278,16 +278,17 @@ struct LayerCursor {
 }
 
 impl LayerCursor {
-    fn draw(&mut self, label: &[u8]) -> Option<Cell> {
-        let (post, x, used) = kernel::live_scalar(
+    fn draw(&mut self, request: kernel::GkrRequest) -> Option<Cell> {
+        let (post, x, total) = kernel::gkr_draw(
             &self.domain,
             std::mem::take(&mut self.post),
             include_bytes!("scalar.bin"),
-            label,
+            request,
             self.fuel,
+            self.trials,
         )?;
         self.post = post;
-        self.trials = self.trials.checked_add(used)?;
+        self.trials = total;
         Some(x)
     }
 }
@@ -301,7 +302,7 @@ struct OnlineLayers<'a, W> {
 
 impl<W: GkrWriter> fold::LayerSource for OnlineLayers<'_, W> {
     fn alpha(&mut self, depth: usize) -> Option<Cell> {
-        let x = self.cursor.draw(b"LogUp-GKR layer batch alpha")?;
+        let x = self.cursor.draw(kernel::GkrRequest::Alpha)?;
         self.writer.begin(depth, x)?;
         self.claim = None;
         Some(x)
@@ -315,8 +316,7 @@ impl<W: GkrWriter> fold::LayerSource for OnlineLayers<'_, W> {
                 return None;
             }
         }
-        self.cursor.post.extend(kernel::gkr_poly(depth, round, &p));
-        let x = self.cursor.draw(b"LogUp-GKR sumcheck rho")?;
+        let x = self.cursor.draw(kernel::GkrRequest::Rho(depth, round, p))?;
         self.claim = Some(fold::gate_next(&p, x));
         self.writer.bind(x)?;
         Some(x)
@@ -327,10 +327,7 @@ impl<W: GkrWriter> fold::LayerSource for OnlineLayers<'_, W> {
         if children.len() != self.slots {
             return None;
         }
-        self.cursor
-            .post
-            .extend(kernel::gkr_children(depth, &children));
-        let x = self.cursor.draw(b"LogUp-GKR layer fold mu")?;
+        let x = self.cursor.draw(kernel::GkrRequest::Mu(depth, children))?;
         self.writer.fold(x)?;
         Some(x)
     }
@@ -385,9 +382,8 @@ impl BranchLayers {
         let draws = 2 + 2 * n + rounds;
         let growth = draws * 1360 + 62 + rounds * 193 + n * (64 + 132 * slots);
         cursor.post.try_reserve_exact(growth).ok()?;
-        let first = cursor.draw(b"LogUp-GKR layer fold mu")?;
-        cursor.post.extend(kernel::gkr_masks(offset));
-        let zk = cursor.draw(b"LogUp-GKR HyperPlonk ZK mask rho")?;
+        let first = cursor.draw(kernel::GkrRequest::First)?;
+        let zk = cursor.draw(kernel::GkrRequest::Mask(offset))?;
         writer.start(first, zk)?;
         let (last_mu, last_rho) = fold::collect_layers(
             &mut OnlineLayers {
@@ -892,7 +888,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan"):
+    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -942,6 +938,7 @@ def main():
                        "V13BranchBytes.lean.in", "V13BranchFrame.lean.in",
                        "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
                        "V13GkrFrames.lean.in", "V13GkrPath.lean.in", "V13GkrWork.lean.in",
+                       "V13GkrCursor.lean.in", "V13GkrCursorWork.lean.in",
                        "V13TerminalFrame.lean.in", "V13TerminalRegion.lean.in",
                        "V13TerminalRows.lean.in", "V13TerminalWork.lean.in",
                        "V13PointMatrix.lean.in", "V13PointQuery.lean.in",
@@ -1123,7 +1120,8 @@ def main():
                      "switchingQueryExact", "retainedUnique", "retainedRotationQuery",
                      "retainedSwitchingQuery", "gkrCount", "roundCallCount", "collectRoundsExact",
                      "layerCallCount", "collectLayersExact", "collectedRotationQuery",
-                     "collectedSwitchingQuery"):
+                     "collectedSwitchingQuery", "gkrPendingExact", "cursorTotalExact",
+                     "gkrDrawExact", "cursorFromRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

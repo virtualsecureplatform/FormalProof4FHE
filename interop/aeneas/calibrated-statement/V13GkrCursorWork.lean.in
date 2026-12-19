@@ -1,0 +1,123 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires)
+open WhirLookupRegistration (Setup)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirGoldFour (K)
+noncomputable section
+
+variable {s : Setup} (wire : Wires s) {D S : Type} {ops : LiveXof D S} {domain : D}
+    {w : World} (spec : StreamSpec ops domain (shared w))
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fuel : Usize) (pr : Digest) (v : Vec U8) (prior : Usize)
+
+def CursorTotal (prior : Usize) (post : Vec U8) (x : Four) (used : ℕ) (out : LiveResult) :=
+  if prior.val + used ≤ Usize.max then
+    ∃ total : Usize, out = some (post,x,total) ∧ total.val = prior.val + used
+  else out = none
+
+theorem cursorTotalExact (request : GkrRequest) (post : Vec U8) (x : Four) (used : Usize)
+    (draw : gkr_scalar ops domain v descriptor request fuel = ok (some (post,x,used))) :
+    ∃ out, gkr_draw ops domain v descriptor request fuel prior = ok out ∧
+      CursorTotal prior post x used.val out := by
+  have cap : prior.val ≤ Usize.max := by scalar_tac
+  obtain ⟨room,sub,val,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := core.num.Usize.MAX) (y := prior) cap)
+  change room.val = Usize.max - prior.val at val
+  by_cases fits : prior.val + used.val ≤ Usize.max
+  · simp only [CursorTotal,ite_eq_left fits]
+    have good : ¬ used > room := by change ¬ used.val > room.val; omega
+    obtain ⟨total,add,eq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := prior) (y := used) fits)
+    refine ⟨some (post,x,total),?_,total,rfl,eq⟩
+    simp only [gkr_draw,draw,sub,ite_eq_right good,add,bind_tc_ok]
+  · simp only [CursorTotal,ite_eq_right fits]
+    have overflow : used > room := by change used.val > room.val; omega
+    refine ⟨none,?_,rfl⟩
+    simp only [gkr_draw,draw,sub,ite_eq_left overflow,bind_tc_ok]
+
+include spec prefixEq in
+theorem gkrDrawExact {request extra tag} (message : GkrMessage wire request extra tag)
+    (fit : v.val.length + extra.length + 2*tag.length + 1296 ≤ Usize.max)
+    (space : 34 + 8*fuel.val ≤ Usize.max) :
+    ∃ out log n raw, ∃ label : Slice U8,
+      gkr_draw ops domain v descriptor request fuel prior = ok out ∧
+      octets label.val = tag ∧
+      LiveAbsorption ops domain label fuel raw log n
+        (v.val.length + extra.length + tag.length + 1233 + 8*n) ∧
+      n ≤ fuel.val ∧
+      match raw with
+      | none => out = none ∧ n = fuel.val ∧
+          SeedRun w (scalar pr fuel.val tag (octets v.val ++ extra)) none log ∧
+          log.length = n + 1 ∧ (log.map liveOutput).sum = 8*n
+      | some (post,x,u) => ∃ y : K, x = bankCell y ∧ n = u.val ∧
+          CursorTotal prior post x n out ∧
+          WhirHonestLoop.Run w (scalar pr fuel.val tag (octets v.val ++ extra)) (octets post.val,y) log ∧
+          GkrLive ops domain descriptor fuel pr w (octets v.val) (octets post.val)
+            1 log n [(tag,y)] ∧
+          log.length = n + 3 ∧ (log.map liveOutput).sum = 8*n + 64 := by
+  obtain ⟨input,label,msg,tagEq,eq⟩ := gkrPendingExact wire ops domain descriptor fuel v message (by omega)
+  have size := congrArg List.length msg
+  have width := congrArg List.length tagEq
+  simp only [octets,List.length_map,List.length_append] at size width
+  obtain ⟨raw,log,n,run,can,value,path,bound,spent,len,total⟩ :=
+    liveScalarExact spec input descriptor prefixEq label fuel pr (by omega) space
+  rw [size,width] at path
+  have exec := eq.trans run
+  rcases raw with _ | ⟨post,x,u⟩
+  · simp only [Option.isSome_none,Bool.false_eq_true,ite_false] at len total
+    rw [msg,tagEq] at value
+    exact ⟨none,log,n,none,label,by simp only [gkr_draw,exec,bind_tc_ok],
+      tagEq,path,bound,rfl,spent,value,by omega,by omega⟩
+  change n = u.val at spent
+  subst n
+  simp only [Option.isSome_some,ite_true] at len total
+  obtain ⟨out,draw,charge⟩ := cursorTotalExact descriptor fuel v prior request post x u exec
+  have observed : WhirHonestLoop.Run w (scalar pr fuel.val (octets label.val) (octets input.val))
+      (octets post.val,seedField x) log := value
+  have traced := GkrLive.draw (ops := ops) (d := domain) (desc := descriptor)
+    input post label (seedField x) u log observed (by rw [← seedCanonical x can]; exact run)
+  rw [msg,tagEq] at traced
+  rw [msg,tagEq] at observed
+  have all := (GkrLive.frame (octets v.val) extra).seq traced
+  refine ⟨out,log,u.val,some (post,x,u),label,draw,tagEq,path,bound,seedField x,
+    seedCanonical x can,rfl,charge,observed,?_,by omega,total⟩
+  simpa only [List.nil_append,Nat.zero_add] using all
+
+include spec prefixEq in
+theorem cursorFromRun {request extra tag} (message : GkrMessage wire request extra tag)
+    (fit : v.val.length + extra.length + 2*tag.length + 1296 ≤ Usize.max)
+    (space : 34 + 8*fuel.val ≤ Usize.max) (budget : prior.val + fuel.val ≤ Usize.max)
+    {after : Input} {x : K} {log : SeedLog}
+    (run : WhirHonestLoop.Run w (scalar pr fuel.val tag (octets v.val ++ extra)) (after,x) log) :
+    ∃ post total, gkr_draw ops domain v descriptor request fuel prior =
+        ok (some (post,bankCell x,total)) ∧ octets post.val = after ∧
+      prior.val ≤ total.val ∧ total.val ≤ prior.val + fuel.val ∧
+      GkrLive ops domain descriptor fuel pr w (octets v.val) after
+        1 log (total.val-prior.val) [(tag,x)] ∧
+      log.length + prior.val = total.val + 3 ∧
+      (log.map liveOutput).sum + 8*prior.val = 8*total.val + 64 := by
+  obtain ⟨out,history,n,raw,label,exec,_,_,cap,h⟩ :=
+    gkrDrawExact wire spec descriptor prefixEq fuel pr v prior message fit space
+  unfold WhirHonestLoop.Run at run
+  rcases raw with _ | ⟨post,z,u⟩
+  · obtain ⟨_,_,stop,_⟩ := h
+    unfold SeedRun at stop
+    rw [run] at stop
+    cases stop
+  obtain ⟨y,rfl,_,charge,observed,live,commands,bytes⟩ := h
+  unfold WhirHonestLoop.Run at observed
+  rw [run] at observed
+  obtain ⟨eq,rfl⟩ := Prod.mk.inj observed
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
+  rw [CursorTotal,ite_eq_left (show prior.val + n ≤ Usize.max by omega)] at charge
+  obtain ⟨total,rfl,count⟩ := charge
+  exact ⟨post,total,exec,rfl,by omega,by omega,by rw [count,Nat.add_sub_cancel_left]; exact live,
+    by omega,by omega⟩
+
+end
+end v13_kernel
