@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMergeTable
+import FormalProof4FHE.TFHE.PBSCoincideLater
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -802,6 +802,16 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
     (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain 2))) ≤
       (1+1:ℕ)*(1/2^40) := by
   exact Merge.chain48 r t b 1 (by simp [Merge.increase])
+
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    Merge.added r t b 42 0 ≤ 35048945250 := Coincide.first_gain r t b 42
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : ℕ)
+    (h : Coincide.later r t b 42 g ≤ 266287969565 + (g:ℝ) * 231239024315) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+2)))) ≤
+      (g+2:ℕ)*(1/2^40) := Coincide.chain42 r t b g h
 
 end Conventional
 

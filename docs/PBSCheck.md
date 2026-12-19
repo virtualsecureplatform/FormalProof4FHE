@@ -954,6 +954,48 @@ An upper bound on ordinary first-merge probability must account for
 the factor $N$. The fact that pairs merge at most once is insufficient
 on its own. The bounded-depth certificates below need no merger test.
 
+##### Removing the first transition from the merger budget
+
+[**Coincide.second**](../FormalProof4FHE/TFHE/PBSCoincideSecond.lean)
+bounds the probability of equal second-gate rotation states for two
+primary draws under the same key by $3/2^{6908}$. It needs no conditions
+on earlier successes. Thus $H_0\le35048945250$ in the preceding notation.
+
+The [first switched mask](../FormalProof4FHE/TFHE/PBSCoincideSource.lean)
+is exactly uniform at a fixed key. Translate the prefix of the same
+primary mask by multiples of $2^{15}$ to account for using it twice.
+Initially allow all $2048^2$ pairs of starting cells. For a fixed pair
+of cells, the [next mask comparison](../FormalProof4FHE/TFHE/PBSCoincidePair.lean)
+has three cases.
+
+* When a mask-table translation moves just one request, matching
+  angles costs at most $2^{-6930}$.
+* If a translation moves the requests in opposite directions and no
+  translation moves just one, all switch digit parities must match.
+  This costs $2^{-968}$ in the shared-ring calculation. The opposite
+  translations provide a further $2^{-6300}$ by counting 1,024
+  possible displacements per coordinate.
+* If all signed digits agree, matching rounded angles forces all
+  1,024 coefficients of twice the ring-mask difference into a
+  narrow [box](../FormalProof4FHE/TFHE/PBSCoincideExtract.lean).
+  At the last differing gadget decomposition, the mask spread
+  estimate bounds this box. Identical subsequent CMUX additions
+  cancel exactly. If every decomposition agrees, the
+  [first update](../FormalProof4FHE/TFHE/PBSCoincideStart.lean)
+  and the [later rotations](../FormalProof4FHE/TFHE/PBSCoincideAngle.lean)
+  restrict the possible angle vectors, with a separate bound for
+  nearly periodic intermediate masks. These arguments give
+  $2^{-6930}+2^{-8168}$ for the box.
+
+For a chain of $g+2$ NANDs, [**Coincide.chain42**](../FormalProof4FHE/TFHE/PBSCoincideLater.lean)
+now needs only
+$\sum_{i<g}\sum_{j<i} H_{j+1}\le266287969565+231239024315g$
+to obtain the joint bound $(g+2)/2^{40}$ at $1/42$ turn.
+The sum vanishes through three NANDs. This proof of that special
+case uses no test for independence of the entire evaluation history.
+The existing linked-program proof still gives stronger finite-depth
+guarantees.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
