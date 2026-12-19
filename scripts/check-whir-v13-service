@@ -27,7 +27,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "c98ad9f45d26dfff87300654ada9caa8247856cbb39500aeb08362764ba93c7a"
+    linear_digest = "2c78c11bd0e0716bcea26c796691b231a4fc6760d08f80445ac40f818fb2462f"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -40,7 +40,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "bc9554815e2b51f0164bc0d0ee361db671ebbd4d1232ca2c5acfc9c8bf637a3b"
+    registered_digest = "40b4e66d5ce2e1af3c6011b3a93666261d23bd03e5163488af5b2573a7729db2"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -1628,7 +1628,10 @@ def main():
                        "V13FractionVerifyInstalled.lean.in", "V13FractionVerifyVerdict.lean.in",
                        "V13FractionVerifyInstalledRow.lean.in",
                        "V13FractionVerifyRegisteredResponse.lean.in",
-                       "V13FractionVerifySubmission.lean.in",
+                       "V13FractionVerifySubmission.lean.in", "V13FractionVerifyEvidence.lean.in",
+                       "V13FractionVerifyCertified.lean.in", "V13FractionVerifyReceipt.lean.in",
+                       "V13FractionVerifyFields.lean.in", "V13FractionVerifyJob.lean.in",
+                       "V13FractionVerifyRoundTrip.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2215,7 +2218,10 @@ def main():
                      "retainedAuxValue", "retainedIdentity", "retainedConstantExact", "retainedColumns",
                      "alignedRetained", "whirOutputExact", "whirMatchesExact", "shortInputsExact",
                      "comparedHeader", "alignedInstalledResponse", "acceptedChecked", "wrongEnvelope",
-                     "acceptedOnly", "alignedWithRow", "registeredResponse", "checkedSubmission"):
+                     "acceptedOnly", "alignedWithRow", "registeredResponse", "checkedSubmission",
+                     "ResponseEvidence.valid", "ResponseEvidence.emit", "certifiedSubmission",
+                     "certifiedReceipt", "verifiedFields", "verifiedJob", "verifyProvedFields",
+                     "registeredRoundTrip"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
