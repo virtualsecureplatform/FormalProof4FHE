@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSFineStock
+import FormalProof4FHE.TFHE.PBSTiltLocal
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -516,6 +516,26 @@ example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) 
     (os : List Op) (o : Op) (h : Branch.fits n os (ordered o)) (hn : os.length ≤ 2479) :
     (stockLaw rows (n+1)).real (Set.ofPred (Fine.excess b t os o)) ≤ 1/2^61 :=
   Fine.stock_bound b rows t os o h hn
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 2512) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 66 os)) ≤ os.length * (1/2^40) :=
+  Tilt.outputs66 b rows t os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : os.length < 2502) :
+    (stockLaw rows (n+1)).real (Set.ofPred (FourStep.miss 65 b t os o)) ≤ 1/2^40 :=
+  Tilt.local65 b rows t os o h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Tilt.limit 66 = 65075262 ∧ Tilt.limit 65 = 66076419 ∧ Tilt.limit 64 = 67108863 := by
+  decide +kernel
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : FourStep.Rate 66 735 ∧ Coupled.Rate 66 707 := Tilt.priced Tilt.check66
 
 end Conventional
 

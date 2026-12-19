@@ -647,6 +647,97 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Joint row, mask and body error
+
+[**Tilt.used66**, **used65** and **used64**](../FormalProof4FHE/TFHE/PBSTiltStock.lean)
+apply to fixed linked stock programs. Each gate after the first must
+read the last result at least once. Its other operand can be any
+register, including a reused primary input, any older output or the
+same last result. All gates share one evaluation key. The table gives
+**joint** bounds on the probability that some gate read or output misses
+its strict radius. The first gate reads two primary inputs which may
+coincide. The bounds also apply to self-NAND chains and chains that
+read the latest two registers.
+
+| Strict radius | Maximum word error on success | Maximum gates $G$ | Joint risk |
+|---|---:|---:|---:|
+| $1/66$ | 65,075,262 | 2,512 | $G/2^{40}$ |
+| $1/65$ | 66,076,419 | 2,513 | $G/2^{40}$ |
+| $1/64$ | 67,108,863 | 2,514 | $G/2^{40}$ |
+| $1/65$ | 66,076,419 | 2,512 | $G/2^{41}$ |
+| $1/64$ | 67,108,863 | 2,511 | $G/2^{42}$ |
+
+[**Tilt.word_iff**](../FormalProof4FHE/TFHE/PBSTiltWord.lean) connects
+the strict radius $1/d$ to correct decoding and an integer distance
+of at most $\lfloor(2^{32}-1)/d\rfloor$ from the intended word
+$\pm2^{29}$ modulo $2^{32}$. [**Tilt.local66** and **local65**](../FormalProof4FHE/TFHE/PBSTiltLocal.lean)
+give **local** rates. The probability that both inputs lie inside
+$1/55$ turn and the output misses $1/66$ is at most $2^{-40}$
+through gate 2,500. The same statement for $1/65$ holds through
+gate 2,502. These are probabilities of intersections under the
+original sampling law. Conditional probabilities given a particular
+key or history can differ.
+
+The calculation uses four ingredients.
+
+1. **A signed sum on the actual path.** Write $Y$ for the row error,
+   $V$ for the sum of squared row coefficients and $M,B$ for the
+   signed mask and body rounding errors in turns. The two parts of
+   the gadget projection occur together in
+   [**Tilt.project_total**](../FormalProof4FHE/TFHE/PBSTiltProjection.lean).
+   The body reads just the coefficient selected by the remaining
+   rotation. Its initial rounding error vanishes because both LUT
+   encodings are multiples of the gadget spacing. The mask uses a
+   step-8 translation grid with 2,048 points, the body a step-256
+   grid with 64 points. Both include a possible 34-unit perturbation
+   in the difference. [**Tilt.blend_test**](../FormalProof4FHE/TFHE/PBSTiltBlend.lean)
+   applies convexity to the two normalized exponential moments with
+   weights $31/32$ and $1/32$. The tilts are $6912$ and $214272$,
+   giving the same coefficient $6696$ on both signed errors. The
+   proof makes no factorization of mask and body probabilities.
+2. **Reuse of primitive randomness.** For each reference cell and
+   fixed switch vector with low weight $L$ and high weight $H$,
+   [**Tilt.process**](../FormalProof4FHE/TFHE/PBSTiltProcess.lean)
+   and [**Tilt.tail**](../FormalProof4FHE/TFHE/PBSTiltTerminal.lean)
+   bound the clean-path moment of
+   $t(Y+M+B)-2^{-50}t^2V/2$ for either sign of $t=\pm6696$.
+   The log allowance is $\alpha LH+\beta L+1/2$, with
+   $\alpha=(31/32)(14525/10^8)$ and $\beta=(1/32)(44/1000)$.
+   The half pays for the first live update. Each backward step
+   permutes a ring mask block on which the current digits do not
+   depend, then removes the corresponding row-error terms.
+   [**Tilt.cell_bound**](../FormalProof4FHE/TFHE/PBSTiltCell.lean)
+   pays separately for the omitted paths and the six
+   [energy tails](#gadget-energy-with-64-offsets-per-digit).
+3. **The two weights share bits.** Under the stock key law $H=L+T$,
+   where only the suffix weight $T$ is independent of $L$. Bounding
+   the centered suffix moment leaves a quadratic $aL^2+bL$, where
+   $a=\alpha+394\alpha^2/8$ and $b=\beta+788\alpha/3$.
+   [**Tilt.binary**](../FormalProof4FHE/TFHE/PBSTiltBinary.lean)
+   averages this quadratic by induction on the actual bits.
+   For $n$ independent centered bits with sum $X$, it proves
+   $\mathbb E\exp(a(x+X)^2)\le
+   \exp(a(x^2+n/4)/(1-na/2))$ for $a\ge0$ and $na<2$.
+   [**Tilt.joint_mean**](../FormalProof4FHE/TFHE/PBSTiltPremium.lean)
+   completes the square at $x=315+b/(2a)$. This replaces the
+   six-band estimate without assuming a law for accumulated noise.
+4. **Rational certificate.** [**Tilt.check**](../FormalProof4FHE/TFHE/PBSTiltCheck.lean)
+   takes a denominator $d$, a power-of-two exponent $k$ and two
+   candidate charges in units of $2^{-50}$. It subtracts the
+   existing numerical allowance $630\cdot695\cdot17/2^{32}$ from
+   the radius, pays for $V\le1{,}345{,}680{,}000$, both signs,
+   511 cells, and the address errors. The exponential bound uses
+   a degree-five lower sum on the nonnegative remainder after
+   subtracting $k\log(2)$ with an upper bound on the logarithm.
+   [**Tilt.priced**](../FormalProof4FHE/TFHE/PBSTiltAudit.lean)
+   proves that a passing check implies both gate rates. For example
+   $(66,50,735,707)$ gives 735 for the stride-four test and 707
+   for unit translations. These rates cover the tested events.
+   The linked theorem also pays the probability of losing a
+   translation, the common exceptional-secret probability and
+   primary-input errors. The translation argument still has
+   [finite capacity](#how-long-can-full-history-conditioning-work).
+
 #### Gadget energy with 64 offsets per digit
 
 [**Fine.stock_bound**](../FormalProof4FHE/TFHE/PBSFineStock.lean)
