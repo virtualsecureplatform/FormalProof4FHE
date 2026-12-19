@@ -1503,7 +1503,13 @@ def main():
                        "V13FractionVerifyCloseRead.lean.in", "V13FractionVerifyCloseCall.lean.in",
                        "V13FractionVerifyClose.lean.in", "V13FractionVerifyStages.lean.in",
                        "V13FractionVerifyLayout.lean.in", "V13FractionVerifyContinuation.lean.in",
-                       "V13FractionVerifyChecked.lean.in",
+                       "V13FractionVerifyChecked.lean.in", "V13FractionVerifyCosted.lean.in",
+                       "V13FractionVerifyGatePrice.lean.in", "V13FractionVerifyGateSeeds.lean.in",
+                       "V13FractionVerifyCubic.lean.in", "V13FractionVerifyCubicBranch.lean.in",
+                       "V13FractionVerifyCubicTail.lean.in", "V13FractionVerifyCubicState.lean.in",
+                       "V13FractionVerifyCubicLoop.lean.in", "V13FractionVerifyCubicResult.lean.in",
+                       "V13FractionVerifyGateRead.lean.in", "V13FractionVerifyGate.lean.in",
+                       "V13FractionVerifyGateTotal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2058,7 +2064,13 @@ def main():
                      "singleRead", "alignedLast", "closeNumbers", "readLastAlpha", "closeRebuild",
                      "closeCall", "alignedClose", "keepResult", "verificationSteps", "continuationSplit",
                      "StepRead.limitA", "StepRead.limitB", "StepRead.limitC", "alignedContinuation",
-                     "verifiedContinuation"):
+                     "verifiedContinuation", "RunCap.pure", "RunCap.none", "RunCap.more", "RunCap.bill",
+                     "scalarLimit", "RunCap.map", "gatePointPrice", "gateCoinPrice", "emptyPointLoop",
+                     "gateSeedsMore", "cubicSum", "cubicEval", "alignedCubicDraw", "badCubic",
+                     "advanceCubic", "finishCubic", "continueAfterCubic", "nextCubicMsgs", "attachCubic",
+                     "verifyCubicLoop", "cubicLast", "firstGateSum", "cubicTerminal", "readyGate",
+                     "alignedCubics", "verifyGateSplit", "gateProgramSplit", "alignedGate",
+                     "gateCheckCharges"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

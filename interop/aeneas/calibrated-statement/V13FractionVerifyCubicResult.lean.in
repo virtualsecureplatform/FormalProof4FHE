@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (g : body.Gate)
+local notation "Prior" => (octets (Subtype.val v) ++ yFrame
+  (Representation.read scalarRep (body.Gate.y g)))
+local notation "Seeds" => gate_seeds ops domain v desc 9#usize (body.Gate.y g)
+local notation "WireGate" => Representation.read gateRep g
+local notation "FullGate" => whir_gate ops whirField domain () desc v g
+
+variable (a : Array Four 11#usize) (j trials : Usize) (claim : K) (pre : Input) (p : Square)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "PolyAt" => Representation.read fourRep p
+local notation "FrameAt" => polyFrame (UScalar.val j) PolyAt
+local notation "CubicDraw" => whir_cubic_draw ops domain v desc Ix p
+local notation "CubicLoop" => whir_cubics_loop ops whirField domain () desc v g
+  (bankCell claim) a trials j
+local notation "EndAt" => endFrame (Representation.read fourRep (body.Gate.sent g))
+
+open WhirForkExecution (Step)
+
+theorem cubicLast (k : ℕ) (steps : Fin (k+1) → Step) (z : Fin (k+1) → K) (c : K) :
+    cubicEnd (k+1) steps z c = (steps (Fin.last k)).update (z (Fin.last k)) := by
+  induction k generalizing c with
+  | zero => rfl
+  | succ k ih =>
+    rw [cubicEnd,ih]
+    rfl
+
+def cubicSeries (i : Fin 11) := cubic i.val ((WireGate).polys i)
+
+def firstGateClaim := boolean (values ((WireGate).polys 0))
+
+set_option maxHeartbeats 50000 in
+theorem firstGateSum : whir_cubic_sum whirField () (getArray id g.polys (0 : Fin 11)) =
+    ok (bankCell (firstGateClaim g)) := cubicSum _
+
+abbrev ReadChallenge := Fin 11 → K
+
+def gateBatch (r : ReadChallenge) (rho : K) (z : ReadChallenge) : Batch 11 :=
+  ⟨(WireGate).y,(WireGate).polys,(WireGate).sent,r,rho,z⟩
+
+theorem cubicTerminal (r : ReadChallenge) (rho : K) (z : ReadChallenge) :
+    cubicEnd 11 (cubicSeries g) z (firstGateClaim g) =
+      WhirGateLoop.claim (gateBatch g r rho z) 11 := by
+  rw [cubicLast 10]
+  rfl
+
+theorem readyGate : CubicMsgs g 0 (cubicSeries g) := by
+  intro i lt
+  simp only [cubicSeries,Nat.zero_add]
+
+include spec layout in
+theorem alignedCubics
+    (prior : octets v.val = pre)
+    (fit : v.val.length + 16808 ≤ Usize.max) :
+    Aligned w (WhirForkExecution.loop profile 9 zTag 11 (cubicSeries g) pre (firstGateClaim g))
+      (whir_cubics ops whirField domain () desc v g (bankCell (firstGateClaim g)))
+      (CubicRead g (cubicSeries g) (firstGateClaim g) pre [] 0) (cubicCap 11 v.val.length) := by
+  unfold whir_cubics
+  refine verifyCubicLoop spec layout v g _ 0#usize 0#usize (firstGateClaim g) pre
+    11 (cubicSeries g) rfl (readyGate g) le_rfl prior ?_
+  rw [Nat.add_assoc]
+  exact fit
+
+end
+end v13_kernel

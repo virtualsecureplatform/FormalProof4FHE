@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (g : body.Gate)
+local notation "Prior" => (octets (Subtype.val v) ++ yFrame
+  (Representation.read scalarRep (body.Gate.y g)))
+local notation "Seeds" => gate_seeds ops domain v desc 9#usize (body.Gate.y g)
+local notation "WireGate" => Representation.read gateRep g
+local notation "FullGate" => whir_gate ops whirField domain () desc v g
+
+variable (a : Array Four 11#usize) (j trials : Usize) (claim : K) (pre : Input) (p : Square)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "PolyAt" => Representation.read fourRep p
+local notation "FrameAt" => polyFrame (UScalar.val j) PolyAt
+local notation "CubicDraw" => whir_cubic_draw ops domain v desc Ix p
+local notation "CubicLoop" => whir_cubics_loop ops whirField domain () desc v g
+  (bankCell claim) a trials j
+local notation "EndAt" => endFrame (Representation.read fourRep (body.Gate.sent g))
+
+open WhirForkExecution (Step)
+
+def gateAfterSeeds (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (g : body.Gate) (x : GateSeeds) :=
+  onSuccess (whir_cubics ops whirField domain () desc x.input g (bankCell (firstGateClaim g)))
+    fun checked => ok (some (WhirGate.mk x.point x.rho (bankCell (firstGateClaim g)) x.trials checked))
+
+def gateAfterCoins : SeedCont (Input × Batch 11) := fun post r rho =>
+  next (WhirForkExecution.loop profile 9 zTag 11 (cubicSeries g) post (firstGateClaim g)) fun z =>
+    .pure (some (z.post ++ EndAt,gateBatch g r rho z.xs))
+
+set_option maxHeartbeats 55000 in
+theorem verifyGateSplit : FullGate = onSuccess Seeds (gateAfterSeeds ops domain desc g) := by
+  have read : Array.index_usize g.polys 0#usize = ok (getArray id g.polys (0 : Fin 11)) :=
+    verifyAccess _ _ (by decide)
+  simp only [whir_gate,onSuccess,gateAfterSeeds,read,bind_tc_ok,firstGateSum]
+  congr 1
+  funext o
+  cases o with
+  | none => rfl
+  | some x =>
+    dsimp only
+    congr 1
+    funext t
+    cases t <;> rfl
+
+theorem gateProgramSplit : WhirForkExecution.gate profile 9 WireGate (octets v.val) =
+    seedProgram profile 9#usize Prior (gateAfterCoins g) := by
+  rw [WhirForkExecution.gate,emptyPointLoop]
+  rfl
+
+structure GateRead (x : WhirGate) (y : Input × Batch 11) : Prop where
+  messages : WhirHonestGate.proof y.2 = WireGate
+  post : octets x.checked.post.val = y.1
+  point : x.r = gatePoints y.2.rs
+  rho : x.rho = bankCell y.2.rho
+  alphas : x.checked.alphas = gatePoints y.2.zs
+  start : x.initial = bankCell (WhirGateLoop.claim y.2 0)
+  finish : x.checked.claim = bankCell (WhirGateLoop.claim y.2 11)
+  trials : x.seeds.val + x.checked.trials.val ≤ 207
+  size : x.checked.post.val.length = v.val.length + 33086
+
+def gateCheckCap (n : ℕ) := (gateCoinCap (n+74)).plus (cubicCap 11 (n+16278))
+
+end
+end v13_kernel
