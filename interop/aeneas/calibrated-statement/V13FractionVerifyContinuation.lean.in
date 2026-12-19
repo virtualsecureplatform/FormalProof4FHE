@@ -1,0 +1,147 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+open WhirSharedPath (Instance initialState)
+open WhirOodBinding (Auxiliary)
+open WhirContinuation (one two three finalWeights)
+open WhirConcreteV13Profile (aux)
+open WhirInstanceFrame (weights)
+open WhirBatchBridge (Data)
+open WhirGroupSlots (Table Accepted)
+open WhirCacheAgreement (Commitments)
+open WhirNativeFractionInstanceGroups (groups)
+variable {D S : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {live : LiveXof D S} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (roots : RootArray) (mr : AuthHash) (eta : K) (buf : PackedWords)
+    (claim : Four)
+local notation "Start" => whir_start live ops fork whirField verifyScale whirDomain whirMix
+  domain () desc v claim roots mr (bankCell eta) p
+local notation "Call₂" => whir_second live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Call₃" => whir_third live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Final" => whir_last live whirField domain () desc
+local notation "Close" => whir_close ops fork whirField verifyScale whirDomain verifyWeights
+  domain () p buf
+local notation "Verify" => whir_verify live ops fork whirField verifyScale whirDomain whirMix
+  verifyWeights domain () desc v claim roots mr (bankCell eta) p buf
+
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18) (inst : Instance)
+    (tab : Table) (data : Data) (beta : K) (pre : Input)
+local notation "Decoded" => Representation.read proofRep p
+local notation "State₀" => initialState inst data beta eta
+
+include access spec stream layout
+
+set_option maxHeartbeats 180000 in
+theorem alignedContinuation
+    (good : ContinuationProfile suite)
+    (prepared : PreparedContinuation p roots mr inst tab)
+    (prior : octets v.val = pre) (small : v.val.length ≤ 41668)
+    (initialWeights : sumCells buf (weights data beta) 32768)
+    (initial : claim = bankCell (State₀).sigma) :
+    Aligned w (WhirContinuation.program suite 9 inst data beta eta pre Decoded tab)
+      (closeResult Verify) TraceRead continuationCap := by
+  rw [verificationSteps,continuationSplit,initial]
+  unfold WhirContinuation.program
+  simp only [prepared.rows,prepared.commit,prepared.mask,good.last,good.rootD,
+    WhirContinuation.endInput]
+  have cap : 70000 ≤ Usize.max := by scalar_tac
+  have ta := prepared.table
+  rw [prepared.rows,prepared.commit] at ta
+  have start := alignedStart access spec stream layout v p State₀ pre roots mr tab suite eta
+    good.first good.rootA prepared.count ta prior (by omega)
+  refine Aligned.more (start.raise (firstRoundMono small)) ?_
+  intro a x ra
+  have sizeA := ra.limitA small
+  rw [ra.claim]
+  have middle := alignedAdvance access spec stream layout (N:=624#usize) (T:=78#usize)
+    8191#u64 (by decide) 1#u8 (by decide) (by decide) a.post p.second
+    (one suite inst data beta eta Decoded x) x.reply.post p.initial.next_root
+    13#usize p.second_path suite.second good.second good.rootB (by decide) (by decide)
+    (by decide) ra.post (by change a.post.val.length + 7501 + 624 ≤ _; omega)
+  refine Aligned.more (middle.raise (laterRoundMono sizeA 13 78)) ?_
+  intro b y rb
+  have sizeB := rb.limitB sizeA
+  rw [rb.claim]
+  have penultimate := alignedAdvance access spec stream layout (N:=376#usize) (T:=47#usize)
+    4095#u64 (by decide) 2#u8 (by decide) (by decide) b.post p.third
+    (two suite inst data beta eta Decoded x y) y.reply.post p.second.next_root
+    12#usize p.third_path suite.third good.third good.rootC (by decide) (by decide)
+    (by decide) rb.post (by change b.post.val.length + 7501 + 376 ≤ _; omega)
+  refine Aligned.more (penultimate.raise (laterRoundMono sizeB 12 47)) ?_
+  intro c z rc
+  have sizeC := rc.limitC sizeB
+  rw [rc.claim]
+  have lastCheck := alignedLast p stream layout c.post (three suite inst data beta eta Decoded x y z)
+    z.reply.post rc.post (by omega)
+  refine Aligned.more (lastCheck.raise (checksCapMono sizeC 1)) ?_
+  intro last t checked
+  have len := checked.size
+  have prev := congrArg List.length rc.post
+  rw [octets,List.length_map] at prev
+  have fit : last.post.val.length ≤ 66019 := by omega
+  have fin := alignedClose p access spec buf (weights data beta) a.carry b.carry c.carry last
+    x y z t (three suite inst data beta eta Decoded x y z) z.reply.post
+    ra.carry rb.carry rc.carry checked initialWeights (by omega)
+  rw [continuationWeights suite inst data beta eta Decoded x y z t good.rootA good.rootB good.rootC]
+  exact (fin.raise (terminalCapMono fit)).mapResult
+    (fun _ => WhirContinuation.Trace.mk x y z t) (fun _ _ e => e)
+
+end
+end v13_kernel

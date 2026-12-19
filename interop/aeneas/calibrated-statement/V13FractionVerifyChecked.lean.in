@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+open WhirSharedPath (Instance initialState)
+open WhirOodBinding (Auxiliary)
+open WhirContinuation (one two three finalWeights)
+open WhirConcreteV13Profile (aux)
+open WhirInstanceFrame (weights)
+open WhirBatchBridge (Data)
+open WhirGroupSlots (Table Accepted)
+open WhirCacheAgreement (Commitments)
+open WhirNativeFractionInstanceGroups (groups)
+variable {D S : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {live : LiveXof D S} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (roots : RootArray) (mr : AuthHash) (eta : K) (buf : PackedWords)
+    (claim : Four)
+local notation "Start" => whir_start live ops fork whirField verifyScale whirDomain whirMix
+  domain () desc v claim roots mr (bankCell eta) p
+local notation "Call₂" => whir_second live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Call₃" => whir_third live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Final" => whir_last live whirField domain () desc
+local notation "Close" => whir_close ops fork whirField verifyScale whirDomain verifyWeights
+  domain () p buf
+local notation "Verify" => whir_verify live ops fork whirField verifyScale whirDomain whirMix
+  verifyWeights domain () desc v claim roots mr (bankCell eta) p buf
+
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18) (inst : Instance)
+    (tab : Table) (data : Data) (beta : K) (pre : Input)
+local notation "Decoded" => Representation.read proofRep p
+local notation "State₀" => initialState inst data beta eta
+include access spec stream layout
+
+def CheckedWork (r : WhirCounts) (_ : Unit) :=
+  ∃ x y z, CloseRead x y z r
+
+theorem verifiedContinuation
+    (good : ContinuationProfile suite)
+    (prepared : PreparedContinuation p roots mr inst tab)
+    (prior : octets v.val = pre) (small : v.val.length ≤ 41668)
+    (initialWeights : sumCells buf (weights data beta) 32768)
+    (initial : claim = bankCell (State₀).sigma) :
+    Aligned w (WhirContinuation.check suite 9 inst data beta eta pre Decoded tab)
+      (closeResult Verify) CheckedWork continuationCap := by
+  have run := alignedContinuation p access spec stream layout v roots mr eta buf claim
+    suite inst tab data beta pre good prepared prior small initialWeights initial
+  exact run.mapResult (fun _ => ()) (fun _ tr h => ⟨tr.first,tr.second,tr.third,h⟩)
+
+end
+end v13_kernel

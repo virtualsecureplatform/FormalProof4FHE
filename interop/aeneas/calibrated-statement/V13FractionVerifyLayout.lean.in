@@ -1,0 +1,128 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+open WhirSharedPath (Instance initialState)
+open WhirOodBinding (Auxiliary)
+open WhirContinuation (one two three finalWeights)
+open WhirConcreteV13Profile (aux)
+open WhirInstanceFrame (weights)
+open WhirBatchBridge (Data)
+open WhirGroupSlots (Table Accepted)
+open WhirCacheAgreement (Commitments)
+open WhirNativeFractionInstanceGroups (groups)
+variable {D S : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {live : LiveXof D S} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (roots : RootArray) (mr : AuthHash) (eta : K) (buf : PackedWords)
+    (claim : Four)
+local notation "Start" => whir_start live ops fork whirField verifyScale whirDomain whirMix
+  domain () desc v claim roots mr (bankCell eta) p
+local notation "Call₂" => whir_second live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Call₃" => whir_third live ops fork whirField verifyScale whirDomain
+  domain () desc
+local notation "Final" => whir_last live whirField domain () desc
+local notation "Close" => whir_close ops fork whirField verifyScale whirDomain verifyWeights
+  domain () p buf
+local notation "Verify" => whir_verify live ops fork whirField verifyScale whirDomain whirMix
+  verifyWeights domain () desc v claim roots mr (bankCell eta) p buf
+
+structure ContinuationProfile {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18) : Prop where
+  first : suite.first.profile = profile
+  second : suite.second.profile = profile
+  third : suite.third.profile = profile
+  last : suite.last.profile = profile
+  rootA : suite.first.w = generator 17
+  rootB : suite.second.w = generator 16
+  rootC : suite.third.w = generator 15
+  rootD : suite.last.w = generator 14
+
+structure PreparedContinuation (inst : Instance) (tab : Table) : Prop where
+  commit : inst.commitments = ⟨aux,(arrayRep 4#usize hashRep).read roots⟩
+  rows : inst.groups = groups inst.commitments
+  mask : inst.maskRoot = hashRep.read mr
+  count : p.first_path.paths.val.length = 4
+  table : Accepted inst.groups tab
+
+def TraceRead (r : WhirCounts) (tr : WhirContinuation.Trace) :=
+  CloseRead tr.first tr.second tr.third r
+
+theorem continuationSplit :
+    continuationCap = (firstRoundCap 41668).plus ((laterRoundCap 48538 13 78).plus
+      ((laterRoundCap 56663 12 47).plus ((checksCap 1 64540).plus (terminalCap 66019)))) := by
+  simp only [continuationCap,threeShifts,terminalTotal,VerifyCap.assoc]
+
+theorem StepRead.limitA {n : ℕ} {sigma} {a : StepA} {x}
+    (h : StepRead 15#usize n sigma a x) (le : n ≤ 41668) :
+    a.post.val.length ≤ 48538 := by
+  have size : a.post.val.length ≤ n+1479*2+3064+8*106 := h.len
+  omega
+
+theorem StepRead.limitB {n : ℕ} {sigma} {a : StepB} {x}
+    (h : StepRead 13#usize n sigma a x) (le : n ≤ 48538) :
+    a.post.val.length ≤ 56663 := by
+  have size : a.post.val.length ≤ n+1479*3+3064+8*78 := h.len
+  omega
+
+theorem StepRead.limitC {n : ℕ} {sigma} {a : StepC} {x}
+    (h : StepRead 12#usize n sigma a x) (le : n ≤ 56663) :
+    a.post.val.length ≤ 64540 := by
+  have size : a.post.val.length ≤ n+1479*3+3064+8*47 := h.len
+  omega
+
+end
+end v13_kernel
