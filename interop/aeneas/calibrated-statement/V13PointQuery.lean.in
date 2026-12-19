@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open PaddedExtension (multiplication encode)
+open ExtensionQuery (coefficients scalarQuery laneMatrix)
+open lift_budget
+open scoped Matrix
+noncomputable section
+
+def pointPairs (mu rho : K) {n : ℕ} (p : Fin n → K) :=
+  (scalarQuery basis (pointColumns mu rho) n p).query.toList
+
+private theorem pointFirst (mu rho z : K) :
+    ∃ cols out, lanes.terminal_columns (bankCell mu) (bankCell rho) = ok cols ∧
+      lanes.terminal_pair cols (bankCell z) = ok out ∧
+      pairField out = fun bit =>
+        multiplication basis (if bit then z else 1-z) * ExtensionQuery.laneMatrix basis (pointColumns mu rho) := by
+  obtain ⟨cols,make,valid⟩ := pointColumnsExact mu rho
+  obtain ⟨out,run,val⟩ := terminalPairExact cols _ valid z
+  refine ⟨cols,out,make,run,?_⟩
+  funext bit i j
+  rw [val]
+  let t := if bit then z else 1-z
+  have h := PaddedExtension.multiplication_encode (padding := 0) basis t (pointColumns mu rho j)
+  have v := congrFun h i
+  rw [← PaddedExtension.encode_left (padding := 0) basis _ i]
+  exact v.symm
+
+private theorem pointRest (cols : Square) (h : ColumnValues cols (fun i => basis i))
+    (n : ℕ) (p : Fin n → K) (k : ℕ) :
+    ∃ ps : List Matrices,
+      List.Forall₂ (fun z q => lanes.terminal_pair cols (bankCell z) = ok q)
+        ((List.ofFn p).take k) ps ∧
+      ps.map pairField = ((coefficients (padding := 0) basis n p).toList.take k) := by
+  induction n generalizing k with
+  | zero =>
+    refine ⟨[],?_,?_⟩ <;> simp [coefficients,PackedSumcheckSubclaim.Query.toList]
+  | succ n ih =>
+    cases k with
+    | zero => exact ⟨[],.nil,rfl⟩
+    | succ k =>
+      obtain ⟨out,run,val⟩ := terminalPairExact cols _ h (p 0)
+      obtain ⟨tail,path,eq⟩ := ih (fun i => p i.succ) k
+      refine ⟨out::tail,?_,?_⟩
+      · rw [List.ofFn_succ,List.take_succ_cons]
+        exact .cons run path
+      simp only [coefficients,PackedSumcheckSubclaim.Query.toList,List.take_succ_cons,
+        List.map_cons,eq]
+      congr 1
+      funext bit i j
+      rw [val]
+      exact ((PaddedExtension.multiplication_left (padding := 0) basis
+        (if bit then p 0 else 1-p 0) i j).trans
+          (PaddedExtension.encode_left (padding := 0) basis _ i)).symm
+
+theorem terminalQueryExact (mu rho : K) {n : ℕ} (p : Fin (n+1) → K) (k : ℕ) :
+    ∃ first rest head tail, lanes.terminal_columns (bankCell mu) (bankCell rho) = ok first ∧
+      lanes.terminal_basis = ok rest ∧ lanes.terminal_pair first (bankCell (p 0)) = ok head ∧
+      List.Forall₂ (fun z q => lanes.terminal_pair rest (bankCell z) = ok q)
+        ((List.ofFn fun i : Fin n => p i.succ).take k) tail ∧
+      (head::tail).map pairField = (pointPairs mu rho p).take (k+1) := by
+  obtain ⟨first,head,cols,run,eq⟩ := pointFirst mu rho (p 0)
+  obtain ⟨rest,unit,h⟩ := pointBasisExact
+  obtain ⟨tail,steps,more⟩ := pointRest rest h n (fun i => p i.succ) k
+  refine ⟨first,rest,head,tail,cols,unit,run,steps,?_⟩
+  rw [List.map_cons,eq,more]
+  rfl
+
+end
+end v13_kernel

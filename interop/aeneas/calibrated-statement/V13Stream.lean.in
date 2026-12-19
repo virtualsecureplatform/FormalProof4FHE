@@ -287,6 +287,7 @@ theorem switchingRead (buf : List SavedRound) :
 def RotationStream (buf : List SavedRound) (q : WhirStageRows.Query 0)
     (query : Slice Matrices) (mem : WhirOtp.Memory) (pads : Array U64 744#usize) :=
   ∃ folded, lanes.rotation_bank (traceRead built cpu t p) buf query = ok (some folded) ∧
+    FoldedLanes q (WhirHonestNativePhysical.rows t p.1 p.2) folded ∧
     StreamWork (traceRead built cpu t p) buf true 65536#usize query folded 12189696 12189510 ∧
     NativeReplay WhirHonestNativeBook.left q (WhirHonestNativePhysical.rows t p.1 p.2) mem
       (masked_rotation_stage folded pads) 263689 ∧
@@ -308,12 +309,13 @@ theorem rotationFromTrace (buf : List SavedRound)
       (WhirHonestNativePhysical.rows t p.1 p.2) query eq (rotationRead built cpu t p buf get)
       (by rw [depth]; rfl) (by change 262144 ≤ Usize.max; scalar_tac) rfl
   rw [depth] at path
-  refine ⟨folded,?_,path,maskedRotationReplay q _ mem folded pads values otp⟩
+  refine ⟨folded,?_,values,path,maskedRotationReplay q _ mem folded pads values otp⟩
   simp only [lanes.rotation_bank,len,bne_self_eq_false,Bool.false_eq_true,ite_false,run]
 
 def SwitchingStream (buf : List SavedRound) (q : WhirStageRows.Query 0)
     (query : Slice Matrices) (mem : WhirOtp.Memory) (pads : Array U64 100#usize) :=
   ∃ folded, lanes.switching_bank (traceRead built cpu t p) buf query = ok (some folded) ∧
+    FoldedLanes q (WhirHonestNativeRegistry.smallRows t p.1 p.2) folded ∧
     StreamWork (traceRead built cpu t p) buf false 512#usize query folded 12800 12775 ∧
     NativeReplay WhirHonestNativeBook.right q (WhirHonestNativeRegistry.smallRows t p.1 p.2) mem
       (masked_switching_stage folded pads) 40219 ∧
@@ -334,7 +336,7 @@ theorem switchingFromTrace (buf : List SavedRound)
       (WhirHonestNativeRegistry.smallRows t p.1 p.2) query eq (switchingRead built cpu t p buf)
       (by rw [depth]; rfl) (by change 2048 ≤ Usize.max; scalar_tac) rfl
   rw [depth] at path
-  refine ⟨folded,?_,path,maskedSwitchingReplay q _ mem folded pads values otp⟩
+  refine ⟨folded,?_,values,path,maskedSwitchingReplay q _ mem folded pads values otp⟩
   simp only [lanes.switching_bank,len,bne_self_eq_false,Bool.false_eq_true,ite_false,run]
 
 

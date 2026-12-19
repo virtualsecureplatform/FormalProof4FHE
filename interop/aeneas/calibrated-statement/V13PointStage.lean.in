@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirLiftSource (Pairs)
+open MatrixFold (Cube foldAll)
+open lift_budget
+noncomputable section
+
+variable {r : ℕ} {N : Usize}
+
+def foldedCell (v : Array U64 N) (i : Fin r) : Four :=
+  ⟨List.ofFn fun j : Fin 4 => laneAt v (i.val*4+j.val),by rw [List.length_ofFn]; rfl⟩
+
+def routedRows (d : ℕ) (xs : Pairs 0) (src : WhirJointSource.Values r)
+    (addr : Cube (xs.drop d).length → Option (Fin r)) (u : Cube (xs.drop d).length) :
+    Cube (xs.take d).length → WhirPulled.Vector 0 :=
+  match addr u with
+  | none => fun _ => 0
+  | some i => fun low j => src i ((FlatMatrixFold.index _ low).val*4+j.val)
+
+theorem routedBankExact (d : ℕ) (xs : Pairs 0) (src : WhirJointSource.Values r)
+    (addr : Cube (xs.drop d).length → Option (Fin r)) (q : WhirStageRows.Query 0)
+    (v : Array U64 N) (eq : q.xs = xs.take d) (h : FoldedLanes q src v) :
+    foldAll xs (WhirLiftPhysical.flatten d xs (routedRows d xs src addr)) =
+      foldAll (xs.drop d) (WhirLiftSource.expand (xs.drop d) addr (fun i => cellField (foldedCell v i))) := by
+  rw [WhirLiftSource.cut d]
+  congr 1
+  funext u
+  rw [WhirLiftPhysical.by_row]
+  unfold routedRows WhirLiftSource.expand
+  cases addr u with
+  | none => exact WhirLiftPhysical.zero _
+  | some i =>
+    have values := h i
+    rw [eq,FlatMatrixFold.foldAll_eq_cube] at values
+    funext j
+    simpa only [cellField,item4,foldedCell,List.getElem_ofFn] using (values j).symm
+
+theorem switchingBankExact (mu rho : K) (p : Fin 9 → K) (src : WhirJointSource.Values 25)
+    (v : Array U64 100#usize) (i : Fin 25) (q : WhirStageRows.Query 0)
+    (eq : q.xs = (pointPairs mu rho p).take 9) (h : FoldedLanes q src v) :
+    cellField (foldedCell v i) = foldAll (pointPairs mu rho p)
+      (WhirLiftPhysical.flatten 9 _ (routedRows 9 _ src (fun _ => some i))) := by
+  rw [routedBankExact 9 _ src _ q v eq h]
+  rfl
+
+theorem rotationBankExact (mu rho : K) (p : Fin 19 → K) (src : WhirJointSource.Values 186)
+    (v : Array U64 744#usize) (i : Fin 18) (q : WhirStageRows.Query 0)
+    (eq : q.xs = (pointPairs mu rho p).take 16) (h : FoldedLanes q src v) :
+    ∃ out, lanes.rotation_high (foldedCell v (highRow i 0)) (foldedCell v (highRow i 1))
+      (foldedCell v (highRow i 2)) (bankCell (p 16)) (bankCell (p 17)) = ok out ∧
+    cellField out = foldAll (pointPairs mu rho p)
+      (WhirLiftPhysical.flatten 16 (pointPairs mu rho p) (routedRows 16 (pointPairs mu rho p) src
+        (fun u => WhirHonestNativePhysical.route i (FlatMatrixFold.index 3 u)))) := by
+  let last : Fin 3 → K := fun j => p ⟨j.val+16,by omega⟩
+  obtain ⟨out,run,val⟩ := rotationFoldExact (foldedCell v) i last
+  refine ⟨out,run,?_⟩
+  rw [val,PackedSumcheckSubclaim.Query.fold_eq_list,routedBankExact 16 _ src _ q v eq h]
+  change foldAll ((pointPairs mu rho p).drop 16)
+    (fun u => PaddedExtension.encode basis (highTable (foldedCell v) i u)) = _
+  congr 1
+  funext u
+  unfold highTable WhirLiftSource.expand
+  dsimp only
+  cases WhirHonestNativePhysical.route i (FlatMatrixFold.index 3 u) with
+  | none => simp
+  | some j =>
+    funext k
+    exact (PaddedExtension.encode_left (padding := 0) basis _ k).trans
+      (congrFun (basis.equivFun.apply_symm_apply (cellField (foldedCell v j))) k)
+
+end
+end v13_kernel

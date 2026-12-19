@@ -240,8 +240,58 @@ pub trait GkrWriter {
     fn children(&mut self) -> Option<Vec<[Cell; 4]>>;
     /// Fold the layer after committing the children.
     fn fold(&mut self, mu: Cell) -> Option<()>;
-    /// Unmasked folded evaluations in registry order after the final fold.
-    fn terminal(&mut self) -> Option<Vec<Cell>>;
+}
+// Split the final point [mu, rho...] after the two low lane bits.
+// The physical bank is evaluated once for both the terminal and stage frames.
+fn terminal_bank<S: fold::StageRead>(
+    trace: &S,
+    aux: &Auxiliary,
+    mu: Cell,
+    rho: &[Cell],
+) -> Option<(Vec<Cell>, kernel::StagePlan)> {
+    let depth = match rho.len() {
+        20 => 16,
+        10 => 9,
+        _ => return None,
+    };
+    let columns = fold::terminal_columns(mu, rho[0]);
+    let basis = fold::terminal_basis();
+    let mut query = Vec::with_capacity(depth);
+    query.push(fold::terminal_pair(&columns, rho[1]));
+    for &z in &rho[2..=depth] {
+        query.push(fold::terminal_pair(&basis, z));
+    }
+    if depth == 16 {
+        let bank = fold::rotation_bank(trace, &query)?;
+        let row = |i: usize| {
+            [
+                bank[4 * i],
+                bank[4 * i + 1],
+                bank[4 * i + 2],
+                bank[4 * i + 3],
+            ]
+        };
+        let values = (0..18)
+            .map(|i| {
+                let j = fold::rotation_base(i);
+                fold::rotation_high(row(j), row(j + 1), row(j + 2), rho[17], rho[18])
+            })
+            .collect();
+        Some((
+            values,
+            kernel::masked_rotation_stage(bank, &fold::rotation_pads(aux)),
+        ))
+    } else {
+        let bank = fold::switching_bank(trace, &query)?;
+        let values = bank
+            .chunks_exact(4)
+            .map(|x| [x[0], x[1], x[2], x[3]])
+            .collect();
+        Some((
+            values,
+            kernel::masked_switching_stage(bank, &fold::switching_pads(aux)),
+        ))
+    }
 }
 
 struct LayerCursor {
@@ -272,13 +322,27 @@ impl BranchLayers {
         (&self.draws.post, &self.draws.pairs)
     }
 
-    /// Execute the registered GKR schedule and then draw delta.
+    /// Execute GKR and derive the terminal and deferred stage from the same trace.
+    /// Use the returned stage plan for this branch's opening.
     pub fn finish(
         self,
         layout: GkrLayout,
         aux: &Auxiliary,
+        trace: &super::rows::StageTrace<'_>,
         writer: &mut impl GkrWriter,
-    ) -> Option<RegisteredBranch> {
+    ) -> Option<(RegisteredBranch, kernel::StagePlan)> {
+        self.run_layers(layout, aux, writer, |_, mu, rho| {
+            terminal_bank(trace, aux, mu, rho)
+        })
+    }
+
+    fn run_layers<W: GkrWriter, T>(
+        self,
+        layout: GkrLayout,
+        aux: &Auxiliary,
+        writer: &mut W,
+        terminal: impl FnOnce(&mut W, Cell, &[Cell]) -> Option<(Vec<Cell>, T)>,
+    ) -> Option<(RegisteredBranch, T)> {
         let BranchDraws {
             slot,
             salt,
@@ -305,6 +369,8 @@ impl BranchLayers {
         cursor.post.extend(kernel::gkr_masks(offset));
         let zk = cursor.draw(b"LogUp-GKR HyperPlonk ZK mask rho")?;
         writer.start(first, zk)?;
+        let mut last_mu = first;
+        let mut last_rho = Vec::with_capacity(n);
         for depth in 1..=n {
             writer.begin(depth, cursor.draw(b"LogUp-GKR layer batch alpha")?)?;
             let mut claim = None;
@@ -319,6 +385,9 @@ impl BranchLayers {
                 cursor.post.extend(kernel::gkr_poly(depth, round, &p));
                 let rho = cursor.draw(b"LogUp-GKR sumcheck rho")?;
                 claim = Some(fold::gate_next(&p, rho));
+                if depth == n {
+                    last_rho.push(rho);
+                }
                 writer.bind(rho)?;
             }
             let children = writer.children()?;
@@ -326,9 +395,10 @@ impl BranchLayers {
                 return None;
             }
             cursor.post.extend(kernel::gkr_children(depth, &children));
-            writer.fold(cursor.draw(b"LogUp-GKR layer fold mu")?)?;
+            last_mu = cursor.draw(b"LogUp-GKR layer fold mu")?;
+            writer.fold(last_mu)?;
         }
-        let values = writer.terminal()?;
+        let (values, stage) = terminal(writer, last_mu, &last_rho)?;
         if values.len() != layout.sources {
             return None;
         }
@@ -354,13 +424,16 @@ impl BranchLayers {
             fuel,
             cursor.trials,
         )?;
-        Some(RegisteredBranch {
-            post,
-            trials,
-            sums: self.sums,
-            groups,
-            delta,
-        })
+        Some((
+            RegisteredBranch {
+                post,
+                trials,
+                sums: self.sums,
+                groups,
+                delta,
+            },
+            stage,
+        ))
     }
 }
 
@@ -695,7 +768,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
              for line in steps]
     if len(calls) != 17 or not all(calls) or sum(int(call[1]) for call in calls) != 259:
         raise SystemExit("Review lookup inversion product count")
-    if code.count("super::veil::gate_product(") != 39:
+    if code.count("super::veil::gate_product(") != 47:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -809,6 +882,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirRegisteredFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
+                        "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
@@ -875,7 +949,8 @@ def main():
                        "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
                        "V13GkrFrames.lean.in", "V13GkrPath.lean.in", "V13GkrWork.lean.in",
                        "V13TerminalFrame.lean.in", "V13TerminalRegion.lean.in",
-                       "V13TerminalWork.lean.in", "V13LookupLivePath.lean.in",
+                       "V13TerminalWork.lean.in", "V13PointMatrix.lean.in", "V13PointQuery.lean.in",
+                       "V13PointRoute.lean.in", "V13PointStage.lean.in", "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -1037,7 +1112,10 @@ def main():
                      "gkrMasksExact", "gkrPolyExact", "gkrChildrenExact",
                      "gkrExecutionPath", "gkrWorkExact", "terminalFrameExact",
                      "terminalSendExact", "terminalStartExact", "terminalNativeRegions",
-                     "terminalSuffixExact", "terminalDeltaExact"):
+                     "terminalSuffixExact", "terminalDeltaExact",
+                     "pointColumnsExact", "pointBasisExact", "terminalPairExact",
+                     "terminalQueryExact", "rotationBaseExact", "rotationHighExact",
+                     "rotationFoldExact", "routedBankExact", "switchingBankExact", "rotationBankExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1054,6 +1132,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
