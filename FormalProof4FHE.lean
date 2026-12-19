@@ -2456,6 +2456,8 @@ import FormalProof4FHE.TFHE.PBSFourSpan
 import FormalProof4FHE.TFHE.PBSFourReference
 import FormalProof4FHE.TFHE.PBSFourPeel
 import FormalProof4FHE.TFHE.PBSFourChain
+import FormalProof4FHE.TFHE.PBSAfter
+import FormalProof4FHE.TFHE.PBSAfterChain
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

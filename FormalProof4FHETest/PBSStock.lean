@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSFourChain
+import FormalProof4FHE.TFHE.PBSAfterChain
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -249,6 +249,21 @@ open Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
     (stockLaw rows 1).real (Set.ofPred (failed t bits [(0,0),(0,0),(0,0),(0,0)])) ≤ 3/2^41 :=
   Four.four t bits rows
+
+
+-- The first unresolved position follows the four certified calls.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (d : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (failed t b (chain (d+4)))) ≤
+      (22635 + 14764*(d:ℝ))/2^54 + (stockLaw rows 1).real (Set.ofPred (After.afterFour t b d)) :=
+  After.chain_extension t rows b d
+
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) (os : List Op)
+    (hi : 3 ≤ 2*os.length)
+    (h : (stockLaw rows 3).real (Set.ofPred (excess t b os)) ≤ (8817+1620*(os.length:ℝ))/2^54) :
+    (stockLaw rows 3).real (Set.ofPred (failed t b os)) ≤ os.length / 2^40 :=
+  After.joint_sufficient t b rows os hi h
 
 end Conventional
 

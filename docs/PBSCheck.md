@@ -710,9 +710,19 @@ $$
 $$
 
 Here `excess` is the part of `remaining` outside the additional charge.
-Even at $F=G$, a bound of $298G/2^{53}$ on that joint event would
-suffice for $G/2^{40}$. The actual allowance is larger when $F<G$.
-There is no proof yet that this allowance covers all histories.
+[After.joint_excess](../FormalProof4FHE/TFHE/PBSAfterChain.lean)
+retains the one-time secret cost instead of repeating it in each
+gate allowance. With at most $2G$ inputs it gives the stronger bound
+
+$$
+\Pr[\mathrm{failed}]\le
+\frac{1025+4922G+9842F}{2^{54}}+\Pr[\mathrm{excess}].
+$$
+
+The first instruction always reads primary inputs, so $F\le G-1$.
+Consequently `After.joint_sufficient` only needs
+$\Pr[\mathrm{excess}]\le (8817+1620G)/2^{54}$.
+This is still open for arbitrary wiring.
 
 #### Deterministic recurrence and the remaining event
 
@@ -878,6 +888,29 @@ queries. Even parity at a position now allows four nonzero digits,
 so the pigeonhole argument for 920 zeros does not extend directly.
 This leaves a proof obligation for the fifth step and gives no lower
 bound on the probability of an actual failure.
+
+#### Continuing a certified prefix
+
+[After.with_prefix](../FormalProof4FHE/TFHE/PBSAfter.lean) applies to
+any fixed circuit extension. It pays once for the secret, once per
+primary input, and once per gate for the translation method. The
+counting method is charged only for feedback gates in the extension.
+The bound on the prefix's remaining event can be supplied separately.
+The extension may use every earlier register and the same key.
+
+For $D=d+4$ repeated calls, [After.chain_extension](../FormalProof4FHE/TFHE/PBSAfterChain.lean)
+substitutes the four-call certificate and gives
+
+$$
+\Pr[\mathrm{failed}]\le
+\frac{22635+14764d}{2^{54}}+\Pr[\mathrm{afterFour}].
+$$
+
+The open event requires a first failure at gate five or later, no
+previous recurrence of a labeled rotation code, and failure of both
+tests. The sufficient remaining allowance is
+$(42901+1620d)/2^{54}$. This calculation does not use a conditional
+distribution given success of the prefix.
 
 To reproduce the audit and fresh kernel replay from the Lean project,
 run `lake build FormalProof4FHETest.PBSAudit` followed by
