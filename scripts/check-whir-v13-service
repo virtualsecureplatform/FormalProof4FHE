@@ -27,7 +27,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "3093110b73d2a3072f4135a230247b53e5b34b8febcc30503b74350d4e6acc07"
+    linear_digest = "5ce1182b24828e90c3c5e06d50b6cc7dad3d38fb31a15b2f8e60387993af110a"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{GateProof,GateStart};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -992,7 +992,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionTermSelected\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMaskTraceAt\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1206,7 +1206,11 @@ def main():
                        "V13FractionTermStep.lean.in", "V13FractionTermRun.lean.in",
                        "V13FractionTermBranch.lean.in", "V13FractionTermExecution.lean.in",
                        "V13FractionTermColumn.lean.in", "V13FractionTermAnswer.lean.in",
-                       "V13FractionTermRegistered.lean.in",
+                       "V13FractionTermRegistered.lean.in", "V13FractionMaskEmit.lean.in",
+                       "V13FractionGeometric.lean.in", "V13FractionMaskStep.lean.in",
+                       "V13FractionMaskLoop.lean.in", "V13FractionMaskBank.lean.in",
+                       "V13FractionMaskColumn.lean.in", "V13FractionMaskAnswer.lean.in",
+                       "V13FractionMaskRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1263,7 +1267,12 @@ def main():
                    "WhirNativeFractionTermColumns", "WhirNativeFractionTermRotation",
                    "WhirNativeFractionTermLayout", "WhirNativeFractionTermSide",
                    "WhirNativeFractionTermNative", "WhirNativeFractionTermPackage",
-                   "WhirNativeFractionTermSelected"):
+                   "WhirNativeFractionTermSelected", "WhirNativeFractionMaskRows",
+                   "WhirNativeFractionMaskFlat", "WhirNativeFractionMaskPackage",
+                   "WhirNativeFractionMaskPlaced", "WhirNativeFractionMaskTrace",
+                   "WhirNativeFractionMaskSelected", "WhirNativeFractionMaskBridge",
+                   "WhirNativeFractionMaskExtra", "WhirNativeFractionMaskHeads",
+                   "WhirNativeFractionMaskTraceAt"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1571,7 +1580,9 @@ def main():
                      "terminalRotation", "terminalSwitch", "terminalDrawRead", "termPowerNext",
                      "terminalOperand", "terminalStep", "terminalRun", "termBranch", "termCosts",
                      "terminalPairs", "termExecution", "termColumn", "termAnswer", "senderTermLinks",
-                     "senderTerm"):
+                     "senderTerm", "LedgerEmit.forget", "ColumnEmit.empty", "ColumnEmit.append",
+                     "ColumnEmit.length", "columnOne", "geometricRun", "maskRead", "maskStep", "maskLoop",
+                     "maskBank", "maskLength", "maskColumn", "maskAnswer", "senderTrace", "senderMask"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1590,7 +1601,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionTermSelected '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionMaskTraceAt '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

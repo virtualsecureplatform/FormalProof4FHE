@@ -250,16 +250,17 @@ theorem senderReady (size : prior.val.length = 39437)
     (issued : value P w = roots) (hit : Run w Q UT obs)
     (run : stageAccept t p a b v w lc rc bs)
     (heads : bs = Selected) :
-    ∃ l r c s z j,
+    ∃ l r pl pr c s z j,
       FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
         lc rc x y obs fork f l r ∧
+      RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s ∧
       RecordTraffic w P c s j ∧ RecordIssued (Issue bs) P roots w prior z c s ∧
       octets z.val = encodeMany (H).prior := by
   subst bs
   obtain ⟨_,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,hg,initial,both,stg,work,bill,sent,enc⟩ :=
     registeredRecord t p a b bd v roots built cpu w fft spec layout access shape lc rc x y obs
       prior rs size pre issued hit run
-  exact ⟨l,r,c,s,z,_,initial.comparisons,work,sent,enc⟩
+  exact ⟨l,r,pl,pr,c,s,z,_,initial.comparisons,⟨hl,hr,msgs,log,both⟩,work,sent,enc⟩
 
 include access shape in
 /-- A successful run through both saved replies reaches the populated
@@ -270,20 +271,21 @@ theorem registeredInstall (frame : FrameMatch frames profile)
     (pre : octets prior.val = publicEntry t p.1 p.2 U rs)
     (issued : value P w = roots) (hit : Run w Q UT obs)
     (run : stageAccept t p a b v w lc rc bs) (heads : bs = Selected) :
-    ∃ l r c s z j gs dst calls,
+    ∃ l r pl pr c s z j gs dst calls,
       FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
         lc rc x y obs fork f l r ∧
+      RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s ∧
       RecordTraffic w P c s j ∧ RecordIssued (Issue bs) P roots w prior z c s ∧
       SenderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs ∧
       registered_finish (recordArray roots) (baseArray TreeAt) = ok (installedFinish roots TreeAt) ∧
       SenderChild fork domain w ParentAt z (installedFinish roots TreeAt) frames dst calls ∧
       SenderCharge (w := w) P c s RowsAt calls j := by
-  obtain ⟨l,r,c,s,z,j,branches,work,sent,enc⟩ := senderReady t p a b bd v roots built cpu w fft
+  obtain ⟨l,r,pl,pr,c,s,z,j,branches,stages,work,sent,enc⟩ := senderReady t p a b bd v roots built cpu w fft
     spec layout access shape lc rc x y obs bs prior rs size pre issued hit run heads
   obtain ⟨gs,dst,calls,facts⟩ := installRecord t p a b bd v roots built cpu w fft
     spec layout access lc rc x y obs l r bs c s prior z iL iR sideL sideR rs frames frame
     issued hit branches j work sent enc
-  exact ⟨l,r,c,s,z,j,gs,dst,calls,branches,work,sent,facts⟩
+  exact ⟨l,r,pl,pr,c,s,z,j,gs,dst,calls,branches,stages,work,sent,facts⟩
 
 end
 end v13_kernel

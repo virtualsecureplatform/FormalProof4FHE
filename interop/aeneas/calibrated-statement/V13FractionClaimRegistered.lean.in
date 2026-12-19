@@ -231,9 +231,10 @@ theorem registeredLinear (frame : FrameMatch frames profile)
     (pre : octets prior.val = publicEntry t p.1 p.2 U rs)
     (issued : value P w = roots) (hit : Run w Q UT obs)
     (run : stageAccept t p a b v w lc rc bs) (heads : bs = Selected) :
-    ∃ l r c s z j gs dst calls bl dr out log,
+    ∃ l r pl pr c s z j gs dst calls bl dr out log,
       FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
         lc rc x y obs fork f l r ∧
+      RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s ∧
       RecordTraffic w P c s j ∧ RecordIssued (Issue bs) P roots w prior z c s ∧
       SenderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs ∧
       registered_finish (recordArray roots) (baseArray TreeAt) = ok (installedFinish roots TreeAt) ∧
@@ -244,13 +245,13 @@ theorem registeredLinear (frame : FrameMatch frames profile)
       SenderLinear ParentAt (Look).claims w calls out log ∧
       ClaimCharge w P c s RowsAt calls log j out := by
 
-  obtain ⟨l,r,c,s,z,j,gs,dst,calls,branches,work,sent,prepared,done,child,base⟩ :=
+  obtain ⟨l,r,pl,pr,c,s,z,j,gs,dst,calls,branches,stages,work,sent,prepared,done,child,base⟩ :=
     registeredInstall t p a b bd v roots built cpu w fft spec layout access shape
       lc rc x y obs bs prior iL iR sideL sideR rs frames frame size pre issued hit run heads
   obtain ⟨bl,dr,ready⟩ := senderClaimsAt t p a b bd v roots built cpu w fft spec layout
     lc rc x y obs l r bs iL iR sideL sideR rs issued hit branches
   obtain ⟨out,log,linear,ok,paid⟩ := claimStart spec layout child ready base
-  exact ⟨l,r,c,s,z,j,gs,dst,calls,bl,dr,out,log,branches,work,sent,prepared,done,child,
+  exact ⟨l,r,pl,pr,c,s,z,j,gs,dst,calls,bl,dr,out,log,branches,stages,work,sent,prepared,done,child,
     base,ready,linear,ok,paid⟩
 
 end

@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMaskRows (bankRow bank geometric expand)
+open WhirNativeFractionMaskPackage (column)
+open WhirStageExecution (Trace)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (z : K) (l r : SampledStage) (t : Trace 186 × Trace 25)
+local notation "Start" => Vec.with_capacity (Usize × Four) 852#usize
+local notation "Call" => lanes.ledger.stage_masks (bankCell z)
+  (stageUsed 186 (Prod.snd l)) (stageUsed 25 (Prod.snd r))
+
+structure MaskWork (y : SparseWords) : Prop where
+  run : Call = ok (some y)
+  leftPower : WriterLoop ledgerPowerStep (bankCell z,204#usize,bankCell 1) (bankCell (z^204)) 8
+  rightPower : WriterLoop ledgerPowerStep (bankCell z,262331#usize,bankCell 1) (bankCell (z^262331)) 19
+  paths : ∃ b, StageMaskWork 186#usize 29000#usize (z^204) t.1 l Start b ∧
+    StageMaskWork 25#usize 30000#usize (z^262331) t.2 r b y
+  terms : sparseTerms y = WhirNativeFractionMaskPackage.column z t
+  count : (sparseTerms y).length = 852
+  fit : Fits usable (sparseTerms y)
+
+theorem maskColumn (left : StageAnswer l t.1) (right : StageAnswer r t.2) :
+    ∃ y, MaskWork z l r t y := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have empty : sparseTerms Start = [] := rfl
+  obtain ⟨b,runB,a,h⟩ := maskBank 186#usize 29000#usize (z^204) t.1 (by decide)
+    l left Start (by rw [empty]; exact le_trans (by decide) cap)
+  obtain ⟨y,runY,c,k⟩ := maskBank 25#usize 30000#usize (z^262331) t.2 (by decide)
+    r right b (by rw [h.length,empty]; exact le_trans (by decide) cap)
+  have col := h.append k
+  have eq : sparseTerms y = WhirNativeFractionMaskPackage.column z t := by
+    rw [col.terms,empty,List.nil_append]; rfl
+  obtain ⟨e,pa⟩ := ledgerPower z 204#usize
+  obtain ⟨f,pb⟩ := ledgerPower z 262331#usize
+  rw [show (204#usize).val.size = 8 by decide +kernel] at pa
+  rw [show (262331#usize).val.size = 19 by decide +kernel] at pb
+  rw [show (204#usize).val = 204 from rfl] at e
+  rw [show (262331#usize).val = 262331 from rfl] at f
+  rw [show (186#usize).val = 186 from rfl] at runB
+  rw [show (25#usize).val = 25 from rfl] at runY
+  refine ⟨y,?_,pa,pb,⟨b,a,c⟩,eq,by rw [col.length,empty]; rfl,by rw [eq]; exact col.fits⟩
+  simp only [lanes.ledger.stage_masks,maskLength l left 188#usize rfl,
+    maskLength r right 27#usize rfl,bne_self_eq_false,Bool.false_eq_true,ite_false,
+    e,f,runB,runY,bind_tc_ok]
+
+end
+end v13_kernel

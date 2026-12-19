@@ -127,6 +127,7 @@ def RegisteredStageWork (v : Pads) (l r : SampledStage)
       sl+sr = 7211 ∧ ml+mr = 26176
 
 structure StagePair (msgs : Messages) (pl pr : SampledStage) (log : SeedLog) (tape : ReplyTape) : Prop where
+  together : Run w Two msgs log
   sources : Resolved
   paths : ∃ ls rs, log = ls ++ rs ∧
     StageSuccess profile rotationSource v bookL LeftQ RowsL (v 0) BlL lh ops domain desc
@@ -137,6 +138,9 @@ structure StagePair (msgs : Messages) (pl pr : SampledStage) (log : SeedLog) (ta
   work : RegisteredStageWork v pl pr msgs.1.out msgs.2.out
   rotation : pl.1.val.length = 285460 ∧ pl.2.val.length = 190
   switching : pr.1.val.length = 66283 ∧ pr.2.val.length = 29
+
+def RetainedStages (pl pr : SampledStage) (s : ReplyTape) :=
+  ∃ lh rh msgs log, StagePair t p a b bd v roots w spec layout lc rc l r lh rh msgs pl pr log s
 
 end
 end v13_kernel

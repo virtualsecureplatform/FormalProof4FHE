@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMaskRows (bankRow bank geometric expand)
+open WhirNativeFractionMaskPackage (column)
+open WhirStageExecution (Trace)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (n o : Usize) (p : K) (t : Trace n.val) (fit : o.val+4*n.val+4 ≤ 32264)
+
+variable (s : SampledStage)
+
+structure StageMaskWork (x y : SparseWords) : Prop where
+  drawn : WeightPath (stageUsed n.val s.2) (Array.repeat n emptyColumn) 0#usize (bankWeights t.fold.xs) n.val
+  rows : ∃ b, LedgerEmit x b (limb (o.val+4*n.val) p) 4 ∧
+    WriterLoop (stageMaskBody n o p t) (b,0#usize) y n.val
+
+include fit in
+theorem maskBank (h : StageAnswer s t) (x : SparseWords)
+    (room : (sparseTerms x).length+(4+n.val*4) ≤ Usize.max) :
+    ∃ y, lanes.ledger.stage_mask n x o (bankCell p) (stageUsed n.val s.2) = ok y ∧
+      StageMaskWork n o p t s x y ∧ ColumnEmit x y (bank o.val p t) (4+n.val*4) := by
+  obtain ⟨get,steps⟩ := bankChallengesExact (N := n) (stageUsed n.val s.2) h.valid t.gamma.2 t.beta.2
+    t.fold.xs h.prefixWords
+  obtain ⟨k,b,mul,add,vb⟩ := fracScaledAdd o 4#usize n (by change o.val+4*n.val ≤ _; omega)
+  change b.val = o.val+4*n.val at vb
+  obtain ⟨u,run,part⟩ := auxPush x b p (by omega) (by omega)
+  rw [vb] at part
+  obtain ⟨y,eq,path,rest⟩ := maskLoop n o p t fit u (by rw [part.length]; omega)
+  refine ⟨y,?_,⟨steps,u,part,path⟩,part.forget.append rest⟩
+  simp only [lanes.ledger.stage_mask,get,mul,add,run,eq,bind_tc_ok]
+
+theorem maskLength {r : ℕ} {tr : Trace r} (h : StageAnswer s tr) (b : Usize) (e : b.val = r+2) :
+    Slice.len (stageUsed r s.2) = b := by
+  have len := congrArg List.length h.prefixWords
+  simp only [List.length_map,List.length_cons,List.length_ofFn] at len
+  scalar_tac
+
+end
+end v13_kernel

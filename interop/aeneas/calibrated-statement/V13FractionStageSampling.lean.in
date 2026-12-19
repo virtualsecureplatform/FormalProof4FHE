@@ -130,7 +130,7 @@ theorem stagePairReady (saved : Resolved) {msgs : Messages} {log : SeedLog}
   rw [saved.rotationSize] at h1
   rw [saved.switchingSize] at h2
   obtain ⟨tape,count⟩ := stageRecording h1 h2
-  refine ⟨pl,pr,tape,saved,⟨ls,rs,rfl,hl,hr⟩,⟨a1+a2,count⟩,?_,?_,?_⟩
+  refine ⟨pl,pr,tape,run,saved,⟨ls,rs,rfl,hl,hr⟩,⟨a1+a2,count⟩,?_,?_,?_⟩
   · exact registeredBankWork v p _ _ _ _ _ _ _ _ hl.answer.valid hr.answer.valid
       hl.answer.prefixWords hr.answer.prefixWords
   · have cap := hl.live.format
