@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable (a b : Usize) (z : K) (k : ℕ)
+
+def aliasLaneBody (x : SparseWords × Four × Usize) :=
+  lanes.ledger.alias_lanes_loop.body a b (bankCell z) x.1 x.2.1 x.2.2
+
+theorem aliasLaneStep (ca : a.val + 4 ≤ 32264) (cb : b.val + 4 ≤ 32264)
+    (x : SparseWords) (i : Usize) (lt : i.val < 4)
+    (room : (sparseTerms x).length + 2 ≤ Usize.max) :
+    ∃ y j, aliasLaneBody a b z (x,bankCell (z^(k+i.val)),i) =
+        ok (cont (y,bankCell (z^(k+(i.val+1))),j)) ∧ j.val = i.val+1 ∧
+      sparseTerms y = sparseTerms x ++ lane a.val b.val z k ⟨i.val,lt⟩ := by
+  obtain ⟨u,eu,vu⟩ := fracOffset a i (by omega)
+  obtain ⟨v,ev,vv⟩ := fracOffset b i (by omega)
+  obtain ⟨t,et,ht⟩ := emitOne x u (-(z^(k+i.val)))
+    (by simp only [sparseTerms,List.length_map] at room; omega)
+  obtain ⟨y,ey,hy⟩ := emitOne t v (z^(k+i.val)) (by
+    have h := congrArg List.length ht
+    rw [List.length_append,List.length_singleton,sparseTerms,List.length_map] at h
+    omega)
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  refine ⟨y,j,?_,vj,?_⟩
+  · rw [← Nat.add_assoc,pow_succ]
+    simp only [aliasLaneBody,lanes.ledger.alias_lanes_loop.body,
+      ite_eq_left (show i < 4#usize from lt),eu,auxMinus,et,ev,ey,ledgerTimes,ej,bind_tc_ok]
+  · rw [hy,ht,vu,vv,List.append_assoc]; rfl
+
+end
+end v13_kernel

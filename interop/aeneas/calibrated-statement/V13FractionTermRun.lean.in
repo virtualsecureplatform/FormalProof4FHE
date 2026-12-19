@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+open WhirLookupLayout (assignment)
+open WhirNativeFractionMultiTag (topGroup bottomGroup)
+open WhirNativeFractionTermNative (topFirst bottomFirst)
+variable {m n : ℕ} {s : Setup} (c : Chain s n m) (d : WhirGkrTerminal.Data s)
+    (rot : Bool) (f w : Usize) (z : K) (draws : OrderedPairs)
+
+def terminalCost (rot : Bool) (i : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | n+1 => 16+terminalWidth rot i + terminalCost rot (i+1) n
+
+theorem terminalRun (data : TermData c rot f w draws) (x : SparseWords)
+    (room : (sparseTerms x).length + w.val*36 ≤ Usize.max) :
+    ∃ y, lanes.ledger.terminal_slots x (rot,w,f) draws.deref (bankCell (point c 0))
+        (bankCell z) (bankCell (termPower c d z 0)) = ok y ∧
+      WriterLoop (terminalBody c rot f w z draws) (x,bankCell (termPower c d z 0),0#usize)
+        y w.val ∧ LedgerEmit x y (side z c d rot f.val) (terminalCost rot 0 w.val) := by
+  have width := data.width
+  have aux (r : ℕ) (t : SparseWords) (i : Usize)
+      (eq : i.val+r = w.val) (space : (sparseTerms t).length+r*36 ≤ Usize.max) :
+      ∃ y, WriterLoop (terminalBody c rot f w z draws) (t,bankCell (termPower c d z i.val),i) y r ∧
+        LedgerEmit t y (factorSuffix (slotTerms z c d rot f.val) i.val) (terminalCost rot i.val r) := by
+    induction r generalizing t i with
+    | zero =>
+      have fin : i.val = slots s.keys := by omega
+      have no : ¬ i < w := by change ¬ i.val < w.val; omega
+      refine ⟨t,.stop ?_,?_⟩
+      · simp only [terminalBody,lanes.ledger.terminal_slots_loop.body,ite_eq_right no]
+      · rw [fin,factorStop,terminalCost]
+        exact .empty _
+    | succ r ih =>
+      have lt : i.val < slots s.keys := by omega
+      obtain ⟨u,j,step,pos,part⟩ := terminalStep c d rot f w z draws data t i lt (by omega)
+      obtain ⟨v,path,rest⟩ := ih u j (by omega)
+        (by rw [part.length]; have := terminalWidthLe rot i.val; omega)
+      rw [pos] at path rest
+      refine ⟨v,.more step path,?_⟩
+      rw [factorStep _ lt,terminalCost]
+      exact part.append rest
+  obtain ⟨y,path,done⟩ := aux w.val x 0#usize (Nat.zero_add _) room
+  rw [show (0#usize).val = 0 by rfl,factorStart] at done
+  refine ⟨y,?_,path,done⟩
+  simp only [lanes.ledger.terminal_slots,gateOne,gateDifferenceExact,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable (a b : Usize) (z : K) (k : ℕ) (ca : a.val + 4 ≤ 32264) (cb : b.val + 4 ≤ 32264)
+
+include ca cb in
+theorem aliasLaneRun (x : SparseWords) (room : (sparseTerms x).length + 8 ≤ Usize.max) :
+    ∃ y, WriterLoop (aliasLaneBody a b z) (x,bankCell (z^k),0#usize)
+        (bankCell (z^(k+4)),y) 4 ∧
+      sparseTerms y = sparseTerms x ++ joined (lane a.val b.val z k) := by
+  have aux (n : ℕ) (t : SparseWords) (i : Usize) (eq : i.val+n = 4)
+      (space : (sparseTerms t).length + n*2 ≤ Usize.max) :
+      ∃ y, WriterLoop (aliasLaneBody a b z) (t,bankCell (z^(k+i.val)),i)
+          (bankCell (z^(k+4)),y) n ∧
+        sparseTerms y = sparseTerms t ++ factorSuffix (lane a.val b.val z k) i.val := by
+    induction n generalizing i t with
+    | zero =>
+      have fin : i.val = 4 := by omega
+      have no : ¬ i < 4#usize := by change ¬ i.val < 4; omega
+      rw [fin,factorStop,List.append_nil]
+      exact ⟨t,.stop (by
+        simp only [aliasLaneBody,lanes.ledger.alias_lanes_loop.body,ite_eq_right no]),rfl⟩
+    | succ n ih =>
+      have lt : i.val < 4 := by omega
+      obtain ⟨u,j,step,pos,part⟩ := aliasLaneStep a b z k ca cb t i lt (by omega)
+      obtain ⟨y,path,last⟩ := ih u j (by omega)
+        (by rw [part,List.length_append,show (lane a.val b.val z k ⟨i.val,lt⟩).length = 2 from rfl]
+            omega)
+      rw [pos] at path last
+      refine ⟨y,.more step path,?_⟩
+      rw [last,part,List.append_assoc,factorStep _ lt]
+  obtain ⟨y,path,done⟩ := aux 4 x 0#usize rfl room
+  rw [show (0#usize).val = 0 by rfl,factorStart] at done
+  exact ⟨y,path,done⟩
+
+end
+end v13_kernel

@@ -27,7 +27,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "4a179c88037f91ce0c29558517e25f83c2a258ee6cfeeca95cbd949458665420"
+    linear_digest = "3093110b73d2a3072f4135a230247b53e5b34b8febcc30503b74350d4e6acc07"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{GateProof,GateStart};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -992,7 +992,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMultiSlots\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionTermSelected\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1197,6 +1197,16 @@ def main():
                        "V13FractionMultiSide.lean.in", "V13FractionMultiPower.lean.in",
                        "V13FractionMultiColumn.lean.in", "V13FractionMultiInputs.lean.in",
                        "V13FractionMultiAnswer.lean.in", "V13FractionMultiRegistered.lean.in",
+                       "V13FractionAliasStep.lean.in", "V13FractionAliasLane.lean.in",
+                       "V13FractionAliasRead.lean.in", "V13FractionAliasVisit.lean.in",
+                       "V13FractionAliasPath.lean.in", "V13FractionAliasRun.lean.in",
+                       "V13FractionAliasWork.lean.in", "V13FractionAliasPair.lean.in",
+                       "V13FractionTermFold.lean.in", "V13FractionTermRotation.lean.in",
+                       "V13FractionTermSwitch.lean.in", "V13FractionTermDraws.lean.in",
+                       "V13FractionTermStep.lean.in", "V13FractionTermRun.lean.in",
+                       "V13FractionTermBranch.lean.in", "V13FractionTermExecution.lean.in",
+                       "V13FractionTermColumn.lean.in", "V13FractionTermAnswer.lean.in",
+                       "V13FractionTermRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1247,7 +1257,13 @@ def main():
                    "WhirNativeFractionAuxTop", "WhirNativeFractionAuxInner", "WhirNativeFractionAuxLayer",
                    "WhirNativeFractionAuxBranch", "WhirNativeFractionAuxView",
                    "WhirNativeFractionMultiTag", "WhirNativeFractionMultiTerms",
-                   "WhirNativeFractionMultiSlots"):
+                   "WhirNativeFractionMultiSlots", "WhirNativeFractionAliasIndex",
+                   "WhirNativeFractionAliasTerms", "WhirNativeFractionTermSplit",
+                   "WhirNativeFractionTermFold", "WhirNativeFractionTermRead",
+                   "WhirNativeFractionTermColumns", "WhirNativeFractionTermRotation",
+                   "WhirNativeFractionTermLayout", "WhirNativeFractionTermSide",
+                   "WhirNativeFractionTermNative", "WhirNativeFractionTermPackage",
+                   "WhirNativeFractionTermSelected"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1549,7 +1565,13 @@ def main():
                      "multSumRun", "multShortRead", "multWeightsStep", "multWeightsNext",
                      "multWeightsRun", "multWeightsFit", "multiSideRun", "multPowerRun", "multPowerSlots",
                      "multiColumn", "sourcePair", "multiPositions", "multiAnswer", "senderMultiLinks",
-                     "senderMulti"):
+                     "senderMulti", "aliasLaneStep", "aliasLaneRun", "aliasRead", "aliasAddress",
+                     "aliasLengths", "aliasVisit", "AliasPath.run", "aliasVisits", "aliasSmall",
+                     "aliasRun", "aliasWork", "aliasPair", "terminalFold", "terminalWidthLe",
+                     "terminalRotation", "terminalSwitch", "terminalDrawRead", "termPowerNext",
+                     "terminalOperand", "terminalStep", "terminalRun", "termBranch", "termCosts",
+                     "terminalPairs", "termExecution", "termColumn", "termAnswer", "senderTermLinks",
+                     "senderTerm"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1568,7 +1590,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionMultiSlots '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionTermSelected '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

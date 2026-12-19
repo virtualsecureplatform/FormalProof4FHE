@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N) (base : Usize)
+  (z : K) (k : ℕ) (size : N.val = b.size) (off : base.val = b.off)
+  (small : b.size ≤ 25) (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+aliasRows b i))
+
+include size roots off small in
+theorem aliasVisit (x : SourceId b) (i : Usize) (pos : i.val = x.val) (t : SparseWords)
+    (room : (sparseTerms t).length + 8 ≤ Usize.max) :
+    ∃ y j, aliasBody v base z (t,P x.val,i) = ok (cont (y,P (x.val+1),j)) ∧
+      j.val = x.val+1 ∧ sparseTerms y = sparseTerms t ++ equalities b z k x ∧
+      AliasCharge z t y (P x.val) (P (x.val+1)) (WhirUsedSources.arity b x) := by
+  obtain ⟨r,read,rep⟩ := aliasRead b v size roots i x pos
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  change j.val = i.val+1 at vj
+  have yes : i < N := by change i.val < N.val; omega
+  dsimp only
+  rw [aliasNext b x]
+  by_cases eq : srcRep b x = x
+  · have same : r = i := UScalar.eq_of_val_eq (by rw [rep,pos,eq])
+    rw [ite_eq_left eq,Nat.add_zero]
+    refine ⟨t,j,?_,by omega,?_,.inl ⟨by rw [WhirUsedSources.arity,ite_eq_left eq],rfl,rfl⟩⟩
+    · simp only [aliasBody,lanes.ledger.alias_rows_loop.body,yes,ite_true,read,same,
+        bne_self_eq_false,Bool.false_eq_true,ite_false,ej,bind_tc_ok]
+    · rw [equalities,ite_eq_left eq,List.append_nil]
+  · have ne : r ≠ i := fun h => eq (Fin.ext (by rw [← rep,← pos,h]))
+    rw [ite_eq_right eq,← Nat.add_assoc]
+    obtain ⟨e,a,ee,ea,va,ca⟩ := aliasAddress b base off x i pos
+    obtain ⟨d,c,ed,ec,vc,cc⟩ := aliasAddress b base off _ r rep
+    obtain ⟨y,path,terms⟩ := aliasLaneRun a c z (k+aliasRows b x.val) ca cc t room
+    have run : lanes.ledger.alias_lanes t a c (bankCell z) (P x.val) =
+        ok (bankCell (z^(k+aliasRows b x.val+4)),y) := path.run
+    refine ⟨y,j,?_,by omega,?_,.inr ⟨?_,a,c,?_⟩⟩
+    · simp only [aliasBody,lanes.ledger.alias_rows_loop.body,yes,ite_true,read,bne_iff_ne.mpr ne,
+        ee,ea,ed,ec,run,ej,bind_tc_ok]
+    · rw [terms,va,vc,equalities,ite_eq_right eq]
+      rfl
+    · rw [WhirUsedSources.arity,ite_eq_right eq]
+    · rw [WhirUsedSources.arity,ite_eq_right eq]
+      exact path
+
+end
+end v13_kernel

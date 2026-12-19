@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+open WhirLookupLayout (assignment)
+open WhirNativeFractionMultiTag (topGroup bottomGroup)
+open WhirNativeFractionTermNative (topFirst bottomFirst)
+variable {m n : ℕ} {s : Setup} (c : Chain s n m) (d : WhirGkrTerminal.Data s)
+    (rot : Bool) (f w : Usize) (z : K) (draws : OrderedPairs)
+
+theorem terminalDrawRead (ds : draws.val = orderedPairs c.stage.draws)
+    (i : WhirTopFraction.Row s) (j : Usize) (eq : j.val = (assignment s.keys i).val) :
+    Slice.index_usize draws.deref j = ok
+      (bankCell (challenge c i).1,bankCell (challenge c i).2) := by
+  have lt : j.val < draws.val.length := by
+    rw [ds,orderedPairs,List.length_ofFn,eq]
+    exact (assignment s.keys i).isLt
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec draws.deref j lt)
+  rw [read]
+  change ok (draws.val[j.val]'lt) = _
+  simp only [ds,orderedPairs,List.getElem_ofFn,eq,challenge]
+
+def termPower (i : ℕ) :=
+  z^(WhirTerminalCircuit.beginAt c+1+WhirUsedSources.count d.bank+2*i)
+
+theorem termPowerNext (i : ℕ) :
+    termPower c d z i * z * z = termPower c d z (i+1) := by
+  rw [termPower,termPower,← pow_succ,← pow_succ]
+  congr 1
+
+def terminalBody (t : LedgerState) :=
+  let mu := point c 0
+  lanes.ledger.terminal_slots_loop.body (rot,w,f) draws.deref (bankCell mu) (bankCell z)
+    (bankCell (1-mu)) t.1 t.2.1 t.2.2
+
+end
+end v13_kernel

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+theorem terminalSwitch (x : SparseWords) (i : Usize) (p y : K)
+    (lt : i.val < 13) (room : (sparseTerms x).length+20 ≤ Usize.max) :
+    ∃ t, lanes.ledger.switching_terms x i (bankCell y) (bankCell p) = ok t ∧
+      LedgerEmit x t (switching p y i.val) (terminalWidth false i.val) := by
+  obtain ⟨d,o,ed,eo,vo⟩ := fracScaledAdd 26727#usize 4#usize i
+    (by change 26727+4*i.val ≤ _; omega)
+  change o.val = 26727+4*i.val at vo
+  obtain ⟨t,et,part⟩ := auxPush x o p (by omega) (by omega)
+  simp only [lanes.ledger.switching_terms,ed,eo,ledgerTimes,et,bind_tc_ok,
+    switching,terminalWidth,Bool.false_eq_true,ite_false,← vo]
+  by_cases zero : i = 0#usize
+  · have eq : i.val = 0 := zero ▸ rfl
+    obtain ⟨u,eu,done⟩ := auxPush t 26779#usize (p*y) (by decide) (by rw [part.length]; omega)
+    simp only [ite_eq_left zero,ite_eq_left eq,eu]
+    exact ⟨u,rfl,part.append done⟩
+  · have nz : i.val ≠ 0 := fun h => zero (UScalar.eq_of_val_eq h)
+    obtain ⟨r,u,er,eu,done⟩ := auxAppend t o 48#usize (p*y)
+      (by change o.val+48+4 ≤ _; omega) (by rw [part.length]; omega)
+    simp only [ite_eq_right zero,ite_eq_right nz,er,eu,bind_tc_ok]
+    by_cases last : i = 12#usize
+    · simp only [last,bne_self_eq_false,Bool.false_eq_true,ite_false]
+      exact ⟨u,rfl,part.append done⟩
+    · have ne : i.val ≠ 12 := fun h => last (UScalar.eq_of_val_eq h)
+      obtain ⟨g,w,eg,ew,tail⟩ := auxAppend u o 52#usize (p*y*y)
+        (by change o.val+52+4 ≤ _; omega) (by rw [done.length,part.length]; omega)
+      simp only [ite_eq_right ne,bne_iff_ne.mpr last,ite_true,eg,ew,bind_tc_ok]
+      exact ⟨w,rfl,(part.append done).append tail⟩
+
+end
+end v13_kernel

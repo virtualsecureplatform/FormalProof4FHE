@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+theorem terminalRotation (x : SparseWords) (i : Usize) (p y : K)
+    (lt : i.val < 18) (room : (sparseTerms x).length+20 ≤ Usize.max) :
+    ∃ t, lanes.ledger.rotation_terms x i (bankCell y) (bankCell p) = ok t ∧
+      LedgerEmit x t (WhirNativeFractionTermColumns.rotation p y i.val) (terminalWidth true i.val) := by
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.div_spec i (y := 9#usize) (by decide))
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec i (y := 9#usize) (by decide))
+  change s.val = i.val/9 at vs
+  change j.val = i.val%9 at vj
+  obtain ⟨b,o,eb,eo,vo⟩ := fracScaledAdd 15082#usize 32#usize s
+    (by change 15082+32*s.val ≤ _; omega)
+  obtain ⟨a,f,ea,ef,vf⟩ := fracScaledAdd 15146#usize 4#usize s
+    (by change 15146+4*s.val ≤ _; omega)
+  change o.val = 15082+32*s.val at vo
+  change f.val = 15146+4*s.val at vf
+  simp only [lanes.ledger.rotation_terms,es,ej,eb,eo,ea,ef,bind_tc_ok,
+    WhirNativeFractionTermColumns.rotation,terminalWidth,ite_true,← vj,← vs,← vo,← vf]
+  by_cases h : j.val < 8
+  · obtain ⟨d,u,ed,eu,vu⟩ := fracScaledAdd o 4#usize j
+      (by change o.val+4*j.val ≤ _; omega)
+    change u.val = o.val+4*j.val at vu
+    obtain ⟨t,et,part⟩ := auxPush x u p (by omega) (by omega)
+    simp only [ite_eq_left (show j < 8#usize from h),ite_eq_left h,ed,eu,et,bind_tc_ok,← vu]
+    by_cases low : j.val < 4
+    · obtain ⟨w,ew,done⟩ := auxPush t f (p*y) (by omega) (by rw [part.length]; omega)
+      simp only [ite_eq_left (show j < 4#usize from low),ite_eq_left low,ledgerTimes,ew,bind_tc_ok]
+      exact ⟨w,rfl,part.append done⟩
+    · simp only [ite_eq_right (show ¬ j < 4#usize from low),ite_eq_right low]
+      exact ⟨t,rfl,part⟩
+  · simp only [ite_eq_right (show ¬ j < 8#usize from h),ite_eq_right h,auxMinus,bind_tc_ok]
+    obtain ⟨o1,x1,e1,r1,h1⟩ := auxAppend x o 16#usize (-p)
+      (by change o.val+16+4 ≤ _; omega) (by omega)
+    obtain ⟨o2,x2,e2,r2,h2⟩ := auxAppend x1 o 20#usize (-p)
+      (by change o.val+20+4 ≤ _; omega) (by rw [h1.length]; omega)
+    obtain ⟨o3,x3,e3,r3,h3⟩ := auxAppend x2 o 24#usize (-p)
+      (by change o.val+24+4 ≤ _; omega) (by rw [h2.length,h1.length]; omega)
+    obtain ⟨o4,x4,e4,r4,h4⟩ := auxAppend x3 o 28#usize (-p)
+      (by change o.val+28+4 ≤ _; omega) (by rw [h3.length,h2.length,h1.length]; omega)
+    obtain ⟨x5,r5,h5⟩ := auxPush x4 f p
+      (by omega) (by rw [h4.length,h3.length,h2.length,h1.length]; omega)
+    refine ⟨x5,?_,(((h1.append h2).append h3).append h4).append h5⟩
+    simp only [e1,r1,e2,r2,e3,r3,e4,r4,r5,bind_tc_ok]
+
+end
+end v13_kernel

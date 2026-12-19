@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N) (base : Usize)
+  (z : K) (k : ℕ) (size : N.val = b.size) (off : base.val = b.off)
+  (small : b.size ≤ 25) (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+aliasRows b i))
+
+local notation "Last" => bankCell (z^(k+WhirUsedSources.count b))
+
+structure AliasWork (x y : SparseWords) : Prop where
+  run : lanes.ledger.alias_rows x v base (bankCell z) (bankCell (z^k)) = ok (Last,y)
+  steps : AliasPath v base z x (bankCell (z^k)) 0#usize y Last b.size (WhirUsedSources.count b)
+  terms : sparseTerms y = sparseTerms x ++ aliasTerms b z k
+  count : (sparseTerms y).length = (sparseTerms x).length + 2*WhirUsedSources.count b
+  fit : Fits usable (aliasTerms b z k)
+
+include size off roots small in
+theorem aliasWork (x : SparseWords) (room : (sparseTerms x).length+b.size*8 ≤ Usize.max) :
+    ∃ y, AliasWork b v base z k x y := by
+  obtain ⟨y,r,path,charge,terms,len⟩ := aliasRun b v base z k size off small roots
+    x 0#usize b.size (Nat.zero_add _) room
+  have zero : (0#usize).val = 0 := rfl
+  simp only [zero,aliasZero,Nat.add_zero,Nat.zero_add,aliasFull,factorStart] at charge path terms
+  subst r
+  exact ⟨y,(AliasPath.run _ _ _ path).run,path,terms,len,
+    WhirStageWeights.fits_joined (equalitiesFit b z k)⟩
+
+end
+end v13_kernel
