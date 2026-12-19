@@ -1927,6 +1927,118 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting only until the first failure
+
+The [stopped log](../FormalProof4FHE/TFHE/PBSStoppedTrace.lean)
+records every later switch request and rotation frame through the first
+failed output, or the end of the program if no failure occurs. A frame
+consists of the body cell and the mask angles. For any fixed present
+frame $y$, the later evaluation starts with its ciphertext already
+in the register file. [Replaying just the observed frames](../FormalProof4FHE/TFHE/PBSStoppedReplay.lean)
+then reproduces the stopped log and its success or failure.
+
+Fix the key apart from the switch-mask table $W$, and fix the present
+registers. For an accepted frame $y$, let $N_y$ be the tables that
+produce $y$ at this gate. A direction is a choice of one coefficient
+for each switch slot over the ring of 16-bit words. It acts on a
+request by the signed digit sum used in key switching. If a direction
+gives one on the current request and zero on every request in a later
+log, translation of $W$ leaves that log unchanged and averages the
+current response over **all** masks. The
+[contribution cancels exactly](../FormalProof4FHE/TFHE/PBSStoppedCancel.lean)
+even if later requests are mutually dependent. Requests after the
+first failure impose no constraint.
+
+Let $B_y$ consist of tables whose continuation from $y$ fails and
+whose stopped log admits no such direction. Put $M$ equal to the
+number of switch-mask tables. At this file the exact contribution to
+the signed correction $C$ defined below is the
+[integer count](../FormalProof4FHE/TFHE/PBSStoppedScore.lean)
+
+$$
+ M^{-2}\sum_{y\ {\rm accepted}}
+ \left(M\lvert N_y\cap B_y\rvert-\lvert N_y\rvert\lvert B_y\rvert\right).
+$$
+
+[**Stopped.exact_total**](../FormalProof4FHE/TFHE/PBSStoppedAccount.lean)
+averages and sums these counts with the same comparison weights as
+$C$. The counts can be negative. This is an exact finite expression
+and there is no claim that enumerating the tables is practical.
+
+##### Sharper bounds for linked suffixes
+
+The following [joint bounds](../FormalProof4FHE/TFHE/PBSParityExamples.lean)
+apply to the actual fixed program with one shared key. Linked means
+that each gate after the first reads the latest output on at least
+one socket. The other socket is unrestricted. In the last column
+each gate reads the latest output twice, starting by reading the
+first primary twice. All columns cover a wrong bit or violation of the
+strict radius at any gate.
+
+| Radius | Maximum $G$ for column 3 | Joint bound | Linked, $G\le4096$ | Self-NAND, $G\le4096$ |
+|---|---:|---:|---:|---:|
+| $1/42$ | 4,379 | $G/2^{190}$ | $2^{-178}$ | $2^{-180}$ |
+| $1/44$ | 4,409 | $G/2^{184}$ | $2^{-172}$ | $2^{-182}$ |
+| $1/46$ | 4,501 | $G/2^{165}$ | $2^{-153}$ | $2^{-163}$ |
+| $1/48$ | 4,583 | $G/2^{148}$ | $2^{-136}$ | $2^{-146}$ |
+| $1/55$ | 4,804 | $G/2^{102}$ | $2^{-90}$ | $2^{-101}$ |
+| $1/69$ | 5,060 | $G/2^{49}$ | $2^{-37}$ | $2^{-48}$ |
+
+See [**Parity.joint42** and related bounds](../FormalProof4FHE/TFHE/PBSParityJoint.lean)
+and [**Parity.diagonal**](../FormalProof4FHE/TFHE/PBSParitySelf.lean).
+The different exponents at $1/42$ and $1/44$ reflect which local
+estimates are tightest in the proof. A certificate for a smaller
+radius also applies to a larger one.
+
+At $1/72$ the bound is $G/2^{42}$ through 5,093 gates. At $1/55$
+one budget of $2^{-61}$ covers 5,000 gates.
+The [terminal estimates](../FormalProof4FHE/TFHE/PBSParityTerminal.lean)
+also apply to the corrections from a linked suffix of **any** program.
+After an arbitrary earlier prefix, the last 4,096 linked corrections
+change $C$ by at most $2^{-249}$ in absolute value, or at most
+$2^{-61}$ for 5,000. Each earlier correction still evaluates its
+entire continuation including this suffix. The suffix estimate
+alone gives no bound on the earlier corrections.
+
+**Counting unit pivots.** The earlier signed list count controlled
+the loss of a stride-four shift. For exact cancellation we need a unit
+shift. When that shift is unavailable, the
+[doubled marks](../FormalProof4FHE/TFHE/PBSParityColumns.lean)
+modulo four vanish on directions annihilating all earlier requests.
+With $m$ earlier requests, at most $m$ chosen slots suffice to
+recover all slot parities. For the digits $-2,-1,0,1$ the remaining
+ambiguity is the sign at magnitude one. At each of 2,758 places
+[encode](../FormalProof4FHE/TFHE/PBSParityDigit.lean) whether the
+digit is $+1$, plus the selected parity information. This costs
+at most two, three or four symbols when zero, one or two slots
+are selected. Thus the
+[list size](../FormalProof4FHE/TFHE/PBSParitySize.lean) is bounded
+by $(9/4)^{2758}(4/3)^m=2^{5516}(3/4)^{5516-m}$. It fits the
+same signed list estimate, now for unit shifts.
+
+For a linked segment whose first request is active, the
+[unconditional mass of losing a unit pivot](../FormalProof4FHE/TFHE/PBSParitySequence.lean)
+during $m\le5516$ further gates is bounded by
+$Q_m=(209/28)2^{40}(181/209)^{5516-m}$. This bounds the joint
+event of activity and loss. The starting registers may depend on
+the entire ring tape and all primitive errors, and are held fixed
+as the switch table varies. Maximizing over these registers bounds
+the [absolute correction](../FormalProof4FHE/TFHE/PBSParityTwoSides.lean)
+even when averaging over a comparison prefix. For any test valued in
+$[0,1]$ the [variation estimate](../FormalProof4FHE/TFHE/PBSParityVariation.lean)
+uses the test and its complement. Summing gives a
+[total allowance](../FormalProof4FHE/TFHE/PBSParityCut.lean) of
+$(181/28)Q_m$ for the last $m$ corrections.
+
+**Limit of this proof method.** With probability at least
+$1-2^{-40}$, a linked program of length at least 5,117 passes
+the existing stride-four test at most 5,573 times in total.
+[**Parity.ceiling5117**](../FormalProof4FHE/TFHE/PBSParityCapacity.lean)
+combines the unit bound for the first 5,117 actual requests with
+the deterministic inequality $14S+2U\le88256$ for stride-four
+and unit counts. This restricts that test. It implies no lower
+bound on failure of the actual circuit.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

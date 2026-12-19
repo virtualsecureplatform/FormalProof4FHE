@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSHybridStock
+import FormalProof4FHE.TFHE.PBSParityCapacity
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1121,6 +1121,38 @@ example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) →
     (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
       (Cone.distinct n os).length * (1/2^40) :=
   Hybrid.via48 t b r h os
+
+open Gates.Renew.Direct.History.Circuit
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) :
+    Stopped.total t 42 b r os ≤ (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ∧
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ≤
+      Stopped.total t 42 b r os + Hybrid.estimate 190 193 (Hybrid.pairs os) os.length :=
+  Stopped.precision t 42 b r Hybrid.budget42 os
+
+
+open Gates.Renew.Direct.History.Circuit
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4379) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ≤ os.length * (1/2^190) :=
+  Parity.linked42 t b r os h hn
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4096) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤ 1/2^136 :=
+  Parity.joint48 t b r os h hn
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 44 (chain 4096))) ≤ 1/2^182 :=
+  Parity.self44 t b r 4096 le_rfl
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (xs ys : List Op) (h : Fiber.linked ys) (hn : ys.length ≤ 5000) :
+    |Hybrid.shared t 48 b r (ys ++ xs) - Parity.early t 48 b r xs ys| ≤ 1/2^61 :=
+  Parity.last5000 t 48 b r xs ys h hn
+
 end Conventional
 
 namespace ThreeNand
