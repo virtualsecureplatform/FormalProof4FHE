@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSConeFan
+import FormalProof4FHE.TFHE.PBSCoupledLocal
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -369,6 +369,23 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (copies : ℕ) :
     (stockLaw rows 1).real {v | Layer.missed b t v (Cone.fan 28 copies)} ≤ 1/2^40 :=
   Cone.fan40 b rows t 28 copies (by decide)
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Coupled.Rate 55 84 := Coupled.rate55
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Slide.check n (o::os)) (hn : (o::os).length ≤ 847) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Coupled.fault 55 b t os o)) ≤ 1/2^40 :=
+  Coupled.local55 b t rows os o h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Slide.check n (Cone.schedule n os o))
+    (hn : (Cone.schedule n os o).length ≤ 847) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Coupled.fault 55 b t os o)) ≤ 1/2^40 :=
+  Coupled.cone55 b t rows os o h hn
 
 end Conventional
 

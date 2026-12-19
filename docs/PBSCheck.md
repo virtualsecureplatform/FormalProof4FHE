@@ -647,6 +647,88 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Joint concentration at 1/55 turn
+
+[**Coupled.local55**](../FormalProof4FHE/TFHE/PBSCoupledLocal.lean)
+proves a stock NAND renewal bound of $2^{-40}$ for the event
+
+$$
+|e_1|<1/42,\quad |e_2|<1/42,\quad |e_{\rm out}|\ge 1/55.
+$$
+
+The distances are circular distances from the *intended* torus encodings,
+so a wrong decoded bit also misses this target. The probability uses
+the original joint draw, with a single evaluation key reused throughout.
+The proof applies to any gate whose prefix through that gate passes
+[`Slide.check`](#branching-circuits-through-847-gates) with at most 847
+instructions. [**Coupled.cone55**](../FormalProof4FHE/TFHE/PBSCoupledLocal.lean)
+accepts the same test on the reduced `Cone.schedule` for that gate.
+No fresh operand or independent intermediate error is required.
+The exact local bound for a qualifying list of length $m$ is
+
+$$
+2^{-44}+2^{-630}+(m+84)/2^{50}.
+$$
+
+The terms pay for exceptional secrets, the first loss of a unit
+translation and a tested failure. This is a bound on a joint event.
+It does not give a conditional probability for a particular fixed
+key, successful prefix or pair of observed operands.
+
+**Joint exponential bound.** Fix a reference switch vector and a
+rotation cell. Write $Y$ for the signed row error in turns, $V$ for
+the realized sum of squared row multipliers, $A$ for 16384 times
+the signed mask component of the gadget-rounding error and $B$ for
+$0.000444$ times the product of the low and high secret weights.
+For $t=8192$ and $S=tY-2^{-50}t^2V/2$,
+[`Coupled.process`](../FormalProof4FHE/TFHE/PBSCoupledProcess.lean)
+and [`Coupled.last_bound`](../FormalProof4FHE/TFHE/PBSCoupledTerminal.lean)
+give
+
+$$
+\mathbb E\big[\mathbf1_{\rm clean}\exp(S+A-f-B)\big]\le 1,
+\qquad 0\le f\le 1/2.
+$$
+
+Here $f$ pays for the first live update and the clean event excludes
+the existing coarse-grid exceptions. Each step first averages a block
+of ring masks. All coefficients through that step stay fixed by
+[`Coupled.gain_move`](../FormalProof4FHE/TFHE/PBSCoupledMove.lean).
+[`Coupled.rows`](../FormalProof4FHE/TFHE/PBSCoupledRow.lean) then
+integrates out the primitive error coordinates of the block, retaining
+the same arbitrary nonnegative weight from the preceding history.
+The induction preserves the correlations between rounding, the digits
+of the next decomposition and all earlier row errors.
+
+Averaging with the row estimate $\mathbb E[\exp S]\le 1$ bounds
+$S+(A-B-1/2)/2$ on clean paths by the arithmetic-geometric mean
+inequality. The same proof with both signs reversed gives a two-sided
+bound on the **sum** of the two error components. Body rounding costs
+at most $8192L/2^{32}$ for low weight limit $L$. The arithmetic
+allowance remains $630\cdot695\cdot17/2^{32}$. The existing six
+energy estimates give $V\le6\cdot630\cdot390000$ outside their
+exception. All exceptional cases are charged under the primitive law.
+
+| Low limit | High limit | Signed tail bits per cell | Mass charged at most |
+| ---: | ---: | ---: | ---: |
+| 342 | 611 | 56 | 1 |
+| 354 | 626 | 51 | $2^{-5}$ |
+| 365 | 640 | 47 | $2^{-9}$ |
+| 376 | 654 | 43 | $2^{-14}$ |
+| 390 | 671 | 38 | $2^{-20}$ |
+| 409 | 694 | 30 | $2^{-29}$ |
+
+[`Coupled.accepted55`](../FormalProof4FHE/TFHE/PBSCoupledCheck.lean)
+checks the rational tail inequalities.
+[`Coupled.weights55`](../FormalProof4FHE/TFHE/PBSCoupledWeights.lean)
+checks the exact integer counts bounding each successive mass.
+The charge in a row of the table with $b$ bits is
+$331/2^{54}+511\cdot2/2^b$, including switching, the grid and
+energy exceptions and both signs. [`Coupled.rate55`](../FormalProof4FHE/TFHE/PBSCoupledRate.lean)
+bounds the sum weighted over the original secret draw by $84/2^{50}$
+per gate, uniformly over its preselected computation trees. The
+translation test remains inside that event.
+
 #### Checking each gate by its ancestors
 
 [**Cone.used40**](../FormalProof4FHE/TFHE/PBSConeBudget.lean) proves a
