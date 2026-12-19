@@ -115,7 +115,30 @@ theorem unchanged (p : Vector × Vector) (z : PairIndex) :
     cases c <;> rfl
   cases reuse <;> simp only [possibilities,combine,pairMap,ite_true,Bool.false_eq_true,ite_false,he]
 
-def leftOver (W : SwitchMasks) := ¬ tested s t R r a b i j W reuse
+/-- A single rotation index covers repeated wires and gates with a primary operand. -/
+def single : Tree → Tree → Bool → Bool
+  | _, _, true => true
+  | .leaf _, _, _ => true
+  | _, .leaf _, _ => true
+  | _, _, _ => false
+
+def factor : ℝ := if single a b reuse then 2048 else 1
+
+theorem factor_pos : 0 < factor a b reuse := by unfold factor; split <;> norm_num
+
+theorem diagonal (hs : single a b reuse = true) (p : Vector × Vector) (z : PairIndex) :
+    ∃ k : Fin 2048, possibilities s t R r a b reuse p z =
+      possibilities s t R r a b reuse p (k,k) := by
+  cases reuse
+  · cases a with
+    | leaf => exact ⟨z.2,by simp only [possibilities,candidate]⟩
+    | gate =>
+      cases b with
+      | leaf => exact ⟨z.1,by simp only [possibilities,candidate]⟩
+      | gate => cases hs
+  exact ⟨z.1,by simp only [possibilities,combine,ite_true]⟩
+
+def leftOver (W : SwitchMasks) := ¬ tested s t R r a b i j W reuse ∧ misses s t R r a B₂ i j W
 
 def leftKS (W : SwitchMasks) :=
   leftOver s t R r a b i j reuse W ∧ ¬ inWindow s t R r a B₂ i j W
@@ -131,8 +154,8 @@ def admits (W : SwitchMasks) :=
   leftOver s t R r a b i j reuse W ∧
     light (leftOver s t R r a b i j reuse) m id 2 (m W) ∧
     (inWindow s t R r a B₂ i j W ∨
-      (light (leftKS s t R r a b i j reuse) f g 2 (f W) ∧
-       (¬ mid s (m W) ∨ light (leftMid s t R r a b i j reuse) f g (2/2^18) (f W))))
+      (light (leftKS s t R r a b i j reuse) f g (2 * factor a b reuse) (f W) ∧
+       (¬ mid s (m W) ∨ light (leftMid s t R r a b i j reuse) f g (2/2^18 * factor a b reuse) (f W))))
 
 theorem parent (P : SwitchMasks → Prop) (Q : Vector → Prop)
     (h : ∀ W, P W → Q (observed S t r a B₂ W)) :

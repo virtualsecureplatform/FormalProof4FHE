@@ -682,13 +682,20 @@ probability. This is a pointwise count with no normalization by the
 probability of $P$. The reference averages are proof devices only.
 
 The second bound applies this inequality after the first translation
-test has failed. It admits a parent mask if its selected mass is at most
+test has failed. The counts include only local failures with both operands
+inside their radii. It admits a parent mask if its selected mass is at most
 twice uniform. Outside the NAND window it also checks the pair of child
 masks against twice the mass of the corresponding projected uniform
 pair. Leaf slots and the redundant slot of a repeated wire are fixed at
 zero for this comparison. When the signed statistic has magnitude at
 least 51, its joint mass with that pair must be at most $2/2^{18}$ times
-the projected reference mass. Each comparison uses its own selection.
+the projected reference mass for two distinct computed operands.
+For a repeated wire or a primary operand, [Density.diagonal](../FormalProof4FHE/TFHE/PBSHistoryDensity.lean)
+proves that every candidate ciphertext already occurs on the diagonal
+of the pair of cell indices. The row-error union then has 2048 choices
+instead of $2048^2$. [Density.scaled_choice](../FormalProof4FHE/TFHE/PBSHistoryCounts.lean)
+uses that saving to relax the two child thresholds to 4096 and $1/64$
+respectively, leaving the parent threshold at two. Each comparison uses its own selection.
 The tests do not presume that every observed value passes.
 
 [History.Density.loss_bound](../FormalProof4FHE/TFHE/PBSHistoryCounts.lean)
