@@ -1589,6 +1589,49 @@ bounds remain open. A reconvergence with no private inputs on one
 side can have a very large conditional moment on that side. The
 two-arm comparison alone gives no general reconvergence proof.
 
+##### Sharing the excess budget across both branches and the join
+
+[**Clipped.joint**](../FormalProof4FHE/TFHE/PBSClippedJoint.lean)
+treats $m+1$ and $n+1$ self-NAND gates followed by a NAND of both
+outputs. Each arm starts at a separate encrypted primary. The bits
+may coincide and every gate uses the very same key. Put
+$S=2^{-630}+2\cdot2^{-63}$ and use the reference exponent $e$
+from the preceding excess estimate. For nonnegative $a,b$, the
+joint probability of a failure anywhere in this circuit is at most
+
+$$
+ S + E_m(a) + E_n(b) + (am+bn+ab)2^{-e}.
+$$
+
+Here each $E$ uses its own primary bit. The terminal class includes
+the complete effect of that input on its arm.
+[**Clipped.table**](../FormalProof4FHE/TFHE/PBSClippedTable.lean)
+bounds the product of the two masses at a fixed key by charging
+each excess against the full probability on the other side. For
+the remainder, a failure confined to one arm pays only its own
+multiplier. The join pays both multipliers. The proof integrates
+over the common key **after** this bound. It never multiplies the
+averages of two key-dependent probabilities.
+
+[**Clipped.arms42** through **arms48**](../FormalProof4FHE/TFHE/PBSClippedNumbers.lean)
+suffice for $(m+n+3)/2^{40}$ if each arm of length $L$ obeys
+$E_{L-1}(a)\le L/2^{40}$ with the indicated common $a$. An alternative
+is the bound on $N p_{L-1}$ in the third column.
+
+| Radius | $a$ | Alternative scaled coincidence bound per arm | Proved joint risk for $m=n=1$ |
+|---|---:|---:|---:|
+| $1/42$ | $2^{78}$ | $L2^{40}$ | $2^{-56}$ |
+| $1/44$ | $2^{68}$ | $L2^{30}$ | $2^{-49}$ |
+| $1/46$ | $2^{59}$ | $L2^{21}$ | $2^{-43}$ |
+| $1/48$ | $2^{51}$ | $L2^{13}$ | $3/2^{40}$ |
+
+The [five-gate estimates](../FormalProof4FHE/TFHE/PBSClippedFive.lean)
+use the proved second-state bound directly and optimize the
+multiplier separately. They need no excess hypothesis. For longer
+arms the terminal cost remains open. Reusing the same primary on
+both arms can destroy the product law at fixed key. Such a case
+needs a joint comparison or a reduction to a repeated operand.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)

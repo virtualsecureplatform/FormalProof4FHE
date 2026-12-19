@@ -13,6 +13,35 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitClipped : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.atom,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.table,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.full,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.product,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.integrated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.located,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.charged,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.trigger,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.joint,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.enough,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.via_pairs,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.arms42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.pairs42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.arms44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.pairs44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.arms46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.pairs46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.arms48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.pairs48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.five,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.five42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.five44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.five46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Clipped.five48]
+
 private def pbsAuditCircuitOverflow : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Overflow.nonneg,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Overflow.portion,
@@ -2786,6 +2815,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitClipped,
     pbsAuditCircuitOverflow,
     pbsAuditGroup1,
     pbsAuditGroup2,

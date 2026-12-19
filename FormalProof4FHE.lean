@@ -3169,6 +3169,17 @@ import FormalProof4FHE.TFHE.PBSOverflowNumbers
 import FormalProof4FHE.TFHE.PBSOverflowOrbit
 import FormalProof4FHE.TFHE.PBSOverflowStable
 import FormalProof4FHE.TFHE.PBSOverflowArbitrary
+import FormalProof4FHE.TFHE.PBSClippedAtoms
+import FormalProof4FHE.TFHE.PBSClippedTable
+import FormalProof4FHE.TFHE.PBSClippedProduct
+import FormalProof4FHE.TFHE.PBSClippedKeys
+import FormalProof4FHE.TFHE.PBSClippedArm
+import FormalProof4FHE.TFHE.PBSClippedHit
+import FormalProof4FHE.TFHE.PBSClippedSplit
+import FormalProof4FHE.TFHE.PBSClippedJoint
+import FormalProof4FHE.TFHE.PBSClippedBudget
+import FormalProof4FHE.TFHE.PBSClippedNumbers
+import FormalProof4FHE.TFHE.PBSClippedFive
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

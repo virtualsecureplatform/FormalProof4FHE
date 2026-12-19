@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSOverflowArbitrary
+import FormalProof4FHE.TFHE.PBSClippedFive
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -937,6 +937,19 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (hv : Overflow.value r t b Renewal.horizon (2^102) ≤ 4934/2^41) (g : ℕ) :
     (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
       (g+1:ℕ) * (1/2^40) := Overflow.chain48 r t b g hv
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) :
+    ((Merge.keys r).prod ((inputLaw r 1).prod (inputLaw r 1))).real
+      (Set.ofPred (Paired.failure t b c 1 1 48)) ≤ 3/2^40 :=
+  Clipped.five48 r t b c
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) (m n : ℕ)
+    (hx : Overflow.value r t b m (2^78) ≤ (m+1:ℕ)*(1/2^40))
+    (hy : Overflow.value r t c n (2^78) ≤ (n+1:ℕ)*(1/2^40)) :
+    ((Merge.keys r).prod ((inputLaw r 1).prod (inputLaw r 1))).real
+      (Set.ofPred (Paired.failure t b c m n 42)) ≤ (m+n+3:ℕ)*(1/2^40) :=
+  Clipped.arms42 r t b c m n hx hy
 end Conventional
 
 namespace ThreeNand
