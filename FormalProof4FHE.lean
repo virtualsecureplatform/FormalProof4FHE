@@ -2440,6 +2440,14 @@ import FormalProof4FHE.TFHE.PBSFinitePasses
 import FormalProof4FHE.TFHE.PBSGates
 import FormalProof4FHE.TFHE.PBSDoubleTest
 import FormalProof4FHE.TFHE.PBSThird
+import FormalProof4FHE.TFHE.PBSThirdSpan
+import FormalProof4FHE.TFHE.PBSThirdGap
+import FormalProof4FHE.TFHE.PBSThirdGrid
+import FormalProof4FHE.TFHE.PBSThirdDifference
+import FormalProof4FHE.TFHE.PBSThirdRewind
+import FormalProof4FHE.TFHE.PBSThirdAngle
+import FormalProof4FHE.TFHE.PBSThirdPair
+import FormalProof4FHE.TFHE.PBSThirdChain
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

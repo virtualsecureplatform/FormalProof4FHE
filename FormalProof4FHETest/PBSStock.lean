@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSThird
+import FormalProof4FHE.TFHE.PBSThirdChain
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -234,6 +234,14 @@ open Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
     (stockLaw rows 1).real (Set.ofPred (failed t bits [(0,0),(0,0)])) ≤ 1/2^40 :=
   Double.twice t bits rows
+
+
+-- One shared key and one ciphertext, no auxiliary encryptions.
+open Gates.Renew.Direct.History.Circuit in
+example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
+    (stockLaw (.normal stock) 1).real
+      (Set.ofPred (failed t bits [(0,0),(0,0),(0,0)])) ≤ 1/2^40 :=
+  Double.thrice t bits (.normal stock)
 
 end Conventional
 

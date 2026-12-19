@@ -777,39 +777,60 @@ the second output as a newly sampled input.
 
 #### Third repeated NAND under the same key
 
-[The key-switch proof](../FormalProof4FHE/TFHE/PBSThird.lean).
-Fix the first subtree, ring masks and row errors. On tables admitting a
-translation of the second query that preserves its past, the unnormalized
-distribution of its switched vector is dominated by uniform. This is a
-joint event bound. Conditioning on the translation existing could change
-the distribution. Each vector has only 2048 candidate rotation cells, and
-the same extracted ciphertext supplies both operands of the next NAND.
-After integrating over row errors, `Density.child_bound` charges at most
-$2048/2^{52}=2^{-41}$ for exceeding the wide key-switch budget on this
-event. This lemma works for any repeated subtree, at any depth.
+[Double.thrice](../FormalProof4FHE/TFHE/PBSThirdChain.lean) proves a joint
+failure probability of at most $2^{-40}$ for the encrypted input and all
+three outputs, with strict radius $1/42$. Each gate reads the preceding
+ciphertext twice. The only inputs to the theorem are the Stockham table,
+the plaintext bit and the primitive row laws. All calls share one key.
 
-For the third gate, [Double.blocked_bound](../FormalProof4FHE/TFHE/PBSDoubleTest.lean)
-charges at most $2^{-55}$ for an inactive first query or an unavailable
-translation at the second query. The third gate can therefore use the
-preceding estimate without either child frequency test.
-`Density.step_bound` adds $2557/2^{53}$ for rounding and $2044/2^{53}$
-for rotation row errors when the parent frequency test passes.
+1. Keep the first two switch translations. Losing either costs at most
+   $2^{-55}$ by [Double.blocked_bound](../FormalProof4FHE/TFHE/PBSDoubleTest.lean).
+   With both present, a failure to translate the third query forces
+   [a binary relation](../FormalProof4FHE/TFHE/PBSThirdSpan.lean) among
+   the three signed switch-row maps. This follows by eliminating two
+   pivots over the 16-bit ring. An odd residual is invertible.
+2. [Double.peel_pair](../FormalProof4FHE/TFHE/PBSThirdPair.lean) bounds
+   the selected event by a reference average over two switch vectors
+   and a union over $2048^2$ cell pairs. It preserves the shared ring
+   table and error tape. No step treats the two outputs as independent.
+3. A relation involving the original input costs at most $2^{-80}$ per
+   choice of the second multiplier, by flipping 80 low digit parities.
+   A zero third map costs at most $2^{-68}$ by the inactive-query bound.
+   The remaining relation requires equal digit parities for the two
+   doubled outputs. For each extracted coordinate, their undoubled
+   mask difference modulo $2^{20}$ then avoids the closed interval
+   $[393216,655360]$ by [Double.digit_gap](../FormalProof4FHE/TFHE/PBSThirdGap.lean).
+4. At the last unequal gadget row the difference of the two digit
+   polynomials acts on the **same** ring mask. Its nonzero coefficient
+   has magnitude at most 64, so the image contains all multiples of 128.
+   For each of 300 coordinates, at least one of five fixed shifts spaced
+   by 209920 enters the forbidden interval. This gives
+   [$(4/5)^{300} \le 2^{-96}$](../FormalProof4FHE/TFHE/PBSThirdGrid.lean)
+   by averaging permutations. The count allows 34 units of error at the
+   translated round and 34 per later round where both digit arrays agree.
+   The proof unions over the possible last rounds instead of conditioning
+   on which round was last.
+5. If every gadget row agrees, the two masks stay close. Once the
+   first rotation has started, differing angles force a small rotated
+   difference of a live accumulator. The existing collision estimate
+   covers this case. [Double.common_bound](../FormalProof4FHE/TFHE/PBSThirdAngle.lean)
+   includes the exceptional angles and charges at most $2^{-68}$ for
+   equal parities for a fixed cell pair, averaged over the reference vectors.
 
-[Double.three](../FormalProof4FHE/TFHE/PBSThird.lean) gives
+Consequently `Double.stuck_bound` charges $513/2^{54}$ after the cell
+union. This includes the [previous parent-mask event](../FormalProof4FHE/TFHE/PBSThird.lean)
+by `Double.heavy_bound`. The combined remaining term for three gates is at
+most $514/2^{54}$. Paying for the secret once yields the joint estimate
 
 $$
-\Pr[\mathrm{failed}]\le
-\frac{17616}{2^{53}}+2^{-55}+\Pr[\mathrm{heavy}].
+\Pr[\mathrm{failed}] \le
+2^{-44}+2^{-630}+4\cdot2^{-80}+(3\cdot4921+514)2^{-54}<2^{-40}.
 $$
 
-Here `heavy` requires a remaining failure, an active first query, an
-available second translation and a third switched vector whose selected
-mass exceeds twice the uniform mass. The selection counts switching
-tables with a local failure and failed translation test, fixing all
-other samples. `Double.three40` needs $\Pr[\mathrm{heavy}]\le27839/2^{55}$
-to conclude the circuit bound $3/2^{40}$. This inequality remains open.
-The third query can depend on both earlier uses of the same table.
-The second translation need not preserve the third query.
+The proof does not automatically apply to a fourth step. In particular,
+a binary dependency involving three computed queries need not imply
+pairwise equality of digit parities. This limitation of the argument
+does not establish a failure of the circuit.
 
 To reproduce the audit and fresh kernel replay from the Lean project,
 run `lake build FormalProof4FHETest.PBSAudit` followed by
