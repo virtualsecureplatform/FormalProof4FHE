@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Table group items accepts)
+open WhirMultiplicity (Registration)
+variable {n : ℕ} (s : TableData n) (ds : Slice Four)
+
+abbrev ShiftResult := Option (Usize × Four × lanes.LookupGroup)
+
+def shiftTrials (t : Table n) : List K → ℕ
+  | [] => 0
+  | x :: xs => if accepts t x then 1 else shiftTrials t xs + 1
+
+def shiftAnswer (j : Usize) (xs : List K) : ShiftResult :=
+  (xs.find? (accepts s.table)).map fun z => (j,bankCell z,shiftOutput s (bankCell z))
+
+inductive ShiftPath : Usize → ShiftResult → ℕ → Prop
+  | stop {i} (halt : lanes.LookupGroup.select_loop.body s.start s.rows s.y ds i = ok (done none)) :
+      ShiftPath i none 0
+  | hit {i j z g}
+      (halt : lanes.LookupGroup.select_loop.body s.start s.rows s.y ds i =
+        ok (done (some (j,z,g)))) : ShiftPath i (some (j,z,g)) 1
+  | more {i j b k} (step : lanes.LookupGroup.select_loop.body s.start s.rows s.y ds i = ok (cont j))
+      (tail : ShiftPath j b k) : ShiftPath i b (k+1)
+
+theorem shiftPathRun {i b k} (path : ShiftPath s ds i b k) :
+    lanes.LookupGroup.select_loop s.start s.rows s.y ds i = ok b := by
+  unfold lanes.LookupGroup.select_loop
+  induction path with
+  | stop halt | hit halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem shiftWalk (width : n ≤ Usize.max) (i : Usize) (le : i.val ≤ ds.val.length)
+    (xs : List Four) (eq : ds.val.drop i.val = xs) :
+    let ks := xs.map fromColumn
+    ∃ j : Usize, j.val = i.val + shiftTrials s.table ks ∧ j.val ≤ ds.val.length ∧
+      ShiftPath s ds i (shiftAnswer s j ks) (shiftTrials s.table ks) := by
+  induction xs generalizing i with
+  | nil =>
+    have size := congrArg List.length eq
+    rw [List.length_drop,List.length_nil] at size
+    have stop : ¬ i < Slice.len ds := by change ¬ i.val < ds.val.length; omega
+    exact ⟨i,rfl,le,.stop (by simp only [lanes.LookupGroup.select_loop.body,ite_eq_right stop])⟩
+  | cons x xs ih =>
+    have size := congrArg List.length eq
+    rw [List.length_drop,List.length_cons] at size
+    have lt : i.val < ds.val.length := by omega
+    rw [List.drop_eq_getElem_cons lt,List.cons.injEq] at eq
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec ds i lt)
+    rw [eq.1] at read
+    have cap : ds.val.length ≤ Usize.max := ds.property
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have test := lookupTryExact s width x
+    by_cases h : accepts s.table (fromColumn x) = true
+    · simp only [List.map_cons,shiftTrials,h,ite_true,shiftAnswer,List.find?_cons,Option.map_some]
+      refine ⟨j,vj,by omega,.hit ?_⟩
+      simp only [lanes.LookupGroup.select_loop.body,ite_eq_left (show i < Slice.len ds from lt),
+        read,test,h,ite_true,ej,bind_tc_ok]
+    obtain ⟨k,vk,fit,path⟩ := ih j (by omega) (by rw [vj,eq.2])
+    simp only [List.map_cons,shiftTrials,Bool.eq_false_iff.mpr h,shiftAnswer,List.find?_cons,Bool.false_eq_true,ite_false]
+    refine ⟨k,by omega,fit,.more ?_ path⟩
+    simp only [lanes.LookupGroup.select_loop.body,ite_eq_left (show i < Slice.len ds from lt),
+      read,test,ite_eq_right h,ej,bind_tc_ok]
+
+theorem lookupSelectExact (width : n ≤ Usize.max) :
+    let ks := ds.val.map fromColumn
+    ∃ j : Usize, j.val = shiftTrials s.table ks ∧ j.val ≤ ds.val.length ∧
+      lanes.LookupGroup.select s.start s.rows s.y ds = ok (shiftAnswer s j ks) ∧
+      ShiftPath s ds 0#usize (shiftAnswer s j ks) j.val := by
+  obtain ⟨j,vj,fit,path⟩ := shiftWalk s ds width 0#usize (Nat.zero_le _) ds.val rfl
+  rw [show (0#usize).val = 0 from rfl,Nat.zero_add] at vj
+  exact ⟨j,vj,fit,shiftPathRun s ds path,by rw [vj]; exact path⟩
+
+end
+end v13_kernel
