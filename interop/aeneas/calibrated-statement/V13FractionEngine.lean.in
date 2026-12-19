@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirNativeFractionReplay (Event Replay)
+open WhirNativeFractionBounds (scalarStride finish fixedBytes after)
+
+abbrev FracCursor := Vec U8 × Usize
+
+/-- Immutable domain and sampler shared by every layer of a branch. -/
+structure FracEngine (D S : Type) where
+  ops : LiveXof D S
+  domain : D
+  descriptor : Array U8 1158#usize
+  fuel : Usize
+  pr : Digest
+  w : World
+  spec : StreamSpec ops domain (shared w)
+  prefixEq : octets descriptor.val = scalarPrefix
+  space : 34 + 8*fuel.val ≤ Usize.max
+
+variable {D S : Type} (e : FracEngine D S)
+
+def fracDraw (cur : FracCursor) (req : GkrRequest) : Result (Option Four × FracCursor) := do
+  let ans ← gkr_draw e.ops e.domain cur.1 e.descriptor req e.fuel cur.2
+  match ans with
+  | none => ok (none,Vec.new U8,cur.2)
+  | some (post,x,total) => ok (some x,post,total)
+
+def fracCursor : lanes.LayerDraw FracCursor where
+  alpha cur := fracDraw e cur .Alpha
+  rho cur d i p := fracDraw e cur (.Rho d i p)
+  mu cur d kids := fracDraw e cur (.Mu d kids)
+
+def fracEvents (es : List Event) : GkrEvents := es.map fun x => (x.tag,x.value)
+
+theorem fractionPath {pre post es log}
+    (h : Replay e.pr e.fuel.val e.w pre es post log) :
+    GkrPath e.pr e.fuel e.w pre post es.length log (fracEvents es) := by
+  induction h with
+  | nil pre => simpa only [List.append_nil,List.length_nil,fracEvents,List.map_nil] using
+      (GkrPath.frame (pr := e.pr) (fuel := e.fuel) (w := e.w) pre [])
+  | @next pre mid post x es h t run _ ih =>
+    have step := (GkrPath.frame pre x.extra).seq
+      (GkrPath.draw (fuel := e.fuel) (scalarStride e.pr x.tag) run)
+    simpa only [fracEvents,List.length_cons,List.map_cons,List.nil_append,List.cons_append,
+      Nat.zero_add,Nat.one_add] using step.seq ih
+
+theorem fractionCommandBound {pre post es log}
+    (h : Replay e.pr e.fuel.val e.w pre es post log) (fit : post.length ≤ Usize.max) :
+    3*es.length ≤ log.length ∧ log.length ≤ es.length*e.fuel.val + 3*es.length := by
+  obtain ⟨_,_,_,hi,cmd,_⟩ := gkrCharge e.spec e.descriptor e.prefixEq e.fuel e.pr e.space
+    (fractionPath e h) fit
+  omega
+
+/-- Capacity is checked against actual work, including any rejected trials.
+There is no allocation of a fresh trial budget for each layer. -/
+structure FracTape (cur : FracCursor) (es : List Event) (post : Input) (log : SeedLog) : Prop where
+  replay : Replay e.pr e.fuel.val e.w (octets cur.1.val) es post log
+  fit : post.length ≤ Usize.max
+  budget : cur.2.val + log.length ≤ Usize.max + 3*es.length
+
+end
+end v13_kernel

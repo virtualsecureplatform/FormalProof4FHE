@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+open WhirNativeFractionProducts (layerCharge counted products)
+open WhirNativeFractionCost (treeProducts writerProducts claimProducts)
+
+include valid stored copies in
+theorem fractionRunSchedule (js : List (Index s)) (k : ℕ)
+    (order : ∀ i (hi : i < js.length), (js[i]'hi).val = k+i)
+    (size : k+js.length = s.layers)
+    (x : FracOnline s) (state : FracBefore c a p aux f k x.writer)
+    (width : x.slots.val = slots s.keys)
+    {post log} (tape : FracTape e x.cursor (fracLayers W js c.layers) post log) :
+    ∃ z work cost, FracDrive c a p aux e fit x js z work cost ∧
+      FracBefore c a p aux f s.layers z.writer ∧
+      FracCharge e x.cursor z.cursor (fracLayers W js c.layers) post log := by
+  induction js generalizing k x log with
+  | nil =>
+    rw [List.length_nil,Nat.add_zero] at size
+    subst k
+    exact ⟨x,[],0,.nil x,state,fractionEmpty tape⟩
+  | cons i js ih =>
+    have eq : i.val = k := order 0 (by simp)
+    subst k
+    rw [List.length_cons] at size
+    have next (l : ℕ) (hl : l < js.length) : (js[l]'hl).val = i.val+1+l := by
+      have pos := order (l+1) (by rw [List.length_cons]; omega)
+      rw [List.getElem_cons_succ] at pos
+      omega
+    have front : fracLayers W (i::js) c.layers =
+        fracLayer W i (c.layers i) ++ fracLayers W js c.layers := by
+      rw [fracLayers,List.map_cons,List.flatten_cons,fracLayers]
+    rw [front] at tape ⊢
+    obtain ⟨mid,h,t,eq,head,tail⟩ := fractionSplit tape
+    obtain ⟨y,u,m,step,ready,len,charge⟩ :=
+      fractionRunLayer c a p aux f e fit i valid stored copies x state width head
+    obtain ⟨z,v,n,rest,done,paid⟩ := ih (i.val+1) next (by omega) y ready len (tail _ charge)
+    exact ⟨z,_,_,.step i step rest,done,by rw [eq];exact fractionConcat charge paid⟩
+
+end
+end v13_kernel

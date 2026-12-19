@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirNativeFractionReplay (Event Replay)
+open WhirNativeFractionBounds (scalarStride finish fixedBytes after)
+
+variable {D S : Type}
+
+/-- A single path through the actual cursor with separate input and output
+byte totals. Each leaf records the extracted draw, including the exact
+sequence of trial calls to the live XOF. -/
+inductive FracStream (e : FracEngine D S) :
+    FracCursor → FracCursor → List Event → SeedLog → ℕ → Prop
+  | nil (x) : FracStream e x x [] [] 0
+  | one {x y : FracCursor} {ev : Event} {req : GkrRequest} {log}
+      (run : gkr_draw e.ops e.domain x.1 e.descriptor req e.fuel x.2 =
+        ok (some (y.1,bankCell ev.value,y.2))) (label : Slice U8) (u : Usize)
+      (tag : octets label.val = ev.tag) (spent : u.val = y.2.val-x.2.val)
+      (read : LiveAbsorption e.ops e.domain label e.fuel (some (y.1,bankCell ev.value,u))
+        log u.val (x.1.val.length + ev.extra.length + ev.tag.length + 1233 + 8*u.val)) :
+      FracStream e x y [ev] log (x.1.val.length + ev.extra.length + ev.tag.length + 1233 + 8*u.val)
+  | seq {x y z xs ys h t i j} (a : FracStream e x y xs h i) (b : FracStream e y z ys t j) :
+      FracStream e x z (xs++ys) (h++t) (i+j)
+
+structure FracCharge (e : FracEngine D S) (x y : FracCursor) (es : List Event)
+    (post : Input) (log : SeedLog) : Prop where
+  result : octets y.1.val = post
+  mono : x.2.val ≤ y.2.val
+  cap : y.2.val ≤ x.2.val + es.length*e.fuel.val
+  commands : log.length + x.2.val = y.2.val + 3*es.length
+  bytes : (log.map liveOutput).sum + 8*x.2.val = 8*y.2.val + 64*es.length
+  replay : Replay e.pr e.fuel.val e.w (octets x.1.val) es post log
+  live : GkrLive e.ops e.domain e.descriptor e.fuel e.pr e.w (octets x.1.val) post
+    es.length log (y.2.val-x.2.val) (fracEvents es)
+  inputs : FracStream e x y es log (fixedBytes x.1.val.length es + 8*(y.2.val-x.2.val))
+
+variable {e : FracEngine D S}
+    {x y z : FracCursor} {xs ys : List Event} {mid post : Input} {h t log : SeedLog}
+
+theorem fractionEmpty (tape : FracTape e x [] post log) :
+    FracCharge e x x [] post log := by
+  obtain ⟨rfl,rfl⟩ := WhirNativeFractionReplay.sameInput tape.replay
+  refine ⟨rfl,le_rfl,by simp,by simp,by simp,.nil _,?_,?_⟩
+  · simpa only [List.append_nil,fracEvents,List.map_nil,List.length_nil,Nat.sub_self] using
+      GkrLive.frame (ops := e.ops) (d := e.domain) (desc := e.descriptor) (fuel := e.fuel)
+        (w := e.w) (pr := e.pr) (octets x.1.val) []
+  · simpa only [fixedBytes,Nat.sub_self,Nat.mul_zero,Nat.add_zero] using FracStream.nil (e := e) x
+
+end
+end v13_kernel

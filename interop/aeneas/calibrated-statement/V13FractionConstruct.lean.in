@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+open WhirNativeFractionProducts (layerCharge counted products)
+open WhirNativeFractionCost (treeProducts writerProducts claimProducts)
+
+open WhirNativeFractionProgram (first mask program)
+local notation "J" => List.finRange s.layers
+local notation "F" => program W (draws c)
+local notation "C" => 2*s.layers + s.layers*(s.layers+1)/2
+
+open WhirTopFraction (start)
+open WhirHonestLoop (Run)
+open WhirHonestGkrSampler (generate)
+variable {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (groups : LookupGroups)
+
+structure FracConstruction (reader : LookupTrace T) (tr : T) (rot : Bool)
+    (groups : LookupGroups) (t : LookupTop) (shape : TopShape t (slots s.keys)) : Prop where
+  construction : FracForestRun reader tr rot groups f
+  data : FracForestRep c p f
+  workers : ∀ u : Row s, lanes.chain.Tree.new (f.trees u).pairs (fracLimit rot) =
+    ok (fracReadyPool f u)
+  header : ∀ (hdr : Usize), hdr.val = start s → ∀ u : Row s, ∃ off x,
+    lanes.fractions.row_offset hdr (counter u.val) = ok off ∧
+    (fracReadyPool f u).root = ok (some x) ∧
+    lanes.fractions.header aux off x = ok (some (fracTopRow t shape u))
+  meaning : topMeaning t shape = WhirHonestChainWriter.header c a p (fracFlags s)
+
+include cfg valid in
+theorem fractionConstruct (rep : groups.val = orderedGroups v c.stage.draws)
+    (accepted : WhirHonestRetries.Accepted c.stage.draws) :
+    ∃ f t shape, FracConstruction c a p aux f reader tr rot groups t shape := by
+  obtain ⟨forest,t,shape,run,data,header,meaning⟩ :=
+    fractionStartWriter c p a aux valid cfg groups rep accepted
+  refine ⟨forest,t,shape,run,data,fun u => fractionTreeNew (run.2.2 u).2,?_,meaning⟩
+  intro hdr pos u
+  obtain ⟨x,off,root,loc,row⟩ := header u
+  have bound := WhirNativeFractionOutput.headerFits c u
+  change start s + 28*u.val+28 ≤ 32264 at bound
+  have idx := (run.2.2 u).1
+  refine ⟨off,x,?_,(fractionTreeRoot _ u _ (data u) cfg.limits.1).trans (congrArg Result.ok root),row⟩
+  rw [fractionRowOffset _ _ (by omega),pos,idx]
+  have value : (counter (start s + 28*u.val)).val = off.val := by rw [counterVal (by omega),loc]
+  congr 1
+  scalar_tac
+
+end
+end v13_kernel

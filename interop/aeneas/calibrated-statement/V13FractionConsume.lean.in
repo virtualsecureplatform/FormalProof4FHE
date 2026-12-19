@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirNativeFractionReplay (Event Replay)
+open WhirNativeFractionBounds (scalarStride finish fixedBytes after)
+
+variable {D S : Type} {e : FracEngine D S}
+    {x y z : FracCursor} {xs ys : List Event} {mid post : Input} {h t log : SeedLog}
+
+theorem fractionConsume {s : Setup} (wire : Wires s) {req : GkrRequest} {ev : Event}
+    (msg : GkrMessage wire req ev.extra ev.tag)
+    (tape : FracTape e x (ev::xs) post log) :
+    ∃ y t, fracDraw e x req = ok (some (bankCell ev.value),y) ∧
+      FracTape e y xs post t ∧
+      ∀ z, FracCharge e y z xs post t → FracCharge e x z (ev::xs) post log := by
+  obtain ⟨mid,h,t,eq,single,rest⟩ := fractionSplit (xs := [ev]) (ys := xs) tape
+  have step := single.replay
+  cases step with
+  | next run tail =>
+    rename_i b callLog suffix
+    obtain ⟨hm,ht⟩ := WhirNativeFractionReplay.sameInput tail
+    rw [ht,List.append_nil] at eq single
+    subst mid
+    have len := WhirNativeFractionReplay.lengthStep (a := octets x.1.val) (x := ev) run
+    rw [scalarStride] at len
+    simp only [octets,List.length_map] at len
+    have fit := single.fit
+    have room := single.budget
+    rw [List.length_cons,List.length_nil] at room
+    obtain ⟨v,total,read,bytes,lo,hi,live,cmd,output,label,u,tag,used,input⟩ :=
+      cursorChargedRun wire e.spec e.descriptor e.prefixEq e.fuel e.pr x.1 x.2
+        msg (by omega) e.space (Or.inr (by omega)) run
+    let y : FracCursor := (v,total)
+    have charge : FracCharge e x y [ev] b callLog := by
+      refine ⟨bytes,lo,?_,cmd,output,single.replay,live,?_⟩
+      · simpa only [List.length_cons,List.length_nil,Nat.zero_add,Nat.one_mul,y] using hi
+      · change FracStream e x (v,total) [ev] _ (fixedBytes _ [ev] + 8*(total.val-x.2.val))
+        rw [← used] at input
+        rw [fixedBytes,fixedBytes,Nat.add_zero,← used]
+        exact .one read label u tag used input
+    rw [ht,List.append_nil] at rest
+    refine ⟨y,t,?_,rest y charge,fun z paid => ?_⟩
+    · simp only [fracDraw,read,bind_tc_ok,y]
+    · rw [eq]
+      exact fractionConcat charge paid
+
+end
+end v13_kernel

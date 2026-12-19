@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+def fracProducts (s : Setup) (j : Index s) (k : ℕ) :=
+  roundProducts (slots s.keys) j.val (fracLeafMode j) k + (if k = 0 then 3 else 6)
+
+/-- One transition per round, charging the three Horner products and,
+after the first round, the three products for the preceding claim. -/
+inductive FracTurns (d : Usize) :
+    FracOnline s → ℕ → FracOnline s → List OnlineOp → ℕ → Prop
+  | done (x) : FracTurns d x (j.val+1) x [] 0
+  | step {x y z work rest cost} (i : Fin (j.val+1)) (k : Usize) (idx : k.val = i.val)
+      (trace : RhoTrace (fracCursor e) (fracWriter fit) x d k
+        (some (bankCell ((c.layers j).rho i))) y work)
+      (claim : x.claim = if i.val = 0 then none else some (fracClaim c a p j i.val))
+      (jobs : FracJobs c p j i x y)
+      (tail : FracTurns d y (i.val+1) z rest cost) :
+      FracTurns d x i.val z (work++rest) (fracProducts s j i.val + cost)
+
+theorem fractionDrop {α : Type} {l : ℕ} (f : Fin l → α) (i : Fin l) :
+    (List.ofFn f).drop i.val = f i :: (List.ofFn f).drop (i.val+1) := by
+  rw [List.drop_eq_getElem_cons (by rw [List.length_ofFn]; exact i.isLt),List.getElem_ofFn]
+
+theorem fractionTurnsExact {x k y d work cost}
+    (path : FracTurns c a p e fit j d x k y work cost) :
+    OnlineRounds (fracCursor e) (fracWriter fit) d x k ((List.ofFn (c.layers j).rho).drop k)
+      y true work ∧
+    sumBefore (fracProducts s j) k + cost = sumBefore (fracProducts s j) (j.val+1) := by
+  induction path with
+  | done x =>
+    rw [List.drop_of_length_le (by rw [List.length_ofFn]),Nat.add_zero]
+    exact ⟨.done x _,rfl⟩
+  | step i k idx step _ _ _ ih =>
+    rw [fractionDrop _ i]
+    rw [sumBefore] at ih
+    exact ⟨.more k idx step ih.1,by rw [← Nat.add_assoc];exact ih.2⟩
+
+end
+end v13_kernel
