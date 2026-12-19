@@ -702,6 +702,86 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
+#### Thirteen-unit CMUX bound and 1/72 renewal
+
+[**Precise.fused**](../FormalProof4FHE/TFHE/PBSPreciseCMUX.lean)
+bounds the error of the finite stock six-row CMUX by **13 integer
+word units** for each output coefficient. The previous bound was 17.
+Both refer to the verified interleaved network, including its
+conversion to an integer. No new floating-point hypothesis is needed.
+
+[**Precise.insert_error**](../FormalProof4FHE/TFHE/PBSPreciseDot.lean)
+charges the rounding of the accumulator at $u=2^{-53}$ and the new
+product at $5u$. The first product has no accumulator addition.
+[**Precise.dot_total**](../FormalProof4FHE/TFHE/PBSPreciseTotal.lean)
+uses $(1+u)^n(1+5u)-1$, at most $12u$ for six rows. With the original
+transform tolerance $\epsilon$, the [**mixed bound**](../FormalProof4FHE/TFHE/PBSPreciseSpectrum.lean)
+for the final coefficient is
+
+$$
+  6\cdot1024\cdot32\cdot2^{31}
+  \left(\epsilon(1+\epsilon)^3+(1+\epsilon)^2(1+12u)-1\right)+1/2 < 14.
+$$
+
+Integrality gives the 13-unit bound. A mask difference moves by at
+most 26 units. This reduces the mask log moment at the existing tilt
+to $119501/10^9$ per unit weight. The body still uses its previous
+moment estimate. The [**combined estimate**](../FormalProof4FHE/TFHE/PBSPreciseForecast.lean)
+keeps both on the same primitive draws.
+
+For binary weight $L$ and full secret weight $H$, the deterministic
+phase allowance per CMUX is now $13(H+1)$ units. The signed moment
+includes a term proportional to $H$ from that allowance, as well as
+terms proportional to $LH$ and $L$. [**Precise.joint_mean**](../FormalProof4FHE/TFHE/PBSPrecisePremium.lean)
+integrates these using the common binary prefix. The proof does not
+discard high-weight keys. The initial charge is now
+$2^{-630}+G2^{-79}$ for an inactive key and primary inputs.
+The $2^{-44}$ weight exception in earlier results is gone.
+
+**One joint budget.** Each row bounds the probability of any wrong bit
+or any phase error outside the stated radius, across every gate.
+The table uses [**Precise.joint_link64** through **joint_link67**](../FormalProof4FHE/TFHE/PBSPreciseLinked.lean)
+and [**Precise.joint67** through **joint72**](../FormalProof4FHE/TFHE/PBSPreciseStock.lean).
+
+| Strict radius | Linked gates | Arbitrarily wired distinct gates | Joint failure at most |
+|---|---:|---:|---:|
+| $1/64$ | 4,933 | | $2^{-44}$ |
+| $1/65$ | 4,933 | | $2^{-42}$ |
+| $1/66$ | 4,933 | | $2^{-41}$ |
+| $1/67$ | 2,456 | 596 | $2^{-40}$ |
+| $1/68$ | | 575 | $2^{-40}$ |
+| $1/69$ | | 138 | $2^{-40}$ |
+| $1/70$ | | 34 | $2^{-40}$ |
+| $1/71$ | | 8 | $2^{-40}$ |
+| $1/72$ | | 2 | $2^{-40}$ |
+
+**Per-gate accounting.** A strict radius of $1/72$ turn permits
+an inclusive absolute word error of **59,652,323**. For $G$ linked
+gates through 4,933, including self-NAND and adjacent-operand chains,
+the probability of any failure is at most $G/2^{41}$. With arbitrary
+wiring it is at most $G/2^{40}$ through 605 distinct gates at $1/72$
+or 606 at $1/71$. [**Precise.to_check**](../FormalProof4FHE/TFHE/PBSPreciseFlat.lean)
+proves the price for the entire interval of sizes from one checked endpoint.
+These numbers are sufficient bounds from the checker. A failed
+numerical check would leave the program uncertified.
+
+**Local renewal.** For a gate whose inputs are both within $1/42$
+turn, consider the event that this condition holds and the output
+misses $1/72$ turn. Its probability is at most $2^{-41}$ in a linked
+prefix through 4,933 gates. It is at most $938/2^{50}$ when the
+gate needs at most 596 distinct NANDs including itself.
+[**Precise.each596** and **paths**](../FormalProof4FHE/TFHE/PBSPreciseWide.lean)
+give the $G/2^{40}$ result at $1/72$ for unrestricted-width programs
+under either the local size test or the earlier 4,933-gate ancestor
+path test. [**Precise.each**](../FormalProof4FHE/TFHE/PBSPreciseReach.lean)
+also allows a mix of tests across gates.
+
+These proofs account for dependencies within the polynomial products,
+between mask and body, between repeated operands and across calls with
+the same key. They retain the primitive sampling and arithmetic model
+described above. The full-history translation limits still prevent
+these tests alone from proving the unrestricted depth claim.
+
 #### One joint budget for linked and arbitrarily wired NANDs
 
 The following bounds apply to the probability that **at least one**

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMirrorCones
+import FormalProof4FHE.TFHE.PBSPreciseWide
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -748,6 +748,37 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twi
     (os : List Op) (o : Op) (hg : (Cone.distinct n (Cone.schedule n os o)).length ≤ 595) :
     (stockLaw r (n+1)).real (Set.ofPred (Coupled.fault 66 b t os o)) ≤ 1/2^40 :=
   Mirror.cone66 b r t os o hg
+
+example (t : Stockham.Twiddles) (a b : Row stock → Poly)
+    (ha : ∀ z j, |(a z j:ℝ)| ≤ Tail.maxDigit stock) (hb : ∀ z j, |(b z j:ℝ)| ≤ 2^31)
+    (j : Index) :
+    |(t.library stock).fused a b j - ∑ i, convolution (a i) (b i) j| ≤ 13 :=
+  Precise.fused t a b ha hb j
+
+example (b : Fin 1 → Bool) (r : RowLaws stock) (t : Stockham.Twiddles) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 72 (chain 4933))) ≤ (4933:ℕ) * (1/2^41:ℝ) :=
+  Precise.self72 r t b _ le_rfl
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 4933) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 66 os)) ≤ 1/2^41 :=
+  Precise.joint_link66 b r t os h hg
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (g : List Op) (h : Program.valid (n+1) g) (hg : g.length ≤ 605) :
+    (stockLaw r (n+1)).real (Set.ofPred (Program.failure b t 72 g)) ≤ g.length / 2^40 :=
+  Precise.numbered72 b r t g h hg
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (hg : (Cone.distinct n (o::os)).length ≤ 596) :
+    (stockLaw r (n+1)).real (Set.ofPred (Coupled.fault 72 b t os o)) ≤ 938/2^50 :=
+  Precise.local72 b r t os o hg
+
+example : Tilt.limit 72 = 59652323 := by decide +kernel
+example : Precise.check false 72 51 3 (1/2^40) = false := by decide +kernel
+example : Precise.perGate false 72 51 606 40 = false := by decide +kernel
+example : Precise.perGate false 71 53 607 40 = false := by decide +kernel
+example : Precise.check true 67 61 2457 (1/2^40) = false := by decide +kernel
 end Conventional
 
 namespace ThreeNand
