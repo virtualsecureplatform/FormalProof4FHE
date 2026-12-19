@@ -647,6 +647,91 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Linked NAND circuits through 847 gates
+
+[`Fiber.used43`](../FormalProof4FHE/TFHE/PBSFiberStock.lean)
+gives an unconditional bound of $G/2^{43}$ for all operand reads and
+outputs of a fixed list of $G\le847$ stock NANDs. Every gate after the
+first reads the preceding output in either position. The other operand
+can be **any** available register, including that same output, an older
+output used many times or any primary input. The proof uses one key
+for the entire computation. [`Fiber.linked`](../FormalProof4FHE/TFHE/PBSFiberRank.lean)
+is decidable on the instruction list alone.
+
+The target is strictly $1/48$ turn around the intended bit. The
+equivalent word and decoding guarantee is `Fiber.outputs43`.
+The sharper joint bound in `Fiber.linked_bound` is
+
+$$
+2^{-44}+2^{-630}+G(2^{-79}+33/2^{50}).
+$$
+
+[`Fiber.used29`](../FormalProof4FHE/TFHE/PBSFiberLocal.lean)
+therefore covers through 29 gates with one $2^{-40}$ budget.
+`Fiber.local40` gives a separate $2^{-40}$ bound at **each** gate
+through gate 847 for the joint event that its two inputs are within
+$1/42$ and its output misses $1/48$. This is an implication under
+the full draw. It does not divide by the probability of input success.
+[`Fiber.all_registers`](../FormalProof4FHE/TFHE/PBSFiberChain.lean)
+also covers unused primary inputs, replacing $G/2^{79}$ by $I/2^{80}$.
+For repeated self-NAND, `Fiber.self` counts the single input once.
+
+**How the adaptive bound works.** A pivot is a translation of the
+switching masks that leaves earlier switched vectors fixed and can
+move the current one by any vector. This is an algebraic property
+of the realized queries. The proof bounds the first loss of a pivot
+directly from the primitive masks.
+
+1. On the common nullspace of earlier rows over $\mathbb Z/65536$,
+   each new row takes values in a cyclic subgroup.
+   [`Fiber.probes`](../FormalProof4FHE/TFHE/PBSFiberGenerator.lean)
+   uses at most one binary probe per row, including dependent rows.
+   [`Fiber.targets_exist`](../FormalProof4FHE/TFHE/PBSFiberTargets.lean)
+   puts every nonpivot's seven low-slot parities on 394 suffix
+   coordinates in a list of at most $2^{846}$ patterns.
+2. Compare two reference vectors with **the same** ring masks, row
+   errors and initial cell. Equal parity patterns constrain every
+   coordinate of the mask difference to one of $2\cdot3^6$ intervals,
+   even with an arbitrary common second operand. The self-NAND
+   comparison doubles the difference. At the last differing gadget
+   row, the shared ring mask supplies shifts on a grid.
+   [`Fiber.exact_difference`](../FormalProof4FHE/TFHE/PBSFiberExact.lean)
+   cancels the later equal-row increments exactly in the finite
+   arithmetic model. With the rounding slack, at most 2,049 of
+   $2^{24}$ grid points fit each interval. The product bound over
+   the original mask shifts is at most $2^{-980}$. In the case
+   of identical digits, a live accumulator at a differing rotation
+   gives a shifted-mask collision. Two blocks of 92 angles handle
+   the other cases. [`Fiber.common_bound`](../FormalProof4FHE/TFHE/PBSFiberAngle.lean)
+   bounds the resulting collision probability by $2^{-968}$.
+3. A [second-moment bound](../FormalProof4FHE/TFHE/PBSFiberList.lean)
+   gives $\sqrt{2^{846}2^{-968}}=2^{-61}$ for hitting the list
+   in one cell. Both the list and the other operand can depend on
+   the entire ring mask table. Union over 2,048 possible cells
+   costs $2^{-50}$. The comparison vectors occur only in finite
+   averages in the proof. [`Fiber.loss_average`](../FormalProof4FHE/TFHE/PBSFiberLost.lean)
+   transfers this estimate to the actual next query by permuting
+   the original switching table along the preceding pivot.
+4. `Fiber.rank_bound` charges at most $G/2^{50}$ for the first
+   pivot loss. The aggregate energy and row-error proof contributes
+   $G/2^{45}$. Exceptional secrets are charged once. The argument
+   uses neither independent intermediate coefficients nor a law
+   for accumulated noise.
+
+For $D=847+d$ repeated self-NANDs,
+[`Fiber.after847`](../FormalProof4FHE/TFHE/PBSFiberExtension.lean) gives
+
+$$
+\Pr[\mathrm{failed48}]\le (28016+288d)/2^{50}+\Pr[\mathrm{later847}].
+$$
+
+The remaining event requires a first failure from gate 848 on, no
+earlier labeled rotation recurrence, and failure of the step-four
+test, outside the prefix charges. `Fiber.sufficient847` needs a
+bound of $(839312+736d)/2^{50}$ on that probability. The list
+size limit constrains this proof technique. It establishes no
+failure of the circuit past that limit.
+
 #### Two layers with arbitrary fan-out
 
 [Layer.used43](../FormalProof4FHE/TFHE/PBSLayerUsed.lean) proves a joint

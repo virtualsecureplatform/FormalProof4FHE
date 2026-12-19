@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLayerDecode
+import FormalProof4FHE.TFHE.PBSFiberExtension
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -318,6 +318,25 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
     (stockLaw rows 3).real (Set.ofPred (Layer.outputFailure b t Layer.reconvergent)) ≤ 1/2^40 :=
   Layer.reconvergent40 rows t b
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 847) :
+    (stockLaw rows (n+1)).real {v | Layer.missed b t v os} ≤ os.length * (1/2^43) :=
+  Fiber.used43 b rows t os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : (o::os).length ≤ 847) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Fiber.localMiss b t os o)) ≤ 1/2^40 :=
+  Fiber.local40 b rows t os o h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (d : ℕ) (hn : d ≤ 29) :
+    (stockLaw rows 1).real (Set.ofPred (Aggregate.failed48 t b (chain d))) ≤ 1/2^40 :=
+  Fiber.self29 rows t b d hn
 
 end Conventional
 
