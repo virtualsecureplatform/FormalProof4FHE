@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+structure RoundEvaluation where
+  checked : RoundChecks e p w src
+  u : OodPacket
+  log : SeedLog
+  run : pointPacket e p w src checked (some u) log
+
+def minedPacket (v : RoundEvaluation e p w src) (endAt : Vec U8)
+    (seed : Array U8 32#usize) (out : Option U64) (ls : SeedLog) :=
+  PowRun (ops := e.challenge) (domain := e.domain) (fork := e.fork) (w := w)
+    (preSearch v.u) v.u.dst.post endAt seed out ls
+
+structure RoundNonce where
+  eval : RoundEvaluation e p w src
+  endAt : Vec U8
+  seed : Array U8 32#usize
+  id : U64
+  attempts : SeedLog
+  mined : minedPacket e p w src eval endAt seed (some id) attempts
+
+def replyPacket (m : RoundNonce e p w src) (locs : Array Usize SamplesAt) (cursor : Vec U8)
+    (out : Option Gamma) (log : SeedLog) :=
+  QueryReply (ops := e.challenge) (domain := e.domain) (fork := e.fork) (w := w)
+    (live := e.live) (desc := e.desc) (N := Bytes) Mask b m.eval.u.dst.post m.id
+    (preSearch m.eval.u) m.seed m.endAt m.attempts m.eval.u.dst.trials locs cursor out log
+
+structure RoundReply where
+  mined : RoundNonce e p w src
+  locs : Array Usize SamplesAt
+  cursor : Vec U8
+  gamma : Gamma
+  log : SeedLog
+  run : replyPacket e p w src mined locs cursor (some gamma) log
+
+end
+end v13_kernel

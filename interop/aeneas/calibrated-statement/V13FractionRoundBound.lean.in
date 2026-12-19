@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+theorem boundReply (m : RoundNonce e p w src) {locs cursor out log}
+    (path : replyPacket e p w src m locs cursor out log) :
+    RoundBound L Stride k t ((selectedBill e p w src m).join (SenderBill.draws log)) := by
+  unfold replyPacket at path
+  have h := path.path.bound
+  have g : IoBound (SenderBill.draws log) 12 136 := ⟨h.1,h.2⟩
+  exact ((boundQueries e p w src m).join g).increase (by omega) (by omega)
+
+theorem RoundStopped.bounded {bill : SenderBill} (h : RoundStopped e p w src bill) :
+    RoundBound L Stride k t bill := by
+  cases h with
+  | @alpha _ log _ _ path =>
+    cases path with
+    | stop _ limit =>
+      have h : IoBound (SenderBill.draws log) (k*12) (k*136) := ⟨limit.1,limit.2⟩
+      exact h.increase (by omega) (by omega)
+  | @point f ls path =>
+    have bound := path.2.limit R _ _ _ d
+    have h : IoBound (SenderBill.draws ls) 12 136 := ⟨bound.1,bound.2⟩
+    exact ((boundChecks e p w src f).join h).increase (by omega) (by omega)
+  | nonce v path =>
+    exact ((boundEval e p w src v).join (boundSearch e p w src v path)).increase
+      (by omega) (by omega)
+  | gamma m path => exact boundReply e p w src m path
+
+theorem RoundResult.bounded (y : RoundResult e p w src) :
+    RoundBound L Stride k t (roundBill e p w src y) :=
+  boundReply e p w src y.received.mined y.received.run
+
+end
+end v13_kernel

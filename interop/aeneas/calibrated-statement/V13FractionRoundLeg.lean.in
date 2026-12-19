@@ -1,0 +1,104 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+open WhirHonestMining (Good)
+open WhirJointQueries (Nonce)
+open WhirGroundQueries renaming answer → stageValue
+variable (ready : RoundInputs p src)
+
+def roundLength (k t : ℕ) (id : Nonce) :=
+  1479*k+3055+8*t+(NativeUsizeMessage.encode id).length
+
+def exchangeBudget (h n k t len : ℕ) (id : Nonce) :=
+  roundCost h n k len (id.val+1) (NativeUsizeMessage.encode id).length t
+
+structure Leg (res : WhirHonestStage.Result k) (v : SumState) (bill : SenderBill) : Prop where
+  execution : ∃ y : RoundResult e p w src, y.res = res ∧ y.state = v ∧ roundBill e p w src y = bill
+  cursor : CursorAt (nextState p res) (nextRow p res) res.out.reply.post v
+  length : v.post.val.length = src.post.val.length + roundLength k t res.stage.msg.nonce
+  trials : StartN + 4*(k+2) ≤ v.trials.val ∧ v.trials.val ≤ StartN + 9*(k+2)
+  nonce : res.stage.msg.nonce.val < 69992448
+  cap : RoundBound L Stride k t bill
+  rated : Rated bill (exchangeBudget L Stride k t src.post.val.length res.stage.msg.nonce)
+    (v.trials.val - StartN)
+  stage : ∃ ls, Run w ProgramAt res ls
+
+set_option maxHeartbeats 98500 in
+include backend model ready in
+theorem matchedStage (good : Good 18 267 w)
+    {res : WhirHonestStage.Result k} (hit : stageValue ProgramAt w = some res) :
+    ∃ v bill, Leg e p w src res v bill := by
+  obtain ⟨y,rfl⟩ := runRoundOnSuccess e p w src backend model ready good hit
+  have len := ready.native.afterDraw
+  have start : src.post.val.length = (Pre).length := by rw [← len,octets,List.length_map]
+  have price := roundRated e p w src y
+  have full := y.execution
+  unfold appliedShift at full
+  have nonce := full.evidence.replay.nonce
+  refine ⟨y.state,roundBill e p w src y,⟨y,rfl,rfl,rfl⟩,cursorRound e p w src y,
+    ?_,price.trials,?_,y.bounded e p w src,?_,y.sender e p w src⟩
+  · rw [nonce,roundLength,price.len,cosetPostLength,start,encodedLength]
+    omega
+  · rw [nonce]
+    exact price.search.2
+  · rw [nonce,exchangeBudget,start]
+    have paid := price.charge
+    rw [price.search.1] at paid
+    exact paid
+
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+def shape1 : RoundShape 15 2 13 106 := by
+  refine ⟨0,1#u8,13,3,106#usize,848#usize,8#usize,15#usize,32767#u64,?_,rfl,?_,?_,?_,?_,
+    ?_,?_,?_,?_,rfl,?_,?_,rfl,rfl,rfl,rfl⟩ <;> decide
+
+def shape2 : RoundShape 13 3 10 78 := by
+  refine ⟨1,2#u8,12,3,78#usize,624#usize,8#usize,13#usize,8191#u64,?_,rfl,?_,?_,?_,?_,
+    ?_,?_,?_,?_,rfl,?_,?_,rfl,rfl,rfl,rfl⟩ <;> decide
+
+def shape3 : RoundShape 12 3 7 47 := by
+  refine ⟨2,3#u8,13,1,47#usize,376#usize,2#usize,12#usize,4095#u64,?_,rfl,?_,?_,?_,?_,
+    ?_,?_,?_,?_,rfl,?_,?_,rfl,rfl,rfl,rfl⟩ <;> decide
+
+def plan1 := RoundPlan.mk (A).first shape1 (state0 st) (row0 st) st.pre
+  (WhirHonestPostChain.root st (A).second 1) (WhirHonestChain.tree w st (A).second 1)
+  (fun v => startResponse bound A st.eta (path1 A w st v) v.out)
+
+def plan2 := RoundPlan.mk (A).second shape2 (state1 A w st x) (row1 st x) x.out.reply.post
+  (WhirHonestPostChain.root st (A).third 2) (WhirHonestChain.tree w st (A).third 2)
+  (fun v => responseAt bound (A).second v.out (path2 A w st x v))
+
+def plan3 := RoundPlan.mk (A).third shape3 (state2 A w st x y) (row2 st x y) y.out.reply.post
+  (WhirHonestPostChain.finalRoot A st) (WhirHonestChain.root3 A w st)
+  (fun v => responseAt bound (A).third v.out (path3 A w st x y v))
+
+end
+end v13_kernel

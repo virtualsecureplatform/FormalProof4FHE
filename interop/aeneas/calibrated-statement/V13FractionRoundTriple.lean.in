@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirHonestMining (Good)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestPostReplay (first_state second_state third_state)
+variable (e : WhirDriver D X) (src : SumState) (backend : e.Refines w) (fuel : st.fuel = 9)
+  (good : Good 18 267 w)
+local notation "P1" => plan1 c ref w st
+local notation "P2" => plan2 c ref w st x
+local notation "P3" => plan3 c ref w st x y
+local notation "First" => WhirHonestPostChain.one A st 267
+local notation "Second" => WhirHonestPostChain.two A st 267 x
+local notation "Third" => WhirHonestPostChain.three A st 267 x y
+
+open WhirJointQueries (Nonce)
+local notation "Id1" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage x))
+local notation "Id2" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage y))
+local notation "Id3" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage z))
+
+def nonceWidth (id : Nonce) := (NativeUsizeMessage.encode id).length
+
+structure ReachedRounds : Prop where
+  first : stageValue First w = some x
+  second : stageValue Second w = some y
+  third : stageValue Third w = some z
+
+structure ShiftInputs : Prop where
+  cursor : CursorAt (state0 st) (row0 st) st.pre src
+  length : src.post.val.length = 41668
+  trials : 108 ≤ src.trials.val ∧ src.trials.val ≤ 243
+
+structure ThreeShifts where
+  first : SumState
+  second : SumState
+  third : SumState
+  fee1 : SenderBill
+  fee2 : SenderBill
+  fee3 : SenderBill
+  one : Leg e P1 w src x first fee1
+  two : Leg e P2 w first y second fee2
+  three : Leg e P3 w second z third fee3
+
+set_option maxHeartbeats 143000 in
+include grind digest ctx backend fuel good in
+theorem registeredRounds (start : ShiftInputs st src) (h : ReachedRounds c ref w st x y z) :
+    Nonempty (ThreeShifts c ref w st x y z e src) := by
+  obtain ⟨initial,size,span⟩ := start
+  obtain ⟨u,b1,r1⟩ := legOne c ref w st x grind digest ctx e src backend fuel good initial
+    (by omega) (by omega) h.first
+  have a : u.post.val.length ≤ 48538 := by
+    rw [r1.length,size,roundLength]
+    have := NativeUsizeMessage.encode_length Id1
+    omega
+  have b : u.trials.val ≤ 279 := by have := r1.trials; omega
+  obtain ⟨v,b2,r2⟩ := legTwo c ref w st x y grind digest ctx e u backend fuel good r1.cursor
+    (by omega) (by omega) h.second
+  have i : v.post.val.length ≤ 56663 := by
+    rw [r2.length,roundLength]
+    have := NativeUsizeMessage.encode_length Id2
+    omega
+  have j : v.trials.val ≤ 324 := by have := r2.trials; omega
+  obtain ⟨l,b3,r3⟩ := legThree c ref w st x y z grind digest ctx e v backend fuel good r2.cursor
+    (by omega) (by omega) h.third
+  exact ⟨u,v,l,b1,b2,b3,r1,r2,r3⟩
+
+end
+end v13_kernel

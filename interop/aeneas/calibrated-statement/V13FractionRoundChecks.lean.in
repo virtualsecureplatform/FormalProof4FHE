@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "N" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+structure RoundInputs : Prop where
+  native : SumInputs Row Pre StartN src
+  correct : (Row).Correct
+  room : (Pre).length+10000 ≤ Usize.max
+  limit : StartN+50 ≤ Usize.max
+
+def foldedRow (o : WhirHonestExecute.Result k) :=
+  folds (List.ofFn (challenges o.2)) p.a
+
+def nextCommitment (o : WhirHonestExecute.Result k) :=
+  extensionTree e.fft L N d Tag Fit Span (foldedRow p o) w
+
+structure RoundChecks where
+  packet : QuadPacket k
+  o : WhirHonestExecute.Result k
+  log : SeedLog
+  cost : ℕ
+  trials : ℕ
+  native : checkedRounds e.live e.domain e.desc R k 0 src = ok (some packet)
+  work : QuadLedger k Row src (some packet) cost
+  receipt : QuadReceipt w R 0 Row Pre StartN packet o log trials
+  tree : ExtensionCommitment e.fft L N d Tag Fit Span (foldedRow p o) w packet.dst.coeff
+    (p.root (foldedRow p o))
+
+variable (f : RoundChecks e p w src)
+
+def RoundChecks.next := advance k f.o.1 f.o.2 Row
+def RoundChecks.start := post k f.o.2 Pre
+def RoundChecks.digest := nextCommitment e p w f.o
+
+def checkedBill := (SenderBill.draws f.log).join (SenderBill.trees w (p.root (foldedRow p f.o)))
+
+def pointPacket (out : Option OodPacket) (ls : SeedLog) :=
+  samplePoint e.live e.domain e.desc R (f.digest e p w src) f.packet.dst = ok out ∧
+  PointPath w R (f.digest e p w src) (f.next e p w src) f.packet.dst d (f.start e p w src)
+    f.packet.dst.trials.val out ls
+
+end
+end v13_kernel

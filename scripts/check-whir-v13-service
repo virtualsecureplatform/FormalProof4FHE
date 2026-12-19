@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "647e54a4d11492624be422de406ca8aaa1ce5b01ee2409eb229f7620d7a7e4bb"
+    linear_digest = "2a665e5c9c049a851f96bdd7502f75f959438f87fa46738e1988d929a9f709a3"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -1313,6 +1313,20 @@ def main():
                        "V13FractionShiftCharges.lean.in", "V13FractionShiftLoop.lean.in",
                        "V13FractionShiftExact.lean.in", "V13FractionShiftModel.lean.in",
                        "V13FractionShiftApply.lean.in", "V13FractionShiftFirst.lean.in",
+                       "V13FractionRoundPlan.lean.in", "V13FractionRoundChecks.lean.in",
+                       "V13FractionRoundReply.lean.in", "V13FractionRoundStage.lean.in",
+                       "V13FractionRoundApply.lean.in", "V13FractionRoundStopped.lean.in",
+                       "V13FractionRoundLength.lean.in", "V13FractionRoundNonce.lean.in",
+                       "V13FractionRoundRun.lean.in", "V13FractionRoundHalt.lean.in",
+                       "V13FractionRoundFailure.lean.in", "V13FractionRoundSuccess.lean.in",
+                       "V13FractionRoundRated.lean.in", "V13FractionRoundCosts.lean.in",
+                       "V13FractionRoundPrice.lean.in", "V13FractionRoundTotal.lean.in",
+                       "V13FractionRoundLimit.lean.in", "V13FractionRoundBound.lean.in",
+                       "V13FractionRoundShapes.lean.in", "V13FractionRoundPlans.lean.in",
+                       "V13FractionRoundCursor.lean.in", "V13FractionRoundLeg.lean.in",
+                       "V13FractionRoundOne.lean.in", "V13FractionRoundTwo.lean.in",
+                       "V13FractionRoundThree.lean.in", "V13FractionRoundTriple.lean.in",
+                       "V13FractionRoundCombined.lean.in", "V13FractionRoundReceipt.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1761,7 +1775,18 @@ def main():
                      "extendCell", "expandStep", "expandWeightsLoop", "shiftGrow", "extendWeights",
                      "ShiftLayers.path", "growWeights", "addWeightStep", "addWeightLoop", "shiftOne",
                      "ShiftCharges.path", "shiftContinue", "shiftLoop", "openingShiftExact",
-                     "responseList", "shiftInitial", "performShift", "registeredShift"):
+                     "responseList", "shiftInitial", "performShift", "registeredShift", "planStage",
+                     "applyReply", "checkedSize", "evalSize", "nonceSize", "afterNonceRound",
+                     "afterEvalRound", "afterChecks", "runRound", "stoppedChecks", "stoppedPoint",
+                     "stoppedShift", "RoundStopped.reason", "RoundResult.sender", "uniqueDraw",
+                     "runRoundOnSuccess", "Rated.append", "Rated.fixedCost", "ratedSamples", "checkRated",
+                     "evalRated", "queryCostExact", "selectRated", "queryWidth", "roundRated",
+                     "IoBound.join", "IoBound.increase", "boundChecks", "boundEval", "boundSearch",
+                     "boundQueries", "boundReply", "RoundStopped.bounded", "RoundResult.bounded",
+                     "plan1Valid", "plan2Valid", "plan3Valid", "cursorRound", "cursorLength",
+                     "cursorInputs", "roundDimensions", "matchedStage", "legOne", "legTwo", "legThree",
+                     "registeredRounds", "roundLimit1", "roundLimit2", "roundLimit3", "tripleLimits",
+                     "threeReceipt", "registeredThreeShifts"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

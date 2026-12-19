@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+theorem selectRated (m : RoundNonce e p w src) :
+    ∃ n, m.eval.u.dst.trials.val = StartN+n ∧
+      Rated (selectedBill e p w src m)
+        (selectedCost L Stride k (Pre).length m.attempts.length (encodedLength m.id) t) n := by
+  obtain ⟨n,eq,base⟩ := evalRated e p w src m.eval
+  have mined := m.mined
+  unfold minedPacket at mined
+  have price : mineBill (preSearch m.eval.u) m.attempts =
+      mineCost ((Pre).length+1479*k+1497) m.attempts.length := by
+    rw [mined.price,← (evalSize e p w src m.eval).1]
+    simp only [preSearch,octets,List.length_map,mineCost]
+  have run : (WhirGroundQueries.answer (WhirGroundQueries.seedProgram (preSearch m.eval.u))
+      w).2.input.length = (Pre).length+1479*k+1603 := by
+    change (seedPhase (preSearch m.eval.u) w).run.1.2.input.length = _
+    rw [← mined.start.cursor,octets,List.length_map,nonceSize]
+  refine ⟨n,eq,?_⟩
+  rw [selectedBill,queryCostExact,run]
+  exact (base.fixedCost price).fixedCost rfl
+
+theorem queryWidth (m : RoundNonce e p w src) {locs cursor out ls}
+    (path : replyPacket e p w src m locs cursor out ls) :
+    (queries w (preSearch m.eval.u) (nonceOf m.id) b (SamplesAt).val).post.input.length =
+      cosetPostLength k (Pre).length (encodedLength m.id) t := by
+  unfold replyPacket at path
+  have eq : octets cursor.val = (queries w (preSearch m.eval.u) (nonceOf m.id)
+      b (SamplesAt).val).post.input := path.ordered.post
+  rw [← eq,octets,List.length_map,path.ordered.size,nonceSize,(F).count,cosetPostLength,
+    encodedLength]
+
+end
+end v13_kernel
