@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {n : ℕ} (base : Usize) (rho : Fin n → K) (v : Vec Four) (scale z lo : K)
+    (data : v.val = List.ofFn fun i => bankCell (rho i))
+    (fit : base.val+4+12*n ≤ 32264)
+local notation "V" => Vec.deref v
+
+include data fit in
+theorem auxBlindRun (x : SparseWords) (room : (sparseTerms x).length + n*12 ≤ Usize.max) :
+    ∃ y, ∃ u : Usize, u.val = n ∧
+      WriterLoop (auxBlindBody base v scale z lo) (x,0#usize) (y,u) n ∧
+      LedgerEmit x y (joined (auxBlindRows base.val rho scale z lo)) (n*12) := by
+  have aux (r : ℕ) (t : SparseWords) (i : Usize)
+      (eq : i.val+r = n) (size : (sparseTerms t).length + r*12 ≤ Usize.max) :
+      ∃ y, ∃ u : Usize, u.val = n ∧
+        WriterLoop (auxBlindBody base v scale z lo) (t,i) (y,u) r ∧
+        LedgerEmit t y (factorSuffix (auxBlindRows base.val rho scale z lo) i.val) (r*12) := by
+    induction r generalizing t i with
+    | zero =>
+      have fin : i.val = n := by omega
+      have no : ¬ i < Slice.len V := by
+        change ¬ i.val < v.val.length
+        rw [data,List.length_ofFn,fin]
+        exact lt_irrefl _
+      refine ⟨t,i,fin,.stop ?_,?_⟩
+      · simp only [auxBlindBody,lanes.ledger.aux_blinds_loop.body,no,ite_false]
+      · rw [fin,factorStop,Nat.zero_mul]
+        exact .empty _
+    | succ r ih =>
+      have lt : i.val < n := by omega
+      rw [Nat.succ_mul] at size
+      obtain ⟨y,j,step,pos,part⟩ := auxBlindStep base rho v scale z lo data fit t i lt (by omega)
+      obtain ⟨p,u,last,path,rest⟩ := ih y j (by omega) (by rw [part.length]; omega)
+      rw [pos] at rest
+      refine ⟨p,u,last,.more step path,?_⟩
+      rw [factorStep _ lt,Nat.succ_mul,Nat.add_comm (r*12) 12]
+      exact part.append rest
+  obtain ⟨y,u,last,path,done⟩ := aux n x 0#usize (Nat.zero_add _) room
+  rw [show (0#usize).val = 0 by rfl,factorStart] at done
+  exact ⟨y,u,last,path,done⟩
+
+include data fit in
+theorem auxBlindWithStart (x : SparseWords)
+    (room : (sparseTerms x).length + (4+n*12) ≤ Usize.max) :
+    ∃ y b u t, lanes.ledger.aux_blinds x base V (bankCell scale) (bankCell z) (bankCell lo) =
+        ok (b,y) ∧ b.val = base.val+4+12*n ∧
+      lanes.append_block x base (bankCell (scale*((lo+lo)+z))) = ok t ∧
+      WriterLoop (auxBlindBody base v scale z lo) (t,0#usize) (y,u) n ∧
+      LedgerEmit x y (limb base.val (scale*((lo+lo)+z)) ++
+        joined (auxBlindRows base.val rho scale z lo)) (4+n*12) := by
+  obtain ⟨t,et,part⟩ := auxPush x base (scale*((lo+lo)+z)) (by omega) (by omega)
+  obtain ⟨y,u,last,path,done⟩ := auxBlindRun base rho v scale z lo data fit t
+    (by rw [part.length]; omega)
+  have run : lanes.ledger.aux_blinds_loop t base V (bankCell scale) (bankCell z)
+      (bankCell lo) 0#usize = ok (y,u) := path.run
+  obtain ⟨a,ea,va⟩ := fracOffset base 4#usize (by change base.val+4 ≤ _; omega)
+  change a.val = base.val+4 at va
+  obtain ⟨k,b,ek,eb,vb⟩ := fracScaledAdd a 12#usize u
+    (by change a.val+12*u.val ≤ _; omega)
+  change b.val = a.val+12*u.val at vb
+  refine ⟨y,b,u,t,?_,by omega,et,path,part.append done⟩
+  simp only [lanes.ledger.aux_blinds,gateAddExact,decodeGateWord,ledgerTimes,bind_tc_ok,
+    et,run,ea,ek,eb]
+
+end
+end v13_kernel

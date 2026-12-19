@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionAuxGkr (mult)
+open WhirNativeFractionPbsCharge (native)
+open WhirGkrCircuit (spec)
+open WhirOtp (eval)
+
+variable (p : Pair) (c : Circuit equations gates 11) (d : NativePlan)
+    (l r : FracResponse) (rest : Memory → K → K)
+
+structure AuxAnswer (angles : PbsAngles) (z : K) (v : SparseWords) (w : Four) : Prop where
+  execute : lanes.ledger.aux_comparisons (bankCell z) l.fst l.zk l.layers.deref
+    r.fst r.zk r.layers.deref = ok (some v)
+  work : AuxWork d l r z v
+  publicRows : PbsAnswer p z c angles w
+  ledger : ∀ a, total a z c = eval a (sparseTerms v) + (fromColumn w * pad a 0 +
+    (mult a z (spec d) + rest a z))
+
+structure AuxHeader : Prop where
+  plan : AuxPlan d l r
+  run : ∃ angles, ∀ z, ∃ v w, AuxAnswer p c d l r rest angles z v w
+
+theorem auxAnswer (plan : AuxPlan d l r)
+    (terms : ∀ a z, total a z c = eval a (pairTerms z d) + (native z (pbsShifts p) * pad a 0 +
+      (mult a z (spec d) + rest a z)))
+    (pbs : ∃ angles, ∀ z, ∃ word, PbsAnswer p z c angles word) :
+    AuxHeader p c d l r rest := by
+  obtain ⟨angles,active⟩ := pbs
+  refine ⟨plan,angles,fun z => ?_⟩
+  obtain ⟨word,h⟩ := active z
+  obtain ⟨v,run,work⟩ := auxColumnExact d l r z plan
+  have init : sparseTerms (Vec.with_capacity (Usize × Four) 17764#usize) = [] := rfl
+  refine ⟨v,word,run,work,h,fun a => ?_⟩
+  rw [work.writes.terms,init,List.nil_append,h.word,decodeGateWord,terms]
+
+end
+end v13_kernel

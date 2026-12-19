@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+def auxPairRows (l r : Usize) (alpha p w t : K) {n : ℕ} (i : Fin n) :=
+  let a := ledgerInnerPow alpha (-p) i.val
+  row (l.val + 28*i.val) (r.val + 28*i.val) a (a*alpha) w t
+
+def auxPairBody (l r width : Usize) (alpha w t : K) := fun (v : LedgerState) =>
+  lanes.ledger.aux_pairs_loop.body (l,r) width (bankCell alpha) (bankCell w) (bankCell t)
+    (bankCell (1-w)) v.1 v.2.1 v.2.2
+
+theorem auxPairStep (l r width : Usize) (alpha p w t : K) (n : ℕ)
+    (len : width.val = n) (fits : l.val+28*n ≤ 32264) (fit : r.val+28*n ≤ 32264)
+    (x : SparseWords) (i : Usize) (lt : i.val < n)
+    (room : (sparseTerms x).length + 28 ≤ Usize.max) :
+    ∃ y j, auxPairBody l r width alpha w t (x,bankCell (ledgerInnerPow alpha (-p) i.val),i) =
+      ok (cont (y,bankCell (ledgerInnerPow alpha (-p) (i.val+1)),j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x y (auxPairRows l r alpha p w t (n := n) ⟨i.val,lt⟩) 28 := by
+  let a := ledgerInnerPow alpha (-p) i.val
+  have test : i < width := by change i.val < width.val; omega
+  obtain ⟨k,o,ek,eo,vo⟩ := fracScaledAdd l 28#usize i
+    (by change l.val + 28*i.val ≤ _; omega)
+  obtain ⟨k',u,ek',eu,vu⟩ := fracScaledAdd r 28#usize i
+    (by change r.val + 28*i.val ≤ _; omega)
+  change o.val = l.val + 28*i.val at vo
+  change u.val = r.val + 28*i.val at vu
+  rw [ek] at ek'
+  cases ek'
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨x1,r1,h1⟩ := auxPush x o (a*(1-w))
+    (by omega) (by omega)
+  obtain ⟨o2,x2,e2,r2,h2⟩ := auxAppend x1 o 4#usize (a*w)
+    (by change o.val+4+4 ≤ _; omega) (by rw [h1.length]; omega)
+  obtain ⟨o3,x3,e3,r3,h3⟩ := auxAppend x2 o 8#usize (a*alpha*(1-w))
+    (by change o.val+8+4 ≤ _; omega) (by rw [h2.length,h1.length]; omega)
+  obtain ⟨o4,x4,e4,r4,h4⟩ := auxAppend x3 o 12#usize (a*alpha*w)
+    (by change o.val+12+4 ≤ _; omega) (by rw [h3.length,h2.length,h1.length]; omega)
+  obtain ⟨o5,x5,e5,r5,h5⟩ := auxAppend x4 u 16#usize (a*t)
+    (by change u.val+16+4 ≤ _; omega) (by rw [h4.length,h3.length,h2.length,h1.length]; omega)
+  obtain ⟨o6,x6,e6,r6,h6⟩ := auxAppend x5 u 20#usize (a*t)
+    (by change u.val+20+4 ≤ _; omega) (by rw [h5.length,h4.length,h3.length,h2.length,h1.length]; omega)
+  obtain ⟨o7,x7,e7,r7,h7⟩ := auxAppend x6 u 24#usize (a*alpha*t)
+    (by change u.val+24+4 ≤ _; omega) (by rw [h6.length,h5.length,h4.length,h3.length,h2.length,h1.length]; omega)
+  have power : a*alpha*alpha = ledgerInnerPow alpha (-p) (i.val+1) := by
+    unfold a ledgerInnerPow
+    ring
+  refine ⟨x7,j,?_,vj,?_⟩
+  · change lanes.ledger.aux_pairs_loop.body (l,r) width (bankCell alpha) (bankCell w)
+      (bankCell t) (bankCell (1-w)) x (bankCell a) i = _
+    simp only [lanes.ledger.aux_pairs_loop.body,test,ite_true,ek,eo,eu,ledgerTimes,bind_tc_ok,
+      r1,e2,r2,e3,r3,e4,r4,e5,r5,e6,r6,e7,r7,ej,power]
+  · have h := ((((h1.append h2).append h3).append h4).append ((h5.append h6).append h7))
+    rw [vo,vu] at h
+    exact h
+
+theorem auxPairExact (l r width : Usize) (alpha p w t : K) (n : ℕ) (len : width.val = n)
+    (fits : l.val+28*n ≤ 32264) (fit : r.val+28*n ≤ 32264)
+    (x : SparseWords) (room : (sparseTerms x).length + n*28 ≤ Usize.max) :
+    ∃ y, lanes.ledger.aux_pairs x (l,r) width (bankCell alpha) (bankCell p) (bankCell w)
+        (bankCell t) = ok y ∧
+      WriterLoop (auxPairBody l r width alpha w t) (x,bankCell (-p),0#usize) y n ∧
+      LedgerEmit x y (joined (auxPairRows l r alpha p w t (n := n))) (n*28) := by
+  have stop (v : SparseWords) (i : Usize) (h : i.val = n) :
+      auxPairBody l r width alpha w t (v,bankCell (ledgerInnerPow alpha (-p) i.val),i) =
+        ok (done v) := by
+    have no : ¬ i < width := by change ¬ i.val < width.val; omega
+    simp only [auxPairBody,lanes.ledger.aux_pairs_loop.body,no,ite_false]
+  obtain ⟨y,path,done⟩ := ledgerTable (auxPairBody l r width alpha w t)
+    id n 28 (ledgerInnerPow alpha (-p)) (auxPairRows l r alpha p w t)
+    stop (auxPairStep l r width alpha p w t n len fits fit) x room
+  have init : ledgerInnerPow alpha (-p) 0 = -p := by simp [ledgerInnerPow]
+  rw [init] at path
+  refine ⟨y,?_,path,done⟩
+  simp only [lanes.ledger.aux_pairs,auxMinus,gateOne,gateDifferenceExact,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

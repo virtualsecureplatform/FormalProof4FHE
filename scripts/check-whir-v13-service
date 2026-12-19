@@ -27,7 +27,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "b831766cfe63567ff87f022ea3fb5b4cad50d87b17d275c60af3a2f957369f3f"
+    linear_digest = "456bb6fcfb9460ea2b3a79485b4f597ac0df4bd1f284580e4a3b659b2c3ca8ab"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{GateProof,GateStart};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -992,7 +992,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPbsSender\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionAuxView\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1181,7 +1181,14 @@ def main():
                        "V13FractionPbsTable.lean.in", "V13FractionPbsRead.lean.in",
                        "V13FractionPbsAngles.lean.in", "V13FractionPbsShift.lean.in",
                        "V13FractionPbsRun.lean.in", "V13FractionPbsWork.lean.in",
-                       "V13FractionPbsRegistered.lean.in",
+                       "V13FractionPbsRegistered.lean.in", "V13FractionAuxEmit.lean.in",
+                       "V13FractionAuxTop.lean.in", "V13FractionAuxPair.lean.in",
+                       "V13FractionAuxTriples.lean.in", "V13FractionAuxBlind.lean.in",
+                       "V13FractionAuxBlindRun.lean.in", "V13FractionAuxEnv.lean.in",
+                       "V13FractionAuxOffset.lean.in", "V13FractionAuxVisit.lean.in",
+                       "V13FractionAuxStep.lean.in", "V13FractionAuxLayers.lean.in",
+                       "V13FractionAuxBranch.lean.in", "V13FractionAuxColumn.lean.in",
+                       "V13FractionAuxAnswer.lean.in", "V13FractionAuxRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1225,7 +1232,12 @@ def main():
                    "WhirNativeFractionPbsVector", "WhirNativeFractionPbsEnd", "WhirNativeFractionPbsRun",
                    "WhirNativeFractionPbsPublic", "WhirNativeFractionPbsSlots",
                    "WhirNativeFractionPbsCharge", "WhirNativeFractionPbsSlice",
-                   "WhirNativeFractionPbsSender"):
+                   "WhirNativeFractionPbsSender", "WhirNativeFractionAuxSplit",
+                   "WhirNativeFractionAuxGkr", "WhirNativeFractionAuxTerminal",
+                   "WhirNativeFractionAuxStage", "WhirNativeFractionAuxPlace",
+                   "WhirNativeFractionAuxPackage", "WhirNativeFractionAuxSender",
+                   "WhirNativeFractionAuxTop", "WhirNativeFractionAuxInner", "WhirNativeFractionAuxLayer",
+                   "WhirNativeFractionAuxBranch", "WhirNativeFractionAuxView"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1513,7 +1525,14 @@ def main():
                      "senderLedgerPlan", "senderLedgerAt", "installedRoundsExact", "gateJoin",
                      "installedGateExact", "gateCharge", "registeredGate", "ledgerPowerPath",
                      "ledgerPower", "pbsTableExact", "pbsPair", "pbsAngleLoop", "pbsAnglesExact",
-                     "pbsCorrOne", "pbsCorrections", "pbsPowers", "pbsExact", "pbsAnswer", "senderPbs"):
+                     "pbsCorrOne", "pbsCorrections", "pbsPowers", "pbsExact", "pbsAnswer", "senderPbs",
+                     "auxPush", "auxAppend", "auxMinus", "auxTopStep", "auxTopExact", "auxPairStep",
+                     "auxPairExact", "auxTriples", "auxBlindsLayout", "auxRead", "auxBlindStep",
+                     "auxBlindRun", "auxBlindWithStart", "auxIndex", "auxBound", "auxLayerNext",
+                     "auxInnerOffset", "auxPairLayout", "auxMaskFit", "auxMaskNext", "auxLayerAdvance",
+                     "auxStep", "auxLayerMono", "auxCostZero", "auxLayers", "auxBranchExact",
+                     "auxLengths", "auxMaskBases", "auxColumnExact", "auxAnswer", "auxMasksFromBranches",
+                     "senderAuxPlan", "senderAux"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1532,7 +1551,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionPbsSender '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionAuxView '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

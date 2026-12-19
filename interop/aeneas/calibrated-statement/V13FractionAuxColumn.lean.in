@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+variable (p : NativePlan) (l r : FracResponse) (z : K)
+local notation "Empty" => Vec.with_capacity (Usize × Four) 17764#usize
+local notation "RunAux" => lanes.ledger.aux_comparisons (bankCell z) l.fst l.zk
+    (Vec.deref l.layers) r.fst r.zk (Vec.deref r.layers)
+
+structure AuxPlan : Prop extends LedgerPlan p l r where
+  leftMask : l.zk = bankCell p.left.zk
+  rightMask : r.zk = bankCell p.right.zk
+
+structure AuxWork (v : SparseWords) : Prop where
+  steps : ∃ t,
+    AuxBranchWork p.left l 4138#usize 18#usize z 1538#usize Empty t ∧
+    AuxBranchWork p.right r 22463#usize 13#usize z 21763#usize t v
+  jump : WriterLoop ledgerJumpBody (bankCell z,0#i32) (bankCell (z^(2^18))) 18
+  writes : LedgerEmit Empty v (pairTerms z p) 17764
+
+theorem auxLengths : auxCount L = 13112 ∧ auxCount R = 4652 := by
+  rw [auxCount,auxCount,auxLayerCost,auxLayerCost,leftWidth,rightWidth]
+  change 18*24 + (20*(18*28)+WhirLookupTop.masks 20) = 13112 ∧
+    13*24 + (10*(13*28)+WhirLookupTop.masks 10) = 4652
+  norm_num [WhirLookupTop.masks,Finset.sum_range_succ]
+
+theorem auxMaskBases : auxMaskBase L 0 = 1538 ∧ auxMaskBase R 0 = 21763 := by
+  rw [auxMaskBase,auxMaskBase,show WhirLookupLayout.length L.keys = 1534 from rotationLength,
+    show WhirLookupLayout.length R.keys = 255 from switchingLength]
+  simp only [WhirLookupTop.masks,Finset.range_zero,Finset.sum_empty,Nat.zero_mul,Nat.add_zero]
+  exact ⟨rfl,rfl⟩
+
+theorem auxColumnExact (plan : AuxPlan p l r) :
+    ∃ v, RunAux = ok (some v) ∧ AuxWork p l r z v := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have empty : sparseTerms Empty = [] := rfl
+  obtain ⟨t,run1,paid1⟩ := auxBranchExact p.left l plan.rotation plan.leftMask
+    4138#usize 18#usize z leftStart.symm leftWidth.symm 1538#usize auxMaskBases.1.symm
+    Empty (by rw [auxLengths.1,empty,List.length_nil]; omega)
+  have vt := paid1.writes.length
+  rw [auxLengths.1,empty,List.length_nil] at vt
+  obtain ⟨v,run2,paid2⟩ := auxBranchExact p.right r plan.switching plan.rightMask
+    22463#usize 13#usize z rightStart.symm rightWidth.symm 21763#usize auxMaskBases.2.symm
+    t (by rw [auxLengths.2,vt]; omega)
+  have paid := paid1.writes.append paid2.writes
+  rw [auxLengths.1,auxLengths.2] at paid
+  obtain ⟨power,jump⟩ := ledgerJump z
+  refine ⟨v,?_,⟨t,paid1,paid2⟩,jump,paid⟩
+  have dl : Slice.len (Vec.deref l.layers) = 20#usize := UScalar.eq_of_val_eq plan.rotation.count
+  have dr : Slice.len (Vec.deref r.layers) = 10#usize := UScalar.eq_of_val_eq plan.switching.count
+  rw [plan.leftOffset,pow_one] at run1
+  rw [plan.rightOffset] at run2
+  simp only [lanes.ledger.aux_comparisons,dl,dr,bne_self_eq_false,Bool.false_eq_true,ite_false,
+    run1,bind_tc_ok,ite_true,power,run2]
+
+end
+end v13_kernel
