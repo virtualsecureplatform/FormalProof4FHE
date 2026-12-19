@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirStageWeights (blind)
+open WhirMultiplicity (Registration vector)
+open WhirInstanceFrame (weighted)
+open WhirSharedSumcheck (dot)
+open WhirNativeFractionShortWeight (pad blindBasis gap)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (beta : K) (a : ℕ → K) (br ks : Registration) (g : ℕ → K) (m : Memory)
+local notation "LeftV" => shortWeights br 1534#usize
+local notation "RightV" => shortWeights ks 255#usize
+local notation "Mask" => bankMemory m 131072#usize
+local notation "Q" => bankCell beta
+local notation "B2" => bankCell (beta*beta)
+local notation "B3" => bankCell (beta*beta*beta)
+
+local notation "Total" => combinedAt beta a br ks g
+local notation "Form" => openingSum beta a br ks g m
+local notation "Step" => openingBody beta br ks g m
+local notation "Output" => (some (bankCell (Form 32768)),lookupWeights Total)
+local notation "State" => openingState beta a br ks g m
+
+theorem openingLoop (hl : br.length = 1534) (hr : ks.length = 255) (i : Usize)
+    (n : ℕ) (space : i.val + n = 32768) :
+    WriterLoop Step (State i) Output n := by
+  induction n generalizing i with
+  | zero =>
+      have eq : i.val = 32768 := by omega
+      have ge : ¬ i < 32768#usize := by change ¬ i.val < 32768; omega
+      refine .stop ?_
+      simp only [openingBody,openingState,lanes.opening.batch_loop.body,ite_eq_right ge,eq,
+        prefixCellsEnd]
+  | succ n ih =>
+      obtain ⟨j,run,h⟩ := openingEntry beta a br ks g m hl hr i (by omega)
+      exact .more run (ih j (by omega))
+
+structure OpeningBatch : Prop where
+  run : lanes.opening.batch Q (lookupWeights a) LeftV RightV (lookupWeights g) Mask = ok Output
+  steps : WriterLoop Step (lookupWeights a,bankCell 0,0#usize) Output 32768
+
+theorem openingBatch (hl : br.length = 1534) (hr : ks.length = 255) :
+    OpeningBatch beta a br ks g m := by
+  have path := openingLoop beta a br ks g m hl hr 0#usize 32768 rfl
+  have nil : Form 0 = 0 := by simp [openingSum,dot]
+  rw [openingState,show (0#usize).val = 0 from rfl,prefixCellsStart,nil] at path
+  refine ⟨?_,path⟩
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  simp only [lanes.opening.batch,zero,openingMul,add_zero,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

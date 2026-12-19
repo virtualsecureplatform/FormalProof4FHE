@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirStageWeights (blind)
+open WhirMultiplicity (Registration vector)
+open WhirInstanceFrame (weighted)
+open WhirSharedSumcheck (dot)
+open WhirNativeFractionShortWeight (pad blindBasis gap)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (beta : K) (a : ℕ → K) (br ks : Registration) (g : ℕ → K) (m : Memory)
+local notation "LeftV" => shortWeights br 1534#usize
+local notation "RightV" => shortWeights ks 255#usize
+local notation "Mask" => bankMemory m 131072#usize
+local notation "Q" => bankCell beta
+local notation "B2" => bankCell (beta*beta)
+local notation "B3" => bankCell (beta*beta*beta)
+
+def combinedAt (i : ℕ) :=
+  weighted (fun j => (![a,vector br 1,vector ks 2,g] : Fin 4 → ℕ → K) j i) beta
+
+def openingSum (n : ℕ) := dot n (fun i => WhirOtp.pad m (4*i)) (combinedAt beta a br ks g)
+
+def openingBody (state : PackedWords × Four × Usize) :=
+  lanes.opening.batch_loop.body Q LeftV RightV (lookupWeights g) Mask B2 B3 state.1 state.2.1 state.2.2
+
+def openingState (i : Usize) :=
+  (prefixCells a (combinedAt beta a br ks g) i.val,bankCell (openingSum beta a br ks g m i.val),i)
+
+local notation "Total" => combinedAt beta a br ks g
+local notation "Form" => openingSum beta a br ks g m
+local notation "Step" => openingBody beta br ks g m
+local notation "Output" => (some (bankCell (Form 32768)),lookupWeights Total)
+local notation "State" => openingState beta a br ks g m
+
+theorem openingSumSucc (n : ℕ) : Form (n+1) = WhirOtp.pad m (4*n) * Total n + Form n := by
+  simp only [openingSum,dot,Finset.sum_range_succ]
+  exact add_comm _ _
+
+theorem combinedAtValue (i : ℕ) :
+    beta*beta * vector ks 2 i + (beta * vector br 1 i + (beta*beta*beta * g i + a i)) =
+      Total i := by
+  change _ = 1 * a i + beta * vector br 1 i + beta*beta * vector ks 2 i + beta*beta*beta * g i
+  rw [one_mul]
+  ac_rfl
+
+theorem openingEntry (hl : br.length = 1534) (hr : ks.length = 255)
+    (i : Usize) (lt : i.val < 32768) :
+    ∃ j, Step (State i) = ok (cont (State j)) ∧ j.val = i.val + 1 := by
+  obtain ⟨j,add,hj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  change j.val = i.val+1 at hj
+  obtain ⟨cell,back,read,write⟩ := prefixCellWrite a Total i lt
+  have get := maskCoefficientExact 131072#usize m i
+  rw [show (131072#usize).val/4 = 32768 by decide +kernel,ite_eq_left lt] at get
+  refine ⟨j,?_,hj⟩
+  simp only [openingBody,openingState,lanes.opening.batch_loop.body,
+    ite_eq_left (show i < 32768#usize from lt),packRead g i lt,prefixCellRead a Total i lt,
+    bind_tc_ok,openingMul,
+    openingShort _ _ br 1 1534#usize 32268#usize i hl.symm (by decide) (by decide) (by decide),
+    openingShort _ _ ks 2 255#usize 32272#usize i hr.symm (by decide) (by decide) (by decide),
+    combinedAtValue,read,write,get,add,hj,openingSumSucc]
+
+end
+end v13_kernel

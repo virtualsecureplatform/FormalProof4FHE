@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "3da3aefd7ab1b454005bbafee27e614989b96dd5c3a20b2bc01b37b10c2d5359"
+    linear_digest = "f88f3991913675367db64a0a204bbbbf320cd168e28827c91065a542915572b4"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{GateProof,GateStart,Opened};" not in gate):
+            "modregistered;pubuseregistered::{Batched,GateProof,GateStart,Opened};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -692,6 +692,9 @@ impl RegisteredBranch {
                 stages: MaskedJob::sample(rng)?,
             })
         }""",
+        """pub(in crate::v13) fn final_words(&self) -> &[u64; 131072] {
+            &self.final_mask
+        }""",
         """pub fn final_mask(&self, index: usize) -> Option<fold::Cell> {
             fold::mask_coefficient(&self.final_mask, index)
         }""",
@@ -893,6 +896,12 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
         raise SystemExit("Review the registered sparse gate ledger")
     ledger = ledger.replace(product, "use super::gate_product;")
     code = code.replace(declaration, "pub mod ledger {\n" + ledger + "}\n")
+    opening = (source / "pcs/src/v13/fold/opening.rs").read_text()
+    declaration = "pub(crate) mod opening;"
+    if code.count(declaration) != 1 or opening.count(product) != 1:
+        raise SystemExit("Review the registered opening arithmetic")
+    opening = opening.replace(product, "use super::gate_product;")
+    code = code.replace(declaration, "pub mod opening {\n" + opening + "}\n")
     return "pub mod lanes {\n" + code.replace(imports, "use super::gold_arithmetic;").replace(
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
@@ -992,7 +1001,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionBetaTraffic\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionOpeningPrice\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1229,7 +1238,12 @@ def main():
                        "V13FractionOpenJoin.lean.in", "V13FractionOpenExact.lean.in",
                        "V13FractionOpenCharge.lean.in", "V13FractionOpenInputs.lean.in",
                        "V13FractionOpenReady.lean.in", "V13FractionOpenEvidence.lean.in",
-                       "V13FractionOpenRegistered.lean.in",
+                       "V13FractionOpenRegistered.lean.in", "V13FractionOpeningShort.lean.in",
+                       "V13FractionOpeningPrefix.lean.in", "V13FractionOpeningEntry.lean.in",
+                       "V13FractionOpeningBatch.lean.in", "V13FractionOpeningResult.lean.in",
+                       "V13FractionOpeningFrame.lean.in", "V13FractionOpeningReceipt.lean.in",
+                       "V13FractionOpeningApplied.lean.in", "V13FractionOpeningRegistered.lean.in",
+                       "V13FractionOpeningCharge.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1300,7 +1314,8 @@ def main():
                    "WhirNativeFractionLiftStored", "WhirNativeFractionLiftSelected",
                    "WhirNativeFractionLiftRegistered", "WhirNativeFractionLiftHeads",
                    "WhirNativeFractionLiftFinal", "WhirNativeFractionFoldAgree",
-                   "WhirNativeFractionBetaTraffic"):
+                   "WhirNativeFractionBetaTraffic", "WhirNativeFractionShortWeight",
+                   "WhirNativeFractionOpeningWeights", "WhirNativeFractionOpeningPrice"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1622,7 +1637,11 @@ def main():
                      "liveAuxList", "liveGateList", "compactSizes", "compactFolds", "sixPaths",
                      "compactStageWork", "auxiliaryColumnExact", "sameSources", "openAux", "openWork",
                      "registeredDraw", "openJoin", "installedOpenExact", "openCharge", "openingInputs",
-                     "senderOpenInputs", "registeredOpen"):
+                     "senderOpenInputs", "registeredOpen", "openingMul", "openingUnit", "openingShort",
+                     "prefixCellsStart", "prefixCellsEnd", "prefixCellRead", "indexViaMutation",
+                     "prefixCellWrite", "openingSumSucc", "combinedAtValue", "openingEntry",
+                     "openingLoop", "openingBatch", "installedBatchExact", "batchFrame", "openedLog",
+                     "reachedBeta", "applyBatch", "registeredBatch", "shortCall", "batchCharge"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1641,7 +1660,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionBetaTraffic '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionOpeningPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
