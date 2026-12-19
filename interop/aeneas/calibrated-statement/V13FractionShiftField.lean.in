@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+def BasePoint (base : Bool) (z : K) :=
+  base = true → ∃ t : Goldilocks, z = algebraMap Goldilocks K t
+
+theorem BasePoint.pow {base : Bool} {z : K} (h : BasePoint base z) (n : ℕ) :
+    BasePoint base (z^n) := by
+  intro hb
+  obtain ⟨t,rfl⟩ := h hb
+  exact ⟨t^n,(map_pow _ _ _).symm⟩
+
+theorem embedLane (a : Goldilocks) :
+    bankCell (algebraMap Goldilocks K a) = Array.make 4#usize [encodeWord a,0#u64,0#u64,0#u64] := by
+  have h : algebraMap Goldilocks K a = a • basis 0 := by
+    rw [Algebra.smul_def,basis_power,Fin.val_zero,pow_zero,mul_one]
+  rw [h]
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 4 at hi
+  simp only [bankCell,List.getElem_ofFn,map_smul,Pi.smul_apply,Module.Basis.equivFun_self,
+    smul_eq_mul]
+  interval_cases i <;> simp <;> rfl
+
+theorem embedWord (x : U64) (canon : x.val < NativeFields.goldilocksModulus) :
+    Array.make 4#usize [x,0#u64,0#u64,0#u64] =
+      bankCell (algebraMap Goldilocks K (laneField x)) := by
+  have eq : encodeWord (laneField x) = x := by
+    apply UScalar.eq_of_val_eq
+    rw [encodeWord,U64.ofNatCore_val_eq,laneField,ZMod.val_natCast,Nat.mod_eq_of_lt canon]
+  rw [embedLane,eq]
+
+theorem scaleBase (x z : K) (base : BasePoint true z) :
+    lanes.gate_scale (bankCell x) (item4 (bankCell z) 0) = ok (bankCell (x*z)) := by
+  obtain ⟨t,rfl⟩ := base rfl
+  rw [gateScaleExact,decodeGateWord,embedLane]
+  have h : ((encodeWord t).val : K) = algebraMap Goldilocks K t := by
+    have l : laneField (encodeWord t) = t := by
+      simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+    exact (map_natCast (algebraMap Goldilocks K) (encodeWord t).val).symm.trans
+      (congrArg (algebraMap Goldilocks K) l)
+  rw [mul_comm x,← h]
+  rfl
+
+end
+end v13_kernel

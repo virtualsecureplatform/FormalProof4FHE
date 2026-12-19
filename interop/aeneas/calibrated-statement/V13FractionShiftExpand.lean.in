@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+def extendBody (v : PackedWords × Usize) :=
+  lanes.opening.extend_weights_loop.body w (bankCell z) base v.1 v.2
+
+structure Growing (v : PackedWords) (i : ℕ) : Prop where
+  active : sumCells v f n.val
+  remaining : portion v a 8192 i w.val
+  low : portion v (fun j => a j - a j * z) 8192 0 i
+  high : portion v (fun j => a j * z) (8192+w.val) 0 i
+
+include legit in
+theorem extendCell (i l h b : Usize) (x : K) (v p y : PackedWords)
+    (lt : i.val < w.val) (idx : 8192#usize + i = ok l)
+    (read : Array.index_usize v l = ok (bankCell x))
+    (lo : Array.update v l (bankCell (x-x*z)) = ok p) (dst : l + w = ok h)
+    (hi : Array.update p h (bankCell (x*z)) = ok y) (inc : i + 1#usize = ok b) :
+    extendBody w z base (v,i) = ok (cont (y,b)) := by
+  cases base
+  · simp only [extendBody,lanes.opening.extend_weights_loop.body,ite_eq_left (show i < w from lt),
+      idx,read,Bool.false_eq_true,ite_false,bind_tc_ok,gateProductExact,decodeGateWord,emitZero,
+      add_zero,gateDifferenceExact,lo,dst,hi,inc]
+  · simp only [extendBody,lanes.opening.extend_weights_loop.body,ite_eq_left (show i < w from lt),
+      idx,read,ite_true,read4 _ 0#usize 0 rfl,bind_tc_ok,scaleBase x z legit,gateDifferenceExact,
+      lo,dst,hi,inc]
+
+end
+end v13_kernel

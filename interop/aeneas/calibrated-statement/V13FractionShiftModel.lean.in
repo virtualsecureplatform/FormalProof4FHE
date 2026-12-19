@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirJointQueries (seedPhase)
+open WhirNativeFractionSearch (Search)
+open WhirProofRounds (request afterPoint)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirSharedSumcheck (State folds)
+open WhirOodBinding (Edge put)
+open WhirCosetEvaluation (value)
+open WhirClaimWords (encode)
+open WhirProofLoop (post challenges advance)
+open WhirNativeFractionQuadReplay (Replay resultingRow)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionExchangeReady (Completed)
+open WhirHonestMining (cap)
+variable {U V : Type} {q b k d t g : ℕ} (edge : Edge U V q b k d t g)
+    (grind : g = 18) (pr : edge.profile = profile) (w : World) (r : ℕ) (s : State K)
+    (a : ℕ → K) (pre : Input) (root : (ℕ → K) → OracleProgram.Program Digest)
+    (commit : (ℕ → K) → Digest) (o : WhirHonestExecute.Result k) (digest : Digest)
+    (u : OodPacket) (id : U64) {T : Usize} (locs : Array Usize T) (gamma : Gamma)
+    (height : ℕ) (quads points attempts shifts : SeedLog)
+local notation "Source" => folds (List.ofFn (challenges (Prod.snd o))) a
+local notation "Next" => advance k (Prod.fst o) (Prod.snd o) (put s a)
+local notation "Start" => post k (Prod.snd o) pre
+local notation "X" => nonceOf id
+local notation "E" => preSearch u
+local notation "Q" => queries w E X b t
+
+open NativeFields (Goldilocks)
+open WhirSharedSumcheck (Shift)
+open WhirProofLoop (indexAt shift)
+open WhirHonestShift (claimed)
+open WhirNativeFractionResponses (Matches Fits matchesShift preserves)
+open WhirClaimWords (decoded)
+open WhirMainInner (generator)
+variable (res : WhirHonestStage.Result k) (resp : Fin (2^b) → K) (fft : MaskFFT)
+  (n : ℕ) (fit : d ≤ height+n) (width : height+n ≤ 20) {W : Usize} (slots : W.val = 2^n)
+  (bits : Usize)
+local notation "St" => WhirHonestStage.Result.stage res
+local notation "Op" => WhirHonestStage.Result.out res
+local notation "Folded" => claimed a Op
+local notation "Sh" => shift q edge s St Op resp
+local notation "Ready" => StageMatch edge w r s a pre root commit o digest u id locs gamma
+  height quads points attempts shifts res
+
+open WhirNativeFractionShiftTotals (total)
+local notation "Packet" => AnswerSet edge w r s a pre root commit o digest u id locs gamma
+  height quads points attempts shifts res resp fft n fit width slots bits
+local notation "Stored" => codeSlice fft height n d fit width Folded slots
+local notation "StartState" => put (WhirSharedSumcheck.Shift.base Sh) Folded
+local notation "Final" => put (WhirSharedSumcheck.Shift.next Sh
+  (WhirProofRounds.Reply.gamma (WhirProofLoop.Output.reply Op))) Folded
+
+theorem responseList (receipt : Packet) (len : T.val = t) :
+    selectedReads Stored bits locs Sh := by
+  intro i hi idx
+  obtain ⟨p,x,y,read,pair,loc,out⟩ := (receipt.lookups i (by omega)).output
+  subst y
+  exact ⟨p,x,read,pair.read,pair.point,loc⟩
+
+def beforeShift (u : OodPacket) (g : Gamma) : SumState :=
+  {u.dst with post := g.post, trials := g.trials}
+
+theorem shiftInitial (receipt : Packet) (p : SumState)
+    (path : PointPath w r digest Next p d Start p.trials.val (some u) points) :
+    SumInputs StartState (Op).reply.post gamma.trials.val (beforeShift u gamma) := by
+  have eq : StartState = Next := by
+    change put (advance k (St).checks (Op).trace s) (claimed a Op) = Next
+    rw [claimed,receipt.replay.checks,receipt.replay.trace,WhirHonestShift.state_eq]
+  rw [eq]
+  cases path with
+  | full _ _ _ _ data =>
+    exact ⟨data.active.fit,data.active.size,data.active.coeff,data.active.weights,data.active.claim,
+      receipt.replay.post,rfl⟩
+
+structure Shifted (v : SumState) : Prop where
+  evidence : Packet
+  execute : lanes.opening.shift u.dst.weights u.dst.size u.dst.claim gamma.point u.point u.evaluation
+    Stored bits locs = ok (some v.claim,v.weights)
+  ledger : ShiftLedger u.dst.size (Op).reply.gamma Stored bits locs Sh u.dst.weights v.weights
+    (total u.dst.size.val d bits.val T.val)
+  coeff : v.coeff = u.dst.coeff
+  length : v.size = u.dst.size
+  post : v.post = gamma.post
+  trials : v.trials = gamma.trials
+  inputs : SumInputs Final (Op).reply.post gamma.trials.val v
+  correct : (Final).Correct
+
+end
+end v13_kernel

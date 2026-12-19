@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+open WhirNativeFractionShiftTotals (Fee first samples total samplesMore weightZero claimZero
+  weightStep claimStep weightEnd claimEnd)
+open WhirNativeFractionShiftTotals renaming weight → addedWeight, claim → addedClaim
+variable {W T : Usize} (n : Usize) (g : K) (cells : Slice (Array Four W)) (bits : Usize)
+  (locs : Array Usize T) (c : Shift)
+local notation "Current" => addedWeight c g
+local notation "Amount" => addedClaim c g
+
+variable (small : n.val ≤ 8192) (size : n.val = 2^c.vars)
+    (len : c.count = T.val+1) (data : selectedReads cells bits locs c)
+
+structure ShiftLedger (v y : PackedWords) (cost : Fee) : Prop where
+  details : ∃ (pos : 0 < c.count) (u : PackedWords) (paid : Fee),
+    ShiftOneWork n c.base.weight (c.point ⟨0,pos⟩) false g c.vars v u ∧
+    lanes.gate_product (bankCell g) (bankCell (c.value ⟨0,pos⟩)) (bankCell c.base.sigma) =
+      ok (bankCell (Amount 1)) ∧
+    ShiftCharges n g cells bits locs c.vars (u,bankCell (Amount 1),bankCell g,0#usize)
+      (some (bankCell (c.next g).sigma),y) T.val paid ∧
+    cost = (WhirNativeFractionShiftTotals.first n.val c.vars).join paid
+
+structure ShiftWork (v y : PackedWords) (z x : Four) : Prop where
+  execution : lanes.opening.shift v n (bankCell c.base.sigma) (bankCell g) z x cells bits locs =
+    ok (some (bankCell (c.next g).sigma),y)
+  weights : sumCells y (c.next g).weight n.val
+  price : ShiftLedger n g cells bits locs c v y (total n.val c.vars bits.val T.val)
+
+include small size len data in
+theorem openingShiftExact (v : PackedWords) (good : sumCells v c.base.weight n.val)
+    (pos : 0 < c.count) :
+    ∃ y, ShiftWork n g cells bits locs c v y (bankCell (c.point ⟨0,pos⟩))
+        (bankCell (c.value ⟨0,pos⟩)) := by
+  have legit : BasePoint false (c.point ⟨0,pos⟩) := by intro h; contradiction
+  obtain ⟨u,one⟩ := shiftOne n _ _ false small legit g c.vars size v good
+  have initial : sumCells u (Current 1) n.val := by
+    rw [weightStep c g pos,weightZero,pow_one]
+    exact one.values
+  have beginClaim : lanes.gate_product (bankCell g) (bankCell (c.value ⟨0,pos⟩))
+      (bankCell c.base.sigma) = ok (bankCell (Amount 1)) := by
+    rw [gateProductExact,decodeGateWord,decodeGateWord,decodeGateWord,
+      claimStep c g pos,claimZero,pow_one]
+  obtain ⟨y,path,out⟩ := shiftLoop n g cells bits locs c small size len data T.val
+    0#usize u (Nat.zero_add _) initial
+  rw [show (0#usize).val + 1 = 1 by rfl,pow_one] at path
+  have loop : lanes.opening.shift_loop u n (bankCell (Amount 1)) (bankCell g) cells bits locs
+      (bankCell g) 0#usize = ok (some (bankCell (c.next g).sigma),y) :=
+    (path.path n g cells bits locs).run
+  refine ⟨y,?_,out,⟨pos,u,_,one,beginClaim,path,rfl⟩⟩
+  have notZero : n ≠ 0#usize := by
+    have nz : 0 < n.val := by rw [size]; positivity
+    exact fun h => Nat.ne_of_gt nz (congrArg UScalar.val h)
+  simp only [lanes.opening.shift,ite_eq_right (show ¬ n > 8192#usize from Nat.not_lt.mpr small),
+    ite_eq_right notZero,one.execute,beginClaim,loop,bind_tc_ok]
+
+end
+end v13_kernel

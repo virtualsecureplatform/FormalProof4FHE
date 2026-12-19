@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+open WhirNativeFractionShiftTotals (Fee first samples total samplesMore weightZero claimZero
+  weightStep claimStep weightEnd claimEnd)
+open WhirNativeFractionShiftTotals renaming weight → addedWeight, claim → addedClaim
+variable {W T : Usize} (n : Usize) (g : K) (cells : Slice (Array Four W)) (bits : Usize)
+  (locs : Array Usize T) (c : Shift)
+local notation "Current" => addedWeight c g
+local notation "Amount" => addedClaim c g
+
+abbrev ShiftLoopArgs := PackedWords × Four × Four × Usize
+abbrev ShiftLoopOut := Option Four × PackedWords
+
+def shiftBody (st : ShiftLoopArgs) :=
+  lanes.opening.shift_loop.body n (bankCell g) cells bits locs st.1 st.2.1 st.2.2.1 st.2.2.2
+
+structure BaseRead (i : Usize) (z y : K) : Prop where
+  lookup : ∃ p x, Array.index_usize locs i = ok p ∧
+    lanes.opening.response cells bits p = ok (some (x,bankCell y)) ∧
+    PointWork bits p x ∧ algebraMap Goldilocks K (laneField x) = z
+
+def selectedReads := ∀ i : Usize, i.val < T.val → ∀ h : i.val+1 < c.count,
+  BaseRead cells bits locs i (c.point ⟨i.val+1,h⟩) (c.value ⟨i.val+1,h⟩)
+
+inductive ShiftCharges (n : Usize) (g : K) (cells : Slice (Array Four W)) (bits : Usize)
+    (locs : Array Usize T) (d : ℕ) : ShiftLoopArgs → ShiftLoopOut → ℕ → Fee → Prop
+  | stop {s out} (halt : shiftBody n g cells bits locs s = ok (done out)) :
+      ShiftCharges n g cells bits locs d s out 0 (samples n.val d bits.val 0)
+  | more {v y : PackedWords} {i b : Usize} {f : ℕ → K} {z x p u a : K}
+      {t : ℕ} {paid : Fee} {out : ShiftLoopOut}
+      (read : BaseRead cells bits locs i z x)
+      (increment : lanes.gate_product (bankCell p) (bankCell g) (Array.repeat 4#usize 0#u64) =
+        ok (bankCell u))
+      (weights : ShiftOneWork n f z true u d v y)
+      (claim : lanes.gate_product (bankCell u) (bankCell x) (bankCell a) =
+        ok (bankCell (u*x+a)))
+      (step : shiftBody n g cells bits locs (v,bankCell a,bankCell p,i) =
+        ok (cont (y,bankCell (u*x+a),bankCell u,b)))
+      (tail : ShiftCharges n g cells bits locs d (y,bankCell (u*x+a),bankCell u,b) out t paid) :
+      ShiftCharges n g cells bits locs d (v,bankCell a,bankCell p,i) out (t+1)
+        ((samples n.val d bits.val 1).join paid)
+
+theorem ShiftCharges.path {d t : ℕ} {s : ShiftLoopArgs} {out : ShiftLoopOut} {fee : Fee}
+    (h : ShiftCharges n g cells bits locs d s out t fee) :
+    WriterLoop (shiftBody n g cells bits locs) s out t := by
+  induction h with
+  | stop h => exact .stop h
+  | more _ _ _ _ step _ ih => exact .more step ih
+
+end
+end v13_kernel
