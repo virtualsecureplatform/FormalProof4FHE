@@ -172,6 +172,30 @@ impl kernel::WhirMatrix for Arithmetic {
     ) {
         fold::opening::public_weights(beta, aux, br, ks, gate)
     }
+}
+
+impl kernel::WhirColumns for fold::ledger::PublicCircuit<'_> {
+    fn columns(
+        &self,
+        x: &kernel::WhirBatch,
+        aux: &mut [Cell; 32768],
+        gate: &mut [Cell; 32768],
+    ) -> Option<[Cell; 3]> {
+        fold::ledger::public_columns(
+            x.lin,
+            &x.z,
+            x.fold,
+            self.gates,
+            self.constants,
+            &self.angles,
+            &self.left,
+            &self.right,
+            self.br,
+            self.ks,
+            aux,
+            gate,
+        )
+    }
 }"""
     if gate.count(compact(arithmetic)) != 1:
         raise SystemExit("Review the registered verifier field adapter")
@@ -1580,6 +1604,7 @@ def main():
                        "V13FractionVerifyFactorSum.lean.in", "V13FractionVerifyFactorConstants.lean.in",
                        "V13FractionVerifyPublicColumns.lean.in", "V13FractionVerifyLedgerStep.lean.in",
                        "V13FractionVerifyLedgerLoop.lean.in", "V13FractionVerifyLedgerSource.lean.in",
+                       "V13FractionVerifyPublicAux.lean.in", "V13FractionVerifyReconstruct.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2158,7 +2183,8 @@ def main():
                      "constantRun", "factorConstants", "publicFactors", "sameWeightTerms",
                      "sameGateParts", "batchZ", "samePublicWeights", "publicColumns", "ledgerGap",
                      "constantVisit", "LedgerConstantPath.steps", "ledgerWalk", "sparseConstant",
-                     "constantWordsExact", "constantSource", "ledgerConstantExact"):
+                     "constantWordsExact", "constantSource", "ledgerConstantExact", "publicAux",
+                     "publicGate", "reconstructedColumns"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

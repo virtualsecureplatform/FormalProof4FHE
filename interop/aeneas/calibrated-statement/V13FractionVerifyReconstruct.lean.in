@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+open lanes.ledger (PublicCircuit)
+open WhirNativeFractionVerifyLedger (entries)
+open WhirMultiplicity (vector)
+variable (gs : Slice lanes.Gate) (cs : Slice (Usize × Four)) (d : NativePlan)
+    (pub : Public equations gates 11) (par : Parent)
+    (bl dr : Four) (b : body.Body) (ha hg : PackedWords)
+local notation "Left" => publicSide 186 l pl u
+local notation "Right" => publicSide 25 r pr v
+local notation "C" => WhirForkPath.Public.circuit pub par
+
+def replayBuilder : WhirColumns PublicCircuit where
+  columns s raw := lanes.ledger.public_columns raw.lin raw.z raw.fold s.gates s.constants
+    s.angles s.left s.right s.br s.ks
+
+def replayCircuit : PublicCircuit := ⟨gs,cs,angles,Left,Right,BR,KS⟩
+local notation "S" => replayCircuit l r pl pr x y u v angles gs cs
+
+structure RegisteredCircuit : Prop where
+  constants : ConstantSource cs C
+  shifts : ledger_angles (pack p) = ok angles
+  inputs : OpenAux p C x y l r pl pr u v
+  model : GatesRep C gs
+  gm : (C).gm = 28000
+  size : ∀ z, InstalledFactors C z
+  plan : LedgerPlan d l r
+  matchesGate : Represents C d
+  short : PublicShort par pub x.1 y.1
+
+theorem reconstructedColumns
+    (data : RegisteredCircuit p l r pl pr x y u v angles gs cs d pub par) :
+    SuppliesColumns par bl dr b pub replayBuilder S ha hg := by
+  intro raw t known
+  obtain ⟨a,first,fit⟩ := data.inputs.derive t.lin
+  obtain ⟨g,last,good⟩ := publicGate l r pl pr u v t.lin C d data.plan data.matchesGate
+  obtain ⟨cost,_⟩ := ledgerConstantExact t.lin cs C le_rfl data.constants
+  have setup := publicColumns pub par t gs a g u.2.val
+    (bankCell (((book C).bind 0 0).constant t.lin)) bl dr b raw ha hg known
+    ⟨data.model,data.gm,data.size _,fit,good,decodeGateWord _⟩
+  refine ⟨_,?_,setup.read⟩
+  have stage := publicAux p l r pl pr x y u v angles t.lin data.shifts
+  rw [first] at stage
+  simp only [replayBuilder,replayCircuit,lanes.ledger.public_columns,known.lin,cost,
+    stage,last,bind_tc_ok,setup.built]
+
+end
+end v13_kernel
