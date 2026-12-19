@@ -19,7 +19,7 @@ def pending (w : Batch (n+1)) : List Op → Prop
     let f := inputs bits w.1 w.2.1
     let p := Shared.Circuit.source bits
     pending w os ∨ (¬ direct os o ∧ request s t f w.2.2 os o ∉ prior s t f w.2.2 os ∧
-      ¬ fails s t p f os w.2.2 ∧ localFail s t p f os o w.2.2 ∧ ¬ test s t f os o w.2.2)
+      ¬ fails s t p f os w.2.2 ∧ localFail s t p f os o w.2.2 ∧ ¬ test s t p f os o w.2.2)
 
 def remaining (os : List Op) (w : Batch (n+1)) :=
   ¬ exceptional w.1 ∧ ¬ large w.2.1 ∧ pending t bits w os
@@ -55,7 +55,7 @@ theorem residual_bound :
 
 theorem stock_bound (hg : 1 ≤ os.length) (hi : n+1 ≤ 2 * os.length) :
     (stockLaw rows (n+1)).real (Set.ofPred (failed t bits os)) ≤
-      os.length * (6816/2^53) +
+      os.length * (2973/2^53) +
       (stockLaw rows (n+1)).real (Set.ofPred (remaining t bits os)) := by
   refine (circuit_bound rows t bits os).trans ((add_le_add_right
     (residual_bound t bits rows os) _).trans ?_)
@@ -98,7 +98,7 @@ theorem decode_ok (s : Setup stock) (c : Cipher) (b : Bool) (h : inside s c b) :
 /-- The open probability obligation is confined to new feedback requests. -/
 theorem sufficient40 (hg : 1 ≤ os.length) (hi : n+1 ≤ 2 * os.length)
     (hr : (stockLaw rows (n+1)).real (Set.ofPred (remaining t bits os)) ≤
-      os.length * (1376/2^53)) :
+      os.length * (5219/2^53)) :
     (stockLaw rows (n+1)).real (Set.ofPred (failed t bits os)) ≤ os.length / 2^40 := by
   exact (stock_bound t bits rows os hg hi).trans ((add_le_add_right hr _).trans (by linarith))
 

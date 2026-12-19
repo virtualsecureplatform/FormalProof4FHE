@@ -117,7 +117,7 @@ theorem raw_input (input : ℕ → Cipher) (os : List Op) (i : ℕ) (h : os.leng
 variable (t : Twiddles) (bits : Fin (n+1) → Bool)
 
 theorem leaf_raw (k : Secret) (m : Inputs (n+1)) (os : List Op) (o : Op)
-    (h : direct os o) (w : Sample) (hg : ¬ rawTest (secret k) t (inputs bits k m) os o w) :
+    (h : direct os o) (w : Sample) (hg : ¬ rawTest (secret k) t (Shared.Circuit.source bits) (inputs bits k m) os o w) :
     smallSum m.1 (Fin.ofNat (n+1) (o.1-os.length)) (Fin.ofNat (n+1) (o.2-os.length)) := by
   let u := o.1 - os.length
   let v := o.2 - os.length
@@ -129,13 +129,13 @@ theorem leaf_raw (k : Secret) (m : Inputs (n+1)) (os : List Op) (o : Op)
     apply hg
     unfold rawTest tested allowed
     rw [hb,raw_input _ _ _ h.1,raw_input _ _ _ h.2]
-    exact ⟨available _ ha,trivial,Or.inr trivial⟩
+    exact Or.inl ⟨available _ ha,Or.inr ⟨trivial,Or.inr trivial⟩⟩
   exact inactive_small (secret k) m.1 (Fin.ofNat (n+1) u) (Fin.ofNat (n+1) v)
     (Shared.Circuit.source bits u) (Shared.Circuit.source bits v)
     (m.2 (Fin.ofNat (n+1) u)) (m.2 (Fin.ofNat (n+1) v)) hn
 
 theorem leaf_test (k : Secret) (m : Inputs (n+1)) (os : List Op) (o : Op)
-    (h : direct os o) (w : Sample) (hg : ¬ test (secret k) t (inputs bits k m) os o w) :
+    (h : direct os o) (w : Sample) (hg : ¬ test (secret k) t (Shared.Circuit.source bits) (inputs bits k m) os o w) :
     smallSum m.1 (Fin.ofNat (n+1) (o.1-os.length)) (Fin.ofNat (n+1) (o.2-os.length)) := by
   unfold test ordered at hg
   split at hg

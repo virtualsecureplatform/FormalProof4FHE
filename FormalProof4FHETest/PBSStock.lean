@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSHistoryFinal
+import FormalProof4FHE.TFHE.PBSHistoryRadius
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -208,9 +208,26 @@ open Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (d : ℕ) :
     let os := List.replicate (d+1) ((0,0) : Op)
     (stockLaw rows 1).real (Set.ofPred (failed t bits os)) ≤
-      os.length * (6816/2^53) + (stockLaw rows 1).real (Set.ofPred (remaining t bits os)) := by
+      os.length * (2973/2^53) + (stockLaw rows 1).real (Set.ofPred (remaining t bits os)) := by
   intro os
   apply stock_bound <;> simp [os]; omega
+
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (d : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (failed t bits (chain (d+1)))) ≤
+      ((d:ℝ)+1) * (2973/2^53) + d * (4921/2^53) +
+        (stockLaw rows 1).real {u | transient t bits u (d+1)} :=
+  chain_bound t rows d bits
+
+-- Two child NANDs share register 0 from the initial state and reconverge.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 3 → Bool) :
+    let os : List Op := [(0,1),(1,3),(0,1)]
+    (stockLaw rows 3).real (Set.ofPred (failed t bits os)) ≤
+      3 * (2973/2^53) + 1 * (4921/2^53) +
+        (stockLaw rows 3).real (Set.ofPred (excess t bits os)) := by
+  intro os
+  simpa [os,feedbackCount] using excess_bound t bits rows os (by simp [os]) (by simp [os])
 
 end Conventional
 

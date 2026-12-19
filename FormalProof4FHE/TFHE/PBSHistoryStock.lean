@@ -78,8 +78,8 @@ def accounted (w : Batch (n+1)) :=
     charged (secret w.1) t (Shared.Circuit.source bits) (inputs bits w.1 w.2.1) os w.2.2
 
 theorem accounted_bound :
-    (stockLaw rows (n+1)).real (Set.ofPred (accounted t bits os)) ≤ os.length * (6303/2^53) := by
-  have hn : (0:ℝ) ≤ os.length * (6303/2^53) := by positivity
+    (stockLaw rows (n+1)).real (Set.ofPred (accounted t bits os)) ≤ os.length * (4921/2^54) := by
+  have hn : (0:ℝ) ≤ os.length * (4921/2^54) := by positivity
   apply Gates.average _ _ hn
   intro k
   by_cases h : exceptional k
@@ -91,7 +91,7 @@ theorem accounted_bound :
 
 theorem circuit_bound :
     (stockLaw rows (n+1)).real (Set.ofPred (failed t bits os)) ≤
-      (1/2^44 + 1/2^630 + (n+1:ℕ) * (1/2^80) + os.length * (6303/2^53)) +
+      (1/2^44 + 1/2^630 + (n+1:ℕ) * (1/2^80) + os.length * (4921/2^54)) +
       (stockLaw rows (n+1)).real (Set.ofPred (residual t bits os)) := by
   let μ := stockLaw rows (n+1)
   have hk : μ.real {w | exceptional w.1} ≤ 1/2^44 + 1/2^630 := by

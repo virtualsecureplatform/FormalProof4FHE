@@ -56,10 +56,11 @@ def localFail (os : List Op) (o : Op) (w : Sample) :=
     ¬ ok s t bits input (o::os) w 0
 
 def rawTest (os : List Op) (o : Op) (w : Sample) :=
-  tested s t w.1 w.2.2 (tree input os o.1) (tree input os o.2) w.2.1 (decide (o.1 = o.2))
+  tested s t w.1 w.2.2 (tree input os o.1) (tree input os o.2)
+    (logic bits os o.1) (logic bits os o.2) w.2.1 (decide (o.1 = o.2))
 
 theorem raw_test_eq (os : List Op) (o : Op) (w : Sample) :
-    localFail s t bits input os o w ∧ rawTest s t input os o w ↔
+    localFail s t bits input os o w ∧ rawTest s t bits input os o w ↔
     paid s t (tree input os o.1) (tree input os o.2) (logic bits os o.1)
       (logic bits os o.2) (decide (o.1 = o.2)) w := by
   have hb : second (decide (o.1 = o.2)) (tree input os o.1) (tree input os o.2) =
@@ -72,7 +73,7 @@ theorem raw_test_eq (os : List Op) (o : Op) (w : Sample) :
 so preserving its history never requires preserving a later gate. -/
 def ordered (o : Op) : Op := if o.1 < o.2 then o.swap else o
 
-def test (os : List Op) (o : Op) (w : Sample) := rawTest s t input os (ordered o) w
+def test (os : List Op) (o : Op) (w : Sample) := rawTest s t bits input os (ordered o) w
 
 theorem swap_query (x y : Cipher) :
     Native.combine .nand x y = Native.combine .nand y x := by
@@ -108,12 +109,12 @@ def fails (os : List Op) (w : Sample) := ∃ i, ¬ ok s t bits input os w i
 def uncovered : List Op → Sample → Prop
   | [], _ => False
   | o::os,w => uncovered os w ∨
-      (¬ fails s t bits input os w ∧ localFail s t bits input os o w ∧ ¬ test s t input os o w)
+      (¬ fails s t bits input os w ∧ localFail s t bits input os o w ∧ ¬ test s t bits input os o w)
 
 def charged : List Op → Sample → Prop
   | [], _ => False
   | o::os,w => charged os w ∨
-    (localFail s t bits input os o w ∧ test s t input os o w)
+    (localFail s t bits input os o w ∧ test s t bits input os o w)
 
 theorem cover (hi : ∀ i, inside s (input i) (bits i)) (os : List Op) (w : Sample)
     (h : fails s t bits input os w) :
@@ -132,13 +133,13 @@ theorem cover (hi : ∀ i, inside s (input i) (bits i)) (os : List Op) (w : Samp
     | succ i => exact (hn (hg i)).elim
     | zero =>
       have hf : localFail s t bits input os o w := ⟨hg _,hg _,hn⟩
-      by_cases ht : test s t input os o w
+      by_cases ht : test s t bits input os o w
       · exact Or.inl (Or.inr ⟨hf,ht⟩)
       exact Or.inr (Or.inr ⟨hp,hf,ht⟩)
 
 theorem charged_bound (rows : RowLaws stock) (hk : FitsKey joint s) (ha : ActiveKey s)
     (os : List Op) :
-    (law rows).real (Set.ofPred (charged s t bits input os)) ≤ os.length * (6303/2^53) := by
+    (law rows).real (Set.ofPred (charged s t bits input os)) ≤ os.length * (4921/2^54) := by
   induction os with
   | nil => simp [charged]
   | cons o os ih =>

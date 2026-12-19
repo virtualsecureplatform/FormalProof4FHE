@@ -12,14 +12,17 @@ variable (s : Setup stock) (t : Twiddles) (R : RingTape) (r : RowWords)
   (a b : Tree) (i j : Bool)
 local notation "S" => withRing s R
 
-def rotation (W : SwitchMasks) :=
+def rotationBody (W : SwitchMasks) :=
   let p := current s t r a b R W
-  Free (record S t r a b W) ∧ Near i j p.addr.index ∧ capOK p R ∧
+  Near i j p.addr.index ∧ capOK p R ∧
     ∀ x : Tape stock, x none = 0 → raw x = r → 1/8 - (reserve:ℝ) ≤ |brValue p R x|
 
-theorem rotation_transfer (W : SwitchMasks) (h : rotation s t R r a b i j W) :
+def rotation (W : SwitchMasks) :=
+  Free (record S t r a b W) ∧ rotationBody s t R r a b i j W
+
+theorem rotation_transfer (W : SwitchMasks) (h : rotationBody s t R r a b i j W) :
     candidates t (offsets i j) s R (observed S t r a b W) r := by
-  obtain ⟨_,hn,hd,hb⟩ := h
+  obtain ⟨hn,hd,hb⟩ := h
   let m := observed S t r a b W
   let p := current s t r a b R W
   have hp := realized s t r a b R W
@@ -45,7 +48,7 @@ theorem br_bound :
     intro W _
     by_cases h : rotation s t R x a b i j W
     · rw [flag_true h,flag_true h.1,one_mul]
-      exact (flag_true (rotation_transfer s t R x a b i j W h)).symm.le
+      exact (flag_true (rotation_transfer s t R x a b i j W h.2)).symm.le
     rw [flag_false h]
     exact mul_nonneg (flag_nonneg _) (flag_nonneg _)
   apply Gates.average _ _ (by norm_num)

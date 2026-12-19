@@ -603,13 +603,13 @@ and at most $2G$ primary inputs,
 proves
 
 $$
-\Pr[\mathrm{failed}]\le G\frac{6816}{2^{53}}+\Pr[\mathrm{remaining}].
+\Pr[\mathrm{failed}]\le G\frac{2973}{2^{53}}+\Pr[\mathrm{remaining}].
 $$
 
 The input count covers a circuit with unused primary inputs removed.
 `circuit_bound` retains the input count explicitly for larger input sets.
 `sufficient40` isolates the missing estimate
-$\Pr[\mathrm{remaining}]\le G\,1376/2^{53}$.
+$\Pr[\mathrm{remaining}]\le G\,5219/2^{53}$.
 The proof of `layer40` closes the bound for an arbitrary first layer
 including repeated reads of any primary input.
 
@@ -618,16 +618,19 @@ including repeated reads of any primary input.
 * Secret weight and the absence of a unit high-secret coefficient cost
   at most $2^{-44}+2^{-630}$ once. Each primary input costs $2^{-80}$.
 * For [a gate passing the mask tests](../FormalProof4FHE/TFHE/PBSHistoryRenew.lean),
-  signed switching and gadget rounding cost $5121/2^{53}$. The adaptive
+  signed switching and gadget rounding cost $2557/2^{54}$. The adaptive
   row tails cost $1182/2^{53}$ in total. These are joint event bounds.
   The proofs do not condition on passing the tests or on earlier success.
 * An [inactive first-layer query](../FormalProof4FHE/TFHE/PBSHistoryLeaf.lean)
   costs at most $2^{-80}$ per gate. Translating eight suffix coordinates
   of one original mask works even if both operands use it.
 
-The current query needs a translation of the existing switch table
-that preserves both operand histories. For the adaptive switching-error
-bound, each non-leaf operand needs a translation at its own root.
+If the parent lands in the NAND window, only 511 cells contribute
+to the gadget bound. A translation of the current query that preserves
+both operand histories suffices. No child translation is required there.
+Outside the window, the switching-error bound uses a translation at
+each non-leaf operand root. If the signed statistic has magnitude below
+51, this branch can dispense with the parent translation.
 The newer root's translation also preserves the older subtree.
 A repeated register requires just one operand translation.
 [History.peel](../FormalProof4FHE/TFHE/PBSHistoryMask.lean) preserves
@@ -644,7 +647,7 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
-#### Where the proof stops
+#### Limits of the translation test
 
 `remaining` requires good primary inputs and secret, followed by a first
 failure at a gate with at least one feedback operand, a combined ciphertext
@@ -661,6 +664,76 @@ If every test passed, the table directions would realize all possible
 row coordinates. This limits that proof strategy. It gives no lower
 bound on decryption failure. A depth-independent proof must control
 failures on dependent histories even when those histories are common.
+
+#### Counting masks on dependent histories
+
+[History.Density.density](../FormalProof4FHE/TFHE/PBSHistoryDensity.lean)
+counts the original switch-mask tables with a given observable. Fix all
+other primitive samples, including the ring mask table and the noisy rows.
+For a selected set of switch tables $P$ and an observable $f$, write
+
+$$
+m_P(y)=\Pr_W[W\in P, f(W)=y].
+$$
+
+For a reference mass $q(y)$ the sum of $m_P(y)$ over any event restricted
+to values where $m_P(y)\le k q(y)$ is at most $k$ times its reference
+probability. This is a pointwise count with no normalization by the
+probability of $P$. The reference averages are proof devices only.
+
+The second bound applies this inequality after the first translation
+test has failed. It admits a parent mask if its selected mass is at most
+twice uniform. Outside the NAND window it also checks the pair of child
+masks against twice the mass of the corresponding projected uniform
+pair. Leaf slots and the redundant slot of a repeated wire are fixed at
+zero for this comparison. When the signed statistic has magnitude at
+least 51, its joint mass with that pair must be at most $2/2^{18}$ times
+the projected reference mass. Each comparison uses its own selection.
+The tests do not presume that every observed value passes.
+
+[History.Density.loss_bound](../FormalProof4FHE/TFHE/PBSHistoryCounts.lean)
+bounds the additional joint risk by $4921/2^{53}$ per feedback gate.
+For $F$ gates that read at least one previous output,
+[History.Circuit.excess_bound](../FormalProof4FHE/TFHE/PBSHistoryExcess.lean)
+therefore gives
+
+$$
+\Pr[\mathrm{failed}]\le
+\frac{2973G+4921F}{2^{53}}+\Pr[\mathrm{excess}].
+$$
+
+Here `excess` is the part of `remaining` outside the additional charge.
+Even at $F=G$, a bound of $298G/2^{53}$ on that joint event would
+suffice for $G/2^{40}$. The actual allowance is larger when $F<G$.
+There is no proof yet that this allowance covers all histories.
+
+#### Deterministic recurrence and the remaining event
+
+[History.Circuit.same_response](../FormalProof4FHE/TFHE/PBSHistoryOrbit.lean)
+uses the initial rotation cell and all 630 rounded mask angles. The
+angles retain a possible carry to 2048 because the implementation's skip
+decision matters. Under the shared key, equal codes give equal output
+ciphertexts even when the original combined ciphertexts differ.
+`witness` shows that an excess event requires a first failing feedback
+gate with a new pair of intended output bit and code, failing both the
+translation and frequency tests.
+
+For $x_{i+1}=\mathrm{NAND}(x_i,x_i)$, `forever` proves that returning
+to an earlier labeled code after a safe prefix implies safety for every
+later depth. `chain_bound` leaves only failures before any such return
+that also evade both tests. The recurrence argument supplies no estimate
+on the time to the first return.
+
+#### Numerical checks for tighter radii
+
+[History.Radius](../FormalProof4FHE/TFHE/PBSHistoryRadius.lean) checks
+the rational blind-rotation row inequality with all other allowances
+fixed. At the current per-row energy cap 512,000 the adjacent passing
+and failing bit settings are 51 and 52 for $1/42$, 41 and 42 for
+$1/44$, and 26 and 27 for $1/48$. To retain setting 51, the check passes
+at 421,990 for $1/44$ and at 279,862 for $1/48$, and fails one unit above
+each. The probability of violating these smaller energy caps still needs
+a proof. Neither tighter radius is certified for the feedback theorem.
 
 ### Conventional NAND on two previous outputs
 

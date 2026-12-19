@@ -48,10 +48,10 @@ theorem outside (hk : FitsKey joint s) (h : misses s t R r a b i j W)
   exact he
 
 theorem rotate (hk : FitsKey joint s) (ha : ActiveKey s) (h : misses s t R r a b i j W)
-    (hf : Free (record S t r a b W)) (hg : ¬ issue (current s t r a b R W) R)
+    (hg : ¬ issue (current s t r a b R W) R)
     (hn : Near i j (current s t r a b R W).addr.index) :
-    rotation s t R r a b i j W := by
-  refine ⟨hf,hn,?_,?_⟩
+    rotationBody s t R r a b i j W := by
+  refine ⟨hn,?_,?_⟩
   · rintro (hm|hc)
     · exact hg (Or.inr (Or.inl hm))
     · obtain ⟨u,hu⟩ := ha
@@ -83,21 +83,80 @@ theorem rotate (hk : FitsKey joint s) (ha : ActiveKey s) (h : misses s t R r a b
 variable (reuse : Bool)
 local notation "B" => second reuse a b
 
-def tested := Free (record S t r a B W) ∧ allowed s t R r a b reuse W
+/-- Only the in-window branch needs a gadget estimate. -/
+def inWindow := Near i j (current s t r a b R W).addr.index
+
+def roundingHere :=
+  largeSwitch S t r a b W ∨ (inWindow s t R r a b i j W ∧ issue (current s t r a b R W) R)
+
+def tested :=
+  (Free (record S t r a B W) ∧
+    (inWindow s t R r a B i j W ∨ allowed s t R r a b reuse W)) ∨
+  (allowed s t R r a b reuse W ∧ ¬ inWindow s t R r a B i j W ∧
+    ¬ mid s (observed S t r a B W))
 
 theorem classify (hk : FitsKey joint s) (ha : ActiveKey s)
-    (h : misses s t R r a B i j W) (ht : tested s t R r a b W reuse) :
-    (Free (record S t r a B W) ∧ rounding s t r a B R W) ∨
+    (h : misses s t R r a B i j W) (ht : tested s t R r a b i j W reuse) :
+    (Free (record S t r a B W) ∧ roundingHere s t R r a B i j W) ∨
       tails s t R r a b i j reuse W := by
-  by_cases hr : rounding s t r a B R W
-  · exact Or.inl ⟨ht.1,hr⟩
-  obtain ⟨hs,hg⟩ := not_or.mp hr
-  right
-  by_cases hn : Near i j (current s t r a B R W).addr.index
-  · exact Or.inl (rotate s t R r a B i j W hk ha h ht.1 hg hn)
-  rcases outside s t R r a B i j W hk h hs hn with hq | ⟨hm,hq⟩
-  · exact Or.inr (Or.inl ⟨ht.2,hq⟩)
-  exact Or.inr (Or.inr ⟨ht.1,hm,ht.2,hq⟩)
+  rcases ht with ⟨hf,ht⟩|⟨hu,hn,hm⟩
+  · by_cases hr : roundingHere s t R r a B i j W
+    · exact Or.inl ⟨hf,hr⟩
+    obtain ⟨hs,hg⟩ := not_or.mp hr
+    right
+    by_cases hn : inWindow s t R r a B i j W
+    · exact Or.inl ⟨hf,rotate s t R r a B i j W hk ha h (fun he => hg ⟨hn,he⟩) hn⟩
+    have hu := ht.resolve_left hn
+    rcases outside s t R r a B i j W hk h hs hn with hq | ⟨hm,hq⟩
+    · exact Or.inr (Or.inl ⟨hu,hq⟩)
+    exact Or.inr (Or.inr ⟨hf,hm,hu,hq⟩)
+  have hs : ¬ largeSwitch S t r a B W := by
+    have he := low_mid S t r (query S t r a B W) W hm
+    exact not_not.mpr (he.trans (by norm_num))
+  exact Or.inr (Or.inr (Or.inl ⟨hu,(outside s t R r a B i j W hk h hs hn).resolve_right
+    (fun he => hm he.1)⟩))
+
+def possibleNear (v : Vector) (U : RingTape) :=
+  ∃ k, possible s t r v (offsets i j s v k) U
+
+theorem near_bound (v : Vector) :
+    (𝔼 U, flag (possibleNear s t r i j v U)) ≤ 2555/2^54 := by
+  let P := fun (k : Fin 511) U => possible s t r v (offsets i j s v k) U
+  refine le_trans (b := 𝔼 U, ∑ k, flag (P k U)) ?_ ?_
+  · apply Finset.expect_le_expect
+    intro U _
+    by_cases h : possibleNear s t r i j v U
+    · rw [flag_true h]
+      obtain ⟨k,hk⟩ := h
+      exact (flag_true hk).symm.le.trans (Finset.single_le_sum
+        (f := fun z => flag (P z U)) (fun _ _ => flag_nonneg _) (Finset.mem_univ k))
+    rw [flag_false h]
+    exact Finset.sum_nonneg fun _ _ => flag_nonneg _
+  rw [Finset.expect_sum_comm]
+  refine (Finset.sum_le_sum (fun z _ => possible_bound s t r v (offsets i j s v z))).trans ?_
+  rw [Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul]
+  norm_num
+
+theorem gadget_here (hk : FitsKey joint s) :
+    (𝔼 U, 𝔼 V, flag (Free (record (withRing s U) t r a b V) ∧
+      inWindow s t U r a b i j V ∧ issue (current s t r a b U V) U)) ≤ 2555/2^54 := by
+  refine le_trans (b := 𝔼 U, 𝔼 v, flag (possibleNear s t r i j v U)) ?_ ?_
+  · apply Finset.expect_le_expect
+    intro U _
+    refine le_trans ?_ (dominate (withRing s U) t r a b
+      (fun v => flag (possibleNear s t r i j v U)) (fun _ => flag_nonneg _))
+    apply Finset.expect_le_expect
+    intro V _
+    by_cases hf : Free (record (withRing s U) t r a b V)
+    · rw [flag_true hf,one_mul]
+      apply Dormant.monoFlag
+      rintro ⟨_,hn,hg⟩
+      have hp := realized s t r a b U V
+      obtain ⟨k,he⟩ := near_cell s t r i j hp hn
+      exact ⟨k,_,hp,⟨hk.low,hk.high⟩,he,hg⟩
+    rw [flag_false hf,zero_mul,flag_false (fun h => hf h.1)]
+  rw [Finset.expect_comm]
+  exact Finset.expect_le Finset.univ_nonempty fun v _ => near_bound s t r i j v
 
 abbrev Sample := RingTape × Point
 variable (rows : RowLaws stock)
@@ -106,10 +165,10 @@ instance prob : IsProbabilityMeasure (law rows) := by unfold law; infer_instance
 
 theorem rounding_free (hk : FitsKey joint s) :
     (law rows).real {w | Free (record (withRing s w.1) t w.2.2 a b w.2.1) ∧
-      rounding s t w.2.2 a b w.1 w.2.1} ≤ 5121/2^53 := by
+      roundingHere s t w.1 w.2.2 a b i j w.2.1} ≤ 2557/2^54 := by
   have hp := measurePreserving_prodAssoc (uniform RingTape) (uniform SwitchMasks) (rowDist rows)
   let f := fun w : Sample => Free (record (withRing s w.1) t w.2.2 a b w.2.1) ∧
-      rounding s t w.2.2 a b w.1 w.2.1
+      roundingHere s t w.1 w.2.2 a b i j w.2.1
   unfold law dist
   rw [← hp.hasLaw.measureReal_eq (p := f) ((Set.to_countable _).measurableSet)]
   rw [← uniform_prod]
@@ -121,7 +180,7 @@ theorem rounding_free (hk : FitsKey joint s) :
   intro x
   rw [uniform_mean,← Finset.univ_product_univ,Finset.expect_product]
   have h₁ := Finset.expect_le Finset.univ_nonempty fun U _ => Direct.signed (withRing s U) t x a b
-  refine le_trans ?_ ((add_le_add h₁ (Direct.gadget s t x a b hk)).trans (by norm_num))
+  refine le_trans ?_ ((add_le_add h₁ (gadget_here s t x a b i j hk)).trans (by norm_num))
   simp only [← Finset.expect_add_distrib]
   apply Finset.expect_le_expect
   intro U _
@@ -130,18 +189,18 @@ theorem rounding_free (hk : FitsKey joint s) :
   apply flag_union
   rintro ⟨hh,hs|hg⟩
   · exact Or.inl ⟨hh,hs⟩
-  exact Or.inr ⟨not_not.mpr hh,hg⟩
+  exact Or.inr ⟨hh,hg⟩
 
 def paid (w : Sample) :=
-  misses s t w.1 w.2.2 a B i j w.2.1 ∧ tested s t w.1 w.2.2 a b w.2.1 reuse
+  misses s t w.1 w.2.2 a B i j w.2.1 ∧ tested s t w.1 w.2.2 a b i j w.2.1 reuse
 
 theorem local_bound (hk : FitsKey joint s) (ha : ActiveKey s) :
-    (law rows).real (Set.ofPred (paid s t a b i j reuse)) ≤ 6303/2^53 := by
+    (law rows).real (Set.ofPred (paid s t a b i j reuse)) ≤ 4921/2^54 := by
   have ht : (law rows).real {w | tails s t w.1 w.2.2 a b i j reuse w.2.1} ≤ 1182/2^53 := by
     apply Gates.average _ _ (by norm_num)
     exact fun U => tails_bound s t U a b i j rows reuse
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
-    ((add_le_add (rounding_free s t a B rows hk) ht).trans (by norm_num)))
+    ((add_le_add (rounding_free s t a B i j rows hk) ht).trans (by norm_num)))
   exact fun w h => classify s t w.1 w.2.2 a b i j w.2.1 reuse hk ha h.1 h.2
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
