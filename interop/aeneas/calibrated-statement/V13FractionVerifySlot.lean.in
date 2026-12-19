@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+variable (ids : Ids) (pos : Usize)
+local notation "Js" => locationsOf ids
+
+
+variable (sorted : (locationsOf ids).Pairwise (· < ·))
+    (j : ℕ) (lt : j < (locationsOf ids).length) (hit : (locationsOf ids)[j] = pos.val)
+
+include sorted lt hit in
+theorem slotLoop (n : ℕ) (lo hi : Usize) (low : lo.val ≤ j) (high : j < hi.val)
+    (fit : hi.val ≤ ids.val.length) (small : hi.val-lo.val < 2^n) :
+    ∃ mid k, WriterLoop (slotBody ids pos) (lo,hi) (some mid) k ∧ mid.val = j ∧ k+1 ≤ n := by
+  induction n generalizing lo hi with
+  | zero => rw [pow_zero] at small;omega
+  | succ n ih =>
+    obtain ⟨m,x,ok,eq,rep,step⟩ := slotStep ids pos lo hi (by omega) fit
+    have cap : ids.val.length ≤ Usize.max := ids.property
+    rw [pow_succ] at small
+    rcases lt_trichotomy m.val j with a | a | a
+    · have r := List.pairwise_iff_getElem.mp sorted m.val j ok lt a
+      have smaller : x < pos := show x.val < pos.val by rw [rep,← hit];exact r
+      obtain ⟨z,inc,hz⟩ := openInc m (by omega)
+      obtain ⟨mid,k,tail,val,len⟩ := ih z hi (by omega) high fit (by omega)
+      rw [ite_eq_right (ne_of_lt smaller),ite_eq_left smaller,inc,bind_tc_ok] at step
+      exact ⟨mid,k+1,.more step tail,val,by omega⟩
+    · have same : x = pos := UScalar.eq_of_val_eq (by subst j; exact rep.trans hit)
+      rw [ite_eq_left same] at step
+      exact ⟨m,0,.stop step,a,by omega⟩
+    · have r := List.pairwise_iff_getElem.mp sorted j m.val lt ok a
+      have larger : pos < x := show pos.val < x.val by rw [rep,← hit];exact r
+      obtain ⟨mid,k,tail,val,len⟩ := ih lo m low a (by omega) (by omega)
+      rw [ite_eq_right (ne_of_gt larger),ite_eq_right (not_lt.mpr (le_of_lt larger))] at step
+      exact ⟨mid,k+1,.more step tail,val,by omega⟩
+
+end
+end v13_kernel

@@ -1472,6 +1472,10 @@ def main():
                        "V13FractionVerifyMixLoop.lean.in", "V13FractionVerifyMixLeaf.lean.in",
                        "V13FractionVerifyMixed.lean.in", "V13FractionVerifyFirstResponse.lean.in",
                        "V13FractionVerifyLaterResponse.lean.in", "V13FractionVerifyLengths.lean.in",
+                       "V13FractionVerifySlotStep.lean.in", "V13FractionVerifySlot.lean.in",
+                       "V13FractionVerifySelectDraw.lean.in", "V13FractionVerifyClaimValues.lean.in",
+                       "V13FractionVerifySigmaStep.lean.in", "V13FractionVerifySigmaLoop.lean.in",
+                       "V13FractionVerifyClaimShift.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2012,7 +2016,9 @@ def main():
                      "pendingTail", "FoldCharges.steps", "blockLoop", "foldBlock", "computePowers",
                      "mixColumnRaw", "leafMaskColumnEq", "mixedRow", "loadMask", "mixedStep", "mixedLoop",
                      "mixedReads", "mixedLeaf", "firstResponse", "rawOctet", "laterResponse",
-                     "readBaseLengths", "readExtLength", "Aligned.opened"):
+                     "readBaseLengths", "readExtLength", "Aligned.opened", "slotStep", "slotLoop",
+                     "selectDraw", "foldedDraw", "shiftedDraw", "shiftedOOD", "sigmaStep", "sigmaLoop",
+                     "shiftedClaim"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

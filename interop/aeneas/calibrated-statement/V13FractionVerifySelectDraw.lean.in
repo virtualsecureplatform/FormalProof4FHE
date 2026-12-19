@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+variable (ids : Ids) (pos : Usize)
+local notation "Js" => locationsOf ids
+
+
+open WhirProofRounds (Reply Queries)
+open WhirProofLoop (indexAt)
+variable {T : Usize} {b n : ℕ} {u : WhirReply T} {a : WhirProofRounds.Reply}
+    (pass : ReplyRead b n u a)
+    (same : locationsOf ids = a.queries.unique) (cap : ids.val.length < 2^7)
+    (i : Usize) (lt : i.val < T.val)
+local notation "AtDraw" => indexAt b (UScalar.val T) (Queries.ordered (Reply.queries a))
+
+structure FoundSlot (ids : Ids) (x j : Usize) : Prop where
+  run : whir_slot ids x = ok (some j)
+  steps : ∃ k, WriterLoop (slotBody ids x) (0#usize,Vec.len ids) (some j) k ∧ k+1 ≤ 7
+
+include pass same cap lt in
+theorem selectDraw :
+    ∃ (x j : Usize) (hit : j.val < a.queries.unique.length),
+      Array.index_usize u.ordered i = ok x ∧ FoundSlot ids x j ∧
+      a.queries.unique[j.val] = x.val ∧ x.val = (AtDraw ⟨i.val,lt⟩).val := by
+  let x := getArray id u.ordered ⟨i.val,lt⟩
+  have size : i.val < a.queries.ordered.length := by
+    rw [← pass.ordered,rawIndices,List.length_map,Array.length_eq];exact lt
+  have rep : a.queries.ordered[i.val] = x.val := by
+    simp only [← pass.ordered,rawIndices,List.getElem_map]
+    rfl
+  have mem : x.val ∈ a.queries.unique := by
+    rw [Queries.unique,List.mem_dedup,List.mem_mergeSort,← rep]
+    exact List.getElem_mem ..
+  have small := pass.shape.2.2.2 _ mem
+  have sorted : (Js).Pairwise (· < ·) := by rw [same]; exact pass.shape.2.2.1
+  have room := List.idxOf_lt_length_iff.mpr (show x.val ∈ Js by rw [same];exact mem)
+  have len : (Js).length = ids.val.length := List.length_map _
+  have upper : (Js).idxOf x.val < (Vec.len ids).val := room.trans_eq len
+  obtain ⟨j,k,steps,val,bound⟩ := slotLoop ids x sorted _ room (List.getElem_idxOf room)
+    7 0#usize (Vec.len ids) (Nat.zero_le _) upper le_rfl (by
+      change ids.val.length - 0 < 2^7;omega)
+  have hit : j.val < a.queries.unique.length := by rw [val,← same];exact room
+  refine ⟨x,j,hit,verifyAccess i u.ordered lt,⟨steps.run,k,steps,bound⟩,?_,?_⟩
+  · simp only [← same,val,List.getElem_idxOf]
+  · simp only [indexAt,List.getElem?_eq_getElem size,Option.getD_some,rep,Nat.mod_eq_of_lt small]
+
+end
+end v13_kernel
