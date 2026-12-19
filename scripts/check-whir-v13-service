@@ -57,7 +57,7 @@ def lane_source(source):
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
-    # Check the binding to the extracted WhirField, WhirScale, WhirDomain and WhirMix dictionaries.
+    # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix and WhirWeights dictionaries.
     arithmetic = """pub(super) struct Arithmetic;
 
 impl kernel::WhirField for Arithmetic {
@@ -105,6 +105,18 @@ impl kernel::WhirMix for Arithmetic {
     #[inline]
     fn scaled_sum(&self, acc: Cell, power: Cell, word: u64) -> Cell {
         fold::opening::scaled_sum(acc, power, word)
+    }
+}
+
+impl kernel::WhirWeights for Arithmetic {
+    #[inline]
+    fn bind(&self, weights: &mut [Cell; 32768], half: usize, alpha: Cell) -> bool {
+        fold::opening::bind(weights, half, alpha)
+    }
+
+    #[inline]
+    fn add64(&self, weights: &mut [Cell; 32768], power: Cell, point: Cell, base: bool) {
+        fold::opening::shift_one(weights, 64, power, point, base)
     }
 }"""
     if gate.count(compact(arithmetic)) != 1:
@@ -1478,7 +1490,9 @@ def main():
                        "V13FractionVerifyClaimShift.lean.in", "V13FractionVerifyReplyCells.lean.in",
                        "V13FractionVerifyCollectFold.lean.in", "V13FractionVerifyCollectFolds.lean.in",
                        "V13FractionVerifyBaseClaim.lean.in", "V13FractionVerifyLaterClaim.lean.in",
-                       "V13FractionVerifyResponsePrice.lean.in",
+                       "V13FractionVerifyResponsePrice.lean.in", "V13FractionVerifyNine.lean.in",
+                       "V13FractionVerifyCompactBill.lean.in", "V13FractionVerifyCompact.lean.in",
+                       "V13FractionVerifyWeightCopy.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2023,7 +2037,9 @@ def main():
                      "selectDraw", "foldedDraw", "shiftedDraw", "shiftedOOD", "sigmaStep", "sigmaLoop",
                      "shiftedClaim", "replyEntry", "replyTable", "responseId", "collectFold",
                      "collectFolds", "foldReceipt", "basePayments", "baseClaim", "extPayments",
-                     "laterClaim", "responseTotals"):
+                     "laterClaim", "responseTotals", "challenges9Size", "combinedAlphas",
+                     "RemainingWords.head", "CompactBill.runs", "compactLoop", "compactExact", "copyLoop",
+                     "readWeights64"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

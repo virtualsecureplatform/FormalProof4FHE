@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+abbrev AlphaWords := Array Four 9#usize
+
+def verifyWeights : WhirWeights Unit where
+  bind _ := lanes.opening.bind
+  add64 _ v z x base := lanes.opening.shift_one v 64#usize z x base
+
+def challenges9 (x : Fin 2 → K) (y z : Fin 3 → K) (last : Fin 1 → K) :=
+  List.ofFn x ++ List.ofFn y ++ List.ofFn z ++ List.ofFn last
+
+theorem challenges9Size (x : Fin 2 → K) (y z : Fin 3 → K) (last : Fin 1 → K) :
+    (challenges9 x y z last).length = 9 := by
+  simp only [challenges9,List.length_append,List.length_ofFn]
+
+theorem combinedAlphas (x : Fin 2 → K) (y z : Fin 3 → K) (last : Fin 1 → K)
+    (a : Array Four 2#usize) (b c : Array Four 3#usize)
+    (xa : a.val = List.ofFn (fun j => bankCell (x j)))
+    (yb : b.val = List.ofFn (fun j => bankCell (y j)))
+    (zc : c.val = List.ofFn (fun j => bankCell (z j))) :
+    ∃ all, whir_alphas a b c (bankCell (last 0)) = ok all ∧
+      all.val = (challenges9 x y z last).map bankCell := by
+  have ax : pendingAlphas (d := 2) a 0#usize x := pendingFromList a x xa
+  have by' : pendingAlphas (d := 3) b 0#usize y := pendingFromList b y yb
+  have cz : pendingAlphas (d := 3) c 0#usize z := pendingFromList c z zc
+  unfold whir_alphas
+  rw [ax 0#usize 0 rfl,bind_tc_ok,ax 1#usize 1 rfl,bind_tc_ok,
+    by' 0#usize 0 rfl,bind_tc_ok,by' 1#usize 1 rfl,bind_tc_ok,by' 2#usize 2 rfl,bind_tc_ok,
+    cz 0#usize 0 rfl,bind_tc_ok,cz 1#usize 1 rfl,bind_tc_ok,cz 2#usize 2 rfl,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  rfl
+
+end
+end v13_kernel

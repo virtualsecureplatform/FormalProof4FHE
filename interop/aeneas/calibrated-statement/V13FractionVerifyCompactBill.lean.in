@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+def RemainingWords :=
+  i.val+xs.length = 9 ∧ a.val.drop i.val = xs.map bankCell
+
+theorem RemainingWords.head {a : AlphaWords} {x : K} {xs : List K} {i : Usize}
+    (h : RemainingWords a (x::xs) i) :
+    ∃ j, i < 9#usize ∧ Array.index_usize a i = ok (bankCell x) ∧
+      i+1#usize = ok j ∧ RemainingWords a xs j := by
+  obtain ⟨size,data⟩ := h
+  rw [List.length_cons] at size
+  have lt : i.val < 9 := by omega
+  have actual : i.val < a.val.length := by rw [Array.length_eq];exact lt
+  rw [List.drop_eq_getElem_cons actual,List.map_cons,List.cons.injEq] at data
+  obtain ⟨j,inc,iv⟩ := openInc i (lt.trans_le (by scalar_tac))
+  refine ⟨j,lt,?_,inc,by omega,by rw [iv];exact data.2⟩
+  rw [verifyAccess i a lt]
+  exact congrArg Result.ok data.1
+
+def compactBody (q : PackedWords × Usize × Usize) :=
+  whir_compact_loop.body verifyWeights () a q.1 q.2.1 q.2.2
+
+inductive CompactBill : (PackedWords × Usize × Usize) → PackedWords → ℕ → ℕ → Prop
+  | stop {q y} (doneAt : compactBody a q = ok (done (true,y))) :
+    CompactBill q y 0 0
+  | more {v y z n s i j rounds cost} {x : K} {f : ℕ → K}
+      (step : compactBody a (v,s,i) = ok (cont (y,n,j)))
+      (updates : BindWork n f x v y) (tail : CompactBill (y,n,j) z rounds cost) :
+    CompactBill (v,s,i) z (rounds+1) (n.val+cost)
+
+theorem CompactBill.runs {a : AlphaWords} {q y n price} (bill : CompactBill a q y n price) :
+    WriterLoop (compactBody a) q (true,y) n := by
+  induction bill with
+  | stop h => exact .stop h
+  | more step _ _ ih => exact .more step ih
+
+end
+end v13_kernel
