@@ -20,7 +20,7 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "996db10a8d4c46e771aa23f5fabe9e84fffc5e74a506b6d1de9c4f276f832779"
+    writer_digest = "349dfe25b24d2016395bf49ca718e372fdcf82455f955bec45d34ad0f91a5755"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     engine = """impl kernel::GateEngine for Engine<'_> {
@@ -885,7 +885,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionAddress\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -928,7 +928,8 @@ def main():
                        "V13RoundEngine.lean.in", "V13RoundFinish.lean.in", "V13RoundLoop.lean.in",
                        "V13RoundStart.lean.in", "V13RoundWire.lean.in", "V13Linear.lean.in",
                        "V13ForkModel.lean.in", "V13ForkParent.lean.in",
-                       "V13ForkWire.lean.in", "V13ForkWrap.lean.in",
+                       "V13ForkWire.lean.in", "V13Detached.lean.in",
+                       "V13GateChild.lean.in", "V13ForkWrap.lean.in",
                        "V13CrossMatrix.lean.in", "V13BetaDraw.lean.in", "V13BetaMatrix.lean.in",
                        "V13BetaRoot.lean.in", "V13IndexedWeights.lean.in",
                        "V13PackAdd.lean.in", "V13PackBlind.lean.in",
@@ -1011,7 +1012,12 @@ def main():
                        "V13FractionSwitchingTerminal.lean.in", "V13FractionGroupLink.lean.in",
                        "V13FractionProduction.lean.in", "V13FractionSides.lean.in",
                        "V13FractionConcrete.lean.in", "V13FractionColumns.lean.in",
-                       "V13FractionBoth.lean.in",
+                       "V13FractionBoth.lean.in", "V13FractionParent.lean.in", "V13FractionFork.lean.in",
+                       "V13FractionChild.lean.in", "V13FractionRoom.lean.in", "V13FractionRecipe.lean.in",
+                       "V13FractionMaskPlan.lean.in", "V13FractionChoice.lean.in",
+                       "V13FractionSplit.lean.in", "V13FractionSideCost.lean.in",
+                       "V13FractionPairCost.lean.in", "V13FractionComparisons.lean.in",
+                       "V13FractionGuardReplay.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1033,7 +1039,7 @@ def main():
                    "WhirNativeFractionCost", "WhirNativeFractionSource", "WhirNativeFractionIndex",
                    "WhirNativeFractionGroups", "WhirNativeFractionReplay", "WhirNativeFractionEvents",
                    "WhirNativeFractionProgram", "WhirNativeFractionBounds", "WhirNativeFractionProducts",
-                   "WhirNativeFractionGrowth", "WhirNativeFractionAddress"):
+                   "WhirNativeFractionGrowth", "WhirNativeFractionAddress", "WhirNativeFractionFork"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1154,7 +1160,7 @@ def main():
                      "gateSegmentLength", "gateFrameRun",
                      "livePathRun", "livePathCost", "livePathBound", "liveScalarExact",
                      "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact",
-                     "linearGateExecutionExact", "forkFinishExact", "forkChildExact",
+                     "linearGateExecutionExact", "forkFinishExact", "detachedChildExact", "forkChildExact",
                      "forkGateExecutionExact", "rootExecutionExact", "betaExecutionExact",
                      "stageExecutionExact", "packStepsRun", "packPathRun", "packWordsExact",
                      "foldColumnsExact", "packedStageExact", "emitStepsRun",
@@ -1254,7 +1260,12 @@ def main():
                      "fractionSwitchingPlanExact", "fractionRotationTerminal",
                      "fractionSwitchingTerminal", "fractionItemCount", "fractionGroupLink",
                      "fractionProduce", "fractionLeftFit", "fractionRightFit", "fractionLeft",
-                     "fractionRight", "fractionColumns", "fractionBoth"):
+                     "fractionRight", "fractionColumns", "fractionBoth", "fractionLookupParent",
+                     "fractionForkNative", "fractionForkInput", "fractionChild",
+                     "fractionRotationDimensions", "fractionSwitchingDimensions", "fractionRotationRoom",
+                     "fractionSwitchingRoom", "fractionMaskPlan", "fractionRecipeLeft",
+                     "fractionRecipeRight", "fractionGuarded", "fractionPairSplit", "fractionSideCost",
+                     "fractionPairCost", "fractionComparisons", "fractionGuardReplay"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1273,7 +1284,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionAddress '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionFork '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
@@ -1305,6 +1316,11 @@ def main():
     for name, path in (("lead.bin", "pcs/src/v13/lead.bin"),
                        ("middle.bin", "pcs/src/v13/middle.bin"),
                        ("roles.bin", "pcs/src/v13/roles.bin"),
+                       ("lookup_aux.bin", "pcs/src/v13/lookup_aux.bin"),
+                       ("lookup_mult.bin", "pcs/src/v13/lookup_mult.bin"),
+                       ("lookup_empty.bin", "pcs/src/v13/lookup_empty.bin"),
+                       ("lookup_ask.bin", "pcs/src/v13/lookup_ask.bin"),
+                       ("lookup_child.bin", "pcs/src/v13/lookup_child.bin"),
                        ("ask.bin", "pcs/src/v13/ask.bin"),
                        ("reply.bin", "pcs/src/v13/reply.bin"),
                        ("checkpoint.bin", "pcs/src/v13/checkpoint.bin"),

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupLayout (count)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirGkrTerminal (Data)
+open WhirDeltaParent (Parent)
+open WhirLookupLayout (slots)
+open WhirDeltaExecution (Built)
+open WhirOtp (Memory)
+open NativeRootMessage (Digest)
+open WhirNativeFractionFork (registered)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {s : Setup} {n m r : ℕ} {c : Chain s n m} {a : Memory} {p : Plan s r}
+    {aux : AuxWords} {D E T : Type} {e : FracEngine D E} {pre : Vec U8}
+    {d : Data s} {fit : slots s.keys ≤ Usize.max}
+    {reader : LookupTrace T} {tr : T} {rot : Bool}
+    {deliver : Chain s n m → FracDelivery} {out : FracResponse} {z : Built} {log : SeedLog}
+    {fork : ForkOracle D} {f : LookupFrames} {u v : Array U8 64#usize} {x y : Digest}
+    {events : SeedLog}
+/-- Exact work on a successful registered branch, including its fork. -/
+structure FracSideCost (count : ℕ) (out : FracResponse) (log : SeedLog) : Prop where
+  trials : out.finish.2.val ≤ count * 9
+  commands : log.length = 7 + out.finish.2.val + 3 * count
+  output : (log.map liveOutput).sum = 192 + 8 * out.finish.2.val + 64 * count
+
+theorem fractionSideCost (fuel : e.fuel.val = 9)
+    (start : FracChild fork e.domain f e.pr e.w u v x y pre events)
+    (run : FracProduction c a p aux e 1#usize pre d fit (registered x y)
+      reader tr rot deliver out z log) :
+    FracSideCost (fracDrawCount s (count s.keys)) out log := by
+  obtain ⟨base,delta,post,h,t,k,rows,_,beg,eq,path⟩ := run.run
+  have same : h = events := congrArg Prod.snd (beg.symm.trans start.begin)
+  rw [same] at eq
+  obtain ⟨low,high⟩ := path.retries
+  rw [show (1#usize).val = 1 by rfl,Nat.mul_one] at high
+  have fixed := Nat.le_antisymm low high
+  rw [← fixed] at path
+  constructor
+  · simpa only [fuel] using path.trials
+  · rw [eq,List.length_append,start.events,path.commands,Nat.add_assoc]
+  · rw [eq,List.map_append,List.sum_append,start.output,path.output,Nat.add_assoc]
+
+end
+end v13_kernel

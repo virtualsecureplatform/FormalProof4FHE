@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirRegisteredFork (reply checkpoint receipt seedLabel identityLabel)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open WhirDeltaParent (Parent child)
+open WhirDeltaExecution (beginChild)
+open WhirNativeFractionFork (registered upfront commitment counts ask lead)
+
+theorem fractionForkNative (pr : Digest) (p : Parent) (w : World) :
+    WhirHonestLoop.Run w (beginChild pr p)
+      ⟨detachedInput w (WhirDeltaParent.parent pr p).input ask (lead pr),pr⟩
+      (detachedLog w (WhirDeltaParent.parent pr p).input ask (lead pr)) := by
+  rw [WhirHonestLoop.Run,beginChild,OracleProgram.run_bind,
+    ObservationReplay.run_bind,WhirDeltaParent.fork,TypedTranscriptChild.run_forkCore]
+  simp only [TypedTranscriptChild.forkCoreExecute,TypedTranscriptChild.identityExecute,
+    NativeTranscript.forkChild,NativeTranscript.challengeBytes,NativeTranscript.checkpoint,
+    NativeTranscript.query,NativeTranscript.beginField,NativeTranscript.finishField,
+    NativeTranscript.receipt,ObservationReplay.run_bind,WriterT.run_mk,
+    OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+    detachedInput,detachedLog,forkLog,lead,ask,reply,checkpoint,
+    WhirRegisteredFork.identity,receipt,seedLabel,identityLabel,
+    NativeExtensionRequest.prepare_input,NativeTranscript.appendBytes,
+    NativeTranscript.absorb,TranscriptFrame.encode,TranscriptFrame.sized,
+    InputIndexedOracle.bytes_length,List.append_assoc,List.nil_append,List.append_nil,
+    List.cons_append,List.length_nil,List.length_append]
+  rfl
+
+theorem fractionForkInput (pr : Digest) (p : Parent) (w : World) :
+    detachedInput w (WhirDeltaParent.parent pr p).input ask (lead pr) =
+      (child pr p w).input := by
+  have h := congrArg Prod.fst (fractionForkNative pr p w)
+  unfold beginChild at h
+  rw [OracleProgram.run_bind,ObservationReplay.run_bind] at h
+  change (OracleProgram.run (WhirDeltaParent.fork pr p) (shared w)).run.1.2.bytes = some _ at h
+  rw [WhirDeltaParent.actual] at h
+  exact congrArg Transcript.input (Option.some.inj h).symm
+
+end
+end v13_kernel

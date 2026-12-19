@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirRegisteredFork (reply checkpoint receipt seedLabel identityLabel)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open WhirDeltaParent (Parent child)
+open WhirDeltaExecution (beginChild)
+open WhirNativeFractionFork (registered upfront commitment counts ask lead)
+
+variable {pr : Digest} {f : LookupFrames} (shape : LookupFrameMatch f pr)
+    {a b : Array U8 64#usize} {x y : Digest} (aux : octets a.val = List.ofFn x)
+    (mult : octets b.val = List.ofFn y)
+    {D : Type} {ops : ForkOracle D} {d : D} {w : World} (spec : ForkSpec ops d (shared w))
+local notation "P" => registered x y
+local notation "U" => Transcript.input (WhirDeltaParent.parent pr P)
+
+structure FracChild (ops : ForkOracle D) (d : D) (f : LookupFrames) (pr : Digest)
+    (w : World) (a b : Array U8 64#usize) (x y : Digest) (pre : Vec U8) (log : SeedLog) : Prop where
+  derive : lookup_child ops d a b f = ok pre
+  prefixEq : octets pre.val = (child pr (registered x y) w).input
+  begin : WhirHonestLoop.Run w (beginChild pr (registered x y)) (child pr (registered x y) w) log
+  width : pre.val.length = 1730
+  events : log.length = 7
+  output : (log.map liveOutput).sum = 192
+  absorbed : (log.map forkAbsorb).sum = 2620
+
+include shape aux mult spec in
+theorem fractionChild :
+    ∃ pre log, FracChild ops d f pr w a b x y pre log := by
+  obtain ⟨q,hq,bq,lq⟩ := fractionLookupParent shape aux mult
+  obtain ⟨out,run,h,len,sz,output,absorbed⟩ :=
+    detachedChildExact spec q f.fork _ _ _ bq shape.fork (by rw [lq]; scalar_tac) (by scalar_tac)
+  have eq := fractionForkInput pr P w
+  refine ⟨out,_,?_,h.trans eq,?_,len,sz,output,?_⟩
+  · simp only [lookup_child,hq,bind_tc_ok,run]
+  · have beg := fractionForkNative pr P w
+    rw [eq] at beg
+    exact beg
+  · have n := congrArg List.length bq
+    simp only [octets,List.length_map,lq] at n
+    rw [← n] at absorbed
+    exact absorbed
+
+end
+end v13_kernel

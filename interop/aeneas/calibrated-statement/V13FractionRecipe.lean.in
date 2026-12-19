@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestFourRoots (Roots)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+/-- The job selected by the registered prover, with its two distinct
+blinding schedules and the same initial three streams as the sampler. -/
+def fracRecipe :=
+  let j := WhirConcreteV13Protocol.job v p
+  let l := WhirHonestNativeStagePair.rotation t p.1 p.2 a b bd
+  let r := WhirHonestNativeStagePair.switching t p.1 p.2 a b bd
+  WhirHonestNativeConfig.build config (blind a) (switchBank b)
+    (install (mask j.m j.tail) l) (install j.u r) j.mem j.first j.second
+
+def fracCompare := WhirHonestNativeChoose.generateFor (fracRecipe t p a b bd v) roots
+def fracGuard := WhirHonestNativeInitial.guarded (fracRecipe t p a b bd v) roots
+
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    {desc : Array U8 1158#usize}
+
+def comparisonEngine (spec : StreamSpec ops domain (shared w))
+    (layout : octets desc.val = scalarPrefix) : FracEngine D E :=
+  ⟨ops,domain,desc,9#usize,profile,w,spec,layout,by scalar_tac⟩
+
+end
+end v13_kernel

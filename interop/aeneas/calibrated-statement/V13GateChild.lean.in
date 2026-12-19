@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+abbrev ForkFrames := ForkParts 112#usize 349#usize
+abbrev FrameMatch (f : ForkFrames) (pr : Digest) := DetachedMatch f ask (lead pr)
+
+variable {D : Type} {ops : ForkOracle D} {d : D} {w : World}
+    (spec : ForkSpec ops d (shared w)) (pr : Digest) (p : Parent) (v : Vec U8)
+    (f : ForkFinish) (frames : ForkFrames)
+    (prior : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (profile : FrameMatch frames pr)
+    (fit : v.val.length + 578 ≤ Usize.max)
+
+include spec prior fields profile fit in
+theorem forkChildExact :
+    ∃ child log, fork_child ops d v f frames = ok child ∧
+      WhirHonestLoop.Run w (WhirForkVerifier.beginChild pr p) ⟨octets child.val,pr⟩ log ∧
+      child.val.length = 1716 ∧ log.length = 7 ∧ (log.map liveOutput).sum = 192 ∧
+      (log.map forkAbsorb).sum = 2*(WhirAuxFork.parent pr p).input.length + 1988 := by
+  obtain ⟨q,finish,bq,nq⟩ := forkFinishExact pr p v f prior fields (by omega)
+  obtain ⟨out,run,h,len,sz,output,absorbed⟩ :=
+    detachedChildExact spec q frames _ _ _ bq profile
+      (by change q.val.length + 112 + 135 ≤ _; omega) (by scalar_tac)
+  refine ⟨out,_,?_,?_,len,sz,output,absorbed⟩
+  · simp only [fork_child,finish,bind_tc_ok,run]
+  · rw [h]
+    exact forkNative pr p w
+
+end
+end v13_kernel

@@ -9,14 +9,6 @@ open WhirRegisteredFork
 open Aeneas.Std.alloc.vec (Vec)
 noncomputable section
 
-structure FrameMatch (f : ForkFrames) (pr : Digest) : Prop where
-  request : octets f.ask.val = ask
-  answer : octets f.reply.val = reply
-  check : octets f.checkpoint.val = checkpoint
-  child : octets f.child.val = lead pr
-  pending : octets f.identity.val = WhirRegisteredFork.identity
-  endFrame : octets f.receipt.val = receipt
-
 structure ForkSpec {D : Type} (ops : ForkOracle D) (d : D) (w : World) : Prop where
   read (input : Slice U8) : ∃ out, ops.read64 d input = ok out ∧
     octets out.val = bytes w (octets input.val) 0 64
@@ -34,70 +26,6 @@ private theorem forkBlock {N : Usize} (v : Vec U8) (x : Array U8 N)
 def forkAbsorb : Observation → ℕ
   | .start msg => msg.length
   | _ => 0
-
-variable {D : Type} {ops : ForkOracle D} {d : D} {w : World}
-    (spec : ForkSpec ops d (shared w)) (pr : Digest) (p : Parent) (v : Vec U8)
-    (f : ForkFinish) (frames : ForkFrames)
-    (prior : octets v.val = TranscriptFrame.encodeMany p.prior)
-    (fields : FinishMatch f p.fields) (profile : FrameMatch frames pr)
-    (fit : v.val.length + 578 ≤ Usize.max)
-
-include spec prior fields profile fit in
-theorem forkChildExact :
-    ∃ child log, fork_child ops d v f frames = ok child ∧
-      WhirHonestLoop.Run w (WhirForkVerifier.beginChild pr p) ⟨octets child.val,pr⟩ log ∧
-      child.val.length = 1716 ∧ log.length = 7 ∧ (log.map liveOutput).sum = 192 ∧
-      (log.map forkAbsorb).sum = 2*(WhirAuxFork.parent pr p).input.length + 1988 := by
-  have capacity : 36269 ≤ Usize.max := by scalar_tac
-  obtain ⟨q,finish,bq,nq⟩ := forkFinishExact pr p v f prior fields (by omega)
-  obtain ⟨k,hk,bk,nk⟩ := forkBlock q frames.ask (by change _ + 112 ≤ _; omega)
-  rw [bq,profile.request] at bk
-  change octets k.val = forkKey pr p at bk
-  obtain ⟨seed,read,bs⟩ := spec.read (Vec.deref k)
-  change octets seed.val = bytes (shared w) (octets k.val) 0 64 at bs
-  rw [bk] at bs
-  change octets seed.val = forkSeed pr p w at bs
-  change k.val.length = q.val.length + 112 at nk
-  obtain ⟨r,hr,br,nr⟩ := forkBlock k frames.reply (by change _ + 37 ≤ _; omega)
-  change r.val.length = k.val.length + 37 at nr
-  obtain ⟨a,ha,ba,na⟩ := forkBlock r seed (by change _ + 64 ≤ _; omega)
-  change a.val.length = r.val.length + 64 at na
-  obtain ⟨c,hc,bc,nc⟩ := forkBlock a frames.checkpoint (by change _ + 34 ≤ _; omega)
-  change c.val.length = a.val.length + 34 at nc
-  rw [ba,br,bk,profile.answer,bs,profile.check] at bc
-  change octets c.val = forkCheck pr p w at bc
-  obtain ⟨_,check,_⟩ := spec.read (Vec.deref c)
-  obtain ⟨l,hl,bl,nl⟩ := forkBlock (Vec.new U8) frames.child (by change 0+349 ≤ _; scalar_tac)
-  change l.val.length = 0+349 at nl
-  change octets l.val = octets frames.child.val at bl
-  obtain ⟨j,hj,bj,nj⟩ := forkBlock l seed (by change _ + 64 ≤ _; omega)
-  change j.val.length = l.val.length + 64 at nj
-  obtain ⟨m,hm,bm,nm⟩ := forkBlock j frames.identity (by change _ + 1182 ≤ _; omega)
-  change m.val.length = j.val.length + 1182 at nm
-  rw [bj,bl,profile.child,bs,profile.pending] at bm
-  change octets m.val = forkPending pr p w at bm
-  have start := spec.start (Vec.deref m)
-  obtain ⟨hash,digest,bh⟩ := spec.read (Array.to_slice receiptTag)
-  have tag : octets (Array.to_slice receiptTag).val =
-      utf8 "HasteBoots consumed field bytes v1" := by decide +kernel
-  rw [tag] at bh
-  obtain ⟨t,ht,bt,nt⟩ := forkBlock m frames.receipt (by change _ + 57 ≤ _; omega)
-  change t.val.length = m.val.length + 57 at nt
-  obtain ⟨out,ho,bo,no⟩ := forkBlock t hash (by change _ + 64 ≤ _; omega)
-  change out.val.length = t.val.length + 64 at no
-  rw [bt,bm,profile.endFrame,bh] at bo
-  refine ⟨out,forkLog w (forkKey pr p) (forkCheck pr p w) (forkPending pr p w),
-    ?_,by rw [bo]; exact forkNative pr p w,by omega,rfl,?_,?_⟩
-  · unfold receiptTag at digest
-    simp only [fork_child,finish,hk,read,hr,ha,hc,check,hl,hj,hm,start,ht,ho,
-      lift,digest,bind_tc_ok]
-  · simp only [forkLog,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,liveOutput,
-      InputIndexedOracle.bytes_length]
-    rfl
-  · simp only [forkLog,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,forkAbsorb,
-      ← bk,← bc,← bm,← bq,← tag,octets,List.length_map]
-    change _ + (0 + (_ + (0 + (_ + (34 + (0 + 0)))))) = _
-    omega
 
 end
 end v13_kernel

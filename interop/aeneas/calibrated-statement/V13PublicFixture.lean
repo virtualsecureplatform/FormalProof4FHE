@@ -1,3 +1,4 @@
+import FormalProof4FHE.HasteBoots.WhirNativeFractionFork
 import FormalProof4FHE.HasteBoots.WhirRegisteredFork
 import FormalProof4FHE.HasteBoots.WhirConcreteV13Profile
 
@@ -57,6 +58,11 @@ def main (args : List String) : IO Unit := do
   write (dir ++ "/child.bin") (WhirRegisteredFork.lead profile)
   write (dir ++ "/identity.bin") WhirRegisteredFork.identity
   write (dir ++ "/receipt.bin") WhirRegisteredFork.receipt
+  write (dir ++ "/lookup_aux.bin") WhirNativeFractionFork.upfront
+  write (dir ++ "/lookup_mult.bin") WhirNativeFractionFork.commitment
+  write (dir ++ "/lookup_empty.bin") WhirNativeFractionFork.counts
+  write (dir ++ "/lookup_ask.bin") WhirNativeFractionFork.ask
+  write (dir ++ "/lookup_child.bin") (WhirNativeFractionFork.lead profile)
 
 end PublicFixture
 
