@@ -1004,7 +1004,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionInstanceWire\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionInstanceStage\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1256,7 +1256,9 @@ def main():
                        "V13FractionInstanceStep.lean.in", "V13FractionInstancePath.lean.in",
                        "V13FractionInstanceCharge.lean.in", "V13FractionInstanceEvidence.lean.in",
                        "V13FractionInstanceApplied.lean.in", "V13FractionInstanceCast.lean.in",
-                       "V13FractionInstanceRegistered.lean.in",
+                       "V13FractionInstanceRegistered.lean.in", "V13FractionInstanceValid.lean.in",
+                       "V13FractionInstanceAbort.lean.in", "V13FractionEtaStop.lean.in",
+                       "V13FractionEtaRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1332,7 +1334,8 @@ def main():
                    "WhirNativeFractionMaskTransform", "WhirNativeFractionMaskMeter",
                    "WhirNativeFractionInstanceGroups", "WhirNativeFractionInstanceBytes",
                    "WhirNativeFractionInstanceMatrix", "WhirNativeFractionInstanceTraffic",
-                   "WhirNativeFractionInstanceWire"):
+                   "WhirNativeFractionInstanceWire", "WhirNativeFractionInstanceAccepted",
+                   "WhirNativeFractionInstanceReady", "WhirNativeFractionInstanceStage"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1665,7 +1668,8 @@ def main():
                      "instanceDraw", "instanceWeight", "instanceClaimsExact", "instanceRaw",
                      "installedClaimsExact", "instanceJoin", "linkedInstance", "instanceStep",
                      "instancePath", "PrefixPrice.draw", "sharedPrice", "advanceInstance", "sharedLinear",
-                     "sharedFirst", "senderEta"):
+                     "sharedFirst", "senderEta", "senderValid", "openingAbort", "etaShort",
+                     "registeredEta"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1684,7 +1688,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionInstanceWire '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionInstanceStage '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
