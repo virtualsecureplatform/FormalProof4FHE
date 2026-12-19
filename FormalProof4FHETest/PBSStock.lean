@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSBranchCone
+import FormalProof4FHE.TFHE.PBSCapacityLaw
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -484,6 +484,25 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
     (stockLaw rows 3).real (Set.ofPred (Radius.outputFailure b t Slide.forks)) ≤ 1/2^40 :=
   Branch.example55 rows t b
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : 6304 < os.length) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Signed.interrupted b t os)) = 1 :=
+  Capacity.certain b t rows os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : 847 ≤ os.length) :
+    (stockLaw rows (n+1)).real {v | 6183 < Capacity.passed b t v os} ≤ 847/2^50 :=
+  Capacity.likely b t rows os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (m : ℕ) :
+    (stockLaw rows 1).real {v | 43794 <
+      Capacity.low (stockLaw rows 1) 6929 v (Capacity.views b t (chain m))} ≤ 1/2^80 :=
+  Capacity.self t rows b m
 
 end Conventional
 

@@ -1383,6 +1383,70 @@ row coordinates. This limits that proof strategy. It gives no lower
 bound on decryption failure. A depth-independent proof must control
 failures on dependent histories even when those histories are common.
 
+#### How long can full-history conditioning work?
+
+The signed-shift test has a finite limit even if the probability
+estimate for its first loss can be improved.
+
+* [**Capacity.weighted**](../FormalProof4FHE/TFHE/PBSCapacityCount.lean)
+  covers any ordered list of switch queries, including linearly
+  dependent ones. Let $S$ count queries admitting a stride-four
+  direction that vanishes on **all earlier queries**. Let $F$ count
+  the subset admitting a unit direction. Then
+  $14S+2F\le16\cdot5516=88256$. A unit shift can encode 16 bits
+  of response, a stride-four shift 14. The proof
+  [constructs an injection](../FormalProof4FHE/TFHE/PBSCapacityCode.lean)
+  by changing one new response while fixing the preceding ones.
+  It works even with arbitrary intervening failed shifts.
+* At most 6,304 full-history shifts can succeed. For any fixed
+  program of greater length,
+  [**Capacity.certain**](../FormalProof4FHE/TFHE/PBSCapacityBound.lean)
+  proves that `Signed.interrupted` has probability one. For a linked
+  program the latest operand retains the entire previous history.
+  Thus [**Capacity.maximum**](../FormalProof4FHE/TFHE/PBSCapacityPass.lean)
+  applies directly to the number of passing `FourStep.verified`
+  tests. With at least 847 linked gates, the probability that more
+  than **6,183** tests pass is at most $847/2^{50}$. The first 847
+  unit shifts exhaust part of the same capacity except on that
+  exceptional event.
+
+One can ask for much less information than an exact linear response.
+Consider observing just the rounded mask angles for a gate. The
+reference uniform angle vector has $11\cdot630=6930$ bits. Call a
+step counted when the conditional mass of its realized vector,
+given the previous realized vectors, is at most $2^{-b}$. Lean uses
+the inequality on the two prefix masses directly, avoiding division
+by zero. No distributional assumption on the intermediate values
+is used.
+
+* With the other draws fixed, there are $2^{55601280}$ equally
+  likely switch-mask tables. On every path, each counted step
+  reduces the number of matching tables by a factor at least $2^b$.
+  [**Capacity.exact_limit** and **relaxed_limit**](../FormalProof4FHE/TFHE/PBSCapacityAngles.lean)
+  give at most **8,023** counted steps at $b=6930$ or **8,024**
+  at $b=6929$. This covers arbitrary deterministic observables of
+  those tables.
+* Even if **every** primitive sample is allowed to vary, the
+  [finite word experiment](../FormalProof4FHE/TFHE/PBSCapacityPopulation.lean)
+  with $N$ primary inputs has at most $2^{303417034+32800N}$ possible
+  samples. [**Capacity.finite_law**](../FormalProof4FHE/TFHE/PBSCapacityLaw.lean)
+  applies to any probability law on a finite space of size at most
+  $2^k$. If there are $L$ counted steps, $\Pr[bL\ge k+a]\le 2^{-a}$.
+  This follows by bounding the mass of each individual sample by
+  $2^{-bL}$ and summing. For **any fixed length** of the self-NAND
+  chain with one input, at most **43,794** angle vectors can satisfy
+  the twice-uniform conditional mass bound except with probability
+  at most $2^{-80}$.
+
+These limits concern proof strategies requiring a separate
+near-uniform innovation given the entire past. They do not imply
+that noise necessarily grows, that a gate decrypts incorrectly, or
+that the requested correctness guarantee is impossible. For instance,
+a deterministic return to a previously successful labeled code needs
+no new random vector. A proof using only selected failures or a
+marginal estimate at the demanded gate need not satisfy these
+full-history conditions.
+
 #### Counting masks on dependent histories
 
 [History.Density.density](../FormalProof4FHE/TFHE/PBSHistoryDensity.lean)
