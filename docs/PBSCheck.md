@@ -647,6 +647,79 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Signed switching patterns through 2,513 self-NANDs
+
+[**Signed.local48**](../FormalProof4FHE/TFHE/PBSSignedLocal.lean)
+bounds the probability of a correct-radius operand followed by an
+out-of-radius output by $2^{-40}$ at each of the first **2,502**
+self-NANDs. Each instruction reads the preceding register twice.
+Both radii are strict $1/48$. This joint event is measured under the
+original key and input draw. There is no conditioning on a chosen
+key or the outcome of a preceding computation.
+
+[**Signed.joint41** and **Signed.joint40**](../FormalProof4FHE/TFHE/PBSSignedBudget.lean)
+bound the probability of any miss among the encrypted input and all
+$G\ge1$ outputs by $G/2^{41}$ through 2,502 gates and $G/2^{40}$
+through **2,513** gates. The latter joint result does not imply the
+same local guarantee beyond gate 2,502. `Signed.outputs`
+includes correct decoding and signed word error at most 89,478,485
+modulo $2^{32}$. All gates use the same evaluation key. The exact
+upper estimate is
+
+$$
+2^{-44}+2^{-630}+2^{-79}+2^{G-2543}+9G/2^{45}.
+$$
+
+**The transition estimate.** At a query, seek a switch-mask
+translation preserving every preceding query and changing the current
+mask by multiples of four. Failure forces the current linear response
+to vanish modulo four on the exact nullspace.
+[**Signed.probe4**](../FormalProof4FHE/TFHE/PBSSignedProbe.lean)
+and [**Signed.marks_exist**](../FormalProof4FHE/TFHE/PBSSignedTarget.lean)
+put every such response on a list of at most $4^m$ targets for
+$m$ preceding observations. The list may depend on all earlier
+ciphertexts. The earlier observations may be linearly dependent.
+
+Knowing the responses modulo four fixes every signed switching digit
+through its two table entries. For two candidates with the same
+response the expanded words agree, leaving a single difference
+interval of radius 262,144 word units at each suffix coordinate.
+For two paths with a last differing gadget step,
+[**Signed.grid_bound**](../FormalProof4FHE/TFHE/PBSSignedGrid.lean)
+gives $(2049/2^{24})^{394}\le2^{-5121}$ on the resampled step.
+It allows a perturbation of 34 units before doubling. All later
+increments agree exactly, including the fixed FFT errors. When all
+gadgets agree, a later angular mismatch after a live step forces a
+small shifted-mask difference. The remaining angle sequences are
+zero up to one free angle and prescribed after it. Their mass is
+bounded by $630\cdot2048/2048^{630}\le2^{-6909}$.
+
+Combining the cases gives a common-tape collision probability at most
+$2^{-5109}$. [**Signed.mark_list**](../FormalProof4FHE/TFHE/PBSSignedList.lean)
+uses $2^{-5108}$ in the second moment, giving
+$2^{11}\sqrt{4^m/2^{5108}}=2^{m-2543}$ after allowing 2,048 rotation
+cells. The other operand may depend on the same ring tape. The
+four-step translation randomizes the retained angles with the original
+switch masks. [**Signed.blocked_average**](../FormalProof4FHE/TFHE/PBSSignedAvg.lean)
+bounds the event that the preceding query admits its translation
+but its consumer loses one. This requires a read of the latest output
+and permits a second, earlier operand, including a repeated wire.
+Summing these losses geometrically bounds the first loss for a linked
+program. The numerical gate estimates above use the self-NAND noise
+theorem.
+
+**Unresolved part at arbitrary depth.**
+[**Signed.any_depth**](../FormalProof4FHE/TFHE/PBSSignedTail.lean)
+allows any cutoff $k$. Replace $2^{G-2543}$ in the formula above
+by $2^{k-2543}$ and add the probability of `Signed.remainder`.
+This requires an ordinary secret, small input, no translation loss
+through the cutoff and no already charged step in the given chain.
+A first failure must occur after the cutoff, with distinct labeled
+rotation codes up to that gate and a failed stride test. The
+exponential cost of counting target responses eventually exceeds the
+budget. This leaves the actual failure probability
+at larger depths undetermined.
+
 #### Cycles among primary pairs
 
 [**Cross.output55**](../FormalProof4FHE/TFHE/PBSCrossStock.lean)

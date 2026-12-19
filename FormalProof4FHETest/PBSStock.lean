@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCrossExample
+import FormalProof4FHE.TFHE.PBSSignedTail
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -433,6 +433,19 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
     (stockLaw rows 3).real (Set.ofPred (Radius.outputFailure b t Cross.complete)) ≤ 1/2^40 :=
   Cross.complete55 rows t b
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (m : ℕ) (hm : m < 2502) :
+    (stockLaw rows 1).real (Set.ofPred (Signed.transition b t m)) ≤ 1/2^40 :=
+  Signed.local48 b rows t m hm
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (m : ℕ) (hm : m ≤ 2513) :
+    (stockLaw rows 1).real (Set.ofPred (Layer.outputFailure b t (chain m))) ≤ m * (1/2^40) :=
+  Signed.outputs b rows t m hm
 
 end Conventional
 
