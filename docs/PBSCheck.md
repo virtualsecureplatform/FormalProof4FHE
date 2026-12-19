@@ -685,8 +685,8 @@ NANDs of XOR. Wire 5 is their final result.
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational estimate and the integer probability
   charge. The [tests](../FormalProof4FHE/TFHE/PBSVerifierRoute.lean)
-  include the total gate count, linked wiring, the number of distinct
-  operations and a local check of each gate's ancestors. Previously
+  include the total gate count, the 960-gate grouped estimate, linked
+  wiring, duplicate removal and a local check of each gate's ancestors. Previously
   accepted bounds remain available via `Program.sound`.
 * The XOR example passes `71 joint`. [**Verifier.xor71**](../FormalProof4FHE/TFHE/PBSVerifierExamples.lean)
   also proves the Boolean function computed on wire 5. The checker
@@ -765,8 +765,9 @@ and [**Precise.joint67** through **joint72**](../FormalProof4FHE/TFHE/PBSPrecise
 an inclusive absolute word error of **59,652,323**. For $G$ linked
 gates through 4,933, including self-NAND and adjacent-operand chains,
 the probability of any failure is at most $G/2^{41}$. With arbitrary
-wiring it is at most $G/2^{40}$ through 605 distinct gates at $1/72$
-or 606 at $1/71$. [**Precise.to_check**](../FormalProof4FHE/TFHE/PBSPreciseFlat.lean)
+wiring the earlier separate union bounds give $G/2^{40}$ through 605
+distinct gates at $1/72$ or 606 at $1/71$. Grouping the relations
+below improves both figures to 960 with $G/2^{41}$. [**Precise.to_check**](../FormalProof4FHE/TFHE/PBSPreciseFlat.lean)
 proves the price for the entire interval of sizes from one checked endpoint.
 These numbers are sufficient bounds from the checker. A failed
 numerical check would leave the program uncertified.
@@ -787,6 +788,95 @@ between mask and body, between repeated operands and across calls with
 the same key. They retain the primitive sampling and arithmetic model
 described above. The full-history translation limits still prevent
 these tests alone from proving the unrestricted depth claim.
+
+#### Grouping relations for arbitrary NAND wiring
+
+[**Grouped.used72**](../FormalProof4FHE/TFHE/PBSGroupedStock.lean)
+bounds the probability of **any** incorrect bit or output outside
+the strict $1/72$ radius by $G/2^{41}$, where $G\le960$ counts
+distinct NANDs after duplicate removal. The input bits and the wiring
+are fixed before sampling. All gates use the same key. Fan-out,
+loops (both operands are the same ciphertext), and branches that
+rejoin are permitted. [**Grouped.numbered72**](../FormalProof4FHE/TFHE/PBSGroupedWide.lean)
+uses the ordinary length bound on a valid numbered circuit.
+[**Verifier.accepts72**](../FormalProof4FHE/TFHE/PBSVerifierProgram.lean)
+proves that the executable check accepts every such nonempty circuit
+at the requested $2^{-40}$ per gate.
+
+| Strict radius | Maximum distinct NANDs | Verified upper bound for any failure |
+|---|---:|---:|
+| $1/66$ | 960 | $2^{-43}$ |
+| $1/67$ | 960 | $2^{-41}$ |
+| $1/72$ | 960 | $G/2^{41}$ |
+
+[**Grouped.local72**](../FormalProof4FHE/TFHE/PBSGroupedLocal.lean)
+bounds the event of two operands within $1/42$ and a missed
+$1/72$ output by $433/2^{50}$ when at most 960 distinct NANDs are
+needed up to and including that gate. One can apply the same test
+to its ancestors alone. [**Grouped.each960**](../FormalProof4FHE/TFHE/PBSGroupedWide.lean)
+allows an arbitrary total length $L$ with the 960 test at **each**
+output, giving $L/2^{41}$ for the entire run.
+
+##### Counting choices of earlier gates
+
+Consider the undirected graph whose edges are the two operands of
+each distinct NAND. A vertex denotes a primary or a computed wire.
+At the first loss of a unit shift, some nonempty edge subset has
+zero sum of binary row responses. The condition on earlier successful
+shifts is retained in the averaging. In a graph with $g$ edges, let
+$a$ be the last vertex in the current order and $d$ the number of
+edges incident to it. Relations avoiding $a$ use a smaller graph.
+
+For an incident subset, all choices among earlier edges give a set
+$T$ of at most $2^{g-d}$ target sums. At fixed earlier values,
+[**Grouped.many**](../FormalProof4FHE/TFHE/PBSGroupedSquare.lean)
+proves the finite inequality
+
+$$
+  \Pr[f(u)\in T]^2 \le |T|\,\Pr[f(u)=f(u')].
+$$
+
+Here $u,u'$ are comparison indices. The same ring table is used in
+both terms. Differencing cancels the earlier target, leaving a
+rectangle estimate at the latest neighbor or a one-vertex bound
+for a loop. The cost of the entire block of targets is at most
+$2^{\lceil(g-d)/2\rceil}/2^{637}$ in this range.
+[**Grouped.peel**](../FormalProof4FHE/TFHE/PBSGroupedPeel.lean)
+sums over the at most $2^d$ incident subsets. This is where the
+earlier choices become cheaper than a separate union bound.
+
+##### Limiting the cost of fan-out
+
+A large $d$ can make this estimate expensive.
+[**Grouped.promote**](../FormalProof4FHE/TFHE/PBSGroupedPromote.lean)
+first applies the comparison at $a$, paying for the 2,048 initial
+cells, then places the comparison value at the front of the order.
+Reversing an edge preserves its response. The earlier values keep
+their original guard and use the same ring table. This operation on
+finite sums changes neither the actual gate order nor the sampler.
+
+After $i$ such moves, use another move only if $d+22i>198$.
+At most $i$ of the edges at $a$ can lead to previously moved
+vertices. Each move therefore removes at least $199-23i$ edges
+from the count with both endpoints still in original order. Nine
+moves would require at least 963 edges. The
+[**recursion**](../FormalProof4FHE/TFHE/PBSGroupedEstimate.lean)
+has at most eight moves and uses the bound
+
+$$
+   \bigl(g+54\max(g-940,0)\bigr) 2^{569-11i}/2^{637}.
+$$
+
+Each move spends exactly the factor $2^{11}$ saved by increasing
+$i$. Removing a vertex instead pays for its incident subsets by
+the decrease in the expression as $g$ decreases.
+[**Grouped.first_loss**](../FormalProof4FHE/TFHE/PBSGroupedRank.lean)
+concludes $2^{-57}$ per possible first loss, on the original
+primitive probability space. The existing linked-case numerical
+reserve is now valid over this range for every fixed wiring.
+Beyond this range the grouped estimate does not bound the risk on
+arbitrary dependent histories. The full-history capacity limits
+still apply.
 
 #### One joint budget for linked and arbitrarily wired NANDs
 

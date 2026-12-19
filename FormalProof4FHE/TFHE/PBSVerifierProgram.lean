@@ -32,13 +32,14 @@ theorem joint (g : List Op) (h : check (n+1) d 1 g) :
   simpa only [Nat.cast_one] using sound bits rows t _ _ h
 
 theorem accepts72 (g : List Op) (hv : Program.valid (n+1) g) (h₀ : 0 < g.length)
-    (hg : g.length ≤ 605) : check (n+1) 72 g.length g := by
+    (hg : g.length ≤ 960) : check (n+1) 72 g.length g := by
   rw [check,Bool.or_eq_true,Bool.and_eq_true]
   refine Or.inl ⟨decide_eq_true ⟨by omega,hv⟩,?_⟩
   simp only [passes,Bool.or_eq_true]
-  refine Or.inl (Or.inl (Or.inl ?_))
-  rw [Program.length_program,charge,← mul_one_div]
-  exact Precise.to_check (m := 605) (by decide +kernel) h₀ hg
+  refine Or.inl (Or.inl (Or.inl (Or.inl ?_)))
+  rw [Bool.and_eq_true,Program.length_program,charge,← mul_one_div]
+  refine ⟨?_,decide_eq_true (Or.inl hg)⟩
+  exact Precise.to_check (m := 960) (by decide +kernel) h₀ hg
 end Circuit.Verifier
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

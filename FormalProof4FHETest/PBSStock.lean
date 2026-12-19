@@ -868,6 +868,21 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) (m n 
       (Set.ofPred (Paired.failure t b c m n 42)) ≤ (m+n+3:ℕ)*(1/2^40) :=
   Paired.terminal r t b c m n 42 Renewal.covers42 Paired.price42
     (by norm_num) (by norm_num) hx hy
+
+open Gates.Renew.Direct.History.Circuit
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (g : List (ℕ × ℕ)) (hv : Program.valid (n+1) g) (h : g.length ≤ 960) :
+    (stockLaw r (n+1)).real (Set.ofPred (Program.failure b t 72 g)) ≤ g.length / 2^41 :=
+  Grouped.numbered72 b r t g hv h
+
+example {n : ℕ} (g : List (ℕ × ℕ)) (hv : Program.valid (n+1) g)
+    (h₀ : 0 < g.length) (h : g.length ≤ 960) :
+    Verifier.check (n+1) 72 g.length g := Verifier.accepts72 g hv h₀ h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List (ℕ × ℕ)) (h : (Cone.distinct n os).length ≤ 960) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 67 os)) ≤ 1/2^41 :=
+  Grouped.joint67 b r t os h
 end Conventional
 
 namespace ThreeNand
