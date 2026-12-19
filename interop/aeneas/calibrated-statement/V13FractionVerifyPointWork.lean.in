@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+def transportBody (q : Usize × Four × Four) :=
+  whir_propagate_loop.body whirField verifyScale () a base q.1 q.2.1 q.2.2
+
+include legit in
+theorem transportLoop (pending : RemainingWords a xs i) :
+    ∃ y r, WriterLoop (transportBody a base) (i,bankCell z,bankCell p)
+      (bankCell y,bankCell r) xs.length ∧ BasePoint base y ∧
+      ∀ j, propagate xs z p 6 j = WhirFinalWeights.expand 6 y r j := by
+  induction xs generalizing i p z with
+  | nil =>
+    have stop : ¬ i < 9#usize :=
+      Nat.not_lt.mpr (show 9 ≤ i.val from pending.1.ge)
+    refine ⟨z,p,.stop ?_,legit,fun _ => rfl⟩
+    simp only [transportBody,whir_propagate_loop.body,ite_eq_right stop]
+  | cons x xs ih =>
+    obtain ⟨j,lt,read,inc,tail⟩ := pending.head
+    have good : BasePoint base (z*z) := by rw [← sq];exact legit.pow 2
+    obtain ⟨y,r,path,ok,eq⟩ := ih j (p*eqTerm z x) (z*z) good tail
+    refine ⟨y,r,.more ?_ path,ok,eq⟩
+    simp only [transportBody,whir_propagate_loop.body,ite_eq_left lt,read,
+      transportPoint p z base legit x,inc,bind_tc_ok]
+
+structure TransportWork (out : PackedWords) : Prop where
+  run : whir_propagate whirField verifyScale verifyWeights () v a i (bankCell z)
+    (bankCell p) base = ok out
+  values : sumCells out (fun j => f j + propagate xs z p 6 j) 64
+  steps : ∃ y r, WriterLoop (transportBody a base) (i,bankCell z,bankCell p)
+    (bankCell y,bankCell r) xs.length ∧ ShiftOneWork 64#usize f y base r 6 v out
+
+include legit in
+theorem propagateOne (pending : RemainingWords a xs i) (prior : sumCells v f 64) :
+    ∃ out, TransportWork a xs i f v p z base out := by
+  obtain ⟨y,r,loop,valid,eq⟩ := transportLoop a xs i p z base legit pending
+  have run : whir_propagate_loop whirField verifyScale () a i (bankCell z) (bankCell p) base =
+      ok (bankCell y,bankCell r) := loop.run
+  obtain ⟨out,paid⟩ := shiftOne 64#usize f y base (by decide) valid r 6 rfl v prior
+  refine ⟨out,?_,?_,y,r,loop,paid⟩
+  · simp only [whir_propagate,run,bind_tc_ok,verifyWeights,paid.execute]
+  · intro j lt
+    simp only [eq,WhirFinalWeights.expanded 6 y r j.val lt]
+    exact paid.values j lt
+
+end
+end v13_kernel
