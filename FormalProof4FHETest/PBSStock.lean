@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTicketCount
+import FormalProof4FHE.TFHE.PBSMarginGates
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1012,6 +1012,30 @@ example (q : Ticket.Table) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
       1 * Ticket.total q 2 := by
   apply Ticket.numbered
   set_option maxRecDepth 16000 in decide +kernel
+
+open Gates.Renew.Direct.History.Circuit
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 76 os)) ≤ 1/2^40 :=
+  Margin.joint76 b r t os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : ∀ p o q, os = p ++ o::q →
+      (Cone.distinct n (Cone.schedule n q o)).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 82 os)) ≤
+      os.length * (1/2^40) :=
+  Margin.each1356 b r t os h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h₀ : 0 < g.length) (h : g.length ≤ 1356) :
+    Margin.checkProgram (n+1) 82 g.length g := Margin.accepts82 g hv h₀ h
+
+example : Margin.checkProgram 2 81 1 Program.xorNet := Margin.xor_check
+example : Margin.checkProgram 5 79 1 Program.adder := Margin.adder_check
+example : Margin.checkChain 82 5172 5172 40 = false := Margin.stop_5172
+example : Margin.checkChain 81 5175 5175 40 := Margin.self_5175
+set_option maxRecDepth 16000 in
+example : Margin.checkChain 42 5117 1 40 := by decide +kernel
 end Conventional
 
 namespace ThreeNand

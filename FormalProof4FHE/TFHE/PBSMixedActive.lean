@@ -14,14 +14,12 @@ variable (rows : RowLaws stock) (t : Twiddles) (i j : Bool) {d e : ℕ}
 local notation "μ" => Merge.keys rows
 
 theorem pair_bound (h : witness d e) :
-    (𝔼 p, (μ).real (Set.ofPred (Paired.reject t i j d p))) ≤ 1/2^e := by
-  obtain ⟨q,n,hn,hb⟩ := h
-  exact (pair_reference rows t i j d q n hn).trans hb
+    (𝔼 p, (μ).real (Set.ofPred (Paired.reject t i j d p))) ≤ 1/2^e :=
+  h.1 rows t i j
 
 theorem self_bound (h : witness d e) :
-    (𝔼 z, (μ).real (Set.ofPred (Paired.reject t i i d (z,z)))) ≤ 1/2^e := by
-  obtain ⟨q,n,hn,hb⟩ := h
-  exact (self_reference rows t i d q n hn).trans hb
+    (𝔼 z, (μ).real (Set.ofPred (Paired.reject t i i d (z,z)))) ≤ 1/2^e :=
+  h.2 rows t i
 
 theorem uniform42 :
     (𝔼 p, (μ).real (Set.ofPred (Paired.reject t i j 42 p))) ≤ 1/2^197 :=

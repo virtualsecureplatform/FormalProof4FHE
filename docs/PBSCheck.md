@@ -652,13 +652,13 @@ number of earlier gates.
 Run these commands in the Lean project directory.
 
 ```sh
-scripts/pbs-check stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
-scripts/pbs-check stock-circuit 76 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 5173
-scripts/pbs-check stock-chain adjacent 5111 70 joint
+scripts/pbs-check stock-circuit 81 joint 2 0,1 0,2 1,2 3,4
+scripts/pbs-check stock-circuit 82 per-gate 1 0,0 1,1 1,0 2,3
+scripts/pbs-check stock-chain self 5175
+scripts/pbs-check stock-chain adjacent 5117 73 joint
 ```
 
-The circuit syntax takes a radius denominator (55 through 76), a
+The circuit syntax takes a radius denominator (42 through 82), a
 budget mode, a positive input count $N$ and a nonempty sequence of
 operand pairs in **execution order**. Inputs are numbered $0$ through
 $N-1$. Gate $k$, counting from zero, writes wire $N+k$. The two operands
@@ -671,10 +671,11 @@ NANDs of XOR. Wire 5 is their final result.
   for $G$ gates. Both include faults at unused gates. Neither conditions
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
-  two arguments selects `76 per-gate`. The chain certificate retains
-  $G/2^{41}$ through 5,159 gates and checks $G/2^{40}$ above
-  that length. At $1/76$ it covers 5,173 gates. For `70 joint`,
-  5,111 gates fit in $2^{-40}$ for the entire chain. The input
+  two arguments selects `81 per-gate`. For denominators through 81 the
+  per-gate form checks $G/2^{41}$ through 5,168 gates. Above that
+  length or at denominator 82 it checks $G/2^{40}$. At $1/81$ it
+  covers 5,175 gates. For `73 joint`, 5,117 gates fit in $2^{-40}$
+  for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
   applies NAND to two copies of the most recent ciphertext. `adjacent`
@@ -684,23 +685,23 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Slope.sound**](../FormalProof4FHE/TFHE/PBSSlopeCheck.lean)
+* [**Margin.sound**](../FormalProof4FHE/TFHE/PBSMarginCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational estimate and the integer probability
-  charge. The [tests](../FormalProof4FHE/TFHE/PBSSlopeProgram.lean)
+  charge. The [tests](../FormalProof4FHE/TFHE/PBSMarginProgram.lean)
   include the total gate count, the 1,356-gate estimate, linked
   wiring, duplicate removal and a local check of each gate's ancestors. Previously
-  accepted bounds remain available via `Folded.sound`.
-* The XOR example passes `75 joint`. [**RMS.xor75**](../FormalProof4FHE/TFHE/PBSRMSExamples.lean)
+  accepted bounds remain available via `Slope.sound`.
+* The XOR example passes `81 joint`. [**Margin.xor81**](../FormalProof4FHE/TFHE/PBSMarginGates.lean)
   also proves the Boolean function computed on wire 5. The checker
-  rejects `76 joint` for this graph. Rejection means that the available
+  rejects `82 joint` for this graph. Rejection means that the available
   proof did not certify the budget. It gives no lower bound on errors.
 
 Use `--proof` to export the checked Lean file, or `--tfhepp-proof` to
 also extract and certify the local SPQLIOS-Intl transform table.
 
 ```sh
-scripts/pbs-check --tfhepp-proof stock-circuit 75 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
+scripts/pbs-check --tfhepp-proof stock-circuit 81 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
 scripts/in-container lake env lean -s 64000 Xor.lean
 ```
 
@@ -710,6 +711,118 @@ the candidate. The raw native executable emits **candidates** for
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Tighter shared-key NAND bounds through 1/82 turn
+
+Each row bounds the probability of **any** wrong decoded bit or
+strict-radius violation. All gates share the key and its row errors.
+Here $G$ counts distinct requests for arbitrary wiring, and instructions
+for linked wiring. In linked wiring each new gate consumes the previous
+result, possibly twice. The inputs, bits and wiring are fixed before
+sampling.
+
+| Wiring | Maximum $G$ | Strict radius | Joint probability at most |
+|---|---:|---:|---:|
+| Arbitrary | 1,356 | $1/82$ | $G/2^{40}$ |
+| Arbitrary | 1,356 | $1/81$ | $G/2^{42}$ |
+| Arbitrary | 1,356 | $1/76$ | $G/2^{50}$ |
+| Arbitrary | 1,356 | $1/76$ | $2^{-40}$ |
+| Arbitrary | 540, 158, 48, 15, 5 respectively | $1/77$ through $1/81$ | $2^{-40}$ |
+| Linked | 5,171 | $1/82$ | $G/2^{40}$ |
+| Linked | 5,168 | $1/81$ | $G/2^{41}$ |
+| Linked | 5,175 | $1/81$ | $G/2^{40}$ |
+| Linked | 5,176 | $1/80$ | $G/2^{40}$ |
+| Linked | 5,117, 5,116, 5,109 respectively | $1/73$ through $1/75$ | $2^{-40}$ |
+
+Lean proves the [bounds proportional to gate count](../FormalProof4FHE/TFHE/PBSMarginSuite.lean)
+and [fixed budgets](../FormalProof4FHE/TFHE/PBSMarginExamples.lean)
+by checking rational inequalities. With 1,356 gates the fixed budget
+at $1/76$ uses the unrounded price. Rounding that price up to
+$2^{-50}$ per gate would lose this result.
+[**Margin.xor81** and **Margin.adder79**](../FormalProof4FHE/TFHE/PBSMarginGates.lean)
+include the decoded truth function of a four-NAND XOR and integer
+addition by an 18-NAND two-bit adder with carry.
+
+At $1/82$ the maximum inclusive error is 52,377,649 word units.
+[**Margin.each1356**](../FormalProof4FHE/TFHE/PBSMarginScope.lean)
+allows arbitrary total length $L$ with a joint bound $L/2^{40}$ when
+every gate and its ancestors use at most 1,356 distinct requests.
+The [local joint event](../FormalProof4FHE/TFHE/PBSMarginChosen.lean)
+of accurate incoming wires and a failing output costs at most
+$572/2^{50}$ with this ancestry, or $2^{-40}$ at each of the first
+5,111 positions of a linked network. These are unconditional event
+bounds. Conditioning on prior success may change the law.
+
+##### An eight-unit CMUX mask estimate
+
+* At any round keep the previous accumulator and all row errors fixed.
+  For the six 1,024-word mask polynomials in the next block, include
+  the selector offsets and take centered representatives. The scaled
+  square of one word lies in $[0,1]$ and has mean at most $0.333334$.
+  [**Margin.rare**](../FormalProof4FHE/TFHE/PBSMarginBlock.lean) uses
+  Hoeffding's lemma at $9/32$ and the product of primitive uniform masks.
+  Block energy above $2496\cdot2^{62}$ costs at most $2^{-92}$.
+* Gadget digits are bounded by 32, giving total squared norm at most
+  6,291,456 for all six polynomials. The Parseval estimate and
+  [Cauchy–Schwarz](../FormalProof4FHE/TFHE/PBSMarginNorm.lean) give
+  real error strictly below nine, including the half unit for rounding.
+  Thus [each integer error](../FormalProof4FHE/TFHE/PBSMarginEight.lean)
+  is at most eight in absolute value on a block within the limit.
+* [The counting argument](../FormalProof4FHE/TFHE/PBSMarginScatter.lean)
+  retains the entire uniform block for each change of variables. It
+  checks the energy limit on the relevant blocks after the change.
+  Two admitted mask errors differ by at most 16. The signed
+  eight-unit grid estimate uses displacement 16, or 80 at startup.
+  On the omitted blocks the [exponential integrand](../FormalProof4FHE/TFHE/PBSMarginRange.lean)
+  is at most $2^{42}$. Hence they contribute at most $2^{-50}$
+  per test, [absorbed into the exponent](../FormalProof4FHE/TFHE/PBSMarginPrice.lean)
+  for nonzero integral projections. The zero projection is exact.
+  This avoids assuming that masks conditioned on their energy are uniform.
+* The body uses its existing moment bound. The final arithmetic error
+  still has the shared-table allowance $8190+3200H$ at high-secret
+  weight $H$. The shared exceptional probability $2^{-896}$ is paid
+  once. [**Margin.Quote**](../FormalProof4FHE/TFHE/PBSMarginQuote.lean)
+  packages a rational price with a proof covering all admitted error
+  laws and transform tables. The [table](../FormalProof4FHE/TFHE/PBSMarginTable.lean)
+  is checked in the kernel.
+
+For an arbitrary fixed $G$-gate circuit,
+[**Margin.general**](../FormalProof4FHE/TFHE/PBSMarginBill.lean)
+gives, for example at $1/82$,
+
+$$
+2^{-896}+2^{-630}+G\,2^{-79}
++\Pr(\text{Signed.interrupted})+G(2^{-66}+35876/2^{56}).
+$$
+
+The interruption term still needs control for long histories. The
+rounding calculation itself uses no restriction on the number of gates.
+
+##### Consequences without linear independence
+
+The [reference tests](../FormalProof4FHE/TFHE/PBSMarginAttest.lean)
+cover both the same frame used twice and a pair of uniformly counted
+frames. All primitive tables are shared. The uniform count is a
+comparison measure. No uniformity of the actual intermediate states
+is assumed.
+
+| Radius | Reference cost | Sufficient terminal multiplier $a$ | Alternative terminal coincidence bound |
+|---|---:|---:|---:|
+| $1/42$ | $2^{-212}$ | $2^{171}$ | $2^{-6798}$ |
+| $1/44$ | $2^{-196}$ | $2^{155}$ | $2^{-6814}$ |
+| $1/46$ | $2^{-178}$ | $2^{137}$ | $2^{-6832}$ |
+| $1/48$ | $2^{-161}$ | $2^{120}$ | $2^{-6849}$ |
+
+[**Margin.chain42** through **chain48**](../FormalProof4FHE/TFHE/PBSMarginChains.lean)
+give $G/2^{40}$ at every length if the [excess mass](#charging-excess-state-mass-once-in-a-self-nand-chain)
+$E_{2^{40}-3}(a)$ is at most $4934/2^{41}$, or if the corresponding
+same-key coincidence bound holds. These terminal tests remain open.
+
+For two separate primary encryptions, each followed by two self-NANDs
+and then a common NAND, the [five-gate bound](../FormalProof4FHE/TFHE/PBSMarginFive.lean)
+has no terminal condition. At the four listed radii the respective joint
+bounds are $2^{-60},2^{-56},2^{-50},2^{-44}$. This uses the primitive
+pair counts on both branches while retaining the same evaluation key.
 
 #### Counting failures for finite primitive draws
 

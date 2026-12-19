@@ -11,24 +11,35 @@ set_option synthInstance.maxSize 4096
 namespace Circuit.Mixed
 open Triple.Dormant Circuit.Interior
 set_option exponentiation.threshold 8192
+/-- A certificate states what the two reference averages pay.
+Its use in a circuit is independent of how the bound was proved. -/
 def witness (d e : ℕ) : Prop :=
-  ∃ q n, n ≤ 222 ∧ combinedRisk d q n ≤ 1/2^e
+  (∀ (rows : RowLaws stock) (t : Twiddles) (i j : Bool),
+    (𝔼 p, (Merge.keys rows).real (Set.ofPred (Paired.reject t i j d p))) ≤ 1/2^e) ∧
+  (∀ (rows : RowLaws stock) (t : Twiddles) (i : Bool),
+    (𝔼 z, (Merge.keys rows).real (Set.ofPred (Paired.reject t i i d (z,z)))) ≤ 1/2^e)
 
 def sufficient (q : Dyadic.Rate) (n d e k : ℕ) : Bool :=
   let v := RMS.gap q n d - k*logTwoUpper
   decide (n ≤ 222 ∧ 0 ≤ v ∧
     1/2^2075 + (1/2^236 + 511*((2:ℚ)/Tilt.lower k v + 1/2^n)) ≤ 1/2^e)
 
-theorem verified (q : Dyadic.Rate) (n d e k : ℕ) (h : sufficient q n d e k) :
-    witness d e := by
+theorem verified_cost (q : Dyadic.Rate) (n d e k : ℕ) (h : sufficient q n d e k) :
+    n ≤ 222 ∧ combinedRisk d q n ≤ 1/2^e := by
   obtain ⟨hn,hp,hq⟩ := of_decide_eq_true h
-  refine ⟨q,n,hn,?_⟩
+  refine ⟨hn,?_⟩
   have hh := RMS.lower_bound q n d k _ hp rfl
   have ht := (Rat.cast_le (K := ℝ)).mpr hq
   push_cast at ht hh
   unfold combinedRisk RMS.bill
   refine le_trans ?_ ht
   gcongr
+
+theorem verified (q : Dyadic.Rate) (n d e k : ℕ) (h : sufficient q n d e k) :
+    witness d e := by
+  obtain ⟨hn,hb⟩ := verified_cost q n d e k h
+  exact ⟨fun rows t i j => (pair_reference rows t i j d q n hn).trans hb,
+    fun rows t i => (self_reference rows t i d q n hn).trans hb⟩
 
 theorem at42 : witness 42 197 := verified RMS.use42 213 _ _ 207 (by decide +kernel)
 theorem at44 : witness 44 177 := verified RMS.use44 193 _ _ 187 (by decide +kernel)

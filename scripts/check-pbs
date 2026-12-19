@@ -27,7 +27,7 @@ compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
 compare_cli --proof stock-chain self 5173
 compare_cli --proof stock-chain adjacent 5111 70 joint
-compare_cli --proof stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
+compare_cli --proof stock-circuit 81 joint 2 0,1 0,2 1,2 3,4
 verify_nand() {
   "$native" --proof "$@" >"$tmp/Check.lean"
   grep -q '^theorem outputBound ' "$tmp/Check.lean"
@@ -36,17 +36,19 @@ verify_nand() {
   lean "${opts[@]}" "$tmp/Check.lean"
 }
 verify_nand stock-chain self 4933
-verify_nand stock-chain adjacent 5159
-grep -Fq '5159 / 2^41' "$tmp/Check.lean"
-verify_nand stock-chain self 5173
-grep -Fq '5173 / 2^40' "$tmp/Check.lean"
-verify_nand stock-chain adjacent 5176 75 per-gate
-verify_nand stock-chain self 5111 70 joint
+verify_nand stock-chain adjacent 5168
+grep -Fq '5168 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain self 5175
+grep -Fq '5175 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5176 80 per-gate
+verify_nand stock-chain self 5171 82 per-gate
+grep -Fq '52377649' "$tmp/Check.lean"
+verify_nand stock-chain self 5117 73 joint
 grep -Fq '1 / 2^40' "$tmp/Check.lean"
-verify_nand stock-circuit 72 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 42 joint 2 0,1 0,2 1,2 3,4
 verify_nand stock-circuit 76 joint 2 0,1 2,2
-verify_nand stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
-verify_nand stock-circuit 74 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+verify_nand stock-circuit 81 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 79 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
 verify_nand stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
 # The first 604 gates use 151 XOR diamonds in one shared-key execution.
 wiring=()
@@ -55,7 +57,7 @@ for ((i=0; i<151; i++)); do
   wiring+=("$a,$b" "$a,$g" "$b,$g" "$((g+1)),$((g+2))")
 done
 verify_nand stock-circuit 66 per-gate 302 "${wiring[@]}"
-verify_nand stock-circuit 76 per-gate 302 "${wiring[@]}" 905,905
+verify_nand stock-circuit 82 per-gate 302 "${wiring[@]}" 905,905
 verify_nand stock-circuit 71 per-gate 302 "${wiring[@]}" 905,905 906,906
 # Distinct operations with fan-out, reconvergence and repeated operands.
 wiring=(0,0 1,1 2,3 2,4)
@@ -68,14 +70,14 @@ for ((i=4; i<1356; i++)); do
     wiring+=("$((i-1)),$i")
   fi
 done
-verify_nand stock-circuit 71 joint 2 "${wiring[@]}"
+verify_nand stock-circuit 76 joint 2 "${wiring[@]}"
 # A well-formed but over-budget request must not yield a checked proof.
-"$native" --proof stock-circuit 76 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+"$native" --proof stock-circuit 82 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
 if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'Slope.checkProgram 2 76 1' "$tmp/over"
+grep -q 'Margin.checkProgram 2 82 1' "$tmp/over"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor
@@ -308,9 +310,9 @@ run_case 0 --proof stock
 run_case 2 --proof stock-chain self 5518
 run_case 2 --proof stock-chain self 3 72
 run_case 2 --proof stock-chain self 3 72 invalid
-run_case 2 --proof stock-chain adjacent 10 77 joint
-run_case 2 --proof stock-circuit 54 joint 1 0,0
-run_case 2 --proof stock-circuit 77 joint 1 0,0
+run_case 2 --proof stock-chain adjacent 10 83 joint
+run_case 2 --proof stock-circuit 41 joint 1 0,0
+run_case 2 --proof stock-circuit 83 joint 1 0,0
 run_case 2 --proof stock-chain adjacent 0
 run_case 2 --proof stock-circuit 65 joint 1 0,1
 run_case 2 --proof stock-circuit 66 per-gate 1 0,0 0,2
@@ -394,7 +396,7 @@ grep -q '(l : Forecasts ' "$tmp/Check.lean"
 # unrelated to the distribution of any deployed normal sampler.
 printf '3 2 1\n1 2 3 4\n' >"$tmp/masses"
 run_case 0 --table-proof --masses "$tmp/masses" stock-chain self 5173 <"$tmp/table"
-run_case 0 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 0,2 1,2 3,4 <"$tmp/table"
+run_case 0 --table-proof --masses "$tmp/masses" stock-circuit 81 joint 2 0,1 0,2 1,2 3,4 <"$tmp/table"
 run_case 2 --proof --masses "$tmp/masses" stock-chain adjacent 4
 run_case 0 --table-proof --masses "$tmp/masses" --lut 10 1610612736 0 stock <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
@@ -410,7 +412,7 @@ run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '1 3\n' >"$tmp/masses"
 run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 printf '0 0\n2\n' >"$tmp/masses"
-run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 81 joint 2 0,1 <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
@@ -418,7 +420,7 @@ run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '15' >"$tmp/masses"
 printf ' 0%.0s' {1..23} >>"$tmp/masses"
 printf ' 1\n1 1\n' >>"$tmp/masses"
-run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 81 joint 2 0,1 <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
