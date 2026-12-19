@@ -1,0 +1,240 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGkrLayout (Index)
+open WhirLookupRegistration (Setup)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {S : Type} (ops : lanes.LayerSource S) {s : Setup} (ds : WhirGkrExecution.Draws s)
+
+inductive LayerCalls : S → List (Index s) → S → Bool → ℕ → Prop
+  | done (a) : LayerCalls a [] a true 0
+  | alpha {a b} {j : Index s} {js} (d : Usize) (pos : d.val = j.val+1)
+      (fail : ops.alpha a d = ok (none,b)) :
+      LayerCalls a (j::js) b false 1
+  | rho {a b c} {j : Index s} {js r} (d : Usize) (pos : d.val = j.val+1)
+      (begin : ops.alpha a d = ok (some (bankCell (ds.layers j).alpha),b))
+      (fail : RoundCalls ops d b 0 (List.ofFn (ds.layers j).rho) c false r) :
+      LayerCalls a (j::js) c false (1+r)
+  | mu {a b c e} {j : Index s} {js r} (d : Usize) (pos : d.val = j.val+1)
+      (begin : ops.alpha a d = ok (some (bankCell (ds.layers j).alpha),b))
+      (rounds : RoundCalls ops d b 0 (List.ofFn (ds.layers j).rho) c true r)
+      (fail : ops.mu c d = ok (none,e)) :
+      LayerCalls a (j::js) e false (2+r)
+  | more {a b c e f} {j : Index s} {js r pass calls} (d : Usize) (pos : d.val = j.val+1)
+      (begin : ops.alpha a d = ok (some (bankCell (ds.layers j).alpha),b))
+      (rounds : RoundCalls ops d b 0 (List.ofFn (ds.layers j).rho) c true r)
+      (fold : ops.mu c d = ok (some (bankCell (ds.layers j).mu),e))
+      (rest : LayerCalls e js f pass calls) :
+      LayerCalls a (j::js) f pass (2+r+calls)
+
+theorem layerCallCount {a b js pass calls} (path : LayerCalls ops ds a js b pass calls) :
+    calls ≤ (js.map fun j => j.val+3).sum ∧
+    (pass = true → calls = (js.map fun j => j.val+3).sum) := by
+  induction path with
+  | done => simp
+  | alpha => simp; omega
+  | rho d _ _ fail =>
+    have h := (roundCallCount ops d fail).1
+    rw [List.length_ofFn] at h
+    simp only [List.map_cons,List.sum_cons]
+    exact ⟨by omega,by intro h; cases h⟩
+  | mu d _ _ rounds _ =>
+    have h := (roundCallCount ops d rounds).1
+    rw [List.length_ofFn] at h
+    simp only [List.map_cons,List.sum_cons]
+    exact ⟨by omega,by intro h; cases h⟩
+  | more d _ _ rounds _ _ ih =>
+    have h := (roundCallCount ops d rounds).2 rfl
+    rw [List.length_ofFn] at h
+    simp only [List.map_cons,List.sum_cons]
+    exact ⟨by omega,fun pass => by rw [ih.2 pass]; omega⟩
+
+def LastPoint (mu : Four) (rs : Vec Four) :=
+  ∀ j : Index s, j.val+1 = s.layers → mu = bankCell (ds.layers j).mu ∧
+    rs.val = (List.ofFn (ds.layers j).rho).map bankCell
+
+def CollectOutput (pass : Bool) (out : Option (Four × Vec Four)) :=
+  if pass then ∃ mu rs, out = some (mu,rs) ∧ LastPoint ds mu rs else out = none
+
+private theorem roundLayer {b c r} {j : Index s} (d : Usize) (pos : d.val = j.val+1)
+    (v : Vec Four) (empty : v.val = []) (last : Bool) {pass}
+    (rounds : RoundCalls ops d b 0 (List.ofFn (ds.layers j).rho) c pass r) :
+    ∃ out, lanes.collect_rounds ops b d last v = ok (out,c) ∧
+      RoundOutput last v (List.ofFn (ds.layers j).rho) pass out := by
+  have cap : d.val ≤ Usize.max := by scalar_tac
+  exact collectRoundsExact ops d rounds last v 0#usize rfl
+    (by rw [List.length_ofFn,Nat.zero_add,pos])
+    (by rw [empty,List.length_nil,Nat.zero_add,List.length_ofFn]; omega)
+
+private def InOrder (d : Usize) (js : List (Index s)) :=
+  ∀ k (h : k < js.length), (js[k]'h).val = d.val+k
+
+private theorem nextDepth {j : Index s} {js} {cur n d : Usize} (size : n.val = s.layers)
+    (ord : InOrder cur (j::js)) (pos : d.val = j.val+1) :
+    cur < n ∧ cur + 1#usize = ok d ∧ InOrder d js := by
+  have first : j.val = cur.val := ord 0 (by simp)
+  have cap : n.val ≤ Usize.max := by scalar_tac
+  obtain ⟨k,step,h⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := cur) (y := 1#usize) (by change cur.val+1 ≤ _; omega))
+  change k.val = cur.val+1 at h
+  have eq : k = d := UScalar.eq_of_val_eq (by omega)
+  refine ⟨by change cur.val < n.val; omega,step.trans (congrArg Result.ok eq),?_⟩
+  intro i hi
+  have e := ord (i+1) (by simp [hi])
+  rw [List.getElem_cons_succ] at e
+  omega
+
+private def Carry (cur n : Usize) (v : Vec Four) (mu : Four) :=
+  (cur < n → v.val = []) ∧ (cur = n → LastPoint ds mu v)
+
+private theorem collectLoop {a b js pass calls} (path : LayerCalls ops ds a js b pass calls)
+    (n : Usize) (size : n.val = s.layers)
+    (cur : Usize) (len : cur.val + js.length = n.val) (ord : InOrder cur js)
+    (v : Vec Four) (mu : Four) (inv : Carry ds cur n v mu) :
+    ∃ out, lanes.collect_layers_loop ops a n v mu cur = ok (out,b) ∧
+      CollectOutput ds pass out := by
+  induction path generalizing cur v mu with
+  | done a =>
+    have eq : cur = n := UScalar.eq_of_val_eq (by simpa using len)
+    refine ⟨some (mu,v),?_,⟨mu,v,rfl,inv.2 eq⟩⟩
+    have stop : ¬ cur < n := by change ¬ cur.val < n.val; rw [eq]; omega
+    unfold lanes.collect_layers_loop
+    rw [loop]
+    simp only [lanes.collect_layers_loop.body,ite_eq_right stop]
+  | alpha d pos fail =>
+    obtain ⟨lt,step,_⟩ := nextDepth size ord pos
+    refine ⟨none,?_,rfl⟩
+    unfold lanes.collect_layers_loop
+    rw [loop]
+    simp only [lanes.collect_layers_loop.body,ite_eq_left lt,step,fail,bind_tc_ok]
+  | rho d pos begin fail =>
+    obtain ⟨lt,step,_⟩ := nextDepth size ord pos
+    obtain ⟨out,run,post⟩ := roundLayer ops ds d pos v (inv.1 lt) (decide (d = n)) fail
+    change out = none at post
+    subst out
+    refine ⟨none,?_,rfl⟩
+    unfold lanes.collect_layers_loop
+    rw [loop]
+    simp only [lanes.collect_layers_loop.body,ite_eq_left lt,step,begin,run,bind_tc_ok]
+  | mu d pos begin rounds fail =>
+    obtain ⟨lt,step,_⟩ := nextDepth size ord pos
+    obtain ⟨_,run,rows,rfl,_⟩ := roundLayer ops ds d pos v (inv.1 lt) (decide (d = n)) rounds
+    refine ⟨none,?_,rfl⟩
+    unfold lanes.collect_layers_loop
+    rw [loop]
+    simp only [lanes.collect_layers_loop.body,ite_eq_left lt,step,begin,run,fail,bind_tc_ok]
+  | @more a b c e f j js r pass calls d pos begin rounds fold rest ih =>
+    obtain ⟨lt,step,order⟩ := nextDepth size ord pos
+    obtain ⟨_,run,rows,rfl,vr⟩ := roundLayer ops ds d pos v (inv.1 lt) (decide (d = n)) rounds
+    have next : Carry ds d n rows (bankCell (ds.layers j).mu) := by
+      rw [inv.1 lt,List.nil_append] at vr
+      constructor
+      · intro h
+        have ne : d ≠ n := by intro eq; subst d; exact (Nat.lt_irrefl n.val) h
+        simpa [ne] using vr
+      · intro eq k last
+        have same : j = k := Fin.ext (by rw [eq] at pos; omega)
+        subst k
+        exact ⟨rfl,by simpa [eq] using vr⟩
+    have hj : j.val = cur.val := ord 0 (by simp)
+    rw [List.length_cons] at len
+    obtain ⟨out,tail,post⟩ := ih d (by omega) order rows _ next
+    refine ⟨out,?_,post⟩
+    have turn : lanes.collect_layers_loop.body ops n a v mu cur =
+        ok (cont (e,rows,bankCell (ds.layers j).mu,d)) := by
+      simp only [lanes.collect_layers_loop.body,ite_eq_left lt,step,begin,run,fold,bind_tc_ok]
+    unfold lanes.collect_layers_loop at tail ⊢
+    rw [loop]
+    simp only [turn]
+    exact tail
+
+theorem collectLayersExact (n : Usize) (size : n.val = s.layers) (positive : 0 < s.layers)
+    {a b pass calls} (path : LayerCalls ops ds a (List.finRange s.layers) b pass calls) :
+    let total := 2*s.layers + s.layers*(s.layers+1)/2
+    calls ≤ total ∧
+    if pass then calls = total ∧ ∃ mu rows,
+      lanes.collect_layers ops a n (bankCell ds.mu) = ok (some (mu,rows),b) ∧
+      rows.val.length = s.layers ∧ Retained (gkrEvents ds) mu (Vec.deref rows)
+    else lanes.collect_layers ops a n (bankCell ds.mu) = ok (none,b) := by
+  have order : InOrder 0#usize (List.finRange s.layers) := by
+    intro k hk
+    simp only [List.getElem_finRange]
+    exact (Nat.zero_add k).symm
+  have zero : (0#usize).val = 0 := rfl
+  have start : Carry ds 0#usize n (Vec.with_capacity Four n) (bankCell ds.mu) := by
+    refine ⟨fun _ => rfl,?_⟩
+    intro eq
+    rw [← eq,zero] at size
+    omega
+  obtain ⟨out,run,post⟩ := collectLoop ops ds path n size 0#usize
+    (by rw [zero,List.length_finRange,Nat.zero_add,size]) order _ _ start
+  have bound := layerCallCount ops ds path
+  rw [gkrCount] at bound
+  refine ⟨bound.1,?_⟩
+  cases pass
+  · change out = none at post
+    subst out
+    exact run
+  · obtain ⟨mu,rows,rfl,last⟩ := post
+    let i : Index s := ⟨s.layers-1,by omega⟩
+    have endAt : i.val+1 = s.layers := by dsimp [i]; omega
+    obtain ⟨em,er⟩ := last i endAt
+    obtain ⟨rs,eq,kept⟩ := gkrLastExact ds i endAt (by rw [← size]; scalar_tac)
+    have same : Vec.deref rows = rs := Subtype.ext (er.trans eq.symm)
+    refine ⟨bound.2 rfl,mu,rows,run,?_,?_⟩
+    · rw [er,List.length_map,List.length_ofFn,endAt]
+    · rw [same,em]
+      exact kept
+
+open WhirGkrExecution (draws)
+open WhirGkrLayout (Chain)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open NativeRootMessage (Digest)
+
+theorem collectedRotationQuery (roots : Fin 18 → Digest)
+    (chain : Chain (WhirHonestNativeLookup.br br) equations gates)
+    {a b pass calls}
+    (path : LayerCalls ops (draws chain) a (List.finRange 20) b pass calls) :
+    calls ≤ 250 ∧
+    if pass then calls = 250 ∧ ∃ mu rows q,
+      lanes.collect_layers ops a 20#usize (bankCell chain.mu) = ok (some (mu,rows),b) ∧
+      rows.val.length = 20 ∧
+      lanes.rotation_query mu (Vec.deref rows) =
+        ok (q,bankCell (rotationLast roots chain 0),bankCell (rotationLast roots chain 1)) ∧
+      QueryWork (Vec.deref rows) 16#usize q ∧
+      q.val.map pairField = (WhirHonestNativeProjection.query (left br roots) chain).xs
+    else lanes.collect_layers ops a 20#usize (bankCell chain.mu) = ok (none,b) := by
+  obtain ⟨bound,result⟩ := collectLayersExact ops (draws chain) 20#usize rfl (by decide) path
+  refine ⟨bound,?_⟩
+  cases pass
+  · exact result
+  · obtain ⟨count,mu,rows,run,len,kept⟩ := result
+    obtain ⟨q,eval,work,query⟩ := retainedRotationQuery roots chain mu (Vec.deref rows) kept len
+    exact ⟨count,mu,rows,q,run,len,eval,work,query⟩
+
+theorem collectedSwitchingQuery (roots : Fin 25 → Digest)
+    (chain : Chain (WhirHonestNativeLookup.ks ks) equations gates)
+    {a b pass calls}
+    (path : LayerCalls ops (draws chain) a (List.finRange 10) b pass calls) :
+    calls ≤ 75 ∧
+    if pass then calls = 75 ∧ ∃ mu rows q,
+      lanes.collect_layers ops a 10#usize (bankCell chain.mu) = ok (some (mu,rows),b) ∧
+      rows.val.length = 10 ∧ lanes.switching_query mu (Vec.deref rows) = ok q ∧
+      QueryWork (Vec.deref rows) 9#usize q ∧
+      q.val.map pairField = (WhirHonestNativeProjection.query (right ks roots) chain).xs
+    else lanes.collect_layers ops a 10#usize (bankCell chain.mu) = ok (none,b) := by
+  obtain ⟨bound,result⟩ := collectLayersExact ops (draws chain) 10#usize rfl (by decide) path
+  refine ⟨bound,?_⟩
+  cases pass
+  · exact result
+  · obtain ⟨count,mu,rows,run,len,kept⟩ := result
+    obtain ⟨q,eval,work,query⟩ := retainedSwitchingQuery roots chain mu (Vec.deref rows) kept len
+    exact ⟨count,mu,rows,q,run,len,eval,work,query⟩
+
+end
+end v13_kernel

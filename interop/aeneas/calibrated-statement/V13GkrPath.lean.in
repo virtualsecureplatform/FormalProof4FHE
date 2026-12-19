@@ -115,7 +115,7 @@ private theorem gkrLayersPath (js : List (Index s)) (nd : js.Nodup) {ls}
     simp only [List.map_cons,List.sum_cons,List.flatten_cons,Function.update_self,tail]
     simpa only [List.append_nil] using (gkrLayerPath pr fuel wire j h1).seq (ih rest h2)
 
-private theorem gkrCount (n : ℕ) :
+theorem gkrCount (n : ℕ) :
     ((List.finRange n).map fun j => j.val+3).sum = 2*n + n*(n+1)/2 := by
   induction n with
   | zero => rfl

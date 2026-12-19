@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {S : Type} (ops : lanes.LayerSource S) (depth : Usize)
+
+/-- Successful callbacks return the specified challenges. A failed callback
+    is counted and its state is the final state, regardless of the suffix. -/
+inductive RoundCalls : S → ℕ → List K → S → Bool → ℕ → Prop
+  | done (s i) : RoundCalls s i [] s true 0
+  | stop {s t i x xs} (k : Usize) (idx : k.val = i)
+      (read : ops.rho s depth k = ok (none,t)) : RoundCalls s i (x::xs) t false 1
+  | more {s t u i x xs pass calls} (k : Usize) (idx : k.val = i)
+      (read : ops.rho s depth k = ok (some (bankCell x),t))
+      (rest : RoundCalls t (i+1) xs u pass calls) :
+      RoundCalls s i (x::xs) u pass (calls+1)
+
+theorem roundCallCount {s t i xs pass calls}
+    (path : RoundCalls ops depth s i xs t pass calls) :
+    calls ≤ xs.length ∧ (pass = true → calls = xs.length) := by
+  induction path with
+  | done => simp
+  | stop => simp
+  | more _ _ _ _ ih =>
+    rw [List.length_cons]
+    exact ⟨Nat.succ_le_succ ih.1,fun h => congrArg Nat.succ (ih.2 h)⟩
+
+def RoundOutput (last : Bool) (before : Vec Four) (xs : List K) (pass : Bool)
+    (out : Option (Vec Four)) :=
+  if pass then ∃ v, out = some v ∧ v.val = before.val ++ (if last then xs.map bankCell else [])
+  else out = none
+
+theorem collectRoundsExact {s t i xs pass calls}
+    (path : RoundCalls ops depth s i xs t pass calls)
+    (last : Bool) (v : Vec Four) (j : Usize) (pos : j.val = i)
+    (size : i + xs.length = depth.val) (room : v.val.length + xs.length ≤ Usize.max) :
+    ∃ out, lanes.collect_rounds_loop ops s depth last v j = ok (out,t) ∧
+      RoundOutput last v xs pass out := by
+  induction path generalizing v j with
+  | done s i =>
+    have stop : ¬ j < depth := by change ¬ j.val < depth.val; simp at size; omega
+    refine ⟨some v,?_,by simp [RoundOutput]⟩
+    unfold lanes.collect_rounds_loop
+    rw [loop]
+    simp only [lanes.collect_rounds_loop.body,ite_eq_right stop]
+  | @stop s t i x xs k idx read =>
+    have same : k = j := UScalar.eq_of_val_eq (idx.trans pos.symm)
+    subst k
+    have lt : j < depth := by change j.val < depth.val; rw [List.length_cons] at size; omega
+    refine ⟨none,?_,rfl⟩
+    unfold lanes.collect_rounds_loop
+    rw [loop]
+    simp only [lanes.collect_rounds_loop.body,ite_eq_left lt,read,bind_tc_ok]
+  | @more s t u i x xs pass calls k idx read rest ih =>
+    have same : k = j := UScalar.eq_of_val_eq (idx.trans pos.symm)
+    subst k
+    rw [List.length_cons] at size room
+    have lt : j < depth := by change j.val < depth.val; omega
+    have cap : depth.val ≤ Usize.max := by scalar_tac
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change a.val = j.val+1 at va
+    have push : ∃ b, (if last then Vec.push v (bankCell x) else ok v) = ok b ∧
+        b.val = v.val ++ (if last then [bankCell x] else []) := by
+      cases last
+      · exact ⟨v,rfl,(List.append_nil _).symm⟩
+      · exact WP.spec_imp_exists (Vec.push_spec v (bankCell x) (by omega))
+    obtain ⟨b,eb,vb⟩ := push
+    have fit : b.val.length + xs.length ≤ Usize.max := by
+      rw [vb,List.length_append]
+      cases last <;> simp <;> omega
+    obtain ⟨out,run,post⟩ := ih b a (by omega) (by omega) fit
+    refine ⟨out,?_,?_⟩
+    · have step : lanes.collect_rounds_loop.body ops depth last s v j = ok (cont (t,b,a)) := by
+        cases last
+        · change ok v = ok b at eb
+          cases eb
+          simp only [lanes.collect_rounds_loop.body,ite_eq_left lt,read,ea,bind_tc_ok,
+            Bool.false_eq_true,ite_false]
+        · change Vec.push v (bankCell x) = ok b at eb
+          simp only [lanes.collect_rounds_loop.body,ite_eq_left lt,read,eb,ea,bind_tc_ok,ite_true]
+      unfold lanes.collect_rounds_loop at run ⊢
+      rw [loop]
+      simp only [step]
+      exact run
+    · cases pass
+      · exact post
+      · cases last <;> simpa [RoundOutput,vb] using post
+
+end
+end v13_kernel
