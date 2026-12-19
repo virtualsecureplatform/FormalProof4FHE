@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirCosetEvaluation (value split_value)
+variable (off n : Usize) (a : ℕ → K) (z : K) (orig : PackedWords)
+
+set_option maxRecDepth 4096 in
+theorem oodEval (d : ℕ) (width : n.val = 2^(d+1)) (fit : n.val ≤ 8192)
+    (base : off.val = 0 ∨ off.val = 8192) (v : PackedWords)
+    (keep : preserved orig v) (h : portion v a off.val 0 n.val) :
+    ∃ out, OodSteps (v,n,bankCell z,off) out (bankCell (value (d+1) a z)) (n.val-1) d ∧
+      preserved orig out := by
+  induction d generalizing v off n z a with
+  | zero =>
+    have size : n.val = 2 := width
+    obtain ⟨u,r,q,hu⟩ := oodHalf n 1 size
+    have eq : u = 1#usize := UScalar.eq_of_val_eq hu
+    subst u
+    rw [size] at h
+    obtain ⟨y,layer,safe,data⟩ := oodLayer off 1#usize a z orig (by decide) base v keep h
+    have read := data 8192#usize (by decide) (by decide)
+    change Array.index_usize y 8192#usize = ok (bankCell (fold a z 0)) at read
+    have gt : n > 1#usize := by change n.val > 1; omega
+    rw [size,oneLine]
+    refine ⟨y,.last layer ?_,safe⟩
+    simp only [oodOuter,lanes.opening.ood_loop.body,ite_eq_left gt,r,q,bind_tc_ok,
+      bne_self_eq_false,Bool.false_eq_true,ite_false,layer.run,ite_true,read]
+  | succ d ih =>
+    rw [pow_succ'] at width
+    have pos : 1 < 2^(d+1) := Nat.one_lt_two_pow (by omega)
+    obtain ⟨u,r,q,hu⟩ := oodHalf n _ width
+    have size : n.val = 2*u.val := by omega
+    rw [size] at h
+    obtain ⟨y,layer,safe,data⟩ := oodLayer off u a z orig (by omega) base v keep h
+    obtain ⟨out,paid,done⟩ := ih 8192#usize u (fold a z) (z*z) hu
+      (by omega) (.inr rfl) y safe data
+    have gt : n > 1#usize := by change n.val > 1; omega
+    have ne : ¬ u = 1#usize := by intro e; have : u.val = 1 := e ▸ rfl; omega
+    have sq : lanes.gate_product (bankCell z) (bankCell z) (Array.repeat 4#usize 0#u64) =
+        ok (bankCell (z*z)) := by
+      rw [show Array.repeat 4#usize 0#u64 = bankCell 0 from coreZero.symm,openingMul,add_zero]
+    rw [split_value,show n.val-1 = u.val + (u.val-1) by omega]
+    refine ⟨out,.more layer sq ?_ paid,done⟩
+    simp only [oodOuter,lanes.opening.ood_loop.body,ite_eq_left gt,r,q,bind_tc_ok,
+      bne_self_eq_false,Bool.false_eq_true,ite_false,layer.run,ite_eq_right ne,sq]
+
+end
+end v13_kernel

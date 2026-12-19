@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "0f1f17dd7df121198a6b49e015d487661a7da300fb092386647e91d024c6c44c"
+    linear_digest = "b4bbf2587a9bbaa636fd1095ecd86dab1fce739674408bd48cdf735a1cf99d3b"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FirstFold,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -1274,6 +1274,13 @@ def main():
                        "V13FractionExtensionWork.lean.in", "V13FractionExtensionCosts.lean.in",
                        "V13FractionExtensionApplied.lean.in", "V13FractionExtensionStages.lean.in",
                        "V13FractionExtensionFirst.lean.in", "V13FractionExtensionRegistered.lean.in",
+                       "V13FractionOodStep.lean.in", "V13FractionOodLayer.lean.in",
+                       "V13FractionOodLedger.lean.in", "V13FractionOodEval.lean.in",
+                       "V13FractionOodExact.lean.in", "V13FractionOodRoot.lean.in",
+                       "V13FractionOodValue.lean.in", "V13FractionOodDraw.lean.in",
+                       "V13FractionOodModel.lean.in", "V13FractionOodComputed.lean.in",
+                       "V13FractionOodSampled.lean.in", "V13FractionOodPrice.lean.in",
+                       "V13FractionOodFirst.lean.in", "V13FractionOodRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1699,7 +1706,11 @@ def main():
                      "extensionFrameExact", "extensionCellsExact", "extensionTreeExact", "extensionWork",
                      "extensionCosts1", "extensionCosts2", "extensionCosts3", "requestHistory",
                      "extensionCommitment", "QuadReceipt.cells", "QuadReceipt.commit1",
-                     "QuadReceipt.commit2", "QuadReceipt.commit3", "firstRoot", "registeredFirstRoot"):
+                     "QuadReceipt.commit2", "QuadReceipt.commit3", "firstRoot", "registeredFirstRoot",
+                     "oodStep", "oodLoop", "oodLayer", "oneLine", "OodSteps.path", "oodHalf", "oodEval",
+                     "oodExact", "oodOrdinal", "oodRootBytes", "oodValueBytes", "oodValueExact",
+                     "oodDraw", "computedOod", "sampledOod", "PointPath.limit", "PointPath.price",
+                     "firstPointPrice", "firstPoint", "registeredPoint"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

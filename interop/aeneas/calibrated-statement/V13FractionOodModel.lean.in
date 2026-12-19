@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+variable (s : State K) (q : SumState) (d : ℕ)
+    {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q)
+local notation "Draw" => WhirForkExecution.scalar profile 9 pointTag
+  (WhirProofRounds.key r (WhirProofRounds.Message.mk root 0 0) pre)
+
+def evaluated (r : ℕ) (root : Digest) (d : ℕ) (a : ℕ → K) (z : K) (post : Input) :=
+  afterPoint profile r ⟨root,encode (value d a z) (fun _ => false),0⟩ post
+
+structure OodPacket where
+  point : Four
+  evaluation : Four
+  dst : SumState
+
+def computeOod (q : SumState) (r : ℕ) (post : Vec U8) (x : Four) (used : Usize) :
+    Result (Option OodPacket) := do
+  let (some y,row) ← lanes.opening.ood q.coeff q.size x | ok none
+  let cursor ← whir_evaluation post (sumByte (r+1)) y
+  let t ← q.trials + used
+  ok (some ⟨x,y,{q with coeff := row, post := cursor, trials := t}⟩)
+
+def samplePoint (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (r : ℕ) (root : Digest) (q : SumState) : Result (Option OodPacket) := do
+  let some (post,x,used) ← whir_point ops domain q.post desc 9#usize
+    (sumByte (r+1)) (baseArray root) | ok none
+  computeOod q r post x used
+
+structure OodResult (p : OodPacket) (z : K) (post : Input) (t : ℕ) : Prop where
+  point : p.point = bankCell z
+  evaluation : p.evaluation = bankCell (value d s.row z)
+  work : OodWork q.size s.row z d q.coeff p.dst.coeff
+  weights : p.dst.weights = q.weights
+  active : SumInputs s (evaluated r root d s.row z post).input (trials+t) p.dst
+  length : p.dst.post.val.length = post.length + 67
+
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+include hr ord spec layout in
+theorem oodDraw (v : Vec U8) (fit : v.val.length + 1430 ≤ Usize.max) :
+    ∃ (pre : Vec U8), ∃ out log,
+      whir_point ops domain v desc 9#usize i (baseArray root) = ok out ∧
+      octets pre.val = WhirProofRounds.key r ⟨root,0,0⟩ (octets v.val) ∧
+      pre.val.length = v.val.length + 100 ∧ SeedDraw pre 9#usize pointTag profile w out log := by
+  obtain ⟨u,y,msg,run,send,wrap,size,bytes⟩ := oodRootBytes i r hr ord root
+  obtain ⟨pre,append,eq⟩ := appendCursor v msg.deref
+    (by change v.val.length + msg.val.length ≤ _; omega)
+  change pre.val = v.val ++ msg.val at eq
+  have len : pre.val.length = v.val.length + 100 := by rw [eq,List.length_append,size]
+  obtain ⟨out,log,draw,rel⟩ := seedDrawExact spec desc layout 9#usize profile pre
+    (Array.to_slice oodPointLabel) pointTag (by decide +kernel)
+    (by change pre.val.length + 2*17 + 1296 ≤ _; omega) (by scalar_tac)
+  refine ⟨pre,out,log,?_,?_,len,rel⟩
+  · have a : ¬ i = 0#u8 := by intro e; have : i.val = 0 := e ▸ rfl; omega
+    have b : ¬ i > 3#u8 := by change ¬ i.val > 3; omega
+    unfold oodTag at run
+    unfold oodPointLabel at draw
+    unfold nextRootLabel at wrap
+    simp only [whir_point,ite_eq_right a,ite_eq_right b,run,send,wrap,bind_tc_ok,append,
+      lift,draw]
+  · rw [eq,← bytes]
+    simp only [octets,List.map_append]
+
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirCosetEvaluation (value split_value)
+variable (off n : Usize) (a : ℕ → K) (z : K) (orig : PackedWords)
+
+theorem oodLoop (fit : n.val ≤ 4096) (base : off.val = 0 ∨ off.val = 8192)
+    (v : PackedWords) (i : Usize) (k : ℕ) (room : i.val + k = n.val)
+    (h : OodPartial off n a z orig v i) :
+    ∃ out, WriterLoop (oodBody off n z) (v,i) out k ∧
+      preserved orig out ∧ portion out (fold a z) 8192 0 n.val := by
+  induction k generalizing v i with
+  | zero =>
+    have ge : ¬ i < n := by change ¬ i.val < n.val; omega
+    have eq : i.val = n.val := by omega
+    refine ⟨v,.stop ?_,h.keep,eq ▸ h.target⟩
+    simp only [oodBody,lanes.opening.ood_layer_loop.body,ite_eq_right ge]
+  | succ k ih =>
+    obtain ⟨b,u,step,next,used⟩ := oodStep off n a z orig v i fit base (by omega) h
+    obtain ⟨out,rest,keep,cells⟩ := ih u b (by omega) used
+    exact ⟨out,.more step rest,keep,cells⟩
+
+structure OodLayer (v out : PackedWords) : Prop where
+  run : lanes.opening.ood_layer v off n (bankCell z) = ok out
+  lines : WriterLoop (oodBody off n z) (v,0#usize) out n.val
+
+theorem oodLayer (fit : n.val ≤ 4096) (base : off.val = 0 ∨ off.val = 8192)
+    (v : PackedWords) (keep : preserved orig v) (h : portion v a off.val 0 (2*n.val)) :
+    ∃ out, OodLayer off n z v out ∧ preserved orig out ∧ portion out (fold a z) 8192 0 n.val := by
+  have init : OodPartial off n a z orig v 0#usize := by
+    refine ⟨keep,?_,h⟩
+    intro i lo hi
+    change i.val < 8192+0 at hi
+    omega
+  obtain ⟨out,path,safe,data⟩ := oodLoop off n a z orig fit base v 0#usize n.val (Nat.zero_add _) init
+  exact ⟨out,⟨path.run,path⟩,safe,data⟩
+
+theorem oneLine : value 1 a z = fold a z 0 := by
+  rw [split_value]
+  simp [value,WhirSharedSumcheck.dot,WhirBooleanRows.table]
+
+end
+end v13_kernel

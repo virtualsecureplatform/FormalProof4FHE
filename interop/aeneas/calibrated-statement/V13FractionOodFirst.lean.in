@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirSharedSumcheck (folds)
+open WhirProofLoop (post advance challenges)
+variable (fft : MaskFFT) (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (p : QuadPacket 2) (trials : ℕ) (ls : SeedLog)
+    (bill : SenderBill) (before : ℕ) (o : WhirHonestExecute.Result 2)
+local notation "Initial" => put (state0 st) (row0 st)
+local notation "Next" => advance 2 (Prod.fst o) (Prod.snd o) Initial
+local notation "Start" => post 2 (Prod.snd o) (WhirHonestChain.Setup.pre st)
+local notation "Pay" => SenderBill.join (SenderBill.join bill (SenderBill.draws ls))
+  (SenderBill.trees w (firstTree c ref st o))
+
+def firstDigest :=
+  extensionTree fft 13 3 13 1#u8 (by decide) (by decide)
+    (folds (List.ofFn (challenges o.2)) (row0 st)) w
+
+local notation "Tree" => firstDigest (w := w) fft st o
+
+structure FirstPointEvidence (out : Option OodPacket) (log : SeedLog) : Prop where
+  tree : FirstRootEvidence fft w c ref st p trials ls bill before o
+  execution : samplePoint ops domain desc 0 Tree p.dst = ok out
+  path : PointPath w 0 Tree Next p.dst 13 Start p.dst.trials.val out log
+  charge : FirstPointPrice Pay before out log
+
+include spec layout in
+theorem firstPoint (receipt : FirstRootEvidence fft w c ref st p trials ls bill before o)
+    (size : p.dst.size.val = 8192) (len : p.dst.post.val.length = 44626)
+    (span : 116 ≤ p.dst.trials.val ∧ p.dst.trials.val ≤ 261) :
+    ∃ out log, FirstPointEvidence (ops := ops) (domain := domain) (desc := desc) (w := w)
+      fft c ref st p trials ls bill before o out log := by
+  obtain ⟨t,h⟩ := receipt.checks
+  have start : (Start).length = 44626 := by rw [← h.state.afterDraw,octets,List.length_map,len]
+  have bound : (Next).size = 8192 := h.state.size.symm.trans size
+  have big : 46123 ≤ Usize.max := by scalar_tac
+  have input := h.state
+  rw [← h.state.trials] at input
+  obtain ⟨out,log,run,path⟩ := sampledOod 0 (by decide) Tree spec layout Next p.dst 13 input
+    (by decide) bound bound.le (by rw [start]; exact big) (by omega)
+  exact ⟨out,log,receipt,run,path,
+    firstPointPrice _ _ _ _ _ path start span receipt.calls receipt.received receipt.price⟩
+
+end
+end v13_kernel
