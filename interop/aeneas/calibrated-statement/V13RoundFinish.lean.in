@@ -58,17 +58,24 @@ private inductive RoundMatch (pr : Digest) (fuel : Usize) (w : World) {n : ℕ}
       (output : 8*sum.val + (log.map liveOutput).sum = 8*trace.trials.val + n*64) :
       RoundMatch pr fuel w f g v sum (some trace) log
 
-variable (gs : GateSizes c) (gm : Usize)
+/-- Successful terminal calls leave the equality table at the sampled
+point in the reusable scratch buffer. -/
+def RoundWeights (out : Option GateTrace) (s : RoundState) :=
+  ∀ trace, out = some trace → ∀ z, trace.z = gatePoints z → EqTableRep z s.2
+
+variable (gs : Slice lanes.Gate) (rep : GatesRep c gs) (gm : Usize)
     {D S : Type} (ops : LiveXof D S) (d : D) (w : World)
     (descriptor : Array U8 1158#usize) (fuel : Usize) (pr : Digest)
 
+include rep in
 private theorem roundFinish {f : Frames 0} {g : RoundMap 0} {s claim ps z i}
     (ready : RoundReady c a lin r rho f g s claim ps z i)
     (v : Vec U8) (sum : Usize) (fit : v.val.length + 176 ≤ Usize.max)
     (cap : sum.val ≤ 23*fuel.val) :
     ∃ trace t, gate_rounds_loop.body ops (registeredEngine c a rho gs gm) d descriptor fuel
       s v claim sum ps z i = ok (done (some trace,t)) ∧
-      RoundMatch c a lin r rho pr fuel w f g v sum (some trace) [] := by
+      RoundMatch c a lin r rho pr fuel w f g v sum (some trace) [] ∧
+      RoundWeights (some trace) t := by
   have idx : i.val = 11 := ready.size
   let u : Fin 0 → K := Fin.elim0
   have ze : z = gatePoints (g u) := by
@@ -88,13 +95,21 @@ private theorem roundFinish {f : Frames 0} {g : RoundMap 0} {s claim ps z i}
     rw [List.getElem?_eq_getElem lt,Option.some.injEq] at get
     change fourRep.read ps.val[j.val] = _
     rw [get,read]
-  obtain ⟨weights,sent,expand,eval,read⟩ := gateBatchSent c a (g u) gs s.2 lin r rho
+  obtain ⟨weights,sent,expand,eval,read,_⟩ := gateBatchSentRep c a (g u) gs rep s.2 lin r rho
   obtain ⟨frame,encode,bytes⟩ := gateEndFrameExact sent
   rw [read] at bytes
   obtain ⟨post,append,eq,len⟩ := roundAppend v frame _ bytes
     ((WhirGateWire.sizes 0 (by decide) (batch c a lin r rho (g u)).y _).2.2) fit
   refine ⟨⟨post,ps,z,sent,sum⟩,(s.1,weights),?_,.ok (xs := u) (post := octets v.val) rfl
-    ⟨ze,pe,read,eq⟩ len cap (by simp) (by simp)⟩
+    ⟨ze,pe,read,eq⟩ len cap (by simp) (by simp),?_⟩
+  swap
+  · intro trace h point valid
+    cases h
+    change z = gatePoints point at valid
+    rw [← ze,valid] at expand
+    obtain ⟨_,_,run,_,_,good⟩ := gateWeightsExact point s.2
+    rw [expand,Result.ok.injEq] at run
+    exact run.symm ▸ good
   have stop : ¬ i < 11#usize := Nat.not_lt.mpr idx.ge
   simp only [gate_rounds_loop.body,ite_eq_right stop,registeredEngine,roundEngine,ze,
     expand,eval,bind_tc_ok,encode,append]

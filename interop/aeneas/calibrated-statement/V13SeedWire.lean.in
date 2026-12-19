@@ -186,6 +186,35 @@ def gateRemainder : SeedCont (Input × WhirGateLoop.Batch 11) := fun pre r rho =
 include spec prefixEq in
 /-- Splice the extracted gate prefix into the honest generator. A failed
 prefix returns its entire log without entering the cubic rounds. -/
+theorem gateSeedAt (v : Vec U8) (fit : v.val.length + 16278 ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) (budget : 12*fuel.val ≤ Usize.max) :
+    ∃ out log, gate_seeds ops d v descriptor fuel (bankCell (y c a lin)) = ok out ∧
+      let full := (OracleProgram.run (WhirHonestGate.generate pr fuel.val c a lin
+        (octets v.val)) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 12*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 12*(8*fuel.val+64)
+      | some s => ∃ r rho, s.point = gatePoints r ∧ s.rho = bankCell rho ∧ rho ≠ 0 ∧
+          s.input.val.length = v.val.length + 16278 ∧ s.trials.val ≤ 12*fuel.val ∧
+          log.length = s.trials.val + 36 ∧ (log.map liveOutput).sum = 8*s.trials.val + 768 ∧
+          let rest := (OracleProgram.run (gateRemainder fuel pr c a lin
+            (octets s.input.val) r rho) (shared w)).run
+          full = (rest.1,log ++ rest.2) := by
+  obtain ⟨out,log,run,rel⟩ := gateSeedsExact spec descriptor prefixEq fuel pr v
+    (bankCell (y c a lin)) fit space budget
+  rw [bankCellClaims] at rel
+  refine ⟨out,log,run,?_⟩
+  cases out with
+  | none => exact ⟨rel.2 _ (gateRemainder fuel pr c a lin),rel.1⟩
+  | some s =>
+    obtain ⟨r,rho,point,mask,nz,len,cap,commands,output,more⟩ := rel
+    refine ⟨r,rho,point,mask,nz,?_,cap,commands,output,more _ (gateRemainder fuel pr c a lin)⟩
+    rw [List.length_append,octets,List.length_map] at len
+    exact len
+
+include spec prefixEq in
+/-- Splice the extracted gate prefix into the honest generator. A failed
+prefix returns its entire log without entering the cubic rounds. -/
 theorem gateSeedPrefix (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords)
     (v : Vec U8) (fit : v.val.length + 16278 ≤ Usize.max)
     (space : 34+8*fuel.val ≤ Usize.max) (budget : 12*fuel.val ≤ Usize.max) :
@@ -204,17 +233,8 @@ theorem gateSeedPrefix (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWor
           let rest := (OracleProgram.run (gateRemainder fuel pr c a lin
             (octets s.input.val) r rho) (shared w)).run
           full = (rest.1,log ++ rest.2) := by
-  obtain ⟨out,log,run,rel⟩ := gateSeedsExact spec descriptor prefixEq fuel pr v
-    (bankCell (y c a lin)) fit space budget
-  rw [bankCellClaims] at rel
-  refine ⟨_,out,log,gateClaimExact c a lin gs ls scratch,run,?_⟩
-  cases out with
-  | none => exact ⟨rel.2 _ (gateRemainder fuel pr c a lin),rel.1⟩
-  | some s =>
-    obtain ⟨r,rho,point,mask,nz,len,cap,commands,output,more⟩ := rel
-    refine ⟨r,rho,point,mask,nz,?_,cap,commands,output,more _ (gateRemainder fuel pr c a lin)⟩
-    rw [List.length_append,octets,List.length_map] at len
-    exact len
+  obtain ⟨out,log,run,rel⟩ := gateSeedAt spec descriptor prefixEq fuel pr c a lin v fit space budget
+  exact ⟨_,out,log,gateClaimExact c a lin gs ls scratch,run,rel⟩
 
 end
 end v13_kernel

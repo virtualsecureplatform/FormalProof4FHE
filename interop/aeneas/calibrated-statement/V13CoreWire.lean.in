@@ -18,9 +18,9 @@ def CoreWire (polys : Fin 11 → WhirGateWire.Four) :=
   let aux := bankMemory a 32768#usize
   ∃ gm : Usize, gm.val = c.gm ∧
     lanes.gate_initial aux gm (bankCell rho) = ok (some (runningGateClaim c a r rho z 0)) ∧
-    (∀ (gs : GateSizes c) (scratch : EqWords) (t : CoreTable),
+    (∀ (gs : Slice lanes.Gate), GatesRep c gs → ∀ (scratch : EqWords) (t : CoreTable),
       ∃ weights out, lanes.gate_weights (gatePoints r) scratch = ok weights ∧
-        lanes.gate_start aux (circuitWords c gs) weights t = ok (true,out) ∧
+        lanes.gate_start aux gs weights t = ok (true,out) ∧
         CoreRep c a r z 0 out) ∧
     ∀ (i : Fin 11) (t : CoreTable), CoreRep c a r z i.val t →
       ∃ (round : Usize) (p : Square) (next : CoreTable), round.val = i.val ∧
@@ -35,10 +35,10 @@ theorem coreBatch (lin : K) :
     CoreWire c a r rho z (WhirHonestBatch.batch c a lin r rho z).polys := by
   obtain ⟨gm,off,init,step⟩ := cubicBatch c a r rho z lin
   refine ⟨gm,off,init,?_,?_⟩
-  · intro gs scratch t
+  · intro gs valid scratch t
     obtain ⟨_,weights,run,_,_,rep⟩ := gateWeightsExact r scratch
     obtain ⟨out,start,first,_⟩ := gateStartExact c a r z _ _ weights
-      (histogramMemory _) (circuitWordsExact c gs) rep t
+      (histogramMemory _) valid rep t
     exact ⟨weights,out,run,start,first⟩
   intro i t rep
   obtain ⟨round,p,idx,msg,read,claim⟩ := step i

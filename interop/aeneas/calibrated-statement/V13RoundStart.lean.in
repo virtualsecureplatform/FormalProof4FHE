@@ -16,27 +16,26 @@ open lift_budget
 noncomputable section
 
 variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
-    (r : Fin 11 → K) (rho : K) (gs : GateSizes c) (gm : Usize) (off : gm.val = c.gm)
+    (r : Fin 11 → K) (rho : K) (gs : Slice lanes.Gate) (rep : GatesRep c gs) (gm : Usize) (off : gm.val = c.gm)
     {D S : Type} (ops : LiveXof D S) (d : D)
     (descriptor : Array U8 1158#usize) (fuel : Usize)
 
 def runGateRounds (aux : AuxWords) (gates : Slice lanes.Gate) (row : AuxWords)
-    (scratch : EqWords) (table : CoreTable) (seed : GateSeeds) : Result (Option GateTrace) := do
-  let some claim ← lanes.gate_initial aux gm seed.rho | ok none
+    (scratch : EqWords) (table : CoreTable) (seed : GateSeeds) : Result (Option GateTrace × RoundState) := do
+  let some claim ← lanes.gate_initial aux gm seed.rho | ok (none,(table,scratch))
   let weights ← lanes.gate_weights seed.point scratch
   let (valid,t) ← lanes.gate_start aux gates weights table
   if valid then
-    let (out,_) ← gate_rounds ops (roundEngine aux gates row gm seed.rho) d descriptor fuel
+    gate_rounds ops (roundEngine aux gates row gm seed.rho) d descriptor fuel
       (t,weights) seed.input claim seed.trials
-    ok out
-  else ok none
+  else ok (none,(t,weights))
 
-include off in
+include rep off in
 private theorem roundStart (scratch : EqWords) (table : CoreTable) :
     ∃ claim weights t, lanes.gate_initial (bankMemory a 32768#usize) gm (bankCell rho)
         = ok (some claim) ∧
       lanes.gate_weights (gatePoints r) scratch = ok weights ∧
-      lanes.gate_start (bankMemory a 32768#usize) (circuitWords c gs) weights table =
+      lanes.gate_start (bankMemory a 32768#usize) gs weights table =
         ok (true,t) ∧
       RoundReady c a lin r rho (WhirHonestGate.frames c a lin r rho) id (t,weights) claim
         (Array.repeat 11#usize (Array.repeat 4#usize emptyColumn))
@@ -45,11 +44,11 @@ private theorem roundStart (scratch : EqWords) (table : CoreTable) :
       lanes.gate_initial (bankMemory a 32768#usize) gm (bankCell rho) =
         ok (some (runningGateClaim c a r rho z 0)) ∧
       ∃ weights t, lanes.gate_weights (gatePoints r) scratch = ok weights ∧
-        lanes.gate_start (bankMemory a 32768#usize) (circuitWords c gs) weights table =
+        lanes.gate_start (bankMemory a 32768#usize) gs weights table =
           ok (true,t) ∧ CoreRep c a r z 0 t := by
     obtain ⟨base,vb,init,start,_⟩ := coreBatch c a r rho z lin
     rw [UScalar.eq_of_val_eq (vb.trans off.symm)] at init
-    exact ⟨init,start gs scratch table⟩
+    exact ⟨init,start gs rep scratch table⟩
   obtain ⟨init,weights,t,expand,start,_⟩ := all 0
   refine ⟨_,weights,t,init,expand,start,rfl,?_,?_,?_,?_,?_⟩
   · intro u
@@ -74,22 +73,22 @@ private theorem roundStart (scratch : EqWords) (table : CoreTable) :
 variable {w : World} (spec : StreamSpec ops d (shared w))
     (prefixEq : octets descriptor.val = scalarPrefix) (pr : Digest)
 
-include off spec prefixEq in
+include rep off spec prefixEq in
 private theorem roundSchedule (scratch : EqWords) (table : CoreTable)
     (seed : GateSeeds) (point : seed.point = gatePoints r) (mask : seed.rho = bankCell rho)
     (cap : seed.trials.val ≤ 12*fuel.val) (fit : seed.input.val.length + 16808 ≤ Usize.max)
     (space : 34+8*fuel.val ≤ Usize.max) (budget : 23*fuel.val ≤ Usize.max) :
-    ∃ trace log, runGateRounds gm ops d descriptor fuel (bankMemory a 32768#usize)
-      (circuitWords c gs) (bankMemory (balanced c a) 32768#usize) scratch table seed = ok trace ∧
+    ∃ trace last log, runGateRounds gm ops d descriptor fuel (bankMemory a 32768#usize)
+      gs (bankMemory (balanced c a) 32768#usize) scratch table seed = ok (trace,last) ∧
       RoundMatch c a lin r rho pr fuel w (WhirHonestGate.frames c a lin r rho) id
-        seed.input seed.trials trace log := by
-  obtain ⟨claim,weights,t,init,expand,start,ready⟩ := roundStart c a lin r rho gs gm off scratch table
-  obtain ⟨trace,last,log,run,rel⟩ := roundLoop c a lin r rho gs gm off spec descriptor prefixEq
+        seed.input seed.trials trace log ∧ RoundWeights trace last := by
+  obtain ⟨claim,weights,t,init,expand,start,ready⟩ := roundStart c a lin r rho gs rep gm off scratch table
+  obtain ⟨trace,last,log,run,rel⟩ := roundLoop c a lin r rho gs rep gm off spec descriptor prefixEq
     fuel pr space budget 11 _ _ _ seed.input _ seed.trials _ _ _ ready cap (by omega)
   change gate_rounds ops (registeredEngine c a rho gs gm) d descriptor fuel (t,weights)
     seed.input claim seed.trials = ok (trace,last) at run
   unfold registeredEngine at run
-  refine ⟨trace,log,?_,rel⟩
+  refine ⟨trace,last,log,?_,rel⟩
   simp only [runGateRounds,point,mask,init,expand,start,bind_tc_ok,ite_true,run]
 
 end

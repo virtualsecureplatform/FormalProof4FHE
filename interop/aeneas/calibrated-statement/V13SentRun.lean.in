@@ -133,15 +133,24 @@ theorem gateSentExact (valid : HistogramRow aux a) (rep : GatesRep c gates)
   simp only [lanes.gate_sent,core.slice.Slice.is_empty,decide_eq_false pos,
     Bool.false_eq_true,ite_false,ite_eq_right small,bind_tc_ok,run]
 
+theorem gateBatchSentRep (gs : Slice lanes.Gate) (valid : GatesRep c gs) (scratch : EqWords) (lin : K) (r : Vec 11) (rho : K) :
+    ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
+      lanes.gate_sent (bankMemory a 32768#usize) gs
+        (bankMemory (balanced c a) 32768#usize) weights = ok (some out) ∧
+      (arrayRep 4#usize scalarRep).read out = (WhirHonestBatch.batch c a lin r rho z).sent ∧ EqTableRep z weights := by
+  obtain ⟨_,weights,run,_,_,rep⟩ := gateWeightsExact z scratch
+  have eval := (gateSentExact c a z _ _ _ weights (histogramMemory _)
+    valid (histogramMemory _) rep).1
+  exact ⟨weights,_,run,eval,sentWire _,rep⟩
+
 theorem gateBatchSent (gs : GateSizes c) (scratch : EqWords) (lin : K) (r : Vec 11) (rho : K) :
     ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
       lanes.gate_sent (bankMemory a 32768#usize) (circuitWords c gs)
         (bankMemory (balanced c a) 32768#usize) weights = ok (some out) ∧
       (arrayRep 4#usize scalarRep).read out = (WhirHonestBatch.batch c a lin r rho z).sent := by
-  obtain ⟨_,weights,run,_,_,rep⟩ := gateWeightsExact z scratch
-  have eval := (gateSentExact c a z _ _ _ weights (histogramMemory _)
-    (circuitWordsExact c gs) (histogramMemory _) rep).1
-  exact ⟨weights,_,run,eval,sentWire _⟩
+  obtain ⟨weights,out,run,go,eval,_⟩ :=
+    gateBatchSentRep c a z _ (circuitWordsExact c gs) scratch lin r rho
+  exact ⟨weights,out,run,go,eval⟩
 
 end
 end v13_kernel

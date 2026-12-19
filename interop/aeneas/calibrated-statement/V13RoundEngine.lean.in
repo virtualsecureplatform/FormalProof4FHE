@@ -36,8 +36,8 @@ def roundEngine (aux : AuxWords) (gates : Slice lanes.Gate) (row : AuxWords)
 variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
     (r : Fin 11 → K) (rho : K)
 
-def registeredEngine (gs : GateSizes c) (gm : Usize) :=
-  roundEngine (bankMemory a 32768#usize) (circuitWords c gs)
+def registeredEngine (gs : Slice lanes.Gate) (gm : Usize) :=
+  roundEngine (bankMemory a 32768#usize) gs
     (bankMemory (balanced c a) 32768#usize) gm (bankCell rho)
 
 /-- Quantify over every continuation of the sampled prefix. This permits
@@ -54,7 +54,7 @@ private structure RoundReady {n : ℕ} (f : Frames n) (g : RoundMap n)
     g u idx = u j ∧ (f u j).extra =
       WhirGateWire.polyFrame idx.val ((batch c a lin r rho (g u)).polys idx)
 
-variable (gs : GateSizes c) (gm : Usize) (off : gm.val = c.gm)
+variable (gs : Slice lanes.Gate) (gm : Usize) (off : gm.val = c.gm)
 
 include off in
 private theorem roundAt {n : ℕ} {f : Frames (n+1)} {g : RoundMap (n+1)}

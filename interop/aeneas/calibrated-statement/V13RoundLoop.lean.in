@@ -16,12 +16,12 @@ open lift_budget
 noncomputable section
 
 variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
-    (r : Fin 11 → K) (rho : K) (gs : GateSizes c) (gm : Usize) (off : gm.val = c.gm)
+    (r : Fin 11 → K) (rho : K) (gs : Slice lanes.Gate) (rep : GatesRep c gs) (gm : Usize) (off : gm.val = c.gm)
     {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
     (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
 
-include off spec prefixEq in
+include rep off spec prefixEq in
 private theorem roundLoop (space : 34+8*fuel.val ≤ Usize.max)
     (budget : 23*fuel.val ≤ Usize.max)
     (n : ℕ) (f : Frames n) (g : RoundMap n)
@@ -31,12 +31,13 @@ private theorem roundLoop (space : 34+8*fuel.val ≤ Usize.max)
     (cap : sum.val ≤ (12+i.val)*fuel.val)
     (fit : v.val.length + n*1512 + 176 ≤ Usize.max) :
     ∃ out t log, gate_rounds_loop ops (registeredEngine c a rho gs gm) d descriptor fuel
-      s v claim sum ps z i = ok (out,t) ∧ RoundMatch c a lin r rho pr fuel w f g v sum out log := by
+      s v claim sum ps z i = ok (out,t) ∧ RoundMatch c a lin r rho pr fuel w f g v sum out log ∧
+      RoundWeights out t := by
   induction n generalizing s v claim sum ps z i with
   | zero =>
     have idx : i.val = 11 := ready.size
     rw [idx] at cap
-    obtain ⟨trace,t,step,rel⟩ := roundFinish c a lin r rho gs gm ops d w descriptor fuel pr
+    obtain ⟨trace,t,step,rel⟩ := roundFinish c a lin r rho gs rep gm ops d w descriptor fuel pr
       ready v sum (by omega) cap
     refine ⟨some trace,t,[],?_,rel⟩
     unfold gate_rounds_loop
@@ -69,7 +70,7 @@ private theorem roundLoop (space : 34+8*fuel.val ≤ Usize.max)
       bind_tc_ok,lift,encode,append,drawn]
     cases h with
     | stop run bound =>
-      refine ⟨none,s,log,rfl,.stop ?_ ?_⟩
+      refine ⟨none,s,log,rfl,.stop ?_ ?_,fun _ h => nomatch h⟩
       · rw [pre] at run
         rw [draw]
         exact seedStop run
@@ -89,9 +90,9 @@ private theorem roundLoop (space : 34+8*fuel.val ≤ Usize.max)
       obtain ⟨_,ez,rfl⟩ := WP.spec_imp_exists (Array.update_spec z i (bankCell x)
         (by rw [Array.length,Array.length_eq]; exact lt))
       obtain ⟨next,t,adv,valid⟩ := roundReadyStep c a lin r rho gs gm off ready p msg x j vj
-      obtain ⟨res,last,tail,step,rel⟩ := ih _ _ t post next total _ _ j valid
+      obtain ⟨res,last,tail,step,rel,retained⟩ := ih _ _ t post next total _ _ j valid
         (by rw [vj,← Nat.add_assoc,Nat.succ_mul]; omega) (by omega)
-      refine ⟨res,last,log ++ tail,?_,?_⟩
+      refine ⟨res,last,log ++ tail,?_,?_,retained⟩
       · simp only [sub,bind_tc_ok,ite_eq_right safe,add,adv,ep,ez,ej]
         exact step
       cases rel with
