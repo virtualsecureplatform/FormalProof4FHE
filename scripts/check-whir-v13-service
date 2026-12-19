@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPathGroups\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionSentReady\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1353,6 +1353,19 @@ def main():
                        "V13FractionFieldsThird.lean.in", "V13FractionFieldsLast.lean.in",
                        "V13FractionFieldsTerminal.lean.in", "V13FractionFieldsProof.lean.in",
                        "V13FractionFieldsOuter.lean.in", "V13FractionFieldsPost.lean.in",
+                       "V13FractionSentInputs.lean.in", "V13FractionSentPost.lean.in",
+                       "V13FractionSentGroups.lean.in", "V13FractionSentHead.lean.in",
+                       "V13FractionSentShared.lean.in", "V13FractionSentDecode.lean.in",
+                       "V13FractionSentSelection.lean.in", "V13FractionSentMint.lean.in",
+                       "V13FractionSentContains.lean.in", "V13FractionSentFields.lean.in",
+                       "V13FractionSentReady.lean.in", "V13FractionSentStages.lean.in",
+                       "V13FractionSentReceipt.lean.in", "V13FractionSentCombine.lean.in",
+                       "V13FractionSentLive.lean.in", "V13FractionSentEta.lean.in",
+                       "V13FractionSentQuote.lean.in", "V13FractionSentPrice.lean.in",
+                       "V13FractionSentCumulative.lean.in", "V13FractionSentSubmitted.lean.in",
+                       "V13FractionSentFinish.lean.in", "V13FractionSentWork.lean.in",
+                       "V13FractionSentRun.lean.in", "V13FractionSentTop.lean.in",
+                       "V13FractionSentPublic.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1439,7 +1452,7 @@ def main():
                    "WhirNativeFractionExchange", "WhirNativeFractionExchangeReady",
                    "WhirNativeFractionSubdomain", "WhirNativeFractionResponses",
                    "WhirNativeFractionShiftTotals", "WhirNativeFractionInsert", "WhirNativeFractionPath",
-                   "WhirNativeFractionPathGroups"):
+                   "WhirNativeFractionPathGroups", "WhirNativeFractionSent", "WhirNativeFractionSentReady"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1830,7 +1843,13 @@ def main():
                      "sentRoot", "firstWritten", "secondWritten", "thirdWritten", "finalOpened",
                      "terminalMatch", "finalBodyMatch", "partsAgree", "writeProof", "SentHead.emit",
                      "SentHead.noFlags", "SentHead.read", "SentHead.recover", "SentHead.bytes",
-                     "registeredProof", "WrittenPost.unique"):
+                     "registeredProof", "WrittenPost.unique", "mixInputs", "mixWritten", "sentGroupRead",
+                     "sentPrior", "sentHeadContains", "sameEtaWire", "sharedHead", "headDecode",
+                     "headSubmit", "selectedPost", "selectedProof", "sentContains", "selectedFields",
+                     "sharedSuccess", "sharedStopped", "submittedStages", "sentCombine", "noStop",
+                     "tookEta", "sentEta", "quoteArithmetic", "wholeLimits", "proofCharge",
+                     "postCumulative", "postPaymentBound", "submittedLive", "sentFinishAt", "sentCharge",
+                     "sentRun", "registeredSubmission", "publicSubmission"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1849,7 +1868,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionPathGroups '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionSentReady '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

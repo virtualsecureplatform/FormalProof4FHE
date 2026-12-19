@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open WhirForkCache (commits)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirConcreteV13Profile (aux)
+open WhirAuxFork (Parent)
+open WhirHonestCommitPlan (Gap)
+open TranscriptFrame (encodeMany)
+open WhirForkVerifier (Wire)
+open WhirHonestCompleteBody renaming body → strip
+
+def sentGroups (rs : Roots) (last : Digest) :=
+  let f := installedFinish rs last
+  Array.make 4#usize [
+    body.Descriptor.mk f.aux 0#u32 1#u32,
+    body.Descriptor.mk f.rotation 0#u32 1#u32,
+    body.Descriptor.mk f.switching 0#u32 1#u32,
+    body.Descriptor.mk f.gate_c 0#u32 1#u32] (by rfl)
+
+theorem sentGroupRead (rs : Roots) (last : Digest) (par : Parent)
+    (h : FinishMatch (installedFinish rs last) par.fields) :
+    (arrayRep 4#usize descriptorRep).read (sentGroups rs last) =
+      groups (commits aux par) := by
+  obtain ⟨_,_,_,ha,hb,hc,hd⟩ := h
+  simp only [installedFinish,baseArrayExact,List.ofFn_injective.eq_iff] at ha hb hc hd
+  funext i
+  change Fin 4 at i
+  fin_cases i
+  · change WhirMultiProof.Descriptor.mk (hashRep.read (baseArray (rs 0))) 0 1 = _
+    rw [baseRead,ha]; rfl
+  · change WhirMultiProof.Descriptor.mk (hashRep.read (baseArray (rs 1))) 0 1 = _
+    rw [baseRead,hb]; rfl
+  · change WhirMultiProof.Descriptor.mk (hashRep.read (baseArray (rs 2))) 0 1 = _
+    rw [baseRead,hc]; rfl
+  · change WhirMultiProof.Descriptor.mk (hashRep.read (baseArray last)) 0 1 = _
+    rw [baseRead,hd]; rfl
+
+theorem sentPrior {par : Parent} {z : Vec U8} (h : octets z.val = encodeMany par.prior) :
+    unpackGap z = some (⟨par.prior,par.valid⟩ : Gap) := (gapExact _ _).mpr h
+
+end
+end v13_kernel

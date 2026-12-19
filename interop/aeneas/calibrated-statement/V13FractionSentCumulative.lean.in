@@ -1,0 +1,110 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirHonestMining (Good)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestPostReplay (first_state second_state third_state)
+variable (e : WhirDriver D X) (src : SumState) (backend : e.Refines w) (fuel : st.fuel = 9)
+  (good : Good 18 267 w)
+local notation "P1" => plan1 c ref w st
+local notation "P2" => plan2 c ref w st x
+local notation "P3" => plan3 c ref w st x y
+local notation "First" => WhirHonestPostChain.one A st 267
+local notation "Second" => WhirHonestPostChain.two A st 267 x
+local notation "Third" => WhirHonestPostChain.three A st 267 x y
+
+open WhirJointQueries (Nonce)
+local notation "Id1" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage x))
+local notation "Id2" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage y))
+local notation "Id3" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage z))
+
+open WhirHonestChain (Nonces)
+open WhirHonestPostChain (transcript)
+open WhirHonestMining (win winner)
+open WhirHonestPrepare (success)
+variable (ns : Nonces) (o : WhirHonestExecute.Result 1)
+local notation "Fourth" => WhirHonestPostChain.last A st x y z
+local notation "Job" => WhirHonestPostChain.program A st 267
+local notation "StateAt" => put (state3 A w st x y z) (row3 st x y z)
+local notation "PreAt" => WhirProofRounds.Reply.post (WhirProofLoop.Output.reply (WhirHonestStage.Result.out z))
+local notation "LastAt" => FinalReply e w StateAt PreAt
+local notation "Issue" => transcript A st x y z o
+
+open WhirHonestChain (proof build Valid)
+variable {v : SumState}
+local notation "Trace" => WhirContinuation.Trace.mk (WhirHonestStage.Result.out x)
+  (WhirHonestStage.Result.out y) (WhirHonestStage.Result.out z) (Prod.snd o)
+
+variable (rr : PostRun c ref w st x y z e src ns o)
+
+def postPayment :=
+  (shiftBill c ref w st x y z e src rr.rounds).join
+    (finalBill e w StateAt PreAt rr.rounds.third rr.final)
+
+def postTrials := rr.final.checks.packet.dst.trials.val
+
+theorem postCumulative :
+    src.trials.val ≤ postTrials c ref w st x y z e src ns o rr ∧
+    proofAttempts ns ≤ 279969792 := by
+  have one := rr.rounds.one.trials
+  have two := rr.rounds.two.trials
+  have three := rr.rounds.three.trials
+  have four := (finalPrice e w StateAt PreAt rr.rounds.third rr.final).trials
+  refine ⟨?_,?_⟩
+  · unfold postTrials
+    omega
+  · rw [rr.ids]
+    have i := rr.rounds.one.nonce
+    have j := rr.rounds.two.nonce
+    have k := rr.rounds.three.nonce
+    have l := rr.native.first.1
+    dsimp only [proofAttempts]
+    omega
+
+theorem postPaymentBound {a : SenderBill} {n : ℕ}
+    (before : 2264 ≤ n ∧ n ≤ 5094)
+    (startFee : PrefixPrice a (n+src.trials.val) 395010 148788673 25203968 1492979) :
+    ProofCharge (a.join (postPayment c ref w st x y z e src ns o rr)) ns
+      (n + postTrials c ref w st x y z e src ns o rr) := by
+  obtain ⟨lo,hi⟩ := postCumulative c ref w st x y z e src ns o rr
+  exact proofCharge before startFee rr.price lo hi
+
+end
+end v13_kernel
