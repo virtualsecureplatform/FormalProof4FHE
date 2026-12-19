@@ -69,7 +69,30 @@ pub fn draw_table(
         &table,
     )
 }"""
-    ordered = """pub fn draw_tables(
+    ordered = """pub struct BranchDraws {
+    slot: u64,
+    salt: super::Salt,
+    fuel: usize,
+    /// Transcript after the last accepted reciprocal challenge.
+    post: Vec<u8>,
+    /// Per-table hash and shift, used by the subsequent layer prover.
+    pairs: Vec<(Cell, Cell)>,
+    /// Compressed tables retained until the branch delta is available.
+    groups: Vec<fold::LookupGroup>,
+    /// Eight-byte trials across all tables, including rejections.
+    trials: usize,
+}
+
+impl BranchDraws {
+    /// Return the ordered table challenges used to construct the top.
+    pub fn pairs(&self) -> &[(Cell, Cell)] {
+        &self.pairs
+    }
+}
+
+/// Draw every registered table from the same child transcript and domain.
+/// On any failed draw the entire branch aborts.
+pub fn draw_tables(
     slot: u64,
     salt: super::Salt,
     mut pre: Vec<u8>,
@@ -145,31 +168,142 @@ impl BranchDraws {
     }
 }
 
+/// Registered branch layout. The number of request slots comes from the top.
+#[derive(Clone, Copy)]
+pub struct GkrLayout {
+    /// First word of the multiplicity vector in auxiliary memory.
+    pub offset: usize,
+    /// Total number of multiplicity words before the four blind words.
+    pub width: usize,
+    /// Registered number of GKR layers.
+    pub layers: usize,
+}
+
+/// Online prover for a single lookup chain. Discard the writer on failure.
+/// Depth starts at one. Each polynomial is committed before its rho is drawn.
+pub trait GkrWriter {
+    /// Initialize the chain from the first fold and masking challenges.
+    fn start(&mut self, first: Cell, zk: Cell) -> Option<()>;
+    /// Start the next layer using its batching challenge.
+    fn begin(&mut self, depth: usize, alpha: Cell) -> Option<()>;
+    /// Return four cubic coefficients. The first round has no prior claim.
+    fn polynomial(&mut self, round: usize, claim: Option<Cell>) -> Option<[Cell; 4]>;
+    /// Bind this round’s variable to the sampled sumcheck challenge.
+    fn bind(&mut self, rho: Cell) -> Option<()>;
+    /// Return four child evaluations per slot in registration order.
+    fn children(&mut self) -> Option<Vec<[Cell; 4]>>;
+    /// Fold the layer after committing the children.
+    fn fold(&mut self, mu: Cell) -> Option<()>;
+    /// Only the terminal frame follows the final fold.
+    fn terminal(&mut self) -> Option<Vec<u8>>;
+}
+
+struct LayerCursor {
+    post: Vec<u8>,
+    trials: usize,
+    domain: Shake256,
+    fuel: usize,
+}
+
+impl LayerCursor {
+    fn draw(&mut self, label: &[u8]) -> Option<Cell> {
+        let (post, x, used) = kernel::live_scalar(
+            &self.domain,
+            std::mem::take(&mut self.post),
+            include_bytes!("scalar.bin"),
+            label,
+            self.fuel,
+        )?;
+        self.post = post;
+        self.trials = self.trials.checked_add(used)?;
+        Some(x)
+    }
+}
+
 impl BranchLayers {
     /// Input and challenge pairs for the layer prover.
     pub fn inputs(&self) -> (&[u8], &[(Cell, Cell)]) {
         (&self.draws.post, &self.draws.pairs)
     }
 
-    /// Append the layer frames, receipts and branch suffix exactly once.
-    /// The caller supplies the layer transcript extension and its word count.
-    pub fn finish(self, rest: &[u8], layer_trials: usize) -> Option<RegisteredBranch> {
+    /// Execute the registered GKR schedule and then draw delta.
+    pub fn finish(
+        self,
+        layout: GkrLayout,
+        writer: &mut impl GkrWriter,
+    ) -> Option<RegisteredBranch> {
         let BranchDraws {
             slot,
             salt,
             fuel,
-            mut post,
+            post,
             groups,
             trials,
             ..
         } = self.draws;
-        let trials = trials.checked_add(layer_trials)?;
-        trials.checked_add(fuel)?;
-        post.try_reserve_exact(rest.len().checked_add(1378)?).ok()?;
-        post.extend_from_slice(rest);
-        let domain = Domain::Online(slot, salt).shake();
-        let (post, delta, trials) =
-            kernel::live_delta(&domain, post, include_bytes!("scalar.bin"), fuel, trials)?;
+        let slots = self.sums.len();
+        let offset = layout.offset.checked_add(layout.width)?.checked_add(4)?;
+        let n = layout.layers;
+        let rounds = n.checked_mul(n.checked_add(1)?)? / 2;
+        let masks = rounds.checked_mul(12)?.checked_add(n.checked_mul(4)?)?;
+        if offset
+            .checked_add(masks)?
+            .checked_add(slots.checked_mul(28)?)?
+            > 32264
+        {
+            return None;
+        }
+        let mut cursor = LayerCursor {
+            post,
+            trials,
+            domain: Domain::Online(slot, salt).shake(),
+            fuel,
+        };
+        // Each draw adds at most 1360 bytes. Allow nine bytes per ordinal.
+        let draws = 2 + 2 * n + rounds;
+        let growth = draws * 1360 + 62 + rounds * 193 + n * (64 + 132 * slots);
+        cursor.post.try_reserve_exact(growth).ok()?;
+        let first = cursor.draw(b"LogUp-GKR layer fold mu")?;
+        cursor.post.extend(kernel::gkr_masks(offset));
+        let zk = cursor.draw(b"LogUp-GKR HyperPlonk ZK mask rho")?;
+        writer.start(first, zk)?;
+        for depth in 1..=n {
+            writer.begin(depth, cursor.draw(b"LogUp-GKR layer batch alpha")?)?;
+            let mut claim = None;
+            for round in 0..depth {
+                let p = writer.polynomial(round, claim)?;
+                if let Some(c) = claim {
+                    let sum = super::veil::horner([1, 0, 0, 0], p[0], p[1], p[2], p[3], p[0]);
+                    if sum != c {
+                        return None;
+                    }
+                }
+                cursor.post.extend(kernel::gkr_poly(depth, round, &p));
+                let rho = cursor.draw(b"LogUp-GKR sumcheck rho")?;
+                claim = Some(fold::gate_next(&p, rho));
+                writer.bind(rho)?;
+            }
+            let children = writer.children()?;
+            if children.len() != slots {
+                return None;
+            }
+            cursor.post.extend(kernel::gkr_children(depth, &children));
+            writer.fold(cursor.draw(b"LogUp-GKR layer fold mu")?)?;
+        }
+        let suffix = writer.terminal()?;
+        cursor.trials.checked_add(fuel)?;
+        cursor
+            .post
+            .try_reserve_exact(suffix.len().checked_add(1378)?)
+            .ok()?;
+        cursor.post.extend_from_slice(&suffix);
+        let (post, delta, trials) = kernel::live_delta(
+            &cursor.domain,
+            cursor.post,
+            include_bytes!("scalar.bin"),
+            fuel,
+            cursor.trials,
+        )?;
         Some(RegisteredBranch {
             post,
             trials,
@@ -624,7 +758,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex\n"
                         "import FormalProof4FHE.HasteBoots.WhirRegisteredFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
-                        "import FormalProof4FHE.HasteBoots.WhirLookupRegistration\n"
+                        "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
@@ -686,6 +820,7 @@ def main():
                        "V13OrderedRun.lean.in", "V13OrderedWire.lean.in",
                        "V13BranchBytes.lean.in", "V13BranchFrame.lean.in",
                        "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
+                       "V13GkrFrames.lean.in", "V13GkrPath.lean.in", "V13GkrWork.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -844,7 +979,9 @@ def main():
                      "liveShiftExact", "liveTableExact", "liveTablesExact", "orderedReadsExact",
                      "orderedBatchExact", "registeredTablesExact", "topPayloadExact",
                      "lookupTopSize", "lookupTopReject", "lookupTopExact",
-                     "liveDeltaExact", "branchRegistrationExact"):
+                     "liveDeltaExact", "branchRegistrationExact",
+                     "gkrMasksExact", "gkrPolyExact", "gkrChildrenExact",
+                     "gkrExecutionPath", "gkrWorkExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -860,7 +997,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
-         'FormalProof4FHE.HasteBoots.WhirLookupRegistration '
+         'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '

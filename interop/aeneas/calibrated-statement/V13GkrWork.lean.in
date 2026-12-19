@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirHonestLoop (Run parts done)
+open WhirGkrExecution (Wires muTag alphaTag rhoTag zkTag maskFrame)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Index)
+open WhirForkExecution (Series Step loop)
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+inductive GkrLive (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
+    (fuel : Usize) (pr : Digest) (w : World) :
+    Input → Input → ℕ → SeedLog → ℕ → Prop
+  | frame (pre extra : Input) : GkrLive ops d desc fuel pr w pre (pre ++ extra) 0 [] 0
+  | draw (v out : Vec U8) (label : Slice U8) (x : K) (used : Usize) (log : SeedLog)
+      (observed : Run w (scalar pr fuel.val (octets label.val) (octets v.val))
+        (octets out.val,x) log)
+      (exec : live_scalar ops d v desc label fuel = ok (some (out,bankCell x,used))) :
+      GkrLive ops d desc fuel pr w (octets v.val) (octets out.val) 1 log used.val
+  | seq {a b c n m l r u v} (left : GkrLive ops d desc fuel pr w a b n l u)
+      (right : GkrLive ops d desc fuel pr w b c m r v) :
+      GkrLive ops d desc fuel pr w a c (n+m) (l++r) (u+v)
+
+private theorem gkrBytes (bs : Input) (fit : bs.length ≤ Usize.max) :
+    ∃ v : Vec U8, octets v.val = bs := by
+  refine ⟨⟨bs.map (fun x => ⟨BitVec.ofFin x⟩),by rw [List.length_map]; exact fit⟩,?_⟩
+  rw [octets,List.map_map]
+  exact List.map_id bs
+
+include spec prefixEq in
+private theorem gkrCharge {a b : Input} {n : ℕ} {log : SeedLog}
+    (space : 34+8*fuel.val ≤ Usize.max) (path : GkrPath pr fuel w a b n log)
+    (fit : b.length ≤ Usize.max) :
+    a.length ≤ b.length ∧ ∃ used, GkrLive ops d descriptor fuel pr w a b n log used ∧
+      used ≤ n*fuel.val ∧ log.length = used+3*n ∧ (log.map liveOutput).sum = 8*used+64*n := by
+  induction path with
+  | frame pre extra =>
+    exact ⟨by simp,0,.frame pre extra,by simp,by simp,by simp⟩
+  | seq left right ih ij =>
+    obtain ⟨bc,v,rv,lv,cv,sv⟩ := ij fit
+    obtain ⟨ab,u,ru,lu,cu,su⟩ := ih (bc.trans fit)
+    refine ⟨ab.trans bc,u+v,.seq ru rv,?_,?_,?_⟩
+    · rw [Nat.add_mul]; omega
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  | @draw pre post tag x log width observed =>
+    have passed : WhirForkExecution.Passed w log (scalar pr fuel.val tag pre) (post,x) := by
+      unfold WhirForkExecution.Passed
+      rw [show (OracleProgram.run _ _).run = _ from observed]
+      exact ⟨rfl,List.Sublist.refl _⟩
+    have len := (WhirGateLoop.receipt (WhirForkExecution.sampled pr fuel.val passed)).1
+    change post.length = pre.length + _ at len
+    rw [width] at len
+    obtain ⟨v,rfl⟩ := gkrBytes pre (by omega)
+    obtain ⟨t,rfl⟩ := gkrBytes tag (by omega)
+    obtain ⟨out,obs,exec,path⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+      (Vec.deref t) (octets t.val) rfl (by
+        change v.val.length + 2*t.val.length + 1296 ≤ _
+        simp only [octets,List.length_map] at len
+        omega) space
+    unfold Run at observed
+    cases path with
+    | stop run _ =>
+      unfold SeedRun at run
+      rw [observed] at run
+      cases run
+    | @ok out y used obs run _ cap count bytes =>
+      unfold SeedRun at run
+      rw [observed] at run
+      obtain ⟨eq,rfl⟩ := Prod.mk.inj run
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
+      exact ⟨by omega,used.val,.draw v out (Vec.deref t) _ used _ observed exec,
+        by omega,by omega,by omega⟩
+
+include spec prefixEq in
+theorem gkrWorkExact {s : Setup} (wire : Wires s) {pre post : Input} {ds} {log : SeedLog}
+    (space : 34+8*fuel.val ≤ Usize.max)
+    (run : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (post,ds) log)
+    (fit : post.length ≤ Usize.max) :
+    let n := 2 + 2*s.layers + s.layers*(s.layers+1)/2
+    ∃ used, GkrLive ops d descriptor fuel pr w pre post n log used ∧
+      used ≤ n*fuel.val ∧ log.length = used+3*n ∧ (log.map liveOutput).sum = 8*used+64*n :=
+  (gkrCharge spec descriptor prefixEq fuel pr space (gkrExecutionPath pr fuel wire run) fit).2
+
+end
+end v13_kernel

@@ -1,0 +1,123 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirHonestLoop (Run parts done)
+open WhirGkrExecution (Wires muTag alphaTag rhoTag zkTag maskFrame)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Index)
+open WhirForkExecution (Series Step)
+
+inductive GkrPath (pr : Digest) (fuel : Usize) (w : World) :
+    Input → Input → ℕ → SeedLog → Prop
+  | frame (pre extra : Input) : GkrPath pr fuel w pre (pre ++ extra) 0 []
+  | draw {pre post tag x log}
+      (width : WhirRowReplay.stride pr tag = 1296 + 2*tag.length)
+      (observed : Run w (scalar pr fuel.val tag pre) (post,x) log) :
+      GkrPath pr fuel w pre post 1 log
+  | seq {a b c n m l r} (left : GkrPath pr fuel w a b n l)
+      (right : GkrPath pr fuel w b c m r) : GkrPath pr fuel w a c (n+m) (l++r)
+
+variable (pr : Digest) (fuel : Usize) {w : World} {pre post : Input} {log : SeedLog}
+
+set_option maxRecDepth 8192 in
+private theorem gkrStrides :
+    WhirRowReplay.stride pr muTag = 1296 + 2*muTag.length ∧
+    WhirRowReplay.stride pr zkTag = 1296 + 2*zkTag.length ∧
+    WhirRowReplay.stride pr alphaTag = 1296 + 2*alphaTag.length ∧
+    WhirRowReplay.stride pr rhoTag = 1296 + 2*rhoTag.length := by
+  change WhirRowReplay.stride (fun _ => 0) muTag = _ ∧
+    WhirRowReplay.stride (fun _ => 0) zkTag = _ ∧
+    WhirRowReplay.stride (fun _ => 0) alphaTag = _ ∧
+    WhirRowReplay.stride (fun _ => 0) rhoTag = _
+  decide +kernel
+
+private theorem gkrLoopPath {n : ℕ} {steps : Fin n → Step} {c : K} {out : Series n}
+    (h : Run w (WhirForkExecution.loop pr fuel.val rhoTag n steps pre c) out log) :
+    GkrPath pr fuel w pre out.post n log := by
+  induction n generalizing pre c log with
+  | zero =>
+    rw [WhirForkExecution.loop] at h
+    obtain ⟨rfl,rfl⟩ := done h
+    simpa only [List.append_nil] using @GkrPath.frame pr fuel w pre []
+  | succ n ih =>
+    rw [WhirForkExecution.loop,WhirForkExecution.guard] at h
+    split at h
+    · obtain ⟨⟨a,x⟩,_,_,h1,h2,rfl⟩ := parts h
+      obtain ⟨tail,_,_,h3,h4,rfl⟩ := parts h2
+      obtain ⟨rfl,rfl⟩ := done h4
+      have path := ((@GkrPath.frame pr fuel w pre (steps 0).extra).seq
+        (.draw (gkrStrides pr).2.2.2 h1)).seq (ih h3)
+      simpa only [List.append_nil,List.nil_append,Nat.zero_add,Nat.one_add] using path
+    · change (none,[]) = (some out,log) at h
+      cases h
+
+variable {s : Setup} (wire : Wires s)
+private theorem gkrLayerPath (j : Index s) {values}
+    (h : Run w (WhirGkrExecution.layer pr fuel.val wire j pre) (post,values) log) :
+    GkrPath pr fuel w pre post (j.val+3) log := by
+  unfold WhirGkrExecution.layer at h
+  obtain ⟨⟨a,alpha⟩,_,_,ha,part1,rfl⟩ := parts h
+  obtain ⟨series,_,_,hh,part2,rfl⟩ := parts part1
+  obtain ⟨⟨b,mu⟩,_,_,hb,part3,rfl⟩ := parts part2
+  obtain ⟨eq,rfl⟩ := done part3
+  cases eq
+  have path := (GkrPath.draw (gkrStrides pr).2.2.1 ha).seq
+    ((gkrLoopPath pr fuel hh).seq ((@GkrPath.frame pr fuel w series.post
+      (WhirGkrExecution.frame wire j)).seq (.draw (gkrStrides pr).1 hb)))
+  simpa only [List.append_nil,List.nil_append,Nat.zero_add,Nat.one_add] using path
+
+private theorem gkrLayersPath (js : List (Index s)) {ls}
+    (h : Run w (WhirGkrExecution.run pr fuel.val wire js pre) (post,ls) log) :
+    GkrPath pr fuel w pre post (js.map fun j => j.val+3).sum log := by
+  induction js generalizing pre ls log with
+  | nil =>
+    rw [WhirGkrExecution.run] at h
+    obtain ⟨eq,rfl⟩ := done h
+    cases eq
+    simpa only [List.append_nil,List.map_nil,List.sum_nil] using @GkrPath.frame pr fuel w post []
+  | cons j js ih =>
+    rw [WhirGkrExecution.run] at h
+    obtain ⟨⟨a,x⟩,_,_,h1,part1,rfl⟩ := parts h
+    obtain ⟨⟨b,y⟩,_,_,h2,part2,rfl⟩ := parts part1
+    obtain ⟨eq,rfl⟩ := done part2
+    cases eq
+    simpa only [List.append_nil,List.map_cons,List.sum_cons] using
+      (gkrLayerPath pr fuel wire j h1).seq (ih h2)
+
+private theorem gkrCount (n : ℕ) :
+    ((List.finRange n).map fun j => j.val+3).sum = 2*n + n*(n+1)/2 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.finRange_succ_last,List.map_append,List.sum_append,List.map_map]
+    change ((List.finRange n).map fun j => j.val+3).sum + ((n+3)+0) = _
+    rw [ih,show (n+1)*(n+1+1) = n*(n+1)+2*(n+1) by ring]
+    omega
+
+theorem gkrExecutionPath {ds}
+    (h : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (post,ds) log) :
+    GkrPath pr fuel w pre post (2 + 2*s.layers + s.layers*(s.layers+1)/2) log := by
+  unfold WhirGkrExecution.execute at h
+  obtain ⟨⟨a,mu⟩,_,_,ha,part1,rfl⟩ := parts h
+  obtain ⟨⟨b,zk⟩,_,_,hb,part2,rfl⟩ := parts part1
+  obtain ⟨⟨c,ls⟩,_,_,hc,part3,rfl⟩ := parts part2
+  obtain ⟨eq,rfl⟩ := done part3
+  cases eq
+  have path := (GkrPath.draw (gkrStrides pr).1 ha).seq
+    (((@GkrPath.frame pr fuel w a (maskFrame s)).seq (.draw (gkrStrides pr).2.1 hb)).seq
+      (gkrLayersPath pr fuel wire _ hc))
+  rw [gkrCount] at path
+  simpa only [List.append_nil,List.nil_append,Nat.zero_add,← Nat.add_assoc] using path
+
+end
+end v13_kernel
