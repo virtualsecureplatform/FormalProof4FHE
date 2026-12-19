@@ -18,10 +18,10 @@ open WhirNativeFractionSubdomain (included reduce)
 open WhirNativeFractionExtensionCode (code)
 
 def rootSquaring (p : U64 × Usize) :=
-  lanes.opening.coset_point_loop0.body p.1 p.2
+  lanes.opening.coset_power_loop0.body p.1 p.2
 
 def pointPower (g : U64) (p : Usize × U64 × Usize) :=
-  lanes.opening.coset_point_loop1.body g p.1 p.2.1 p.2.2
+  lanes.opening.coset_power_loop1.body g p.1 p.2.1 p.2.2
 
 theorem baseProduct (x y : U64) :
     ∃ z, lanes.lane_mac 0#u64 x y = ok z ∧ laneField z = laneField x * laneField y := by
@@ -34,7 +34,7 @@ theorem rootExact (k : ℕ) (n : Usize) (x : U64) (eq : n.val+k = 32) :
   induction k generalizing x n with
   | zero =>
     refine ⟨x,.stop ?_,by simp⟩
-    simp only [rootSquaring,lanes.opening.coset_point_loop0.body,ite_eq_right
+    simp only [rootSquaring,lanes.opening.coset_power_loop0.body,ite_eq_right
       (show ¬ n < 32#usize by change ¬ n.val < 32; omega)]
   | succ k ih =>
     have lt : n < 32#usize := by change n.val < 32; omega
@@ -45,7 +45,7 @@ theorem rootExact (k : ℕ) (n : Usize) (x : U64) (eq : n.val+k = 32) :
     change t.val = n.val+1 at wt
     obtain ⟨out,h,pow⟩ := ih t y (by omega)
     refine ⟨out,.more ?_ h,?_⟩
-    · simp only [rootSquaring,lanes.opening.coset_point_loop0.body,ite_eq_left lt,mul,e,bind_tc_ok]
+    · simp only [rootSquaring,lanes.opening.coset_power_loop0.body,ite_eq_left lt,mul,e,bind_tc_ok]
     · rw [pow,v,pow_succ',pow_mul,sq]
 
 end

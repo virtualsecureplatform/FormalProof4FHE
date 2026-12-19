@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirProofRounds (compareAt compareAll)
+open WhirMultiProof (extValue)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirProofProgram (ensure each)
+open WhirNativeFractionVerifyTerminal (terminalChecks)
+open scoped Classical
+variable (p : body.Final) (alpha : Fin 1 → K) (js : List ℕ) (ids : Ids)
+local notation "DecF" => Representation.read finalRep p
+local notation "PointTest" => compareAt DecF (generator 14) alpha js
+local notation "AllTests" => compareAll DecF (generator 14) alpha js
+local notation "OpenF" => WhirProofRounds.Final.opening DecF
+local notation "RawF" => body.Opening.blocks (body.Final.opening p)
+local notation "AlphaF" => bankCell (alpha 0)
+
+def whirDomain : WhirDomain Unit where
+  point _ := lanes.opening.coset_point
+  inverse _ := lanes.opening.inverse_point
+
+abbrev TerminalPair := Array Four 2#usize
+def decodePair (cells : TerminalPair) := (widthRep 1 2#usize rfl).read cells
+
+def comparedPair (x : Usize) (v : TerminalPair) :=
+  whir_compare_one whirField verifyScale whirDomain () p.poly AlphaF x v
+
+set_option maxHeartbeats 140000 in
+theorem pairResult (x : Usize) (v : TerminalPair) (lt : x.val < 2^13)
+    (eq : WhirProofRounds.values OpenF js x.val = decodePair v) :
+    comparedPair p alpha x v = ok (decide (PointTest ⟨x.val,lt⟩)) := by
+  have small : x.val < 8192 := lt
+  have room : 16384 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,mul,iv⟩ := writerDouble x (by omega)
+  obtain ⟨z,inv⟩ := inverseWork 14#usize i (by decide)
+    (by change i.val < 16384;omega)
+  obtain ⟨t,pt⟩ := pointWork 13#usize x (by decide) lt
+  have vi : (z.val : K) = (generator 14 ^ reversedWord 14 (x.val*2))⁻¹ := by
+    rw [inv.inverse,iv,mul_comm 2];rfl
+  have vt : (t.val : K) = generator 13 ^ reversedWord 13 x.val := by
+    rw [convertLane];exact pt.direct
+  have eval := (eval64Exact _ t p.poly (finalData p)).1
+  have ge : ¬ x ≥ 8192#usize := Nat.not_le.mpr small
+  simp only [comparedPair,whir_compare_one,whirDomain,ite_eq_right ge,mul,bind_tc_ok,
+    inv.execute,pt.execute,verifyAccess 0#usize v (by decide),verifyAccess 1#usize v (by decide),
+    pairExact,eval,decodeGateWord,vi,vt,whirEqual]
+  apply congrArg Result.ok
+  apply decide_eq_decide.mpr
+  rw [WhirNativeFractionVerifyCoset.last]
+  dsimp only
+  rw [eq]
+  rfl
+
+end
+end v13_kernel

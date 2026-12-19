@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirSharedMachine (shared)
+open WhirProofRounds (draw Queries authenticate)
+open WhirProofRounds renaming commit → finalCommit
+open WhirNativeFractionVerifyTerminal (terminalPath terminalChecks)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+open WhirConcreteV13Profile (aux)
+open NativeTranscript (Transcript)
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+
+variable {D : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {domain : D} {w : World} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (v : Vec U8) (tr : Transcript) (root : AuthHash) (p : body.Final)
+local notation "Len" => List.length (Subtype.val v)
+local notation "DecF" => Representation.read finalRep p
+local notation "LastPath" => terminalPath tr DecF aux (hashRep.read root)
+local notation "LastOpen" => WhirProofRounds.Final.opening DecF
+local notation "DrawHere" => draw (finalCommit DecF tr) (nonceOf (body.Final.nonce p)) 18 13 34
+local notation "PathAt" => authenticate aux (hashRep.read root) 3 13
+local notation "OpenCall" => whir_open_last ops fork domain v root p
+local notation "OpeningAt" => body.Final.opening p
+
+open WhirMainInner (generator)
+open WhirNativeFractionVerifyTerminal (decompose)
+variable (alpha : Fin 1 → K)
+    (weight : ℕ → K) (wgt : Table64) (h : CellRange wgt weight 0 64) (s : K)
+local notation "AlphaF" => bankCell (alpha 0)
+local notation "FinalAt" => whir_finish ops fork whirField verifyScale whirDomain domain ()
+  v root p AlphaF wgt (bankCell s)
+local notation "EndAt" => WhirProofRounds.finish tr DecF aux (hashRep.read root) 18
+  (generator 14) alpha weight s
+
+theorem lastEquationSteps :
+    checkedUnit FinalAt = onSuccess OpenCall (lastEquations p alpha wgt s) := by
+  unfold whir_finish checkedUnit onSuccess lastEquations
+  rw [bind_assoc]
+  congr 1
+  funext x
+  cases x <;> rfl
+
+theorem VerifyCap.free (s : VerifyCap) : s.plus freeCap = s := by cases s;rfl
+
+include access spec h in
+theorem alignedFinish64 (prior : octets v.val = tr.input) (fit : v.val.length+2653 ≤ Usize.max) :
+    Aligned w EndAt (checkedUnit FinalAt) Eq (terminalCap Len) := by
+  have step := alignedTerminalPath access spec v tr root p prior fit
+  rw [lastEquationSteps,decompose tr DecF aux (hashRep.read root) (generator 14) alpha weight s]
+  rw [← VerifyCap.free (terminalCap Len)]
+  refine Aligned.more step ?_
+  intro ids js read
+  exact alignedEquations p alpha js ids read weight wgt h s
+
+end
+end v13_kernel

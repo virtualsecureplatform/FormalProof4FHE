@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirProofRounds (compareAt compareAll)
+open WhirMultiProof (extValue)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirProofProgram (ensure each)
+open WhirNativeFractionVerifyTerminal (terminalChecks)
+open scoped Classical
+variable (p : body.Final) (alpha : Fin 1 → K) (js : List ℕ) (ids : Ids)
+local notation "DecF" => Representation.read finalRep p
+local notation "PointTest" => compareAt DecF (generator 14) alpha js
+local notation "AllTests" => compareAll DecF (generator 14) alpha js
+local notation "OpenF" => WhirProofRounds.Final.opening DecF
+local notation "RawF" => body.Opening.blocks (body.Final.opening p)
+local notation "AlphaF" => bankCell (alpha 0)
+
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+variable (read : LastRead p ids js) (i : Usize)
+local notation "CompareStep" => whir_compare_loop.body whirField verifyScale whirDomain () p AlphaF ids
+local notation "Compare" => whir_compare whirField verifyScale whirDomain () p AlphaF ids
+local notation "Tail" => each AllTests
+
+def examined (n : ℕ) (yes : Bool) := n + if yes then 0 else 1
+
+include read in
+theorem comparisonLoop (k : ℕ) (remaining : i.val+k=js.length) :
+    ∃ n yes, WriterLoop CompareStep i yes n ∧
+      Tail (js.drop i.val) = .pure (passedUnit yes) ∧ examined n yes ≤ k := by
+  have size : ids.val.length = js.length := by rw [← read.indices,locationsOf,List.length_map]
+  induction k generalizing i with
+  | zero =>
+    have stop : ¬ i < Vec.len ids := Nat.not_lt.mpr (show ids.val.length ≤ i.val by omega)
+    refine ⟨0,true,.stop ?_,?_,le_rfl⟩
+    · simp only [whir_compare_loop.body,ite_eq_right stop]
+    · rw [List.drop_eq_nil_of_le (by omega),each];rfl
+  | succ k ih =>
+    have lt : i.val < js.length := by omega
+    obtain ⟨j,yes,inc,step,test⟩ := compareEntry p alpha js ids read i lt
+    rw [List.drop_eq_getElem_cons lt,each,test]
+    cases yes with
+    | false => exact ⟨0,false,.stop step,rfl,Nat.succ_pos _⟩
+    | true =>
+      obtain ⟨n,res,path,eq,cost⟩ := ih j (by omega)
+      rw [inc] at eq
+      refine ⟨n+1,res,.more step path,eq,?_⟩
+      unfold examined at *
+      omega
+
+include read in
+theorem allCompared :
+    ∃ yes n, Compare = ok yes ∧ Tail js = .pure (passedUnit yes) ∧
+      WriterLoop CompareStep 0#usize yes n ∧ examined n yes ≤ 34 := by
+  obtain ⟨n,yes,loop,logic,cap⟩ := comparisonLoop p alpha js ids read 0#usize js.length (Nat.zero_add _)
+  exact ⟨yes,n,loop.run,logic,loop,cap.trans read.sched.len⟩
+
+end
+end v13_kernel

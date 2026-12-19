@@ -26,7 +26,7 @@ theorem powerExact (g : U64) (k : ℕ) (n j : Usize) (x : U64)
     have e : j = 0#usize := UScalar.eq_of_val_eq (by change j.val = 0; change j.val < 1 at lt; omega)
     subst j
     refine ⟨x,.stop ?_,?_⟩
-    · simp only [pointPower,lanes.opening.coset_point_loop1.body,ite_eq_right
+    · simp only [pointPower,lanes.opening.coset_power_loop1.body,ite_eq_right
         (show ¬ n > 0#usize by change ¬ n.val > 0; omega)]
     · rw [show (0#usize).val = 0 by rfl,ConcreteNTTBitReverse.word_zero 0 (by decide),pow_zero,pow_one,pow_zero,mul_one]
   | succ k ih =>
@@ -48,9 +48,9 @@ theorem pointWork (b i : Usize) (width : b.val ≤ 32) (lt : i.val < 2^b.val) :
   obtain ⟨r,root,hr⟩ := rootExact (32-b.val) b 1753635133440165772#u64 (by omega)
   obtain ⟨z,loop,hz⟩ := powerExact r b.val b i 1#u64 rfl width lt
   refine ⟨encodeWord (laneField z),⟨r,z,root,loop,rfl⟩,?_,?_,?_⟩
-  · have e : lanes.opening.coset_point_loop0 1753635133440165772#u64 b = ok r := root.run
-    have f : lanes.opening.coset_point_loop1 i r 1#u64 b = ok (0#usize,z) := loop.run
-    simp only [lanes.opening.coset_point,ite_eq_right (show ¬ b > 32#usize from Nat.not_lt.mpr width),
+  · have e : lanes.opening.coset_power_loop0 1753635133440165772#u64 b = ok r := root.run
+    have f : lanes.opening.coset_power_loop1 i r 1#u64 b = ok (0#usize,z) := loop.run
+    simp only [lanes.opening.coset_point,lanes.opening.coset_power,ite_eq_right (show ¬ b > 32#usize from Nat.not_lt.mpr width),
       e,f,bind_tc_ok,bne_self_eq_false,Bool.false_eq_true,ite_false,canonicalCellExact,
       read4 _ 0#usize 0 rfl]
     rfl

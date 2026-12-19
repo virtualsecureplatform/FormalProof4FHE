@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+variable (a : ℕ → K) (n : Usize) (point : U64) (v : Table64) (i : Usize)
+
+def line64Body (s : Table64 × Usize) :=
+  whir_layer64_loop.body whirField verifyScale () n point s.1 s.2
+
+def line64Cells :=
+  EncodedRange v (WhirSharedSumcheck.fold a (point.val : K)) i.val ∧
+    CellRange v a (2*i.val) (2*n.val)
+
+theorem line64Step (bound : n.val ≤ 32) (lt : i.val < n.val)
+    (h : line64Cells a n point v i) :
+    ∃ out j, line64Body n point (v,i) = ok (cont (out,j)) ∧ j.val = i.val+1 ∧
+      line64Cells a n point out j := by
+  obtain ⟨x,y,j,mul,add,inc,hx,hy,hj⟩ := pairOffsets i (by omega)
+  obtain ⟨u,readX,eqX⟩ := h.2 x (by omega) (by omega)
+  obtain ⟨z,readY,eqY⟩ := h.2 y (by omega) (by omega)
+  have pos : i.val < (64#usize).val := by change i.val < 64; omega
+  obtain ⟨out,put,hit,other⟩ := overwriteFour v i pos
+    (bankCell (WhirSharedSumcheck.fold a (point.val : K) i.val))
+  refine ⟨out,j,?_,hj,?_,?_⟩
+  · simp only [line64Body,whir_layer64_loop.body,ite_eq_left (show i < n from lt),
+      mul,add,readX,readY,bind_tc_ok,whirField,verifyScale,rawDifference,gateScaleExact,
+      gateAddExact,decodeGateWord,eqX,eqY,hx,hy]
+    rw [← WhirSharedSumcheck.fold,put,bind_tc_ok,inc];rfl
+  · intro k hi
+    by_cases eq : i.val = k.val
+    · have same := UScalar.eq_of_val_eq eq
+      rw [← same]
+      exact hit
+    exact other k (by change k.val < 64;omega) eq _ (h.1 k (by omega))
+  · intro k lo hi
+    obtain ⟨cell,read,eq⟩ := h.2 k (by omega) hi
+    exact ⟨cell,other k (by change k.val < 64;omega) (by omega) _ read,eq⟩
+
+theorem line64Loop (bound : n.val ≤ 32) (k : ℕ) (len : i.val+k=n.val)
+    (h : line64Cells a n point v i) :
+    ∃ out, WriterLoop (line64Body n point) (v,i) out k ∧
+      EncodedRange out (WhirSharedSumcheck.fold a (point.val : K)) n.val := by
+  induction k generalizing v i with
+  | zero =>
+    have ge : ¬ i < n := Nat.not_lt.mpr (show n.val ≤ i.val by omega)
+    refine ⟨v,.stop ?_,by rw [← len];exact h.1⟩
+    simp only [line64Body,whir_layer64_loop.body,ite_eq_right ge]
+  | succ k ih =>
+    obtain ⟨b,j,step,eq,pass⟩ := line64Step a n point v i bound (by omega) h
+    obtain ⟨out,path,good⟩ := ih b j (by omega) pass
+    exact ⟨out,.more step path,good⟩
+
+end
+end v13_kernel

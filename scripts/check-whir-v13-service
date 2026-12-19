@@ -56,8 +56,8 @@ def lane_source(source):
     helper = rows[rows.index("fn encode(row:"):rows.index("fn tree(")]
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
-    # The verifier reuses the three independently translated lane operations.
-    # Check the binding to the extracted WhirField dictionary.
+    # The verifier reuses the independently translated lane operations.
+    # Check the binding to the extracted WhirField, WhirScale and WhirDomain dictionaries.
     arithmetic = """pub(super) struct Arithmetic;
 
 impl kernel::WhirField for Arithmetic {
@@ -74,6 +74,30 @@ impl kernel::WhirField for Arithmetic {
     #[inline]
     fn mac(&self, a: Cell, b: Cell, c: Cell) -> Cell {
         super::veil::gate_product(a, b, c)
+    }
+}
+
+impl kernel::WhirScale for Arithmetic {
+    #[inline]
+    fn scale(&self, value: Cell, point: u64) -> Cell {
+        fold::gate_scale(value, point)
+    }
+
+    #[inline]
+    fn square(&self, point: u64) -> u64 {
+        fold::lane_mac(0, point, point)
+    }
+}
+
+impl kernel::WhirDomain for Arithmetic {
+    #[inline]
+    fn point(&self, position: usize, bits: usize) -> Option<u64> {
+        fold::opening::coset_point(position, bits)
+    }
+
+    #[inline]
+    fn inverse(&self, position: usize, bits: usize) -> Option<u64> {
+        fold::opening::inverse_point(position, bits)
     }
 }"""
     if gate.count(compact(arithmetic)) != 1:
@@ -1035,7 +1059,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyPhase\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyCoset\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1426,7 +1450,14 @@ def main():
                        "V13FractionVerifyPhaseEnd.lean.in", "V13FractionVerifyPhase.lean.in",
                        "V13FractionVerifyTest.lean.in", "V13FractionVerifyForRound.lean.in",
                        "V13FractionVerifyFirst.lean.in", "V13FractionVerifyLater.lean.in",
-                       "V13FractionVerifyRoundLimit.lean.in",
+                       "V13FractionVerifyRoundLimit.lean.in", "V13FractionVerifyTerminalDraw.lean.in",
+                       "V13FractionVerifyTerminalPath.lean.in", "V13FractionVerifyPair.lean.in",
+                       "V13FractionVerifyStore.lean.in", "V13FractionVerifyLine.lean.in",
+                       "V13FractionVerifyLayers.lean.in", "V13FractionVerifyEval.lean.in",
+                       "V13FractionVerifyDot.lean.in", "V13FractionVerifyInverse.lean.in",
+                       "V13FractionVerifyCompareOne.lean.in", "V13FractionVerifyEntries.lean.in",
+                       "V13FractionVerifyCompare.lean.in", "V13FractionVerifyEquations.lean.in",
+                       "V13FractionVerifyFinish.lean.in", "V13FractionVerifyTerminalLimit.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1522,7 +1553,8 @@ def main():
                    "WhirNativeFractionAuthLimit", "WhirNativeFractionAuthBudget",
                    "WhirNativeFractionAuthTraffic", "WhirNativeFractionVerifyMeter",
                    "WhirNativeFractionVerifyScalar", "WhirNativeFractionHashCheck",
-                   "WhirNativeFractionHashPaths", "WhirNativeFractionVerifyPhase"):
+                   "WhirNativeFractionHashPaths", "WhirNativeFractionVerifyPhase",
+                   "WhirNativeFractionVerifyTerminal", "WhirNativeFractionVerifyCoset"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1953,7 +1985,14 @@ def main():
                      "Aligned.tested", "alignedForRound", "firstRoundSteps", "alignedFirst",
                      "laterRoundSteps", "alignedLater", "VerifyCap.refl", "VerifyCap.combine",
                      "scalarCapMono", "checksCapMono", "phaseCapMono", "firstRoundMono", "laterRoundMono",
-                     "shiftCharges"):
+                     "shiftCharges", "terminalSteps", "terminalDraw", "alignedLastSelection",
+                     "alignedTerminalPath", "rawDifference", "halfInverse", "pairExact", "encodedRaw",
+                     "finalData", "overwriteFour", "squareBase", "line64Step", "line64Loop",
+                     "Eval64Steps.path", "readHalf64", "smallEval", "eval64Exact", "tableSucc", "dotLoop",
+                     "dot64Exact", "convertLane", "inverseWork", "pairResult", "finalPairRead",
+                     "compareEntry", "comparisonLoop", "allCompared", "alignedEquations",
+                     "lastEquationSteps", "VerifyCap.free", "alignedFinish64", "VerifyCap.assoc",
+                     "terminalCapMono", "terminalTotals", "continuationTotals"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1972,7 +2011,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyPhase '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyCoset '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

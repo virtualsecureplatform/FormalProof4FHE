@@ -52,7 +52,7 @@ theorem powerStep (g x : U64) (n j : Usize) (pos : 0 < n.val) :
   obtain ⟨p,div,wp⟩ := UScalar.div_spec j (y := 2#usize) (by decide)
   obtain ⟨t,sub,wt,_⟩ := WP.spec_imp_exists (UScalar.sub_spec (x := n) (y := 1#usize) pos)
   refine ⟨p,y,t,?_,wp,wt,by rw [wy,wa,sq,wm]⟩
-  simp only [pointPower,lanes.opening.coset_point_loop1.body,
+  simp only [pointPower,lanes.opening.coset_power_loop1.body,
     ite_eq_left (show n > 0#usize from pos),sqre,r,div,sub,bind_tc_ok]
   split <;> rename_i h
   · rw [ite_eq_left h] at mul

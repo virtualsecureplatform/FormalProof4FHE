@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirProofRounds (compareAt compareAll)
+open WhirMultiProof (extValue)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirProofProgram (ensure each)
+open WhirNativeFractionVerifyTerminal (terminalChecks)
+open scoped Classical
+variable (p : body.Final) (alpha : Fin 1 → K) (js : List ℕ) (ids : Ids)
+local notation "DecF" => Representation.read finalRep p
+local notation "PointTest" => compareAt DecF (generator 14) alpha js
+local notation "AllTests" => compareAll DecF (generator 14) alpha js
+local notation "OpenF" => WhirProofRounds.Final.opening DecF
+local notation "RawF" => body.Opening.blocks (body.Final.opening p)
+local notation "AlphaF" => bankCell (alpha 0)
+
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+variable (read : LastRead p ids js) (i : Usize)
+local notation "CompareStep" => whir_compare_loop.body whirField verifyScale whirDomain () p AlphaF ids
+local notation "Compare" => whir_compare whirField verifyScale whirDomain () p AlphaF ids
+local notation "Tail" => each AllTests
+
+variable (weight : ℕ → K) (wgt : Table64) (h : CellRange wgt weight 0 64) (s : K)
+    {w : World}
+local notation "ChecksAt" => terminalChecks DecF (generator 14) alpha weight s js
+local notation "ClaimAt" => whir_dot64 whirField () (body.Final.poly p) wgt (bankCell s)
+local notation "Identity" => WhirProofRounds.accumulate DecF weight 64 = s
+
+def lastEquations (p : body.Final) (alpha : Fin 1 → K) (wgt : Table64) (s : K) (ids : Ids) :=
+  checkedUnit (do
+    let pass ← whir_compare whirField verifyScale whirDomain () p (bankCell (alpha 0)) ids
+    if pass then whir_dot64 whirField () p.poly wgt (bankCell s) else ok false)
+
+include h read in
+theorem alignedEquations :
+    Aligned w ChecksAt (lastEquations p alpha wgt s ids) Eq freeCap := by
+  obtain ⟨yes,n,run,logic,_,_⟩ := allCompared p alpha js ids read
+  have dot := (dot64Exact p weight wgt h s).1
+  unfold terminalChecks lastEquations
+  rw [logic,run,bind_tc_ok]
+  cases yes with
+  | false => exact Aligned.none
+  | true =>
+    change Aligned w (ensure (Identity) (.pure (some ()))) (checkedUnit ClaimAt) Eq freeCap
+    rw [dot]
+    by_cases pass : Identity
+    · rw [ensure,ite_eq_left pass,decide_eq_true pass]
+      exact Aligned.pure rfl
+    · rw [ensure,ite_eq_right pass,decide_eq_false pass]
+      exact Aligned.none
+
+end
+end v13_kernel
