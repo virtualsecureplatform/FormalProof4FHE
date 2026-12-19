@@ -1300,6 +1300,52 @@ history can depend on all the primitive draws. To apply the bounds to
 it one still needs a distribution comparison, such as the first-merger
 estimate for self-NAND. The all-zero digit case requires its own bound.
 
+##### Averaging the address and rotation costs on the same secret
+
+[**Mixed.address** and **repeated**](../FormalProof4FHE/TFHE/PBSMixedAddress.lean)
+sharpen the joint address bounds above to **$2^{-236}$** for two
+arbitrary fixed states and **$2^{-237}$** for a repeated state with
+a common intended bit. The event still includes activity of the key,
+both operands within $1/42$, and a nonzero switch request. These
+probabilities are unconditional measures of the stated intersections.
+
+The switch price has two signed exponential terms. For binary
+weight $L$ and ternary suffix weight $U$, the part of each log price
+that depends on the key is
+
+$$
+ p(L-315)+r(U-788/3),\qquad p\in\{0,5/128\},\quad r=5/64.
+$$
+
+[**Mixed.split**](../FormalProof4FHE/TFHE/PBSMixedMoment.lean)
+adds this term to the preceding rotation log cost before averaging.
+For a rotation coefficient $g$ on $H=L+U$, replace $g$ by $g+r$,
+add $(p-r)L$ and subtract $315p+788r/3$.
+The [averaged moment](../FormalProof4FHE/TFHE/PBSMixedMean.lean)
+uses the ternary and binary laws in that order. This removes the
+$2^{33}$ worst-case multiplier on the retained terms.
+[**Mixed.for_key**](../FormalProof4FHE/TFHE/PBSMixedKey.lean)
+keeps the ring mask and rotation errors fixed when charging the
+new switch operation. The finite FFT bound and the digit energy
+bound apply to the same rotation.
+
+The [24 cuts](../FormalProof4FHE/TFHE/PBSMixedTable.lean)
+begin at $1/42$ turn and end at $1/147$. Each band carries its own
+tilt and energy cutoff. [**Mixed.layers**](../FormalProof4FHE/TFHE/PBSMixedSchedule.lean)
+sums the verified costs once for a repeated state or twice for
+two states. The shared-table exception enters once, outside the sum.
+
+[**Mixed.pair_bound** and **self_bound**](../FormalProof4FHE/TFHE/PBSMixedActive.lean)
+also include the all-zero switch request and the new rotation.
+For this step the input states are averaged over the uniform
+reference pair or a uniform diagonal, respectively. For an active
+binary key and incoming errors within $1/42$, the reference
+probability of these conditions together with an output miss is at
+most $2^{-197},2^{-177},2^{-159},2^{-143}$ for denominators
+$42,44,46,48$ in order. These estimates retain all secret weights.
+They do not yet bound the distribution of states reached by adaptive
+evaluation. The comparison for those states remains a separate step.
+
 ##### Choosing the signed moment and energy cutoff together
 
 [**Dyadic.centered**](../FormalProof4FHE/TFHE/PBSDyadicGrid.lean)

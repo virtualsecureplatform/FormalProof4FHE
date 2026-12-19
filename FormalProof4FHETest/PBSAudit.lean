@@ -12,13 +12,69 @@ open FormalProof4FHE.TFHE.PBSCheck
 open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
-run_cmd do
-  let names := [
+-- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditGroup1 : List Name := [
     ``FormalProof4FHE.TFHE.PBSCheck.sound,
     ``FormalProof4FHE.TFHE.GLNoise.ddKeySwitchNoise,
     ``Tail.Primitive.Gates.Renew.Direct.congr_trace,
     ``Tail.Primitive.Gates.Renew.Direct.Triple.output_at,
     ``Tail.Primitive.coefficient_image,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.near_bit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.previous,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.suffix,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.translate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.prefix_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.joint_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.decomposition,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.sign_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.for_key,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.terminal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.duplicate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.exact_log,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.exact_gap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.atom_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.Cut.sound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.layers,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.ready,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.heavy,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.complete,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.address,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.repeated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.selected,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.rotation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.separation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.base,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.pair,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.diagonal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.reference,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.one_side,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.pair_reference,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.self_reference,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.verified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at55,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at64,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at67,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at69,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at70,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at71,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at72,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at73,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at74,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at75,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.at76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.pair_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.self_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.uniform42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mixed.repeated42,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RMS.separation,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RMS.reach,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RMS.two_signs,
@@ -453,7 +509,9 @@ run_cmd do
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.body,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.original,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.rare,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.tight] ++ [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.tight]
+
+private def pbsAuditGroup2 : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.collision,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.periodic_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Coincide.live,
@@ -893,7 +951,9 @@ run_cmd do
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.heavy_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.bounded,
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.discard_bound,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Dense.reach] ++ [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Dense.reach]
+
+private def pbsAuditGroup3 : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.signed,
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.retained_point,
     ``Tail.Primitive.Gates.Renew.Direct.History.Dense.retained_bound,
@@ -1333,7 +1393,9 @@ run_cmd do
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.measured_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.local_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.unit_bound,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.grow] ++ [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.grow]
+
+private def pbsAuditGroup4 : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.walk_step,
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.drift_cons,
     ``Tail.Primitive.Gates.Renew.Direct.History.Tilt.split_bit,
@@ -1773,7 +1835,9 @@ run_cmd do
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.fuel_meas,
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.fuel_nonneg,
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.fuel_pool,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.retract] ++ [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.retract]
+
+private def pbsAuditGroup5 : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.resample,
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.process,
     ``Tail.Primitive.Gates.Renew.Direct.History.Coupled.blend_bound,
@@ -2213,7 +2277,9 @@ run_cmd do
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.fixed_tail,
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.issue_eq,
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.issue_bound,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.rotation_transfer] ++ [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.rotation_transfer]
+
+private def pbsAuditGroup6 : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.br_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.rare,
     ``Tail.Primitive.Gates.Renew.Direct.History.Aggregate.projection_one,
@@ -2653,7 +2719,9 @@ run_cmd do
     ``table40, ``tableGate40, ``Twiddles.accurate, ``Roots.table_good, ``Roots.seed_error,
     ``word40, ``wordGate40, ``wordHalves40, ``Tail.Words.Native.execute_eq,
     ``sampled40, ``discrete40, ``Tail.Mass.estimate, ``Tail.Mass.law_prob, ``Tail.Mass.moment_bound,
-    ``source40, ``Tail.Words.WordSource.joint, ``Tail.Words.WordSource.randomSetup] ++ [
+    ``source40, ``Tail.Words.WordSource.joint, ``Tail.Words.WordSource.randomSetup]
+
+private def pbsAuditGroup7 : List Name := [
     ``Tail.Words.mass_word_law, ``Tail.Words.grid_word,
     ``Tail.Words.Fourier.Library.withMeanLaws, ``Tail.Words.Gate.combination,
     ``Tail.Words.Native.lookup, ``Tail.Words.Native.correction_le, ``Tail.Words.Native.body_fits,
@@ -2664,6 +2732,16 @@ run_cmd do
     ``Tail.Words.soundMeanLookup, ``Tail.Words.result_measurable,
     ``Tail.Words.backend_le, ``Tail.Words.active_slot_lt, ``Tail.Words.rowWeight_le,
     ``Tail.Words.cmuxStep_skip, ``Tail.sampleWord_phase]
+
+run_cmd do
+  let names := [
+    pbsAuditGroup1,
+    pbsAuditGroup2,
+    pbsAuditGroup3,
+    pbsAuditGroup4,
+    pbsAuditGroup5,
+    pbsAuditGroup6,
+    pbsAuditGroup7].flatten
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for n in names do
     for a in ← collectAxioms n do

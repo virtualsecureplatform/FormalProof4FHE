@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRMSExamples
+import FormalProof4FHE.TFHE.PBSMixedActive
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -915,6 +915,16 @@ example : RMS.checkProgram 5 74 1 Program.adder := RMS.adder_check
 example : RMS.checkChain 76 4933 4933 41 := RMS.all_self
 example : RMS.checkChain 70 4933 1 40 := RMS.joint_self
 example : RMS.checkChain 71 4933 1 40 = false := RMS.reject_joint
+
+open Gates.Renew.Direct.History.Circuit
+example : Mixed.witness 42 197 := Mixed.at42
+example : Mixed.witness 48 143 := Mixed.at48
+example (r : RowLaws stock) (t : Stockham.Twiddles) (z w : Merge.Frame) (i j : Bool) :
+    Interior.risk r t z w i j 42 ≤ 1/2^236 := Mixed.address r t z w i j
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (i : Bool) :
+    (𝔼 z, (Merge.keys r).real (Set.ofPred (Paired.reject t i i 42 (z,z)))) ≤ 1/2^197 :=
+  Mixed.repeated42 r t i
 end Conventional
 
 namespace ThreeNand
