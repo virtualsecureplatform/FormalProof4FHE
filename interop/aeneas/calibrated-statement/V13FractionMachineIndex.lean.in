@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {T : Type}
+
+theorem fracVecIndex (v : Vec T) (i : Usize) {x : T} (get : v.val[i.val]? = some x) :
+    Vec.index_usize v i = ok x ∧ Vec.index_mut_usize v i = ok (x,Vec.set v i) := by
+  obtain ⟨lt,h⟩ := List.getElem?_eq_some_iff.mp get
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+  obtain ⟨⟨a,b⟩,write,ea,eb⟩ := WP.spec_imp_exists (Vec.index_mut_usize_spec v i lt)
+  change a = v.val[i.val] at ea
+  change b = Vec.set v i at eb
+  exact ⟨by rw [read,h],by rw [write,ea,eb,h]⟩
+
+theorem fracLastIndex (v : Vec T) (d : Usize) (num : d.val = v.val.length)
+    (pos : 0 < d.val) {x : T} (get : v.val.getLast? = some x) :
+    d ≠ 0#usize ∧ ∃ i, d - 1#usize = ok i ∧ i.val = d.val-1 ∧
+      Vec.index_usize v i = ok x ∧ Vec.index_mut_usize v i = ok (x,Vec.set v i) := by
+  obtain ⟨i,sub,eq,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := d) (y := 1#usize) pos)
+  change i.val = d.val-1 at eq
+  rw [List.getLast?_eq_getElem?,← num,← eq] at get
+  exact ⟨by scalar_tac,i,sub,eq,fracVecIndex v i get⟩
+
+end
+end v13_kernel

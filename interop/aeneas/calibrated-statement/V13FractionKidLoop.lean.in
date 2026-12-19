@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+variable (w : FracWriter s) (pre : FracDuring c a p aux f j (j.val+1) (j.val+1) w)
+
+def fracKidsBody (st : Vec Square × Usize) :=
+  Lift_budgetLanesGkrWriter.children_loop.body (fracWorkers fit) w.aux w.workers
+    w.depth w.slots w.child_base (Vec.len w.layers) st.1 st.2
+
+include valid pre in
+theorem fractionKidsLoop (copies : Copies (leaves c p)) :
+    ∃ kids, Lift_budgetLanesGkrWriter.children_loop (fracWorkers fit) w.aux w.workers
+        w.depth w.slots w.child_base (Vec.len w.layers) (Vec.with_capacity _ w.slots) 0#usize = ok kids ∧
+      WriterLoop (fracKidsBody fit w) (Vec.new _,0#usize) kids (slots s.keys) ∧
+      FracKids c p aux j kids := by
+  let off := fun u : Row s => counter (WhirGkrLayout.base j u)
+  have hi (u : Row s) : (off u).val = WhirGkrLayout.base j u := by
+    have h := WhirNativeFractionOutput.childFits c u j
+    change _ ≤ 32264 at h
+    exact counterVal (by omega)
+  choose row mask _ using fun u => fractionChildWritten c a p j aux valid u (off u) (hi u)
+  have step (v : Vec Square) (i : Usize) (u : Row s) (idx : i.val = u.val)
+      (b : Vec Square) (k : Usize) (push : Vec.push v (row u) = ok b) (add : i + 1#usize = ok k) :
+      fracKidsBody fit w (v,i) = ok (cont (b,k)) := by
+    have mode := fracDepthMode j pre.fixed.layers (level := Vec.len w.layers) pre.count
+    have lt : i < w.slots :=
+      show i.val < w.slots.val by rw [idx,pre.fixed.count]; exact u.isLt
+    have get := fractionPoolChild c p j fit w.workers copies pre.current i u idx
+    have offset := (fractionStoredChildOffset c j u w.child_base i pre.child idx).1
+    change lanes.fractions.row_offset w.child_base i = ok (off u) at offset
+    simp only [fracKidsBody,Lift_budgetLanesGkrWriter.children_loop.body,ite_eq_left lt,mode,
+      get,offset,pre.fixed.memory,mask,push,add,bind_tc_ok]
+  have stop (v : Vec Square) (i : Usize) (idx : i.val = slots s.keys) :
+      fracKidsBody fit w (v,i) = ok (done v) := by
+    have ended : ¬ i < w.slots := Nat.not_lt.mpr (idx.trans pre.fixed.count.symm).ge
+    simp only [fracKidsBody,Lift_budgetLanesGkrWriter.children_loop.body,ite_eq_right ended]
+  obtain ⟨kids,path,vals⟩ := fracEach _ row fit step stop
+  refine ⟨kids,path.run,path,by rw [vals,List.length_ofFn],fun u => ⟨_,hi u,?_⟩⟩
+  simp only [mask,topVector,vals,List.getElem_ofFn,id_eq]
+
+end
+end v13_kernel

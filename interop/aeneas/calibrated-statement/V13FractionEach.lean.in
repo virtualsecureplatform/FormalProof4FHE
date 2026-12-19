@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+
+/-- Specialize the counted push loop to an indexed vector. -/
+theorem fracEach {T : Type} {n : ℕ}
+    (body : Vec T × Usize → Result (ControlFlow (Vec T × Usize) (Vec T)))
+    (f : Fin n → T) (cap : n ≤ Usize.max)
+    (step : ∀ (a : Vec T) (i : Usize) (u : Fin n), i.val = u.val →
+      ∀ b j, Vec.push a (f u) = ok b → i + 1#usize = ok j → body (a,i) = ok (cont (b,j)))
+    (stop : ∀ (a : Vec T) (i : Usize), i.val = n → body (a,i) = ok (done a)) :
+    ∃ out, WriterLoop body (Vec.new _,0#usize) out n ∧ out.val = List.ofFn f := by
+  by_cases h : 0 < n
+  · let g := fun i => if hi : i < n then f ⟨i,hi⟩ else f ⟨0,h⟩
+    have entry (i : ℕ) (lt : i < n) : g i = f ⟨i,lt⟩ := dite_eq_left lt
+    have same : writerList n g = List.ofFn f := by
+      unfold writerList
+      exact congrArg List.ofFn (funext fun i => entry _ i.isLt)
+    have run (a : Vec T) (i : Usize) (_ : a.val = writerList i.val g)
+        (lt : i.val < n) := step a i ⟨i.val,lt⟩ rfl
+    obtain ⟨out,path,eq⟩ := writerCollect body n g cap
+      (fun a i rep lt => by rw [entry _ lt]; exact run a i rep lt)
+      stop (Vec.new _) 0#usize rfl (Nat.zero_le _)
+    exact ⟨out,path,eq.trans same⟩
+  · have eq : n = 0 := by omega
+    subst n
+    exact ⟨Vec.new _,.stop (stop _ _ rfl),rfl⟩
+
+end
+end v13_kernel

@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+variable (w : FracWriter s) (pre : FracDuring c a p aux f j (j.val+1) (j.val+1) w)
+
+private theorem fracMinRoom : 21 ≤ Usize.max := by scalar_tac
+
+include pre in
+theorem fractionFold (kids : Vec Square) (rows : FracKids c p aux j kids)
+    (saved : FracChildrenStored w kids) :
+    ∃ out, (fracWriter fit).fold w (bankCell (c.layers j).mu) = ok (some (),out) ∧
+      FracBefore c a p aux f (j.val+1) out := by
+  obtain ⟨l,read,record⟩ := pre.frame
+  let d := Vec.len w.layers
+  have hd : d.val = j.val+1 := pre.count
+  obtain ⟨nz,k,sub,vk,_,get⟩ := fracLastIndex w.layers d rfl (by omega) read
+  have hk : k.val = j.val := by omega
+  obtain ⟨mask,child,vm,vc⟩ := fractionOffsetsNext c j w.base w.child_base d w.slots
+    pre.base pre.child hd pre.fixed.count
+  have small := pre.fixed.small
+  have safe : d.val < Usize.max := by
+    have cap := fracMinRoom
+    omega
+  obtain ⟨size,inc,hsize⟩ := writerSucc d safe
+  let mu := bankCell (c.layers j).mu
+  obtain ⟨v,push,hv⟩ := WP.spec_imp_exists (Vec.push_spec (Vec.with_capacity _ size) mu
+    (show 0 < Usize.max by omega))
+  change v.val = [mu] at hv
+  have rho : l.rho.val = fracRhos c j := by
+    rw [record.rho,List.take_of_length_le (by rw [fracRhos,List.length_ofFn])]
+  have room : v.val.length + (Vec.deref l.rho).val.length ≤ Usize.max := by
+    change v.val.length + l.rho.val.length ≤ _
+    rw [hv,rho,fracRhos,List.length_ofFn,List.length_singleton]
+    omega
+  obtain ⟨pt,extend,vec⟩ := fractionExtend v _ room
+  have vist : pt.val = fracPointAt c (j.val+1) := by
+    change pt.val = v.val ++ l.rho.val at vec
+    rw [vec,hv,rho,fracPointAt,dite_eq_left j.isLt]; rfl
+  let next := {l with mu}
+  let out := {w with
+    layers := Vec.set w.layers k next
+    point := pt
+    base := counter (fracMasksAt s (j.val+1)),child_base := counter (fracChildrenAt s (j.val+1))}
+  obtain ⟨past,len,last⟩ := fracHistorySet c a p aux pre.past pre.count k hk next
+  have children : FracKids c p aux j next.children := by
+    change FracKids c p aux j l.children
+    rw [saved l read]; exact rows
+  have history := fracHistoryNext c a p aux past len last
+    ⟨record.alpha,record.polys,record.rho⟩ children rfl
+  refine ⟨out,?_,⟨⟨pre.fixed.memory,pre.fixed.layers,pre.fixed.count,pre.fixed.first,pre.fixed.mask,pre.fixed.small⟩,vm,vc,vist,len,history,pre.kept⟩⟩
+  change Lift_budgetLanesGkrWriter.fold (fracWorkers fit) w mu = _
+  unfold fracClone at extend
+  unfold d at nz sub mask inc
+  simp only [Lift_budgetLanesGkrWriter.fold,ite_eq_right nz,sub,Vec.index_mut_slice_index,
+    get,mask,child,inc,push,extend,bind_tc_ok,out,next]
+
+end
+end v13_kernel

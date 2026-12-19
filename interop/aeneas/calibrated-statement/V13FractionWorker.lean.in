@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+def fracReady (v : FracTree) : lanes.chain.Tree := ⟨v.pairs,v.levels,Vec.new _⟩
+
+def fracBlock (t : lanes.chain.Tree) (leaf : Bool) : FracBlock :=
+  if leaf then .leaf (Vec.deref t.leaves) else .full (Vec.deref t.rows)
+
+/-- Already used levels have been moved out. Only the untouched prefix
+is read by future layers. The leaf payload is consumed last. -/
+structure FracRetained (v : FracTree) (used : ℕ) (t : lanes.chain.Tree) : Prop where
+  pairs : used ≤ v.levels.val.length → t.leaves = v.pairs
+  size : t.levels.val.length = v.levels.val.length
+  row : ∀ i, i+used < v.levels.val.length → t.levels.val[i]? = v.levels.val[i]?
+
+theorem FracRetained.start (v : FracTree) : FracRetained v 0 (fracReady v) :=
+  ⟨fun _ => rfl,rfl,fun _ _ => rfl⟩
+
+theorem fractionTreeNew {T : Type} {reader : LookupTrace T} {tr : T} {rot slot bins t}
+    (built : FracBuild reader tr rot slot bins t) :
+    lanes.chain.Tree.new t.pairs (fracLimit rot) = ok (fracReady t) := by
+  simp only [lanes.chain.Tree.new,built.2.2.1,bind_tc_ok,fracReady]
+
+theorem fractionTreeChild (t : lanes.chain.Tree) (leaf : Bool) :
+    t.child leaf = (fracBlock t leaf).child := by
+  cases leaf <;> simp only [lanes.chain.Tree.child,Vec.index_slice_index,fracBlock,Bool.false_eq_true,
+    ite_false,ite_true,FracBlock.child] <;> rfl
+
+theorem fractionTreeSamples (t : lanes.chain.Tree) (leaf : Bool) (ws : Slice Four) {v n}
+    (path : FracSamplePath (fracBlock t leaf) ws v n) : t.samples leaf ws = ok v := by
+  simp only [lanes.chain.Tree.samples,core.slice.Slice.is_empty,Slice.length,bind_tc_ok,decide_eq_true_eq]
+  rw [FracSamplePath.eq_def] at path
+  by_cases h : ws.val.length = 0
+  · rw [ite_eq_left h] at path ⊢
+    rw [fractionTreeChild]
+    exact path.2
+  rw [ite_eq_right h] at path ⊢
+  cases leaf
+  · exact path.1
+  · exact path.1
+
+end
+end v13_kernel

@@ -20,7 +20,7 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "86edd9f2ac9f3b767d992ef071fc5d2088a20538ebabbbd7ab1d31ec782a6e43"
+    writer_digest = "996db10a8d4c46e771aa23f5fabe9e84fffc5e74a506b6d1de9c4f276f832779"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     engine = """impl kernel::GateEngine for Engine<'_> {
@@ -779,6 +779,13 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
         raise SystemExit("Review the fraction arithmetic adapters")
     fractions = fractions.replace(methods, "use super::{gate_product, horner};")
     code = code.replace(declaration, "pub mod fractions {\n" + fractions + "}\n")
+    # Extract the concrete schedule, per-slot tree and all GkrWriter
+    # methods intact. The Workers trait abstracts the indexed collection.
+    chain = (source / "pcs/src/v13/fold/chain.rs").read_text()
+    declaration = "pub(crate) mod chain;"
+    if code.count(declaration) != 1:
+        raise SystemExit("Review the registered layer schedule")
+    code = code.replace(declaration, "pub mod chain {\n" + chain + "}\n")
     return "pub mod lanes {\n" + code.replace(imports, "use super::gold_arithmetic;").replace(
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
@@ -977,6 +984,15 @@ def main():
                        "V13FractionStart.lean.in", "V13FractionTake.lean.in", "V13FractionPull.lean.in",
                        "V13FractionDisplacement.lean.in", "V13FractionOffsets.lean.in",
                        "V13FractionRegions.lean.in", "V13FractionEmit.lean.in",
+                       "V13FractionWorker.lean.in", "V13FractionMachineIndex.lean.in",
+                       "V13FractionWorkerBind.lean.in", "V13FractionWorkerLoad.lean.in",
+                       "V13FractionCollect.lean.in", "V13FractionPool.lean.in",
+                       "V13FractionPoolStep.lean.in", "V13FractionProgress.lean.in",
+                       "V13FractionRecord.lean.in", "V13FractionInitialize.lean.in",
+                       "V13FractionBegin.lean.in", "V13FractionFocus.lean.in", "V13FractionSend.lean.in",
+                       "V13FractionReceive.lean.in", "V13FractionClone.lean.in",
+                       "V13FractionEach.lean.in", "V13FractionKidLoop.lean.in",
+                       "V13FractionChildren.lean.in", "V13FractionFold.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1194,7 +1210,16 @@ def main():
                      "fractionPull", "fractionLayerStart", "fractionScaleExact", "fractionRowOffset",
                      "fractionMaskOffset", "fractionHeaderBase", "fractionChildBase",
                      "fractionChildrenFit", "fractionRegions", "fractionOffsetsNext",
-                     "fractionStoredChildOffset", "fractionEmit", "fractionUpdate"):
+                     "fractionStoredChildOffset", "fractionEmit", "fractionUpdate", "FracRetained.start",
+                     "fractionTreeNew", "fractionTreeChild", "fractionTreeSamples", "fracVecIndex",
+                     "fracLastIndex", "fractionTreeBind", "fractionTreeRoot", "fractionTreeLoad",
+                     "fracCollectExact", "fracLoadExact", "fractionPoolLoad", "fractionPoolSample",
+                     "fractionPoolBind", "fractionPoolChild", "fracPointAtIndex", "fracPushPrefix",
+                     "fracHistoryPush", "fracHistorySet", "fracHistoryNext", "fractionInitialize",
+                     "fracDepthMode", "fractionBegin", "fracFocus", "fracFocusWeight",
+                     "fracRecordLengths", "fractionSend", "fractionReceive", "fractionCloneCell",
+                     "fractionCloneRows", "fractionExtend", "fracEach", "fractionKidsLoop",
+                     "fractionChildren", "fractionFold"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

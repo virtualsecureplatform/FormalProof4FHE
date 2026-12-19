@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+
+abbrev fracClone := core.clone.CloneArray 4#usize core.clone.CloneU64
+
+theorem fractionCloneCell (v : Four) : fracClone.clone v = ok v := by
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists
+    (core.array.CloneArray.clone_spec core.clone.CloneU64 v (by intros; rfl))
+  exact run
+
+theorem fractionCloneRows (xs : Vec Square) :
+    alloc.vec.CloneVec.clone (core.clone.CloneArray 4#usize fracClone) xs = ok xs := by
+  have row (v : Square) : (core.clone.CloneArray 4#usize fracClone).clone v = ok v := by
+    obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists
+      (core.array.CloneArray.clone_spec fracClone v (fun x _ => fractionCloneCell x))
+    exact run
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Slice.clone_spec
+    (s := xs) (clone := (core.clone.CloneArray 4#usize fracClone).clone) (fun x _ => row x))
+  exact run
+
+theorem fractionExtend (v : Vec Four) (s : Slice Four)
+    (h : v.val.length + s.val.length ≤ Usize.max) :
+    ∃ z, Vec.extend_from_slice fracClone v s = ok z ∧ z.val = v.val ++ s.val := by
+  have clone : Slice.clone fracClone.clone s = ok s := by
+    obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists
+      (Slice.clone_spec (s := s) (clone := fracClone.clone) (fun x _ => fractionCloneCell x))
+    exact run
+  unfold Vec.extend_from_slice
+  rw [dite_eq_left h]
+  split <;> rename_i eq <;> rw [clone] at eq <;> cases eq
+  exact ⟨_,rfl,rfl⟩
+
+end
+end v13_kernel

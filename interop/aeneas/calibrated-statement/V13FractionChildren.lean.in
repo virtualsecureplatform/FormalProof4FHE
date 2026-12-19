@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+variable (w : FracWriter s) (pre : FracDuring c a p aux f j (j.val+1) (j.val+1) w)
+
+def FracChildrenStored (w : FracWriter s) (kids : Vec Square) :=
+  ∀ l, w.layers.val.getLast? = some l → l.children = kids
+
+include valid pre in
+theorem fractionChildren (copies : Copies (leaves c p)) :
+    ∃ kids out, (fracWriter fit).children w = ok (some kids,out) ∧
+      FracDuring c a p aux f j (j.val+1) (j.val+1) out ∧ FracKids c p aux j kids ∧
+      FracChildrenStored out kids ∧
+      WriterLoop (fracKidsBody fit w) (Vec.new _,0#usize) kids (slots s.keys) := by
+  obtain ⟨hd,nz,_,k,l,sub,hk,get,record⟩ := fracFocus c a p aux f j w pre
+  obtain ⟨nr,_⟩ := fracRecordLengths c a p j record le_rfl le_rfl
+  have good : (Vec.len l.rho != Vec.len w.layers) = false := by
+    rw [show Vec.len l.rho = Vec.len w.layers by scalar_tac,bne_self_eq_false]
+  obtain ⟨kids,run,path,rows⟩ := fractionKidsLoop c a p aux f fit j valid w pre copies
+  let next := {l with children := kids}
+  let out := {w with layers := Vec.set w.layers k next}
+  obtain ⟨past,len,last⟩ := fracHistorySet c a p aux pre.past pre.count k hk next
+  refine ⟨kids,out,?_,⟨⟨pre.fixed.memory,pre.fixed.layers,pre.fixed.count,pre.fixed.first,pre.fixed.mask,pre.fixed.small⟩,
+    pre.base,pre.child,pre.vector,len,past,pre.kept,pre.current,pre.state,pre.weights,
+    next,last,⟨record.alpha,record.polys,record.rho⟩⟩,rows,?_,path⟩
+  · change Lift_budgetLanesGkrWriter.children (fracWorkers fit) w = _
+    have copy := fractionCloneRows kids
+    unfold fracClone at copy
+    simp only [Lift_budgetLanesGkrWriter.children,ite_eq_right nz,sub,Vec.index_mut_slice_index,
+      get,good,Bool.false_eq_true,ite_false,run,copy,bind_tc_ok,out,next]
+  intro x h
+  exact congrArg LayerProof.children (Option.some.inj (h.symm.trans last))
+
+end
+end v13_kernel
