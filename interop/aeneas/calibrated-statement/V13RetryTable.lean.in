@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupRetry (challenges)
+
+structure LiveRows {n : ℕ} (r : Rows n) where
+  start : Usize
+  rows : TableRows
+  origin : start.val = r.start
+  size : rows.val.length = r.rows
+  data : ∀ i : Fin r.rows, ∀ h : i.val < rows.val.length,
+    rows.val[i.val].val.map laneField = r.data i
+
+variable {n : ℕ} {r : Rows n} (a : LiveRows r)
+
+def liveAttach (y : K) : TableData n :=
+  ⟨a.start,a.rows,bankCell y,attach r y,a.origin,a.size,a.data,decodeGateWord y⟩
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel attempts : Usize) (pr : Digest)
+
+include spec prefixEq in
+theorem liveTableExact (width : n ≤ Usize.max) (v : Vec U8)
+    (fit : v.val.length + 1356 + attempts.val*1368 ≤ Usize.max)
+    (budget : (attempts.val+1)*fuel.val ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) :
+    let check := challenges pr fuel.val attempts.val 1 (fun _ => r) (octets v.val)
+    ∃ out log, live_table ops shiftTest d v descriptor fuel attempts (a.start,a.rows) = ok out ∧
+      match out with
+      | none => SeedRun w check none log ∧ seedLimit fuel (attempts.val+1) log
+      | some (post,y,z,g,total) => ∃ (x t : K) (count : ℕ),
+          y = bankCell x ∧ z = bankCell t ∧ g = shiftOutput (liveAttach a x) z ∧
+          accepts (attach r x) t = true ∧
+          SeedRun w check (some (octets post.val,Fin.cons (x,t) Fin.elim0)) log ∧
+          0 < count ∧ count ≤ attempts.val ∧
+          post.val.length = v.val.length + 1356 + count*1368 ∧
+          total.val ≤ (count+1)*fuel.val ∧ log.length = total.val + 3*(count+1) ∧
+          (log.map liveOutput).sum = 8*total.val + 64*(count+1) := by
+  intro check
+  obtain ⟨out,log,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+    (Array.to_slice hashBytes) (label true) (by decide +kernel)
+    (by change v.val.length + 2*30 + 1296 ≤ _; omega) space
+  unfold hashBytes at drawn
+  simp only [live_table,lift,drawn,bind_tc_ok]
+  cases h with
+  | stop run bound =>
+    refine ⟨none,log,rfl,?_,?_⟩
+    · unfold check
+      rw [challenges]
+      exact seedStop run
+    · unfold seedLimit at *
+      rw [Nat.succ_mul,Nat.succ_mul]
+      omega
+  | @ok mid x first _ run size le commands output =>
+    rw [tupleStride] at size
+    rw [Nat.succ_mul] at budget
+    obtain ⟨result,tail,exec,rel⟩ := liveShiftExact spec descriptor prefixEq fuel pr
+      (liveAttach a x) width mid attempts first (by omega) (by omega) space
+    dsimp only [liveAttach] at exec
+    cases rel with
+    | stop rest lim =>
+      refine ⟨none,log ++ tail,by simp only [exec,bind_tc_ok],?_,?_⟩
+      · unfold check
+        rw [challenges]
+        apply seedJoin run
+        exact seedStop rest
+      · unfold seedLimit at *
+        rw [List.length_append,List.map_append,List.sum_append,Nat.succ_mul,Nat.succ_mul]
+        omega
+    | @hit _ post t total count rest ok lo hi len low high cmd bytes =>
+      refine ⟨some (post,bankCell x,bankCell t,shiftOutput (liveAttach a x) (bankCell t),total),
+        log ++ tail,by simp only [exec,bind_tc_ok],x,t,count,rfl,rfl,rfl,ok,?_,lo,hi,
+        by omega,by rw [Nat.succ_mul]; omega,?_,?_⟩
+      · unfold check
+        rw [challenges]
+        apply seedJoin run
+        rw [← List.append_nil tail]
+        apply seedJoin rest
+        rfl
+      · rw [List.length_append]; omega
+      · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

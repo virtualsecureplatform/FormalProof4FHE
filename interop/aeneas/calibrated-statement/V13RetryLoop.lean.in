@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+    {n : ℕ} (s : TableData n)
+
+include spec prefixEq in
+theorem liveShiftExact (width : n ≤ Usize.max) (v : Vec U8) (left spent : Usize)
+    (fit : v.val.length + left.val*1368 ≤ Usize.max)
+    (budget : spent.val + left.val*fuel.val ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ out log, live_shift ops shiftTest d v descriptor fuel left (s.start,s.rows) s.y spent = ok out ∧
+      RetryMatch s pr fuel w v left.val spent out log := by
+  unfold live_shift
+  induction rem : left.val generalizing v left spent with
+  | zero =>
+    have stop : ¬ left > 0#usize := by change ¬ left.val > 0; omega
+    refine ⟨none,[],?_,.stop rfl (by simp [seedLimit])⟩
+    rw [live_shift_loop,loop]
+    simp only [live_shift_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    rw [rem,Nat.succ_mul] at budget
+    have pos : left > 0#usize := by change left.val > 0; omega
+    obtain ⟨out,log,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+      (Array.to_slice recipBytes) (label false) (by decide +kernel)
+      (by change v.val.length + 2*36 + 1296 ≤ _; omega) space
+    unfold recipBytes at drawn
+    rw [live_shift_loop,loop]
+    simp only [live_shift_loop.body,ite_eq_left pos,lift,drawn,bind_tc_ok]
+    cases h with
+    | stop run bound =>
+      refine ⟨none,log,rfl,.stop ?_ ?_⟩
+      · rw [retry]; exact seedStop run
+      · unfold seedLimit at *
+        rw [Nat.succ_mul,Nat.succ_mul]
+        omega
+    | @ok post z used _ run size le commands output =>
+      rw [reciprocalStride] at size
+      obtain ⟨total,add,vt⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := spent) (y := used) (by omega))
+      simp only [add,shiftTestExact s width,bind_tc_ok]
+      by_cases good : accepts s.table z = true
+      · simp only [ite_eq_left good]
+        refine ⟨_,log,rfl,.hit 1 ?_ good (by omega) (by omega) (by omega) (by omega)
+          (by rw [one_mul]; omega) (by omega) (by omega)⟩
+        rw [retry,← List.append_nil log]
+        apply seedJoin run
+        simp only [ite_eq_left good]
+        rfl
+      obtain ⟨j,sub,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := left) (y := 1#usize)
+        (by change 1 ≤ left.val; omega))
+      change j.val = left.val-1 at vj
+      have eq : j.val = k := by omega
+      obtain ⟨res,tail,step,rel⟩ := ih post j total (by omega) (by rw [eq]; omega) eq
+      refine ⟨res,log ++ tail,?_,?_⟩
+      · simp only [ite_eq_right good,sub,bind_tc_ok]
+        exact step
+      cases rel with
+      | stop rest lim =>
+        refine .stop ?_ ?_
+        · rw [retry]
+          apply seedJoin run
+          simp only [ite_eq_right good]
+          exact rest
+        · unfold seedLimit at *
+          rw [List.length_append,List.map_append,List.sum_append,Nat.succ_mul,Nat.succ_mul]
+          omega
+      | @hit _ last x final count rest ok lo hi len low high cmd bytes =>
+        refine .hit (count+1) ?_ ok (by omega) (by omega) (by omega) (by omega)
+          (by rw [Nat.succ_mul]; omega) ?_ ?_
+        · rw [retry]
+          apply seedJoin run
+          simp only [ite_eq_right good]
+          exact rest
+        · rw [List.length_append]; omega
+        · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel
