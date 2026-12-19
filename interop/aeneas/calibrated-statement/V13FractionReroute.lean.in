@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirHonestNativeProjection (Projection data)
+open WhirHonestNativePacked (Words Storage Consistent installed branch address)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestRegisteredPlan (Member plan)
+open WhirHonestTerminalWriter (table)
+open WhirLiftSource (original)
+open WhirNativeFractionAddress (stable)
+open WhirNativeFractionAddress renaming count → fracBlocks
+variable {s : WhirLookupRegistration.Setup} {r : ℕ} (p : Projection s r)
+    (c saved : WhirGkrLayout.Chain s equations gates)
+    (cols : WhirLookupLayout.Req s.keys → WhirGkrTerminal.Column (Fin p.slots))
+    (x : Words p saved) (v : Storage p saved x) (same : Consistent p saved x)
+    (tail : WhirOtp.Memory) (ok : Member (branch p saved cols x v) v.values)
+
+include same in
+theorem fractionReroute (i : Fin p.slots) :
+    (original c (installed p cols)).fold
+      (table (plan (branch p saved cols x v) v.values tail ok) (installed p cols) (p.roots i)) =
+    let xs := (original c (data p)).toList
+    MatrixFold.foldAll xs (WhirLiftPhysical.flatten p.depth xs
+      (routedRows p.depth xs v.values (fun u =>
+        v.location i ((FlatMatrixFold.index _ u).cast (fracBlocks p c saved))))) := by
+  change (original c (data p)).fold (table (plan (branch p saved cols x v) v.values tail ok)
+    (data p) (p.roots i)) = _
+  rw [PackedSumcheckSubclaim.Query.fold_eq_list]
+  dsimp only
+  congr 1
+  funext u j
+  let q := original c (data p)
+  let z := WhirHonestTerminalWriter.cell (data p).shape (q.cubeEquiv.symm u) j
+  refine (WhirHonestNativePacked.read p saved cols x v same z i).trans ?_
+  rw [← (stable p c saved z).1,← (stable p c saved z).2]
+  unfold address
+  dsimp only [z,q]
+  rw [WhirHonestTerminalWriter.address]
+  dsimp only
+  rw [Equiv.apply_symm_apply,← v.load]
+  unfold WhirLiftPhysical.flatten routedRows
+  dsimp only
+  cases loc : v.location i ((FlatMatrixFold.index _
+    (WhirLiftPhysical.split p.depth (original c (data p)).toList u).1).cast (fracBlocks p c saved))
+    <;> erw [loc] <;> rfl
+
+end
+end v13_kernel

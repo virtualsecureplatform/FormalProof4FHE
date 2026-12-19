@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirLookupTop (frame)
+open WhirHonestChainWriter renaming header → fracHeaderAt
+variable {sources : ℕ} (room : FracRoom e attempts pre s sources)
+    (fit : slots s.keys ≤ Usize.max)
+    {first : Input} {log : SeedLog} {cur : FracCursor} {ps : OrderedPairs}
+    {gs : LookupGroups} {k : ℕ} (hit : FracRetries c e attempts pre v first log cur ps gs k)
+
+include room hit in
+theorem fractionRemaining :
+    cur.1.val.length + (80 + 231*slots s.keys) + fracReserve s + terminalSize sources + 1378
+      ≤ Usize.max ∧ cur.2.val + layerDraws s*e.fuel.val + e.fuel.val ≤ Usize.max := by
+  have hi := hit.high
+  have space := room.space
+  rw [Nat.mul_add,← Nat.mul_assoc] at space
+  have bound : N+k ≤ N*(attempts.val+1) := by rw [Nat.mul_add,Nat.mul_one];omega
+  have debit := hit.cap.trans (Nat.mul_le_mul_right e.fuel.val bound)
+  rw [Nat.mul_assoc] at debit
+  have trial := room.trials
+  rw [hit.length]
+  constructor <;> omega
+
+include room hit cfg valid in
+theorem fractionOpen :
+    ∃ f t shape header,
+      FracConstruction c a p aux f reader tr rot gs t shape ∧
+      lookup_top cur.1 (fracSlots rot) t = ok (some header) ∧
+      octets header.val = first ++ frame (fracHeaderAt c a p (fracFlags s)) ∧
+      header.val.length + fracReserve s + terminalSize sources + 1378 ≤ Usize.max := by
+  obtain ⟨forest,t,shape,built⟩ :=
+    fractionConstruct c a p aux valid cfg gs hit.ordered hit.accepted
+  have cap := (fractionRemaining c e attempts pre room hit).1
+  have len := lookupTopSize (slots s.keys)
+  obtain ⟨header,exec,msg,bytes⟩ :=
+    topStart cur.1 _ cfg.requests t shape (by omega)
+  rw [hit.post,built.meaning] at msg
+  exact ⟨forest,t,shape,header,built,exec,msg,by omega⟩
+
+end
+end v13_kernel

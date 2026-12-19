@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+theorem fractionMemory (valid : HistogramRow aux a) :
+    ∀ j < 32768, laneField (laneAt aux j) = a j := by
+  intro j hj
+  simp only [valid j hj,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+def fracTerminalStart (s : Setup) := counter (WhirGkrTerminal.start s)
+
+theorem fractionTerminalFits (width : d.shape.extra = 0) :
+    (fracTerminalStart s).val = WhirGkrTerminal.start s ∧
+      (fracTerminalStart s).val + 4*d.bank.size ≤ 32264 := by
+  have fit := d.bank.fit
+  rw [d.allocated,show 4+d.shape.extra = 4 by rw [width],Nat.mul_comm d.bank.size] at fit
+  change _ ≤ 32264 at fit
+  have loc : (fracTerminalStart s).val = WhirGkrTerminal.start s := counterVal (by omega)
+  exact ⟨loc,by rw [loc];exact fit⟩
+
+structure FracSuffix (vs : Vec Four) (cur : FracCursor) (fr before : Vec U8) : Prop where
+  rows : ∃ rs, terminal_rows vs aux (fracTerminalStart s) = ok rs ∧
+    TerminalWork vs aux (fracTerminalStart s) d rs ∧ gkr_terminal rs = ok fr
+  frame : octets fr.val = U
+  size : fr.val.length = terminalSize d.bank.size
+  append : Vec.extend_from_slice core.clone.CloneU8 cur.1 (Vec.deref fr) = ok before
+  input : octets before.val = octets cur.1.val ++ U
+  length : before.val.length = cur.1.val.length + terminalSize d.bank.size
+
+include valid in
+theorem fractionSuffix (vs : Vec Four) (size : vs.val.length = d.bank.size)
+    (values : TerminalValues vs d width size p c) (cur : FracCursor)
+    (cap : cur.1.val.length + terminalSize d.bank.size + 1378 ≤ Usize.max) :
+    ∃ fr before, FracSuffix c a p aux d vs cur fr before := by
+  obtain ⟨base,room⟩ := fractionTerminalFits d width
+  obtain ⟨rs,exec,work,len,folded,pads⟩ :=
+    terminalInputsExact vs aux _ d width size a p c values base room (fractionMemory a aux valid)
+  obtain ⟨fr,build,nbytes,msg⟩ := terminalSuffixExact d width rs len a p c folded pads
+  obtain ⟨before,append,eq⟩ := appendCursor cur.1 (Vec.deref fr)
+    (by change cur.1.val.length + fr.val.length ≤ _;omega)
+  change before.val = cur.1.val ++ fr.val at eq
+  refine ⟨fr,before,⟨rs,exec,work,build⟩,msg,nbytes,append,?_,?_⟩
+  · rw [eq,octets,List.map_append]
+    exact congrArg (octets cur.1.val ++ ·) msg
+  · rw [eq,List.length_append,nbytes]
+
+end
+end v13_kernel

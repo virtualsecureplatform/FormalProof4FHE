@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+variable {sources : ℕ} (room : FracRoom e attempts pre s sources)
+include cfg room in
+theorem fractionRetries {first log}
+    (run : Run e.w (challenges e.pr e.fuel.val attempts.val N (rows s.keys) (octets pre.val))
+      (first,c.stage.draws) log) :
+    ∃ cur ps gs k, FracRetries c e attempts pre v first log cur ps gs k := by
+  have few : N ≤ 5 := by rw [cfg.groups];cases rot <;> decide
+  have width : WhirLookupLayout.length s.keys ≤ Usize.max := by rw [← cfg.len];scalar_tac
+  let ts : Slice RetryTable :=
+    ⟨orderedInput v,by rw [orderedInput,List.length_ofFn]; exact few.trans (by scalar_tac)⟩
+  obtain ⟨out,history,call,path⟩ := liveTablesExact e.spec e.descriptor e.prefixEq e.fuel attempts
+    e.pr width e.space ts v rfl pre (by have := room.space;omega) (by have := room.trials;omega)
+  unfold Run at run
+  cases path with
+  | stop fail _ => unfold SeedRun at fail;rw [run] at fail;cases fail
+  | @hit _ last ps gs total ds k draw accepted hp hg lo hi size _ cap cmd bytes =>
+    unfold SeedRun at draw
+    rw [run] at draw
+    obtain ⟨eq,rfl⟩ := Prod.mk.inj draw
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
+    simp only [show (0#usize).val = 0 from rfl,Nat.zero_add,Nat.add_zero,Nat.mul_zero] at cap cmd bytes
+    refine ⟨(last,total),ps,gs,k,⟨ts,rfl,call⟩,?_,rfl,accepted,hp,hg,lo,hi,size,cap,cmd,bytes⟩
+    intro i
+    rw [(v i).origin,(v i).size]
+    exact (rows s.keys i).fits.trans width
+
+end
+end v13_kernel

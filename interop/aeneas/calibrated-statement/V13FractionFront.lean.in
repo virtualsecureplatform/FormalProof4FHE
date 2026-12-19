@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirLookupTop (frame)
+open WhirHonestChainWriter renaming header → fracHeaderAt
+variable {sources : ℕ} (room : FracRoom e attempts pre s sources)
+    (fit : slots s.keys ≤ Usize.max)
+    {first : Input} {log : SeedLog} {cur : FracCursor} {ps : OrderedPairs}
+    {gs : LookupGroups} {k : ℕ} (hit : FracRetries c e attempts pre v first log cur ps gs k)
+
+structure FracFront (reader : LookupTrace T) (tr : T) (rot : Bool)
+    (groups : LookupGroups) (t : LookupTop) (shape : TopShape t (slots s.keys))
+    (inCur : FracCursor) (z : FracOnline s) (mu : Four) (rho : Vec Four)
+    (mid : Input) (trace : SeedLog) : Prop where
+  build : ∃ forest header, FracConstruction c a p aux forest reader tr rot groups t shape ∧
+    lookup_top inCur.1 (fracSlots rot) t = ok (some header) ∧
+    FracSession c a p aux forest e fit (fracBase s) (fracSteps s) (fracLimit rot) (fracSlots rot)
+      (header,inCur.2) z mu rho mid trace
+  history : octets z.cursor.1.val = mid
+  spent : inCur.2.val ≤ z.cursor.2.val
+  limit : z.cursor.2.val ≤ inCur.2.val + layerDraws s*e.fuel.val
+  commands : trace.length + inCur.2.val = z.cursor.2.val + 3*layerDraws s
+  bytes : (trace.map liveOutput).sum + 8*inCur.2.val = 8*z.cursor.2.val + 64*layerDraws s
+
+include room hit cfg valid in
+theorem fractionFront {mid trace}
+    (path : Run e.w (WhirGkrExecution.execute e.pr e.fuel.val W
+      (first ++ frame (fracHeaderAt c a p (fracFlags s))))
+      (mid,draws (fracWrite c a p (fracFlags s))) trace) :
+    ∃ t shape z mu rho, FracFront c a p aux e fit reader tr rot gs t shape cur z mu rho mid trace ∧
+      z.cursor.1.val.length + terminalSize sources + 1378 ≤ Usize.max ∧
+      z.cursor.2.val + e.fuel.val ≤ Usize.max := by
+  obtain ⟨forest,t,shape,header,built,exec,msg,capacity⟩ :=
+    fractionOpen c a p aux valid e attempts cfg pre room hit
+  rw [← msg] at path
+  have tape := WhirNativeFractionProgram.fromWriter (c := c) path
+  have size := WhirNativeFractionGrowth.space W tape
+  simp only [octets,List.length_map] at size
+  have limit := (fractionRemaining c e attempts pre room hit).2
+  have full := (fractionCommandBound e tape (by omega)).2
+  have count : (F).length = layerDraws s := fractionEventsCount c a p
+  rw [count] at full
+  obtain ⟨two,small,_⟩ := cfg.limits
+  obtain ⟨base,steps⟩ := fractionBaseValue small c
+  obtain ⟨z,mu,rho,session⟩ := fractionSession c a p aux forest e fit valid built.data
+    (cfg.copies c) _ _ _ _ base steps cfg.dim cfg.requests (by omega) small
+    (cur := (header,cur.2)) ⟨tape,by omega,by rw [count];change cur.2.val + _ ≤ _;omega⟩
+  have price := session.charge
+  have cap := price.cap
+  have reads := price.commands
+  have bytes := price.bytes
+  rw [count] at cap reads bytes
+  change z.cursor.2.val ≤ cur.2.val + _ at cap
+  have len := congrArg List.length price.result
+  simp only [octets,List.length_map] at len
+  exact ⟨t,shape,z,mu,rho,⟨⟨forest,header,built,exec,session⟩,price.result,price.mono,
+    cap,reads,bytes⟩,by omega,by omega⟩
+
+end
+end v13_kernel

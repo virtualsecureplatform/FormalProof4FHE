@@ -885,7 +885,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionProducts\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionAddress\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1000,7 +1000,18 @@ def main():
                        "V13FractionRunLayer.lean.in", "V13FractionDrive.lean.in",
                        "V13FractionRunSchedule.lean.in", "V13FractionCollected.lean.in",
                        "V13FractionSession.lean.in", "V13FractionConstruct.lean.in",
-                       "V13FractionGenerated.lean.in",
+                       "V13FractionGenerated.lean.in", "V13FractionRetries.lean.in",
+                       "V13FractionChallenges.lean.in", "V13FractionRemaining.lean.in",
+                       "V13FractionFront.lean.in", "V13FractionTerminal.lean.in",
+                       "V13FractionFinal.lean.in", "V13FractionResponse.lean.in",
+                       "V13FractionAssemble.lean.in", "V13FractionBranch.lean.in",
+                       "V13FractionReroute.lean.in", "V13FractionFresh.lean.in",
+                       "V13FractionRotationValues.lean.in", "V13FractionSwitchingValues.lean.in",
+                       "V13FractionPlan.lean.in", "V13FractionRotationTerminal.lean.in",
+                       "V13FractionSwitchingTerminal.lean.in", "V13FractionGroupLink.lean.in",
+                       "V13FractionProduction.lean.in", "V13FractionSides.lean.in",
+                       "V13FractionConcrete.lean.in", "V13FractionColumns.lean.in",
+                       "V13FractionBoth.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1021,7 +1032,8 @@ def main():
                    "WhirNativeFractionMask", "WhirNativeFractionMessages", "WhirNativeFractionOutput",
                    "WhirNativeFractionCost", "WhirNativeFractionSource", "WhirNativeFractionIndex",
                    "WhirNativeFractionGroups", "WhirNativeFractionReplay", "WhirNativeFractionEvents",
-                   "WhirNativeFractionProgram", "WhirNativeFractionBounds", "WhirNativeFractionProducts"):
+                   "WhirNativeFractionProgram", "WhirNativeFractionBounds", "WhirNativeFractionProducts",
+                   "WhirNativeFractionGrowth", "WhirNativeFractionAddress"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1234,7 +1246,15 @@ def main():
                      "fractionRunRounds", "fractionEndLayer", "fractionRunLayer", "fractionSchedule",
                      "fractionDriveCost", "fractionRunSchedule", "fractionCollected",
                      "fractionEventsCount", "fractionSession", "fractionConstruct", "fractionSamplerTape",
-                     "fractionBaseValue", "fractionFromSampler"):
+                     "fractionBaseValue", "fractionFromSampler", "fractionRetries", "fractionRemaining",
+                     "fractionOpen", "fractionFront", "fractionMemory", "fractionTerminalFits",
+                     "fractionSuffix", "fractionFinal", "fractionAssemble", "fractionBranch",
+                     "fractionReroute", "fractionFreshValues", "fractionRotationValues",
+                     "fractionSwitchingValues", "fractionPlan", "fractionRotationPlanExact",
+                     "fractionSwitchingPlanExact", "fractionRotationTerminal",
+                     "fractionSwitchingTerminal", "fractionItemCount", "fractionGroupLink",
+                     "fractionProduce", "fractionLeftFit", "fractionRightFit", "fractionLeft",
+                     "fractionRight", "fractionColumns", "fractionBoth"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1253,7 +1273,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionProducts '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionAddress '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

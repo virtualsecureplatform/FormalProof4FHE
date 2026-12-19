@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (atPos difference nonce Bound job)
+open WhirHonestNativeStagePair (rotation switching)
+open WhirHonestNativePacked (address)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeStage (branch active)
+open WhirLookupLayout (Req)
+open WhirGkrLayout (Chain)
+open WhirNativeFractionSource (Full Repeated)
+open WhirNativeFractionIndex (physicalIndex)
+open WhirNativeAddressCoverage (rotationVal switchingVal)
+open WhirHonestPointers (Plan)
+open MatrixFold (Cube)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+local notation "L" => fracRotationPlan t p a b bd v
+local notation "R" => fracSwitchingPlan t p a b bd v
+
+open WhirHonestNativeProjection (query)
+open WhirHonestNativeSchema (blind switchBank blind_member switch_member)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeSources (brWords ksWords)
+open WhirHonestNativePhysical (storage)
+open WhirHonestNativeStagePair (keyStorage)
+open WhirHonestNativePacked (Storage)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound)
+    (get : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i))
+    (aux : AuxWords) (valid : HistogramRow aux (v 0))
+local notation "T" => traceRead built cpu t p
+local notation "P" => WhirHonestNativePhysical.rows t (Prod.fst p) (Prod.snd p)
+local notation "S" => WhirHonestNativeRegistry.smallRows t (Prod.fst p) (Prod.snd p)
+
+variable (c : Chain SwitchingSetup equations gates)
+local notation "Q" => query (right ks b) c
+
+def fracSwitchingDelivery : FracDelivery := fun mu rho vs stage =>
+  ∃ q bank pads words,
+    lanes.switching_query mu (Vec.deref rho) = ok q ∧
+    QueryWork (Vec.deref rho) 9#usize q ∧ q.val.map pairField = (Q).xs ∧
+    lanes.switching_bank T buf (Vec.deref q) = ok (some bank) ∧
+    StreamWork T buf false 512#usize (Vec.deref q) bank 12800 12775 ∧
+    lanes.switching_values bank = ok vs ∧
+    ValueWork bank false (Array.repeat 4#usize 0#u64) (Array.repeat 4#usize 0#u64) 25#usize vs ∧
+    lanes.switching_pads aux = ok pads ∧ PadWork aux 30000#usize pads ∧
+    mask_lanes bank pads = ok words ∧ MaskPath pads bank 0#usize words 100 ∧
+    masked_switching_stage bank pads = ok stage ∧
+    FracPlan WhirHonestNativeBook.right Q S (v 0) (ok stage) 25#usize 851 ∧
+    NativeReplay WhirHonestNativeBook.right Q S (v 0) (ok stage) 40219
+
+include valid in
+theorem fractionSwitchingTerminal :
+    FracTerminal c R (switchBank b) rfl (fracSwitchingDelivery t p b v built cpu buf aux c) := by
+  intro mu rho kept len
+  obtain ⟨q,read,path,eq⟩ := retainedSwitchingQuery b c mu (Vec.deref rho) kept len
+  obtain ⟨_,pads,_,_,rp,work,_,otp⟩ := jobPadsExact aux p v (fractionMemory (v 0) aux valid)
+  obtain ⟨bank,run,folded,cost,replay,words,mask,changes⟩ :=
+    switchingFromTrace Q (Vec.deref q) built cpu t p buf (projectionDepth _ _) eq (v 0) pads otp
+  obtain ⟨vs,exec,paid,size,values⟩ := fractionSwitchingValues t p a b bd v c bank folded
+  obtain ⟨row,cross,done,msg,tag,bytes,l⟩ := fractionSwitchingPlanExact Q (v 0) S bank pads folded otp
+  rw [done] at replay
+  exact ⟨vs,_,⟨q,bank,pads,words,read,path,eq,run,cost,exec,paid,rp,work,mask,changes,
+    done,⟨row,cross,rfl,msg,tag,bytes,l⟩,replay⟩,size,values⟩
+
+end
+end v13_kernel
