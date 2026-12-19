@@ -196,6 +196,17 @@ impl kernel::WhirColumns for fold::ledger::PublicCircuit<'_> {
             gate,
         )
     }
+}
+
+impl kernel::WhirColumns for fold::ledger::RetainedCircuit<'_> {
+    fn columns(
+        &self,
+        x: &kernel::WhirBatch,
+        aux: &mut [Cell; 32768],
+        gate: &mut [Cell; 32768],
+    ) -> Option<[Cell; 3]> {
+        fold::ledger::retained_columns(x.lin, &x.z, x.fold, self, aux, gate)
+    }
 }"""
     if gate.count(compact(arithmetic)) != 1:
         raise SystemExit("Review the registered verifier field adapter")
@@ -1611,6 +1622,7 @@ def main():
                        "V13FractionVerifySent.lean.in", "V13FractionVerifyWithAngles.lean.in",
                        "V13FractionVerifyDelivery.lean.in", "V13FractionVerifyRetainedValue.lean.in",
                        "V13FractionVerifyRetainedConstant.lean.in",
+                       "V13FractionVerifyRetainedColumns.lean.in", "V13FractionVerifyRetained.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2194,7 +2206,8 @@ def main():
                      "alignedRegistered", "generatedWire", "generatedBase", "generatedLayout",
                      "generatedAccept", "Aligned.inv", "Aligned.yes", "acceptedReport", "installedYes",
                      "alignedOpenBody", "sentResponse", "acceptWithAngles", "checkedBody",
-                     "retainedAuxValue", "retainedIdentity", "retainedConstantExact"):
+                     "retainedAuxValue", "retainedIdentity", "retainedConstantExact", "retainedColumns",
+                     "alignedRetained"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
