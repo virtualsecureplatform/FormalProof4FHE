@@ -15,16 +15,16 @@ variable (k : Secret) (t : Twiddles) (bits : Fin 1 → Bool) (e : Fin 1 → Word
   (r : RowWords) (m : MasksIn 1) (R : RingTape)
 
 def rejects (W : SwitchMasks) :=
-  ¬ test (secret k) t (Shared.Circuit.source bits) (inputs bits k (m,e)) (chain 1) (0,0) (R,W,r)
+  let x := Tree.leaf (inputs bits k (m,e) 0)
+  ¬ active (firstQuery k bits e m) ∨ ¬ Free (record (withRing (secret k) R) t r (.gate x x) (.gate x x) W)
 
 theorem fails_test (W : SwitchMasks) (h : rejects k t bits e r m R W)
-    (ha : active (firstQuery k bits e m)) :
+    (_ha : active (firstQuery k bits e m)) :
     let x := Tree.leaf (inputs bits k (m,e) 0)
     let c := run (withRing (secret k) R) t r W (.gate x x)
     ¬ Free ⟨[firstQuery k bits e m,firstQuery k bits e m],Native.combine .nand c c⟩ := by
   intro x c hf
-  apply h
-  exact Or.inl ⟨hf,Or.inr ⟨available _ ha,Or.inl rfl⟩⟩
+  exact (h.resolve_left (not_not.mpr _ha)) hf
 
 theorem dominated (ha : active (firstQuery k bits e m)) :
     (𝔼 W, flag (rejects k t bits e r m R W)) ≤
@@ -106,11 +106,15 @@ theorem reordered : HasLaw reorder ((inputLaw rows 1).prod (law rows))
     Measure.prod_prod]
   ac_rfl
 
-theorem remaining_bound :
-    (stockLaw rows 1).real (Set.ofPred (remaining t bits (chain 2))) ≤ 1/2^55 := by
+def blocked (v : Batch 1) :=
+  let a := tree (inputs bits v.1 v.2.1) (chain 1) 0
+  ¬ active (firstQuery v.1 bits v.2.1.2 v.2.1.1) ∨ ¬ Free (record (withRing (secret v.1) v.2.2.1) t v.2.2.2.2 a a v.2.2.2.1)
+
+theorem blocked_bound :
+    (stockLaw rows 1).real (Set.ofPred (blocked t bits)) ≤ 1/2^55 := by
   apply Gates.average _ _ (by norm_num)
   intro q
-  rw [← (reordered rows).measureReal_eq (p := fun z => remaining t bits (chain 2) (q,z))
+  rw [← (reordered rows).measureReal_eq (p := fun z => blocked t bits (q,z))
     ((Set.to_countable _).measurableSet)]
   apply Gates.average _ _ (by norm_num)
   rintro ⟨u,x⟩
@@ -119,15 +123,23 @@ theorem remaining_bound :
   apply Finset.expect_le_expect
   intro a _
   rw [← Finset.univ_product_univ,Finset.expect_product]
-  apply Finset.expect_le_expect
-  intro U _
-  apply Finset.expect_le_expect
-  intro W _
-  apply monoFlag
-  intro h
+  exact le_rfl
+
+theorem remaining_blocked (v : Batch 1) (h : remaining t bits (chain 2) v)
+    : blocked t bits v := by
+  apply or_iff_not_imp_left.mpr
+  intro hn
+  have ha := not_not.mp hn
+  intro hf
   have hp := h.2.2
   rw [show chain 2 = (0,0)::chain 1 by rfl,pending] at hp
-  exact (hp.resolve_left (no_pending t bits (chain 1) _ ⟨⟨le_rfl,le_rfl⟩,trivial⟩)).2.2.2.2
+  apply (hp.resolve_left (no_pending t bits (chain 1) _ ⟨⟨le_rfl,le_rfl⟩,trivial⟩)).2.2.2.2
+  exact Or.inl ⟨hf,Or.inr ⟨available _ ha,Or.inl rfl⟩⟩
+
+theorem remaining_bound :
+    (stockLaw rows 1).real (Set.ofPred (remaining t bits (chain 2))) ≤ 1/2^55 := by
+  exact (measureReal_mono (fun v h => remaining_blocked t bits v h)).trans
+    (blocked_bound t bits rows)
 
 theorem twice :
     (stockLaw rows 1).real (Set.ofPred (failed t bits (chain 2))) ≤ 1/2^40 := by

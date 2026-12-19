@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSDoubleTest
+import FormalProof4FHE.TFHE.PBSThird
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected

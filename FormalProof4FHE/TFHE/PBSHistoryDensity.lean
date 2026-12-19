@@ -146,6 +146,11 @@ def leftKS (W : SwitchMasks) :=
 def leftMid (W : SwitchMasks) :=
   leftKS s t R r a b i j reuse W ∧ mid s (observed S t r a B₂ W)
 
+def parentPass (W : SwitchMasks) :=
+  let m := observed S t r a B₂
+  leftOver s t R r a b i j reuse W ∧
+    light (leftOver s t R r a b i j reuse) m id 2 (m W)
+
 /-- Three separate counts. No joint independence of parent and child masks is required. -/
 def admits (W : SwitchMasks) :=
   let m := observed S t r a B₂
@@ -157,12 +162,15 @@ def admits (W : SwitchMasks) :=
       (light (leftKS s t R r a b i j reuse) f g (2 * factor a b reuse) (f W) ∧
        (¬ mid s (m W) ∨ light (leftMid s t R r a b i j reuse) f g (2/2^18 * factor a b reuse) (f W))))
 
+theorem parent_of_admits (W : SwitchMasks) (h : admits s t R r a b i j reuse W) :
+    parentPass s t R r a b i j reuse W := ⟨h.1,h.2.1⟩
+
 theorem parent (P : SwitchMasks → Prop) (Q : Vector → Prop)
     (h : ∀ W, P W → Q (observed S t r a B₂ W)) :
-    (𝔼 W, flag (admits s t R r a b i j reuse W ∧ P W)) ≤ 2 * 𝔼 v, flag (Q v) := by
+    (𝔼 W, flag (parentPass s t R r a b i j reuse W ∧ P W)) ≤ 2 * 𝔼 v, flag (Q v) := by
   refine density (leftOver s t R r a b i j reuse) (observed S t r a B₂) id
     (by norm_num : (0:ℝ) ≤ 2) _ Q ?_
-  exact fun W u => ⟨u.1.1,u.1.2.1,h W u.2⟩
+  exact fun W u => ⟨u.1.1,u.1.2,h W u.2⟩
 
 theorem pair (P : SwitchMasks → Prop) (q : ℚ) (k : ℝ) (hk : 0 ≤ k)
     (H : SwitchMasks → Prop)

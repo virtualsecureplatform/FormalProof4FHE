@@ -22,7 +22,7 @@ def high (W : SwitchMasks) := A W ∧ ¬ inWindow s t R r a B₂ i j W ∧
 def medium (W : SwitchMasks) := A W ∧ ¬ inWindow s t R r a B₂ i j W ∧
   mid s (observed S t r a B₂ W) ∧ exceeds s (query S t r a B₂ W) (Wide.budget stock) r
 
-def rot (W : SwitchMasks) := A W ∧ rotationBody s t R r a B₂ i j W
+def rot (W : SwitchMasks) := parentPass s t R r a b i j reuse W ∧ rotationBody s t R r a B₂ i j W
 
 variable (rows : RowLaws stock)
 theorem single_bound {bits : ℕ} {q : ℚ} (hs : single a b reuse = true) (p : Vector × Vector) (ok : fits bits q (addressProxy stock) = true) :
@@ -135,7 +135,7 @@ theorem rows_bound :
   norm_num
 
 theorem signed :
-    (𝔼 W, flag (A W ∧ largeSwitch S t r a B₂ W)) ≤ 2/2^53 := by
+    (𝔼 W, flag (parentPass s t R r a b i j reuse W ∧ largeSwitch S t r a B₂ W)) ≤ 2/2^53 := by
   refine (parent s t R r a b i j reuse (largeSwitch S t r a B₂)
     (fun v => ¬ |signedSum (withRing s R).key (fields v)| < 75) ?_).trans
     ((mul_le_mul_of_nonneg_left (signed_mean S) (by norm_num)).trans (by norm_num))
@@ -150,7 +150,7 @@ theorem signed :
   exact hh
 
 theorem gadget (hk : FitsKey joint s) :
-    (𝔼 U, 𝔼 V, flag (admits s t U r a b i j reuse V ∧
+    (𝔼 U, 𝔼 V, flag (parentPass s t U r a b i j reuse V ∧
       inWindow s t U r a B₂ i j V ∧ issue (current s t r a B₂ U V) U)) ≤ 2555/2^53 := by
   refine le_trans (b := 𝔼 U, 2 * 𝔼 v, flag (possibleNear s t r i j v U)) ?_ ?_
   · apply Finset.expect_le_expect
@@ -168,10 +168,10 @@ def loss (w : Sample) :=
   misses s t w.1 w.2.2 a B₂ i j w.2.1 ∧ admits s t w.1 w.2.2 a b i j reuse w.2.1
 
 theorem rounding_bound (hk : FitsKey joint s) :
-    (law rows).real {w | admits s t w.1 w.2.2 a b i j reuse w.2.1 ∧
+    (law rows).real {w | parentPass s t w.1 w.2.2 a b i j reuse w.2.1 ∧
       roundingHere s t w.1 w.2.2 a B₂ i j w.2.1} ≤ 2557/2^53 := by
   have hp := measurePreserving_prodAssoc (uniform RingTape) (uniform SwitchMasks) (rowDist rows)
-  let f := fun w : Sample => admits s t w.1 w.2.2 a b i j reuse w.2.1 ∧
+  let f := fun w : Sample => parentPass s t w.1 w.2.2 a b i j reuse w.2.1 ∧
       roundingHere s t w.1 w.2.2 a B₂ i j w.2.1
   unfold law dist
   rw [← hp.hasLaw.measureReal_eq (p := f) ((Set.to_countable _).measurableSet),← uniform_prod]
@@ -203,11 +203,11 @@ theorem loss_bound (hk : FitsKey joint s) (ha : ActiveKey s) :
     ((add_le_add (rounding_bound s t a b i j reuse rows hk) h).trans (by norm_num)))
   rintro ⟨U,V,x⟩ ⟨hm,ht⟩
   by_cases hr : roundingHere s t U x a B₂ i j V
-  · exact Or.inl ⟨ht,hr⟩
+  · exact Or.inl ⟨⟨ht.1,ht.2.1⟩,hr⟩
   obtain ⟨hs,hg⟩ := not_or.mp hr
   right
   by_cases hn : inWindow s t U x a B₂ i j V
-  · exact Or.inl ⟨ht,rotate s t U x a B₂ i j V hk ha hm (fun he => hg ⟨hn,he⟩) hn⟩
+  · exact Or.inl ⟨⟨ht.1,ht.2.1⟩,rotate s t U x a B₂ i j V hk ha hm (fun he => hg ⟨hn,he⟩) hn⟩
   rcases outside s t U x a B₂ i j V hk hm hs hn with hq | ⟨hu,hq⟩
   · exact Or.inr (Or.inl ⟨ht,hn,hq⟩)
   exact Or.inr (Or.inr ⟨ht,hn,hu,hq⟩)

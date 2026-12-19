@@ -775,6 +775,46 @@ translation and counting test, and distinct labeled rotation codes up
 through that gate. The estimate for two gates does not justify treating
 the second output as a newly sampled input.
 
+#### Third repeated NAND under the same key
+
+[The key-switch proof](../FormalProof4FHE/TFHE/PBSThird.lean).
+Fix the first subtree, ring masks and row errors. On tables admitting a
+translation of the second query that preserves its past, the unnormalized
+distribution of its switched vector is dominated by uniform. This is a
+joint event bound. Conditioning on the translation existing could change
+the distribution. Each vector has only 2048 candidate rotation cells, and
+the same extracted ciphertext supplies both operands of the next NAND.
+After integrating over row errors, `Density.child_bound` charges at most
+$2048/2^{52}=2^{-41}$ for exceeding the wide key-switch budget on this
+event. This lemma works for any repeated subtree, at any depth.
+
+For the third gate, [Double.blocked_bound](../FormalProof4FHE/TFHE/PBSDoubleTest.lean)
+charges at most $2^{-55}$ for an inactive first query or an unavailable
+translation at the second query. The third gate can therefore use the
+preceding estimate without either child frequency test.
+`Density.step_bound` adds $2557/2^{53}$ for rounding and $2044/2^{53}$
+for rotation row errors when the parent frequency test passes.
+
+[Double.three](../FormalProof4FHE/TFHE/PBSThird.lean) gives
+
+$$
+\Pr[\mathrm{failed}]\le
+\frac{17616}{2^{53}}+2^{-55}+\Pr[\mathrm{heavy}].
+$$
+
+Here `heavy` requires a remaining failure, an active first query, an
+available second translation and a third switched vector whose selected
+mass exceeds twice the uniform mass. The selection counts switching
+tables with a local failure and failed translation test, fixing all
+other samples. `Double.three40` needs $\Pr[\mathrm{heavy}]\le27839/2^{55}$
+to conclude the circuit bound $3/2^{40}$. This inequality remains open.
+The third query can depend on both earlier uses of the same table.
+The second translation need not preserve the third query.
+
+To reproduce the audit and fresh kernel replay from the Lean project,
+run `lake build FormalProof4FHETest.PBSAudit` followed by
+`lake env lean -s 64000 --run scripts/PBSHistoryReplay.lean`.
+
 #### Numerical checks for tighter radii
 
 [History.Radius](../FormalProof4FHE/TFHE/PBSHistoryRadius.lean) checks
