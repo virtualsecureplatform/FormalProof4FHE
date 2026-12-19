@@ -23,6 +23,13 @@ def lane_source(source):
     writer_digest = "44dc9208c02c1fe56cd8f2e4bab93e350aa8ebc849d155bbb135a2d0f09ef128"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
+    # The installed gate driver owns both input columns and joins the
+    # extracted fork, weight, claim and scalar functions on one proof.
+    linear_driver = source / "pcs/src/v13/gate/registered.rs"
+    linear_digest = "5e02767d3f94eba654ab96c8597efd899eaa87c82b81f51def0c4f2b9090c3a5"
+    if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
+            "modregistered;pubuseregistered::GateStart;" not in gate):
+        raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
@@ -988,7 +995,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionSender\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionClaims\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1161,7 +1168,9 @@ def main():
                        "V13FractionInstalledActual.lean.in", "V13FractionSenderMask.lean.in",
                        "V13FractionSenderBuild.lean.in", "V13FractionSenderChild.lean.in",
                        "V13FractionSenderCharge.lean.in", "V13FractionSenderFork.lean.in",
-                       "V13FractionSender.lean.in",
+                       "V13FractionSender.lean.in", "V13FractionClaimKernel.lean.in",
+                       "V13FractionClaimLinear.lean.in", "V13FractionClaimCost.lean.in",
+                       "V13FractionClaimStart.lean.in", "V13FractionClaimRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1196,7 +1205,8 @@ def main():
                    "WhirNativeFractionStageViewPair", "WhirNativeFractionParameter",
                    "WhirNativeFractionPoint", "WhirNativeFractionPointsAt", "WhirNativeFractionStageLogs",
                    "WhirNativeFractionReplayAt", "WhirNativeFractionRest", "WhirNativeFractionPublic",
-                   "WhirNativeFractionInstalled", "WhirNativeFractionSender"):
+                   "WhirNativeFractionInstalled", "WhirNativeFractionSender",
+                   "WhirNativeFractionDiagonals", "WhirNativeFractionClaims"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1469,7 +1479,10 @@ def main():
                      "installedActual", "installedBalance", "installedInputs", "senderMaskPlan",
                      "senderBuild", "senderChild", "senderCharge", "senderFork", "senderRuns",
                      "senderPackage", "senderGatesAt", "senderRowsAt", "senderActual", "senderBalance",
-                     "senderFinishAt", "senderAt", "installRecord", "senderReady", "registeredInstall"):
+                     "senderFinishAt", "senderAt", "installRecord", "senderReady", "registeredInstall",
+                     "senderClaims", "senderLinear", "claimForkStarts", "claimForkBlocks", "claimCharge",
+                     "claimStart", "guardedInputs", "matchedRegistrations", "senderDiagonals",
+                     "senderTriples", "senderLookupView", "senderClaimsAt", "registeredLinear"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1488,7 +1501,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionSender '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionClaims '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
