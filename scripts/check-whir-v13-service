@@ -402,14 +402,7 @@ impl BranchLayers {
         if values.len() != layout.sources {
             return None;
         }
-        let rows = values
-            .into_iter()
-            .zip(aux[region].chunks_exact(4))
-            .map(|(folded, p)| kernel::TerminalSource {
-                folded,
-                pads: [p[0], p[1], p[2], p[3]],
-            })
-            .collect();
+        let rows = kernel::terminal_rows(&values, aux, region.start);
         let suffix = kernel::gkr_terminal(&rows);
         cursor.trials.checked_add(fuel)?;
         cursor
@@ -949,7 +942,8 @@ def main():
                        "V13BranchSample.lean.in", "V13BranchVerify.lean.in",
                        "V13GkrFrames.lean.in", "V13GkrPath.lean.in", "V13GkrWork.lean.in",
                        "V13TerminalFrame.lean.in", "V13TerminalRegion.lean.in",
-                       "V13TerminalWork.lean.in", "V13PointMatrix.lean.in", "V13PointQuery.lean.in",
+                       "V13TerminalRows.lean.in", "V13TerminalWork.lean.in",
+                       "V13PointMatrix.lean.in", "V13PointQuery.lean.in",
                        "V13PointRoute.lean.in", "V13PointStage.lean.in", "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1112,7 +1106,8 @@ def main():
                      "gkrMasksExact", "gkrPolyExact", "gkrChildrenExact",
                      "gkrExecutionPath", "gkrWorkExact", "terminalFrameExact",
                      "terminalSendExact", "terminalStartExact", "terminalNativeRegions",
-                     "terminalSuffixExact", "terminalDeltaExact",
+                     "terminalSuffixExact", "terminalStepsRun", "terminalRowsExact",
+                     "terminalInputsExact", "terminalDeltaExact",
                      "pointColumnsExact", "pointBasisExact", "terminalPairExact",
                      "terminalQueryExact", "rotationBaseExact", "rotationHighExact",
                      "rotationFoldExact", "routedBankExact", "switchingBankExact", "rotationBankExact"):

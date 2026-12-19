@@ -17,7 +17,6 @@ open WhirGkrLink (segment)
 noncomputable section
 
 variable {s : Setup} {n m r : ℕ} (d : Data s) (width : d.shape.extra = 0)
-    (rows : Vec TerminalSource) (len : rows.val.length = d.bank.size)
     (a : WhirOtp.Memory) (x : WhirHonestPointers.Plan s r) (c : WhirGkrLayout.Chain s n m)
     {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
     (spec : StreamSpec ops domain (shared w)) (descriptor : Array U8 1158#usize)
@@ -55,14 +54,19 @@ private theorem terminalJoin {mid : Input} {values} {log more : SeedLog} {out}
 def layerDraws (s : Setup) := 2 + 2*s.layers + s.layers*(s.layers+1)/2
 
 include spec prefixEq in
-theorem terminalDeltaExact (values : TerminalFolded d width rows len x c)
-    (pads : TerminalPads d rows len a) (mid : Vec U8) (prior : Usize)
+theorem terminalDeltaExact (vs : Vec Four) (aux : Array U64 32768#usize) (start : Usize)
+    (size : vs.val.length = d.bank.size) (folds : TerminalValues vs d width size x c)
+    (base : start.val = WhirGkrTerminal.start s)
+    (room : start.val + 4*d.bank.size ≤ 32264)
+    (source : ∀ j < 32768, laneField (laneAt aux j) = a j)
+    (mid : Vec U8) (prior : Usize)
     {result} {log : SeedLog}
     (path : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (octets mid.val,result) log)
     (fit : mid.val.length + terminalSize d.bank.size + 1378 ≤ Usize.max)
     (budget : prior.val + layerDraws s * fuel.val + fuel.val ≤ Usize.max)
     (space : 34 + 8*fuel.val ≤ Usize.max) :
-    ∃ fr before spent out more,
+    ∃ rows fr before spent out more,
+      terminal_rows vs aux start = ok rows ∧ TerminalWork vs aux start d rows ∧
       gkr_terminal rows = ok fr ∧
       Vec.extend_from_slice core.clone.CloneU8 mid (Vec.deref fr) = ok before ∧
       live_delta ops domain before descriptor fuel spent = ok out ∧
@@ -88,19 +92,21 @@ theorem terminalDeltaExact (values : TerminalFolded d width rows len x c)
   have wordBound : Usize.max < 2^UScalarTy.Usize.numBits := by scalar_tac
   let spent := Usize.ofNatCore (prior.val + used) (by omega)
   have val : spent.val = prior.val + used := by simp only [spent,Usize.ofNatCore_val_eq]
-  obtain ⟨fr,make,size,msg⟩ := terminalSuffixExact d width rows len a x c values pads
+  obtain ⟨rows,build,work,len,values,pads⟩ :=
+    terminalInputsExact vs aux start d width size a x c folds base room source
+  obtain ⟨fr,make,frameSize,msg⟩ := terminalSuffixExact d width rows len a x c values pads
   obtain ⟨before,append,eq⟩ := appendCursor mid (Vec.deref fr)
     (by change mid.val.length + fr.val.length ≤ _; omega)
   change before.val = mid.val ++ fr.val at eq
   have lenBefore : before.val.length = mid.val.length + terminalSize d.bank.size := by
-    rw [eq,List.length_append,size]
+    rw [eq,List.length_append,frameSize]
   have input : octets before.val = octets mid.val ++ suffix a x d (terminal d) c := by
     rw [eq,octets,List.map_append]
     exact congrArg (octets mid.val ++ ·) msg
   obtain ⟨out,more,delta,last⟩ := liveDeltaExact spec descriptor prefixEq fuel pr before spent
     (by omega) (by omega) space
   rw [input] at last
-  refine ⟨fr,before,spent,out,more,make,append,delta,by omega,by rw [val,Nat.add_sub_cancel_left]; exact live,?_⟩
+  refine ⟨rows,fr,before,spent,out,more,build,work,make,append,delta,by omega,by rw [val,Nat.add_sub_cancel_left]; exact live,?_⟩
   dsimp only
   rcases out with _ | ⟨post,z,total⟩
   · obtain ⟨stop,bound⟩ := last
