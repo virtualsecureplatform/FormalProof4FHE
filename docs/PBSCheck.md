@@ -647,6 +647,80 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Two layers with arbitrary fan-out
+
+[Layer.used43](../FormalProof4FHE/TFHE/PBSLayerUsed.lean) proves a joint
+bound of $G/2^{43}$ at strict radius $1/48$ for any fixed $G$-gate NAND
+circuit of depth at most two. The event checks every operand read
+and every output, even when a gate has no consumers. There is no limit
+on the number of primary inputs. The more precise bound is
+
+$$
+2^{-44}+2^{-630}+G(2^{-79}+81/2^{51}).
+$$
+
+In particular [Layer.used23](../FormalProof4FHE/TFHE/PBSLayerUsed.lean)
+gives a single $2^{-40}$ budget through 23 gates. All calls use one
+shared key. The bounds include repeated operands, arbitrarily many
+uses of a child, two children sharing primary inputs, and reading
+a primary input together with a child that used that same input.
+Each radius is measured relative to the gate's intended Boolean value.
+
+[Layer.word_iff](../FormalProof4FHE/TFHE/PBSLayerDecode.lean) proves
+that this radius is equivalent to correct decoding and a signed
+error of at most 89,478,485 word units modulo $2^{32}$ about
+$\pm2^{29}$. [Layer.outputs43](../FormalProof4FHE/TFHE/PBSLayerDecode.lean)
+states the circuit result directly for that word check.
+[Layer.two_layers](../FormalProof4FHE/TFHE/PBSLayerStock.lean)
+also covers unused primary ciphertexts, replacing $G/2^{79}$ by
+$I/2^{80}$ for $I$ inputs.
+
+The decidable predicate [Layer.twoLayers](../FormalProof4FHE/TFHE/PBSLayerDepth.lean)
+checks the dependencies of every gate. The newest register has
+index zero. The operation list stores the most recent instruction
+at the head. [Layer.reconvergent40](../FormalProof4FHE/TFHE/PBSLayerDecode.lean)
+checks a concrete ten-gate example on three encrypted inputs. In
+chronological order the primary gates are $A=(a,b)$, $B=(b,c)$,
+$C=(b,a)$ and $D=(a,a)$, where each pair denotes a NAND. The remaining
+six gates use $(A,B)$, $(A,C)$, $(D,D)$, $(D,a)$, $(B,b)$ and $(C,D)$.
+
+1. [Layer.same_run](../FormalProof4FHE/TFHE/PBSLayerArm.lean) proves
+   identical ciphertexts for equal or reversed pairs. They use the
+   repeated-operand estimate. For different pairs at least one
+   input is used by just one pair. Shifting that input mask by
+   $2^{18}$, or $2^{17}$ when used twice in the pair, flips one
+   low digit parity and leaves the other branch fixed. When comparing
+   a primary input with a child using it twice, a $2^{18}$ shift
+   flips only the single occurrence.
+2. [Layer.mobile_bound](../FormalProof4FHE/TFHE/PBSLayerProbe.lean)
+   bounds a prescribed parity pattern by $2^{-80}$ using 80 original
+   mask coordinates. A failed translation for the two primary queries
+   costs at most $3/2^{80}$. Once these translations are available,
+   the two paths can be compared to references sharing the actual
+   ring tape. The same parity bound applies to each nonempty binary
+   relation involving the primary queries after fixing both references.
+3. [Layer.pair_vector](../FormalProof4FHE/TFHE/PBSLayerAngle.lean)
+   charges at most $2050/2^{80}$ for a completely inactive parent
+   query in a fixed pair of cells. It includes exceptional early
+   angles and aligned later angles. Otherwise cancellation of the two
+   paths is controlled by the last live ring row and a shifted-mask
+   collision. The repeated-child case uses the same allowance.
+   [Layer.reference_cost](../FormalProof4FHE/TFHE/PBSLayerReference.lean)
+   sums over all $2048^2$ cell pairs. The resulting loss is at most
+   $17/2^{51}$, including the primary-query cost.
+4. The ordinary aggregate tail charge adds $2^{-45}$, giving
+   $81/2^{51}$ per gate with the exceptional secret charged once.
+   Two initial input errors per gate suffice for the used-wire bound.
+   Neither operand is resampled. This is an unconditional union bound
+   over the same primitive draw, with no assumption about the
+   distribution after earlier successes.
+
+For arbitrary wiring [Layer.circuit](../FormalProof4FHE/TFHE/PBSLayerStock.lean)
+also gives the all-register bound plus the probability of a first
+failure at depth at least three outside the original translation
+test. This reduces the set of paths needing further analysis at the
+cost of a larger per-gate coefficient than the aggregate test alone.
+
 #### Limits of the translation test
 
 `remaining` requires good primary inputs and secret, followed by a first
