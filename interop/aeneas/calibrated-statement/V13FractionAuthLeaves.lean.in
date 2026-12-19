@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+def leavesBody (ops : ForkOracle D) (enc : WhirLeaf T) (domain : D) (r : U8)
+    (ids : Ids) (cells : Vec T) (s : NodeList × Usize) :=
+  whir_leaves_loop.body ops enc domain r ids cells s.1 s.2
+
+def LeafReads :=
+  ∀ (j : Usize) (x : Usize), ids.val[j.val]? = some x →
+    ∃ b z, Vec.index_usize cells j = ok b ∧
+      enc.frame b r (UScalar.cast .U64 x) = ok z ∧ octets z.val = msg x.val
+
+local notation "Action" => leavesBody ops enc domain r ids cells
+
+include access in
+theorem leafLoop (ok' : LeafReads enc r ids cells msg) (xs : List Usize)
+    (todo : ids.val.drop i.val = xs) (room : a.val.length + xs.length ≤ Usize.max) :
+    ∃ out, WriterLoop Action (a,i) out xs.length ∧
+      out.val.map readNode = a.val.map readNode ++ (xs.map UScalar.val).map (entryAt w msg) := by
+  induction xs generalizing a i with
+  | nil =>
+    have len := congrArg List.length todo
+    rw [List.length_drop,List.length_nil] at len
+    have ge : ¬ i < Vec.len ids := by change ¬ i.val < ids.val.length; omega
+    refine ⟨a,.stop ?_,by rw [List.map_nil,List.map_nil,List.append_nil]⟩
+    simp only [leavesBody,whir_leaves_loop.body,ite_eq_right ge]
+  | cons x xs ih =>
+    obtain ⟨lt,head⟩ := openHead ids i todo
+    obtain ⟨j,step,_,tail⟩ := openNext ids i todo
+    have found : ids.val[i.val]? = some x := by
+      have eq : (ids.val.drop i.val)[0]? = some x := by rw [todo]; rfl
+      rw [List.getElem?_drop,Nat.add_zero] at eq
+      exact eq
+    obtain ⟨b,z,cell,bytes,text⟩ := ok' i x found
+    have hash := hashCall w access z _ text
+    let d := baseArray (sha512 (shared w) (msg x.val))
+    rw [List.length_cons] at room
+    obtain ⟨next,push,done⟩ := nextGroup a (x,d) (by omega)
+    obtain ⟨out,run,eq⟩ := ih next j tail
+      (by rw [done,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,.more ?_ run,?_⟩
+    · simp only [leavesBody,whir_leaves_loop.body,ite_eq_left lt,Vec.index_slice_index,head,
+        bind_tc_ok,cell,lift,bytes,hash,step]
+      change (do
+        let v ← Vec.push a (x,d)
+        ok (cont (v,j))) = _
+      rw [push]; rfl
+    · have val : readNode (x,d) = entryAt w msg x.val := Prod.ext rfl (baseRead _)
+      rw [eq,done,List.map_append,List.map_cons,List.map_nil,val,List.append_assoc]
+      rfl
+
+end
+end v13_kernel

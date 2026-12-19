@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+variable {A : Type} (f : ℕ → A → Input) (g : ℕ → A)
+    (root : AuthHash) (depth : Usize) (path : AuthLayer)
+local notation "LeafMsg" => (fun j => f j (g j))
+local notation "Indices" => locationsOf ids
+local notation "ProgramAt" => WhirProofProgram.verify f g (hashRep.read root) (UScalar.val depth)
+  Indices (restHashes path 0#usize)
+
+open WhirProofRounds (values authenticate)
+open WhirMultiProof (Quartic ext)
+open WhirConcreteV13Profile (aux)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+variable {N : Usize} (k : ℕ) (len : N.val = 2^k) (block : body.Opening N)
+local notation "Decoded" => Representation.read (openingRep k N len) block
+local notation "Form" => (fun i => WhirMultiProof.ext aux (UScalar.val r) i (n := 2^k))
+local notation "Lookup" => values Decoded Indices
+local notation "Items" => body.Opening.blocks block
+local notation "Hashes" => body.Opening.path block
+local notation "ExtCheck" => authenticate aux (hashRep.read root) (UScalar.val r) (UScalar.val depth)
+  Indices Decoded
+
+theorem extLeafRead (narrow : N.val ≤ 8) (i : U64) (b : Array Four N) :
+    ∃ z, (extCodec N).frame b r i = ok z ∧
+      octets z.val = WhirMultiProof.ext aux r.val i.val ((widthRep k N len).read b) := by
+  unfold widthRep
+  generalize 2^k = n at len ⊢
+  subst n
+  exact authExtensionBytes r i b narrow
+
+theorem ordinalBlock {B : Type} (xs : List ℕ) (u : Vec B) (read : B → A) (zero : A)
+    (distinct : xs.Nodup) (j : ℕ) (bound : j < u.val.length) (fit : j < xs.length) :
+    ((u.val.map read)[xs.idxOf xs[j]]?).getD zero = read u.val[j] := by
+  rw [distinct.idxOf_getElem (⟨j,fit⟩ : Fin xs.length),List.getElem?_map,
+    List.getElem?_eq_getElem bound]
+  rfl
+
+theorem extReads (narrow : N.val ≤ 8) (small : depth.val ≤ 31)
+    (shape : Shape depth.val Indices)
+    (proper : block.blocks.val.length = ids.val.length) :
+    LeafReads (extCodec N) r ids Items (fun i => Form i (Lookup i)) := by
+  refine orderedLeaf _ _ _ _ Form Lookup (widthRep k N len).read _ shape proper
+    (extLeafRead r k len narrow) ?_ small
+  intro j lt h
+  exact ordinalBlock Indices Items (widthRep k N len).read 0
+    (shape.2.2.1.imp (fun p => Nat.ne_of_lt p)) j lt h
+
+theorem extCheckProgram : verifyOpening ids Items Form Lookup root depth Hashes = ExtCheck := by
+  unfold verifyOpening authenticate
+  have eq : (Decoded).blocks.length = (Items).val.length := List.length_map (widthRep k N len).read
+  rw [eq,locationsOf,List.length_map]
+  rfl
+
+structure ExtensionChecked (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) : Prop where
+  run : CheckedOpening w (extCodec N) r ids Items Form Lookup root depth Hashes ops domain yes calls
+  verified : yes = (value ExtCheck w).isSome
+  costEq : calls = cost ExtCheck w
+
+include access in
+theorem checkExtension (narrow : N.val ≤ 8) (small : depth.val ≤ 31)
+    (shape : Shape depth.val Indices) :
+    ∃ yes calls, ExtensionChecked w r ids root depth k len block ops domain yes calls := by
+  obtain ⟨yes,calls,p⟩ := checkOpening w access (extCodec N) r ids Items Form Lookup root depth
+    Hashes small shape (extReads r ids depth k len block narrow small shape)
+  have eq := extCheckProgram r ids root depth k len block
+  exact ⟨yes,calls,p,by rw [← eq]; exact p.output,by rw [← eq]; exact p.count⟩
+
+end
+end v13_kernel

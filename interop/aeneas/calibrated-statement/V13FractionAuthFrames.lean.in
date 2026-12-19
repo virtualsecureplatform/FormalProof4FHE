@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open NativeTranscript (utf8)
+open TranscriptFrame (littleEndian)
+open WhirMultiProof (Raw Quartic raw quartic plain ext header)
+open WhirConcreteV13Profile (aux)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+variable {width : Usize} (r : U8) (i : U64)
+
+def authBaseWords (v : Four) : Fin 1 → Fin 4 → Raw := fun _ => scalarRep.read v
+def authMaskWords (v : Array U64 16#usize) : Fin 4 → Fin 4 → Raw :=
+  fun j k => (arrayRep 16#usize rawRep).read v ⟨4*j.val+k.val,by change 4*j.val+k.val < 16; omega⟩
+
+theorem authBaseBytes (v : Four) :
+    ∃ z, (plainCodec 4#usize).frame v r i = ok z ∧
+      octets z.val = plain aux i.val (authBaseWords v) := by
+  obtain ⟨tag,ctx,round,run,p,q,u⟩ := baseHeaderExact
+  obtain ⟨pos,size,len,s,t⟩ := leafExact i (UScalar.cast .U64 4#usize)
+  have packet := (emitBlockExact tag).seq ((emitBlockExact ctx).seq
+    ((emitBlockExact round).seq ((emitBlockExact pos).seq ((emitBlockExact size).seq (wordSeries v)))))
+  obtain ⟨z,go,bytes⟩ := packet.2 (Vec.new U8) (by change 120 ≤ Usize.max; scalar_tac)
+  refine ⟨z,?_,?_⟩
+  · simp only [ArrayU64N.Insts.V13_kernelWhirLeaf.frame,
+      ite_true,run,lift,bind_tc_ok,len]
+    exact go
+  · rw [p,q,u,s,t,UScalar.cast_val_eq] at bytes
+    rw [bytes,plain,ite_eq_left rfl,WhirMultiProof.header]
+    simp only [List.append_assoc]
+    rfl
+
+theorem authMaskBytes (v : Array U64 16#usize) :
+    ∃ z, (plainCodec 16#usize).frame v r i = ok z ∧
+      octets z.val = plain aux i.val (authMaskWords v) := by
+  obtain ⟨tag,ctx,run,p,q⟩ := maskHeaderExact
+  obtain ⟨pos,size,len,s,t⟩ := leafExact i (UScalar.cast .U64 16#usize)
+  have packet := (emitBlockExact tag).seq ((emitBlockExact ctx).seq
+    ((emitBlockExact pos).seq ((emitBlockExact size).seq (wordSeries v))))
+  obtain ⟨z,go,bytes⟩ := packet.2 (Vec.new U8) (by change 212 ≤ Usize.max; scalar_tac)
+  refine ⟨z,?_,?_⟩
+  · simp only [ArrayU64N.Insts.V13_kernelWhirLeaf.frame,
+      ite_eq_right (by decide : 16#usize ≠ 4#usize),run,lift,bind_tc_ok,len]
+    exact go
+  · rw [p,q,s,t,UScalar.cast_val_eq] at bytes
+    rw [bytes,plain,ite_eq_right (by decide : (4:ℕ) ≠ 1)]
+    simp only [List.append_assoc]
+    rfl
+
+theorem authExtensionBytes (v : Array Four width) (small : width.val ≤ 8) :
+    ∃ z, (extCodec width).frame v r i = ok z ∧
+      octets z.val = ext aux r.val i.val ((arrayRep width scalarRep).read v) := by
+  obtain ⟨tag,ctx,id,run,p,q,u⟩ := extensionHeader r
+  obtain ⟨pos,size,len,s,t⟩ := leafExact i (UScalar.cast .U64 width)
+  have packet := (emitBlockExact tag).seq ((emitBlockExact ctx).seq
+    ((emitBlockExact id).seq ((emitBlockExact pos).seq ((emitBlockExact size).seq (extensionSeries v)))))
+  obtain ⟨z,go,bytes⟩ := packet.2 (Vec.new U8) (by
+    change 0 + (4+(64+(4+(8+(8+width.val*40))))) ≤ Usize.max
+    have max : 408 ≤ Usize.max := by scalar_tac
+    omega)
+  refine ⟨z,?_,?_⟩
+  · simp only [ArrayArrayU644N.Insts.V13_kernelWhirLeaf.frame,
+      run,lift,bind_tc_ok,len]
+    exact go
+  · have sizeEq : (UScalar.cast .U64 width).val = width.val := by
+      rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show width.val < 2^UScalarTy.U64.numBits by
+        exact lt_of_le_of_lt small (by decide))]
+    rw [p,q,u,s,t,sizeEq] at bytes
+    erw [bytes,WhirMultiProof.ext,WhirMultiProof.header]
+    simp only [List.append_assoc]
+    rfl
+
+end
+end v13_kernel

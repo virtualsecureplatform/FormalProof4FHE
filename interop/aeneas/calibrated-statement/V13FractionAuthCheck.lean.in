@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+variable {A : Type} (f : ℕ → A → Input) (g : ℕ → A)
+    (root : AuthHash) (depth : Usize) (path : AuthLayer)
+local notation "LeafMsg" => (fun j => f j (g j))
+local notation "Indices" => locationsOf ids
+local notation "ProgramAt" => WhirProofProgram.verify f g (hashRep.read root) (UScalar.val depth)
+  Indices (restHashes path 0#usize)
+
+def verifyOpening := WhirProofProgram.ensure (cells.val.length = ids.val.length) ProgramAt
+
+structure CheckedOpening (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) : Prop where
+  call : whir_authenticate ops enc domain root depth r ids cells path = ok yes
+  phases : (cells.val.length ≠ ids.val.length ∧ yes = false ∧ calls = 0) ∨
+    PathReceipt w enc r ids cells f g root depth path ops domain yes calls
+  output : yes = (value (verifyOpening ids cells f g root depth path) w).isSome
+  count : calls = cost (verifyOpening ids cells f g root depth path) w
+  upper : calls ≤ ids.val.length + visits depth.val Indices
+  exactCost : yes = true → calls = ids.val.length + visits depth.val Indices
+
+include access in
+theorem checkOpening (fit : depth.val ≤ 31) (shape : Shape depth.val Indices)
+    (reads : cells.val.length = ids.val.length → LeafReads enc r ids cells LeafMsg) :
+    ∃ yes calls, CheckedOpening w enc r ids cells f g root depth path ops domain yes calls := by
+  by_cases proper : cells.val.length = ids.val.length
+  · have equal : Vec.len cells = Vec.len ids := UScalar.eq_of_val_eq proper
+    obtain ⟨yes,calls,h⟩ := authPathRun w access enc r ids cells f g root depth path (reads proper) fit shape
+    refine ⟨yes,calls,?_,.inr h,?_,?_,h.upper,h.exactCost⟩
+    · simp only [whir_authenticate,equal,bne_self_eq_false,Bool.false_eq_true,ite_false]
+      exact h.call
+    · rw [verifyOpening,WhirProofProgram.ensure,ite_eq_left proper]; exact h.output
+    · rw [verifyOpening,WhirProofProgram.ensure,ite_eq_left proper]; exact h.count
+  · have notEqual : (Vec.len cells != Vec.len ids) = true :=
+      bne_iff_ne.mpr (fun eq => proper (congrArg UScalar.val eq))
+    refine ⟨false,0,?_,.inl ⟨proper,rfl,rfl⟩,?_,?_,Nat.zero_le _,by intro e; contradiction⟩
+    · simp only [whir_authenticate,notEqual,ite_true]
+    · rw [verifyOpening,WhirProofProgram.ensure,ite_eq_right proper]; rfl
+    · rw [verifyOpening,WhirProofProgram.ensure,ite_eq_right proper]; rfl
+
+end
+end v13_kernel

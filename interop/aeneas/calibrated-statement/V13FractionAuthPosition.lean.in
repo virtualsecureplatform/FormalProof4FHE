@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+variable {A : Type} (f : ℕ → A → Input) (g : ℕ → A)
+    (root : AuthHash) (depth : Usize) (path : AuthLayer)
+local notation "LeafMsg" => (fun j => f j (g j))
+local notation "Indices" => locationsOf ids
+local notation "ProgramAt" => WhirProofProgram.verify f g (hashRep.read root) (UScalar.val depth)
+  Indices (restHashes path 0#usize)
+
+theorem orderedLeaf (g' : T → A) (depth : ℕ) (shape : Shape depth Indices)
+    (width : cells.val.length = ids.val.length)
+    (frame : ∀ (i : U64) (b : T), ∃ z, enc.frame b r i = ok z ∧ octets z.val = f i.val (g' b))
+    (atPos : ∀ (j : ℕ) (_lt : j < cells.val.length), ∀ h, g ((Indices)[j]'h) = g' (cells.val[j]))
+    (small : depth ≤ 31) :
+    LeafReads enc r ids cells LeafMsg := by
+  intro j x eq
+  have lt : j.val < ids.val.length := List.getElem?_eq_some_iff.mp eq |>.choose
+  have mem : j.val < (Indices).length := by rw [locationsOf,List.length_map]; exact lt
+  have index : (Indices)[j.val] = x.val := by
+    obtain ⟨_,same⟩ := List.getElem?_eq_some_iff.mp eq
+    simp only [locationsOf,List.getElem_map,same]
+  have bound := shape.2.2.2 _ (List.getElem_mem mem)
+  rw [index] at bound
+  have valid : x.val < 2^UScalarTy.U64.numBits :=
+    bound.trans_le (Nat.pow_le_pow_right (by decide) (by change depth ≤ 64; omega))
+  have val : (UScalar.cast .U64 x).val = x.val := by
+    rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt valid]
+  have limit : j.val < cells.val.length := by rw [width];exact lt
+  obtain ⟨b,read,data⟩ := WP.spec_imp_exists (Vec.index_usize_spec cells j limit)
+  obtain ⟨z,run,bytes⟩ := frame (UScalar.cast .U64 x) b
+  have target := atPos j.val limit mem
+  rw [index] at target
+  refine ⟨b,z,read,run,?_⟩
+  simp only [bytes,val,target,data]
+
+end
+end v13_kernel

@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirConcreteV13Profile (aux)
+open WhirOpeningRows (lanes)
+open WhirGroupSlots (Table Row Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionAuthBase (row mask chain)
+open WhirCacheAgreement (Commitments)
+open WhirMultiProof (Raw plain)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+variable (ids : Ids) (roots : RootArray) (mr : AuthHash) (b : body.Base) (j : Row)
+local notation "Indices" => locationsOf ids
+local notation "Decoded" => Representation.read baseRep b
+local notation "MaskCells" => body.Base.masks b
+local notation "MaskAt" => lanes (WhirProofProgram.Base.mask Decoded Indices)
+local notation "RowAt" => (fun i (_ : Fin 1) => WhirProofProgram.Base.blocks Decoded Indices j i)
+local notation "RowCells" => getArray id (body.Base.rows b) j
+local notation "PlainAt" => (fun i => plain aux i (m := 1) (n := 4))
+local notation "MaskForm" => (fun i => plain aux i (m := 4) (n := 4))
+local notation "RootAt" => getArray id roots j
+local notation "MaskPath" => body.Base.mask_path b
+
+local notation "BaseCommit" => Commitments.mk aux (Representation.read (arrayRep 4#usize hashRep) roots)
+local notation "RowTest" => row BaseCommit Indices Decoded
+local notation "MaskTest" => mask BaseCommit (hashRep.read mr) Indices Decoded
+local notation "Price" => (List.length (Subtype.val ids) + visits 15 Indices)
+variable (path : AuthLayer) (k : Usize)
+
+local notation "BaseStep" => whir_base_loop.body ops domain roots mr ids (body.Base.rows b)
+  MaskCells (body.Base.paths b) MaskPath
+local notation "ChainTest" => chain RowTest MaskTest
+variable (shape : Shape 15 (locationsOf ids))
+
+open WhirNativeFractionAuthPrice (Charged accepted)
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+open WhirForkExecution (Check)
+variable (rs : List Row) {yes : Bool} {calls : ℕ}
+
+def RowsMatch (ids : Ids) (b : body.Base) : Prop :=
+  ∀ j : Row, (getArray id b.rows j).val.length = ids.val.length
+
+include access shape in
+theorem baseTrace (size : b.paths.val.length = 4) (widths : RowsMatch ids b)
+    (endAt : k.val + rs.length = 4)
+    (ordered : ∀ i : Fin rs.length, (rs.get i).val = k.val + i.val) :
+    ∃ yes calls, BaseSteps w ids roots mr b ops domain rs k yes calls := by
+  induction rs generalizing k with
+  | nil =>
+    obtain ⟨yes,calls,receipt⟩ := checkOpening w access (plainCodec 16#usize) 0#u8 ids
+      MaskCells MaskForm MaskAt mr 15#usize MaskPath (by decide) shape (maskReads ids b shape)
+    exact ⟨yes,calls,.last (show ¬k.val < 4 by simp only [List.length_nil] at endAt;omega) receipt⟩
+  | cons j rs ih =>
+    have pos := (ordered ⟨0,by simp⟩).symm
+    change k.val + 0 = j.val at pos
+    obtain ⟨p,read,hit⟩ := baseReach b j k size pos
+    obtain ⟨yes,calls,receipt⟩ := authPathRun w access (plainCodec 4#usize) 0#u8 ids
+      (getArray id b.rows j) PlainAt (fun i (_ : Fin 1) => (Decoded).blocks Indices j i)
+      (getArray id roots j) 15#usize p (rowReads ids b j shape (widths j)) (by decide) shape
+    cases yes with
+    | false => exact ⟨false,calls,.fail pos read hit receipt⟩
+    | true =>
+      obtain ⟨u,advance,eq⟩ := openInc k (by
+        have bound : 4 ≤ Usize.max := by scalar_tac
+        have lt := j.isLt
+        omega)
+      have order (i : Fin rs.length) : (rs.get i).val = u.val + i.val := by
+        have h := ordered i.succ
+        change (rs.get i).val = k.val + (i.val+1) at h
+        omega
+      obtain ⟨flag,n,steps⟩ := ih u (by simp only [List.length_cons] at endAt;omega) order
+      exact ⟨flag,_,.pass pos read hit receipt advance steps⟩
+
+end
+end v13_kernel
