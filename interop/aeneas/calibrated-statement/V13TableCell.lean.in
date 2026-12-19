@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open NativeFields (Goldilocks)
+open WhirLookupWeights (row)
+
+private theorem tableBase (x : U64) :
+    fromColumn (Array.make 4#usize [x,0#u64,0#u64,0#u64]) =
+      algebraMap Goldilocks K (laneField x) := by
+  have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : Goldilocks) = 0; simp
+  rw [fromColumn,Module.Basis.equivFun_symm_apply,Fin.sum_univ_four]
+  change laneField x • basis 0 + laneField 0#u64 • basis 1 +
+    laneField 0#u64 • basis 2 + laneField 0#u64 • basis 3 = _
+  rw [zero,zero_smul,zero_smul,zero_smul,add_zero,add_zero,add_zero,Algebra.smul_def,
+    WhirGoldFour.basis_power,Fin.val_zero,pow_zero,mul_one]
+
+def tablePoly (y : K) : List U64 → K
+  | [] => 0
+  | v :: vs => y * tablePoly y vs + algebraMap Goldilocks K (laneField v)
+
+theorem tableRowExact (y p z : K) (vs : List U64) :
+    row y p z (vs.map laneField) = z + p * tablePoly y vs := by
+  induction vs generalizing p z with
+  | nil => simp [row,tablePoly]
+  | cons x xs ih => rw [List.map_cons,row,ih,tablePoly]; ring
+
+variable (xs : Slice U64) (y : Four)
+
+inductive DenomSteps : Four → Usize → Four → ℕ → Prop
+  | stop {a i} (halt : lanes.lookup_denominator_loop.body xs y a i = ok (done a)) :
+      DenomSteps a i a 0
+  | more {a i b j out n}
+      (step : lanes.lookup_denominator_loop.body xs y a i = ok (cont (b,j)))
+      (tail : DenomSteps b j out n) : DenomSteps a i out (n+1)
+
+theorem denomStepsRun {a i out n} (path : DenomSteps xs y a i out n) :
+    lanes.lookup_denominator_loop xs y a i = ok out := by
+  unfold lanes.lookup_denominator_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem denomLoop (i : Usize) (le : i.val ≤ xs.val.length) :
+    DenomSteps xs y (bankCell (tablePoly (fromColumn y) (xs.val.drop i.val))) i
+      (bankCell (tablePoly (fromColumn y) xs.val)) i.val := by
+  induction rem : i.val generalizing i with
+  | zero =>
+    have stop : ¬ i > 0#usize := by change ¬ i.val > 0; omega
+    rw [List.drop_zero]
+    exact .stop (by simp only [lanes.lookup_denominator_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize)
+      (by change 1 ≤ i.val; omega))
+    change j.val = i.val-1 at vj
+    have lt : j.val < xs.val.length := by omega
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs j lt)
+    have tail := ih j lt.le (by omega)
+    have idx : j.val = n := by omega
+    rw [List.drop_eq_getElem_cons (show n < xs.val.length by omega),tablePoly] at tail
+    subst n
+    refine .more ?_ tail
+    have pos : i > 0#usize := by change i.val > 0; omega
+    simp only [lanes.lookup_denominator_loop.body,ite_eq_left pos,ej,read,gateProductExact,
+      decodeGateWord,tableBase,bind_tc_ok]
+
+theorem lookupDenominatorExact (z : Four) :
+    lanes.lookup_denominator xs y z =
+      ok (bankCell (row (fromColumn y) 1 (fromColumn z) (xs.val.map laneField))) ∧
+    DenomSteps xs y emptyColumn (Slice.len xs)
+      (bankCell (tablePoly (fromColumn y) xs.val)) xs.val.length := by
+  have path := denomLoop xs y (Slice.len xs) le_rfl
+  rw [show (Slice.len xs).val = xs.val.length from rfl,List.drop_length,tablePoly,coreZero] at path
+  refine ⟨?_,path⟩
+  rw [lanes.lookup_denominator,gateOne]
+  unfold emptyColumn at path
+  simp only [denomStepsRun xs y path,bind_tc_ok,gateProductExact,decodeGateWord,one_mul,tableRowExact]
+
+end
+end v13_kernel

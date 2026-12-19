@@ -47,10 +47,9 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
     {n m : ℕ} (template : Lookup n m 11) (a b e : Memory)
     (rotation switching : AuxWords) (hb : HistogramRow rotation b) (he : HistogramRow switching e)
     (hl : template.br.length = 1534) (hr : template.ks.length = 255)
-    (brGroups ksGroups : LookupGroups) (brDelta ksDelta : Four)
-    (brInput : GroupsMatch template.br brGroups brDelta) (ksInput : GroupsMatch template.ks ksGroups ksDelta)
-    (brReady : WhirLookupWeights.build template.br ≠ none)
-    (ksReady : WhirLookupWeights.build template.ks ≠ none)
+    (brTables : TableBatch template.br) (ksTables : TableBatch template.ks)
+    (brDelta ksDelta : Four) (bd : fromColumn brDelta = template.br.delta)
+    (kd : fromColumn ksDelta = template.ks.delta)
     (brScratch : Array Four 1534#usize) (ksScratch : Array Four 255#usize)
     (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable)
     (left right : PackedWords) (seed : WhirForkVerifier.Wire 11) :
@@ -63,7 +62,9 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
     let run := fun gate cross => (OracleProgram.run (stagePrefix pr fuel.val
       (rootPrefix pr p fuel.val l.claims gate) cross) (shared w)).run
     let full := run (WhirHonestGate.generate pr fuel.val c a) honest
-    ∃ br ks out trace, groupedColumns brGroups ksGroups brDelta ksDelta brScratch ksScratch = ok (some (br,ks)) ∧
+    TablesBuilt template.br brTables ∧ TablesBuilt template.ks ksTables ∧
+    ∃ br ks out trace, groupedColumns (tableGroups template.br brTables)
+      (tableGroups template.ks ksTables) brDelta ksDelta brScratch ksScratch = ok (some (br,ks)) ∧
       LiveStagePath fork ops d v f frames descriptor fuel (bankMemory a 32768#usize)
         rotation switching br ks
         (circuitWords c gs) (ledgerWords c (sizes 0).toLedgerSizes) (ledgerAuxWords c 0 (sizes 0))
@@ -84,7 +85,12 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
           o.post.val.length = 39406 ∧ o.trials.val ≤ 26*fuel.val ∧
           trace.length = o.trials.val + 85 ∧ (trace.map liveOutput).sum = 8*o.trials.val + 1856 := by
   intro l c gs sizes room off honest run full
-  have columns := groupedColumnsExact template.br template.ks brGroups ksGroups brDelta ksDelta brInput ksInput
+  have bw : template.br.length ≤ Usize.max := by rw [hl]; scalar_tac
+  have kw : template.ks.length ≤ Usize.max := by rw [hr]; scalar_tac
+  refine ⟨tablesBuiltExact _ brTables bw,tablesBuiltExact _ ksTables kw,?_⟩
+  obtain ⟨brInput,brReady⟩ := tableGroupsExact _ brTables bw brDelta bd
+  obtain ⟨ksInput,ksReady⟩ := tableGroupsExact _ ksTables kw ksDelta kd
+  have columns := groupedColumnsExact template.br template.ks _ _ brDelta ksDelta brInput ksInput
     hl hr brScratch ksScratch
   rw [ite_eq_right (not_or.mpr ⟨brReady,ksReady⟩)] at columns
   let x := bankCell (dot b (vector template.br 1))

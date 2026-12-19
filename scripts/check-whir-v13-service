@@ -358,7 +358,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
              for line in steps]
     if len(calls) != 17 or not all(calls) or sum(int(call[1]) for call in calls) != 259:
         raise SystemExit("Review lookup inversion product count")
-    if code.count("super::veil::gate_product(") != 36:
+    if code.count("super::veil::gate_product(") != 38:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -524,7 +524,8 @@ def main():
                        "V13BetaStage.lean.in", "V13InvChain.lean.in", "V13InvPrefix.lean.in",
                        "V13InvReverse.lean.in", "V13InvWeights.lean.in", "V13InvWire.lean.in",
                        "V13InvWrapper.lean.in", "V13GroupAppend.lean.in", "V13GroupExpand.lean.in",
-                       "V13GroupWire.lean.in", "V13LookupLivePath.lean.in",
+                       "V13GroupWire.lean.in", "V13TableCell.lean.in", "V13TableRows.lean.in",
+                       "V13TableWire.lean.in", "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -673,7 +674,9 @@ def main():
                      "lookupInverseExact", "lookupForwardRun", "lookupPrefixExact",
                      "lookupReverseRun", "lookupWeightsExact", "registeredWeightsExact",
                      "lookupColumnsExact", "groupStepsRun", "groupAppendExact", "groupPrefixAll",
-                     "groupPathRun", "lookupTermsExact", "groupNewExact", "groupedColumnsExact"):
+                     "groupPathRun", "lookupTermsExact", "groupNewExact", "groupedColumnsExact",
+                     "tableRowExact", "denomStepsRun", "lookupDenominatorExact", "tableStepsRun",
+                     "lookupTableExact", "tableOutputExact", "tableGroupsExact", "tablesBuiltExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
