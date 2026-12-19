@@ -684,13 +684,13 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Folded.sound**](../FormalProof4FHE/TFHE/PBSFoldedProgram.lean)
+* [**Slope.sound**](../FormalProof4FHE/TFHE/PBSSlopeCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational estimate and the integer probability
-  charge. The [tests](../FormalProof4FHE/TFHE/PBSRMSRoute.lean)
-  include the total gate count, the 960-gate grouped estimate, linked
+  charge. The [tests](../FormalProof4FHE/TFHE/PBSSlopeProgram.lean)
+  include the total gate count, the 1,356-gate estimate, linked
   wiring, duplicate removal and a local check of each gate's ancestors. Previously
-  accepted bounds remain available via `RMS.sound` and `Verifier.sound`.
+  accepted bounds remain available via `Folded.sound`.
 * The XOR example passes `75 joint`. [**RMS.xor75**](../FormalProof4FHE/TFHE/PBSRMSExamples.lean)
   also proves the Boolean function computed on wire 5. The checker
   rejects `76 joint` for this graph. Rejection means that the available
@@ -710,6 +710,77 @@ the candidate. The raw native executable emits **candidates** for
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Arbitrary wiring through 1356 distinct gates
+
+For any fixed NAND wiring with $G\le1356$ distinct requests under
+one shared key, the following bounds cover all outputs jointly.
+The circuit may reuse a wire as both operands, fan out without
+restriction and reconverge. The bit vector is arbitrary and fixed.
+Repeated applications with the same two parent wires, in either
+order, can share the same calculation in the proof.
+
+| Strict radius | Probability of any wrong bit or radius violation | Certificate |
+|---|---:|---|
+| $1/69$ | $2^{-44}$ | [Slope.joint69](../FormalProof4FHE/TFHE/PBSSlopeJoint.lean) |
+| $1/70$ | $2^{-42}$ | [Slope.joint70](../FormalProof4FHE/TFHE/PBSSlopeJoint.lean) |
+| $1/71$ | $2^{-40}$ | [Slope.joint71](../FormalProof4FHE/TFHE/PBSSlopeJoint.lean) |
+| $1/76$ | $G/2^{41}$ | [Slope.used76](../FormalProof4FHE/TFHE/PBSSlopePer.lean) |
+
+[**Slope.each1356**](../FormalProof4FHE/TFHE/PBSSlopeScope.lean) allows
+any total length $L$ at $L/2^{41}$ if each gate together with all its
+ancestors uses at most 1,356 distinct requests. For a single gate with
+this ancestry, [**Slope.local76**](../FormalProof4FHE/TFHE/PBSSlopeLocal.lean)
+bounds the joint event of accurate input wires and a failing output by
+$438/2^{50}$. Conditioning on a successful history can change the law.
+
+The improvement over the 960-gate bound comes from counting compatible
+signed digit pairs. In a fixed nonempty subset of incident edges, let
+$x,x'$ be two comparison values at the last vertex and $y$ its latest
+distinct neighbor in the subset. Cauchy–Schwarz over all earlier targets
+charges at most $2^{g-d}$ **before** taking a square root, for $g$ edges
+of which $d$ are incident. If $w$ is any successful neighbor, another
+success $y$ has to give the same difference of labels between $x$ and
+$x'$ as $w$. This four-term identity holds coordinate by coordinate.
+The entire common ring tape stays in the comparison.
+
+* [**Slope.local_bound**](../FormalProof4FHE/TFHE/PBSSlopeDigits.lean)
+  counts compatible base-four digit pairs at a prescribed signed
+  difference. The counts are at most 4, 2, 1, 1 for absolute differences
+  0, 1, 2, 3 below the top place. At the top they are at most 4 for
+  zero modulo four and 2 otherwise.
+  For $n+1$ places let $M_n$ bound multiplicity at a fixed rounded
+  difference. With $A=M_n(q)$ and $B=M_n(q+1)$ the next four values at
+  $4q$ through $4q+3$ are $4A,2A,\max(A,B),2B$. Adjacent values differ
+  by at most a factor two. Thus $3\max(A,B)\le2(A+B)$ and the
+  [sum](../FormalProof4FHE/TFHE/PBSSlopeSum.lean) grows by at most $28/3$
+  per place. For seven places the sum is at most 6,610,292.
+* After the existing counting shifts, each of the two residuals
+  ranges over 306,688 values. Fixing both and the rounded difference
+  determines either comparison word given the other. Both the row
+  and column means of the resulting nonnegative [table](../FormalProof4FHE/TFHE/PBSSlopeTable.lean)
+  are bounded by $(6610292(306688/2^{32})^2)^{394}\le2^{-1927}$.
+  The inequality $2uv\le u^2+v^2$ [transfers](../FormalProof4FHE/TFHE/PBSSlopeSchur.lean)
+  both means against the same smoothed density, costing its second
+  moment, at most $2^{16}$ on average.
+* Sum the smoothed neighbor densities over the 2,048 possible initial
+  cells. The resulting density has second moment at most $2^{38}$.
+  [**Slope.unusual**](../FormalProof4FHE/TFHE/PBSSlopeRare.lean) charges
+  $2^{39-t}$ when half or more of the shifts exceed density $2^t$.
+  This exception is paid once per candidate neighbor across all
+  incident subsets. On the complement, counting against uniform words
+  costs at most $2^{t+1}$. These shifts occur only in the count.
+* After $i$ vertices have moved in the summation order take $t=108+11i$.
+  If $d+33i\le286$, [removing the incident edges](../FormalProof4FHE/TFHE/PBSSlopePeel.lean)
+  costs at most $d/2^{68+11i}$. Otherwise move the vertex, paying 2,048
+  possible cells and removing at least $287-34i$ edges between unmoved
+  vertices. Nine moves would require at least 1,359 edges. This changes
+  only the summation order. [**Slope.rank_bound**](../FormalProof4FHE/TFHE/PBSSlopeRank.lean)
+  bounds loss of the mask translations by $G/2^{57}$.
+
+This argument still uses translations of a full past history. It
+does not control arbitrary long dependent histories. A loss of these
+translations need not cause any failure of the evaluated NANDs.
 
 #### Linked gates through 5176 requests
 

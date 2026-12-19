@@ -518,9 +518,9 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : Folded.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
+        s!"theorem accepted : Slope.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
       (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
-        s!"Folded.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+        s!"Slope.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
@@ -532,7 +532,7 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
         s!"Folded.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSFoldedExamples\n"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSSlopeCheck\n"
   return header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
     "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
     "set_option maxRecDepth 32000\n" ++ setup ++

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSFoldedExamples
+import FormalProof4FHE.TFHE.PBSSlopeCheck
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -978,6 +978,28 @@ example : Folded.checkChain 76 5174 5174 40 = false := Folded.boundary
 example : Folded.checkChain 75 5176 5176 40 := Folded.lower
 example : Folded.checkChain 70 5111 1 40 := Folded.one_budget
 example : Folded.checkChain 70 5112 1 40 = false := Folded.one_more
+
+open Gates.Renew.Direct.History.Circuit
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 71 os)) ≤ 1/2^40 :=
+  Slope.joint71 b r t os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : ∀ p o q, os = p ++ o::q →
+      (Cone.distinct n (Cone.schedule n q o)).length ≤ 1356) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 76 os)) ≤
+      os.length * (1/2^41) :=
+  Slope.each1356 b r t os h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h₀ : 0 < g.length) (h : g.length ≤ 1356) :
+    Slope.checkProgram (n+1) 76 g.length g := Slope.accepts76 g hv h₀ h
+
+set_option maxRecDepth 16000 in
+example : Slope.checkProgram 2 75 1 Program.xorNet := by decide +kernel
+set_option maxRecDepth 16000 in
+example : Slope.checkProgram 2 76 1 Program.xorNet = false := by decide +kernel
 end Conventional
 
 namespace ThreeNand

@@ -56,13 +56,25 @@ done
 verify_nand stock-circuit 66 per-gate 302 "${wiring[@]}"
 verify_nand stock-circuit 76 per-gate 302 "${wiring[@]}" 905,905
 verify_nand stock-circuit 71 per-gate 302 "${wiring[@]}" 905,905 906,906
+# Distinct operations with fan-out, reconvergence and repeated operands.
+wiring=(0,0 1,1 2,3 2,4)
+for ((i=4; i<1356; i++)); do
+  if (( i % 19 == 0 )); then
+    wiring+=("$((i+1)),$((i+1))")
+  elif (( i % 7 == 0 )); then
+    wiring+=("0,$((i+1))")
+  else
+    wiring+=("$((i-1)),$i")
+  fi
+done
+verify_nand stock-circuit 71 joint 2 "${wiring[@]}"
 # A well-formed but over-budget request must not yield a checked proof.
 "$native" --proof stock-circuit 76 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
 if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'Folded.checkProgram 2 76 1' "$tmp/over"
+grep -q 'Slope.checkProgram 2 76 1' "$tmp/over"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor
