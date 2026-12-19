@@ -42,12 +42,12 @@ theorem wire_start (os : List Op) (i : ℕ) (h : start n os) : wire n os i := by
     | zero => exact reach_start _ _ h
     | succ i => exact ih i h.1
 
-theorem fits_start (os : List Op) (o : Op) (h : start n (o::os)) (hn : os.length ≤ 4210) :
+theorem fits_start (os : List Op) (o : Op) (h : start n (o::os)) (hn : os.length ≤ 4932) :
     fits n os (ordered o) :=
   ⟨hn,reach_start _ _ (ordered_start _ _ h),wire_start _ _ h.1,wire_start _ _ h.1⟩
 
-theorem starts (os : List Op) (h : start n os) (hn : os.length ≤ 4211) :
-    Route.accepts (score n c f) (198+c) os := by
+theorem starts (os : List Op) (h : start n os) (hn : os.length ≤ 4933) :
+    Route.accepts (score n c f) (116+c) os := by
   induction os with
   | nil => exact trivial
   | cons o os ih =>
@@ -56,9 +56,9 @@ theorem starts (os : List Op) (h : start n os) (hn : os.length ≤ 4211) :
 
 def cones (n : ℕ) : List Op → Prop
   | [] => True
-  | o::os => cones n os ∧ start n (Cone.schedule n os o) ∧ (Cone.schedule n os o).length ≤ 4211
+  | o::os => cones n os ∧ start n (Cone.schedule n os o) ∧ (Cone.schedule n os o).length ≤ 4933
 
-theorem from_cones (os : List Op) (h : cones n os) : Route.accepts (score n c f) (198+c) os := by
+theorem from_cones (os : List Op) (h : cones n os) : Route.accepts (score n c f) (116+c) os := by
   induction os with
   | nil => exact trivial
   | cons o os ih =>

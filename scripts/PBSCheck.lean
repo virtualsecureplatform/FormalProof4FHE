@@ -485,7 +485,7 @@ private def parseCircuit : List String → Option CircuitSpec
   | ["stock-chain", kind, count] => do
     guard (kind == "self" || kind == "adjacent")
     let g ← count.toNat?
-    guard (0 < g && g ≤ 4211)
+    guard (0 < g && g ≤ 4933)
     return .chain (kind == "adjacent") g
   | "stock-circuit" :: d :: mode :: inputs :: gates => do
     let d ← d.toNat?
@@ -520,7 +520,7 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
       let n := if adjacent then 2 else 1
       let method := if adjacent then "adjacent66" else "self66"
       let os := if adjacent then "FourStep.adjacent" else "chain"
-      (n,66,g,s!"theorem accepted : {g} ≤ 4211 := by decide +kernel\n",
+      (n,66,g,s!"theorem accepted : {g} ≤ 4933 := by decide +kernel\n",
         s!"Tilt.failure bits {t} 66 ({os} {g})",s!"Pivot.{method} rows {t} bits {g} accepted")
   let radius := (2^32-1)/d
   let header := stockHeader "import FormalProof4FHE.TFHE.PBSProgramCheck\n"
@@ -540,7 +540,7 @@ private def circuitCommand (full withTable : Bool) (args : List String) : IO UIn
   let some spec := parseCircuit args | do
     IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with D in 61,64,65,66."
     IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
-    IO.eprintln "For a chain use stock-chain (self|adjacent) G with 1 through 4211 gates."
+    IO.eprintln "For a chain use stock-chain (self|adjacent) G with 1 through 4933 gates."
     return 2
   unless full do
     IO.eprintln "Use scripts/pbs-check to verify circuit budgets or --proof to generate a Lean candidate."
@@ -1141,7 +1141,7 @@ private def usage : String :=
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
   "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, D in 61,64,65,66)\n" ++
-  "  stock-chain (self|adjacent) G    (1 through 4211 shared-key NAND gates at 1/66)\n" ++
+  "  stock-chain (self|adjacent) G    (1 through 4933 shared-key NAND gates at 1/66)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++

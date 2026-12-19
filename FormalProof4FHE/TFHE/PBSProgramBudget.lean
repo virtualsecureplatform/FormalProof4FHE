@@ -14,10 +14,10 @@ set_option exponentiation.threshold 2048
 variable {n d k c a : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
 def linkedAmount (c G : ℕ) : ℕ :=
-  2^35 + 1 + G * (1 + 2^23 + c * 2^29)
+  2^35 + 1 + G * (1 + 2^22 + c * 2^29)
 
 theorem linked_bound (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.check d k c a)
-    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4211) :
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4933) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤
       (linkedAmount c os.length:ℝ)/2^79 := by
   have hh := Pivot.joint_bound bits rows t h₀ hd (Tilt.priced hc).1 os h hn
@@ -28,7 +28,7 @@ theorem linked_bound (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.check d k c a
   linarith only
 
 def fits (f : Star.TestStep) (n c a : ℕ) (os : List Op) (q : ℕ) : Bool :=
-  decide (os.length ≤ 4211 ∧ linkedAmount c os.length ≤ q ∧ Fiber.linked os) ||
+  decide (os.length ≤ 4933 ∧ linkedAmount c os.length ≤ q ∧ Fiber.linked os) ||
   Star.check f n c a (Cone.distinct n os) q
 
 theorem fits_bound (f : Star.TestStep) (hf : Star.valid n f)

@@ -540,27 +540,27 @@ example : FourStep.Rate 66 735 ∧ Coupled.Rate 66 707 := Tilt.priced Tilt.check
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
-    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4211) :
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4933) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 66 os)) ≤ os.length * (1/2^40) :=
   Pivot.outputs66 b rows t os h hn
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
-    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : os.length < 4211) :
+    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : os.length < 4933) :
     (stockLaw rows (n+1)).real (Set.ofPred (FourStep.miss 66 b t os o)) ≤ 1/2^40 :=
   Pivot.local66 b rows t os o h hn
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
-    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 66 (chain 4211))) ≤ ((4211:ℕ):ℝ) * (1/2^40) :=
-  Pivot.self66 rows t b 4211 (by decide)
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 66 (chain 4933))) ≤ ((4933:ℕ):ℝ) * (1/2^40) :=
+  Pivot.self66 rows t b 4933 (by decide)
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example {n : ℕ} (os : List Op) (h : Pivot.cones n os) :
-    Route.accepts (Pivot.score n 735 707) 933 os := Pivot.from_cones os h
+    Route.accepts (Pivot.score n 735 707) 851 os := Pivot.from_cones os h
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
-example : Route.accepts (Pivot.score 1 735 707) 933 [(0,1),(0,0),(0,1)] := by
+example : Route.accepts (Pivot.score 1 735 707) 851 [(0,1),(0,0),(0,1)] := by
   decide +kernel
 
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
@@ -614,6 +614,16 @@ example : Program.check 1 61 1 [(0,1)] = false ∧
 open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example : Program.check 2 66 1 [(0,1),(0,3)] = false ∧
     Program.check 2 64 1 [(0,1),(2,2),(2,0),(3,4)] = true := by decide +kernel
+
+open History History.Circuit
+example (s : Setup stock) (t : Stockham.Twiddles) (r : Gates.RowWords) (i : Fin 2048) :
+    (𝔼 R, Smooth.norm2 (Smooth.sample s t r i R)) ≤ 2^16 :=
+  Smooth.average_bound s t r i
+
+set_option maxRecDepth 8000 in
+set_option exponentiation.threshold 8192 in
+example (f : Slide.Field → Native.Cipher) (h : Slide.travels f) (p : Signed.Fingerprint) :
+    (𝔼 u, flag (Signed.marks (f u) = p)) ≤ 1/2^5516 := Smooth.uniform_marks f h p
 end Conventional
 
 namespace ThreeNand

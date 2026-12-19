@@ -14,11 +14,11 @@ open Slide
 open Branch (locked)
 set_option exponentiation.threshold 8192
 
-theorem no_shift (f : Field → Cipher) (h : travels f) (cs : List Cipher) (hc : cs.length ≤ 4210) :
-    (𝔼 u, flag (¬ Stride.Shiftable ⟨cs,f u⟩)) ≤ 1/2^147 := by
-  refine le_trans ?_ ((Four.sum_bound (fun i : Signed.Codes 2487 =>
+theorem no_shift (f : Field → Cipher) (h : travels f) (cs : List Cipher) (hc : cs.length ≤ 4932) :
+    (𝔼 u, flag (¬ Stride.Shiftable ⟨cs,f u⟩)) ≤ 1/2^242 := by
+  refine le_trans ?_ ((Four.sum_bound (fun i : Signed.Codes 2637 =>
     fun u => Signed.marks (f u) = menu cs i)
-      (fun _ => Branch.uniform_marks _ h _)).trans ?_)
+      (fun _ => Smooth.uniform_marks _ h _)).trans ?_)
   · exact Finset.expect_le_expect fun u _ => monoFlag (listed cs hc _)
   rw [Signed.card_codes]
   norm_num
@@ -28,11 +28,11 @@ set_option exponentiation.threshold 8192
 variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
 variable
-  (os : List Op) (o : Op) (h : firstRead n os o) (hn : os.length ≤ 4210)
+  (os : List Op) (o : Op) (h : firstRead n os o) (hn : os.length ≤ 4932)
 
 include h hn in
 theorem source_mean (k : Secret) (e : Fin (n+1) → Word) (w : Sample) :
-    (𝔼 m, flag (locked bits t os o (k,(m,e),w))) ≤ 1/2^147 := by
+    (𝔼 m, flag (locked bits t os o (k,(m,e),w))) ≤ 1/2^242 := by
   obtain ⟨a,ha,hx⟩ := h
   obtain ⟨d,hd⟩ := amount a os o hx
   apply perm_bound _ (fun u => Equiv.addRight (shiftBy a d u))
@@ -49,7 +49,7 @@ theorem source_mean (k : Secret) (e : Fin (n+1) → Word) (w : Sample) :
 
 include h hn in
 theorem source_bound :
-    (stockLaw rows (n+1)).real (Set.ofPred (locked bits t os o)) ≤ 1/2^147 := by
+    (stockLaw rows (n+1)).real (Set.ofPred (locked bits t os o)) ≤ 1/2^242 := by
   apply Gates.average _ _ (by norm_num)
   intro k
   rw [← (Layer.reordered rows (n+1)).measureReal_eq (p := fun z => locked bits t os o (k,z))

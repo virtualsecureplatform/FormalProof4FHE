@@ -34,7 +34,7 @@ theorem local_size (s : Finset Slot) :
   interval_cases n <;> norm_num
 
 set_option exponentiation.threshold 20000 in
-theorem count (U : Finset Col) (h : U.card ≤ 4210) : Fintype.card (Data U) ≤ 4^2487 := by
+theorem count (U : Finset Col) (h : U.card ≤ 4932) : Fintype.card (Data U) ≤ 4^2637 := by
   have hu (j : Site) : 0 ≤ (radix (parts U j):ℝ) := Nat.cast_nonneg _
   have hr := Finset.prod_le_prod₀ (s := Finset.univ)
     (fun j _ => hu j) (fun j _ => local_size (parts U j))
@@ -42,7 +42,7 @@ theorem count (U : Finset Col) (h : U.card ≤ 4210) : Fintype.card (Data U) ≤
     total_size,show Fintype.card Site = 2758 by
       rw [Fintype.card_prod,Fintype.card_fin,Fintype.card_fin];rfl] at hr
   have hl := pow_le_pow_right₀ (show (1:ℝ) ≤ 4/3 by norm_num) h
-  have hb : (∏ j : Site, (radix (parts U j):ℝ)) ≤ 4^2487 :=
+  have hb : (∏ j : Site, (radix (parts U j):ℝ)) ≤ 4^2637 :=
     hr.trans ((mul_le_mul_of_nonneg_left hl (by positivity)).trans (by norm_num))
   rw [show Fintype.card (Data U) = ∏ j, radix (parts U j) by
     simp only [Data,Fintype.card_pi,Fintype.card_fin]]

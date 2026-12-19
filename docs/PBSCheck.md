@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 4211
-scripts/pbs-check stock-chain adjacent 4211
+scripts/pbs-check stock-chain self 4933
+scripts/pbs-check stock-chain adjacent 4933
 ```
 
 The circuit syntax takes a radius denominator (61, 64, 65 or 66), a
@@ -671,7 +671,7 @@ NANDs of XOR. Wire 5 is their final result.
   for $G$ gates. Both include faults at unused gates. Neither conditions
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof with $1/66$ turn
-  and $G/2^{40}$ through 4,211 gates. `self` starts with one input and
+  and $G/2^{40}$ through 4,933 gates. `self` starts with one input and
   applies NAND to two copies of the most recent ciphertext. `adjacent`
   starts with two inputs and always consumes the two newest registers.
 * A failure means either wrong decoded logic or an error outside the
@@ -780,11 +780,47 @@ Replaying an already correct labeled code cannot realize that event.
 The theorem leaves the risk of these events open outside the
 certified classes.
 
-#### Signed digits through 4211 gates
+#### Counting mask patterns on the actual shared table
+
+[**Smooth.average_bound**](../FormalProof4FHE/TFHE/PBSSmoothDensity.lean)
+compares the 394 extracted suffix words with uniform words. Fix the
+secret, error words and initial rotation cell. For a fixed ring table
+$R$, write $f_R(u)$ for the extracted suffix from the reference
+rotation using switch vector $u$. Form the density of the translated
+points $f_R(u)+d$ relative to the uniform torus. Here $u$ ranges over
+the reference vectors and $d$ over $[0,22272)^{394}$. The average
+over $R$ of the mean squared density is at most $2^{16}$. The sum
+over $d$ is a counting device in the proof. No offset is sampled or
+added by a NAND gate.
+
+Two reference rotations in this calculation share the same table.
+The [**difference estimate**](../FormalProof4FHE/TFHE/PBSSmoothAngle.lean)
+handles the last differing gadget row, the identical-digit case and
+the exceptional switch angles. It gives at most $2^{-6902}$ for
+landing in a specified box of the above width. The ratio of the
+two space sizes is at most $2^{6918}$. This proves the second-moment
+bound without factorizing the law of the extracted words.
+
+The signed switch expansion leaves an integer residual in
+$[-131072,131072)$. A specified vector of marks therefore fits in
+a [window](../FormalProof4FHE/TFHE/PBSSmoothContain.lean) of width
+$262144+2\cdot22272$ after translation. A doubled input has two
+preimages for each attainable displacement and only half the
+displacements are attainable. The same count works for both operand
+patterns. The uniform window mass is at most $2^{-5426}$. Cauchy–Schwarz
+and a union over 2,048 possible cells give
+[**Smooth.mark_list**](../FormalProof4FHE/TFHE/PBSSmoothList.lean),
+a bound of $2^{h-2694}$ for any list of $4^h$ possible responses
+selected using $R$. The other operand can also depend on $R$.
+For a first read of a primary mask the exact grid count gives
+[**Smooth.uniform_marks**](../FormalProof4FHE/TFHE/PBSSmoothSource.lean)
+of $2^{-5516}$ for a single response.
+
+#### Signed digits through 4933 gates
 
 [**Pivot.outputs66**, **self66** and **adjacent66**](../FormalProof4FHE/TFHE/PBSPivotWord.lean)
 certify **all** gate outputs in a fixed linked NAND program of length
-$G\le4211$. The first gate may use any primary pair. Every later gate
+$G\le4933$. The first gate may use any primary pair. Every later gate
 reads the preceding output on either side and any available register
 on the other. The theorem permits repeated operands, old registers,
 fan-out and a single shared evaluation key. The joint probability of
@@ -803,10 +839,10 @@ For the row and rounding cost $c/2^{50}$ below, the full
 [**joint_bound**](../FormalProof4FHE/TFHE/PBSPivotJoint.lean) is
 
 $$
-  2^{-44} + 2^{-630} + G(2^{-79}+2^{-56}+c/2^{50}).
+  2^{-44} + 2^{-630} + G(2^{-79}+2^{-57}+c/2^{50}).
 $$
 
-The $2^{-56}$ term follows by counting possible signed switch digits
+The $2^{-57}$ term follows by counting possible signed switch digits
 more closely. Fix the $m$ previous requests, with arbitrary linear
 dependencies. [**Pivot.select**](../FormalProof4FHE/TFHE/PBSPivotSelect.lean)
 eliminates one equation at a time over $\mathbb Z/65536$ using a
@@ -820,23 +856,23 @@ At each of $394\cdot7=2758$ digit positions, selecting zero, one
 or two slots allows at most one, three or four possible codes.
 Both slots together encode one digit in $\{-2,-1,0,1\}$.
 [**Pivot.count**](../FormalProof4FHE/TFHE/PBSPivotSize.lean) bounds
-the number of codes for $m\le4210$ by
-$(9/4)^{2758}(4/3)^m\le 4^{2487}$. The list in
+the number of codes for $m\le4932$ by
+$(9/4)^{2758}(4/3)^m\le 4^{2637}$. The list in
 [**Pivot.targets**](../FormalProof4FHE/TFHE/PBSPivotTarget.lean)
 can depend on the entire previous history. Applying the signed
-collision estimate to this list gives $2^{2487-2543}$ for a
+collision estimate to this list gives $2^{2637-2694}$ for a
 new loss of translation. This counts a proof event. It places no
 restriction on the observed values of the digits.
 
 [**Pivot.reach**](../FormalProof4FHE/TFHE/PBSPivotReach.lean) also
 searches backwards through unconsumed registers. Three such paths
 suffice for a gate and the roots of its operands. The path allowance
-is at most $3(m+1)/2^{56}$. [**Pivot.score**](../FormalProof4FHE/TFHE/PBSPivotScore.lean)
+is at most $3(m+1)/2^{57}$. [**Pivot.score**](../FormalProof4FHE/TFHE/PBSPivotScore.lean)
 chooses the least certified cost from this test, its reduced ancestor
 program and the unit-shift tests. At $1/66$, the path test costs at
-most $735+198=933$ units of $2^{-50}$. A sufficient condition in
+most $735+116=851$ units of $2^{-50}$. A sufficient condition in
 [**Pivot.from_cones**](../FormalProof4FHE/TFHE/PBSPivotPaths.lean)
-is that each reduced program has at most 4,211 gates and every gate
+is that each reduced program has at most 4,933 gates and every gate
 either reads the latest result or is the first to use some primary
 input in that program. The entire circuit may be wider. Failure of
 this test leaves the gate unresolved.

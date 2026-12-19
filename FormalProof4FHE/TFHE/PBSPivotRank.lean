@@ -15,8 +15,8 @@ set_option exponentiation.threshold 8192
 
 variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
-theorem block_bound (os : List Op) (p o : Op) (h : readsLast o) (hn : os.length+1 ≤ 4210) :
-    (stockLaw rows (n+1)).real (Set.ofPred (obstructed bits t os p o)) ≤ 1/2^56 := by
+theorem block_bound (os : List Op) (p o : Op) (h : readsLast o) (hn : os.length+1 ≤ 4932) :
+    (stockLaw rows (n+1)).real (Set.ofPred (obstructed bits t os p o)) ≤ 1/2^57 := by
   apply Gates.average _ _ (by positivity)
   intro q
   rw [← (Layer.reordered rows (n+1)).measureReal_eq (p := fun z => obstructed bits t os p o (q,z))
@@ -30,9 +30,9 @@ theorem block_bound (os : List Op) (p o : Op) (h : readsLast o) (hn : os.length+
   exact blocked_average (secret q) t (Circuit.inputs bits q (m,e)) os p o x h hn
 
 
-theorem interrupted_bound (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4211) :
+theorem interrupted_bound (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 4933) :
     (stockLaw rows (n+1)).real (Set.ofPred (interrupted bits t os)) ≤
-      os.length * (1/2^56) := by
+      os.length * (1/2^57) := by
   induction os with
   | nil =>
     have he : Set.ofPred (interrupted bits t []) = ∅ :=

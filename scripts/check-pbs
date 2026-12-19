@@ -25,7 +25,7 @@ compare_cli() {
 }
 compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
-compare_cli --proof stock-chain self 4211
+compare_cli --proof stock-chain self 4933
 compare_cli --proof stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
 verify_nand() {
   "$native" --proof "$@" >"$tmp/Check.lean"
@@ -33,8 +33,8 @@ verify_nand() {
   grep -q '^theorem matchesStock ' "$tmp/Check.lean"
   lean "${opts[@]}" "$tmp/Check.lean"
 }
-verify_nand stock-chain self 4211
-verify_nand stock-chain adjacent 4211
+verify_nand stock-chain self 4933
+verify_nand stock-chain adjacent 4933
 verify_nand stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
 verify_nand stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
 # A well-formed but over-budget request must not yield a checked proof.
@@ -262,7 +262,7 @@ if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
 fi
 grep -q "is false" "$tmp/changed.log"
 run_case 0 --proof stock
-run_case 2 --proof stock-chain self 4212
+run_case 2 --proof stock-chain self 4934
 run_case 2 --proof stock-chain adjacent 0
 run_case 2 --proof stock-circuit 65 joint 1 0,1
 run_case 2 --proof stock-circuit 66 per-gate 1 0,0 0,2

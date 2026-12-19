@@ -22,7 +22,7 @@ def selected (W : SwitchMasks) :=
   onList s t r (decide (o.1+o.2 = 0)) (Fiber.side s t input os o r W)
     (selection s t input os p r W)
 
-theorem nudged (h : readsLast o) (hn : os.length+1 ≤ 4210)
+theorem nudged (h : readsLast o) (hn : os.length+1 ≤ 4932)
     (R : RingTape) (W : SwitchMasks) (u : Vector)
     (hl : blocked s t input os p o (nudge s t input os p (R,W,r) u)) :
     selected s t input os p o r W R (seen s t input os p (R,W,r) + fun i => 4*u i) := by

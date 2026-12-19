@@ -19,10 +19,10 @@ variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twidd
 open Route (pullAt pull_spec)
 
 theorem via_bound (os : List Op) (o : Op) (i : ℕ) (hi : Slide.ready os i)
-    (ho : readsLast (relocate i o)) (hn : os.length ≤ 4210) :
+    (ho : readsLast (relocate i o)) (hn : os.length ≤ 4932) :
     (stockLaw rows (n+1)).real (Set.ofPred (locked bits t os o)) ≤
       (stockLaw rows (n+1)).real (Set.ofPred (locked bits t (pullAt os i).2 (pullAt os i).1)) +
-        1/2^56 := by
+        1/2^57 := by
   obtain ⟨hp,hl⟩ := pull_spec os i hi
   have hh := Pivot.block_bound bits rows t (pullAt os i).2 (pullAt os i).1 _ ho (hl.le.trans hn)
   exact (measureReal_mono (fun v hv => Branch.via bits t hp o v hv)).trans
@@ -39,10 +39,10 @@ def reach (n : ℕ) : ℕ → List Op → Op → Bool
         if Slide.ready os i then reach n fuel (pullAt os i).2 (pullAt os i).1 else false
       leg o.1 || leg o.2
 
-def allowance (k : ℕ) : ℝ := k * (1/2^56)
+def allowance (k : ℕ) : ℝ := k * (1/2^57)
 
 theorem seek_bound (fuel : ℕ) (os : List Op) (o : Op)
-    (hn : os.length ≤ 4210) (hc : reach n fuel os o) :
+    (hn : os.length ≤ 4932) (hc : reach n fuel os o) :
     (stockLaw rows (n+1)).real (Set.ofPred (locked bits t os o)) ≤ allowance (os.length+1) := by
   induction fuel generalizing os o with
   | zero => simp [reach] at hc

@@ -37,12 +37,12 @@ theorem shared66 (os : List Op) (h : accepts n (Cone.distinct n os)) :
 theorem cones66 (os : List Op) (h : Pivot.cones n os) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤ os.length * (1/2^40) :=
   outputs bits rows t (by decide) (by decide) Tilt.check66 _ (Pivot.scored Tilt.check66)
-    933 (by decide) os (Pivot.from_cones os h)
+    851 (by decide) os (Pivot.from_cones os h)
 
-theorem starts66 (os : List Op) (h : Branch.start n os) (hn : os.length ≤ 4211) :
+theorem starts66 (os : List Op) (h : Branch.start n os) (hn : os.length ≤ 4933) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤ os.length * (1/2^40) :=
   outputs bits rows t (by decide) (by decide) Tilt.check66 _ (Pivot.scored Tilt.check66)
-    933 (by decide) os (Pivot.starts os h hn)
+    851 (by decide) os (Pivot.starts os h hn)
 
 theorem arbitrary66 (os : List Op) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤

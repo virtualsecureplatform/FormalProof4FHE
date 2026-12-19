@@ -13,15 +13,15 @@ open Double Triple.Dormant Fiber
 open Branch (priced best_priced lift_priced reduced_priced)
 variable {n d k c f : ℕ}
 
-def units (m : ℕ) := (3*(m+1)+63)/64
+def units (m : ℕ) := (3*(m+1)+127)/128
 
 theorem to_units (m : ℕ) : 3 * allowance (m+1) ≤ (units m:ℝ)/2^50 := by
-  have h : (3:ℝ) * (m+1) ≤ (units m:ℝ)*64 := by
-    exact_mod_cast (show 3 * (m+1) ≤ units m * 64 by unfold units; omega)
+  have h : (3:ℝ) * (m+1) ≤ (units m:ℝ)*128 := by
+    exact_mod_cast (show 3 * (m+1) ≤ units m * 128 by unfold units; omega)
   rw [allowance,Nat.cast_add,Nat.cast_one]
   linarith
 
-theorem units_le (m : ℕ) (h : m ≤ 4210) : units m ≤ 198 := by unfold units; omega
+theorem units_le (m : ℕ) (h : m ≤ 4932) : units m ≤ 116 := by unfold units; omega
 
 theorem missing_bound (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Twiddles)
     (os : List Op) (o : Op) (h : fits n os (ordered o)) :
@@ -50,13 +50,13 @@ theorem scored (hc : Tilt.check d k c f) : priced n d (score n c f) :=
   best_priced (lift_priced (Cross.score_sound (Tilt.priced hc).2))
     (best_priced (direct_ok (Tilt.priced hc).1) (reduced_priced (direct_ok (Tilt.priced hc).1)))
 
-theorem covered (os : List Op) (o : Op) (h : fits n os (ordered o)) : score n c f os o ≤ 198 + c := by
+theorem covered (os : List Op) (o : Op) (h : fits n os (ordered o)) : score n c f os o ≤ 116 + c := by
   refine (min_le_right _ _).trans ((min_le_left _ _).trans ?_)
   rw [directCost,ite_eq_left h]
   exact Nat.add_le_add (units_le _ h.1) le_rfl
 
 theorem sliced (os : List Op) (o : Op)
-    (h : fits n (Cone.code n os o) (ordered (Cone.root n os o))) : score n c f os o ≤ 198 + c := by
+    (h : fits n (Cone.code n os o) (ordered (Cone.root n os o))) : score n c f os o ≤ 116 + c := by
   refine (min_le_right _ _).trans ((min_le_right _ _).trans ?_)
   rw [Route.reduced,directCost,ite_eq_left h]
   exact Nat.add_le_add (units_le _ h.1) le_rfl

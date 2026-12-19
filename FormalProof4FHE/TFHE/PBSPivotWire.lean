@@ -21,7 +21,7 @@ set_option exponentiation.threshold 8192
 variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
 theorem wire_bound (os : List Op) (i : ℕ)
-    (hn : os.length ≤ 4210) (hc : wire n os i) :
+    (hn : os.length ≤ 4932) (hc : wire n os i) :
     (stockLaw rows (n+1)).real (Set.ofPred (absent bits t os i)) ≤ allowance (os.length-i) := by
   induction os generalizing i with
   | nil =>
@@ -40,7 +40,7 @@ theorem wire_bound (os : List Op) (i : ℕ)
 
 
 def fits (n : ℕ) (os : List Op) (o : Op) : Prop :=
-  os.length ≤ 4210 ∧ reach n (os.length+1) os o ∧ wire n os o.1 ∧ wire n os o.2
+  os.length ≤ 4932 ∧ reach n (os.length+1) os o ∧ wire n os o.1 ∧ wire n os o.2
 
 instance decFits (n : ℕ) (os : List Op) (o : Op) : Decidable (fits n os o) := by
   unfold fits
