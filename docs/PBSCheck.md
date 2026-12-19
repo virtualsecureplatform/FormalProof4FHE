@@ -827,10 +827,57 @@ $$
 2^{-44}+2^{-630}+4\cdot2^{-80}+(3\cdot4921+514)2^{-54}<2^{-40}.
 $$
 
-The proof does not automatically apply to a fourth step. In particular,
-a binary dependency involving three computed queries need not imply
-pairwise equality of digit parities. This limitation of the argument
-does not establish a failure of the circuit.
+#### Four successive repeated NANDs
+
+[Four.four](../FormalProof4FHE/TFHE/PBSFourChain.lean) proves
+$\Pr[\mathrm{failed}]\le 3/2^{41}$ for one encrypted input and four
+consecutive repeated calls, using one shared key. This is 37.5% of
+the four-gate budget. The joint event includes every intermediate wire
+and uses the same strict $1/42$ radius.
+
+The fourth query can be dependent even when none of the first three
+fails its translation test. [Four.cases4](../FormalProof4FHE/TFHE/PBSFourSpan.lean)
+classifies this possibility. A two-way relation among computed queries
+is covered by the previous mask difference estimate. A relation involving
+the input still forces 80 prescribed input parities after fixing the
+reference outputs. A three-way relation among computed queries needs
+a separate estimate.
+
+At each of the $394\cdot7=2758$ digit positions, a binary relation
+among three maps requires an even number of nonzero digits, since
+each nonzero digit occupies exactly one slot. Hence one of the three
+queries must have at least $\lceil2758/3\rceil=920$ zeros.
+A query with no active slot is also covered by this test.
+
+* [Four.sparse_bound](../FormalProof4FHE/TFHE/PBSFourSparse.lean) uses
+  permutations of a live block in the existing ring mask. The 14-bit
+  shifted word has seven base-four fields. A factor of $3/2$ per zero
+  gives mean $(9/8)^7$ over the 14-bit grid. The arithmetic error can
+  straddle a cell boundary for at most one of 1024 finer shifts. Counting
+  both adjacent cells there costs at most a factor of $1025/1024$
+  per coordinate. Consequently the probability is at most
+  $((9/8)^7(1025/1024))^{394}/(3/2)^{920}\le 2^{-68}$.
+  The factorization is over translations, without independence of
+  the observed coefficients.
+* [Four.sparse_cells](../FormalProof4FHE/TFHE/PBSFourLast.lean) includes
+  the case where no rotation starts, all 630 possible last live rounds
+  and all 2048 initial cells. It charges $2^{-47}$ per query.
+* [Four.peel_three](../FormalProof4FHE/TFHE/PBSFourPeel.lean) preserves
+  both earlier evaluations when translating the third. The reference
+  average charges $3\cdot2^{-47}$ for sparse queries, $2\cdot2^{-46}$
+  for pair relations and $2^{-45}$ for a relation with the input,
+  including all choices of reference cells. These are joint bounds
+  under the same primitive draw.
+* [Four.unavailable_bound](../FormalProof4FHE/TFHE/PBSFourChain.lean)
+  combines this estimate with the first three translation failures
+  for a total of at most $1922/2^{54}$. This covers the remaining
+  event for four successive repeated NANDs.
+
+The fifth step can involve a binary relation with four computed
+queries. Even parity at a position now allows four nonzero digits,
+so the pigeonhole argument for 920 zeros does not extend directly.
+This leaves a proof obligation for the fifth step and gives no lower
+bound on the probability of an actual failure.
 
 To reproduce the audit and fresh kernel replay from the Lean project,
 run `lake build FormalProof4FHETest.PBSAudit` followed by

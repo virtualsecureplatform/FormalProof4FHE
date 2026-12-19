@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSThirdChain
+import FormalProof4FHE.TFHE.PBSFourChain
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -242,6 +242,13 @@ example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
     (stockLaw (.normal stock) 1).real
       (Set.ofPred (failed t bits [(0,0),(0,0),(0,0)])) ≤ 1/2^40 :=
   Double.thrice t bits (.normal stock)
+
+
+-- A fourth successive aliased call. All intermediate outputs are covered.
+open Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (failed t bits [(0,0),(0,0),(0,0),(0,0)])) ≤ 3/2^41 :=
+  Four.four t bits rows
 
 end Conventional
 

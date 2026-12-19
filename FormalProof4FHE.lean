@@ -2448,6 +2448,14 @@ import FormalProof4FHE.TFHE.PBSThirdRewind
 import FormalProof4FHE.TFHE.PBSThirdAngle
 import FormalProof4FHE.TFHE.PBSThirdPair
 import FormalProof4FHE.TFHE.PBSThirdChain
+import FormalProof4FHE.TFHE.PBSFourDigits
+import FormalProof4FHE.TFHE.PBSFourGrid
+import FormalProof4FHE.TFHE.PBSFourSparse
+import FormalProof4FHE.TFHE.PBSFourLast
+import FormalProof4FHE.TFHE.PBSFourSpan
+import FormalProof4FHE.TFHE.PBSFourReference
+import FormalProof4FHE.TFHE.PBSFourPeel
+import FormalProof4FHE.TFHE.PBSFourChain
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
