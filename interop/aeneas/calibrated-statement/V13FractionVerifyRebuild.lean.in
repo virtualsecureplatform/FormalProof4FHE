@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (indexAt)
+open WhirFinalWeights (Saved)
+open WhirFinalWeights renaming accumulate → addDeferred
+open WhirCosetEvaluation renaming domain → evalDomain
+variable {T : Usize} (bits : Usize) (r : WhirSaved T)
+    (j : Usize) (zs : List K)
+local notation "Order" => WhirSaved.ordered r
+local notation "RawGamma" => WhirSaved.gamma r
+
+variable (g : K) (gamma : r.gamma = bankCell g) (pending : RemainingWords a xs i)
+local notation "AccAt" => whir_accumulate whirField verifyScale verifyWeights whirDomain ()
+
+open WhirFinalWeights (rebuild)
+variable (r₁ : WhirSaved 106#usize) (r₂ : WhirSaved 78#usize)
+    (r₃ : WhirSaved 47#usize) (x y z₃ : Saved K)
+    (first : SavedRead 15#usize r₁ x) (second : SavedRead 13#usize r₂ y)
+    (third : SavedRead 12#usize r₃ z₃)
+local notation "Rebuild" => whir_rebuild whirField verifyScale verifyWeights whirDomain ()
+local notation "Start" => compact xs (2^15) f
+local notation "Mid" => (fun m => Saved.add x (List.drop 2 xs) m (Start m))
+local notation "End" => (fun m => Saved.add y (List.drop 5 xs) m (Mid m))
+
+structure WeightRebuild (out : Weight64) (scratch : PackedWords) : Prop where
+  run : Rebuild v a r₁ r₂ r₃ = ok (some out,scratch)
+  cells : CellRange out (rebuild xs f x y z₃) 0 64
+  price : ∃ init one two,
+    CompactBill a (v,32768#usize,0#usize) init 9 32704 ∧
+    SavedWork a (xs.drop 2) 2#usize Start init 15#usize r₁ x one ∧
+    SavedWork a (xs.drop 5) 5#usize Mid one 13#usize r₂ y two ∧
+    SavedWork a (xs.drop 8) 8#usize End two 12#usize r₃ z₃ scratch ∧
+    WriterLoop (copyWeights scratch) (weightZero64,0#usize) out 64
+
+theorem remainingDrop (data : a.val = xs.map bankCell) (lt : i.val ≤ 9) :
+    RemainingWords a (xs.drop i.val) i := by
+  have len : xs.length = 9 := by rw [← List.length_map (f := bankCell),← data,Array.length_eq];rfl
+  constructor
+  · rw [List.length_drop]; omega
+  · rw [data,List.map_drop]
+
+include first second third in
+theorem rebuildExact (data : a.val = xs.map bankCell) (prior : sumCells v f 32768) :
+    ∃ out scratch, WeightRebuild a xs f v r₁ r₂ r₃ x y z₃ out scratch := by
+  obtain ⟨init,beginAt,bill,start⟩ := compactExact a xs f v data prior
+  obtain ⟨one,c₁⟩ := addSaved a _ 2#usize _ init 15#usize r₁
+    (remainingDrop a xs 2#usize data (by decide)) x first start
+  obtain ⟨two,c₂⟩ := addSaved a _ 5#usize _ one 13#usize r₂
+    (remainingDrop a xs 5#usize data (by decide)) y second c₁.values
+  obtain ⟨scratch,c₃⟩ := addSaved a _ 8#usize _ two 12#usize r₃
+    (remainingDrop a xs 8#usize data (by decide)) z₃ third c₂.values
+  obtain ⟨out,read,copy,rep⟩ := readWeights64 _ scratch c₃.values
+  refine ⟨out,scratch,?_,rep,init,one,two,bill,c₁,c₂,c₃,copy⟩
+  simp only [whir_rebuild,beginAt,c₁.run,c₂.run,c₃.run,bind_tc_ok,ite_true,read]
+
+end
+end v13_kernel

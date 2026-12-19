@@ -1493,7 +1493,11 @@ def main():
                        "V13FractionVerifyResponsePrice.lean.in", "V13FractionVerifyNine.lean.in",
                        "V13FractionVerifyCompactBill.lean.in", "V13FractionVerifyCompact.lean.in",
                        "V13FractionVerifyWeightCopy.lean.in", "V13FractionVerifyTransport.lean.in",
-                       "V13FractionVerifyPointWork.lean.in",
+                       "V13FractionVerifyPointWork.lean.in", "V13FractionVerifySaved.lean.in",
+                       "V13FractionVerifySavedRead.lean.in", "V13FractionVerifySavedEq.lean.in",
+                       "V13FractionVerifySavedStep.lean.in", "V13FractionVerifySavedLoop.lean.in",
+                       "V13FractionVerifyRebuild.lean.in", "V13FractionVerifyRebuildPrice.lean.in",
+                       "V13FractionVerifyContinuationWeight.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2040,7 +2044,10 @@ def main():
                      "collectFolds", "foldReceipt", "basePayments", "baseClaim", "extPayments",
                      "laterClaim", "responseTotals", "challenges9Size", "combinedAlphas",
                      "RemainingWords.head", "CompactBill.runs", "compactLoop", "compactExact", "copyLoop",
-                     "readWeights64", "slopeBase", "transportPoint", "transportLoop", "propagateOne"):
+                     "readWeights64", "slopeBase", "transportPoint", "transportLoop", "propagateOne",
+                     "savedNext", "savedPointAt", "saveVerifierReply", "registeredSaved", "savedUpdate",
+                     "SavedBill.runs", "savedLoop", "addSaved", "remainingDrop", "rebuildExact",
+                     "WeightRebuild.agrees", "rebuildTotals", "continuationWeights"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

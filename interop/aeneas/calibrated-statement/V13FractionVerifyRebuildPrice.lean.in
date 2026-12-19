@@ -1,0 +1,107 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (indexAt)
+open WhirFinalWeights (Saved)
+open WhirFinalWeights renaming accumulate → addDeferred
+open WhirCosetEvaluation renaming domain → evalDomain
+variable {T : Usize} (bits : Usize) (r : WhirSaved T)
+    (j : Usize) (zs : List K)
+local notation "Order" => WhirSaved.ordered r
+local notation "RawGamma" => WhirSaved.gamma r
+
+variable (g : K) (gamma : r.gamma = bankCell g) (pending : RemainingWords a xs i)
+local notation "AccAt" => whir_accumulate whirField verifyScale verifyWeights whirDomain ()
+
+open WhirFinalWeights (rebuild)
+variable (r₁ : WhirSaved 106#usize) (r₂ : WhirSaved 78#usize)
+    (r₃ : WhirSaved 47#usize) (x y z₃ : Saved K)
+    (first : SavedRead 15#usize r₁ x) (second : SavedRead 13#usize r₂ y)
+    (third : SavedRead 12#usize r₃ z₃)
+local notation "Rebuild" => whir_rebuild whirField verifyScale verifyWeights whirDomain ()
+local notation "Start" => compact xs (2^15) f
+local notation "Mid" => (fun m => Saved.add x (List.drop 2 xs) m (Start m))
+local notation "End" => (fun m => Saved.add y (List.drop 5 xs) m (Mid m))
+
+open WhirFinalWeights (sequential reconstruction)
+variable (a₁ : Fin 2 → K) (a₂ a₃ : Fin 3 → K) (last : Fin 1 → K)
+local notation "All" => challenges9 a₁ a₂ a₃ last
+local notation "Eager" => sequential (List.ofFn a₁) (List.ofFn a₂) (List.ofFn a₃)
+    (List.ofFn last) f x y z₃
+
+theorem WeightRebuild.agrees {out scratch}
+    (got : WeightRebuild a All f v r₁ r₂ r₃ x y z₃ out scratch) :
+    CellRange out Eager 0 64 := by
+  intro j lo hi
+  obtain ⟨u,read,eq⟩ := got.cells j lo hi
+  exact ⟨u,read,eq.trans (reconstruction _ _ _ _ f x y z₃
+    (List.length_ofFn) (List.length_ofFn) (List.length_ofFn) (List.length_ofFn) j.val hi).symm⟩
+
+/-- These counts cover the original weight binds, point transport,
+field splits and additions. The copy is charged separately. -/
+structure RebuildPrice where
+  binds : ℕ
+  transports : ℕ
+  splits : ℕ
+  additions : ℕ
+  squares : ℕ
+  copies : ℕ
+
+def rebuildPrice : RebuildPrice :=
+  let points := (106+1) + (78+1) + (47+1)
+  ⟨32768-64,(106+1)*7+(78+1)*4+(47+1),points*63,points*64,points*5,64⟩
+
+theorem rebuildTotals :
+    rebuildPrice = ⟨32704,1113,14742,14976,1170,64⟩ ∧
+      (106+1)*8192 + (78+1)*1024 + (47+1)*128 = 963584 :=
+  ⟨rfl,rfl⟩
+
+end
+end v13_kernel
