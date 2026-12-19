@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N)
+  (z : K) (k : ℕ) (w : Option LiftTriple) (size : N.val = b.size)
+  (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+4*before b i))
+
+include size roots in
+theorem liftVisit (small : LiftBound b w) (x : SourceId b) (i : Usize) (pos : i.val = x.val)
+    (t : SparseWords) (room : (sparseTerms t).length + liftWidth w ≤ Usize.max) :
+    ∃ y j, liftBody v z w (t,P x.val,i) = ok (cont (y,P (x.val+1),j)) ∧
+      j.val = x.val+1 ∧ ColumnEmit t y (visit b z w k x) (liftUnits b w x) := by
+  obtain ⟨r,read,vr⟩ := aliasRead b v size roots i x pos
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by
+    have h : b.size ≤ 25 := le_trans small (by split <;> decide)
+    change i.val+1 ≤ _
+    omega)
+  change j.val = i.val+1 at vj
+  have yes : i < N := by change i.val < N.val; omega
+  dsimp only
+  rw [WhirNativeFractionLiftRank.next,visit,liftUnits]
+  by_cases eq : srcRep b x = x
+  · have same : r = i := UScalar.eq_of_val_eq (by rw [vr,pos,eq])
+    simp only [ite_eq_left eq]
+    rw [Nat.mul_add,Nat.mul_one,← Nat.add_assoc,pow_add z _ 4]
+    obtain ⟨y,run,done⟩ := liftLocal b z w small x i pos (z^(k+4*before b x.val)) t room
+    refine ⟨y,j,?_,by omega,done⟩
+    simp only [liftBody,lanes.ledger.lift_rows_loop.body,yes,ite_true,read,same,
+      run,ledgerTimes,ej,bind_tc_ok]
+  · have ne : r ≠ i := fun h => eq (Fin.ext (by rw [← vr,← pos,h]))
+    simp only [ite_eq_right eq,Nat.add_zero]
+    refine ⟨t,j,?_,by omega,.empty t⟩
+    simp only [liftBody,lanes.ledger.lift_rows_loop.body,yes,ite_true,read,
+      ite_eq_right ne,ej,bind_tc_ok]
+
+end
+end v13_kernel

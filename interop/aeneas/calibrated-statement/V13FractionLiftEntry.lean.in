@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+abbrev LiftTriple := WhirNativeFractionLiftSlot.Triple
+abbrev LiftMatrices := Array Square 3#usize
+
+def columnScalar (c : Four) (j : Fin 4) : Four :=
+  Array.make 4#usize [item4 c j,0#u64,0#u64,0#u64]
+
+theorem liftEntryHorner (z : K) (c : Four) :
+    lanes.ledger.lift_entry (bankCell z) c =
+      ok (bankCell (otpHorner z (fromColumn ∘ columnScalar c))) := by
+  have e := bankHornerExact (bankCell z) (columnScalar c) (Array.repeat 4#usize 0#u64)
+  rw [decodeGateWord,emitZero,zero_add] at e
+  simp only [lanes.ledger.lift_entry,lanes.gate_next,read4 _ 0#usize 0 rfl,
+    read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok]
+  exact e
+
+theorem liftEntry (z c : K) :
+    lanes.ledger.lift_entry (bankCell z) (bankCell c) = ok (bankCell (form z c)) := by
+  have f : fromColumn ∘ columnScalar (bankCell c) =
+      fun j => WhirPulled.lift (basis.equivFun c j) := by
+    funext j
+    rw [Function.comp_apply,columnScalar,tableBase]
+    exact congrArg WhirPulled.lift (congrFun (bankCellField c) j)
+  rw [liftEntryHorner,f,form,Fin.sum_univ_four,otpHorner]
+  apply congrArg Result.ok
+  apply congrArg bankCell
+  simp only [Fin.val_zero,Fin.val_one,show (2 : Fin 4).val = 2 from rfl,
+    show (3 : Fin 4).val = 3 from rfl]
+  ring
+
+end
+end v13_kernel

@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open NativeRootMessage (Digest)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirNativeFractionGateLocations (L R)
+open WhirNativeFractionLiftPhysical (last)
+open WhirNativeFractionLiftGroup (topWeights)
+open WhirNativeFractionTermLayout (top)
+open WhirUsedSources (count)
+open lanes.chain (LayerProof)
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest) (z : K)
+  (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+local notation "LB" => WhirGkrTerminal.Data.bank (blind a)
+local notation "RB" => WhirGkrTerminal.Data.bank (switchBank b)
+local notation "LeftK" => (132 + count LB)
+local notation "RightK" => (262231 + count RB)
+local notation "StartL" => Vec.with_capacity (Usize × Four) 488#usize
+
+variable (d : NativePlan) (l : FracResponse)
+local notation "U" => WhirGkrCircuit.Plan.left d
+local notation "Layers" => Vec.deref (FracResponse.layers l)
+local notation "Top" => topWeights z U
+local notation "RunL" => lanes.ledger.lifts (bankCell z) u v Layers
+local notation "First" => LiftBankWork LB (Prod.fst u) z LeftK Top
+local notation "Second" => LiftBankWork RB (Prod.fst v) z RightK none
+
+theorem liftFinalRho (ws : Vec Four) (e : ws.val = fracRhos U top)
+    (idx : Usize) (j : Fin 3) (pos : idx.val = j.val+17) :
+    Vec.index (core.slice.index.SliceIndexUsizeSlice Four) ws idx = ok (bankCell (last U j)) := by
+  have bound : idx.val < ws.val.length := by
+    rw [e,fracRhos,List.length_ofFn]
+    change idx.val < 19+1
+    omega
+  obtain ⟨v,read,h⟩ := WP.spec_imp_exists (Vec.index_usize_spec ws idx bound)
+  change Vec.index_usize ws idx = _
+  rw [read,h]
+  simp only [e,fracRhos,List.getElem_ofFn]
+  apply congrArg Result.ok
+  apply congrArg bankCell
+  refine Eq.trans (congrArg ((U).layers top).rho
+    (show (⟨idx.val,_⟩ : Fin (top.val+1)) = ⟨j.val+17,by change j.val+17 < 19+1; omega⟩ from
+      Fin.ext pos)) ?_
+  fin_cases j <;> rfl
+
+theorem liftExecution (maps : SourcePair a b u v) (plan : LedgerData U l)
+    {t y : SparseWords} (first : First StartL t) (second : Second t y) : RunL = ok (some y) := by
+  have size := liftSizes a b u v maps
+  have hl : ¬ u.2 > 72#usize := Nat.not_lt.mpr (le_trans size.first (by decide))
+  have hr : ¬ v.2 > 100#usize := Nat.not_lt.mpr (le_trans size.second (by decide))
+  have len : Slice.len Layers = 20#usize := UScalar.eq_of_val_eq plan.count
+  obtain ⟨j,get,_,_,rho⟩ := plan.read top 19#usize rfl
+  have width : Vec.len j.rho = 20#usize := UScalar.eq_of_val_eq (ledgerRhoLen U top j.rho rho)
+  have x := liftFinalRho d j.rho rho 17#usize 0 rfl
+  have y := liftFinalRho d j.rho rho 18#usize 1 rfl
+  obtain ⟨⟨i,ei,_,e1,_⟩,⟨q,eq,_,e2,_⟩⟩ := liftPowers a b z u v maps
+  have pow : z*z*(z*z) = z^4 := by ring
+  have run := first.call
+  have finish := second.call
+  simp only [Option.map_none] at finish
+  simp only [topWeights,Option.map_some] at run
+  simp only [lanes.ledger.lifts,ite_eq_right hl,ite_eq_right hr,len,get,width,bne_self_eq_false,
+    Bool.false_eq_true,ite_false,x,y,liftWeights,ledgerTimes,pow,ei,e1,run,eq,e2,
+    finish,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open NativeRootMessage (Digest)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirNativeFractionGateLocations (L R)
+open WhirNativeFractionLiftPhysical (last)
+open WhirNativeFractionLiftGroup (topWeights)
+open WhirNativeFractionTermLayout (top)
+open WhirUsedSources (count)
+open lanes.chain (LayerProof)
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest) (z : K)
+  (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+local notation "LB" => WhirGkrTerminal.Data.bank (blind a)
+local notation "RB" => WhirGkrTerminal.Data.bank (switchBank b)
+local notation "LeftK" => (132 + count LB)
+local notation "RightK" => (262231 + count RB)
+local notation "StartL" => Vec.with_capacity (Usize × Four) 488#usize
+
+structure LiftSizes : Prop where
+  left : u.2.val + 4 * Fintype.card (Fixed LB) = 72
+  right : v.2.val + 4 * Fintype.card (Fixed RB) = 100
+  first : u.2.val ≤ 68
+  second : v.2.val ≤ 96
+
+theorem liftSizes (maps : SourcePair a b u v) : LiftSizes a b u v := by
+  have l : u.2.val + 4 * Fintype.card (Fixed LB) = 72 := by
+    rw [maps.rotation.rows]
+    exact liftCoverage (blind a) rfl
+  have r : v.2.val + 4 * Fintype.card (Fixed RB) = 100 := by
+    rw [maps.switching.rows]
+    exact liftCoverage (switchBank b) rfl
+  have less {t n limit : ℕ} (eq : t+4*n = limit) (pos : 0 < n) : t ≤ limit-4 := by omega
+  exact ⟨l,r,less l (liftActive LB),less r (liftActive RB)⟩
+
+theorem liftPowers (maps : SourcePair a b u v) :
+    MultiPower z 132#usize u.2 LeftK 8 ∧ MultiPower z 262231#usize v.2 RightK 19 := by
+  have size := liftSizes a b u v maps
+  have le : count LB ≤ 68 := maps.rotation.rows ▸ size.first
+  have bound : count RB ≤ 96 := maps.switching.rows ▸ size.second
+  constructor
+  · apply multPowerRun z _ _ _ _ (by omega) _ (by norm_num; omega) (by norm_num; omega)
+    rw [maps.rotation.rows]
+    rfl
+  · apply multPowerRun z _ _ _ _ (by omega) _ (by norm_num; omega) (by norm_num; omega)
+    rw [maps.switching.rows]
+    rfl
+
+end
+end v13_kernel

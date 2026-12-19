@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N)
+  (z : K) (k : ℕ) (w : Option LiftTriple) (size : N.val = b.size)
+  (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+4*before b i))
+
+structure LiftBankWork (x y : SparseWords) : Prop where
+  call : lanes.ledger.lift_rows x v (bankCell z) (bankCell (z^4)) (bankCell (z^k))
+    (w.map liftMatrices) = ok y
+  steps : WriterLoop (liftBody v z w) (x,bankCell (z^k),0#usize) y b.size
+  written : ColumnEmit x y (bank b z w k) (liftWidth w * Fintype.card (Fixed b))
+
+include size roots in
+theorem liftBank (small : LiftBound b w) (t : SparseWords)
+    (room : (sparseTerms t).length + b.size*liftWidth w ≤ Usize.max) :
+    ∃ y, LiftBankWork b v z k w t y := by
+  obtain ⟨y,path,done⟩ := liftLoop b v z k w size roots small t room
+  exact ⟨y,path.run,path,done⟩
+
+theorem liftCoverage {s : WhirLookupRegistration.Setup} (d : WhirGkrTerminal.Data s)
+    (flat : d.shape.extra = 0) :
+    WhirUsedSources.count d.bank + 4 * Fintype.card (WhirLiftSource.Rep d) = d.bank.size*4 := by
+  have cover := WhirNativeFractionPbsSlots.coverage d
+  rw [Fintype.card_prod,Fintype.card_fin] at cover
+  rw [show 4+d.shape.extra = 4 by omega,Nat.mul_comm _ 4] at cover
+  exact cover.trans (congrArg (d.bank.size*·) (by omega))
+
+theorem liftActive : 0 < Fintype.card (Fixed b) :=
+  Fintype.card_pos_iff.mpr ⟨srcRep b ⟨0,b.used⟩,WhirUsedSources.fixed b _⟩
+
+end
+end v13_kernel

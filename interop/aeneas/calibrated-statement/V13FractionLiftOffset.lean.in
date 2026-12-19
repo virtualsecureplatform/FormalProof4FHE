@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem liftOffsets (x : SparseWords) (o k : Usize) (p : K) (w : Fin 4 → K)
+    (cap : o.val + k.val + 4 ≤ 32264) (room : (sparseTerms x).length+4 ≤ Usize.max) :
+    ∃ i y, o + k = ok i ∧ lanes.ledger.lift_block x i (bankCell p) (liftSquare w) = ok y ∧
+      ColumnEmit x y (pulled (o.val+k.val) p w) 4 := by
+  obtain ⟨i,step,h⟩ := fracOffset o k (by omega)
+  obtain ⟨y,run,done⟩ := liftBlock x i p w (by omega) room
+  rw [h] at done
+  exact ⟨i,y,step,run,done⟩
+
+theorem geomOffsets (x : SparseWords) (o k : Usize) (p z : K)
+    (cap : o.val + k.val + 4 ≤ 32264) (room : (sparseTerms x).length+4 ≤ Usize.max) :
+    ∃ i y, o + k = ok i ∧ lanes.ledger.geometric x i (bankCell p) (bankCell z) = ok y ∧
+      ColumnEmit x y (geometric (o.val+k.val) p z) 4 := by
+  obtain ⟨i,step,h⟩ := fracOffset o k (by omega)
+  obtain ⟨y,run,done⟩ := geometricRun x i p z (by omega) room
+  rw [h] at done
+  exact ⟨i,y,step,run,done⟩
+
+theorem liftFour (i : Usize) (h : i.val < 186) :
+    ∃ k, 4#usize * i = ok k ∧ k.val = 4*i.val := by
+  obtain ⟨k,run,pos⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 4#usize) (y := i)
+    (show 4*i.val ≤ Usize.max from le_trans (by omega : 4*i.val ≤ 744) (by scalar_tac)))
+  exact ⟨k,run,pos⟩
+
+theorem liftReads (w : LiftTriple) :
+    Array.index_usize (liftMatrices w) 0#usize = ok (liftSquare w.1) ∧
+    Array.index_usize (liftMatrices w) 1#usize = ok (liftSquare w.2.1) ∧
+    Array.index_usize (liftMatrices w) 2#usize = ok (liftSquare w.2.2) := by
+  have read (i : Usize) (h : i.val < 3) : Array.index_usize (liftMatrices w) i =
+      ok ((liftMatrices w).val[i.val]'(by rw [Array.length_eq]; exact h)) := by
+    obtain ⟨v,run,e⟩ := WP.spec_imp_exists (Array.index_usize_spec (liftMatrices w) i
+      (by rw [Array.length,Array.length_eq]; exact h))
+    rw [run,e]
+  exact ⟨read _ (by decide),read _ (by decide),read _ (by decide)⟩
+
+end
+end v13_kernel
