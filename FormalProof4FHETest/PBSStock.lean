@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCoupledLocal
+import FormalProof4FHE.TFHE.PBSRadiusShare
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -386,6 +386,29 @@ example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) 
     (hn : (Cone.schedule n os o).length ≤ 847) :
     (stockLaw rows (n+1)).real (Set.ofPred (Coupled.fault 55 b t os o)) ≤ 1/2^40 :=
   Coupled.cone55 b t rows os o h hn
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Radius.accepts n os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Radius.outputFailure b t os)) ≤ os.length * (1/2^40) :=
+  Radius.output55 b rows t os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Slide.check n os) (hn : os.length ≤ 847) :
+    (stockLaw rows (n+1)).real {v | Radius.missed b t 55 v os} ≤ os.length * (1/2^42) :=
+  Radius.used42 b rows t os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
+    (stockLaw rows 3).real (Set.ofPred (Radius.outputFailure b t Cone.exampleGates)) ≤ 1/2^40 :=
+  Radius.example55 rows t b
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (k : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Radius.outputFailure b t (Cone.fan 10 k))) ≤ 1/2^40 :=
+  Radius.fan55 rows t b 10 k (by decide)
 
 end Conventional
 

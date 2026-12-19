@@ -2583,6 +2583,14 @@ import FormalProof4FHE.TFHE.PBSCoupledBands
 import FormalProof4FHE.TFHE.PBSCoupledFault
 import FormalProof4FHE.TFHE.PBSCoupledRate
 import FormalProof4FHE.TFHE.PBSCoupledLocal
+import FormalProof4FHE.TFHE.PBSRadiusInput
+import FormalProof4FHE.TFHE.PBSRadiusRead
+import FormalProof4FHE.TFHE.PBSRadiusJoint
+import FormalProof4FHE.TFHE.PBSRadiusProgram
+import FormalProof4FHE.TFHE.PBSRadiusScope
+import FormalProof4FHE.TFHE.PBSRadiusStock
+import FormalProof4FHE.TFHE.PBSRadiusDecode
+import FormalProof4FHE.TFHE.PBSRadiusShare
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

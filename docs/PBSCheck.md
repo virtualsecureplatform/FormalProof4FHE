@@ -647,6 +647,55 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Stock circuits at 1/55 turn
+
+[**Radius.output55**](../FormalProof4FHE/TFHE/PBSRadiusDecode.lean)
+bounds the probability that *any* output of a fixed program of $G$
+conventional stock NANDs fails its check by $G/2^{40}$ when
+[$\texttt{Radius.accepts}$](../FormalProof4FHE/TFHE/PBSRadiusProgram.lean)
+holds. For each gate, its reduced ancestor list, including the gate,
+must pass the branching check and contain at most 847 instructions.
+Program width, duplicate gates and the number of primary inputs are
+unrestricted. All bits are fixed before the primitive draw. The check
+uses one key for the entire circuit.
+
+A word passes exactly if it decodes to the intended Boolean result
+and its phase equals the intended center plus a signed integer $e$
+modulo $2^{32}$, with $|e|\le 78{,}090{,}314$. The equivalence to
+strict circular distance below $1/55$ is proved in `Radius.word_iff`.
+The check compares against the *correct* circuit, even if an earlier
+instruction has failed.
+
+Two joint estimates include every operand read as well as every gate
+output. Unused inputs incur no charge.
+
+* If the program itself passes the branching check and $G\le847$,
+  [**Radius.branching55**](../FormalProof4FHE/TFHE/PBSRadiusStock.lean)
+  proves $2^{-44}+2^{-630}+G(2^{-79}+85/2^{50})$.
+  This gives $G/2^{42}$ for nonempty programs, including self-NAND
+  chains, and one $2^{-40}$ budget through 11 gates.
+* For a program passing the per-gate check, sum the lengths of its
+  reduced lists to obtain $M$. The bound from
+  [**Radius.certified**](../FormalProof4FHE/TFHE/PBSRadiusScope.lean)
+  is $2^{-44}+2^{-630}+G/2^{79}+(M+84G)/2^{50}$.
+  The integer test $M+84G\le959$ suffices for one $2^{-40}$ budget.
+  The nine-gate reconvergent example satisfies this test.
+
+[**Radius.share55**](../FormalProof4FHE/TFHE/PBSRadiusShare.lean)
+charges the output guarantee once per distinct instruction in the
+globally compressed circuit if its per-gate check passes. In
+particular, ten self-NANDs followed by any positive number of identical
+consumers of the last output fit a single $2^{-40}$ budget.
+
+For arbitrary wiring, `Radius.arbitrary55` uses the second estimate
+with $M$ summed over passing lists and adds the probability of
+`Radius.remainder`. This event requires an ordinary secret, safe
+primary reads, and a first miss at a rejected gate where the actual
+translation test also fails. The structural check alone cannot certify
+that this probability is small for every circuit. The quantities
+are joint probabilities over the primitive samples, with no conditioning
+on the preceding gates having succeeded.
+
 #### Joint concentration at 1/55 turn
 
 [**Coupled.local55**](../FormalProof4FHE/TFHE/PBSCoupledLocal.lean)
