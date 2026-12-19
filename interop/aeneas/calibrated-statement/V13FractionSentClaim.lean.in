@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open WhirForkCache (commits)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirConcreteV13Profile (aux)
+open WhirAuxFork (Parent)
+open WhirHonestCommitPlan (Gap)
+open TranscriptFrame (encodeMany)
+open WhirForkVerifier (Wire)
+open WhirHonestCompleteBody renaming body → strip
+
+open WhirHonestStreamDesign (Request)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestNativeDispatch (fill)
+open WhirHonestHeader (Header)
+open WhirHonestNativeMaskSend (submit)
+open InputIndexedOracle (World)
+
+open WhirConcreteV13Protocol (Pads job prove)
+open WhirDynamicScript (Slot)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend)
+open WhirHonestStreamDesign renaming Request → SentRequest
+local notation "OutAt" => nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 330000 in
+theorem provedOutput (q : SentRequest) (sent : prove t v p slot = some q) :
+    (freeze q).claim = WhirDynamicBinding.statement t (job v p) OutAt := by
+  unfold prove WhirConcreteV13Protocol.guarded at sent
+  split at sent
+  · unfold WhirConcreteV13Protocol.sender WhirHonestNativeMaskProtocol.send
+      WhirHonestNativeMaskSender.send WhirHonestNativeMaskSender.fromJob
+      WhirHonestNativeMaskSend.send at sent
+    dsimp only at sent
+    split at sent
+    · exact submittedOutput t p v built cpu _ _ _ _ q sent
+    · contradiction
+  · contradiction
+
+end
+end v13_kernel

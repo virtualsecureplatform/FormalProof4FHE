@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionSentReady\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionSentEvent\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1365,7 +1365,14 @@ def main():
                        "V13FractionSentCumulative.lean.in", "V13FractionSentSubmitted.lean.in",
                        "V13FractionSentFinish.lean.in", "V13FractionSentWork.lean.in",
                        "V13FractionSentRun.lean.in", "V13FractionSentTop.lean.in",
-                       "V13FractionSentPublic.lean.in",
+                       "V13FractionSentPublic.lean.in", "V13FractionSentSize.lean.in",
+                       "V13FractionSentOpenSize.lean.in", "V13FractionSentVolume.lean.in",
+                       "V13FractionSentActual.lean.in", "V13FractionSentResult.lean.in",
+                       "V13FractionSentPlan.lean.in", "V13FractionSentOutput.lean.in",
+                       "V13FractionSentClaim.lean.in", "V13FractionSentChecked.lean.in",
+                       "V13FractionSentSend.lean.in", "V13FractionSentJob.lean.in",
+                       "V13FractionSentAvailable.lean.in", "V13FractionSentOnline.lean.in",
+                       "V13FractionSentProve.lean.in", "V13FractionSentRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1452,7 +1459,10 @@ def main():
                    "WhirNativeFractionExchange", "WhirNativeFractionExchangeReady",
                    "WhirNativeFractionSubdomain", "WhirNativeFractionResponses",
                    "WhirNativeFractionShiftTotals", "WhirNativeFractionInsert", "WhirNativeFractionPath",
-                   "WhirNativeFractionPathGroups", "WhirNativeFractionSent", "WhirNativeFractionSentReady"):
+                   "WhirNativeFractionPathGroups", "WhirNativeFractionSent",
+                   "WhirNativeFractionSentReady", "WhirNativeFractionSentShape",
+                   "WhirNativeFractionSentSample", "WhirNativeFractionSentLive",
+                   "WhirNativeFractionSentEvent"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1849,7 +1859,11 @@ def main():
                      "sharedSuccess", "sharedStopped", "submittedStages", "sentCombine", "noStop",
                      "tookEta", "sentEta", "quoteArithmetic", "wholeLimits", "proofCharge",
                      "postCumulative", "postPaymentBound", "submittedLive", "sentFinishAt", "sentCharge",
-                     "sentRun", "registeredSubmission", "publicSubmission"):
+                     "sentRun", "registeredSubmission", "publicSubmission", "payloadExact", "usedQueries",
+                     "proofBytes", "proofVariableLimit", "allProofLengths", "allFieldsLength",
+                     "sentVolume", "sentActual", "fieldsRun", "packRequest", "submittedOutput",
+                     "provedOutput", "provedChecked", "issueFields", "sendFields", "proverReadyBound",
+                     "proverReady", "proveFields", "provedFields", "registeredProver"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1868,7 +1882,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionSentReady '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionSentEvent '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
