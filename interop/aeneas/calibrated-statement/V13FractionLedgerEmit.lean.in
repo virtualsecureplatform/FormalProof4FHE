@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+theorem ledgerTimes (a b : K) :
+    lanes.ledger.times (bankCell a) (bankCell b) = ok (bankCell (a*b)) := by
+  simp only [lanes.ledger.times,gateProductExact,decodeGateWord,emitZero,add_zero]
+
+theorem ledgerFactor (p u x : K) :
+    lanes.ledger.factor (bankCell p) (bankCell u) (bankCell x) =
+      ok (bankCell (p * (u*x + (1-u)*(1-x)))) := by
+  simp only [lanes.ledger.factor,gateOne,gateDifferenceExact,gateLineExact,ledgerTimes,bind_tc_ok]
+  ring_nf
+
+inductive LedgerSteps : SparseWords → SparseWords → ℕ → Prop
+  | empty (x) : LedgerSteps x x 0
+  | block {o p x y} (steps : EmitSteps (lanes.append_block_loop.body o p) x 0#usize y 4) :
+      LedgerSteps x y 4
+  | append {x y z m n} (a : LedgerSteps x y m) (b : LedgerSteps y z n) :
+      LedgerSteps x z (m+n)
+
+structure LedgerEmit (x y : SparseWords) (t : Terms) (n : ℕ) : Prop where
+  terms : sparseTerms y = sparseTerms x ++ t
+  fits : Fits usable t
+  count : t.length = n
+  steps : LedgerSteps x y n
+
+variable {x y z : SparseWords} {t u : Terms} {m n : ℕ}
+
+theorem LedgerEmit.empty (x) : LedgerEmit x x [] 0 :=
+  ⟨(List.append_nil _).symm,WhirAuxBuilder.zeroTerms _,rfl,.empty x⟩
+
+theorem LedgerEmit.append (a : LedgerEmit x y t m) (b : LedgerEmit y z u n) :
+    LedgerEmit x z (t ++ u) (m+n) :=
+  ⟨by rw [b.terms,a.terms,List.append_assoc],fits_append a.fits b.fits,
+    by rw [List.length_append,a.count,b.count],.append a.steps b.steps⟩
+
+theorem LedgerEmit.length (a : LedgerEmit x y t m) :
+    (sparseTerms y).length = (sparseTerms x).length + m := by
+  rw [a.terms,List.length_append,a.count]
+
+theorem ledgerPush (x : SparseWords) (o : Usize) (i : ℕ) (w : K)
+    (off : o.val = i*4) (fit : i < 2048) (room : (sparseTerms x).length + 4 ≤ Usize.max) :
+    ∃ y, lanes.append_block x o (bankCell w) = ok y ∧ LedgerEmit x y (limb i w) 4 := by
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨y,run,terms⟩ := emitBlock o w (by omega) x 0#usize (by decide)
+    (by simpa only [zero,Nat.sub_zero])
+  simp only [zero,Nat.sub_zero,List.drop_zero,off] at terms run
+  exact ⟨y,emitStepsRun run,terms,fits_scaled _ (fits_block (by
+    change i*4+4 ≤ 32264; omega)),by rw [limb,scaled,List.length_map,block,List.length_ofFn],
+    .block run⟩
+
+end
+end v13_kernel

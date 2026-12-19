@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+def ledgerTopPow (z : K) (e : ℕ) (i : ℕ) := z^(e + 3*i + 1)
+def ledgerTopRows (base : Usize) (z : K) (e : ℕ) {n : ℕ} (i : Fin n) :=
+  let p := ledgerTopPow z e i.val
+  topRow (base.val + 5*i.val) p (p*z) (p*z*z)
+
+def ledgerTopBody (base width : Usize) (z : K) := fun (v : LedgerState) =>
+  lanes.ledger.top_loop.body base width (bankCell z) v.1 v.2.1 v.2.2
+
+theorem ledgerTopStep (base width : Usize) (z : K) (e : ℕ) (n : ℕ) (len : width.val = n)
+    (fit : base.val+5*n ≤ 2048) (x : SparseWords) (i : Usize) (lt : i.val < n)
+    (room : (sparseTerms x).length + 20 ≤ Usize.max) :
+    ∃ y j, ledgerTopBody base width z (x,bankCell (ledgerTopPow z e i.val),i) =
+      ok (cont (y,bankCell (ledgerTopPow z e (i.val+1)),j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x y (ledgerTopRows base z e (n := n) ⟨i.val,lt⟩) 20 := by
+  let p := ledgerTopPow z e i.val
+  have test : i < width := by change i.val < width.val; omega
+  obtain ⟨a,b,o,ea,eb,eo,vo⟩ := ledgerOff base 5#usize i
+    (by change base.val + 5*i.val < _; omega)
+  change o.val = (base.val + 5*i.val)*4 at vo
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨o2,e2,v2⟩ := fracOffset o 8#usize (by change o.val+8 ≤ _; omega)
+  change o2.val = o.val+8 at v2
+  obtain ⟨x1,r1,h1⟩ := ledgerPush x o2 (base.val + 5*i.val + 2) p
+    (by omega) (by omega) (by omega)
+  obtain ⟨o3,e3,v3⟩ := fracOffset o 12#usize (by change o.val+12 ≤ _; omega)
+  change o3.val = o.val+12 at v3
+  obtain ⟨x2,r2,h2⟩ := ledgerPush x1 o3 (base.val + 5*i.val + 3) (p*z)
+    (by omega) (by omega) (by rw [h1.length]; omega)
+  obtain ⟨o4,e4,v4⟩ := fracOffset o 16#usize (by change o.val+16 ≤ _; omega)
+  change o4.val = o.val+16 at v4
+  obtain ⟨x3,r3,h3⟩ := ledgerPush x2 o4 (base.val + 5*i.val + 4) (p*z*z)
+    (by omega) (by omega) (by rw [h2.length,h1.length]; omega)
+  obtain ⟨x4,r4,h4⟩ := ledgerPush x3 o (base.val + 5*i.val + 0) (-(p*z*z))
+    (by omega) (by omega) (by rw [h3.length,h2.length,h1.length]; omega)
+  obtain ⟨o1,e1,v1⟩ := fracOffset o 4#usize (by change o.val+4 ≤ _; omega)
+  change o1.val = o.val+4 at v1
+  obtain ⟨x5,r5,h5⟩ := ledgerPush x4 o1 (base.val + 5*i.val + 1) (-(p*z*z))
+    (by omega) (by omega) (by rw [h4.length,h3.length,h2.length,h1.length]; omega)
+  have power : p*z*z*z = ledgerTopPow z e (i.val+1) := by
+    unfold p ledgerTopPow
+    ring
+  have neg : lanes.gate_difference (Array.repeat 4#usize 0#u64) (bankCell (p*z*z)) =
+      ok (bankCell (-(p*z*z))) := by
+    have h := gateDifferenceExact 0 (p*z*z)
+    rw [coreZero,zero_sub] at h
+    exact h
+  refine ⟨x5,j,?_,vj,((((h1.append h2).append h3).append h4).append h5)⟩
+  change lanes.ledger.top_loop.body base width (bankCell z) x (bankCell p) i = _
+  simp only [lanes.ledger.top_loop.body,test,ite_true,ea,eb,eo,ledgerTimes,bind_tc_ok,
+    neg,e2,r1,e3,r2,e4,r3,r4,e1,r5,ej,power]
+
+theorem ledgerTopExact (base width : Usize) (z : K) (e : ℕ) (n : ℕ) (len : width.val = n)
+    (fit : base.val+5*n ≤ 2048) (x : SparseWords)
+    (room : (sparseTerms x).length + n*20 ≤ Usize.max) :
+    ∃ y, lanes.ledger.top x base width (bankCell z) (bankCell (z^(e+1))) =
+        ok (bankCell (ledgerTopPow z e n),y) ∧
+      WriterLoop (ledgerTopBody base width z) (x,bankCell (z^(e+1)),0#usize) (bankCell (ledgerTopPow z e n),y) n ∧
+      LedgerEmit x y (joined (ledgerTopRows base z e (n := n))) (n*20) := by
+  have stop (v : SparseWords) (i : Usize) (h : i.val = n) :
+      ledgerTopBody base width z (v,bankCell (ledgerTopPow z e i.val),i) =
+        ok (done (bankCell (ledgerTopPow z e n),v)) := by
+    have no : ¬ i < width := by change ¬ i.val < width.val; omega
+    simp only [ledgerTopBody,lanes.ledger.top_loop.body,no,ite_false,h]
+  obtain ⟨y,path,done⟩ := ledgerTable (ledgerTopBody base width z)
+    (fun b => (bankCell (ledgerTopPow z e n),b)) n 20 (ledgerTopPow z e) (ledgerTopRows base z e)
+    stop (ledgerTopStep base width z e n len fit) x room
+  have init : ledgerTopPow z e 0 = (z^(e+1)) := by simp [ledgerTopPow]
+  rw [init] at path
+  exact ⟨y,path.run,path,done⟩
+
+end
+end v13_kernel

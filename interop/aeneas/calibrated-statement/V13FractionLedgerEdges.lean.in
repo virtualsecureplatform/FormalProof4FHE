@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+theorem ledgerEqStart (rep : LedgerData c u) (a : Usize) (j : Index s)
+    (pos : a.val = j.val) :
+    ∃ l v, Slice.index_usize V a = ok l ∧ l.alpha = bankCell (c.layers j).alpha ∧
+      l.rho.val = fracRhos c j ∧ a + 1#usize = ok v ∧
+      Vec.len l.rho = v ∧ v.val = j.val+1 ∧
+      Vec.index (core.slice.index.SliceIndexUsizeSlice Four) l.rho 0#usize =
+        ok (bankCell ((c.layers j).rho 0)) := by
+  obtain ⟨l,read,alpha,_,rho⟩ := rep.read j a pos
+  have h := rep.small
+  have lt := j.isLt
+  obtain ⟨v,ev,vv⟩ := fracOffset a 1#usize (by change a.val+1 ≤ _; omega)
+  change v.val = a.val+1 at vv
+  exact ⟨l,v,read,alpha,rho,ev,UScalar.eq_of_val_eq (by rw [ledgerRhoLen c j _ rho]; omega),
+    by omega,ledgerWord (c.layers j).rho _ rho _ _ rfl⟩
+
+theorem ledgerEqZero (rep : LedgerData c u) (h : 0 < s.layers) :
+    lanes.ledger.equality u.fst V 0#usize =
+      ok (some (bankCell (eqValue c ⟨0,h⟩))) := by
+  obtain ⟨l,v,r,_,_,e,length,_,head⟩ := ledgerEqStart c u rep 0#usize ⟨0,h⟩ rfl
+  simp only [lanes.ledger.equality,r,bind_tc_ok,e,length,bne_self_eq_false,Bool.false_eq_true,
+    ite_false,ite_true,head,gateOne,rep.first,ledgerFactor,one_mul]
+  rw [eqValue,Fin.prod_univ_succ]
+  simp only [Finset.univ_eq_empty,Finset.prod_empty,mul_one]
+  rfl
+
+theorem ledgerEqNext (rep : LedgerData c u) (a : Usize) (k : ℕ) (h : k+1 < s.layers)
+    (pos : a.val = k+1) :
+    let j : Index s := ⟨k+1,h⟩
+    lanes.ledger.equality u.fst V a = ok (some (bankCell (eqValue c j))) ∧
+    ∃ rho old w, WriterLoop (ledgerEqBody a rho old)
+      (bankCell w,0#usize) (bankCell (eqValue c j)) (k+1) := by
+  intro j
+  let prev : Index s := ⟨k,by omega⟩
+  obtain ⟨l,v,r,_,rho,e,length,_,head⟩ := ledgerEqStart c u rep a j pos
+  have hz : a ≠ 0#usize := by scalar_tac
+  obtain ⟨b,sub,vb,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := a) (y := 1#usize) (by change 1 ≤ a.val; omega))
+  change b.val = a.val-1 at vb
+  obtain ⟨p,pr,_,mu,old⟩ := rep.read prev b (by change b.val = k; omega)
+  have el : Vec.len p.rho = a := UScalar.eq_of_val_eq
+    ((ledgerRhoLen c prev _ old).trans pos.symm)
+  let w := ledgerEq (c.layers prev).mu ((c.layers j).rho 0)
+  have size := rep.small
+  obtain ⟨run,path⟩ := ledgerEqLoop a pos (by omega) l.rho p.rho
+    (c.layers j).rho (c.layers prev).rho rho old w
+  have val : eqValue c j =
+      w * ∏ i : Fin (k+1), ledgerEq ((c.layers prev).rho i) ((c.layers j).rho i.succ) := by
+    rw [eqValue,Fin.prod_univ_succ]
+    rfl
+  rw [val]
+  refine ⟨?_,_,_,_,path⟩
+  simp only [lanes.ledger.equality,r,bind_tc_ok,e,length,bne_self_eq_false,Bool.false_eq_true,
+    ite_false,hz,sub,pr,el,head,gateOne,mu,ledgerFactor,one_mul]
+  dsimp only [w,ledgerEq] at run
+  rw [run,bind_tc_ok]
+  rfl
+
+theorem ledgerEqExact (rep : LedgerData c u) (a : Usize) (j : Index s) (pos : a.val = j.val) :
+    lanes.ledger.equality u.fst V a = ok (some (bankCell (eqValue c j))) ∧
+      (j.val = 0 ∨ ∃ rho old w, WriterLoop (ledgerEqBody a rho old)
+        (bankCell w,0#usize) (bankCell (eqValue c j)) j.val) := by
+  rcases j with ⟨_|k,h⟩
+  · have eq : a = 0#usize := UScalar.eq_of_val_eq pos
+    rw [eq]
+    exact ⟨ledgerEqZero c u rep h,.inl rfl⟩
+  · have step := ledgerEqNext c u rep a k h pos
+    exact ⟨step.1,.inr step.2⟩
+
+end
+end v13_kernel

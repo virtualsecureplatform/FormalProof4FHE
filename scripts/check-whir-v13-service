@@ -26,7 +26,7 @@ def lane_source(source):
     # The installed gate driver owns both input columns and joins the
     # extracted fork, weight, claim and scalar functions on one proof.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "5e02767d3f94eba654ab96c8597efd899eaa87c82b81f51def0c4f2b9090c3a5"
+    linear_digest = "79d7b47c6c15574605cbd83f4c191d3622ac70116bd9dabfd2cdc3fa41877b1b"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::GateStart;" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -896,6 +896,13 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
     if code.count(declaration) != 1:
         raise SystemExit("Review the registered multiplication gate layout")
     code = code.replace(declaration, "pub mod installed {\n" + installed + "}\n")
+    ledger = (source / "pcs/src/v13/fold/ledger.rs").read_text()
+    declaration = "pub(crate) mod ledger;"
+    product = "use super::super::veil::gate_product;"
+    if code.count(declaration) != 1 or ledger.count(product) != 1:
+        raise SystemExit("Review the registered sparse gate ledger")
+    ledger = ledger.replace(product, "use super::gate_product;")
+    code = code.replace(declaration, "pub mod ledger {\n" + ledger + "}\n")
     return "pub mod lanes {\n" + code.replace(imports, "use super::gold_arithmetic;").replace(
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
@@ -995,7 +1002,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionClaims\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionLedgerSender\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1171,6 +1178,12 @@ def main():
                        "V13FractionSender.lean.in", "V13FractionClaimKernel.lean.in",
                        "V13FractionClaimLinear.lean.in", "V13FractionClaimCost.lean.in",
                        "V13FractionClaimStart.lean.in", "V13FractionClaimRegistered.lean.in",
+                       "V13FractionLedgerEmit.lean.in", "V13FractionLedgerTable.lean.in",
+                       "V13FractionLedgerTop.lean.in", "V13FractionLedgerInner.lean.in",
+                       "V13FractionLedgerEquality.lean.in", "V13FractionLedgerData.lean.in",
+                       "V13FractionLedgerEdges.lean.in", "V13FractionLedgerLayer.lean.in",
+                       "V13FractionLedgerRun.lean.in", "V13FractionLedgerPower.lean.in",
+                       "V13FractionLedgerColumn.lean.in", "V13FractionLedgerClaim.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1206,7 +1219,10 @@ def main():
                    "WhirNativeFractionPoint", "WhirNativeFractionPointsAt", "WhirNativeFractionStageLogs",
                    "WhirNativeFractionReplayAt", "WhirNativeFractionRest", "WhirNativeFractionPublic",
                    "WhirNativeFractionInstalled", "WhirNativeFractionSender",
-                   "WhirNativeFractionDiagonals", "WhirNativeFractionClaims"):
+                   "WhirNativeFractionDiagonals", "WhirNativeFractionClaims",
+                   "WhirNativeFractionFreeRows", "WhirNativeFractionFreeTables",
+                   "WhirNativeFractionLedger", "WhirNativeFractionLedgerPackage",
+                   "WhirNativeFractionLedgerSender"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1482,7 +1498,14 @@ def main():
                      "senderFinishAt", "senderAt", "installRecord", "senderReady", "registeredInstall",
                      "senderClaims", "senderLinear", "claimForkStarts", "claimForkBlocks", "claimCharge",
                      "claimStart", "guardedInputs", "matchedRegistrations", "senderDiagonals",
-                     "senderTriples", "senderLookupView", "senderClaimsAt", "registeredLinear"):
+                     "senderTriples", "senderLookupView", "senderClaimsAt", "registeredLinear",
+                     "ledgerTimes", "ledgerFactor", "LedgerEmit.empty", "LedgerEmit.append",
+                     "LedgerEmit.length", "ledgerPush", "ledgerTable", "ledgerOff", "ledgerTopStep",
+                     "ledgerTopExact", "ledgerInnerStep", "ledgerInnerExact", "ledgerWord",
+                     "ledgerEqLoop", "ledgerData", "ledgerRhoLen", "ledgerEqStart", "ledgerEqZero",
+                     "ledgerEqNext", "ledgerEqExact", "ledgerLayerOffset", "ledgerLayerShape",
+                     "ledgerLayersStep", "ledgerLayers", "ledgerBranchExact", "ledgerJump",
+                     "ledgerLengths", "ledgerColumnExact", "ledgerClaimExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1501,7 +1524,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionClaims '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionLedgerSender '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+variable (rep : LedgerData c u) (base width : Usize) (z : K)
+    (start : base.val = c.stage.loc.gateBase) (len : width.val = slots s.keys)
+    (fit : base.val + 5*width.val + 3*(s.layers*width.val) ≤ 2048)
+
+include rep start len fit in
+theorem ledgerLayersStep (x : SparseWords) (a : Usize) (lt : a.val < s.layers)
+    (room : (sparseTerms x).length + slots s.keys*12 ≤ Usize.max) :
+    ∃ y b, ledgerLayerBody u base width z (x,bankCell (ledgerLayerPow c z a.val),a) =
+        ok (cont (y,bankCell (ledgerLayerPow c z (a.val+1)),b)) ∧
+      b.val = a.val+1 ∧ LedgerEmit x y (ledgerLayerRows c z ⟨a.val,lt⟩) (slots s.keys * 12) := by
+  have yes : a < Slice.len V := lt.trans_le rep.count.ge
+  let j : Index s := ⟨a.val,lt⟩
+  obtain ⟨read,_⟩ := ledgerEqExact c u rep a j rfl
+  obtain ⟨l,layer,alpha,_,_⟩ := rep.read j a rfl
+  obtain ⟨t1,t2,t3,t4,o,e1,e2,e3,e4,eo,vo,cap⟩ := ledgerLayerOffset base width a s.layers lt fit
+  rw [start,len] at vo
+  rw [len] at cap
+  obtain ⟨y,run,_,terms⟩ := ledgerInnerExact o width (c.layers j).alpha
+    (ledgerLayerPow c z a.val * eqValue c j) _ len cap x room
+  have shape := ledgerLayerShape c z j o vo
+  have small := rep.small
+  obtain ⟨b,eb,vb⟩ := fracOffset a 1#usize (by change a.val+1 ≤ _; omega)
+  have val : ledgerLayerPow c z a.val * (z*z) = ledgerLayerPow c z (a.val+1) := by
+    unfold ledgerLayerPow
+    rw [Nat.mul_add 2 a.val 1,Nat.mul_one,← pow_two,← pow_add]
+    congr 1
+  refine ⟨y,b,?_,vb,?_⟩
+  · simp only [ledgerLayerBody,lanes.ledger.branch_loop.body,yes,ite_true,read,bind_tc_ok,
+      e1,e2,e3,e4,eo,layer,alpha,ledgerTimes,run,val,eb]
+  · exact shape ▸ terms
+
+include rep start len fit in
+theorem ledgerLayers (x : SparseWords) (room :
+    (sparseTerms x).length + s.layers*(slots s.keys*12) ≤ Usize.max) :
+    ∃ y, WriterLoop (ledgerLayerBody u base width z)
+      (x,bankCell (ledgerLayerPow c z 0),0#usize) (true,y) s.layers ∧
+      LedgerEmit x y (layerPart z c) (s.layers*(slots s.keys*12)) := by
+  have stop (v : SparseWords) (i : Usize) (eq : i.val = s.layers) :
+      ledgerLayerBody u base width z (v,bankCell (ledgerLayerPow c z i.val),i) =
+        ok (done (true,v)) := by
+    have no : ¬ i < Slice.len V := by
+      change ¬ i.val < u.layers.val.length
+      rw [rep.count,eq]
+      exact Nat.lt_irrefl _
+    simp only [ledgerLayerBody,lanes.ledger.branch_loop.body,no,ite_false]
+  exact ledgerTable (ledgerLayerBody u base width z) (fun y => (true,y)) s.layers
+    (slots s.keys*12) (ledgerLayerPow c z) (ledgerLayerRows c z) stop
+    (ledgerLayersStep c u rep base width z start len fit) x room
+
+def ledgerCount (s : Setup) := slots s.keys * 20 + s.layers * (slots s.keys * 12)
+
+structure LedgerBranchWork (x y : SparseWords) : Prop where
+  path : ∃ v, WriterLoop (ledgerTopBody base width z)
+    (x,bankCell (z^(c.stage.loc.eqBase+1)),0#usize)
+    (bankCell (ledgerTopPow z c.stage.loc.eqBase (slots s.keys)),v) (slots s.keys) ∧
+    WriterLoop (ledgerLayerBody u base width z)
+    (v,bankCell (ledgerLayerPow c z 0),0#usize) (true,y) s.layers
+  writes : LedgerEmit x y (WhirNativeFractionLedger.branch z c) (ledgerCount s)
+
+include rep start len fit in
+theorem ledgerBranchExact (x : SparseWords)
+    (room : (sparseTerms x).length + ledgerCount s ≤ Usize.max) :
+    ∃ y, lanes.ledger.branch x base width (bankCell z) (bankCell (z^(c.stage.loc.eqBase+1)))
+      u.fst V = ok (true,y) ∧ LedgerBranchWork c u base width z x y := by
+  unfold ledgerCount at room
+  have cap : base.val+5*slots s.keys ≤ 2048 := by rw [← len]; omega
+  obtain ⟨v,top,p,e⟩ := ledgerTopExact base width z c.stage.loc.eqBase _ len cap x (by omega)
+  obtain ⟨y,a,b⟩ := ledgerLayers c u rep base width z start len fit v (by rw [e.length]; omega)
+  have term : joined (ledgerTopRows base z c.stage.loc.eqBase (n := slots s.keys)) =
+      topPart z c := by
+    unfold topPart
+    apply congrArg joined
+    funext i
+    simp only [ledgerTopRows,start,ledgerTopPow]
+  rw [term] at e
+  refine ⟨y,?_,⟨v,p,a⟩,e.append b⟩
+  have init : ledgerTopPow z c.stage.loc.eqBase (slots s.keys) * z = ledgerLayerPow c z 0 := by
+    simp only [ledgerTopPow,ledgerLayerPow,Nat.mul_zero,Nat.add_zero,pow_succ]
+  have run : lanes.ledger.branch_loop v base width u.fst V (bankCell (ledgerLayerPow c z 0))
+      (bankCell (z*z)) 0#usize = ok (true,y) := a.run
+  simp only [lanes.ledger.branch,top,bind_tc_ok,ledgerTimes,init,run]
+
+end
+end v13_kernel

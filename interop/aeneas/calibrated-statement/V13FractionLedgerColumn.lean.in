@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirGateBalance (balanced y)
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+
+variable (p : NativePlan) (l r : FracResponse) (z : K)
+local notation "Empty" => Vec.with_capacity (Usize × Four) 6504#usize
+local notation "TermsAt" => WhirNativeFractionLedger.column p z
+local notation "Compute" => lanes.ledger.column (bankCell z) l.fst (Vec.deref l.layers)
+    r.fst (Vec.deref r.layers)
+
+structure LedgerPlan : Prop where
+  rotation : LedgerData p.left l
+  switching : LedgerData p.right r
+  first : p.left.stage.loc.gateBase = 0
+  second : p.right.stage.loc.gateBase = 1170
+  leftOffset : p.left.stage.loc.eqBase = 0
+  rightOffset : p.right.stage.loc.eqBase = 2^18
+
+structure LedgerWork (v : SparseWords) : Prop where
+  steps : ∃ a b, LedgerEmit Empty a (block 6976) 4 ∧
+    LedgerBranchWork p.left l 0#usize 18#usize z a b ∧
+    LedgerBranchWork p.right r 1170#usize 13#usize z b v
+  jump : WriterLoop ledgerJumpBody (bankCell z,0#i32) (bankCell (z^(2^18))) 18
+  writes : LedgerEmit Empty v (WhirNativeFractionLedger.column p z) 6504
+
+theorem ledgerLengths : ledgerCount L = 4680 ∧ ledgerCount R = 1820 := by
+  rw [ledgerCount,ledgerCount,leftWidth,rightWidth]
+  exact ⟨rfl,rfl⟩
+
+theorem ledgerColumnExact (plan : LedgerPlan p l r) :
+    ∃ v, Compute = ok (some v) ∧ LedgerWork p l r z v := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have empty : sparseTerms Empty = [] := rfl
+  obtain ⟨a,first,ea⟩ := ledgerPush Empty 6976#usize 1744 1 rfl (by decide)
+    (by rw [empty,List.length_nil]; omega)
+  have unit : limb 1744 1 = block 6976 := by rw [limb,ledgerUnitBlock]
+  rw [unit] at ea
+  have va := ea.length
+  rw [empty,List.length_nil] at va
+  obtain ⟨b,run1,paid1⟩ := ledgerBranchExact p.left l plan.rotation 0#usize 18#usize z
+    plan.first.symm leftWidth.symm (by change 0+5*18+3*(20*18) ≤ 2048; decide)
+    a (by rw [ledgerLengths.1,va]; omega)
+  have vb := paid1.writes.length
+  rw [ledgerLengths.1,va] at vb
+  obtain ⟨v,run2,paid2⟩ := ledgerBranchExact p.right r plan.switching 1170#usize 13#usize z
+    plan.second.symm rightWidth.symm (by change 1170+5*13+3*(10*13) ≤ 2048; decide)
+    b (by rw [ledgerLengths.2,vb]; omega)
+  have paid := (ea.append paid1.writes).append paid2.writes
+  rw [ledgerLengths.1,ledgerLengths.2] at paid
+  obtain ⟨power,jump⟩ := ledgerJump z
+  refine ⟨v,?_,⟨a,b,ea,paid1,paid2⟩,jump,paid⟩
+  have dl : Slice.len (Vec.deref l.layers) = 20#usize := UScalar.eq_of_val_eq plan.rotation.count
+  have dr : Slice.len (Vec.deref r.layers) = 10#usize := UScalar.eq_of_val_eq plan.switching.count
+  rw [plan.leftOffset,pow_one] at run1
+  rw [plan.rightOffset] at run2
+  simp only [lanes.ledger.column,dl,dr,bne_self_eq_false,Bool.false_eq_true,ite_false,
+    gateOne,first,run1,bind_tc_ok,ite_true,power,run2]
+
+end
+end v13_kernel
