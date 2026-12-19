@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+structure QuadReceipt (w : World) (r j : ℕ) (s : State K) (pre : Input) (trials : ℕ)
+    (p : QuadPacket k) (out : WhirHonestExecute.Result k) (ls : SeedLog) (t : ℕ) : Prop where
+  both : Replay w r s j pre out ls
+  checks : ∀ i, polyRep.read (p.checks i) = out.1 i
+  points : ∀ i, p.points i = bankCell (out.2 i).2
+  state : SumInputs (advance k out.1 out.2 s) (post k out.2 pre) (trials+t) p.dst
+  valid : (advance k out.1 out.2 s).Correct
+  finalSize : (advance k out.1 out.2 s).size = s.size / 2^k
+  length : p.dst.post.val.length = pre.length + 1479*k
+  bill : Traffic ls k t (fixed k pre.length)
+  bytes : (ls.map liveOutput).sum = 8*t+64*k
+
+inductive QuadRun (w : World) (r j : ℕ) (s : State K) (pre : Input) (trials : ℕ) (k : ℕ) :
+    Option (QuadPacket k) → SeedLog → Prop
+  | stop {log} (fail : SeedRun w (program profile r 9 k s j pre) none log)
+      (limited : seedLimit 9#usize k log) : QuadRun w r j s pre trials k none log
+  | full {p out log t} (ok : QuadReceipt w r j s pre trials p out log t) :
+      QuadRun w r j s pre trials k (some p) log
+
+include h correct in
+theorem emptyQuadratic : QuadRun w r j s pre trials 0 (some (quadNil q)) [] := by
+  refine .full (out := empty) (t := 0) ⟨WhirNativeFractionQuadReplay.start w r,
+    (fun i => Fin.elim0 i),(fun i => Fin.elim0 i),h,correct,?_,?_,WhirNativeFractionMeter.empty,rfl⟩
+  · simp [advance]
+  · change q.post.val.length = pre.length
+    rw [← h.afterDraw,octets,List.length_map]
+
+end
+end v13_kernel

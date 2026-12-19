@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+variable {pre : InputIndexedOracle.Input} {trials : ℕ} (h : SumInputs s pre trials q)
+    (size : s.size = 2*n.val)
+local notation "L" => low (State.row s) (State.weight s)
+local notation "H" => high (State.row s) (State.weight s)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirGateWire (scalar ordinal)
+open WhirPublicRounds (frame)
+open WhirSharedMachine (shared)
+open WhirSharedSumcheck (alphaTag)
+variable (r j : U8) (hr : r.val < 4) (hj : j.val < 3)
+
+def quadraticLabel := Array.make 21#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,117#u8,109#u8,99#u8,104#u8,101#u8,
+  99#u8,107#u8,32#u8,112#u8,111#u8,108#u8,121#u8,32#u8,118#u8,49#u8]
+
+def alphaLabel := Array.make 22#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,117#u8,109#u8,99#u8,104#u8,101#u8,
+  99#u8,107#u8,32#u8,97#u8,108#u8,112#u8,104#u8,97#u8,32#u8,118#u8,49#u8]
+
+def quadData (p : Fin 3 → K) := do
+  let a ← emit_block (Vec.new U8) (Array.make 2#usize [r,j])
+  let b ← ArrayU644.Insts.V13_kernelStageWrite.write_stage (bankCell (p 0)) a
+  let c ← ArrayU644.Insts.V13_kernelStageWrite.write_stage (bankCell (p 1)) b
+  ArrayU644.Insts.V13_kernelStageWrite.write_stage (bankCell (p 2)) c
+
+include hr hj in
+theorem quadFrame (p : Fin 3 → K) :
+    ∃ payload out, quadData r j p = ok payload ∧
+      stage_frame quadraticLabel (Vec.deref payload) = ok out ∧ out.val.length = 139 ∧
+      octets out.val = WhirPublicRounds.frame r.val j.val (polyRep.read (quadWords p)) := by
+  have write := (emitBlockExact (Array.make 2#usize [r,j])).seq
+    ((gateScalarBytes (bankCell (p 0))).seq ((gateScalarBytes (bankCell (p 1))).seq
+      (gateScalarBytes (bankCell (p 2)))))
+  obtain ⟨v,ev,bytes⟩ := write.2 (Vec.new U8) (by change 0+(2+(33+(33+33))) ≤ _; scalar_tac)
+  have width := congrArg List.length bytes
+  rw [octets,List.length_map,List.length_append,write.1] at width
+  change v.val.length = 101 at width
+  obtain ⟨out,run,eq,len⟩ := stageFrameExact quadraticLabel (Vec.deref v) (by
+    change 17+21+v.val.length ≤ _
+    rw [width]
+    scalar_tac)
+  change out.val.length = 17+21+v.val.length at len
+  refine ⟨v,out,ev,run,by omega,?_⟩
+  rw [eq,show octets quadraticLabel.val = WhirPublicRounds.tag by decide +kernel]
+  change TranscriptFrame.encode ⟨1,WhirPublicRounds.tag,octets v.val⟩ = _
+  rw [bytes]
+  change _ = TranscriptFrame.encode ⟨1,WhirPublicRounds.tag,
+    (ordinal r.val ++ ordinal j.val) ++ WhirMultiProof.array scalar (polyRep.read (quadWords p))⟩
+  rw [WhirGateWire.ordinal_small r.val (by omega),WhirGateWire.ordinal_small j.val (by omega)]
+  rfl
+
+end
+end v13_kernel

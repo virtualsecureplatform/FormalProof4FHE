@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 100000 in
+include spec layout h correct in
+theorem quadBlock (k m : ℕ) (hr : r < 4) (hj : j+k ≤ 3)
+    (size : s.size = 2^k * m) (space : pre.length + 1479*k ≤ Usize.max)
+    (fits : trials+9*k ≤ Usize.max) :
+    ∃ out log t, checkedRounds ops domain desc r k j q = ok out ∧
+      QuadLedger k s q out t ∧ QuadRun w r j s pre trials k out log := by
+  induction k generalizing s q j pre trials with
+  | zero =>
+    exact ⟨_,[],0,rfl,.done _ _,emptyQuadratic s q h correct r j⟩
+  | succ k ih =>
+    rw [pow_succ',mul_assoc] at size
+    rw [Nat.mul_succ] at space fits
+    have even : 2*(s.size/2) = s.size := by omega
+    obtain ⟨n,u,ls,run,eq,work,path⟩ := sumRoundExact s q h correct spec layout r j
+      hr (by omega) even (by omega) (by omega)
+    cases path with
+    | stop fail cap =>
+      refine ⟨none,ls,_,?_,.stop eq work,.stop ?_ ?_⟩
+      · simp only [checkedRounds,run,bind_tc_ok]
+      · rw [program]
+        exact seedStop fail
+      · refine ⟨cap.1.trans ?_,cap.2.trans ?_⟩ <;> exact Nat.mul_le_mul_right _ (by omega)
+    | @advance v z log t draw used data valid width bill words =>
+      have ct := bill.high
+      have nl : (octets v.state.post.val).length = pre.length+1479 := by
+        rw [octets,List.length_map,width]
+      have sz : (s.next (values (poly s)) z).size = 2^k*m := by
+        change s.size/2 = _
+        omega
+      obtain ⟨out,tail,cost,rest,paid,trace⟩ := ih (s.next (values (poly s)) z) v.state data valid (j+1)
+        (by omega) sz (by omega) (by omega)
+      refine ⟨_,_,_,?_,.more eq work used paid,
+        quadPrepend s q n correct eq r j draw used width bill words trace⟩
+      cases out <;> simp only [checkedRounds,run,rest,bind_tc_ok,Option.map_none,Option.map_some]
+
+end
+end v13_kernel

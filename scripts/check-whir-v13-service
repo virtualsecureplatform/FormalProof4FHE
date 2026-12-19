@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "3144a1c3689b46c4280f58087b0e6e112a5338aa042cca50f22c425765af9570"
+    linear_digest = "a2b3b7666c4daeaeba646f3b1b8632f58d3a6c43e21a8abb09ac9a3cdeb60518"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,GateProof,GateStart,Mixed,Opened,Shared};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FirstFold,GateProof,GateStart,Mixed,Opened,Shared};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -1004,7 +1004,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMixAttached\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionQuadReplay\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1262,6 +1262,14 @@ def main():
                        "V13FractionMixEntry.lean.in", "V13FractionMixLoop.lean.in",
                        "V13FractionMixInstalled.lean.in", "V13FractionMixReady.lean.in",
                        "V13FractionMixEvidence.lean.in", "V13FractionMixRegistered.lean.in",
+                       "V13FractionQuadStep.lean.in", "V13FractionQuadExact.lean.in",
+                       "V13FractionQuadBind.lean.in", "V13FractionQuadBound.lean.in",
+                       "V13FractionQuadFrame.lean.in", "V13FractionQuadDraw.lean.in",
+                       "V13FractionQuadAfter.lean.in", "V13FractionQuadAlpha.lean.in",
+                       "V13FractionQuadRound.lean.in", "V13FractionQuadLedger.lean.in",
+                       "V13FractionQuadReceipt.lean.in", "V13FractionQuadJoin.lean.in",
+                       "V13FractionQuadPrice.lean.in", "V13FractionQuadBlock.lean.in",
+                       "V13FractionQuadFirst.lean.in", "V13FractionQuadRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1340,7 +1348,9 @@ def main():
                    "WhirNativeFractionInstanceWire", "WhirNativeFractionInstanceAccepted",
                    "WhirNativeFractionInstanceReady", "WhirNativeFractionInstanceStage",
                    "WhirNativeFractionMixture", "WhirNativeFractionMixCommit",
-                   "WhirNativeFractionMixBound", "WhirNativeFractionMixAttached"):
+                   "WhirNativeFractionMixBound", "WhirNativeFractionMixAttached",
+                   "WhirNativeFractionQuadratic", "WhirNativeFractionQuadTraffic",
+                   "WhirNativeFractionQuadReplay"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1675,7 +1685,12 @@ def main():
                      "instancePath", "PrefixPrice.draw", "sharedPrice", "advanceInstance", "sharedLinear",
                      "sharedFirst", "senderEta", "senderValid", "openingAbort", "etaShort",
                      "registeredEta", "mixScaled", "mixSigma", "mixEntry", "mixLoop", "mixWork",
-                     "mixInstalled", "sumReady", "reachedMix", "registeredMix"):
+                     "mixInstalled", "sumReady", "reachedMix", "registeredMix", "pairOffsets", "quadNext",
+                     "quadLoop", "quadRead", "quadEvaluate", "quadExact", "quadSpelling", "cellAccess",
+                     "sumWrite", "bindStep", "bindLoop", "bindSum", "quadFrame", "quadDraw", "boundAlpha",
+                     "sumSmall", "sumRoundExact", "QuadLedger.limit", "emptyQuadratic", "quadAttach",
+                     "quadPrepend", "PrefixPrice.quadratics", "QuadReceipt.first", "quadBlock",
+                     "firstFold", "registeredFirstFold"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1694,7 +1709,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionMixAttached '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionQuadReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
