@@ -1,0 +1,104 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+
+
+open WhirProofRounds (Reply Queries)
+open WhirProofLoop (indexAt)
+
+open WhirSharedSumcheck (Shift State)
+open WhirProofLoop (advance)
+open WhirNativeFractionShiftTotals (claim claimZero claimStep claimEnd)
+
+variable {T H W : Usize} {b n : ℕ} (st : body.Stage H)
+    (state : State K) (u : WhirRound H T) (a : WhirProofLoop.Output H.val)
+    (pass : RoundRead b n st state u a) (small : T.val < 2^7)
+    (w : K) (d : ℕ) (f : Fin (2^b) → K)
+    (bits : Usize) (read : Usize → Result (Array Four W))
+local notation "Tr" => WhirProofLoop.Output.trace a
+local notation "Rep" => WhirProofLoop.Output.reply a
+local notation "Pkt" => (Representation.read (stageRep H) st)
+local notation "PostC" => advance (UScalar.val H) (WhirProofLoop.Stage.checks Pkt) Tr state
+local notation "Update" => WhirProofLoop.update w b (UScalar.val H) d (UScalar.val T)
+  (WhirProofLoop.Stage.msg Pkt) Rep f PostC
+local notation "Unique" => Queries.unique (WhirProofRounds.Reply.queries Rep)
+local notation "AtDraw" => indexAt b (UScalar.val T) (Queries.ordered (WhirProofRounds.Reply.queries Rep))
+local notation "G" => WhirProofRounds.Reply.gamma Rep
+
+local notation "IdsAt" => WhirRound.unique u
+local notation "Alphas" => WhirRound.alphas u
+local notation "ResultC" => bankCell (State.sigma (Shift.next Update G))
+
+def FoldReceipt (js : List ℕ) (ev out : Four) :=
+  PricedFolds u f bits read js ∧
+  WriterLoop (replyBody u bits read ev) (Vec.with_capacity Four (Vec.len IdsAt),0#usize)
+    (some out) js.length ∧
+  ∃ v, FoldedValues f js v ∧ ShiftedClaim u ev v out
+
+include pass small in
+theorem collectFolds (paid : PricedFolds u f bits read Unique) (steps : ℕ)
+    (j : Usize) (v : Vec Four) (remaining : j.val+steps = (Unique).length)
+    (prior : v.val = writerList j.val (replyCell f Unique)) :
+    WriterLoop (replyBody u bits read st.ood) (v,j) (some ResultC) steps ∧
+      ∃ out, FoldedValues f Unique out ∧ ShiftedClaim u st.ood out ResultC := by
+  induction steps generalizing j v with
+  | zero =>
+    have len : (IdsAt).val.length = (Unique).length := by
+      rw [← pass.indices,locationsOf,List.length_map]
+    have stop : ¬ j < Vec.len IdsAt := Nat.not_lt.mpr
+      (show (IdsAt).val.length ≤ j.val by omega)
+    rw [show j.val = (Unique).length from remaining] at prior
+    have rep := replyTable f _ v prior
+    have doneC := shiftedClaim st state u a pass small w d f v rep
+    refine ⟨.stop ?_,v,rep,doneC⟩
+    simp only [replyBody,ite_eq_right stop,doneC.run,bind_tc_ok]
+  | succ steps ih =>
+    obtain ⟨i,y,iv,step,good⟩ :=
+      collectFold st state u a pass f bits read paid j v (by omega) prior
+    obtain ⟨path,receipt⟩ := ih i y (by omega) good
+    exact ⟨.more step path,receipt⟩
+
+include pass small in
+theorem foldReceipt (paid : PricedFolds u f bits read Unique) :
+    FoldReceipt u f bits read Unique st.ood ResultC :=
+  ⟨paid,collectFolds st state u a pass small w d f bits read paid (Unique).length
+    0#usize (Vec.with_capacity Four (Vec.len IdsAt)) (Nat.zero_add _) rfl⟩
+
+end
+end v13_kernel

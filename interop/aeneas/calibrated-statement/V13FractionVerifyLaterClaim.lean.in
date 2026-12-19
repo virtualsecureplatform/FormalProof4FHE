@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+
+
+open WhirProofRounds (Reply Queries)
+open WhirProofLoop (indexAt)
+
+open WhirSharedSumcheck (Shift State)
+open WhirProofLoop (advance)
+open WhirNativeFractionShiftTotals (claim claimZero claimStep claimEnd)
+
+
+open WhirOodBinding (Auxiliary Edge)
+open WhirProofLoop (shift startResponse responseAt)
+
+variable {S R : Type} {q n d : ℕ} {T : Usize} (bits : Usize)
+    (edge : Edge S R q bits.val 3 d T.val 18)
+    (st : body.Stage 3#usize) (state : State K)
+    (u : WhirRound 3#usize T) (a : WhirProofLoop.Output 3)
+    (pass : RoundRead bits.val n st state u a) (op : body.Opening 8#usize)
+    (height : bits.val ≤ 15)
+local notation "Tr" => WhirProofLoop.Output.trace a
+local notation "Rep" => WhirProofLoop.Output.reply a
+local notation "Unique" => Queries.unique (WhirProofRounds.Reply.queries Rep)
+local notation "Stage" => Representation.read (stageRep 3#usize) st
+local notation "ReadAt" => Vec.index_usize (body.Opening.blocks op)
+local notation "Answer" => responseAt q edge a (Representation.read (openingRep 3 8#usize rfl) op)
+local notation "Update" => shift q edge state Stage a Answer
+local notation "G" => WhirProofRounds.Reply.gamma Rep
+local notation "ResultC" => bankCell (State.sigma (Shift.next Update G))
+
+include pass height in
+theorem extPayments (proper : op.blocks.val.length = (Unique).length) :
+    PricedFolds u (extResponse (b := bits.val) Unique op (challenges Tr)) bits ReadAt Unique := by
+  intro j lt
+  obtain ⟨pos,p,atId,eq,hit⟩ := responseId st state u a pass j lt
+  obtain ⟨v,read,run,paid⟩ :=
+    laterResponse _ j pos lt bits p op (challenges Tr) u.alphas pass.reply.shape
+      proper height rfl hit eq pass.alphas
+  rw [replyEntry _ _ lt p hit.symm]
+  exact ⟨v,pos,read,atId,run,paid⟩
+
+include pass height in
+theorem laterClaim (proper : op.blocks.val.length = (Unique).length)
+    (root : edge.w = generator (bits.val+3)) (small : T.val < 2^7) :
+    whir_later_claim whirField verifyScale whirDomain () u bits st.ood op =
+      ok (some ResultC) ∧
+    FoldReceipt u Answer bits ReadAt Unique st.ood ResultC := by
+  have eq : Answer = extResponse (b := bits.val) Unique op (challenges Tr) := by
+    funext i
+    rw [responseAt,root];rfl
+  have paid : PricedFolds u Answer bits ReadAt Unique := by
+    rw [eq];exact extPayments bits st state u a pass op height proper
+  have got := foldReceipt st state u a pass small edge.w d Answer bits ReadAt paid
+  exact ⟨got.2.1.run,got⟩
+
+end
+end v13_kernel
