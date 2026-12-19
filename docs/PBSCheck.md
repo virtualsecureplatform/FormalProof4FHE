@@ -1153,6 +1153,50 @@ address exits and selection of the rotation request by the circuit.
 | $1/66$ | 7713 | 72 | $2^{-54}$ |
 | $1/72$ | 6908 | 59 | $2^{-41}$ |
 
+##### Two sufficient merger estimates for all chain lengths
+
+[**Renewal.reference**](../FormalProof4FHE/TFHE/PBSRenewalReference.lean)
+combines the improved switch and signed rotation estimates. In the
+self-NAND argument, the previous reference bill can now be replaced by
+
+$$
+ B(d,t,n) = 2^{-2075} + 545/2^{200} + B_R(d,t,n).
+$$
+
+Here $B_R$ is the rotation cost from the preceding table. Two
+different sufficient tests are available for $G=g+1$ gates. Each
+yields the joint bound $G/2^{40}$ under the original primitive laws.
+
+* [**Renewal.chain42** through **chain48**](../FormalProof4FHE/TFHE/PBSRenewalChains.lean)
+  require $\sum_{j<i}H_{j+1}\le i h$ for every
+  $i<\min(g,2^{40})$. The first merger $H_0$ is already bounded by
+  8,357. [**Renewal.up_to**](../FormalProof4FHE/TFHE/PBSRenewalLadder.lean)
+  gives $I_g\le 8357g+g^2h/2$ for $g\le 2^{40}$.
+  A large individual $H_j$ can therefore be offset by smaller earlier
+  terms. The first numeric column below limits the **average scaled**
+  cost. Divide by $N$ for the corresponding probability bound.
+* [**Renewal.once42** through **once48**](../FormalProof4FHE/TFHE/PBSRenewalOnce.lean)
+  use just $p=\Pr[F_{2^{40}-3}(K,x)=F_{2^{40}-3}(K,y)]$ **without**
+  any stopping test, at the same key and input bit. This is the final
+  predecessor index needed for a nontrivial joint bound. Equal states
+  remain equal, so $Np$ bounds every earlier stopped second moment.
+  [**Renewal.from_terminal**](../FormalProof4FHE/TFHE/PBSRenewalHorizon.lean)
+  works at a shorter horizon too, for example at index $G-2$ for
+  a specified chain of $G\ge2$ calls.
+
+| Strict radius | Sufficient $h$ | Alternative upper bound on $p$ |
+|---|---:|---:|
+| $1/42$ | 18,370,042,142,555,897,855 | $2^{-6839}$ |
+| $1/44$ | 17,592,185,974,655 | $2^{-6859}$ |
+| $1/46$ | 134,217,727 | $2^{-6876}$ |
+| $1/48$ | 8,191 | $2^{-6890}$ |
+
+**Open.** Neither sufficient test has been proved in general. In
+particular, $2^{-6839}$ is a target for the second test. The
+primitive sampler laws remain unchanged. At $G\ge2^{40}$ the target joint inequality follows from
+probability being at most one. That observation gives no local renewal
+claim for a gate reached at such a depth.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSDyadicTable
+import FormalProof4FHE.TFHE.PBSRenewalOnce
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -842,6 +842,18 @@ example : Dyadic.bill Dyadic.use48 148 48 ≤ 1/2^132 := Dyadic.bill48
 
 example (q : Dyadic.Rate) (n d k b : ℕ) (h : Dyadic.check q n d k b) :
     Dyadic.bill q n d ≤ 1/2^b := Dyadic.checked q n h
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : ℕ)
+    (h : Renewal.running r t b 48 (min g (2^40)) 8191) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) := Renewal.chain48 r t b g h
+
+set_option exponentiation.threshold 8192 in
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : ℕ)
+    (h : Renewal.coincide r t b Renewal.horizon ≤ 1/2^6839) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) := Renewal.once42 r t b g h
 end Conventional
 
 namespace ThreeNand
