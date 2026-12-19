@@ -1927,6 +1927,175 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Bounding the first failure on the whole graph
+
+The bits and all connections are fixed before sampling one shared key
+and the primary encryptions. Each bound covers the event of **any**
+wrong output or violation of a strict radius. Here $G$ counts NANDs
+after eliminating repeated requests with the same operands, including
+swapped operands. No limit is imposed on the number of times an output
+is used, or on how the branches reconverge.
+
+| Strict radius | Maximum $G$ | Joint upper bound |
+|---|---:|---:|
+| $1/72$ | 1,404 | $G/2^{40}$ |
+| $1/55$ | 1,385 | $2^{-40}$ |
+| $1/55$ | 1,356 | $2^{-57}$ |
+| $1/42$ | 1,020 | $G/2^{189}$ |
+| $1/44$ | 1,040 | $G/2^{183}$ |
+| $1/46$ | 1,094 | $G/2^{164}$ |
+| $1/48$ | 1,134 | $G/2^{147}$ |
+| $1/55$ | 1,255 | $G/2^{101}$ |
+| $1/69$ | 1,390 | $G/2^{48}$ |
+| $1/72$ | 1,403 | $G/2^{41}$ |
+
+See [**Padded.per72** and **Padded.joint55**](../FormalProof4FHE/TFHE/PBSPaddedRates.lean),
+[**Padded.circuit55**](../FormalProof4FHE/TFHE/PBSPaddedRank.lean)
+and the [other radii](../FormalProof4FHE/TFHE/PBSPaddedTable.lean).
+
+**Arbitrary width.** Each individual gate has exactly the same output
+in its [ancestor schedule](../FormalProof4FHE/TFHE/PBSPaddedCones.lean).
+The $1/55$ bounds above therefore give $L/2^{40}$ for any length $L$
+when each gate including its ancestors has at most 1,385 distinct
+NANDs, or $L/2^{57}$ at most 1,356. At depth $h$ the number of
+[distinct ancestors including the gate](../FormalProof4FHE/TFHE/PBSPaddedDepth.lean)
+is at most $2^h-1$. For [depth at most ten](../FormalProof4FHE/TFHE/PBSPaddedTen.lean)
+the bounds are $L/2^{178},L/2^{173},L/2^{137},L/2^{91}$ at
+$1/42,1/44,1/48,1/55$ respectively. These follow by adding the
+individual ancestor bounds. They do not require independence between
+the events or accurate outputs on other branches.
+
+**Remaining event at unrestricted depth.** Let $F$ be the probability
+of failure. Read switch requests in execution order and stop at the
+first failure. A request has a unit pivot if there is a translation of
+the switch table taking coefficient one on this request and zero on all
+earlier ones. Write $E$ for the probability of a failure with a lost
+unit pivot somewhere *up to and including* that first failure. A loss
+without failure contributes zero, as does a loss strictly after the
+first failure.
+
+For the signed correction $C$ and local term $L_0$ in the
+[one-response identity](#one-switch-response-in-arbitrary-nand-circuits),
+the [forward calculation](../FormalProof4FHE/TFHE/PBSForwardBounds.lean)
+gives, with the same $p,q,J$ as in that identity,
+
+$$
+ C\le E\le F,\qquad
+ 0\le F-E\le L_0\le J2^{-p}+(G-J)2^{-q}.
+$$
+
+This holds for any schedule, counting its own instructions. To use $G$
+distinct gates, apply it to the compact schedule, which suffices to
+bound all original outputs. The two expressions $C$ and $E$ retain
+different information about the same unresolved cases. In particular
+the nonnegative event $E$ and the signed sum $C$ differ by at most
+$L_0$. No small bound on $E$ or on $C$ for every schedule is proved.
+
+* [**Forward.exchange**](../FormalProof4FHE/TFHE/PBSForwardMotion.lean)
+  preserves every previously stored register while averaging a movable
+  response. It fixes the ring tape, all errors and the initial
+  registers. The direction depends on the observed requests.
+* [**Forward.equal**](../FormalProof4FHE/TFHE/PBSForwardRetained.lean)
+  gives equality for every real test of the entire file on a prefix
+  with accurate outputs and unit pivots. The comparison weights
+  are restricted to the same test of pivot availability. No
+  conditional distribution is posited.
+* [**Forward.cost**](../FormalProof4FHE/TFHE/PBSForwardHit.lean)
+  charges the first error with all pivots available to the corresponding
+  part of the local payment. [**Forward.partition**](../FormalProof4FHE/TFHE/PBSForwardEvents.lean)
+  and **Forward.formula** sum these disjoint events exactly.
+
+**One count for every prefix.** A loss on an otherwise movable history
+gives a nonempty subset of the program edges with zero sum of their
+binary switch-slot labels. Each endpoint of this subset already has
+its value before that loss. To apply a single graph estimate, the
+[completed trace](../FormalProof4FHE/TFHE/PBSPaddedFill.lean)
+keeps each vertex up to loss unchanged. For later vertices use an
+auxiliary finite sum with one coordinate per vertex. These coordinates
+never enter a ciphertext. The
+[comparison inequality](../FormalProof4FHE/TFHE/PBSPaddedSupply.lean)
+survives completion at the same cost. Before loss it uses the original
+inequality, restricting a test by agreement on earlier vertices.
+After loss, permuting the unused coordinate gives the reference term
+for cell zero. This term is needed only on the part excluded by the
+original guard. [**Padded.transfer**](../FormalProof4FHE/TFHE/PBSPaddedGraph.lean)
+and [**Padded.detect**](../FormalProof4FHE/TFHE/PBSPaddedDetect.lean)
+therefore pay for the whole graph once. For up to 1,356 distinct
+NAND instructions this replaces a bound of $G2^{-57}$ for pivot loss
+by $G2^{-68}$.
+
+**Choosing thresholds.** For $G\le g$, let $2^{-e}$ be the desired
+per-edge loss allowance. With $i$ vertices already moved to the
+front of the summation, use density threshold $2^{108+11(a+i)}$.
+An edge group of size $d$ from the current last vertex can be removed
+when the current edge count plus $d+33i+2e+11a$ is at most 1,778.
+Otherwise moving the vertex removes at least
+$1779-g-2e-11a-34i$ edges between unmoved vertices. The
+[integer test](../FormalProof4FHE/TFHE/PBSPaddedRoom.lean) checks
+$e\le68+11a$, $e+11m\le889$ and
+
+$$
+ (m+1)g+m(2e+11a)+17m^2<1796m .
+$$
+
+This precludes $m$ moves. The [induction](../FormalProof4FHE/TFHE/PBSPaddedEstimate.lean)
+pays 2,048 cells per move from the next factor $2^{-11}$.
+For example $g=1404,e=41,a=0,m=9$ meets the test. At radius $1/72$
+the local payment is at most $G2^{-42}$.
+
+##### Long branches and joins
+
+Number the primary wires first, then each gate output in evaluation
+order. Represent each NAND by the pair of input wire numbers $(a,b)$,
+larger first. For this test the pairs must be distinct. Sort them by
+$a$. If two distinct pairs have the same $a$, **all** pairs with that
+$a$ must lie within the first $k$ positions. Later pairs can use an
+older wire any number of times, including across branches. Pairs of
+the form $(a,a)$ are allowed. The order for this test does not change
+the evaluation. See [**Leaf.tapered**](../FormalProof4FHE/TFHE/PBSLeafTaper.lean)
+and [**Leaf.accepts**](../FormalProof4FHE/TFHE/PBSLeafBranches.lean).
+
+| $k$ | Maximum gates $G$ | Strict radius | Joint upper bound |
+|---:|---:|---:|---:|
+| 1,356 | 5,176 | $1/55$ | $G/2^{40}$ |
+| 1,356 | 5,117 | $1/55$ | $2^{-40}$ |
+| 1,356 | 5,000 | $1/55$ | $2^{-57}$ |
+| 1,002 | 4,804 | $1/55$ | $2^{-89}$ |
+| 1,002 | 4,583 | $1/48$ | $2^{-135}$ |
+| 1,002 | 4,409 | $1/44$ | $2^{-171}$ |
+| 1,002 | 4,379 | $1/42$ | $2^{-177}$ |
+
+See [**Leaf.through55** and **Leaf.once55**](../FormalProof4FHE/TFHE/PBSLeafLimits.lean)
+and the [other bounds](../FormalProof4FHE/TFHE/PBSLeafTable.lean).
+
+The proof removes one edge with the largest $a$ at a time until at
+most $k$ remain. If the removed edge participates in a zero binary
+sum, its signed digit pattern belongs to the
+[finite list](../FormalProof4FHE/TFHE/PBSLeafSpan.lean) determined by
+the remaining $m$ edges. There is no restriction on dependencies
+among those $m$ edges. For a primary wire, [shifting 394 mask words](../FormalProof4FHE/TFHE/PBSLeafSource.lean)
+by multiples of $2^{18}$, or $2^{17}$ for $(a,a)$, gives probability
+at most $2^{-5516}$ for any one pattern. For generated wires the
+[comparison](../FormalProof4FHE/TFHE/PBSLeafTrace.lean) uses the
+same ring tape in the digit list and the output. The completed trace
+preserves both bounds. [Removing the edge](../FormalProof4FHE/TFHE/PBSLeafPeel.lean)
+costs at most $2^{40}(181/209)^{5516-m}$. For $1\le G\le5517$,
+summing these costs and applying the arbitrary-graph test to the
+remaining edges gives the joint upper bound
+
+$$
+ k2^{-e}+\frac{209}{28}\,2^{40}(181/209)^{5517-G}+G2^{-p}.
+$$
+
+**Explicit example.** Given $x,y$, compute $u=\mathrm{NAND}(x,y)$,
+then $\mathrm{NAND}(u,x)$ and $\mathrm{NAND}(u,y)$. Apply 2,556
+self-NANDs to each branch, alternating the two branches. The final
+NAND of their outputs decodes to XOR.
+[**Leaf.xor5116**](../FormalProof4FHE/TFHE/PBSLeafXor.lean) covers
+both that result and all 5,116 gates at $1/55$ within one $2^{-40}$
+budget. **Leaf.xor5176** gives $5176/2^{40}$ for 2,586 self-NANDs on
+each arm. Both proofs use one key throughout.
+
 ##### Counting only until the first failure
 
 The [stopped log](../FormalProof4FHE/TFHE/PBSStoppedTrace.lean)

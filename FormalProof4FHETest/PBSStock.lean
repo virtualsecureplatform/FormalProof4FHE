@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSParityCapacity
+import FormalProof4FHE.TFHE.PBSLeafXor
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1152,6 +1152,66 @@ example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) →
     (xs ys : List Op) (h : Fiber.linked ys) (hn : ys.length ≤ 5000) :
     |Hybrid.shared t 48 b r (ys ++ xs) - Parity.early t 48 b r xs ys| ≤ 1/2^61 :=
   Parity.last5000 t 48 b r xs ys h hn
+
+
+open Gates.Renew.Direct.History.Circuit
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) =
+      Forward.paid t 42 b r os + Forward.residual t 42 b r os :=
+  Forward.partition t 42 b r os
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ≤
+      Forward.residual t 42 b r os + Hybrid.estimate 190 193 (Hybrid.pairs os) os.length :=
+  (Forward.bracket t 42 b r os Hybrid.budget42).2.2
+
+
+open Gates.Renew.Direct.History.Circuit
+
+example : Padded.fits 1404 41 0 9 := by decide +kernel
+example : ¬Padded.fits 1405 41 0 9 := by decide +kernel
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1404) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Padded.per72 t b r os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1385) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 55 os)) ≤ 1/2^40 :=
+  Padded.joint55 t b r os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 10) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
+      os.length * (1/2^137) :=
+  Padded.ten48 t b r os h
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Padded.ancestors n 1385 os) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 55 os)) ≤
+      os.length * (1/2^40) :=
+  Padded.each1385 t b r os h
+
+
+open Gates.Renew.Direct.History.Circuit
+
+example : Leaf.accepts 3 1 (Leaf.join 12) := by decide +kernel
+example : ¬Leaf.accepts 2 1 (Leaf.join 12) := by decide +kernel
+example : ¬Fiber.linked (Leaf.join 12) := by decide +kernel
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Leaf.accepts 1356 n os) (hn : os.length ≤ 5117) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 55 os)) ≤ 1/2^40 :=
+  Leaf.once55 t b r os h.1 h.2 hn
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
+    (stockLaw r 2).real (Set.ofPred (Leaf.failed b t 55 1278)) ≤ 1/2^40 :=
+  Leaf.xor5116 b t r
 
 end Conventional
 
