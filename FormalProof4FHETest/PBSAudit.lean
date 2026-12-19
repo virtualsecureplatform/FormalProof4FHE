@@ -13,6 +13,22 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitTicket : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.lookup_sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.words,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.inhabited,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.input_word,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.key_word,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.family,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.product,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.uniform_input,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.uniform_rows,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.experiment,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.exact_risk,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.fraction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ticket.numbered]
+
 private def pbsAuditCircuitSlope : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Slope.local_bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Slope.adjacent,
@@ -2996,6 +3012,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitTicket,
     pbsAuditCircuitSlope,
     pbsAuditCircuitFolded,
     pbsAuditCircuitBasin,

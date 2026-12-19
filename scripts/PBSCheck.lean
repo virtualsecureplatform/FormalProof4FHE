@@ -509,7 +509,8 @@ private def parseCircuit : List String → Option CircuitSpec
     return .explicit d n (mode == "joint") os.reverse
   | _ => none
 
-private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : String := Id.run do
+private def circuitProof (p : CircuitSpec) (table : Option (List Point))
+    (masses : Option Masses) : String := Id.run do
   let (data, arg, t) := match table with
     | none => ("", " (t : Stockham.Twiddles)", "t")
     | some xs => (tableProof xs, "", "coefficients")
@@ -532,7 +533,23 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
         s!"Folded.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSSlopeCheck\n"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSTicketCount\n"
+  let instanceProof := fun name rows =>
+    s!"theorem {name}{arg} (bits : Fin {n} → Bool) :\n" ++
+    s!"    (stockLaw {rows} {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} :=\n" ++
+    "  outputBound " ++ (if table.isSome then "" else "t ") ++ rows ++ " bits\n"
+  let finite := match masses with
+    | none => ""
+    | some m =>
+      massProof m ++ instanceProof "finiteCircuitBound" "finiteLaws" ++
+      "def weights : Ticket.Table :=\n" ++
+      "  ⟨switchMass, ringMass, switchMassChecked, ringMassChecked⟩\n" ++
+      s!"theorem countBound (bits : Fin {n} → Bool) :\n" ++
+      s!"    Ticket.misses weights {n} ({event}) * 2^{exponent} ≤\n" ++
+      s!"      {bound} * Ticket.total weights {n} := by\n" ++
+      s!"  apply (Ticket.count weights {n} _ {bound} {exponent}).mp\n" ++
+      "  rw [show Ticket.rows weights = finiteLaws from rfl]\n" ++
+      "  simpa only [Nat.cast_ofNat, Nat.cast_one] using finiteCircuitBound bits\n"
   return header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
     "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
     "set_option maxRecDepth 32000\n" ++ setup ++
@@ -541,11 +558,13 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
     s!"    (stockLaw rows {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} := by\n" ++
     s!"  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using\n" ++
     s!"    ({proof})\n" ++
+    instanceProof "normalCircuitBound" "(.normal candidate)" ++ finite ++
     s!"-- Result Stock NAND on {inputs}. Joint failure at most {bound}/2^{exponent} across all outputs.\n" ++
     s!"-- Result Strict radius 1/{d} turn. Maximum inclusive word error {radius}.\n" ++
     "-- Result One shared evaluation key under the primitive sampling laws and certified FFT arithmetic.\n"
 
-private def circuitCommand (full withTable : Bool) (args : List String) : IO UInt32 := do
+private def circuitCommand (full withTable : Bool) (args : List String)
+    (massFile : Option String) : IO UInt32 := do
   let some spec := parseCircuit args | do
     IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with 55 ≤ D ≤ 76."
     IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
@@ -563,7 +582,10 @@ private def circuitCommand (full withTable : Bool) (args : List String) : IO UIn
       IO.eprintln "REJECT"
       return 1
     table := some xs
-  IO.print (circuitProof spec table)
+  let masses ← match ← loadMasses massFile Tail.Projected.stock with
+    | .ok m => pure m
+    | .error status => return status
+  IO.print (circuitProof spec table masses)
   return 0
 
 private def withNandXor : Tail.Words.Gate → Bool
@@ -1149,8 +1171,8 @@ private def usage : String :=
   "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
-  "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 55 ≤ D ≤ 76)\n" ++
-  "  stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 76 per-gate)\n" ++
+  "  [--masses file] stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 55 ≤ D ≤ 76)\n" ++
+  "  [--masses file] stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 76 per-gate)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
@@ -1187,8 +1209,6 @@ def main (args : List String) : IO UInt32 := do
     | "--proof" :: rest => (true, true, rest)
     | "--table-proof" :: rest => (true, true, rest)
     | _ => (false, false, args)
-  if args.head? == some "stock-circuit" || args.head? == some "stock-chain" then
-    return ← circuitCommand full withTable args
   if args == ["stock-moments"] then return ← stockCommand emit full withTable true none none
   if let "stock-key" :: counts := args then return ← keyCommand emit full withTable counts
   if let ["stock-mask", file] := args then
@@ -1197,6 +1217,8 @@ def main (args : List String) : IO UInt32 := do
   let (massFile, args) := match withTable, args with
     | true, "--masses" :: path :: rest => (some path, rest)
     | _, _ => (none, args)
+  if args.head? == some "stock-circuit" || args.head? == some "stock-chain" then
+    return ← circuitCommand full withTable args massFile
   if args == ["stock"] then return ← stockCommand emit full withTable false none massFile
   if let ["stock", name] := args then
     let some g := parseGate name | do

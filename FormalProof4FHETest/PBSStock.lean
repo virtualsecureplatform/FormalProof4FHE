@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSlopeCheck
+import FormalProof4FHE.TFHE.PBSTicketCount
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1000,6 +1000,18 @@ set_option maxRecDepth 16000 in
 example : Slope.checkProgram 2 75 1 Program.xorNet := by decide +kernel
 set_option maxRecDepth 16000 in
 example : Slope.checkProgram 2 76 1 Program.xorNet = false := by decide +kernel
+
+example : Ticket.lookup [0,0,2,0,1] 0 = 2 ∧ Ticket.lookup [0,0,2,0,1] 2 = 4 := by
+  decide +kernel
+
+example : (Ticket.draw 16 [0,1] (false,⟨0,by decide⟩)).val = 65535 ∧
+    (Ticket.draw 16 [0,1] (true,⟨0,by decide⟩)).val = 1 := by decide +kernel
+
+example (q : Ticket.Table) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
+    Ticket.misses q 2 (Program.failure b t 75 Program.xorNet) * 2^40 ≤
+      1 * Ticket.total q 2 := by
+  apply Ticket.numbered
+  set_option maxRecDepth 16000 in decide +kernel
 end Conventional
 
 namespace ThreeNand

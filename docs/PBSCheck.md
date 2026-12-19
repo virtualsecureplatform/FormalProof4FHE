@@ -706,10 +706,60 @@ scripts/in-container lake env lean -s 64000 Xor.lean
 
 The wrapper reports success or emits a theorem only after Lean checks
 the candidate. The raw native executable emits **candidates** for
-`--proof` and `--table-proof`. All circuit theorems quantify over
+`--proof` and `--table-proof`. The general theorem quantifies over
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Counting failures for finite primitive draws
+
+The proof exporter for both `stock-chain` and `stock-circuit` produces
+`outputBound` for any two primitive laws satisfying the word moment
+bounds, and `normalCircuitBound` for the ideal normal draws followed
+by quantization. Both prove the same event. In particular the normal
+law applies only to individual primitive draws.
+
+To verify two [finite symmetric error laws](#finite-symmetric-errors),
+supply exact integer weights. For example, the following **synthetic**
+tables exercise the interface.
+
+```sh
+mkdir -p build
+printf '3 2 1\n1 2 3 4\n' > build/masses.txt
+scripts/pbs-check --tfhepp-proof --masses build/masses.txt stock-circuit 75 joint 2 0,1 0,2 1,2 3,4 > build/FiniteXor.lean
+scripts/pbs-check --tfhepp-proof --masses build/masses.txt stock-chain self 5173 > build/FiniteChain.lean
+```
+
+For a line of weights $w_0,\ldots,w_h$, draw one uniform index from
+$0$ through $\sum_i w_i-1$ and an independent sign. Return magnitude
+$i$ when the index lies in the consecutive block of $w_i$ entries.
+The first line gives signed 16-bit switching errors. The second
+gives signed 32-bit ring-row errors and primary encryption errors.
+[**Ticket.lookup_sum**](../FormalProof4FHE/TFHE/PBSTicketFind.lean)
+proves the block count by splitting the sum at the head of the list.
+[**Ticket.words**](../FormalProof4FHE/TFHE/PBSTicketWords.lean)
+proves the exact distribution after modular word conversion, including
+zero weights, both signs of zero and coinciding word encodings.
+
+[**Ticket.experiment**](../FormalProof4FHE/TFHE/PBSTicketStream.lean)
+maps one uniform finite tuple to the stock circuit law. Its coordinates
+are the binary and ternary keys, the primary masks and errors, the two
+mask tables, and one index and sign per primitive key error. Nothing
+is resampled between gates. Once Lean has checked the two moment
+certificates and the transform coefficients, `finiteCircuitBound` and
+`countBound` quantify only over the fixed bit vector. The latter is
+the [integer inequality](../FormalProof4FHE/TFHE/PBSTicketCount.lean)
+
+$$
+   2^e \#\{\text{tuples with any failure}\}
+   \le B\,\#\{\text{all tuples}\}.
+$$
+
+Here $(B,e)=(1,40)$ for the XOR example and $(5173,40)$ for the
+chain. The proof counts failures without enumerating the tuples.
+An observed histogram cannot justify the sampling law. These examples
+do not implement a discrete normal sampler or identify the C++ PRNG
+with the uniform tuple.
 
 #### Arbitrary wiring through 1356 distinct gates
 
@@ -4139,6 +4189,8 @@ feeding outputs back into calls with the same noisy evaluation key.
 ## Run and export proofs
 
 ```text
+scripts/pbs-check [--proof | --table-proof | --tfhepp-proof] [--masses FILE] stock-circuit D MODE INPUTS i,j ...
+scripts/pbs-check [--proof | --table-proof | --tfhepp-proof] [--masses FILE] stock-chain KIND G [D MODE]
 scripts/pbs-check [EXPORT] [--masses FILE] stock GATE
 scripts/pbs-check [EXPORT] [--masses FILE] [--lut TABLE CENTER BIT] stock
 scripts/pbs-check [EXPORT] [--masses FILE] [--radius D] [--lut TABLE CENTER BIT] tail PROFILE BITS INPUT U [T K L G]

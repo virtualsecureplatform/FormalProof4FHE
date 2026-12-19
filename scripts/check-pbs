@@ -31,6 +31,7 @@ compare_cli --proof stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
 verify_nand() {
   "$native" --proof "$@" >"$tmp/Check.lean"
   grep -q '^theorem outputBound ' "$tmp/Check.lean"
+  grep -q '^theorem normalCircuitBound ' "$tmp/Check.lean"
   grep -q '^theorem matchesStock ' "$tmp/Check.lean"
   lean "${opts[@]}" "$tmp/Check.lean"
 }
@@ -181,6 +182,16 @@ run_case() {
       if [[ $1 == --table-proof ]]; then
         grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       fi
+    elif [[ "$*" == *" stock-circuit "* || "$*" == *" stock-chain "* ]]; then
+      grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+      grep -q '^theorem normalCircuitBound (bits ' "$tmp/Check.lean"
+      if [[ $2 == --masses ]]; then
+        grep -q '^theorem switchMassChecked ' "$tmp/Check.lean"
+        grep -q '^theorem ringMassChecked ' "$tmp/Check.lean"
+        grep -q '^theorem finiteCircuitBound (bits ' "$tmp/Check.lean"
+        grep -q '^theorem countBound (bits ' "$tmp/Check.lean"
+        grep -q 'Ticket.misses weights' "$tmp/Check.lean"
+      fi
     elif [[ $1 == --table-proof && $2 == stock-moments ]]; then
       grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       grep -q 'Tail.Projected.stock40 coefficients' "$tmp/Check.lean"
@@ -226,7 +237,8 @@ run_case() {
         grep -q '^theorem fftFailureBound ' "$tmp/Check.lean"
       fi
     fi
-    if [[ "$*" == *,* || "$*" == *" fft"* || "$*" == *" rn"* ]]; then
+    # Commas in a circuit specify wires. Elsewhere they specify error caps.
+    if [[ ( "$*" == *,* && "$*" != *" stock-circuit "* ) || "$*" == *" fft"* || "$*" == *" rn"* ]]; then
       grep -q '^theorem componentUnits ' "$tmp/Check.lean"
       if [[ $1 == --proof ]]; then
         grep -q '^theorem verifiedBackend ' "$tmp/Check.lean"
@@ -381,6 +393,9 @@ grep -q '(l : Forecasts ' "$tmp/Check.lean"
 # Synthetic integer weights exercise the exact law interface. They are
 # unrelated to the distribution of any deployed normal sampler.
 printf '3 2 1\n1 2 3 4\n' >"$tmp/masses"
+run_case 0 --table-proof --masses "$tmp/masses" stock-chain self 5173 <"$tmp/table"
+run_case 0 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 0,2 1,2 3,4 <"$tmp/table"
+run_case 2 --proof --masses "$tmp/masses" stock-chain adjacent 4
 run_case 0 --table-proof --masses "$tmp/masses" --lut 10 1610612736 0 stock <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" search tfhepp 40 xor rn45 <"$tmp/table"
@@ -395,6 +410,7 @@ run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '1 3\n' >"$tmp/masses"
 run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 printf '0 0\n2\n' >"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
@@ -402,6 +418,7 @@ run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '15' >"$tmp/masses"
 printf ' 0%.0s' {1..23} >>"$tmp/masses"
 printf ' 1\n1 1\n' >>"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 75 joint 2 0,1 <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"

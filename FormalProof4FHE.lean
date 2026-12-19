@@ -3255,6 +3255,12 @@ import FormalProof4FHE.TFHE.PBSSlopeAncestor
 import FormalProof4FHE.TFHE.PBSSlopeScope
 import FormalProof4FHE.TFHE.PBSSlopeProgram
 import FormalProof4FHE.TFHE.PBSSlopeCheck
+import FormalProof4FHE.TFHE.PBSTicketFind
+import FormalProof4FHE.TFHE.PBSTicketWords
+import FormalProof4FHE.TFHE.PBSTicketTable
+import FormalProof4FHE.TFHE.PBSTicketPi
+import FormalProof4FHE.TFHE.PBSTicketStream
+import FormalProof4FHE.TFHE.PBSTicketCount
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
