@@ -1879,6 +1879,18 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCa
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonMenu
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonCondition
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonDiscord
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonPlacement
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonWeight
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonLight
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonGenuine
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonWitness
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonExpense
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonCertificate
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonPartial
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonDensity
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonMany
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonBurden
+import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonNecessity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstRepairGates
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstSolverGates
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstDualGates
@@ -9397,6 +9409,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.small_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.discord_failure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.circular_of_discord_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.place_two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.region_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.touched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.mean_load
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.supported_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.choose_packing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.protected_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.drop_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.experiment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.genuine_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.change_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.region_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.expense
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.light_of_cheap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.certified_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.certificate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.partial_event
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.partial_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.cheap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.many_of_demanding
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.split_win
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.high_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.cost_failure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding.Geometric.Rectangle.Joint.Orbit.Canon.circular_of_cost_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.PublicRelation.Lifted.Orientation.pin_preserves
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.PublicRelation.Lifted.Orientation.protected_label
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.PublicRelation.Lifted.Orientation.protected_mean

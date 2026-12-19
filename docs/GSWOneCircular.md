@@ -11209,6 +11209,69 @@ is zero unless both bits at l are one and l is disjoint from j.
 The public version avoids this secret-dependent check by randomizing
 the entire high body. Neither comparison changes GSW key generation.
 
+### Output certificates on genuine coarse samples
+
+[Canon.cheap_bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonDensity.lean)
+and [Canon.many_of_demanding](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonMany.lean)
+apply to the genuine coarse experiment under native binary-secret LWE.
+Let n be the secret dimension. Fix a polynomial per-output circuit budget
+and any set S of m ≥ 64(k+1) output positions before the draw.
+
+A certificate for bit i at X is a set Cᵢ of high-body entries. The
+decoder must give the same bit on every transcript obtained from X
+by changing high bodies outside Cᵢ. All masks and low rows stay fixed.
+Certificates can depend on the full draw. No procedure to find them
+is required. Write F = 16 · 17² · (2 · 9⁵).
+
+Except on an event of negligible probability, **if the decoder returns
+the entire secret**, more than m/4 of the bits in S each require more
+than n/(2F) entries in every certificate. This bounds the joint event
+of success and small certificates. Conditioning gives a negligible
+exception when success has an inverse-polynomial lower bound. Taking
+S to be the entire secret is allowed for all sufficiently large k.
+The constant F is large, so this is an asymptotic bound.
+
+The stronger statement covers every subset U of S selected after the
+draw. Put b = 2|U| − m. If b ≥ 0 and b² ≥ 16m(k+1), then, outside the
+same exceptional event, successful decoding requires
+
+    F · ∑ᵢ∈U |Cᵢ| > b · n.
+
+An entry used by two bits counts twice. This does not give a quadratic
+lower bound on distinct entries read by a shared circuit. The
+[partial prediction bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonPartial.lean)
+also allows errors on U, using twice the number of correct bits there
+minus m as the surplus. The proof sums over at most n+1 possible
+nonnegative surpluses. There is no union bound over all subsets U.
+
+**How the noise comparison applies.** Place a region of t = 16H+1
+vertices by a random permutation, with H the amplified dimension.
+It contains 8H disjoint pairs. A particular entry lies inside with
+probability t(t−1)/(n(n−1)), by
+[Canon.touched](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonPlacement.lean).
+A shift on the selected pairs can only affect entries in the region.
+Put weight on each entry equal to the number of certificates using it.
+The [change bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonWitness.lean)
+charges each lost correct bit to a touched certificate. The estimate
+H² ≤ 2 · 9⁵ · n bounds the expected charge by b/8 when the cost
+inequality fails. For at least half the placements the charge is at
+most b/4, leaving at least m/2 + b/4 agreements. That reaches the
+[paired deviation threshold](#agreement-on-subsets-after-a-paired-perturbation).
+Averaging over the placement and the genuine sample proves the bound.
+[Canon.genuine_bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonGenuine.lean)
+works for arbitrary nonnegative real weights satisfying the stated
+agreement and budget conditions.
+
+**Connection to the fresh game.** [Canon.cost_failure](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonNecessity.lean)
+retains the subgroup and all extensions from the
+[coset reduction](#recovery-from-a-coset-representative). For extensions
+of index at most R(k)+1 the same invariant decoder has probability
+above 1/(2 · lossFactor(k) · index) of succeeding and satisfying both
+certificate conclusions on S. This holds separately for each fixed S.
+The unresolved hypothesis in `Canon.circular_of_cost_bound` excludes
+these families. Polynomial circuit size alone gives no contradiction
+to the certificate requirements, so the fresh game remains open.
+
 ### Agreement on subsets after a paired perturbation
 
 [Canon.menu_bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointOrbitCanonMenu.lean)
