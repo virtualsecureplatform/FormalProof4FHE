@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirHonestInitial (mixed)
+open WhirHonestSource (Rows lifted)
+open WhirInstanceFrame (weighted sigma)
+open NativeFields (Goldilocks)
+open WhirMultiProof (extValue)
+
+variable (a : Rows) (m : Memory) (eta : K) (x : ℕ → K)
+local notation "Q" => bankCell eta
+local notation "B2" => bankCell (eta*eta)
+local notation "B3" => bankCell (eta*eta*eta)
+local notation "B4" => bankCell (eta^4)
+local notation "Out" => mixed a (fun j => WhirOtp.pad m (4*j)) eta
+local notation "M" => bankMemory m 131072#usize
+local notation "R" => openingRows a
+
+local notation "Step" => mixBody a m eta
+local notation "State" => mixState a m eta x
+local notation "Finish" => (true,lookupWeights Out)
+
+theorem mixLoop (i : Usize) (n : ℕ) (space : i.val + n = 32768) :
+    WriterLoop Step (State i) Finish n := by
+  induction n generalizing i with
+  | zero =>
+    have eq : i.val = 32768 := by omega
+    have ge : ¬ i < 32768#usize := by change ¬ i.val < 32768; omega
+    refine .stop ?_
+    simp only [mixBody,mixState,lanes.opening.mix_loop.body,ite_eq_right ge,eq,prefixCellsEnd]
+  | succ n ih =>
+    obtain ⟨j,run,h⟩ := mixEntry a m eta x i (by omega)
+    exact .more run (ih j (by omega))
+
+structure MixWork : Prop where
+  run : lanes.opening.mix Q (R 0) (R 1) (R 2) (R 3) M (lookupWeights x) = ok Finish
+  steps : WriterLoop Step (lookupWeights x,0#usize) Finish 32768
+
+theorem mixWork : MixWork a m eta x := by
+  have path := mixLoop a m eta x 0#usize 32768 rfl
+  rw [mixState,show (0#usize).val = 0 from rfl,prefixCellsStart] at path
+  refine ⟨?_,path⟩
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  have fourth : eta * eta * (eta * eta) = eta^4 := by ring
+  simp only [lanes.opening.mix,zero,openingMul,add_zero,fourth,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

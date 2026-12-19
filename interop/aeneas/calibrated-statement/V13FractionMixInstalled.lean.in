@@ -1,0 +1,161 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+open WhirHonestInitial (mixed)
+open WhirHonestChain (Setup row0 state0)
+open WhirOodBinding (put)
+open WhirSharedSumcheck (State)
+open WhirHonestSource (Rows)
+open WhirHonestInstall (setup)
+variable (res : BatchResult) (z : Square) (mf : MaskFFT) (tab : Table) (post : Vec U8)
+    (eta : K) (total : Usize)
+local notation "Inputs" => base (circuit (fn par)) s b e
+local notation "OutputAt" => etaResult s b e t lin root m par seed fn w k res tab post eta
+local notation "X" => setup (publicData aux fn) par W OutputAt 9 Inputs R
+local notation "Y" => put (state0 X) (row0 X)
+local notation "Mixed" => mixed Inputs R eta
+local notation "B" => SharedResult.mk res z (bankCell eta) post total
+
+structure SumState where
+  coeff : PackedWords
+  weights : PackedWords
+  claim : Four
+  size : Usize
+  post : Vec U8
+  trials : Usize
+
+def sumCells (v : PackedWords) (f : ℕ → K) (n : ℕ) :=
+  ∀ i : Usize, i.val < n → Array.index_usize v i = ok (bankCell (f i.val))
+
+structure SumInputs (s : State K) (pre : Input) (n : ℕ) (q : SumState) : Prop where
+  fit : s.size ≤ 32768
+  size : q.size.val = s.size
+  coeff : sumCells q.coeff s.row s.size
+  weights : sumCells q.weights s.weight s.size
+  claim : q.claim = bankCell s.sigma
+  afterDraw : octets q.post.val = pre
+  trials : q.trials.val = n
+
+def installedMix (rows : Fin 4 → AuxWords) (mask : Array U64 131072#usize)
+    (u : SharedResult) : Result (Option SumState) := do
+  let (success,coeff) ← lanes.opening.mix u.challenge (rows 0) (rows 1) (rows 2) (rows 3)
+    mask u.batch.previous.gate
+  if !success then return none
+  let claim ← lanes.opening.sigma u.challenge u.claims u.batch.claim
+  return some ⟨coeff,u.batch.weights,claim,32768#usize,u.post,u.trials⟩
+
+structure MixCharge (a : Rows) (m : Memory) (v : SharedResult) (out : SumState) : Prop where
+  run : installedMix (openingRows a) (bankMemory m 131072#usize) v = ok (some out)
+  changed : ∃ x eta, v.batch.previous.gate = lookupWeights x ∧ v.challenge = bankCell eta ∧
+    MixWork a m eta x ∧ out.coeff = lookupWeights (mixed a (fun j => WhirOtp.pad m (4*j)) eta)
+  retained : out.weights = v.batch.weights ∧ out.trials = v.trials ∧ out.post = v.post
+  finish : lanes.opening.sigma v.challenge v.claims v.batch.claim = ok out.claim
+
+theorem mixInstalled {x : ℕ → K}
+    (gate : res.previous.gate = lookupWeights x)
+    (weights : res.weights = lookupWeights (WhirInstanceFrame.weights D k))
+    (link : framedInstance par z (maskTree w mf m) res.claim = I) :
+    ∃ out, MixCharge Inputs m B out ∧ SumInputs Y (octets post.val) total.val out := by
+  have claim := mixSigma eta z res.claim
+  change lanes.opening.sigma (bankCell eta) z res.claim =
+    ok (bankCell (WhirInstanceFrame.sigma
+      (framedInstance par z (maskTree w mf m) res.claim).claims
+      (framedInstance par z (maskTree w mf m) res.claim).maskClaim eta)) at claim
+  rw [link] at claim
+  have work := mixWork Inputs m eta x
+  refine ⟨⟨lookupWeights Mixed,res.weights,bankCell (WhirInstanceFrame.sigma
+      (I).claims (I).maskClaim eta),32768#usize,post,total⟩,
+    ⟨?_,⟨x,eta,gate,rfl,work,rfl⟩,⟨rfl,rfl,rfl⟩,claim⟩,⟨le_rfl,rfl,?_,?_,rfl,rfl,rfl⟩⟩
+  · simp only [installedMix,gate,work.run,bind_tc_ok,claim]
+    rfl
+  · exact fun i h => packRead Mixed i h
+  · change sumCells res.weights (WhirInstanceFrame.weights D k) 32768
+    rw [weights]
+    exact fun i h => packRead _ i h
+
+end
+end v13_kernel
