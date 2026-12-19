@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSProfileLoss
+import FormalProof4FHE.TFHE.PBSMirrorCones
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -725,6 +725,29 @@ example {Y : Type} [Fintype Y] (k : ℝ) (u v : Y → ℝ) (z : ℝ) :
     Profile.excess u v k ≤ z ↔
       ∀ B : Y → Prop, Profile.portion B u ≤ k * Profile.portion B v + z :=
   Profile.optimal k u v z
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 4933) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 61 os)) ≤ 1/2^40 :=
+  Mirror.linked61 b r t os h hg
+
+example (b : Fin 1 → Bool) (r : RowLaws stock) (t : Stockham.Twiddles) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 61 (chain 4933))) ≤ 1/2^40 :=
+  Mirror.self61 r t b _ le_rfl
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (g : List Op) (h : Program.valid (n+1) g) (hg : g.length ≤ 596) :
+    (stockLaw r (n+1)).real (Set.ofPred (Program.failure b t 61 g)) ≤ 1/2^40 :=
+  Mirror.numbered61 b r t g h hg
+
+example : Mirror.check false 61 62 597 40 = false := by decide +kernel
+example : Mirror.check false 62 60 596 40 = false := by decide +kernel
+example : Mirror.check true 62 60 967 40 = false := by decide +kernel
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (hg : (Cone.distinct n (Cone.schedule n os o)).length ≤ 595) :
+    (stockLaw r (n+1)).real (Set.ofPred (Coupled.fault 66 b t os o)) ≤ 1/2^40 :=
+  Mirror.cone66 b r t os o hg
 end Conventional
 
 namespace ThreeNand

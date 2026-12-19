@@ -702,6 +702,88 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
+#### One joint budget for linked and arbitrarily wired NANDs
+
+The following bounds apply to the probability that **at least one**
+gate decodes incorrectly or misses the stated strict phase radius.
+Each bound is for the entire run, with no factor of $G$ on its
+right-hand side. All gates use the same evaluation key. The program
+and input bits are fixed before sampling. A linked program reads
+the latest output at every step after the first. Its other operand
+can be any register, including that same output.
+
+| Strict radius | Linked gates | Arbitrary distinct gates | Joint budget |
+|---|---:|---:|---:|
+| $1/59$ | 4,933 | | $2^{-43}$ |
+| $1/60$ | 4,933 | | $2^{-42}$ |
+| $1/61$ | 4,933 | 596 | $2^{-40}$ |
+| $1/62$ | 966 | 595 | $2^{-40}$ |
+| $1/63$ | | 175 | $2^{-40}$ |
+| $1/64$ | | 33 | $2^{-40}$ |
+| $1/65$ | | 6 | $2^{-40}$ |
+| $1/66$ | | 1 | $2^{-40}$ |
+
+[**Mirror.linked61, self61, adjacent61**](../FormalProof4FHE/TFHE/PBSMirrorLinked.lean)
+cover linked programs, including the repeated-operand and adjacent-wire
+chains. [**Mirror.joint61** through **joint66**](../FormalProof4FHE/TFHE/PBSMirrorStock.lean)
+count distinct unordered NANDs after caching. The guarantees include
+every output of the original program. At $1/61$ the inclusive maximum
+absolute word error is **70,409,299**. The earlier $G/2^{40}$ results
+at $1/66$ still apply at larger sizes. These checks give sufficient
+sizes only.
+
+**Signed address estimate.** A stride-four translation fixes the two
+lowest bits of each observed word. To compare the actual five-bit
+residue with the uniform reference, group residues in blocks of
+four. Within a block the signed rounding rule is affine, including
+at the block that starts at the half-step tie. Pair each reference
+vector with the vector obtained by reversing the order within each
+block. [**Mirror.error**](../FormalProof4FHE/TFHE/PBSMirrorBucket.lean)
+bounds the difference from the pair's midpoint by $3/2$ low units
+per coordinate, hence $945/131072$ turn in all. No distribution for
+the two fixed bits is needed.
+
+[**Mirror.transfer**](../FormalProof4FHE/TFHE/PBSMirrorTransfer.lean)
+allows a failed signed check at input radius $1/55$ to be charged
+to either member of the pair at reference radius $1/45$. Inputs
+within $1/42$ use $1/36$ instead. Both members have the same reference
+law. The proof pays for both, as well as $2048^2$ possible cell
+pairs for the two operands. The resulting address contributions are
+at most $2^{-107}$ and $2^{-66}$ respectively, on the applicable
+translation tests. The comparison permutes the original table and
+retains the joint evaluation-key row law.
+
+**Rotation estimate.** [**Mirror.discard**](../FormalProof4FHE/TFHE/PBSMirrorCell.lean)
+combines the sharper omission count with the existing energy cutoff
+of $630\cdot356000$ for each of the six digit arrays. It bounds the
+discarded mass for a fixed candidate cell by $2^{-73}$.
+The retained part uses the same signed joint moment of the row,
+mask and body errors. The resulting charge for one tested gate with
+inputs within $1/55$ is at most
+
+$$
+  U(d)=2^{-107}+511\left(2\exp(\mathrm{premium}-\mathrm{threshold}(d))+2^{-73}\right).
+$$
+
+[**Mirror.numeric**](../FormalProof4FHE/TFHE/PBSMirrorCert.lean)
+uses rational upper bounds on this expression. For $G$ linked gates
+the joint bound is $S(G)+G/2^{57}+G U(d)$ with $G\le4933$.
+For arbitrary wiring it is $S(G)+(2^G-1)/2^{637}+G U(d)$, using
+the distinct count. In both cases $S(G)=2^{-44}+2^{-630}+G/2^{79}$.
+This accounts for the secret and primary inputs once per execution.
+The proof does not require a bound on a conditional error probability
+after observing earlier gate results.
+
+**Local renewal.** [**Mirror.cone66** and **linked_local66**](../FormalProof4FHE/TFHE/PBSMirrorLocal.lean)
+bound the joint event that both operands are within $1/42$ turn
+and the result misses $1/66$ turn by $2^{-40}$. They cover a gate
+with up to 595 distinct NANDs in its ancestor computation, including
+itself, or any gate of a linked program through 4,933 gates.
+[**Mirror.each**](../FormalProof4FHE/TFHE/PBSMirrorCones.lean)
+gives $G/2^{40}$ for programs of unrestricted width satisfying the
+595-gate condition separately at each output. The full-history
+translation limits below still apply to deeper chains.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
