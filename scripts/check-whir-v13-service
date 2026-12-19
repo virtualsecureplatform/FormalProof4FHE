@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionSentEvent\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionAuth\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1373,6 +1373,13 @@ def main():
                        "V13FractionSentSend.lean.in", "V13FractionSentJob.lean.in",
                        "V13FractionSentAvailable.lean.in", "V13FractionSentOnline.lean.in",
                        "V13FractionSentProve.lean.in", "V13FractionSentRegistered.lean.in",
+                       "V13FractionAuthState.lean.in", "V13FractionAuthSolo.lean.in",
+                       "V13FractionAuthOne.lean.in", "V13FractionAuthPair.lean.in",
+                       "V13FractionAuthStep.lean.in", "V13FractionAuthGroup.lean.in",
+                       "V13FractionAuthParent.lean.in", "V13FractionAuthLevel.lean.in",
+                       "V13FractionAuthRoot.lean.in", "V13FractionAuthEnd.lean.in",
+                       "V13FractionAuthWork.lean.in", "V13FractionAuthAdvance.lean.in",
+                       "V13FractionAuthRun.lean.in", "V13FractionAuthTree.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1462,7 +1469,7 @@ def main():
                    "WhirNativeFractionPathGroups", "WhirNativeFractionSent",
                    "WhirNativeFractionSentReady", "WhirNativeFractionSentShape",
                    "WhirNativeFractionSentSample", "WhirNativeFractionSentLive",
-                   "WhirNativeFractionSentEvent"):
+                   "WhirNativeFractionSentEvent", "WhirNativeFractionAuth"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1863,7 +1870,12 @@ def main():
                      "proofBytes", "proofVariableLimit", "allProofLengths", "allFieldsLength",
                      "sentVolume", "sentActual", "fieldsRun", "packRequest", "submittedOutput",
                      "provedOutput", "provedChecked", "issueFields", "sendFields", "proverReadyBound",
-                     "proverReady", "proveFields", "provedFields", "registeredProver"):
+                     "proverReady", "proveFields", "provedFields", "registeredProver", "nextGroup",
+                     "groupSolo", "groupAdjacent", "groupOne", "groupTwo", "groupAdvance",
+                     "verifyGroupLoop", "verifyGroup", "hashEncoding", "knownHash", "hashCall",
+                     "authParent", "authLevelLoop", "authLevel", "hashEqual", "lastNode", "noMore",
+                     "treeDone", "AuthWork.extracted", "authShape", "groupReady", "authAdvance",
+                     "authRun", "checkTree"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1882,7 +1894,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionSentEvent '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionAuth '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

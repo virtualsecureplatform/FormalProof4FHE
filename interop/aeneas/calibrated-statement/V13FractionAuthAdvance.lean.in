@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirNativeFractionAuth (leavesAtRoot incomplete order measured)
+open WhirProofProgram renaming tree → authTreeProgram
+variable (rt : AuthHash) (depth : Usize) (path : AuthLayer) (n l : Usize)
+local notation "Nodes" => List.map readNode (Subtype.val a)
+local notation "Places" => List.map Prod.fst Nodes
+local notation "T" => authTreeProgram (hashRep.read rt)
+local notation "HashTail" => restHashes path n
+
+local notation "Action" => treeBody ops domain rt depth path
+local notation "Here" => treeBody ops domain rt depth path (a,n,l)
+local notation "CheckAt" => authTreeProgram (hashRep.read rt)
+
+local notation "AtWorld" => AuthWork ops domain w rt depth path
+variable (rem : ℕ)
+local notation "ProgramAt" => T rem (UScalar.val l) Nodes HashTail
+
+theorem authShape (small : rem ≤ 31) (shape : Shape rem Places) (x : RawNode) (mem : x ∈ a.val) :
+    x.1.val < Usize.max := by
+  have bound : x.1.val < 2^rem :=
+    shape.2.2.2 _ (List.mem_map_of_mem (f := Prod.fst) (List.mem_map_of_mem (f := readNode) mem))
+  exact bound.trans_le ((Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) small).trans
+    (by change 2147483648 ≤ Usize.max; scalar_tac))
+
+theorem groupReady (small : rem ≤ 31) (shape : Shape (rem+1) Places) (k : Usize)
+    (done : GroupWork a path n (some (ps,k))) :
+    (∀ g ∈ ps.val, g.1.val < 2^32) ∧
+    Shape rem ((ps.val.map readPair).map Prod.fst) := by
+  have eq := order done.read.symm
+  have good := smaller shape
+  rw [← eq] at good
+  refine ⟨?_,good⟩
+  intro y hy
+  have bound : y.1.val < 2^rem :=
+    good.2.2.2 _ (List.mem_map_of_mem (f := Prod.fst) (List.mem_map_of_mem (f := readPair) hy))
+  exact bound.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
+
+include access in
+theorem authAdvance (small : depth.val ≤ 31) (pos : l.val+(rem+1) = depth.val)
+    (shape : Shape (rem+1) Places) (k : Usize) (done : GroupWork a path n (some (ps,k))) :
+    ∃ b j, Here = ok (cont (b,k,j)) ∧ j.val = l.val + 1 ∧
+      LevelHashes ops domain w (UScalar.cast .U8 j) ps b ∧
+      Shape rem ((b.val.map readNode).map Prod.fst) := by
+  have lt : l < depth := by change l.val < depth.val; omega
+  obtain ⟨j,add,move⟩ := openInc l (lt_of_lt_of_le (show l.val < depth.val from lt) (by scalar_tac))
+  obtain ⟨bound,valid⟩ := groupReady ps a path n rem (by omega) shape k done
+  obtain ⟨b,hash⟩ := authLevel w access (UScalar.cast .U8 j) ps bound
+  refine ⟨b,j,?_,move,hash,?_⟩
+  · simp only [treeBody,whir_tree_loop.body,ite_eq_left lt,done.call,bind_tc_ok,add,lift,hash.call]
+  · rw [hash.nodes,List.map_map]
+    exact valid
+
+end
+end v13_kernel

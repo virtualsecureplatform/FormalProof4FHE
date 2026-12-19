@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+def hashLevelBody (ops : ForkOracle D) (domain : D) (height : U8) (pairs : GroupList)
+    (s : NodeList × Usize) := whir_hash_level_loop.body ops domain height pairs s.1 s.2
+
+local notation "Compute" => hashLevelBody ops domain h ps
+local notation "Parents" => authDigest w (UScalar.val h)
+
+include access in
+theorem authLevelLoop (xs : List RawPair)
+    (todo : ps.val.drop i.val = xs) (small : ∀ g ∈ xs, g.1.val < 2^32)
+    (room : a.val.length + xs.length ≤ Usize.max) :
+    ∃ out, WriterLoop Compute (a,i) out xs.length ∧
+      out.val.map readNode = a.val.map readNode ++ (xs.map readPair).map Parents := by
+  induction xs generalizing a i with
+  | nil =>
+    have len := congrArg List.length todo
+    rw [List.length_drop,List.length_nil] at len
+    have ge : ¬ i < Vec.len ps := by change ¬ i.val < ps.val.length; omega
+    refine ⟨a,.stop ?_,by rw [List.map_nil,List.map_nil,List.append_nil]⟩
+    simp only [hashLevelBody,whir_hash_level_loop.body,ite_eq_right ge]
+  | cons x xs ih =>
+    obtain ⟨lt,head⟩ := openHead ps i todo
+    obtain ⟨j,step,_,tail⟩ := openNext ps i todo
+    have hash := authParent w access h x.1 x.2.1 x.2.2 (small x List.mem_cons_self)
+    let d := baseArray (Parents (readPair x)).2
+    rw [List.length_cons] at room
+    obtain ⟨b,push,done⟩ := nextGroup a (x.1,d) (by omega)
+    obtain ⟨out,run,eq⟩ := ih b j tail (fun y hy => small y (List.mem_cons_of_mem x hy))
+      (by rw [done,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,.more ?_ run,?_⟩
+    · simp only [hashLevelBody,whir_hash_level_loop.body,ite_eq_left lt,Vec.index_slice_index,head,
+        bind_tc_ok,hash,step]
+      change (do
+        let z ← Vec.push a (x.1,d)
+        ok (cont (z,j))) = _
+      rw [push]; rfl
+    · have val : readNode (x.1,d) = Parents (readPair x) :=
+        Prod.ext rfl (baseRead _)
+      rw [eq,done,List.map_append,List.map_cons,List.map_nil,val,List.append_assoc]
+      rfl
+
+structure LevelHashes (ops : ForkOracle D) (domain : D) (world : World) (height : U8)
+    (pairs : GroupList) (out : NodeList) : Prop where
+  call : whir_hash_level ops domain height pairs = ok out
+  steps : WriterLoop (hashLevelBody ops domain height pairs) (Vec.new RawNode,0#usize)
+    out pairs.val.length
+  nodes : out.val.map readNode = (pairs.val.map readPair).map (authDigest world height.val)
+
+include access in
+theorem authLevel (small : ∀ g ∈ ps.val, g.1.val < 2^32) :
+    ∃ out, LevelHashes ops domain w h ps out := by
+  obtain ⟨out,run,eq⟩ := authLevelLoop w access h ps (Vec.new RawNode) 0#usize ps.val rfl small
+    (by change 0 + ps.val.length ≤ _; rw [Nat.zero_add]; exact ps.property)
+  exact ⟨out,run.run,run,eq⟩
+
+end
+end v13_kernel

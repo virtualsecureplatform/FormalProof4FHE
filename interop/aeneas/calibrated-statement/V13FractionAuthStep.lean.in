@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (x : Usize) (d : AuthHash) (xs : List RawNode)
+local notation "Whole" => ((x,d) :: xs)
+local notation "Here" => groupBody data path (n,ps,i)
+local notation "Work" => GroupStep data path n ps i Whole
+
+set_option maxHeartbeats 150000 in
+theorem groupAdvance (s : GroupState data path n ps i Whole) : Work := by
+  obtain ⟨lt,read⟩ := openHead data i s.left
+  obtain ⟨j,add,move,tail⟩ := openNext data i s.left
+  obtain ⟨top,div,val⟩ := WP.spec_imp_exists (Usize.div_spec x (y := 2#usize) (by decide))
+  obtain ⟨r,rem,parity⟩ := WP.spec_imp_exists (Usize.rem_spec x (y := 2#usize) (by decide))
+  change top.val = x.val/2 at val
+  change r.val = x.val%2 at parity
+  by_cases odd : x.val%2 ≠ 0
+  · have test : (r != 0#usize) = true := bne_iff_ne.mpr (fun eq => by
+      rw [eq] at parity; exact odd parity.symm)
+    refine groupOne data path n ps i x d xs s (fun _ _ _ both => odd both.1) top j val tail ?_
+    simp only [groupBody,whir_group_loop.body,ite_eq_left lt,Vec.index_slice_index,read,
+      bind_tc_ok,add,rem,test,ite_true,div,useSibling,adjacentHashes,ite_eq_right odd]
+    rfl
+  have even := not_ne_iff.mp odd
+  have zero : r = 0#usize := UScalar.eq_of_val_eq (parity.trans even)
+  obtain ⟨v,inc,value⟩ := openInc x (s.small (x,d) List.mem_cons_self)
+  cases xs with
+  | nil =>
+    have ge : ¬j < Vec.len data := by
+      change ¬j.val < data.val.length
+      have len := congrArg List.length tail
+      rw [List.length_drop,List.length_nil] at len
+      omega
+    refine groupOne data path n ps i x d [] s (fun _ _ eq => by cases eq) top j val tail ?_
+    simp only [groupBody,whir_group_loop.body,ite_eq_left lt,Vec.index_slice_index,read,
+      bind_tc_ok,add,rem,zero,bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right ge,
+      div,useSibling,adjacentHashes,ite_eq_left even]
+    rfl
+  | cons y ys =>
+    obtain ⟨bound,other⟩ := openHead data j tail
+    by_cases pair : y.1 = v
+    · obtain ⟨k,more,_,rest⟩ := openNext data j tail
+      have both : paired x.val y.1.val := ⟨even,by rw [pair,value]⟩
+      refine groupTwo data path n ps i x d ys y s both top k val rest ?_
+      intro qs push
+      simp only [groupBody,whir_group_loop.body,ite_eq_left lt,Vec.index_slice_index,read,
+        bind_tc_ok,add,rem,zero,bne_self_eq_false,Bool.false_eq_true,ite_false,
+        ite_eq_left bound,other,inc,ite_eq_left pair,div,push,more]
+    · have single : isolatedNode x (y::ys) := by
+        intro z zs eq both
+        have eq' : y = z := (List.cons.inj eq).1
+        exact pair ((congrArg Prod.fst eq').trans (UScalar.eq_of_val_eq (both.2.trans value.symm)))
+      refine groupOne data path n ps i x d (y::ys) s single top j val tail ?_
+      simp only [groupBody,whir_group_loop.body,ite_eq_left lt,Vec.index_slice_index,read,
+        bind_tc_ok,add,rem,zero,bne_self_eq_false,Bool.false_eq_true,ite_false,
+        ite_eq_left bound,other,inc,ite_eq_right pair,div,useSibling,adjacentHashes,ite_eq_left even]
+      rfl
+
+end
+end v13_kernel

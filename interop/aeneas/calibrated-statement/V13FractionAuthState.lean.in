@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+abbrev RawNode := Usize × AuthHash
+abbrev RawPair := Usize × AuthHash × AuthHash
+abbrev NodeList := Vec RawNode
+abbrev GroupList := Vec RawPair
+abbrev SiblingState := Usize × GroupList × Usize
+abbrev SiblingResult := Option (GroupList × Usize)
+
+def readNode (x : RawNode) : MerkleEntry := (x.1.val, hashRep.read x.2)
+def readPair (x : RawPair) : MerklePair :=
+  (x.1.val,hashRep.read x.2.1,hashRep.read x.2.2)
+
+def groupBody (data : NodeList) (path : AuthLayer) (s : SiblingState) :=
+  whir_group_loop.body data path s.1 s.2.1 s.2.2
+
+def restHashes (path : AuthLayer) (n : Usize) : List Digest :=
+  (path.val.drop n.val).map hashRep.read
+
+def groupTodo (path : AuthLayer) (n : Usize) (ps : GroupList) (xs : List RawNode) :=
+  (mergeNodes (xs.map readNode) (restHashes path n)).map
+    fun t => (ps.val.map readPair ++ t.1, t.2)
+
+def groupRead (path : AuthLayer) (out : SiblingResult) :=
+  out.map fun v => (v.1.val.map readPair, restHashes path v.2)
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (xs : List RawNode)
+
+structure GroupState : Prop where
+  read : n.val ≤ path.val.length
+  left : data.val.drop i.val = xs
+  room : ps.val.length + xs.length ≤ Usize.max
+  small : ∀ a ∈ xs, a.1.val < Usize.max
+
+def GroupStep :=
+  (groupBody data path (n,ps,i) = ok (done none) ∧ groupTodo path n ps xs = none) ∨
+    ∃ k qs j ys, groupBody data path (n,ps,i) = ok (cont (k,qs,j)) ∧
+      GroupState data path k qs j ys ∧ ys.length < xs.length ∧
+      groupTodo path k qs ys = groupTodo path n ps xs
+
+theorem nextGroup {A : Type} (ps : Vec A) (x : A) (room : ps.val.length < Usize.max) :
+    ∃ qs, Vec.push ps x = ok qs ∧ qs.val = ps.val ++ [x] :=
+  WP.spec_imp_exists (Vec.push_spec ps x room)
+
+end
+end v13_kernel

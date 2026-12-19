@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirNativeFractionAuth (leavesAtRoot incomplete order measured)
+open WhirProofProgram renaming tree → authTreeProgram
+variable (rt : AuthHash) (depth : Usize) (path : AuthLayer) (n l : Usize)
+local notation "Nodes" => List.map readNode (Subtype.val a)
+local notation "Places" => List.map Prod.fst Nodes
+local notation "T" => authTreeProgram (hashRep.read rt)
+local notation "HashTail" => restHashes path n
+
+local notation "Action" => treeBody ops domain rt depth path
+local notation "Here" => treeBody ops domain rt depth path (a,n,l)
+local notation "CheckAt" => authTreeProgram (hashRep.read rt)
+
+theorem noMore (le : n.val ≤ path.val.length) :
+    HashTail = [] ↔ n = Vec.len path := by
+  erw [restHashes,← List.length_eq_zero_iff,List.length_map,List.length_drop]
+  exact ⟨fun eq => UScalar.eq_of_val_eq (show n.val = path.val.length by omega),
+    fun eq => by rw [eq]; exact Nat.sub_self _⟩
+
+theorem treeDone (eq : l.val = depth.val) (le : n.val ≤ path.val.length)
+    (shape : Shape 0 Places) :
+    Here = ok (done (value (T 0 l.val Nodes HashTail) w).isSome) := by
+  obtain ⟨d,one⟩ := lastNode a shape
+  have ge : ¬ l < depth := by change ¬l.val < depth.val; omega
+  have len : Vec.len a = 1#usize := UScalar.eq_of_val_eq (by
+    change a.val.length = 1
+    rw [one]; rfl)
+  have found := (openHead a 0#usize (show a.val.drop 0 = (0#usize,d) :: [] from one)).2
+  have endTest := (leavesAtRoot w (hashRep.read rt) l.val Nodes HashTail).1
+  rw [noMore path n le] at endTest
+  by_cases all : n = Vec.len path
+  · have same : (value (T 0 l.val Nodes HashTail) w).isSome =
+        flag (hashRep.read d = hashRep.read rt) := by
+      apply Bool.eq_iff_iff.mpr
+      rw [endTest,one,flag]
+      have test : ∀ P : Prop, flag P = true ↔ P := fun p => @decide_eq_true_iff p (Classical.propDecidable p)
+      exact Iff.trans (and_iff_right all)
+        (Iff.trans ⟨fun h => congrArg Prod.snd (List.cons.inj h).1,
+          fun e => congrArg (fun y => [(0,y)]) e⟩ (test _).symm)
+    rw [same]
+    simp only [treeBody,whir_tree_loop.body,ite_eq_right ge,ite_eq_left all,ite_eq_left len,
+      Vec.index_slice_index,found,bind_tc_ok,ite_true,lift,hashEqual]
+  · have fail : (value (T 0 l.val Nodes HashTail) w).isSome = false :=
+      Bool.eq_false_iff.mpr (fun e => all (endTest.mp e).1)
+    rw [fail]
+    simp only [treeBody,whir_tree_loop.body,ite_eq_right ge,ite_eq_right all]
+
+end
+end v13_kernel
