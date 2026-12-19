@@ -647,6 +647,61 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Checking a numbered NAND circuit
+
+Run these commands in the Lean project directory.
+
+```sh
+scripts/pbs-check stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
+scripts/pbs-check stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
+scripts/pbs-check stock-chain self 4211
+scripts/pbs-check stock-chain adjacent 4211
+```
+
+The circuit syntax takes a radius denominator (61, 64, 65 or 66), a
+budget mode, a positive input count $N$ and a nonempty sequence of
+operand pairs in **execution order**. Inputs are numbered $0$ through
+$N-1$. Gate $k$, counting from zero, writes wire $N+k$. The two operands
+may coincide. Forward references and out-of-range wires are rejected.
+In the first example wires 2, 3 and 4 are the three intermediate
+NANDs of XOR. Wire 5 is their final result.
+
+* `joint` asks for failure probability at most $2^{-40}$ over **all**
+  gate outputs. `per-gate` asks for a joint upper bound of $G/2^{40}$
+  for $G$ gates. Both include faults at unused gates. Neither conditions
+  on an observed key or a sequence of successful gates.
+* The chain forms use the specialized linked proof with $1/66$ turn
+  and $G/2^{40}$ through 4,211 gates. `self` starts with one input and
+  applies NAND to two copies of the most recent ciphertext. `adjacent`
+  starts with two inputs and always consumes the two newest registers.
+* A failure means either wrong decoded logic or an error outside the
+  strict radius. [**Program.equivalent**](../FormalProof4FHE/TFHE/PBSProgramWord.lean)
+  relates this event on the numbered wires to the internal evaluator.
+  [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
+  proves the wire translation for an arbitrary binary operation.
+* [**Program.sound**](../FormalProof4FHE/TFHE/PBSProgramCheck.lean)
+  proves that acceptance implies the requested bound. Lean checks the
+  actual wire list, the rational rate calculation and the integer
+  probability charge. It tries the linked proof and then the shared
+  and reduced programs. In particular, `65 joint` succeeds for the
+  first example. Asking for `66 joint` on the same graph exceeds
+  the current certificate. This is an inconclusive result.
+
+Use `--proof` to export the checked Lean file, or `--tfhepp-proof` to
+also extract and certify the local SPQLIOS-Intl transform table.
+
+```sh
+scripts/pbs-check --tfhepp-proof stock-circuit 65 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
+scripts/in-container lake env lean -s 64000 Xor.lean
+```
+
+The wrapper reports success or emits a theorem only after Lean checks
+the candidate. The raw native executable emits **candidates** for
+`--proof` and `--table-proof`. All circuit theorems quantify over
+`RowLaws stock`. Checking the table discharges the twiddle parameter.
+The actual C++ random source, error sampler and compiled execution are
+outside this proof.
+
 #### Reconvergence through a shared output
 
 [**Star.diamond65**, **Star.xor65** and **Star.reunion65**](../FormalProof4FHE/TFHE/PBSStarExamples.lean)

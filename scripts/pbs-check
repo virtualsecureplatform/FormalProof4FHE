@@ -23,6 +23,11 @@ if [[ $# == 1 && $1 == --help ]]; then
   lean "${opts[@]}" --run scripts/PBSCheck.lean "$@"
   exit 0
 fi
+circuit_report=false
+if [[ ${1:-} == stock-circuit || ${1:-} == stock-chain ]]; then
+  circuit_report=true
+  set -- --proof "$@"
+fi
 if [[ ${1:-} != --certificate && ${1:-} != --proof && ${1:-} != --table-proof ]]; then
   lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$out/report" || {
     status=$?
@@ -35,17 +40,33 @@ lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$out/candidate.lean"
 if [[ $1 == --proof || $1 == --table-proof ]]; then
   export LEAN_PATH="$original_path"
   case "$(head -n 1 "$out/candidate.lean")" in
+    *PBSProgramCheck) lake build FormalProof4FHE.TFHE.PBSProgramCheck >&2 ;;
     *PBSStockExperiment) lake build FormalProof4FHE.TFHE.PBSStockExperiment >&2 ;;
     *PBSTightGates) lake build FormalProof4FHE.TFHE.PBSTightGates >&2 ;;
     *PBSPairs) lake build FormalProof4FHE.TFHE.PBSPairs >&2 ;;
     *) lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles \
          FormalProof4FHE.TFHE.PBSNormal >&2 ;;
   esac
-  lake env lean "${opts[@]}" -s 64000 "$out/candidate.lean" >&2
+  if ! lake env lean "${opts[@]}" -s 64000 "$out/candidate.lean" >"$out/verify" 2>&1; then
+    # Issue a budget rejection only if the kernel also verifies the negative result.
+    if grep -q '^theorem accepted : Program.check ' "$out/candidate.lean"; then
+      sed -n '/^theorem accepted : Program.check / { s/ = true :=/ = false :=/; p; q; }; p' \
+        "$out/candidate.lean" >"$out/rejected.lean"
+      if lake env lean "${opts[@]}" -s 64000 "$out/rejected.lean" >"$out/reject-log" 2>&1; then
+        echo 'REJECT. The current circuit proof cannot certify the requested radius and budget.' >&2
+        exit 1
+      fi
+    fi
+    cat "$out/verify" >&2
+    exit 1
+  fi
+  cat "$out/verify" >&2
 else
   lean "${opts[@]}" "$out/candidate.lean" >&2
 fi
-if [[ -f $out/report ]]; then
+if [[ $circuit_report == true ]]; then
+  sed -n 's/^-- Result //p' "$out/candidate.lean"
+elif [[ -f $out/report ]]; then
   cat "$out/report"
 else
   cat "$out/candidate.lean"

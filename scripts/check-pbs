@@ -25,6 +25,25 @@ compare_cli() {
 }
 compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
+compare_cli --proof stock-chain self 4211
+compare_cli --proof stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
+verify_nand() {
+  "$native" --proof "$@" >"$tmp/Check.lean"
+  grep -q '^theorem outputBound ' "$tmp/Check.lean"
+  grep -q '^theorem matchesStock ' "$tmp/Check.lean"
+  lean "${opts[@]}" "$tmp/Check.lean"
+}
+verify_nand stock-chain self 4211
+verify_nand stock-chain adjacent 4211
+verify_nand stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
+# A well-formed but over-budget request must not yield a checked proof.
+"$native" --proof stock-circuit 66 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
+  echo 'Unexpected joint certificate for an over-budget NAND request' >&2
+  exit 1
+fi
+grep -q 'Program.check 2 66 1' "$tmp/over"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor
@@ -243,6 +262,13 @@ if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
 fi
 grep -q "is false" "$tmp/changed.log"
 run_case 0 --proof stock
+run_case 2 --proof stock-chain self 4212
+run_case 2 --proof stock-chain adjacent 0
+run_case 2 --proof stock-circuit 65 joint 1 0,1
+run_case 2 --proof stock-circuit 66 per-gate 1 0,0 0,2
+run_case 2 --proof stock-circuit 65 joint 2 0,-1
+run_case 2 --proof stock-circuit 65 joint 2
+run_case 2 --proof stock-circuit 66 joint 0 0,0
 run_case 2 stock 39
 run_case 0 --proof stock-key 315 578 51
 grep -Fq 'Gates.keyPair40 (l := limits) t a b s rows y accepted lo high hd m hi' "$tmp/Check.lean"

@@ -477,6 +477,86 @@ private def stockHeader (header : String) : String :=
     "theorem matchesStock : candidate = pinned := by\n" ++
     "  simp only [candidate, pinned, stock, tfhepp, Params.mk.injEq]\n  decide +kernel\n"
 
+private inductive CircuitSpec where
+  | explicit (d inputs : Nat) (joint : Bool) (gates : List (Nat × Nat))
+  | chain (adjacent : Bool) (count : Nat)
+
+private def parseCircuit : List String → Option CircuitSpec
+  | ["stock-chain", kind, count] => do
+    guard (kind == "self" || kind == "adjacent")
+    let g ← count.toNat?
+    guard (0 < g && g ≤ 4211)
+    return .chain (kind == "adjacent") g
+  | "stock-circuit" :: d :: mode :: inputs :: gates => do
+    let d ← d.toNat?
+    let n ← inputs.toNat?
+    guard ([61,64,65,66].contains d && 0 < n && !gates.isEmpty)
+    guard (mode == "joint" || mode == "per-gate")
+    let mut os := []
+    let mut nextWire := n
+    for item in gates do
+      let [a,b] := item.splitOn "," | none
+      let i ← a.toNat?
+      let j ← b.toNat?
+      guard (i < nextWire && j < nextWire)
+      os := (i,j) :: os
+      nextWire := nextWire + 1
+    return .explicit d n (mode == "joint") os.reverse
+  | _ => none
+
+private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : String := Id.run do
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  let (n,d,bound,setup,event,proof) := match p with
+    | .explicit d n joint os =>
+      let b := if joint then 1 else os.length
+      let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
+      let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
+        s!"theorem accepted : Program.check {n} {d} {b} network = true := by decide +kernel\n"
+      (n,d,b,setup,s!"Program.failure bits {t} {d} network",
+        s!"Program.sound (n := {n-1}) bits rows {t} {b} network accepted")
+    | .chain adjacent g =>
+      let n := if adjacent then 2 else 1
+      let method := if adjacent then "adjacent66" else "self66"
+      let os := if adjacent then "FourStep.adjacent" else "chain"
+      (n,66,g,s!"theorem accepted : {g} ≤ 4211 := by decide +kernel\n",
+        s!"Tilt.failure bits {t} 66 ({os} {g})",s!"Pivot.{method} rows {t} bits {g} accepted")
+  let radius := (2^32-1)/d
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSProgramCheck\n"
+  return header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
+    "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
+    "set_option maxRecDepth 32000\n" ++ setup ++
+    s!"theorem maxWordError : Tilt.limit {d} = {radius} := by decide +kernel\n" ++
+    s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool) :\n" ++
+    s!"    (stockLaw rows {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^40 := by\n" ++
+    s!"  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using\n" ++
+    s!"    ({proof})\n" ++
+    s!"-- Result Stock NAND on {n} inputs. Joint failure at most {bound}/2^40 across all outputs.\n" ++
+    s!"-- Result Strict radius 1/{d} turn. Maximum inclusive word error {radius}.\n" ++
+    "-- Result One shared evaluation key under the primitive sampling laws and certified FFT arithmetic.\n"
+
+private def circuitCommand (full withTable : Bool) (args : List String) : IO UInt32 := do
+  let some spec := parseCircuit args | do
+    IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with D in 61,64,65,66."
+    IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
+    IO.eprintln "For a chain use stock-chain (self|adjacent) G with 1 through 4211 gates."
+    return 2
+  unless full do
+    IO.eprintln "Use scripts/pbs-check to verify circuit budgets or --proof to generate a Lean candidate."
+    return 2
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | do
+      IO.eprintln "Expected 2048 pairs of integers, one per line."
+      return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  IO.print (circuitProof spec table)
+  return 0
+
 private def withNandXor : Tail.Words.Gate → Bool
   | .nand | .xorGate => true
   | _ => false
@@ -1060,6 +1140,8 @@ private def usage : String :=
   "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
+  "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, D in 61,64,65,66)\n" ++
+  "  stock-chain (self|adjacent) G    (1 through 4211 shared-key NAND gates at 1/66)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
@@ -1096,6 +1178,8 @@ def main (args : List String) : IO UInt32 := do
     | "--proof" :: rest => (true, true, rest)
     | "--table-proof" :: rest => (true, true, rest)
     | _ => (false, false, args)
+  if args.head? == some "stock-circuit" || args.head? == some "stock-chain" then
+    return ← circuitCommand full withTable args
   if args == ["stock-moments"] then return ← stockCommand emit full withTable true none none
   if let "stock-key" :: counts := args then return ← keyCommand emit full withTable counts
   if let ["stock-mask", file] := args then

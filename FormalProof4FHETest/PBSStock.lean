@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSStarExamples
+import FormalProof4FHE.TFHE.PBSProgramCheck
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -597,6 +597,23 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example : ¬ Verified.accepts 0 (Cone.distinct 0 Verified.reunion) ∧
     Star.check (Star.step 0) 0 193 165 (Cone.distinct 0 Verified.reunion) (2^39) :=
   ⟨Verified.needs_more.2,Star.reunion_check⟩
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool) :
+    (stockLaw rows 2).real (Set.ofPred (Program.failure b t 65 Program.xorNet)) ≤ 1/2^40 :=
+  Program.xor_bound rows t b
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Program.check 2 66 4 Program.xorNet = true ∧
+    Program.check 2 66 1 Program.xorNet = false := by decide +kernel
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Program.check 1 61 1 [(0,1)] = false ∧
+    Program.check 2 66 1 [(0,1),(1,0)] = true := by decide +kernel
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example : Program.check 2 66 1 [(0,1),(0,3)] = false ∧
+    Program.check 2 64 1 [(0,1),(2,2),(2,0),(3,4)] = true := by decide +kernel
 end Conventional
 
 namespace ThreeNand

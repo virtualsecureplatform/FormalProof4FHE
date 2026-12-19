@@ -2758,6 +2758,10 @@ import FormalProof4FHE.TFHE.PBSStarLoss
 import FormalProof4FHE.TFHE.PBSStarRank
 import FormalProof4FHE.TFHE.PBSStarScore
 import FormalProof4FHE.TFHE.PBSStarExamples
+import FormalProof4FHE.TFHE.PBSProgramIndex
+import FormalProof4FHE.TFHE.PBSProgramWord
+import FormalProof4FHE.TFHE.PBSProgramBudget
+import FormalProof4FHE.TFHE.PBSProgramCheck
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
