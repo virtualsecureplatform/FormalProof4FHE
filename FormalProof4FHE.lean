@@ -2676,6 +2676,16 @@ import FormalProof4FHE.TFHE.PBSCapacitySize
 import FormalProof4FHE.TFHE.PBSCapacityPopulation
 import FormalProof4FHE.TFHE.PBSCapacityMass
 import FormalProof4FHE.TFHE.PBSCapacityLaw
+import FormalProof4FHE.TFHE.PBSFineGrid
+import FormalProof4FHE.TFHE.PBSFineMoment
+import FormalProof4FHE.TFHE.PBSFineMixed
+import FormalProof4FHE.TFHE.PBSFineRow
+import FormalProof4FHE.TFHE.PBSFineTape
+import FormalProof4FHE.TFHE.PBSFineTail
+import FormalProof4FHE.TFHE.PBSFineCheck
+import FormalProof4FHE.TFHE.PBSFineAdaptive
+import FormalProof4FHE.TFHE.PBSFineProgram
+import FormalProof4FHE.TFHE.PBSFineStock
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

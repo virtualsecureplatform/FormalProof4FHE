@@ -647,6 +647,52 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Gadget energy with 64 offsets per digit
+
+[**Fine.stock_bound**](../FormalProof4FHE/TFHE/PBSFineStock.lean)
+certifies a property of the gadget digits used at an **actual**
+gate. For each of the mask and body polynomials and each of their
+three signed digit levels, sum the squares of the 1,024 coefficients
+over all 630 rounds. The probability that **any** of the six sums
+exceeds $630\cdot356000$ is at most $2^{-61}$ for a linked gate
+through gate 2,480. The same conclusion holds whenever
+`Branch.fits n os (ordered o)` and the prefix has at most 2,479 gates.
+It includes all addresses, even incorrect lookups. It requires
+neither successful predecessors nor an assumption on intermediate
+coefficient distributions. On the complementary event, the total
+squared coefficient norm of the realized row-error sum is at most
+$6\cdot630\cdot356000=1{,}345{,}680{,}000$.
+
+1. [**Fine.at_most_one** and **interior**](../FormalProof4FHE/TFHE/PBSFineGrid.lean)
+   use the previously proved translation property on the **whole**
+   difference polynomial. At level $r$ the digit interval has width
+   $16384\cdot64^r$. Use one of 64 within-interval offsets spaced
+   $256\cdot64^r$ apart and one of 64 whole-digit translations.
+   Even with perturbations of up to 34 word units in either direction,
+   at most one offset per coefficient can straddle a boundary. For
+   every other offset the shifted digit is exact, including signed wrap.
+   These are permutations of existing mask samples used inside the proof.
+2. [**Fine.mixture**](../FormalProof4FHE/TFHE/PBSFineMixed.lean)
+   bounds a single coordinate at tilt $1/24576$ using rational
+   exponential upper bounds $1.014072$ on the exact digit average and
+   $1.015401$ on the perturbed envelope average. The mixture costs
+   at most $\exp(0.013995)$. The product bound is over the translation
+   indices. The original coefficients may be correlated.
+3. [**Fine.mgf**](../FormalProof4FHE/TFHE/PBSFineTape.lean) bounds
+   the log moment for $k$ steps by $128/3+14.333k$. The first live
+   digits use a deterministic maximum. A subsequent live update uses
+   a previously sampled block. An idle update has zero energy and
+   retains the current test. [**Fine.tail**](../FormalProof4FHE/TFHE/PBSFineTail.lean)
+   gives $2^{-76}$ per level and polynomial at the new threshold
+   for a fixed reference rotation and active key.
+4. [**Fine.adaptive**](../FormalProof4FHE/TFHE/PBSFineAdaptive.lean)
+   transfers this result to an arbitrary pair of trees by the signed
+   shift, for every fixed row-error tape. It pays for all 2,048 cells,
+   giving $2048\cdot6/2^{76}<2^{-62}$ on the event that the shift
+   works. The stock bound adds the probability of an inactive secret
+   and the cost of losing a shift. The earlier $390000$ allowance
+   used in the $1/55$ theorems remains valid.
+
 #### Signed shifts on branching programs
 
 [**Branch.outputs**](../FormalProof4FHE/TFHE/PBSBranchStock.lean)

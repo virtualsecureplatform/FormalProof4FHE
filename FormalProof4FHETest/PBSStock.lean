@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCapacityLaw
+import FormalProof4FHE.TFHE.PBSFineStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -503,6 +503,19 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (m :
     (stockLaw rows 1).real {v | 43794 <
       Capacity.low (stockLaw rows 1) 6929 v (Capacity.views b t (chain m))} ≤ 1/2^80 :=
   Capacity.self t rows b m
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Fiber.linked (o::os)) (hn : os.length ≤ 2479) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Fine.excess b t os o)) ≤ 1/2^61 :=
+  Fine.linked b rows t os o h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (o : Op) (h : Branch.fits n os (ordered o)) (hn : os.length ≤ 2479) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Fine.excess b t os o)) ≤ 1/2^61 :=
+  Fine.stock_bound b rows t os o h hn
 
 end Conventional
 
