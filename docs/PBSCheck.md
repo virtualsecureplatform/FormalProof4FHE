@@ -870,6 +870,90 @@ gives $G/2^{40}$ for programs of unrestricted width satisfying the
 595-gate condition separately at each output. The full-history
 translation limits below still apply to deeper chains.
 
+#### First mergers in a self-NAND chain
+
+[**Merge.residual**](../FormalProof4FHE/TFHE/PBSMergeBudget.lean)
+is an arbitrary-depth bound for one encrypted bit and one shared key.
+It avoids a comparison of complete histories. The new open quantity
+involves coincidences of two trajectories under the **same** key.
+
+Let $K$ comprise the secret, both mask tables and all evaluation-key
+error words. For a primary input draw $x$, let $F_j(K,x)$ denote the
+rotation state at the $(j+1)$-st gate. It consists of the 2,048-way
+initial cell and 630 rounded angles in $[0,2048]$. The state space has
+size $N=2048\cdot2049^{630}$. The value 2048 is a separate bin.
+[**Merge.reconstruct**](../FormalProof4FHE/TFHE/PBSMergeResponse.lean)
+recovers every ciphertext coefficient from $K$ and this state.
+Consequently two states equal at one step remain equal at later steps.
+
+For a fixed key compare two primary draws $x,y$ with the same input
+bit. The product of primary laws only expresses a sum of squares.
+No extra encryption is made during evaluation.
+[**Merge.keep**](../FormalProof4FHE/TFHE/PBSMergeScreen.lean)
+retains a path at step $j$ when its secret passes the original
+weight and activity tests, its outputs through gate $j+1$ meet the
+radius, and no pair of intended bit and rotation state repeats through
+gate $j+2$. This last condition may inspect the next state. A first
+failure at that gate must satisfy it. No conditional distribution
+given this selection is assumed.
+
+Write $D_j=N\Pr[\text{both retained at }j, F_j(K,x)=F_j(K,y)]$.
+The probability averages over the **one** key. The entry bound is
+$D_0\le2786$. Indeed the [primary mask permutations](../FormalProof4FHE/TFHE/PBSMergeOrigin.lean)
+bound the mass of any given state, even with the key fixed, by
+$2048^{-630}$. For each transition define
+
+$$
+  H_j = N\Pr[\text{both retained at }j+1,\,
+  F_j(K,x)\ne F_j(K,y),\, F_{j+1}(K,x)=F_{j+1}(K,y)].
+$$
+
+[**Merge.step**](../FormalProof4FHE/TFHE/PBSMergeStep.lean)
+splits the coincidence probability exactly for a common selection.
+Stopping can only reduce the old contribution, so
+$D_{j+1}\le D_j+H_j$. Each pair contributes to at most one $H_j$.
+
+For a *reference* gate start from a uniformly counted previous
+rotation state, keeping the actual evaluation key. A nonzero
+switch request admits uniform mask translations. The previous
+ciphertext uses the ring rows and can be held fixed when integrating
+the switch row errors. This gives the verified address bound $B_A(d)$
+and blind-rotation bound $B_R(d)$ without factoring the output noise.
+[**Merge.idle_cell**](../FormalProof4FHE/TFHE/PBSMergeIdle.lean)
+bounds the remaining all-zero request by $2^{-2075}$ in this
+reference average. Every angle bin has at least 16 representatives,
+so switching from uniform mask words to uniform bins costs at most
+$2^{630}$ against the single-target signed digit bound $2^{-2705}$.
+
+Let $B(d)=2^{-2075}+B_A(d)+B_R(d)$ and $S=2^{-44}+2^{-630}+2^{-63}$.
+The terms in $S$ cover an exceptional secret and the first gate.
+For $g+1$ gates, $42\le d\le55$ and any $a>0$,
+[**Merge.joint**](../FormalProof4FHE/TFHE/PBSMergeCost.lean) proves
+
+$$
+  \Pr[\text{any failure}]\le
+  S+\frac{\sum_{j<g}D_j+g a^2 B(d)}{2a}.
+$$
+
+This follows from a [finite sum of squares](../FormalProof4FHE/TFHE/PBSMergePairs.lean)
+over states for each key. In particular, set
+$I_g=\sum_{i<g}\sum_{j<i}H_j$. Each of the following bounds on
+$I_g$ suffices for a joint risk of $(g+1)/2^{40}$.
+
+| Strict radius | $a$ | Sufficient $I_g$ |
+|---|---:|---:|
+| $1/42$ | $2^{78}$ | $266287969565 g$ |
+| $1/44$ | $2^{73}$ | $8588883229 g$ |
+| $1/46$ | $2^{63}$ | $8385821 g$ |
+| $1/48$ | $2^{55}$ | $29981 g$ |
+
+[**Merge.chain42** through **chain48**](../FormalProof4FHE/TFHE/PBSMergeTable.lean)
+are conditional on these explicit inequalities only, in the stated
+primitive model. Proving them at arbitrary depth remains open.
+An upper bound on ordinary first-merge probability must account for
+the factor $N$. The fact that pairs merge at most once is insufficient
+on its own. The bounded-depth certificates below need no merger test.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)

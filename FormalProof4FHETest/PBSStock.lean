@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSVerifierExamples
+import FormalProof4FHE.TFHE.PBSMergeTable
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -790,6 +790,18 @@ example : Verifier.checkChain 66 4933 1 40 := by decide +kernel
 example : Verifier.checkChain 67 4933 1 40 = false := by decide +kernel
 example : Verifier.check 1 72 2 [(0,0),(0,2)] = false := by decide +kernel
 example : Verifier.check 0 72 1 [(0,0)] = false := by decide +kernel
+
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (g : ℕ) (h : Merge.increase r t b 42 g ≤ g*(266287969565:ℝ)) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) := Merge.chain42 r t b g h
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain 2))) ≤
+      (1+1:ℕ)*(1/2^40) := by
+  exact Merge.chain48 r t b 1 (by simp [Merge.increase])
 
 end Conventional
 
