@@ -2438,7 +2438,7 @@ import FormalProof4FHE.TFHE.PBSFFTBackend
 import FormalProof4FHE.TFHE.PBSFiniteFFT
 import FormalProof4FHE.TFHE.PBSFinitePasses
 import FormalProof4FHE.TFHE.PBSGates
-import FormalProof4FHE.TFHE.PBSRenewStock
+import FormalProof4FHE.TFHE.PBSMergeStock
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

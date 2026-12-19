@@ -29,9 +29,9 @@ theorem adaptive (hk : FitsKey joint s) (hg : g.form.right = g.form.left)
     (Y : Draw → Gate.Mask stock) (E : Draw → ℤ) :
     (law rows).real {u | |E u.2.1| ≤ 204522252 ∧
       outside (output t g a b (setupRear s u.1) (Y u.2.1) (E u.2.1) false
-        (inject u.2.1 u.2.2.1 u.2.2.2)) (g.truth a b)} ≤ 197*(7/2^52) := by
+        (inject u.2.1 u.2.2.1 u.2.2.2)) (g.truth a b)} ≤ 197*(15/2^54) := by
   let event (i : Fin 197) := {u | fixed t g a b s i (shuffle Y u)}
-  have h (i) : (law rows).real (event i) ≤ 7/2^52 := by
+  have h (i) : (law rows).real (event i) ≤ 15/2^54 := by
     unfold event
     rw [(invariant rows Y).measureReal_eq (p := fixed t g a b s i)
       ((Set.to_countable _).measurableSet)]

@@ -159,7 +159,7 @@ theorem omitted_bound (j : RoundIdx) (k : ℕ) (hk : k ≤ stock.n) :
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
 theorem any_omitted :
-    (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^53 := by
+    (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^54 := by
   refine le_trans (b := 𝔼 R, ∑ j, flag (p.omitted j (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _

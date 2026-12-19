@@ -515,10 +515,10 @@ The proof handles two sources of dependence on the first output.
 
 The [per-offset proof](../FormalProof4FHE/TFHE/PBSRenewWide.lean)
 uses a fourth-degree exponential majorant to bound each signed log moment
-by $59/1000$. This permits a signed threshold of 74, a projection exponent reserve of 38
+by $59/1000$. This permits a signed threshold of 75, a projection exponent reserve of 38
 and 51-bit row tests. The [union bound](../FormalProof4FHE/TFHE/PBSRenewPair.lean)
 over all 197 offsets gives a joint cost, including the secret exception,
-of $2^{-44}+7/2^{44}+197\cdot7/2^{52} < 2^{-40}$.
+of $2^{-44}+7/2^{44}+197\cdot15/2^{54} < 2^{-40}$.
 
 The second radius gives an inclusive maximum of 102,261,126 word
 units. `Shared.carry42` proves that even twice the residual fits the
@@ -540,7 +540,7 @@ joint failure probability grows with the number of gates. In particular,
 
 $$
 \Pr[\text{any failure}] \le
-2^{-41} + (D-1)\frac{197\cdot7}{2^{52}}
+2^{-41} + (D-1)\frac{197\cdot15}{2^{54}}
 \le D\,2^{-41}.
 $$
 
@@ -576,6 +576,76 @@ The list contains the $D-1$ subsequent gates, outermost first. For
 example, `[⟨.nand,false,by decide⟩,⟨.xorGate,true,by decide⟩]` applies
 XOR with a fresh encryption of true and then NAND with a fresh
 encryption of false.
+
+### Two previously bootstrapped operands
+
+[Shared.Circuit.stock_bound](../FormalProof4FHE/TFHE/PBSMergeStock.lean)
+covers fixed circuits with arbitrary reuse of earlier wires, including
+using one ciphertext for both operands. Gates use the stock parameters
+and a single prepared key. **This construction needs one fresh encryption
+of torus zero per bootstrap.** The client can supply these ciphertexts
+in advance. The proof does not cover applying the original gate directly
+to two previous outputs without this extra randomness.
+
+[Shared.mergeGate](../FormalProof4FHE/TFHE/PBSMerge.lean) adds the
+zero ciphertext to the left operand word by word modulo $2^{32}$, then
+calls the existing evaluator. Torus zero is a zero message before adding
+the usual encryption error. A Boolean false encrypts $-1/8$ turn, so
+`zeroSample` adds $1/8$ to the body of an encryption of false.
+Every zero sample has a fresh uniform full mask and independent primitive
+error. It must be independent of the key generation randomness and of all
+other inputs and zero samples.
+
+For the proof, move the left operand's message center $m_a$ into the
+zero sample. The new left operand is a fresh encryption of $a$. The
+other operand is the sum of both original ciphertexts with $m_a$ removed
+from the body. Its phase is $m_b+e_x+e_y$ modulo one turn.
+`merged_eq` proves word equality through the evaluator. This works even
+if the errors have the same sign or the wires coincide. Each wire
+contributes at most 102,261,126 units and the sum fits the 204,522,252
+unit allowance. No plaintext bits or secret are needed by the evaluator.
+
+| Logical operation | Implementation | Bootstraps | Fresh zeros |
+|---|---|---:|---:|
+| NAND | NAND after zero addition | 1 | 1 |
+| XOR | AND of OR and NAND of the same two wires | 3 | 3 |
+
+Direct XOR can double the sum of the errors, exceeding this allowance.
+[Shared.Circuit.xor_truth](../FormalProof4FHE/TFHE/PBSMergeCircuit.lean)
+verifies the Boolean identity for the three-instruction sequence.
+`execute` uses a list with the final instruction first. Register 0 holds
+the newest result and each push increments all previous register
+numbers. After indexing past the computed results, input indices wrap
+modulo the positive input count.
+
+For $K$ independently encrypted inputs and $M$ bootstrap instructions,
+the probability of any wrong bit or phase distance reaching $1/42$ turn
+on any input or computed wire is bounded by
+
+$$
+2^{-44} + K 2^{-80} + M\frac{197\cdot15}{2^{54}}.
+$$
+
+The terms cover the sampled secret, [input errors](../FormalProof4FHE/TFHE/PBSMergeInput.lean),
+and first failures at the instructions. For each rotation offset the
+signed mask, digit energy, row noise and projection bounds contribute
+$2,1,8,4$ units of $2^{-54}$ respectively. No independence between
+wire failures is assumed. The secret and input terms are paid once.
+
+`joinNand40` and `joinXor40` each cover a complete four-input circuit
+under one $2^{-40}$ budget. The first two bootstraps compute NAND of the
+two input pairs. The final operation combines those outputs by NAND or
+XOR, respectively. These circuits use three and five bootstraps. To
+check the local table, use the specialization procedure above with
+`FormalProof4FHE.TFHE.PBSMergeStock` and append
+
+```lean
+open Gates.Renew.Shared.Circuit
+theorem mergeXor (x : Fin 4 → Bool) (rows : RowLaws stock) :
+    (distribution rows 4 5).real
+      (Set.ofPred (failed coefficients x joinXor)) ≤ 1/2^40 :=
+  joinXor40 coefficients rows x
+```
 
 ### Combine two fresh inputs
 
@@ -1244,7 +1314,7 @@ that a compiled binary refines every operation of `Native.execute`.
    has all low mask digits divisible by four. Translating each coordinate
    by either zero or 32,768 leaves at most one such translation vector,
    even with the 34-unit perturbations. The probability is bounded by
-   $630^2\,2^{-80}\le 2^{-53}$ over the full tape. On retained paths
+   $630^2\,2^{-80}\le 2^{-54}$ over the full tape. On retained paths
    the induction bounds the partial exponential moment multiplied by a
    test of the next state. A trivial rotation carries the test forward.
    This accounts for dependence between successive decompositions.

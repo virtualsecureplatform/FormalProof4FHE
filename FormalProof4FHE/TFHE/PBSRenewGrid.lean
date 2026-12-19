@@ -11,7 +11,7 @@ def offset (i : Fin 197) : ℤ := (i.val - 98 : ℤ)*2097152
 
 theorem anchor (hk : FitsKey joint s) (i : Fin 197) :
     (experiment rows).real {v | ¬ Within (output t g a b s y (offset i) false v).val
-      (encodeWord (g.truth a b)) (1/42)} ≤ 7/2^52 := by
+      (encodeWord (g.truth a b)) (1/42)} ≤ 15/2^54 := by
   have he : |((offset i):ℝ)/2^32| ≤ 98/2048 := by
     have h : (i.val:ℝ) ≤ 196 := by exact_mod_cast (show i.val ≤ 196 by omega)
     unfold offset

@@ -39,7 +39,7 @@ theorem advance_eq (ct : Cipher) (u : Joint) :
 
 /-- A first failure at this gate costs at most this much, independently
 of the length of the prior history. This is a joint event bound. -/
-def rate : ℝ := 197*(7/2^52)
+def rate : ℝ := 197*(15/2^54)
 
 theorem renewal (hk : FitsKey joint s) (hg : g.form.right = g.form.left)
     (C : Draw → Cipher) :

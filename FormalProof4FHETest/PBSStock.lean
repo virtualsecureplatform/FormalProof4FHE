@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRenewStock
+import FormalProof4FHE.TFHE.PBSMergeStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -168,4 +168,21 @@ example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) (ls : List L
   depth40 t .xorGate a b rows ls
 
 end Depth
+
+namespace Merge
+open Gates.Renew.Shared.Circuit
+example (t : Stockham.Twiddles) (rows : RowLaws stock) (x : Fin 4 → Bool) :
+    (distribution rows 4 3).real (Set.ofPred (failed t x joinNand)) ≤ 1/2^40 :=
+  joinNand40 t rows x
+
+example (t : Stockham.Twiddles) (rows : RowLaws stock) (x : Fin 4 → Bool) :
+    (distribution rows 4 5).real (Set.ofPred (failed t x joinXor)) ≤ 1/2^40 :=
+  joinXor40 t rows x
+
+-- Repeated use of one wire does not require independent operands.
+example (bits : ℕ → Bool) (i : ℕ) (ops : List Op) :
+    logic bits (xorOps i i ++ ops) 0 = false := by
+  rw [xor_truth]
+  simp
+end Merge
 end FormalProof4FHETest.PBSStock

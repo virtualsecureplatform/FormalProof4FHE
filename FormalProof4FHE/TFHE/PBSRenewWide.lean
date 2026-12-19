@@ -13,8 +13,8 @@ def Gates.Limits.wide (l : Gates.Limits) : Rat :=
 namespace Trial
 variable (p : Trial) (w : RoundIdx → Poly)
 theorem wide_one (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent (w i)) + 38 ≤ b) :
-    (𝔼 R, flag (b ≤ p.actual w R)) ≤ 1/2^52 := by
-  have ht : (𝔼 R, flag (p.clean R stock.n ∧ b ≤ p.actual w R)) ≤ 1/2^53 := by
+    (𝔼 R, flag (b ≤ p.actual w R)) ≤ 1/2^53 := by
+  have ht : (𝔼 R, flag (p.clean R stock.n ∧ b ≤ p.actual w R)) ≤ 1/2^54 := by
     apply le_of_mul_le_mul_left _ (Real.exp_pos b)
     rw [Finset.mul_expect]
     refine le_trans ?_ ((p.total_mgf w hw).trans ?_)
@@ -26,7 +26,7 @@ theorem wide_one (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent 
       · rw [flag_false h, mul_zero]
         exact mul_nonneg (flag_nonneg _) (Real.exp_pos _).le
     rw [← mul_div_assoc, mul_one, le_div_iff₀ (by positivity)]
-    have hh : (∑ i, exponent (w i)) + 1/2 + (53:ℕ) * Real.log 2 ≤ b := by
+    have hh : (∑ i, exponent (w i)) + 1/2 + (54:ℕ) * Real.log 2 ≤ b := by
       push_cast
       linarith [Real.log_two_lt_d9]
     simpa only [Real.exp_add, Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)]
@@ -42,7 +42,7 @@ theorem wide_one (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent 
   exact (add_le_add ht p.any_omitted).trans (by norm_num)
 
 theorem wide_two (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent (w i)) + 38 ≤ b) :
-    (𝔼 R, flag (b ≤ |p.actual w R|)) ≤ 1/2^51 := by
+    (𝔼 R, flag (b ≤ |p.actual w R|)) ≤ 1/2^52 := by
   have hn (i j) : |(-w) i j| ≤ 1 := by simpa using hw i j
   have hb' : (∑ i, exponent ((-w) i)) + 38 ≤ b := by simpa [exponent] using hb
   have he (R : RingTape) : p.actual (-w) R = -p.actual w R := by
@@ -58,7 +58,7 @@ theorem wide_two (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent 
   exact (add_le_add (p.wide_one w hw hb) (p.wide_one _ hn hb')).trans (by norm_num)
 
 theorem wide_projection {l : Gates.Limits} (h : FitsKey l p.s) :
-    (𝔼 R, flag ((l.wide:ℝ) ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^51 := by
+    (𝔼 R, flag ((l.wide:ℝ) ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^52 := by
   let b : ℝ := (l.low:ℝ) * l.high * (444/1000000) + 38
   have hb : (∑ i, exponent (p.weights i)) + 38 ≤ b := by
     rw [exponent_sum]
@@ -171,17 +171,17 @@ theorem mgf (b : Bool) : (𝔼 j, Real.exp (cost b j)) ≤ Real.exp (59/1000) :=
   linarith
 
 theorem side (k : RoundIdx → Bool) :
-    (𝔼 v, flag (74 ≤ signedSum k v)) ≤ 1/2^53 := by
-  refine exp_tail (signedSum k) (b := 74)
+    (𝔼 v, flag (75 ≤ signedSum k v)) ≤ 1/2^54 := by
+  refine exp_tail (signedSum k) (b := 75)
     (exp_product (fun i => cost (k i)) (fun i => mgf _)) (fun _ h => h) ?_
   rw [Fintype.card_fin, show stock.n = 630 by rfl]
   push_cast
   linarith [Real.log_two_lt_d9]
 
-def pass (s : Setup stock) := |signedSum s.key (lowField s)| < 74
+def pass (s : Setup stock) := |signedSum s.key (lowField s)| < 75
 
 theorem terms (s : Setup stock) (h : pass s) :
-    |∑ i, (s.address 0 0).term i| ≤ 1184/65536 := by
+    |∑ i, (s.address 0 0).term i| ≤ 1200/65536 := by
   have he : signedSum s.key (lowField s) = (∑ i, (s.address 0 0).term i)*4096 := by
     rw [signedSum, Finset.sum_mul]
     apply Finset.sum_congr rfl
@@ -196,16 +196,16 @@ theorem terms (s : Setup stock) (h : pass s) :
 
 variable (g : Gate) (s : Setup stock) (y : Gate.Mask stock)
 theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : MaskSource μ) :
-    μ.real {ω | ¬ pass (drawSetup g s y (m.draw ω))} ≤ 1/2^52 := by
+    μ.real {ω | ¬ pass (drawSetup g s y (m.draw ω))} ≤ 1/2^53 := by
   rw [m.joint.measureReal_eq (p := fun a => ¬ pass (drawSetup g s y a))
     ((Set.to_countable _).measurableSet), uniform_mean, mean g s y (fun u => flag (¬pass u))]
   have hr (a : Prefix) (R : RingTape) :
       pass (withRing (combined g s y a) R) = pass (combined g s y a) := rfl
   simp only [hr, Fintype.expect_const]
-  change (𝔼 a, flag (¬ |signedSum s.key (lowField (combined g s y a))| < 74)) ≤ _
-  rw [low_uniform g s y (fun v => flag (¬ |signedSum s.key v| < 74))] -- key unchanged
-  refine le_trans (b := 𝔼 v, (flag (74 ≤ signedSum s.key v) +
-    flag (74 ≤ signedSum (fun i => !(s.key i)) v))) ?_ ?_
+  change (𝔼 a, flag (¬ |signedSum s.key (lowField (combined g s y a))| < 75)) ≤ _
+  rw [low_uniform g s y (fun v => flag (¬ |signedSum s.key v| < 75))] -- key unchanged
+  refine le_trans (b := 𝔼 v, (flag (75 ≤ signedSum s.key v) +
+    flag (75 ≤ signedSum (fun i => !(s.key i)) v))) ?_ ?_
   · apply Finset.expect_le_expect
     intro v _
     have hn : signedSum (fun i => !(s.key i)) v = -signedSum s.key v := by
@@ -214,7 +214,7 @@ theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : Mas
       intro i _
       cases s.key i <;> simp [cost,z] <;> ring
     rw [hn]
-    by_cases h : ¬ |signedSum s.key v| < 74
+    by_cases h : ¬ |signedSum s.key v| < 75
     · rw [flag_true h]
       rcases le_abs.mp (le_of_not_gt h) with h|h
       · exact (flag_true h).symm.le.trans (le_add_of_nonneg_right (flag_nonneg _))
@@ -225,7 +225,7 @@ theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : Mas
     exact (add_le_add (side _) (side _)).trans (by norm_num)
 
 def budget (p : Params) : ℚ := switchRadius p +
-  (((halfStep (p.lowBits - 11) : ℚ) + 1/2) / 2^p.lowBits + 1184/65536) + 98/2048
+  (((halfStep (p.lowBits - 11) : ℚ) + 1/2) / 2^p.lowBits + 1200/65536) + 98/2048
 
 def check (l : Limits) (both : Bool) (g : Gate) : Bool :=
   decide (8 < l.d) && valid (params stock g) &&
@@ -244,7 +244,7 @@ variable {p : Params} {u : ℕ} {Ω : Type*} [MeasurableSpace Ω] {μ : Measure 
 theorem shifted_rows (e : ℤ) (he : |(e:ℝ)/2^32| ≤ 98/2048) {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (budget p) (addressProxy p) = true)
     (good : Ω → Prop)
     (m : NoiseModel p u μ)
-    (mask : ∀ ω, |∑ i, (m.addr ω).term i| ≤ 1184/65536)
+    (mask : ∀ ω, |∑ i, (m.addr ω).term i| ≤ 1200/65536)
     (hout : μ.real {ω | 1/8 - (outputBudget p u allowance radius : ℝ) ≤
       |m.br.partialSum (brTerms p) ω| ∧ good ω} ≤ 1/2^(bits+2) + 1/2^(bits+2))
     : μ.real {ω | (1/8 ≤ |m.addressError ω + (e:ℝ)/2^32| ∨ (radius:ℝ) ≤ |m.outputError ω|) ∧
@@ -295,7 +295,7 @@ theorem restricted (he₀ : |(e:ℝ)/2^32| ≤ 98/2048) {q : ℚ} {d : ℕ} {bit
   let v := input g rows freshBoth
   let run := (setup p g s).run (engine p g f) center lut v hp
     (engine_ok p g s f hu) (rowLaws p g rows)
-  have hm' : ∀ x, |∑ i, (run.noise.addr x).term i| ≤ 1184/65536 := by
+  have hm' : ∀ x, |∑ i, (run.noise.addr x).term i| ≤ 1200/65536 := by
     intro x
     change |∑ i, ((setup p g s).address center (words x)).term i| ≤ _
     rw [words_eq p g x, addr_eq, fixed_mask]
@@ -391,7 +391,7 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasu
 theorem rotation_tail (hk : FitsKey l s) (src : WordSource μ (input g rows freshBoth).measure rows)
     (m : MaskSource μ) (hi : IndepFun m.draw src.draw μ) :
     μ.real {ω | (l.wide:ℝ) ≤ |proj t g a b (drawSetup g s y (m.draw ω)) e
-      (values (src.draw ω))|} ≤ 1/2^51 := by
+      (values (src.draw ω))|} ≤ 1/2^52 := by
   let event (u : Setup stock) (x : WordTape stock) :=
     (l.wide:ℝ) ≤ |proj t g a b u e (values x)|
   refine uniform_bound m.joint src.joint.aemeasurable hi
@@ -407,7 +407,7 @@ theorem energy_tail (has : both = true → ActiveKey s)
     (src : WordSource μ (input g rows freshBoth).measure rows)
     (m : MaskSource μ) (hi : IndepFun m.draw src.draw μ) :
     μ.real {ω | Energy.over (drawSetup g s y (m.draw ω)) t (g.center a b + e) positive both
-      (values (src.draw ω))} ≤ 1/2^52 := by
+      (values (src.draw ω))} ≤ 1/2^54 := by
   let event (u : Setup stock) (x : WordTape stock) :=
     Energy.over u t (g.center a b + e) positive both (values x)
   refine uniform_bound m.joint src.joint.aemeasurable hi
@@ -419,7 +419,7 @@ theorem energy_tail (has : both = true → ActiveKey s)
   let p := Trial.mk t (combined g s y v) (g.center a b + e) (values x) positive
   cases both with
   | false =>
-    simpa only [event, Energy.over, Bool.false_eq_true, false_and, or_false] using p.mask_energy45.trans (by norm_num : (1:ℝ)/2^55 ≤ 1/2^52)
+    simpa only [event, Energy.over, Bool.false_eq_true, false_and, or_false] using p.mask_energy45.trans (by norm_num : (1:ℝ)/2^55 ≤ 1/2^54)
   | true =>
     refine le_trans (b := 𝔼 R, (flag (energyBad (withRing p.s R) p.t p.center p.lut p.x) +
       flag (bodyBad (withRing p.s R) p.t p.center p.lut p.x))) ?_ ?_
@@ -440,7 +440,7 @@ theorem energy_bound (he : |(e:ℝ)/2^32| ≤ 98/2048) (ok : check l both g = tr
     (src : WordSource μ (input g rows freshBoth).measure rows) (m : MaskSource μ)
     (hi : IndepFun m.draw src.draw μ) :
     μ.real {ω | bad t g a b (drawSetup g s y (m.draw ω)) e (values (src.draw ω))
-      (1/(l.d:ℝ))} ≤ 7/2^52 := by
+      (1/(l.d:ℝ))} ≤ 15/2^54 := by
   have hr := src.randomSetup (bits := 51) m.draw m.joint.aemeasurable hi (drawSetup g s y)
     (fun u => limitedEvent t g a b u e both l) (fun u => limited_tail t g a b u rows e freshBoth he ok)
   have hm := signed_tail g s y m
@@ -463,7 +463,7 @@ theorem mode_source (he : |(e:ℝ)/2^32| ≤ 98/2048) (ok : check l both g = tru
     {d : Ω → Samples} (hd : HasLaw d (samples rows) μ) (m : MaskSource μ)
     (hi : IndepFun m.draw d μ) :
     μ.real {ω | bad t g a b (drawSetup g s y (m.draw ω)) e
-      (values (tape g freshBoth (d ω))) (1/(l.d:ℝ))} ≤ 7/2^52 := by
+      (values (tape g freshBoth (d ω))) (1/(l.d:ℝ))} ≤ 15/2^54 := by
   have (i : Slot stock) : IsProbabilityMeasure (wordLaw (input g rows freshBoth).measure rows i) := by
     have := (input g rows freshBoth).prob
     exact (Measure.isProbabilityMeasure_map_iff (toWord_measurable _).aemeasurable).mpr inferInstance
