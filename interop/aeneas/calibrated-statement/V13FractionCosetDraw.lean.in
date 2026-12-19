@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+variable (s : Seed) (v : Vec U8) (id : U64)
+local notation "Label" => utf8 "WHIR coset queries v1"
+local notation "Encoded" => NativeUsizeMessage.encode (nonceOf id)
+local notation "Question" => afterNonce s (nonceOf id)
+
+structure QueryDraw (out : Vec U8) (u : Array U8 N) : Prop where
+  run : whir_queries N ops domain v id = ok (out,u)
+  words : octets u.val = (challengeBytes w Question Label N.val).run.1.1
+  post : octets out.val = (challengeBytes w Question Label N.val).run.1.2.input
+  size : out.val.length = v.val.length+118+(Encoded).length+N.val
+
+include spec in
+theorem queryDraw (n : Usize) (prior : octets v.val = s.2.input)
+    (room : v.val.length + 127 + n.val ≤ Usize.max) :
+    ∃ out u, QueryDraw (ops := ops) (domain := domain) (w := w) (N := n) s v id out u := by
+  obtain ⟨data,msg,key,send,frame,append,record,len⟩ := cosetNonce s v id prior (by omega)
+  have bound := NativeUsizeMessage.encode_length (nonceOf id)
+  obtain ⟨out,u,draw,words,post⟩ := whirBytes spec key Question record queriesLabel n
+    (by change key.val.length + 42 + 2*21 + n.val ≤ _; omega)
+  have tag : octets queriesLabel.val = Label := by decide +kernel
+  rw [tag] at words post
+  refine ⟨out,u,?_,words,post,?_⟩
+  · unfold powNonceLabel at frame
+    unfold queriesLabel at draw
+    simp only [whir_queries,send,frame,append,draw,bind_tc_ok]
+  · have size := congrArg List.length post
+    rw [octets,List.length_map,postSize,← record,octets,List.length_map,
+      show (Label).length = 21 by decide +kernel] at size
+    omega
+
+structure CosetWork (out : Vec U8) (locs : Array Usize T) : Prop where
+  bytes : ∃ data : Array U8 N, QueryDraw (ops := ops) (domain := domain) (w := w) s v id out data ∧
+    PositionWork data mask b locs
+  selected : locs.val.map UScalar.val = positions s (nonceOf id) b T.val w
+  post : octets out.val = (challengeBytes w Question Label (T.val*8)).run.1.2.input
+  size : out.val.length = v.val.length+118+(Encoded).length+8*T.val
+
+include spec bits field width in
+theorem cosetWork (prior : octets v.val = s.2.input) (room : v.val.length + 127 + N.val ≤ Usize.max) :
+    ∃ out locs, CosetWork (ops := ops) (domain := domain) (w := w)
+      (N := N) (T := T) mask b s v id out locs := by
+  obtain ⟨out,data,run⟩ := queryDraw spec s v id N prior room
+  obtain ⟨locs,read⟩ := positionsExact data mask b bits field width
+  have hv : N.val = T.val*8 := width.trans (Nat.mul_comm _ _)
+  refine ⟨out,locs,⟨data,run,read⟩,?_,?_,?_⟩
+  · rw [read.ordered,run.words,hv]; rfl
+  · rw [← hv]; exact run.post
+  · rw [run.size,width]
+
+end
+end v13_kernel

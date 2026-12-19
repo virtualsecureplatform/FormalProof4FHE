@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirSharedSumcheck (folds)
+open WhirProofLoop (post advance challenges)
+variable (fft : MaskFFT) (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (p : QuadPacket 2) (trials : ℕ) (ls : SeedLog)
+    (bill : SenderBill) (before : ℕ) (o : WhirHonestExecute.Result 2)
+local notation "Initial" => put (state0 st) (row0 st)
+local notation "Next" => advance 2 (Prod.fst o) (Prod.snd o) Initial
+local notation "Start" => post 2 (Prod.snd o) (WhirHonestChain.Setup.pre st)
+local notation "Pay" => SenderBill.join (SenderBill.join bill (SenderBill.draws ls))
+  (SenderBill.trees w (firstTree c ref st o))
+
+open NativeTranscript (Transcript)
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {challenge : ChallengeOracle D} (byteSpec : ChallengeSpec challenge domain (shared w))
+    (u : OodPacket) (log : SeedLog)
+local notation "Prior" => SenderBill.join Pay (SenderBill.draws log)
+
+open WhirJointQueries (seedPhase)
+open WhirHonestDraw (queries)
+variable (postSeed : Vec U8) (seed : Array U8 32#usize) (id : U64) (attempts : SeedLog)
+local notation "Receipt" => FirstMine (ops := ops) (domain := domain) (w := w) (desc := desc)
+  fft c ref st p trials ls bill before o (fork := fork) (challenge := challenge)
+  u log postSeed seed (some id) attempts
+local notation "SeedAt" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram (preSearch u)) w
+local notation "MineBill" => SenderBill.join Prior (mineBill (preSearch u) attempts)
+local notation "Due" => SenderBill.join MineBill (cosetBill SeedAt id 106)
+local notation "Q" => WhirHonestDraw.queries w (preSearch u) (nonceOf id) 15 106
+
+structure FirstReplyEvidence (locs : Array Usize 106#usize) (cursor : Vec U8)
+    (out : Option Gamma) (shifts : SeedLog) : Prop where
+  prior : Receipt
+  reads : QueryReply (ops := challenge) (domain := domain) (fork := fork)
+    (live := ops) (desc := desc) (w := w) (N := 848#usize)
+    32767#u64 15 u.dst.post id (preSearch u) seed postSeed attempts u.dst.trials locs cursor out shifts
+  price : FirstReplyPrice (SenderBill.join Due (SenderBill.draws shifts)) before id attempts out
+
+include spec layout byteSpec in
+theorem registeredReply (got : Receipt) :
+    ∃ locs cursor out shifts, FirstReplyEvidence (ops := ops) (domain := domain) (w := w) (desc := desc)
+      fft c ref st p trials ls bill before o (fork := fork) (challenge := challenge)
+      u log postSeed seed id attempts locs cursor out shifts := by
+  have len := got.length
+  have span := (got.prefixRun.charge.full _ rfl).2.1
+  have big : 49000 ≤ Usize.max := by scalar_tac
+  obtain ⟨locs,cursor,out,shifts,reads⟩ := queryReply byteSpec (N := 848#usize) (T := 106#usize)
+    32767#u64 15 (by decide) rfl rfl u.dst.post id spec layout (preSearch u) seed postSeed
+    attempts u.dst.trials got.mined (by change postSeed.val.length+1461+848 ≤ _; omega)
+    (by omega)
+  have prev : (SeedAt).2.input.length = 46229 := by
+    change (seedPhase (preSearch u) w).run.1.2.input.length = 46229
+    rw [← got.mined.start.cursor,octets,List.length_map,len]
+  have bound : (Q).post.input.length = 47195+(NativeUsizeMessage.encode (nonceOf id)).length := by
+    have endAt : octets cursor.val = (Q).post.input := reads.ordered.post
+    rw [← endAt,octets,List.length_map,reads.ordered.size,len]
+    change 46229 + 118 + _ + 8*106 = _
+    omega
+  exact ⟨locs,cursor,out,shifts,got,reads,
+    firstReplyPrice SeedAt id attempts got.price prev reads.path bound span⟩
+
+end
+end v13_kernel

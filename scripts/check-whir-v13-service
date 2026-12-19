@@ -27,9 +27,9 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "0b53cbe8503f0f7c7f9ea1735716bcf24c227da5b8ac12fa4244b577970b9d7a"
+    linear_digest = "faadfd34d268c4055d7ced3198135962f934fa85b0ea9e63a2c30685b914e77c"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,GateProof,GateStart,Mixed,Opened,Shared,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMining\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExchangeReady\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1295,6 +1295,13 @@ def main():
                        "V13FractionQueryValid.lean.in", "V13FractionQueryMine.lean.in",
                        "V13FractionQueryWork.lean.in", "V13FractionQueryOutcome.lean.in",
                        "V13FractionQueryPrice.lean.in", "V13FractionQueryFirst.lean.in",
+                       "V13FractionCosetWord.lean.in", "V13FractionCosetRead.lean.in",
+                       "V13FractionCosetStep.lean.in", "V13FractionCosetLoop.lean.in",
+                       "V13FractionCosetNonce.lean.in", "V13FractionCosetDraw.lean.in",
+                       "V13FractionCosetGamma.lean.in", "V13FractionCosetReply.lean.in",
+                       "V13FractionCosetFee.lean.in", "V13FractionCosetPrice.lean.in",
+                       "V13FractionCosetFirst.lean.in", "V13FractionCosetStage.lean.in",
+                       "V13FractionCosetMatch.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1377,7 +1384,8 @@ def main():
                    "WhirNativeFractionQuadratic", "WhirNativeFractionQuadTraffic",
                    "WhirNativeFractionQuadReplay", "WhirNativeFractionExtension",
                    "WhirNativeFractionExtensionCode", "WhirNativeFractionChallenge",
-                   "WhirNativeFractionSearch", "WhirNativeFractionMining"):
+                   "WhirNativeFractionSearch", "WhirNativeFractionMining", "WhirNativeFractionCosets",
+                   "WhirNativeFractionExchange", "WhirNativeFractionExchangeReady"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1728,7 +1736,12 @@ def main():
                      "firstPointPrice", "firstPoint", "registeredPoint", "whirAbsorb", "whirBytes",
                      "challengeFee", "whirSeed", "unroll", "wireRecovery", "powFrame", "nonceOfEq",
                      "digAt", "powOctet", "powRule", "powValid", "powLoop", "whirMine", "PowRun.outcome",
-                     "PowRun.bound", "PowRun.test", "PowRun.price1", "registeredMine"):
+                     "PowRun.bound", "PowRun.test", "PowRun.price1", "registeredMine", "indexSpelling",
+                     "indexRead", "queryMask", "positionAccess", "positionOffset", "positionCorrect",
+                     "positionsStep", "positionsLoop", "positionsExact", "cosetNonce", "queryDraw",
+                     "cosetWork", "gammaExact", "queryReply", "GammaPath.bound", "GammaPath.price",
+                     "cosetBillExact", "firstReplyPrice", "registeredReply", "stageSuccess",
+                     "firstStageMatch"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1747,7 +1760,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionMining '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionExchangeReady '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

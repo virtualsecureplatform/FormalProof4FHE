@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+variable (s : Seed) (v : Vec U8) (id : U64)
+local notation "Label" => utf8 "WHIR coset queries v1"
+local notation "Encoded" => NativeUsizeMessage.encode (nonceOf id)
+local notation "Question" => afterNonce s (nonceOf id)
+
+open WhirSharedSumcheck (gammaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirNativeFractionMining (seeds)
+open WhirHonestLoop (join pure_run)
+open WhirProofRounds (draw)
+variable {S : Type} {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+structure Gamma where
+  point : Four
+  post : Vec U8
+  trials : Usize
+
+def drawGamma (live : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (v : Vec U8) (trials : Usize) : Result (Option Gamma) := do
+  let some (post,z,used) ← whir_gamma live domain v desc 9#usize | ok none
+  let total ← trials + used
+  ok (some ⟨z,post,total⟩)
+
+inductive GammaPath (w : World) (pre : Input) (trials : ℕ) : Option Gamma → SeedLog → Prop
+  | stop {log} (fail : SeedRun w (WhirForkExecution.scalar profile 9 gammaTag pre) none log)
+      (limit : seedLimit 9#usize 1 log) : GammaPath w pre trials none log
+  | full {g : Gamma} {z : K} {t : ℕ} {log}
+      (draw : Run w (WhirForkExecution.scalar profile 9 gammaTag pre) (octets g.post.val,z) log)
+      (point : g.point = bankCell z) (total : g.trials.val = trials+t)
+      (len : g.post.val.length = pre.length+1334)
+      (bill : Traffic log 1 t (pre.length+1252))
+      (words : (log.map liveOutput).sum = 8*t+64) : GammaPath w pre trials (some g) log
+
+include stream layout in
+theorem gammaExact (v : Vec U8) (n : Usize) (room : v.val.length + 1334 ≤ Usize.max)
+    (fits : n.val+9 ≤ Usize.max) :
+    ∃ out log, drawGamma live domain desc v n = ok out ∧
+      GammaPath w (octets v.val) n.val out log := by
+  obtain ⟨out,log,draw,rel⟩ := seedDrawExact stream desc layout 9#usize profile v
+    (Array.to_slice shiftGammaLabel) gammaTag (by decide +kernel)
+    (by change v.val.length + 2*19 + 1296 ≤ _; omega) (by scalar_tac)
+  have run : whir_gamma live domain v desc 9#usize = ok out := draw
+  cases rel with
+  | stop fail cap =>
+    refine ⟨none,log,?_,.stop fail cap⟩
+    simp only [drawGamma,run,bind_tc_ok]
+  | @ok post z used log hit _ cap calls bytes =>
+    change used.val ≤ 9 at cap
+    obtain ⟨u,add,val⟩ := WP.spec_imp_exists (Usize.add_spec (x := n) (y := used) (by omega))
+    have read : Run w (WhirForkExecution.scalar profile 9 gammaTag (octets v.val))
+        (octets post.val,z) log := hit
+    have len := WhirNativeFractionTraffic.grow read
+    obtain ⟨t,traffic⟩ := WhirNativeFractionScalar.requests read
+    have eq : t = used.val := by have := traffic.commands; omega
+    subst t
+    have tag : gammaTag.length = 19 := by decide +kernel
+    rw [tag] at len traffic
+    rw [octets,List.length_map] at len
+    refine ⟨some ⟨bankCell z,post,u⟩,log,?_,.full read rfl val len traffic bytes⟩
+    simp only [drawGamma,run,add,bind_tc_ok]
+
+end
+end v13_kernel

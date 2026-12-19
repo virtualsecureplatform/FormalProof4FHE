@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirSharedSumcheck (folds)
+open WhirProofLoop (post advance challenges)
+variable (fft : MaskFFT) (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (p : QuadPacket 2) (trials : ℕ) (ls : SeedLog)
+    (bill : SenderBill) (before : ℕ) (o : WhirHonestExecute.Result 2)
+local notation "Initial" => put (state0 st) (row0 st)
+local notation "Next" => advance 2 (Prod.fst o) (Prod.snd o) Initial
+local notation "Start" => post 2 (Prod.snd o) (WhirHonestChain.Setup.pre st)
+local notation "Pay" => SenderBill.join (SenderBill.join bill (SenderBill.draws ls))
+  (SenderBill.trees w (firstTree c ref st o))
+
+open NativeTranscript (Transcript)
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {challenge : ChallengeOracle D} (byteSpec : ChallengeSpec challenge domain (shared w))
+    (u : OodPacket) (log : SeedLog)
+local notation "Prior" => SenderBill.join Pay (SenderBill.draws log)
+
+open WhirJointQueries (seedPhase)
+open WhirHonestDraw (queries)
+variable (postSeed : Vec U8) (seed : Array U8 32#usize) (id : U64) (attempts : SeedLog)
+local notation "Receipt" => FirstMine (ops := ops) (domain := domain) (w := w) (desc := desc)
+  fft c ref st p trials ls bill before o (fork := fork) (challenge := challenge)
+  u log postSeed seed (some id) attempts
+local notation "SeedAt" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram (preSearch u)) w
+local notation "MineBill" => SenderBill.join Prior (mineBill (preSearch u) attempts)
+local notation "Due" => SenderBill.join MineBill (cosetBill SeedAt id 106)
+local notation "Q" => WhirHonestDraw.queries w (preSearch u) (nonceOf id) 15 106
+
+open WhirHonestChain (tree)
+open WhirHonestPostChain (root)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+local notation "Hash" => firstDigest (w := w) fft st o
+variable (locs : Array Usize 106#usize) (cursor : Vec U8) (gamma : Gamma) (shifts : SeedLog)
+local notation "Replied" => FirstReplyEvidence (ops := ops) (domain := domain) (w := w) (desc := desc)
+  fft c ref st p trials ls bill before o (fork := fork) (challenge := challenge)
+  u log postSeed seed id attempts locs cursor (some gamma) shifts
+
+def FirstStageMatch (res : WhirHonestStage.Result 2) :=
+  StageMatch (A).first w 0 (state0 st) (row0 st) st.pre
+    (WhirHonestPostChain.root st (A).second 1) (WhirHonestChain.tree w st (A).second 1)
+    o Hash u id locs gamma 13 ls log attempts shifts res
+
+set_option maxHeartbeats 76000 in
+theorem firstStageMatch (grind : c.pow18 = true) (digest : c.d = profile) (got : Replied) :
+    ∃ res, FirstStageMatch (w := w) fft c ref st ls o u log id attempts locs gamma shifts res := by
+  have step : (if c.pow18 then 18 else 17) = 18 := by rw [grind]; rfl
+  have pr : (A).first.profile = profile := digest
+  obtain ⟨_,h⟩ := got.prior.prefixRun.tree.checks
+  exact stageSuccess (A).first step pr w 0 (state0 st) (row0 st) st.pre
+    (WhirHonestPostChain.root st (A).second 1) (WhirHonestChain.tree w st (A).second 1)
+    o Hash u id locs gamma 13 ls log attempts shifts p.dst h.both
+    got.prior.prefixRun.tree.tree.issued (WhirNativeFractionExchangeReady.extension (A).second w st 1)
+    got.prior.prefixRun.path got.prior.mined.log got.reads.ordered.selected got.reads.path
+
+end
+end v13_kernel

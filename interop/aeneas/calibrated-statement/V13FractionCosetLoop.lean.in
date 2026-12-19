@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+include bits field width in
+theorem positionsLoop (k : ℕ) (i : Usize) (u : Array Usize T)
+    (len : i.val + k = T.val) (good : locations a b u i.val) :
+    ∃ out, WriterLoop (positionsBody a mask) (u,i) out k ∧ locations a b out T.val := by
+  induction k generalizing u i with
+  | zero =>
+    have eq : i.val = T.val := by omega
+    have ge : ¬ i < T := by change ¬ i.val < T.val; omega
+    refine ⟨u,.stop ?_,eq ▸ good⟩
+    simp only [positionsBody,whir_positions_loop.body,ite_eq_right ge]
+  | succ k ih =>
+    obtain ⟨v,t,step,advance,written⟩ := positionsStep a mask b bits field width u i (by omega) good
+    obtain ⟨out,run,all⟩ := ih t v (by omega) written
+    exact ⟨out,.more step run,all⟩
+
+structure PositionWork (out : Array Usize T) : Prop where
+  run : whir_positions T a mask = ok (some out)
+  steps : WriterLoop (positionsBody a mask) (Array.repeat T 0#usize,0#usize) out T.val
+  ordered : out.val.map UScalar.val = NativeIndexRequest.ordered (2^b) T.val (octets a.val)
+
+include bits field width in
+theorem positionsExact :
+    ∃ out : Array Usize T, PositionWork a mask b out := by
+  have fit : 8*T.val ≤ Usize.max := by rw [← width]; scalar_tac
+  obtain ⟨n,mul,v⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 8#usize) (y := T) fit)
+  have same : n = N := UScalar.eq_of_val_eq (v.trans width.symm)
+  subst n
+  obtain ⟨out,run,all⟩ := positionsLoop a mask b bits field width T.val 0#usize
+    (Array.repeat T 0#usize) (Nat.zero_add _) (fun _ _ lt => (Nat.not_lt_zero _ lt).elim)
+  have loop : whir_positions_loop a mask (Array.repeat T 0#usize) 0#usize = ok out := run.run
+  refine ⟨out,?_,run,?_⟩
+  · simp only [whir_positions,mul,bind_tc_ok,bne_self_eq_false,Bool.false_eq_true,ite_false,loop]
+  · apply List.ext_getElem
+    · rw [NativeIndexRequest.ordered,List.length_map,List.length_map,List.length_range,Array.length_eq]
+    intro i hi hj
+    have cap : i < out.val.length := by rw [List.length_map] at hi; exact hi
+    simp only [NativeIndexRequest.ordered,List.getElem_map,List.getElem_range]
+    exact all i cap (by rwa [Array.length_eq] at cap)
+
+end
+end v13_kernel
