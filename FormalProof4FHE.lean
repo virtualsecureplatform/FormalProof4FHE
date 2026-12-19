@@ -2602,6 +2602,17 @@ import FormalProof4FHE.TFHE.PBSRouteBill
 import FormalProof4FHE.TFHE.PBSRouteAny
 import FormalProof4FHE.TFHE.PBSRouteStock
 import FormalProof4FHE.TFHE.PBSRouteCycle
+import FormalProof4FHE.TFHE.PBSCrossDigit
+import FormalProof4FHE.TFHE.PBSCrossEdge
+import FormalProof4FHE.TFHE.PBSCrossCorner
+import FormalProof4FHE.TFHE.PBSCrossShift
+import FormalProof4FHE.TFHE.PBSCrossMass
+import FormalProof4FHE.TFHE.PBSCrossSpan
+import FormalProof4FHE.TFHE.PBSCrossGraph
+import FormalProof4FHE.TFHE.PBSCrossProgram
+import FormalProof4FHE.TFHE.PBSCrossRank
+import FormalProof4FHE.TFHE.PBSCrossStock
+import FormalProof4FHE.TFHE.PBSCrossExample
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

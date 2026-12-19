@@ -647,6 +647,62 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Cycles among primary pairs
+
+[**Cross.output55**](../FormalProof4FHE/TFHE/PBSCrossStock.lean)
+proves a joint bound $G/2^{40}$ on all $G$ decoded outputs and
+their strict $1/55$ word radii under the original primitive draws.
+Use `Route.accepts (Cross.score n) 875 os` with $n+1$ inputs.
+[**Cross.local55**](../FormalProof4FHE/TFHE/PBSCrossStock.lean)
+bounds a single passing gate's local miss with inputs within $1/42$.
+The score includes the earlier operand paths and two further checks
+on the original and the pruned schedules.
+
+The new check accepts an initial block of up to 1,094 distinct
+unordered primary pairs, including self-pairs. It identifies aliases
+modulo the primary input count. Later instructions can use the
+branching check through 847 total instructions. The direct bound
+`Cross.joint` pays one unit of $2^{-50}$ for the *entire*
+nonempty block, then one unit per later instruction. For a passing
+direct check of cost $U$, the joint estimate for reads and outputs is
+
+$$
+2^{-44}+2^{-630}+G/2^{79}+(U+84G)/2^{50}.
+$$
+
+[**Cross.complete55**](../FormalProof4FHE/TFHE/PBSCrossExample.lean)
+uses all six distinct pairs on three inputs, then combines the six
+results with five further NANDs. Its direct cost is six, so
+$U+84G=930\le959$ and a single $2^{-40}$ budget covers the eleven
+outputs. Lean checks that the previous path method rejects the final
+gate.
+
+**Why cycles cost so little.** A missing unit translation in a
+collection of distinct pairs implies a nonempty binary relation
+among their switching rows by
+[**Cross.dependent**](../FormalProof4FHE/TFHE/PBSCrossSpan.lean).
+Fix a proposed relation on any subset. If it contains a non-self
+edge $(a,b)$, translate each of those two primary mask words by
+either zero or $2^{17}4^r$ at coordinate $i$. Sum the four resulting
+values of the relation modulo two at digit $r$. Each other pair
+cancels because it uses at most one of the two inputs. For $(a,b)$
+the two middle terms cancel and the extreme terms differ by one
+full digit step, flipping parity. Thus at least one of the four
+choices violates the relation. For a set of self-pairs, translating
+a single participating input already flips its digit.
+
+The translations preserve every lower digit. They are permutations
+of the original uniform masks, so averaging over them costs no
+extra random samples in evaluation. [**Cross.decay**](../FormalProof4FHE/TFHE/PBSCrossMass.lean)
+bounds the fraction surviving another digit by $(3/4)^{394}$
+times the previous mass. Across seven digits each fixed relation
+costs at most $2^{-1144}$. A union bound over at most $2^m$ subsets
+of $m$ edges gives the stated threshold. This reasoning preserves
+the dependence between shared inputs, digits and repeated operands.
+The argument uses the exact linear form of input masks before
+bootstrapping. It leaves the general case of pairs of adaptively
+generated ciphertexts open.
+
 #### Following the two operands
 
 [**Route.output55**](../FormalProof4FHE/TFHE/PBSRouteCycle.lean)

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRouteCycle
+import FormalProof4FHE.TFHE.PBSCrossExample
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -421,6 +421,18 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 4 → Bool) :
     (stockLaw rows 4).real (Set.ofPred (Radius.outputFailure b t Route.triangle)) ≤ 1/2^40 :=
   Route.triangle55 rows t b
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Route.accepts (Cross.score n) 875 os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Radius.outputFailure b t os)) ≤ os.length * (1/2^40) :=
+  Cross.output55 b rows t os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
+    (stockLaw rows 3).real (Set.ofPred (Radius.outputFailure b t Cross.complete)) ≤ 1/2^40 :=
+  Cross.complete55 rows t b
 
 end Conventional
 
