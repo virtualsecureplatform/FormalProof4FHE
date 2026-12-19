@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Item items)
+
+theorem groupNewExact (i : Usize) (v : Vec Four) :
+    lanes.LookupGroup.new i v =
+      if i.val + v.val.length ≤ Usize.max then ok (some ⟨i,v⟩) else ok none := by
+  have size : v.val.length ≤ Usize.max := v.property
+  obtain ⟨a,sub,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := Vec.len v) size)
+  change a.val = Usize.max - v.val.length at va
+  simp only [lanes.LookupGroup.new,sub,bind_tc_ok]
+  split
+  · rename_i bad
+    change i.val > a.val at bad
+    rw [ite_eq_right (by omega)]
+  · rename_i good
+    change ¬ i.val > a.val at good
+    rw [ite_eq_left (by omega)]
+
+def groupedColumns (a b : LookupGroups) (d e : Four)
+    (u : Array Four 1534#usize) (v : Array Four 255#usize) :
+    Result (Option (Array Four 1534#usize × Array Four 255#usize)) := do
+  let x ← lanes.lookup_terms a d
+  let (true,p) ← lanes.lookup_weights (Vec.deref x) u | ok none
+  let y ← lanes.lookup_terms b e
+  let (true,q) ← lanes.lookup_weights (Vec.deref y) v | ok none
+  ok (some (p,q))
+
+theorem groupedColumnsExact (r s : WhirMultiplicity.Registration) (a b : LookupGroups)
+    (d e : Four) (ra : GroupsMatch r a d) (rb : GroupsMatch s b e)
+    (hl : r.length = 1534) (hr : s.length = 255)
+    (u : Array Four 1534#usize) (v : Array Four 255#usize) :
+    groupedColumns a b d e u v =
+      if WhirLookupWeights.build r = none ∨ WhirLookupWeights.build s = none then ok none
+      else ok (some (shortWeights r 1534#usize,shortWeights s 255#usize)) := by
+  obtain ⟨x,rx,hx,_⟩ := lookupTermsExact r a d ra
+  obtain ⟨y,ry,hy,_⟩ := lookupTermsExact s b e rb
+  rw [← lookupColumnsExact r s _ _ hx hy hl hr u v]
+  simp only [groupedColumns,lookupColumns,rx,ry,bind_tc_ok]
+
+end
+end v13_kernel

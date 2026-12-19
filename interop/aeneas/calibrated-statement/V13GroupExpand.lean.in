@@ -1,0 +1,137 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Item items)
+open WhirMultiplicity (Registration)
+
+variable (r : Registration) (qs : LookupGroups) (d : Four)
+
+/-- The input supplies the registered table geometry and denominators.
+Positions and powers are computed by the extracted loops. -/
+structure GroupsMatch : Prop where
+  delta : fromColumn d = r.delta
+  count : qs.val.length = r.count
+  width : r.length ≤ Usize.max
+  space : (items r).length ≤ Usize.max
+  rows : ∀ (g : ℕ) (lt : g < qs.val.length),
+    let a := r.groups ⟨g,by omega⟩
+    let q := qs.val[g]
+    q.start.val = a.start ∧ q.denominators.val.length = a.rows ∧
+      ∀ i : Fin a.rows, ∀ h : i.val < q.denominators.val.length,
+        fromColumn q.denominators.val[i.val] = a.denom i
+
+def groupPart (g : ℕ) :=
+  if lt : g < r.count then
+    let a := r.groups ⟨g,lt⟩
+    List.ofFn fun i : Fin a.rows => Item.mk (a.start+i.val) (r.delta^g*r.delta) (a.denom i)
+  else []
+
+def groupPrefix (n : ℕ) := (List.ofFn fun i : Fin n => groupPart r i.val).flatten
+
+theorem groupPrefixAll : groupPrefix r r.count = (items r).map (lookupScaled r.delta) := by
+  rw [groupPrefix,items,List.map_flatten,List.map_ofFn]
+  apply congrArg List.flatten
+  apply congrArg List.ofFn
+  funext i
+  simp only [groupPart,dite_eq_left i.isLt,Function.comp_def,List.map_ofFn,lookupScaled]
+
+private theorem groupPrefixNext (n : ℕ) :
+    groupPrefix r (n+1) = groupPrefix r n ++ groupPart r n := by
+  rw [groupPrefix,groupPrefix,List.ofFn_succ',List.concat_eq_append,List.flatten_append,
+    List.flatten_singleton]
+  rfl
+
+private theorem groupRoom (rep : GroupsMatch r qs d) (n : ℕ) (le : n ≤ r.count) :
+    (groupPrefix r n).length ≤ Usize.max := by
+  have mono : Monotone (fun i => (groupPrefix r i).length) := by
+    apply monotone_nat_of_le_succ
+    intro i
+    rw [groupPrefixNext,List.length_append]
+    omega
+  apply (mono le).trans
+  change (groupPrefix r r.count).length ≤ Usize.max
+  rw [groupPrefixAll,List.length_map]
+  exact rep.space
+
+private theorem groupValues (rep : GroupsMatch r qs d) (g : ℕ) (lt : g < qs.val.length) :
+    groupItems qs.val[g] (r.delta^g*r.delta) qs.val[g].denominators.val.length = groupPart r g := by
+  have h : g < r.count := rep.count ▸ lt
+  obtain ⟨start,len,values⟩ := rep.rows g lt
+  rw [groupItems,groupPart,dite_eq_left h,len]
+  apply congrArg List.ofFn
+  funext i
+  have hi : i.val < qs.val[g].denominators.val.length := len.symm ▸ i.isLt
+  simp only [groupItem,start,dite_eq_left hi,values i hi]
+
+inductive GroupPath : TermVec → Four → Usize → TermVec → ℕ → ℕ → Prop
+  | stop {a p i} (halt : lanes.lookup_terms_loop.body qs d a p i = ok (done a)) :
+      GroupPath a p i a 0 0
+  | more {a p i b z j out n m} (lt : i.val < qs.val.length) (f : K)
+      (factor : z = bankCell f)
+      (step : lanes.lookup_terms_loop.body qs d a p i = ok (cont (b,z,j)))
+      (rows : GroupSteps qs.val[i.val] f a 0#usize b qs.val[i.val].denominators.val.length)
+      (tail : GroupPath b z j out n m) :
+      GroupPath a p i out (n+1) (qs.val[i.val].denominators.val.length+m)
+
+theorem groupPathRun {a p i out n m} (path : GroupPath qs d a p i out n m) :
+    lanes.lookup_terms_loop qs d a p i = ok out := by
+  unfold lanes.lookup_terms_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more _ _ _ step _ _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem groupExpandLoop (rep : GroupsMatch r qs d) (a : TermVec) (i : Usize)
+    (le : i.val ≤ qs.val.length) (ha : a.val.map lookupMeaning = groupPrefix r i.val) :
+    ∃ out m, GroupPath qs d a (bankCell (r.delta^i.val)) i out (qs.val.length-i.val) m ∧
+      a.val.length + m = (items r).length ∧ LookupInput r (Vec.deref out) := by
+  induction rem : qs.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = qs.val.length := by omega
+    have stop : ¬ i < Slice.len qs := Nat.not_lt.mpr eq.ge
+    rw [eq,rep.count,groupPrefixAll] at ha
+    have len := congrArg List.length ha
+    simp only [List.length_map] at len
+    exact ⟨a,0,.stop (by simp only [lanes.lookup_terms_loop.body,ite_eq_right stop]),len,ha⟩
+  | succ n ih =>
+    have lt : i.val < qs.val.length := by omega
+    have cap : qs.val.length ≤ Usize.max := qs.property
+    have cnt : i.val < r.count := by rw [← rep.count]; exact lt
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec qs i lt)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have val := groupValues r qs d rep i.val lt
+    have pos : qs.val[i.val].start.val + qs.val[i.val].denominators.val.length ≤ Usize.max := by
+      obtain ⟨start,len,_⟩ := rep.rows i.val lt
+      rw [start,len]
+      exact (r.groups ⟨i.val,cnt⟩).fits.trans rep.width
+    have room := groupRoom r qs d rep (i.val+1) cnt
+    rw [groupPrefixNext,← ha,← val,List.length_append,List.length_map,groupItems,List.length_ofFn] at room
+    obtain ⟨b,run,rows,hb⟩ := groupAppendExact _ (r.delta^i.val*r.delta) a pos room
+    have len := congrArg List.length hb
+    simp only [List.length_map,List.length_append,groupItems,List.length_ofFn] at len
+    rw [ha,val,← groupPrefixNext,← vj] at hb
+    obtain ⟨out,m,path,size,post⟩ := ih b j (by omega) hb (by omega)
+    rw [vj,pow_succ] at path
+    refine ⟨out,_,.more lt _ rfl ?_ rows path,by omega,post⟩
+    simp only [lanes.lookup_terms_loop.body,ite_eq_left (show i < Slice.len qs from lt),
+      gateProductExact,decodeGateWord,rep.delta,emitZero,add_zero,read,run,ej,bind_tc_ok]
+
+theorem lookupTermsExact (rep : GroupsMatch r qs d) :
+    ∃ out, lanes.lookup_terms qs d = ok out ∧ LookupInput r (Vec.deref out) ∧
+      GroupPath qs d (Vec.new _) (bankCell 1) 0#usize out r.count (items r).length := by
+  obtain ⟨out,m,path,size,post⟩ := groupExpandLoop r qs d rep (Vec.new _) 0#usize (Nat.zero_le _) rfl
+  change 0 + m = _ at size
+  rw [Nat.zero_add] at size
+  rw [show (0#usize).val = 0 from rfl,Nat.sub_zero,pow_zero,rep.count,size] at path
+  refine ⟨out,?_,post,path⟩
+  rw [lanes.lookup_terms,gateOne]
+  exact groupPathRun qs d path
+
+end
+end v13_kernel
