@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSProgramCheck
+import FormalProof4FHE.TFHE.PBSNetworkRead
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -624,6 +624,34 @@ set_option maxRecDepth 8000 in
 set_option exponentiation.threshold 8192 in
 example (f : Slide.Field → Native.Cipher) (h : Slide.travels f) (p : Signed.Fingerprint) :
     (𝔼 u, flag (Signed.marks (f u) = p)) ≤ 1/2^5516 := Smooth.uniform_marks f h p
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (g : List Op) (h : Program.valid (n+1) g)
+    (hg : g.length ≤ 265) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 66 g)) ≤ g.length / 2^40 :=
+  Program.all66 bits rows t g h hg
+
+example {n : ℕ} (g : List Op) (h : Program.valid (n+1) g) (h₀ : 0 < g.length)
+    (hg : g.length ≤ 265) : Program.check (n+1) 66 g.length g :=
+  Program.accepts66 g h h₀ hg
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (o : Op)
+    (h : (Cone.distinct n (Cone.schedule n os o)).length ≤ 256) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Coupled.fault 66 bits t os o)) ≤ 1/2^40 :=
+  Chronology.cone66 bits rows t os o h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : Chronology.cones n os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 66 os)) ≤ os.length * (1/2^40) :=
+  Chronology.each bits rows t os h
+
+example (b : Fin 5 → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    (stockLaw rows 5).real {v | Program.number (Program.decoded b t v) ≠ Program.intended b ∨
+      Program.failure b t 64 Program.adder v} ≤ 1/2^40 := Program.sum64 b t rows
+
+example : Chronology.amount 707 265 ≤ 265 * 2^39 ∧ 266 * 2^39 < Chronology.amount 707 266 ∧
+    Chronology.amount 50 19 ≤ 2^39 ∧ 2^39 < Chronology.amount 50 20 := by decide +kernel
 end Conventional
 
 namespace ThreeNand

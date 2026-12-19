@@ -682,8 +682,8 @@ NANDs of XOR. Wire 5 is their final result.
 * [**Program.sound**](../FormalProof4FHE/TFHE/PBSProgramCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational rate calculation and the integer
-  probability charge. It tries the linked proof and then the shared
-  and reduced programs. In particular, `65 joint` succeeds for the
+  probability charge. It tries the size bound first, followed by the linked
+  proof and the shared and reduced programs. In particular, `65 joint` succeeds for the
   first example. Asking for `66 joint` on the same graph exceeds
   the current certificate. This is an inconclusive result.
 
@@ -701,6 +701,119 @@ the candidate. The raw native executable emits **candidates** for
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Arbitrary wiring through 265 distinct gates
+
+[**Program.all66** and **accepts66**](../FormalProof4FHE/TFHE/PBSNetworkSize.lean)
+cover every well-formed, fixed program with at most 265 NAND instructions.
+The two operands may be the same, both may be old outputs, and any wire
+may be read arbitrarily often. All calls use the original evaluation key.
+The probability of **any** decoded error or phase error exceeding
+65,075,262 word units is at most $G/2^{40}$. The size-only check succeeds
+for every nonempty such program in `66 per-gate` mode. The empty program
+has no failing outputs.
+
+With repeated gates, $G$ can be the length after caching equal unordered
+operand pairs. [**Chronology.distinct**](../FormalProof4FHE/TFHE/PBSChronologyCache.lean)
+proves the resulting graph has no duplicate edges. This includes duplicates
+created by earlier cache hits. The [**joint theorem**](../FormalProof4FHE/TFHE/PBSChronologyStock.lean)
+checks even the outputs whose wires are never used again.
+
+| Strict radius | Bound for any failure among all outputs | Sufficient $G$ |
+|---|---|---:|
+| $1/66$ | $G/2^{40}$ | 265 |
+| $1/65$ | $G/2^{42}$ | 263 |
+| $1/64$ | $G/2^{43}$ | 263 |
+| $1/65$ | $2^{-40}$ | 5 |
+| $1/64$ | $2^{-40}$ | 19 |
+| $1/61$ | $2^{-40}$ | 45 |
+
+There is a separate [**local renewal guarantee**](../FormalProof4FHE/TFHE/PBSChronologyLocal.lean).
+For any gate, keep that gate and the instructions needed by its two
+operands. If this reduced program has at most 256 distinct gates,
+the probability that **both inputs are within $1/42$ turn and the output
+misses $1/66$ turn** is at most $2^{-40}$. This is a joint event in
+the original experiment. It makes no claim about the conditional law
+after observing an earlier execution. [**Chronology.each**](../FormalProof4FHE/TFHE/PBSChronologyPaths.lean)
+applies to unrestricted circuit width when each gate meets that ancestor
+limit. The other wiring tests can still certify larger programs.
+
+For instance, the following circuit adds two two-bit numbers with a carry-in.
+
+```sh
+scripts/pbs-check stock-circuit 64 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+```
+
+For all 32 input patterns, [**Program.sum64**](../FormalProof4FHE/TFHE/PBSNetworkRead.lean)
+bounds the probability of an incorrect integer result or **any** violation
+of the 18 gate contracts by $2^{-40}$. The two addends use wires 0 and 3,
+and 1 and 4 respectively, with the low bit first. Wire 2 supplies the
+carry-in. Wires 12, 21 and 22 give the result from least to most significant.
+The checker certifies the specified NAND program and radius.
+[**Program.addition**](../FormalProof4FHE/TFHE/PBSNetworkAdder.lean)
+separately proves its arithmetic interpretation.
+
+##### How the arbitrary wiring bound works
+
+For a fixed nonempty subset of distinct edges, consider the event that
+the two switch-slot parities at every signed digit add to zero modulo
+two. There are 394 suffix words and seven digits per word. The event
+also requires that the earlier mask translations work up to the most
+recent operand in the subset. [**Exposure.relation**](../FormalProof4FHE/TFHE/PBSExposureRelation.lean)
+bounds this intersection by $2^{-299}$. In particular, the choice of
+operands need not expose a new leaf.
+
+* [**Chronology.available**](../FormalProof4FHE/TFHE/PBSChronologyAvailable.lean)
+  reindexes the existing random masks for one operand at a time.
+  For an original input, vary that input's mask. For a gate output,
+  translate the switched mask by permuting the switch table. This fixes
+  all earlier wires and pays for up to 2,048 initial rotation cells.
+  Both comparisons leave the ring table and the primitive errors intact.
+  The bound is on an expectation with an indicator for the prefix.
+* Choose the most recent vertex $a$ used by the subset. If its only
+  incident edge is a loop, a single count suffices. Otherwise choose
+  its most recent distinct neighbor $b$. Compare two values of $a$.
+  Subtracting the two parity equations cancels every edge avoiding $a$,
+  including those involving vertices between $b$ and $a$. Then compare
+  two values of $b$. Only the edge between $a$ and $b$ survives.
+  [**Exposure.two**](../FormalProof4FHE/TFHE/PBSExposurePair.lean)
+  uses Cauchy–Schwarz twice. The four values are summation variables in
+  the bound, with no extra coins in the circuit.
+* The four negative mask sums have alternating sum zero. The parity
+  equations force the signed residuals to have alternating sum divisible
+  by $2^{19}$. Their range then forces exact equality to zero.
+  [**The carry calculation**](../FormalProof4FHE/TFHE/PBSRectangleCarry.lean)
+  bounds the remaining digit patterns by 32 choices at each of six
+  positions and 40 at the highest position.
+* In the finite density comparison each of the four words receives an
+  offset in $[0,22272)$. The same offset is used wherever that word
+  occurs, preserving the alternating sum. The translated residuals
+  fit in a common interval of width $W=306688$. Their equation
+  $A+D=B+C$ has at most $2\sum_{j=1}^W j^2$ solutions, by the sign
+  and magnitude of $A-B$ and two positions. Three of the mask sums
+  and one mask word determine the other three words modulo $2^{32}$.
+  The resulting [**uniform count**](../FormalProof4FHE/TFHE/PBSRectangleUniform.lean)
+  gives
+  $$\left(\frac{32^6\cdot40\cdot19230971097266688}{2^{96}}\right)^{394}
+  \le 2^{-2594}.$$
+* [**Rectangle.mass_bound**](../FormalProof4FHE/TFHE/PBSRectangleTransfer.lean)
+  compares that count to the gate projections for a fixed ring table.
+  The squared density bound averaged over the common table suffices
+  after one square root. Accounting for both cell choices and both
+  Cauchy–Schwarz steps gives the stated $2^{-299}$.
+
+At the first loss of a unit mask translation, a subset of earlier
+edges together with the new edge must satisfy this parity relation.
+For $m$ earlier edges there are at most $2^m$ subsets.
+[**Chronology.rank_bound**](../FormalProof4FHE/TFHE/PBSChronologyRank.lean)
+sums the geometric series. With the earlier bounds for secret weights,
+inputs and tests, [**Chronology.fixed_circuit**](../FormalProof4FHE/TFHE/PBSChronologyJoint.lean)
+gives
+$$2^{-44}+2^{-630}+G\,2^{-79}+(2^G-1)2^{-299}+G\,c\,2^{-50}.$$
+Here $c=707,165,50,21$ for $d=66,65,64,61$ respectively. The integer
+checker rounds upward in units of $2^{-79}$. The exponential term
+bounds the loss of a proof technique. Above the sizes in the table,
+the estimate can become inconclusive even when the circuit works.
 
 #### Reconvergence through a shared output
 

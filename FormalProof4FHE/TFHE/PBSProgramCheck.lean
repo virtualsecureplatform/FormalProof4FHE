@@ -22,18 +22,18 @@ def rates : ℕ → ℕ × ℕ × ℕ
 The source list g is in forward execution order. -/
 def check (N d B : ℕ) (g : List Op) : Bool :=
   let (k,c,a) := rates d
-  decide (0 < N) && checkWith (Star.step (N-1)) (N-1) d k c a g (B * 2^39)
+  decide (0 < N) && checkWith (Chronology.stepTest (N-1)) (N-1) d k c a g (B * 2^39)
 
 variable {n d : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
 theorem sound (B : ℕ) (g : List Op) (h : check (n+1) d B g) :
     (stockLaw rows (n+1)).real (Set.ofPred (failure bits t d g)) ≤ (B:ℝ)/2^40 := by
-  have hh : checkWith (Star.step n) n d (rates d).1 (rates d).2.1 (rates d).2.2 g (B * 2^39) :=
+  have hh : checkWith (Chronology.stepTest n) n d (rates d).1 (rates d).2.1 (rates d).2.2 g (B * 2^39) :=
     by
-      change (decide (0 < n+1) && checkWith (Star.step n) n d (rates d).1 (rates d).2.1 (rates d).2.2 g (B * 2^39)) = true at h
+      change (decide (0 < n+1) && checkWith (Chronology.stepTest n) n d (rates d).1 (rates d).2.1 (rates d).2.2 g (B * 2^39)) = true at h
       rw [Bool.and_eq_true] at h
       exact h.2
-  refine (check_bound bits rows t _ Star.step_valid g _ hh).trans ?_
+  refine (check_bound bits rows t _ Chronology.valid g _ hh).trans ?_
   push_cast
   exact le_of_eq (by ring)
 

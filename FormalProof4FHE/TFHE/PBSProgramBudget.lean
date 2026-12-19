@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSProgramWord
+public import FormalProof4FHE.TFHE.PBSChronologyPaths
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -28,18 +28,23 @@ theorem linked_bound (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.check d k c a
   linarith only
 
 def fits (f : Star.TestStep) (n c a : ℕ) (os : List Op) (q : ℕ) : Bool :=
+  decide (Chronology.amount a os.length ≤ q) ||
   decide (os.length ≤ 4933 ∧ linkedAmount c os.length ≤ q ∧ Fiber.linked os) ||
-  Star.check f n c a (Cone.distinct n os) q
+  Chronology.check f n c a (Cone.distinct n os) q
 
 theorem fits_bound (f : Star.TestStep) (hf : Star.valid n f)
     (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.check d k c a)
     (os : List Op) (q : ℕ) (h : fits f n c a os q) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ (q:ℝ)/2^79 := by
-  rcases Bool.or_eq_true_iff.mp h with hl|hs
+  rw [fits,Bool.or_eq_true,Bool.or_eq_true] at h
+  rcases h with (hall|hl)|hs
+  · have hm := (Chronology.amount_mono a (Chronology.size n os)).trans (of_decide_eq_true hall)
+    exact (Chronology.rounded bits rows t h₀ hd (Tilt.priced hc).2 os).trans
+      (div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num))
   · obtain ⟨hn,hq,hu⟩ := of_decide_eq_true hl
     exact (linked_bound bits rows t h₀ hd hc os hu hn).trans
       (div_le_div_of_nonneg_right (Nat.cast_le.mpr hq) (by norm_num))
-  exact Star.compact f bits rows t hf h₀ hd hc os q hs
+  exact Chronology.compact f bits rows t hf h₀ hd hc os q hs
 
 /-- The denominator is 2^79. The certificate encodes all costs as
 integer upper bounds and checks the rational exponential estimate. -/
