@@ -1132,7 +1132,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyMix\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyLedger\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1578,7 +1578,8 @@ def main():
                        "V13FractionVerifyResponse.lean.in", "V13FractionVerifyResponseTail.lean.in",
                        "V13FractionVerifyResponseBody.lean.in", "V13FractionVerifyRespond.lean.in",
                        "V13FractionVerifyFactorSum.lean.in", "V13FractionVerifyFactorConstants.lean.in",
-                       "V13FractionVerifyPublicColumns.lean.in",
+                       "V13FractionVerifyPublicColumns.lean.in", "V13FractionVerifyLedgerStep.lean.in",
+                       "V13FractionVerifyLedgerLoop.lean.in", "V13FractionVerifyLedgerSource.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1676,7 +1677,8 @@ def main():
                    "WhirNativeFractionVerifyScalar", "WhirNativeFractionHashCheck",
                    "WhirNativeFractionHashPaths", "WhirNativeFractionVerifyPhase",
                    "WhirNativeFractionVerifyTerminal", "WhirNativeFractionVerifyCoset",
-                   "WhirNativeFractionVerifyBlock", "WhirNativeFractionVerifyMix"):
+                   "WhirNativeFractionVerifyBlock", "WhirNativeFractionVerifyMix",
+                   "WhirNativeFractionVerifyLedger"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -2154,7 +2156,9 @@ def main():
                      "responseCharges", "alignedBody", "orderedCall", "responseSteps", "alignedResponse",
                      "factorZero", "factorNext", "factorTotal", "constantUpdate", "constantStep",
                      "constantRun", "factorConstants", "publicFactors", "sameWeightTerms",
-                     "sameGateParts", "batchZ", "samePublicWeights", "publicColumns"):
+                     "sameGateParts", "batchZ", "samePublicWeights", "publicColumns", "ledgerGap",
+                     "constantVisit", "LedgerConstantPath.steps", "ledgerWalk", "sparseConstant",
+                     "constantWordsExact", "constantSource", "ledgerConstantExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -2173,7 +2177,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyMix '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyLedger '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
