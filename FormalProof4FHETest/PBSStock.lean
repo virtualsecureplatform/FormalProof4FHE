@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAggregateFour
+import FormalProof4FHE.TFHE.PBSStrideStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -279,6 +279,21 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool) (os 
       (1/2^44 + 1/2^630 + (2:ℕ) * (1/2^80) + os.length * (1/2^45)) +
       (stockLaw rows 2).real (Set.ofPred (Aggregate.residual48 t b os)) :=
   Aggregate.circuit48 rows t b os
+
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (d : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Aggregate.failed48 t b (chain (d+4)))) ≤
+      (4995 + 4608*(d:ℝ))/2^54 + (stockLaw rows 1).real (Set.ofPred (Stride.outstanding t b d)) :=
+  Stride.extension t b rows d
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (d : ℕ)
+    (h : (stockLaw rows 1).real (Set.ofPred (Stride.outstanding t b d)) ≤
+      (60541 + 11776*(d:ℝ))/2^54) :
+    (stockLaw rows 1).real (Set.ofPred (Aggregate.failed48 t b (chain (d+4)))) ≤ (d+4:ℝ)/2^40 :=
+  Stride.sufficient t b rows d h
 
 end Conventional
 

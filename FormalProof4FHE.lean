@@ -2472,6 +2472,17 @@ import FormalProof4FHE.TFHE.PBSAggregateMixture
 import FormalProof4FHE.TFHE.PBSAggregateCircuit
 import FormalProof4FHE.TFHE.PBSAggregateStock
 import FormalProof4FHE.TFHE.PBSAggregateFour
+import FormalProof4FHE.TFHE.PBSStrideMove
+import FormalProof4FHE.TFHE.PBSStrideSigned
+import FormalProof4FHE.TFHE.PBSStrideMargin
+import FormalProof4FHE.TFHE.PBSStrideTrace
+import FormalProof4FHE.TFHE.PBSStridePath
+import FormalProof4FHE.TFHE.PBSStrideBR
+import FormalProof4FHE.TFHE.PBSStrideGadget
+import FormalProof4FHE.TFHE.PBSStrideKS
+import FormalProof4FHE.TFHE.PBSStrideRenew
+import FormalProof4FHE.TFHE.PBSStrideChain
+import FormalProof4FHE.TFHE.PBSStrideStock
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

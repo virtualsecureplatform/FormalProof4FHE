@@ -1008,6 +1008,56 @@ To reproduce the audit and fresh kernel replay from the Lean project,
 run `lake build FormalProof4FHETest.PBSAudit` followed by
 `lake env lean -s 64000 --run scripts/PBSHistoryReplay.lean`.
 
+#### Shifting by four in a repeated-operand chain
+
+[Stride.extension](../FormalProof4FHE/TFHE/PBSStrideStock.lean) handles
+a chain of $D=d+4$ conventional self-NANDs from one encrypted input, at
+strict radius $1/48$ turn under one shared evaluation key. It proves
+
+$$
+\Pr[\mathrm{failed48}]\le
+\frac{4995+4608d}{2^{54}}+\Pr[\mathrm{outstanding}].
+$$
+
+The first term includes the input, the common secret, the first four
+gates and all cases charged by the step-four test for later gates.
+[Stride.sufficient](../FormalProof4FHE/TFHE/PBSStrideStock.lean)
+needs $\Pr[\mathrm{outstanding}]\le(60541+11776d)/2^{54}$ to conclude
+$D/2^{40}$. The event requires a first failure, distinct labeled
+rotation codes through that failure, and an unavailable translation
+at the failing query or at its operand root outside the NAND window.
+[Stride.forever48](../FormalProof4FHE/TFHE/PBSStrideChain.lean)
+proves deterministic renewal after a safe return to a labeled code.
+
+[Stride.Shiftable](../FormalProof4FHE/TFHE/PBSStrideMove.lean) asks for
+a switch-mask direction that annihilates the earlier queries and has
+coefficient four at the current query modulo 65536. Every direction
+giving coefficient one can be multiplied by four. This relaxation
+admits some dependent histories. It still preserves the earlier
+evaluations exactly.
+
+* [Stride.trace_same](../FormalProof4FHE/TFHE/PBSStrideTrace.lean)
+  shows that the two lowest mask bits can be dropped in the reference
+  averages for the accumulator, projected rounding and adaptive row
+  error. The angle includes the carry to 2048. The shifted draw and a
+  permutation of a uniform vector have identical retained angles.
+  The proof fixes the initial rotation cell separately, including the
+  effect of the body correction.
+* For signed switching, [Stride.field_mgf](../FormalProof4FHE/TFHE/PBSStrideSigned.lean)
+  checks all 32 starting fields, both secret bits and the eight
+  shifts by multiples of four. The exponential moment at scale $1/32$
+  is at most $\exp(0.104)$ for every starting field. The original
+  two low bits can be arbitrarily correlated. The resulting two-sided
+  cost at $1560/65536$ turn is at most $2^{-45}$.
+* [Stride.budget_ok](../FormalProof4FHE/TFHE/PBSStrideMargin.lean)
+  uses the $2/48$ input allowance to accommodate the signed threshold.
+  The adaptive row bound for the switch uses one cell for the repeated
+  child and costs at most $2048/2^{54}=2^{-43}$.
+  [Stride.local_bound](../FormalProof4FHE/TFHE/PBSStrideRenew.lean)
+  combines these estimates with the aggregate blind-rotation bounds.
+  Averaging the four secret-weight bands costs at most $9/2^{45}$
+  per additional gate.
+
 #### Numerical checks for tighter radii
 
 [History.Radius](../FormalProof4FHE/TFHE/PBSHistoryRadius.lean) checks
