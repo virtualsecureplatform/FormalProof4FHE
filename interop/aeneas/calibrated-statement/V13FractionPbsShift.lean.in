@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionPbsRun renaming run → pbsRun, result → pbsValue
+variable (z : K) (v : PbsAngles) (tab : Vec Four) (es : List ℕ)
+    (rep : PbsShifts es v) (table : PbsTable z tab)
+
+def pbsPairWeight := (1 + z^1024) + (1 + z^1024)
+def pbsStride := z^(4*1024)
+def pbsCorrStep := fun x : Four × Usize =>
+  lanes.ledger.corrections_loop.body v (Vec.deref tab) (bankCell (pbsPairWeight z))
+    (bankCell (pbsStride z)) x.1 x.2
+
+include table rep in
+theorem pbsCorrOne (i : Usize) (h : 1 < i.val) (limit : i.val ≤ 728) :
+    ∃ j : Usize, j.val+1 = i.val ∧ pbsCorrStep z v tab (bankCell (pbsRun z 1024 728 (es.drop i.val)),i) =
+      ok (cont (bankCell (pbsRun z 1024 728 (es.drop j.val)),j)) := by
+  obtain ⟨j,sub,eq,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := i) (y := 1#usize) (by change 1 ≤ i.val; omega))
+  change j.val = i.val - 1 at eq
+  have next : j.val+1 = i.val := by omega
+  obtain ⟨e,read,bound,atE⟩ := rep.entry j (by omega)
+  obtain ⟨lt,entry⟩ := List.getElem?_eq_some_iff.mp atE
+  have take : i > 1#usize := h
+  have skip : ¬ e ≥ 2048#usize := by change ¬ e.val ≥ 2048; omega
+  refine ⟨j,next,?_⟩
+  rw [List.drop_eq_getElem_cons lt,entry,next,pbsRun]
+  simp only [pbsCorrStep,lanes.ledger.corrections_loop.body,take,ite_true,sub,bind_tc_ok,read,
+    skip,ite_false]
+  have eq :
+      pbsStride z * pbsRun z 1024 728 (es.drop i.val) +
+        pbsPairWeight z * segment z 1024 e.val =
+        factor z 1024 e.val + z^(4*1024) * pbsRun z 1024 728 (es.drop i.val) := by
+    unfold pbsStride pbsPairWeight factor
+    ring
+  rw [← eq]
+  by_cases small : e.val < 1024
+  · have test : e < 1024#usize := small
+    simp only [test,ite_true,table.read.read e (by omega),pbsGeom,WhirNativeFractionPbsPower.segment,
+      small,ledgerTimes,bind_tc_ok,gateProductExact,decodeGateWord]
+  · have test : ¬ e < 1024#usize := small
+    obtain ⟨k,ek,vk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := e) (y := 1024#usize) (by
+      change 1024 ≤ e.val; omega))
+    change k.val = e.val - 1024 at vk
+    simp only [test,ite_false,table.read.read 1024#usize (by decide),table.read.read k (by omega),
+      ek,pbsGeom,vk,WhirNativeFractionPbsPower.segment,small,gateDifferenceExact,ledgerTimes,
+      bind_tc_ok,gateProductExact,decodeGateWord]
+    rfl
+
+end
+end v13_kernel

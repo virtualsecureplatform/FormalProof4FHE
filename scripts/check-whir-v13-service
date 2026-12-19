@@ -27,14 +27,14 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "fe94a62279311842719a03fc55a45a63eeed606141c1fbd94227e6a566ac7580"
+    linear_digest = "b831766cfe63567ff87f022ea3fb5b4cad50d87b17d275c60af3a2f957369f3f"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{GateProof,GateStart};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "20d23fda4841e23b0c091f3c8feeb22d521b0c4c65ce07ac34a6f07544e0313d"
+    base_digest = "fd741fcea55dd3b3857eaeea7a86989087eca739961432cb5c0d83c5efe4a0f7"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton commitment and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -992,7 +992,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionGateTraffic\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPbsSender\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1177,7 +1177,11 @@ def main():
                        "V13FractionLedgerRegistered.lean.in", "V13FractionGateBody.lean.in",
                        "V13FractionGateRounds.lean.in", "V13FractionGateResult.lean.in",
                        "V13FractionGateRun.lean.in", "V13FractionGateCharge.lean.in",
-                       "V13FractionGateRegistered.lean.in",
+                       "V13FractionGateRegistered.lean.in", "V13FractionPbsPower.lean.in",
+                       "V13FractionPbsTable.lean.in", "V13FractionPbsRead.lean.in",
+                       "V13FractionPbsAngles.lean.in", "V13FractionPbsShift.lean.in",
+                       "V13FractionPbsRun.lean.in", "V13FractionPbsWork.lean.in",
+                       "V13FractionPbsRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1217,7 +1221,11 @@ def main():
                    "WhirNativeFractionFreeRows", "WhirNativeFractionFreeTables",
                    "WhirNativeFractionLedger", "WhirNativeFractionLedgerPackage",
                    "WhirNativeFractionLedgerSender", "WhirNativeFractionLedgerOffset",
-                   "WhirNativeFractionGateTraffic"):
+                   "WhirNativeFractionGateTraffic", "WhirNativeFractionPbsPower",
+                   "WhirNativeFractionPbsVector", "WhirNativeFractionPbsEnd", "WhirNativeFractionPbsRun",
+                   "WhirNativeFractionPbsPublic", "WhirNativeFractionPbsSlots",
+                   "WhirNativeFractionPbsCharge", "WhirNativeFractionPbsSlice",
+                   "WhirNativeFractionPbsSender"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1503,7 +1511,9 @@ def main():
                      "ledgerLayersStep", "ledgerLayers", "ledgerBranchExact", "ledgerJump",
                      "ledgerLengths", "ledgerColumnExact", "ledgerClaimExact", "ledgerFromBranches",
                      "senderLedgerPlan", "senderLedgerAt", "installedRoundsExact", "gateJoin",
-                     "installedGateExact", "gateCharge", "registeredGate"):
+                     "installedGateExact", "gateCharge", "registeredGate", "ledgerPowerPath",
+                     "ledgerPower", "pbsTableExact", "pbsPair", "pbsAngleLoop", "pbsAnglesExact",
+                     "pbsCorrOne", "pbsCorrections", "pbsPowers", "pbsExact", "pbsAnswer", "senderPbs"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1522,7 +1532,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionGateTraffic '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPbsSender '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

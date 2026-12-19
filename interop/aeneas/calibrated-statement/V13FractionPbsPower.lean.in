@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+def ledgerPowerStep := fun x : Four × Usize × Four =>
+  lanes.ledger.power_loop.body x.1 x.2.1 x.2.2
+
+theorem ledgerPowerPath (z a : K) (n : Usize) :
+    WriterLoop ledgerPowerStep (bankCell z,n,bankCell a) (bankCell (a*z^n.val)) n.val.size := by
+  suffices aux : ∀ k (i : Usize), i.val = k → ∀ x y : K,
+      WriterLoop ledgerPowerStep (bankCell x,i,bankCell y) (bankCell (y*x^k)) k.size from
+    aux n.val n rfl z a
+  intro k
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    intro i hi x y
+    by_cases pos : 0 < k
+    · have ok : i > 0#usize := by change 0 < i.val; omega
+      have size : k.size = (k/2).size + 1 := by
+        have e := Nat.size_bit (b := k.bodd) (n := k.div2)
+          (by rw [Nat.bit_bodd_div2]; omega)
+        rw [Nat.bit_bodd_div2,Nat.div2_val] at e
+        exact e
+      obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.rem_spec i (y := 2#usize) (by decide))
+      obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.div_spec i (y := 2#usize) (by decide))
+      change r.val = i.val % 2 at vr
+      change s.val = i.val / 2 at vs
+      rw [size]
+      have recCall := ih (k/2) (by omega) s (by omega) (x*x)
+      by_cases odd : r = 1#usize
+      · have eq : y * x^k = (y*x)*(x*x)^(k/2) := by
+          have ve : r.val = 1 := by rw [odd]; rfl
+          rw [← pow_two,← pow_mul,mul_assoc,← pow_succ',show 2*(k/2)+1 = k by omega]
+        rw [eq]
+        refine .more ?_ (recCall (y*x))
+        simp only [ledgerPowerStep,lanes.ledger.power_loop.body,ok,ite_true,er,bind_tc_ok,
+          odd,ledgerTimes,es]
+      · have eq : x^k = (x*x)^(k/2) := by
+          have ve : r.val ≠ 1 := fun h => odd (UScalar.eq_of_val_eq h)
+          rw [← pow_two,← pow_mul,show 2*(k/2) = k by omega]
+        rw [eq]
+        refine .more ?_ (recCall y)
+        simp only [ledgerPowerStep,lanes.ledger.power_loop.body,ok,ite_true,er,bind_tc_ok,
+          odd,ite_false,ledgerTimes,es]
+    · have eq : k = 0 := by omega
+      have no : ¬ i > 0#usize := by change ¬ 0 < i.val; omega
+      rw [eq,Nat.size_zero,pow_zero,mul_one]
+      apply WriterLoop.stop
+      simp only [ledgerPowerStep,lanes.ledger.power_loop.body,no,ite_false]
+
+theorem ledgerPower (z : K) (n : Usize) :
+    lanes.ledger.power (bankCell z) n = ok (bankCell (z^n.val)) ∧
+    WriterLoop ledgerPowerStep (bankCell z,n,bankCell 1) (bankCell (z^n.val)) n.val.size := by
+  have path := ledgerPowerPath z 1 n
+  rw [one_mul] at path
+  exact ⟨by rw [lanes.ledger.power,gateOne]; exact path.run,path⟩
+
+end
+end v13_kernel

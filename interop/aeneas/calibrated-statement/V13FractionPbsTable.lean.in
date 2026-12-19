@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+def pbsSumStep (z : K) := fun x : Vec Four × Four × Four × I32 =>
+  lanes.ledger.sums_loop.body (bankCell z) x.1 x.2.1 x.2.2.1 x.2.2.2
+
+def pbsGeom (z : K) (i : ℕ) := bankCell (geo z i)
+local notation "Empty" => Vec.with_capacity Four 1025#usize
+
+structure PbsTable (z : K) (v : Vec Four) : Prop where
+  sums : lanes.ledger.sums (bankCell z) = ok (v,bankCell (z^1024))
+  path : ∃ u, WriterLoop (pbsSumStep z) (Empty,bankCell 0,bankCell 1,0#i32)
+    (u,pbsGeom z 1024,bankCell (z^1024)) 1024 ∧
+    Vec.push u (pbsGeom z 1024) = ok v
+  entries : v.val = writerList 1025 (pbsGeom z)
+  read : WriterSlice (Vec.deref v) 1025 (pbsGeom z)
+  last : Vec.index (core.slice.index.SliceIndexUsizeSlice Four) v 1024#usize = ok (pbsGeom z 1024)
+
+theorem pbsTableExact (z : K) : ∃ v, PbsTable z v := by
+  let g := fun i : Fin 1025 => pbsGeom z i.val
+  have limit : 1025 ≤ Usize.max := by scalar_tac
+  have aux (r n : ℕ) (v : Vec Four) (i : I32) (pos : i.val = n) (sum : n+r = 1024)
+      (rep : v.val = (List.ofFn g).take n) :
+      ∃ u, WriterLoop (pbsSumStep z) (v,pbsGeom z n,bankCell (z^n),i)
+          (u,pbsGeom z 1024,bankCell (z^1024)) r ∧
+        u.val = (List.ofFn g).take 1024 := by
+    induction r generalizing n v i with
+    | zero =>
+      have endEq : n = 1024 := by omega
+      subst n
+      have stop : ¬ i < 1024#i32 := by change ¬ i.val < 1024; omega
+      exact ⟨v,.stop (by simp only [pbsSumStep,lanes.ledger.sums_loop.body,stop,ite_false]),rep⟩
+    | succ r ih =>
+      have test : i < 1024#i32 := by change i.val < 1024; omega
+      obtain ⟨b,push,pushed⟩ := fracPushPrefix g ⟨n,by omega⟩ v rep limit
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (I32.add_spec (x := i) (y := 1#i32) (by scalar_tac) (by scalar_tac))
+      change j.val = i.val+1 at vj
+      obtain ⟨u,path,out⟩ := ih (n+1) b j (by omega) (by omega) pushed
+      change Vec.push v (bankCell (geo z n)) = ok b at push
+      refine ⟨u,.more ?_ path,out⟩
+      simp only [pbsSumStep,lanes.ledger.sums_loop.body,test,ite_true,pbsGeom,push,bind_tc_ok,
+        gateAddExact,decodeGateWord,ledgerTimes,ej,geo_succ,pow_succ z n]
+  obtain ⟨u,path,rep⟩ := aux 1024 0 Empty 0#i32 rfl rfl rfl
+  rw [show pbsGeom z 0 = bankCell 0 by simp [pbsGeom,geo],pow_zero] at path
+  obtain ⟨v,push,pushed⟩ := fracPushPrefix g ⟨1024,by decide⟩ u rep limit
+  change v.val = (List.ofFn g).take 1025 at pushed
+  rw [List.take_of_length_le (by rw [List.length_ofFn])] at pushed
+  have read : WriterSlice (Vec.deref v) 1025 (pbsGeom z) := WriterSlice.ofList pushed
+  have core : lanes.ledger.sums_loop (bankCell z) Empty (bankCell 0) (bankCell 1) 0#i32 =
+      ok (u,pbsGeom z 1024,bankCell (z^1024)) := path.run
+  refine ⟨v,?_,⟨u,path,push⟩,pushed,read,?_⟩
+  · change Vec.push u (pbsGeom z 1024) = ok v at push
+    have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+    simp only [lanes.ledger.sums,zero,gateOne,core,bind_tc_ok,push]
+  · exact read.read 1024#usize (by decide)
+
+end
+end v13_kernel
