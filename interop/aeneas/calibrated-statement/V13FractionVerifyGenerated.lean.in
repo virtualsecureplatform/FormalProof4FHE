@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (Wire)
+open WhirHonestLayout (standalone)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestParentReplay (respond)
+open WhirHonestParentPrice (bound)
+open WhirHonestNativeMaskMint (verified)
+open WhirHonestCompleteResponse (config rows)
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestChain (Nonces)
+open WhirLogSelection (Case)
+
+theorem generatedWire (s : SentHead) (raw : body.Proof) (wire : Wire 11) (bl dr : Four)
+    (kept : Contains s wire) (multi : linearClaims bl dr = wire.mult) :
+    bodyWire (s.message raw).body (linearClaims bl dr) = {wire with proof := proofRep.read raw} := by
+  rw [bodyWire,multi,s.read,kept]
+  rfl
+
+theorem generatedBase {X Y : Type} {cfg : Case} {ref : Public cfg.n cfg.m cfg.k}
+    {world : World} {st : WhirHonestChain.Setup} {driver : WhirDriver X Y}
+    {cursor : SumState} {ids : Nonces} {base : Row → FFTBackend} {mode : MaskFFT}
+    {bank : Memory} {proof : body.Proof}
+    (receipt : WrittenPost cfg ref world st driver cursor ids base mode bank proof) :
+    proof.first_path.paths.val.length = 4 := by
+  obtain ⟨_,_,_,trees⟩ := receipt.written.initial.work
+  obtain ⟨_,_,_,_,opened,_⟩ := trees.issued
+  rw [opened]
+  exact List.length_ofFn
+
+theorem generatedLayout (m : Memory) (w : World) (res : BatchResult) (mf : MaskFFT)
+    (rs : Roots) (last : Digest) (pre : Vec U8) (raw : body.Proof)
+    (paths : raw.first_path.paths.val.length = 4) :
+    RegisteredLayout ((sentHead m w res mf rs last pre).message raw).body
+      (orderedRoots (installedFinish rs last)) := by
+  rw [registeredRows]
+  exact ⟨paths,rfl,rfl,rfl,rfl⟩
+
+end
+end v13_kernel

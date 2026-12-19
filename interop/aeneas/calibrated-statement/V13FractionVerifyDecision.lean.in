@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (Wire)
+open WhirHonestLayout (standalone)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestParentReplay (respond)
+open WhirHonestParentPrice (bound)
+open WhirHonestNativeMaskMint (verified)
+open WhirHonestCompleteResponse (config rows)
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestChain (Nonces)
+open WhirLogSelection (Case)
+
+open WhirForkVerifier (Output)
+variable {par : Parent} {r : ForkFinish} {bl dr : Four} {pkt : body.Body} {w : World}
+    {pub : Public equations gates 11} {raw : Result (Option WhirReport)} {q : ℕ}
+local notation "ReplyAt" => installedResponse par r bl dr pkt pub q
+
+def AcceptedReport (w : World) (prog : WhirForkExecution.Check (WhirForkVerifier.Result 11))
+    (raw : Result (Option WhirReport)) :=
+  ∃ answer, raw = ok (some answer) ∧ answer.prefix.val ≤ 243 ∧ CheckedWork answer.rounds () ∧
+    responseCap.Within ((OracleProgram.run prog (shared w)).run.2)
+
+theorem acceptedReport (run : Aligned w ReplyAt raw (reportRead par bl dr pkt) responseCap)
+    (yes : ∃ o, value ReplyAt w = some (par,bodyWire pkt (linearClaims bl dr),o)) :
+    AcceptedReport w ReplyAt raw := by
+  obtain ⟨o,hit⟩ := yes
+  obtain ⟨answer,h,_,_,prices⟩ := Aligned.yes w run hit
+  exact ⟨answer,h,prices.1,prices.2,(Aligned.inv w run).2⟩
+
+theorem installedYes (par : Parent) (finish : ForkFinish) (bl dr : Four) (pkt : body.Body)
+    (w : World) (pub : Public equations gates 11) (wire : Wire 11) (o : Output 11)
+    (ready : RegisteredLayout pkt (orderedRoots finish))
+    (decoded : bodyWire pkt (linearClaims bl dr) = wire)
+    (yes : value (respond true profile pub bound 9 par wire) w = some (par,wire,o)) :
+    ∃ result, value (installedResponse par finish bl dr pkt pub bound) w =
+      some (par,bodyWire pkt (linearClaims bl dr),result) := by
+  rw [installedResponse,ite_eq_left ready,decoded]
+  exact ⟨o,yes⟩
+
+end
+end v13_kernel

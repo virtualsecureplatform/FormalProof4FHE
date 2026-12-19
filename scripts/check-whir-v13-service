@@ -27,7 +27,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "a6b04af52b8a4aa97b1663e6e3f60a49b66584506c6464bfa97b43e4591f1b12"
+    linear_digest = "1d7cf683cdd733aea081009a1ff075a7c30ade92fdc777614c8f4a94c2d3e1e7"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -1605,6 +1605,11 @@ def main():
                        "V13FractionVerifyPublicColumns.lean.in", "V13FractionVerifyLedgerStep.lean.in",
                        "V13FractionVerifyLedgerLoop.lean.in", "V13FractionVerifyLedgerSource.lean.in",
                        "V13FractionVerifyPublicAux.lean.in", "V13FractionVerifyReconstruct.lean.in",
+                       "V13FractionVerifyRecover.lean.in", "V13FractionVerifyRegistered.lean.in",
+                       "V13FractionVerifyGenerated.lean.in", "V13FractionVerifyAccept.lean.in",
+                       "V13FractionVerifyDecision.lean.in", "V13FractionVerifyOpenBody.lean.in",
+                       "V13FractionVerifySent.lean.in", "V13FractionVerifyWithAngles.lean.in",
+                       "V13FractionVerifyDelivery.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2184,7 +2189,10 @@ def main():
                      "sameGateParts", "batchZ", "samePublicWeights", "publicColumns", "ledgerGap",
                      "constantVisit", "LedgerConstantPath.steps", "ledgerWalk", "sparseConstant",
                      "constantWordsExact", "constantSource", "ledgerConstantExact", "publicAux",
-                     "publicGate", "reconstructedColumns"):
+                     "publicGate", "reconstructedColumns", "recoverShorts", "recoverCircuit",
+                     "alignedRegistered", "generatedWire", "generatedBase", "generatedLayout",
+                     "generatedAccept", "Aligned.inv", "Aligned.yes", "acceptedReport", "installedYes",
+                     "alignedOpenBody", "sentResponse", "acceptWithAngles", "checkedBody"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
