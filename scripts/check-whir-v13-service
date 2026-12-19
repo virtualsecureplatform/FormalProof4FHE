@@ -26,7 +26,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "0559c3ea7865f49b254a5d3a74803c6b1010100d9ffbe00b2450805e36cb2e03"
+    base_digest = "9d0cd20f49f1e2782a208e83c206972435467f4f25fcd7ff0bd77d54a4c87e17"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton commitment and prover schedule")
     vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]()
@@ -841,7 +841,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
              for line in steps]
     if len(calls) != 17 or not all(calls) or sum(int(call[1]) for call in calls) != 259:
         raise SystemExit("Review lookup inversion product count")
-    if code.count("super::veil::gate_product(") != 47:
+    if code.count("super::veil::gate_product(") != 48:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -973,7 +973,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionRootCost\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionGateProduct\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1115,6 +1115,10 @@ def main():
                        "V13FractionBaseRecipe.lean.in", "V13FractionBaseBalance.lean.in",
                        "V13FractionBaseCorrect.lean.in", "V13FractionBasePaths.lean.in",
                        "V13FractionBaseWork.lean.in", "V13FractionBasePrepared.lean.in",
+                       "V13FractionInitialTemplate.lean.in", "V13FractionInitialTop.lean.in",
+                       "V13FractionInitialInner.lean.in", "V13FractionInitialAddresses.lean.in",
+                       "V13FractionInitialCell.lean.in", "V13FractionInitialLoop.lean.in",
+                       "V13FractionInitialProducts.lean.in", "V13FractionInitialPrepared.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1139,7 +1143,11 @@ def main():
                    "WhirNativeFractionGrowth", "WhirNativeFractionAddress", "WhirNativeFractionFork",
                    "WhirNativeFractionMeter", "WhirNativeFractionWords", "WhirNativeFractionScalar",
                    "WhirNativeFractionTraffic", "WhirNativeFractionSchedule", "WhirNativeFractionWidths",
-                   "WhirNativeFractionRootMeter", "WhirNativeFractionRootCost"):
+                   "WhirNativeFractionRootMeter", "WhirNativeFractionRootCost",
+                   "WhirNativeFractionEmptyGates", "WhirNativeFractionGateShape",
+                   "WhirNativeFractionGateInputs", "WhirNativeFractionGateLocations",
+                   "WhirNativeFractionGateOrder", "WhirNativeFractionGateExact",
+                   "WhirNativeFractionGateProduct"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1370,11 +1378,14 @@ def main():
                      "fractionSwitchingCost", "fractionTotalCost", "fractionUsagePair", "fractionRequest",
                      "fractionRead", "fractionRecordCons", "fractionRecordFull", "fractionRecording",
                      "fractionRegisteredRecord", "baseHalf", "baseCellsExact", "baseHeaderExact",
-                     "baseShapeExact", "baseSpelling", "baseLeafExact", "baseFrameExact", "baseTreeExact",
-                     "baseComputes", "baseSelected", "baseSelector", "baseReturn", "baseCollect",
-                     "baseSchedule", "baseReady", "baseRoute", "baseRotationExact", "baseSwitchingExact",
+                     "baseSpelling", "baseLeafExact", "baseFrameExact", "baseTreeExact", "baseComputes",
+                     "baseSelected", "baseSelector", "baseReturn", "baseCollect", "baseSchedule",
+                     "baseReady", "baseRoute", "baseRotationExact", "baseSwitchingExact",
                      "baseBalancePath", "baseCompleted", "baseMemory", "balanceLookupExact", "basePaths",
-                     "baseTransforms", "baseArrayExact", "baseMeter", "basePrepared"):
+                     "baseTransforms", "baseArrayExact", "baseMeter", "basePrepared", "baseTemplateExact",
+                     "initialTripleEq", "initialTopExact", "initialInnerExact", "initialAddressesExact",
+                     "initialCellExact", "initialSizes", "initialMask", "initialProductLoop",
+                     "initialProductsExact", "initialLayout", "initialPrepared"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1393,7 +1404,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionRootCost '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionGateProduct '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

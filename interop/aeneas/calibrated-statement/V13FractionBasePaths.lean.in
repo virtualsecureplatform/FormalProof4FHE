@@ -82,7 +82,7 @@ structure BaseRowPath {T : Type} (access : LookupTrace T) (tr : T)
       row 0#usize (bankMemory result 32768#usize) 4
 
 structure BasePaths (gates : Slice lanes.Gate) : Prop where
-  shape : base_shape (Slice.len gates) = ok true
+  shape : (Slice.len gates).val = WhirHonestNativeAllocation.gates + 1
   rotation : BaseRowPath Readers buf true (v 0) (v 1) (BR A0) 0#usize 1534#usize 1534 13418505
   switching : BaseRowPath Readers buf false (v 0) (v 2) (KS A0) 21504#usize 255#usize 255 13312
   products : ∀ scratch, lanes.gate_row V0 gates scratch =
@@ -93,9 +93,7 @@ theorem basePaths (gates : Slice lanes.Gate) (rep : GatesRep TPL gates)
     BasePaths t p a b bd v built cpu buf w fft gates := by
   have reads := capturedLookupReads t p built cpu buf saved
   refine ⟨?_,?_,?_,gateRowExact TPL (v 0) gates rep⟩
-  · rw [baseShapeExact]
-    have eq : (Slice.len gates).val = WhirHonestNativeAllocation.gates+1 := rep.1
-    rw [eq,decide_eq_true rfl]
+  · exact rep.1
   · obtain ⟨i,r,u,first,run,steps,valid⟩ := weightedRotation _ _ t p a b bd v reads
     have e := balanceLookupExact true (v 0) _ _ _ (histogramMemory _) valid
     rw [baseRotationExact]

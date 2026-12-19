@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+open WhirNativeFractionEmptyGates (compiledGates noProducts publicEmpty)
+open WhirPbsCompiler (compile)
+open WhirPbsHonest (honest)
+
+def initialPlan (a : Fin 18 → Digest) (b : Fin 25 → Digest) :=
+  WhirHonestNativeJob.plan (blind a) (switchBank b)
+
+theorem baseTemplateExact (d : Digest) :
+    (template C d).gates = compiledGates (initialPlan a b) := by
+  let u := fixed (base (baseRequest t p a b bd v) (baseReady t p a b bd v))
+  let pkg := u.base.reg.template d
+  let block := compile u.claim (honest u.claim u.aux (u.wiring d))
+  have empty : block.mul.length = 0 := publicEmpty pkg.job u.claim u.aux
+  exact noProducts pkg.job pkg.space block (u.room d) empty
+
+end
+end v13_kernel

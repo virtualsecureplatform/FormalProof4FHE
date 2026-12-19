@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+theorem initialCellExact (a : Memory) (aux : AuxWords) (valid : HistogramRow aux a)
+    (i : Usize) (lt : i.val < 1745) :
+    lanes.initial_cell aux i = ok (bankCell (rawValue a (WhirNativeFractionGateShape.entry i.val))) := by
+  change lanes.initial_cell aux i = ok (bankCell (WhirNativeFractionGateProduct.eval a (WhirNativeFractionGateShape.entry i.val)))
+  rw [lanes.initial_cell,initialAddressesExact]
+  cases h : addresses i.val with
+  | none =>
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by scalar_tac))
+    change j.val = 4*i.val at vj
+    simp only [Option.map_none,bind_tc_ok,ej,fracPad aux a valid j (by omega),vj,
+      WhirNativeFractionGateProduct.copy a i.val h]
+  | some x =>
+    obtain ⟨ha,hb,hc⟩ := bounded h
+    have va : (counter x.a).val = x.a := counterVal (by omega)
+    have vb : (counter x.b).val = x.b := counterVal (by omega)
+    have vc : (counter x.out).val = x.out := counterVal (by omega)
+    simp only [initialTriple,Option.map_some,bind_tc_ok,
+      fracPad aux a valid (counter x.a) (by omega),fracPad aux a valid (counter x.b) (by omega),
+      fracPad aux a valid (counter x.out) (by omega),gateProductExact,decodeGateWord,va,vb,vc,
+      WhirNativeFractionGateProduct.product a i.val x h]
+
+variable {n k : ℕ} (c : Circuit n 1744 k)
+def InitialLayout := ∀ i : Fin 1745, c.gates i = WhirNativeFractionGateShape.entry i.val
+
+theorem initialSizes (equal : InitialLayout c) : GateSizes c := by
+  intro i
+  rw [equal]
+  obtain ⟨l,r⟩ := WhirNativeFractionGateProduct.terms i.val
+  have cap : 4 ≤ Usize.max := by scalar_tac
+  exact ⟨l.trans cap,r.trans cap⟩
+
+theorem initialMask (equal : InitialLayout c) : (book c).j4Mask = 6976 := by
+  rw [book,equal]
+  rfl
+
+end
+end v13_kernel

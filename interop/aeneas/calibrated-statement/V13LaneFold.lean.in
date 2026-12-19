@@ -316,10 +316,10 @@ private theorem setLane (out : Array U64 N) (i : Usize) (x : U64) (j : ℕ)
   simp only [laneAt,Array.set_val_eq,List.getElem?_set,ite_eq_left lt]
   split <;> rfl
 
-private theorem writeCellExact (out : Array U64 N) (i : Usize) (v : Four)
+private theorem writeCellBounds (out : Array U64 N) (i : Usize) (v : Four)
     (fit : 4*i.val+4 ≤ N.val) :
     ∃ w, writeCell out i v = ok w ∧
-      (∀ j < i.val*4, laneAt w j = laneAt out j) ∧
+      (∀ j, j < i.val*4 ∨ i.val*4+4 ≤ j → laneAt w j = laneAt out j) ∧
       ∀ k : Fin 4, laneAt w (i.val*4+k.val) = item4 v k := by
   have cap : N.val ≤ Usize.max := by scalar_tac
   obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
@@ -359,6 +359,14 @@ private theorem writeCellExact (out : Array U64 N) (i : Usize) (v : Four)
       setLane _ _ _ _ (by omega),setLane _ _ _ _ (by omega)]
     rw [vm,vl,vk,vj,Nat.mul_comm 4]
     fin_cases u <;> norm_num
+
+private theorem writeCellExact (out : Array U64 N) (i : Usize) (v : Four)
+    (fit : 4*i.val+4 ≤ N.val) :
+    ∃ w, writeCell out i v = ok w ∧
+      (∀ j < i.val*4, laneAt w j = laneAt out j) ∧
+      ∀ k : Fin 4, laneAt w (i.val*4+k.val) = item4 v k := by
+  obtain ⟨w,e,k,t⟩ := writeCellBounds out i v fit
+  exact ⟨w,e,fun j h => k j (Or.inl h),t⟩
 
 abbrev Bank (r : Usize) := Array (Vec Four) r
 
