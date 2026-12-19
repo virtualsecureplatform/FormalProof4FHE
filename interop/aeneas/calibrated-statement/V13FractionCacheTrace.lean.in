@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed blocks)
+variable {S : Type} {ops : PrefixState S} {domain : S} {feed : S → U8 → S}
+
+theorem cacheSavings (old msg : List U8) :
+    sameBytes old msg ≤ comparedBytes old msg ∧ comparedBytes old msg ≤ msg.length := by
+  unfold sameBytes comparedBytes
+  by_cases h : old.length ≤ msg.length
+  · rw [ite_eq_left h]
+    split <;> omega
+  · have ne : msg.take old.length ≠ old := by
+      intro eq
+      have len := congrArg List.length eq
+      rw [List.length_take] at len
+      omega
+    rw [ite_eq_right ne,ite_eq_right h]
+    omega
+
+/-- A choice per start, including the allocation result. Fork and receipt
+starts take the direct path. The choice can vary even on repeated inputs. -/
+abbrev CacheChoice := Input → Log → Bool
+
+def cacheChosen (choose : CacheChoice) (xs : Log) : Observation → Bool
+  | .start msg => choose msg xs
+  | _ => false
+
+inductive CachePath (ops : PrefixState S) (domain : S) (feed : S → U8 → S)
+    (choose : CacheChoice) : PrefixCache S → Log → PrefixCache S → Prop
+  | nil (x) : CachePath ops domain feed choose x [] x
+  | direct {x y e xs} (skip : cacheChosen choose xs e = false)
+      (tail : CachePath ops domain feed choose x xs y) :
+      CachePath ops domain feed choose x (e::xs) y
+  | update {x y z msg xs} (use : choose msg xs = true)
+      (s : Slice U8) (bytes : octets s.val = msg)
+      (run : cache_request ops domain x s = ok y)
+      (text : y.input.val = s.val)
+      (state : y.saved = s.val.foldl feed domain)
+      (work : CacheDelta x s.val y)
+      (tail : CachePath ops domain feed choose y xs z) :
+      CachePath ops domain feed choose x (.start msg :: xs) z
+
+structure CacheBudget (x : PrefixCache S) (l : Log) (y : PrefixCache S) : Prop where
+  used : y.reused.val + x.compared.val ≤ x.reused.val + y.compared.val
+  checked : y.compared.val ≤ x.compared.val + absorbed l
+  padded : y.blocks.val + starts l ≤ x.blocks.val + WhirNativeFractionMeter.blocks l
+
+theorem cacheBudget {choose : CacheChoice} {x y : PrefixCache S} {l : Log}
+    (path : CachePath ops domain feed choose x l y) : CacheBudget x l y := by
+  induction path with
+  | nil => exact ⟨le_rfl,le_rfl,le_rfl⟩
+  | @direct x y e xs _ _ ih =>
+    have h : start e ≤ rate e := by cases e <;> simp [start,rate]
+    refine ⟨ih.used,?_,?_⟩
+    · change y.compared.val ≤ x.compared.val + (input e + absorbed xs)
+      have := ih.checked
+      omega
+    · change y.blocks.val + (start e + starts xs) ≤
+        x.blocks.val + (rate e + WhirNativeFractionMeter.blocks xs)
+      have := ih.padded
+      omega
+  | @update x y z msg xs _ s bytes _ _ _ w _ ih =>
+    have len := congrArg List.length bytes
+    simp only [octets,List.length_map] at len
+    obtain ⟨a,b⟩ := cacheSavings x.input.val s.val
+    obtain ⟨u,v,p⟩ := w
+    obtain ⟨i,j,k⟩ := ih
+    refine ⟨by omega,?_,?_⟩
+    · change z.compared.val ≤ x.compared.val + (msg.length + absorbed xs)
+      omega
+    · change z.blocks.val + (1 + starts xs) ≤
+        x.blocks.val + (1+(42+msg.length)/136 + WhirNativeFractionMeter.blocks xs)
+      omega
+
+end
+end v13_kernel

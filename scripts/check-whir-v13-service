@@ -20,7 +20,7 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "f5f46913b62acf70b59c068ed08288e54520eac31bd7e17077a62125e6c54b93"
+    writer_digest = "44dc9208c02c1fe56cd8f2e4bab93e350aa8ebc849d155bbb135a2d0f09ef128"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     # Keep this review boundary explicit. The separate Rayon trees and the
@@ -1140,6 +1140,10 @@ def main():
                        "V13FractionRecordFrame.lean.in", "V13FractionRecordPrepared.lean.in",
                        "V13FractionRegistered.lean.in", "V13FractionPublicData.lean.in",
                        "V13FractionPublicPath.lean.in", "V13FractionPublicSlot.lean.in",
+                       "V13FractionCachePrefix.lean.in", "V13FractionCacheReset.lean.in",
+                       "V13FractionCacheRequest.lean.in", "V13FractionCacheTrace.lean.in",
+                       "V13FractionCachePath.lean.in", "V13FractionCacheStream.lean.in",
+                       "V13FractionCacheDebit.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1430,7 +1434,9 @@ def main():
                      "evaluationClaim", "evaluationArray", "statementResult", "publicBlockExact",
                      "statementPair", "allPublicValues", "publicCallExact", "publicEntryShape",
                      "publicHeaderAt", "publicFieldsReady", "preparedPublic", "publicRecordExact",
-                     "boundOnSlot", "slotKey", "slotData", "recordOnSlot"):
+                     "boundOnSlot", "slotKey", "slotData", "recordOnSlot", "byteSliceEq", "retainedExact",
+                     "prefixReset", "prefixCompare", "cacheRequest", "cacheSavings", "cacheBudget",
+                     "cacheTrace", "cacheStream", "cacheReport", "recordCacheReports"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
