@@ -56,6 +56,28 @@ def lane_source(source):
     helper = rows[rows.index("fn encode(row:"):rows.index("fn tree(")]
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
+    # The verifier reuses the three independently translated lane operations.
+    # Check the binding to the extracted WhirField dictionary.
+    arithmetic = """pub(super) struct Arithmetic;
+
+impl kernel::WhirField for Arithmetic {
+    #[inline]
+    fn add(&self, a: Cell, b: Cell) -> Cell {
+        fold::gate_add(a, b)
+    }
+
+    #[inline]
+    fn sub(&self, a: Cell, b: Cell) -> Cell {
+        fold::gate_difference(a, b)
+    }
+
+    #[inline]
+    fn mac(&self, a: Cell, b: Cell, c: Cell) -> Cell {
+        super::veil::gate_product(a, b, c)
+    }
+}"""
+    if gate.count(compact(arithmetic)) != 1:
+        raise SystemExit("Review the registered verifier field adapter")
     challenge_oracle = """impl kernel::ChallengeOracle for Shake256 {
     fn bytes<const N: usize>(&self, input: &[u8]) -> [u8; N] {
         let mut state = self.clone();
@@ -1394,7 +1416,11 @@ def main():
                        "V13FractionVerifyPositions.lean.in", "V13FractionVerifyScalar.lean.in",
                        "V13FractionVerifyPoint.lean.in", "V13FractionVerifySteps.lean.in",
                        "V13FractionVerifySelection.lean.in", "V13FractionVerifyPack.lean.in",
-                       "V13FractionVerifyExchange.lean.in",
+                       "V13FractionVerifyExchange.lean.in", "V13FractionVerifyField.lean.in",
+                       "V13FractionVerifyFrame.lean.in", "V13FractionVerifyCompose.lean.in",
+                       "V13FractionVerifyAlpha.lean.in", "V13FractionVerifyBranches.lean.in",
+                       "V13FractionVerifyState.lean.in", "V13FractionVerifyTail.lean.in",
+                       "V13FractionVerifyLoop.lean.in", "V13FractionVerifyChecks.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1910,7 +1936,11 @@ def main():
                      "Aligned.pure", "Aligned.none", "alignedDraw", "alignedScalar", "Aligned.weaken",
                      "Aligned.ofCall", "alignedPoint", "alignedGamma", "Aligned.observe", "exchangeSteps",
                      "alignedPositions", "alignedPack", "alignedFinish", "exchangePrice",
-                     "alignedExchange"):
+                     "alignedExchange", "whirSame", "whirEqual", "quadAccess", "quadRaw", "quadCheck",
+                     "evalCheck", "verifyPolyFrame", "verifyPolyDraw", "Aligned.mapResult",
+                     "Aligned.ensureYes", "Aligned.ensureNo", "Aligned.bill", "verifyAccess",
+                     "verifyWrite", "alignedAlpha", "finishCheck", "badSum", "advanceCheck", "nextMsgs",
+                     "attachCheck", "continueAfterCheck", "checkLoop", "alignedChecks"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

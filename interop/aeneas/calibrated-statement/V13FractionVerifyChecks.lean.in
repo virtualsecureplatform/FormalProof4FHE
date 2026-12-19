@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+include spec layout hr in
+theorem alignedChecks (small : H.val ≤ 3) (prior : octets v.val = pre)
+    (room : v.val.length+1479*H.val ≤ Usize.max) :
+    Aligned w (WhirProofLoop.execute profile r.val 9 H.val
+      ((arrayRep H polyRep).read checks) 0 pre s.sigma)
+      (whir_checks ops whirField domain () desc r checks v Sigma)
+      (ChecksRead ((arrayRep H polyRep).read checks) s pre [] 0) (checksCap H.val v.val.length) := by
+  have short : ¬ H > 3#usize := Nat.not_lt.mpr small
+  rw [whir_checks,ite_eq_right short]
+  refine checkLoop spec layout r hr checks v _ 0#usize 0#usize s pre H.val _
+    (Nat.zero_add _) small ?_ (by exact le_rfl) prior room
+  intro i lt
+  change polyRep.read (getArray id checks ⟨0+i.val,lt⟩) =
+    polyRep.read (getArray id checks i)
+  congr 2
+  exact Fin.ext (Nat.zero_add _)
+
+end
+end v13_kernel

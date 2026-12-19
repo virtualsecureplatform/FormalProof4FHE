@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+theorem verifyAccess {X : Type} (u : Array X H) (lt : j.val < H.val) :
+    Array.index_usize u j = ok (getArray id u ⟨j.val,lt⟩) := by
+  obtain ⟨x,run,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec u j
+    (by rw [Array.length,Array.length_eq];exact lt))
+  exact run
+
+theorem verifyWrite {X : Type} (u : Array X H) (x : X) (lt : j.val < H.val) :
+    ∃ y, Array.update u j x = ok y ∧
+      y.val.take (j.val+1) = u.val.take j.val ++ [x] := by
+  have bound : j.val < u.val.length := by rw [Array.length_eq];exact lt
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec u j x bound)
+  refine ⟨_,run,?_⟩
+  rw [Array.set_val_eq,List.take_succ_eq_append_getElem (by rw [List.length_set];exact bound),
+    List.getElem_set_self,List.take_set_of_le le_rfl]
+
+include hr spec layout in
+theorem alignedAlpha (pos : j.val < 3) (prior : octets v.val = pre)
+    (room : v.val.length+1479 ≤ Usize.max) :
+    Aligned w DrawAt At (ScalarRead (v.val.length+1479)) (scalarCap (v.val.length+161)) := by
+  have index : (Ix).val = j.val := by
+    rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show j.val < 2^UScalarTy.U8.numBits
+      from pos.trans (by decide))]
+  obtain ⟨start,out,log,run,msg,len,path⟩ := verifyPolyDraw r Ix hr (by rw [index];exact pos)
+    spec layout v p room
+  have h := alignedScalar run path
+  rw [index,prior] at msg
+  rw [msg,len,show alphaTag.length = 22 by decide +kernel] at h
+  exact h
+
+end
+end v13_kernel
