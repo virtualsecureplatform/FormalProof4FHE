@@ -982,7 +982,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
              for line in steps]
     if len(calls) != 17 or not all(calls) or sum(int(call[1]) for call in calls) != 259:
         raise SystemExit("Review lookup inversion product count")
-    if code.count("super::veil::gate_product(") != 48:
+    if code.count("super::veil::gate_product(") != 50:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -1577,6 +1577,7 @@ def main():
                        "V13FractionVerifyReady.lean.in", "V13FractionVerifyInstance.lean.in",
                        "V13FractionVerifyResponse.lean.in", "V13FractionVerifyResponseTail.lean.in",
                        "V13FractionVerifyResponseBody.lean.in", "V13FractionVerifyRespond.lean.in",
+                       "V13FractionVerifyFactorSum.lean.in", "V13FractionVerifyFactorConstants.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2149,7 +2150,9 @@ def main():
                      "alignedEta", "nextReassoc", "nextValue", "verifySplit", "readReady",
                      "forkVerifyCharges", "instanceSteps", "alignedInstance", "responseGeometry",
                      "responseSplit", "responseWeights", "tailSteps", "alignedTail", "bodySteps",
-                     "responseCharges", "alignedBody", "orderedCall", "responseSteps", "alignedResponse"):
+                     "responseCharges", "alignedBody", "orderedCall", "responseSteps", "alignedResponse",
+                     "factorZero", "factorNext", "factorTotal", "constantUpdate", "constantStep",
+                     "constantRun", "factorConstants"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

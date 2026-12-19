@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (Circuit Gate book terminal eqTable)
+open WhirHonestNativeAllocation (equations gates)
+open Finset
+open Aeneas.Std.alloc.vec (Vec)
+variable {n m : ℕ} (c : Circuit n m 11) (z : Fin 11 → K)
+    (gs : Slice lanes.Gate) (table : EqWords)
+local notation "Left" => (fun t : Gate => WhirGateLayout.Expr.constant (Gate.a t))
+local notation "Right" => (fun t : Gate => WhirGateLayout.Expr.constant (Gate.b t))
+
+def constantState (i : Usize) :=
+  (bankCell (factorSum c z Left i.val),bankCell (factorSum c z Right i.val),i)
+def constantBody (s : Four × Four × Usize) :=
+  lanes.factor_constants_loop.body gs table s.1 s.2.1 s.2.2
+local notation "State" => constantState c z
+local notation "Step" => constantBody gs table
+
+theorem constantUpdate (f : Gate → K) (i : Usize) (lt : i.val < m+1)
+    (v : Four) (ok : fromColumn v = f (c.gates ⟨i.val,lt⟩)) :
+    lanes.gate_product (bankCell (eqTable z i.val)) v (bankCell (factorSum c z f i.val)) =
+      .ok (bankCell (factorSum c z f (i.val + 1))) := by
+  rw [gateProductExact,decodeGateWord,decodeGateWord,ok,factorNext]
+
+theorem constantStep (rep : GatesRep c gs) (valid : EqTableRep z table)
+    (i : Usize) (lt : i.val < m+1) :
+    ∃ j, Step (State i) = ok (cont (State j)) ∧ j.val = i.val+1 := by
+  obtain ⟨g,get,gate⟩ := rep.2 ⟨i.val,lt⟩
+  have fit : i.val < gs.val.length := by rw [rep.1]; exact lt
+  obtain ⟨r,er,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gs i fit)
+  change gs.val[i.val]? = some g at get
+  rw [List.getElem?_eq_getElem fit,Option.some.injEq] at get
+  rw [get] at er
+  have cap : m+1 ≤ 2048 := c.padded
+  obtain ⟨j,add,hj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  change j.val = i.val+1 at hj
+  refine ⟨j,?_,hj⟩
+  simp only [constantBody,constantState,lanes.factor_constants_loop.body,
+    ite_eq_left (show i < Slice.len gs from fit),er,factorRead z table valid i (by omega),
+    constantUpdate c z Left i lt _ gate.1.1,constantUpdate c z Right i lt _ gate.2.1.1,
+    add,hj,bind_tc_ok]
+
+def factorAnswer := (bankCell (factorSum c z Left (m+1)),bankCell (factorSum c z Right (m+1)))
+
+theorem constantRun (rep : GatesRep c gs) (valid : EqTableRep z table)
+    (i : Usize) (k : ℕ) (room : i.val+k = m+1) :
+    WriterLoop Step (State i) (factorAnswer c z) k := by
+  induction k generalizing i with
+  | zero =>
+    have eq : i.val = m+1 := room
+    have ge : ¬ i < Slice.len gs := by change ¬ i.val < gs.val.length; rw [rep.1,eq];omega
+    exact .stop (by simp only [constantBody,constantState,lanes.factor_constants_loop.body,
+      ite_eq_right ge,eq,factorAnswer])
+  | succ k ih =>
+    obtain ⟨j,call,hj⟩ := constantStep c z gs table rep valid i (by omega)
+    exact .more call (ih j (by omega))
+
+structure ConstantWork : Prop where
+  run : lanes.factor_constants gs table = ok (some (factorAnswer c z))
+  steps : WriterLoop Step (bankCell 0,bankCell 0,0#usize) (factorAnswer c z) (m+1)
+
+theorem factorConstants (rep : GatesRep c gs) (valid : EqTableRep z table) :
+    ConstantWork c z gs table := by
+  have work := constantRun c z gs table rep valid 0#usize (m+1) (Nat.zero_add _)
+  rw [constantState,show (0#usize).val = 0 from rfl,factorZero,factorZero] at work
+  have small : ¬ Slice.len gs > 2048#usize := by
+    change ¬ gs.val.length > 2048
+    rw [rep.1]
+    exact Nat.not_lt.mpr c.padded
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  have eq : lanes.factor_constants_loop gs table (bankCell 0) (bankCell 0) 0#usize =
+      ok (factorAnswer c z) := work.run
+  exact ⟨by simp only [lanes.factor_constants,ite_eq_right small,zero,eq,bind_tc_ok],work⟩
+
+end
+end v13_kernel

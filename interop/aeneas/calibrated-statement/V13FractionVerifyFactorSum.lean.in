@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (Circuit Gate book terminal eqTable)
+open WhirHonestNativeAllocation (equations gates)
+open Finset
+open Aeneas.Std.alloc.vec (Vec)
+variable {n m : ℕ} (c : Circuit n m 11) (z : Fin 11 → K)
+    (gs : Slice lanes.Gate) (table : EqWords)
+local notation "Left" => (fun t : Gate => WhirGateLayout.Expr.constant (Gate.a t))
+local notation "Right" => (fun t : Gate => WhirGateLayout.Expr.constant (Gate.b t))
+
+def factorSum (f : Gate → K) (k : ℕ) :=
+  ∑ i ∈ range k, if h : i < m+1 then eqTable z i * f (c.gates ⟨i,h⟩) else 0
+
+theorem factorZero (f : Gate → K) : factorSum c z f 0 = 0 := by
+  simp only [factorSum,range_zero,sum_empty]
+
+theorem factorNext (f : Gate → K) (i : ℕ) (h : i < m+1) :
+    eqTable z i * f (c.gates ⟨i,h⟩) + factorSum c z f i = factorSum c z f (i+1) := by
+  rw [factorSum,factorSum,sum_range_succ,dite_eq_left h,add_comm]
+
+theorem factorTotal (f : Gate → K) :
+    factorSum c z f (m+1) = ∑ i, eqTable z i.val * f (c.gates i) := by
+  unfold factorSum
+  rw [← Fin.sum_univ_eq_sum_range]
+  exact sum_congr rfl (fun i _ => dite_eq_left i.isLt)
+
+end
+end v13_kernel
