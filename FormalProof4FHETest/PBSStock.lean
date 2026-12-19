@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSlideExample
+import FormalProof4FHE.TFHE.PBSConeFan
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -349,6 +349,26 @@ open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 3 → Bool) :
     (stockLaw rows 3).real (Set.ofPred (Layer.outputFailure b t Slide.forks)) ≤ 1/2^40 :=
   Slide.forks40 rows t b
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Cone.accepts n 847 os) :
+    (stockLaw rows (n+1)).real {v | Layer.missed b t v os} ≤ os.length * (1/2^40) :=
+  Cone.used40 b rows t os h
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Cone.accepts n 847 (Cone.distinct n os))
+    (hn : Cone.total n (Cone.distinct n os) ≤ 959) :
+    (stockLaw rows (n+1)).real {v | Layer.missed b t v os} ≤ 1/2^40 :=
+  Cone.repeated40 b t rows os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (copies : ℕ) :
+    (stockLaw rows 1).real {v | Layer.missed b t v (Cone.fan 28 copies)} ≤ 1/2^40 :=
+  Cone.fan40 b rows t 28 copies (by decide)
 
 end Conventional
 

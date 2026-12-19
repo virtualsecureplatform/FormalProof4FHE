@@ -647,6 +647,72 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Checking each gate by its ancestors
+
+[**Cone.used40**](../FormalProof4FHE/TFHE/PBSConeBudget.lean) proves a
+joint bound $G/2^{40}$ for all operand reads and all produced NAND
+ciphertexts on a fixed $G$-gate circuit accepted by `Cone.accepts n 847 os`.
+Here $n+1$ is the number of primary ciphertexts and the head of
+`os` is the most recent gate. All gates use the same evaluation key.
+The number of gates, primary inputs and consumers of a register can
+be arbitrarily large. The check constrains the ancestry of each gate.
+The decoded output and signed integer radius version is `Cone.outputs40`.
+[**Cone.local40**](../FormalProof4FHE/TFHE/PBSConeStock.lean) bounds the
+probability of a specific gate missing $1/48$ when both inputs are
+within $1/42$, as a joint event under the original law.
+
+The check is deterministic and uses only the wiring. Each gate passes
+if it is at depth at most two, or the following test succeeds.
+
+1. Start with the two operands. [`Cone.slice`](../FormalProof4FHE/TFHE/PBSConeFind.lean)
+   keeps just the instructions needed to compute them. Primary
+   addresses wrap modulo the number of inputs. Identical operand
+   pairs, including swapped pairs, reuse a single result.
+2. Attach the current gate. Count the resulting list **including**
+   this gate and check that it has at most 847 entries. Run
+   [the branching check](#branching-circuits-through-847-gates)
+   on the list. An operand previously used elsewhere can be a first
+   read within this list. [`Cone.local_eq`](../FormalProof4FHE/TFHE/PBSConeGate.lean)
+   proves equality of the local failure events pointwise, including
+   the actual finite word calculation. The reductions run only in
+   the proof. They do not change the evaluated circuit.
+
+The probability accounting uses `Cone.total n os`, a sum of integer
+costs in units of $2^{-50}$. Each shallow gate costs 41. Each other
+accepted gate costs 32 plus the size of its reduced list.
+`Cone.joint` gives
+
+$$
+2^{-44}+2^{-630}+G/2^{79}+\mathrm{total}/2^{50}.
+$$
+
+For lists limited to $d\le847$, `Cone.counted` bounds this by
+$G(97+\max(d,9))/2^{50}$ for nonempty circuits. Through $d=31$ this
+gives $G/2^{43}$. A total up to 959 fits a single $2^{-40}$ budget.
+[**Cone.example40**](../FormalProof4FHE/TFHE/PBSConeExample.lean)
+checks all nine gates of an example with reversed duplicates,
+reconvergence and a later NAND of two previously consumed operands.
+All reduced lists have at most six gates.
+
+[**Cone.transfer**](../FormalProof4FHE/TFHE/PBSConeShare.lean) also
+allows global deduplication via `Cone.distinct n os`. Apply
+`Cone.repeated40` to count each distinct computation once.
+[**Cone.fan40**](../FormalProof4FHE/TFHE/PBSConeFan.lean) proves
+one $2^{-40}$ bound for $d\le28$ consecutive self-NANDs followed by
+**any** positive number of consumers NANDing the last wire with itself.
+The identical consumers have exactly equal ciphertexts. `Cone.fan_bound`
+uses $d+1$ for the cost through $d=846$ even if there are more than
+5,516 gates in total.
+
+For any fixed wiring, [**Cone.split_bound**](../FormalProof4FHE/TFHE/PBSConeRisk.lean)
+gives the same formula with the probability of `Cone.remainder` added.
+An unaccepted gate costs 32 in the sum. The remainder requires a first
+miss with an ordinary secret, an unaccepted gate and a failed translation
+test on the actual history. The bound does not assign a distribution to
+that history. It leaves open the concentration estimate for this event,
+including deeper self-NANDs and dependent branches whose reduced lists
+fail the check. A failed check alone implies no error.
+
 #### Branching circuits through 847 gates
 
 [`Slide.check`](../FormalProof4FHE/TFHE/PBSSlideRank.lean) checks a
