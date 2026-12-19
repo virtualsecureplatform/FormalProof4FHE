@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGateSteps (Msg boolean horner)
+open lift_budget
+noncomputable section
+open scoped Classical
+
+def onlineMsg (p : Square) : Msg := fromColumn ∘ item4 p
+
+theorem onlineNextExact (p : Square) (x : Four) :
+    lanes.gate_next p x = ok (bankCell (horner (onlineMsg p) (fromColumn x))) := by
+  have value : lanes.horner x (item4 p 0) (item4 p 1) (item4 p 2) (item4 p 3) emptyColumn =
+      ok (bankCell (horner (onlineMsg p) (fromColumn x))) := by
+    rw [bankHornerExact x (item4 p),gateZero,zero_add]
+    simp only [otpHorner,onlineMsg,Function.comp_apply,horner]
+    congr 2
+    ring
+  unfold emptyColumn at value
+  simp only [lanes.gate_next,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok,value]
+
+private theorem onlineFourEq (a b : Four) :
+    a = b ↔ item4 a 0 = item4 b 0 ∧ item4 a 1 = item4 b 1 ∧
+      item4 a 2 = item4 b 2 ∧ item4 a 3 = item4 b 3 := by
+  constructor
+  · rintro rfl
+    exact ⟨rfl,rfl,rfl,rfl⟩
+  rintro ⟨h0,h1,h2,h3⟩
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 4 at hi
+  interval_cases i
+  · exact h0
+  · exact h1
+  · exact h2
+  · exact h3
+
+theorem onlineClaimExact (p : Square) (c : Four) :
+    lanes.claim_matches p c = ok (decide (bankCell (boolean (onlineMsg p)) = c)) := by
+  have value : lanes.horner (bankCell 1) (item4 p 0) (item4 p 1) (item4 p 2)
+      (item4 p 3) (item4 p 0) = ok (bankCell (boolean (onlineMsg p))) := by
+    rw [bankHornerExact _ (item4 p),decodeGateWord]
+    simp only [otpHorner,onlineMsg,Function.comp_apply,boolean]
+    congr 2
+    ring
+  simp only [lanes.claim_matches,gateOne,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok,value]
+  generalize bankCell (boolean (onlineMsg p)) = a
+  split_ifs <;> simp_all only [onlineFourEq,true_and,false_and,decide_false]
+
+end
+end v13_kernel

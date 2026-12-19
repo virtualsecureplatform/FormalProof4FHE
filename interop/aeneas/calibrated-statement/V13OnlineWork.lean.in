@@ -1,0 +1,138 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGkrLayout (Index)
+open WhirLookupRegistration (Setup)
+open lift_budget
+open lanes (OnlineLayers)
+noncomputable section
+
+variable {C W : Type} (draw : lanes.LayerDraw C) (writer : lanes.GkrWriter W)
+
+inductive OnlineRounds (d : Usize) :
+    OnlineLayers C W → ℕ → List K → OnlineLayers C W → Bool → List OnlineOp → Prop
+  | done (s i) : OnlineRounds d s i [] s true []
+  | stop {s t i x xs work} (k : Usize) (idx : k.val = i)
+      (step : RhoTrace draw writer s d k none t work) :
+      OnlineRounds d s i (x::xs) t false work
+  | more {s t u i x xs pass work rest} (k : Usize) (idx : k.val = i)
+      (step : RhoTrace draw writer s d k (some (bankCell x)) t work)
+      (tail : OnlineRounds d t (i+1) xs u pass rest) :
+      OnlineRounds d s i (x::xs) u pass (work ++ rest)
+
+theorem onlineRoundsExact {d a i xs b pass work}
+    (path : OnlineRounds draw writer d a i xs b pass work) :
+    ∃ calls, RoundCalls (onlineSource draw writer) d a i xs b pass calls ∧
+      work.length ≤ 5*calls := by
+  induction path with
+  | done => exact ⟨0,.done _ _,by simp⟩
+  | stop k idx step =>
+    obtain ⟨run,cost⟩ := onlineRhoExact draw writer _ _ step
+    exact ⟨1,.stop k idx run,by omega⟩
+  | more k idx step _ ih =>
+    obtain ⟨n,tail,bound⟩ := ih
+    obtain ⟨run,cost⟩ := onlineRhoExact draw writer _ _ step
+    exact ⟨n+1,.more k idx run tail,by rw [List.length_append]; omega⟩
+
+variable {s : Setup} (ds : WhirGkrExecution.Draws s)
+
+inductive OnlineSchedule :
+    OnlineLayers C W → List (Index s) → OnlineLayers C W → Bool → List OnlineOp → Prop
+  | done (a) : OnlineSchedule a [] a true []
+  | alpha {a b} {j : Index s} {js u} (d : Usize) (pos : d.val = j.val+1)
+      (fail : AlphaTrace draw writer a d none b u) :
+      OnlineSchedule a (j::js) b false u
+  | rho {a b c} {j : Index s} {js u v} (d : Usize) (pos : d.val = j.val+1)
+      (init : AlphaTrace draw writer a d (some (bankCell (ds.layers j).alpha)) b u)
+      (fail : OnlineRounds draw writer d b 0 (List.ofFn (ds.layers j).rho) c false v) :
+      OnlineSchedule a (j::js) c false (u ++ v)
+  | mu {a b c e} {j : Index s} {js u v w} (d : Usize) (pos : d.val = j.val+1)
+      (init : AlphaTrace draw writer a d (some (bankCell (ds.layers j).alpha)) b u)
+      (rounds : OnlineRounds draw writer d b 0 (List.ofFn (ds.layers j).rho) c true v)
+      (fail : MuTrace draw writer c d none e w) :
+      OnlineSchedule a (j::js) e false (u ++ v ++ w)
+  | more {a b c e f} {j : Index s} {js u v w pass tail} (d : Usize) (pos : d.val = j.val+1)
+      (init : AlphaTrace draw writer a d (some (bankCell (ds.layers j).alpha)) b u)
+      (rounds : OnlineRounds draw writer d b 0 (List.ofFn (ds.layers j).rho) c true v)
+      (fold : MuTrace draw writer c d (some (bankCell (ds.layers j).mu)) e w)
+      (rest : OnlineSchedule e js f pass tail) :
+      OnlineSchedule a (j::js) f pass (u ++ v ++ w ++ tail)
+
+theorem onlineScheduleExact {a js b pass work}
+    (path : OnlineSchedule draw writer ds a js b pass work) :
+    ∃ calls, LayerCalls (onlineSource draw writer) ds a js b pass calls ∧
+      work.length ≤ 5*calls := by
+  induction path with
+  | done => exact ⟨0,.done _,by simp⟩
+  | alpha d pos fail =>
+    obtain ⟨ha,ca⟩ := onlineAlphaExact draw writer _ _ fail
+    exact ⟨1,.alpha d pos ha,by omega⟩
+  | rho d pos init fail =>
+    obtain ⟨ha,ca⟩ := onlineAlphaExact draw writer _ _ init
+    obtain ⟨r,hr,cr⟩ := onlineRoundsExact draw writer fail
+    exact ⟨1+r,.rho d pos ha hr,by rw [List.length_append]; omega⟩
+  | mu d pos init rounds fail =>
+    obtain ⟨ha,ca⟩ := onlineAlphaExact draw writer _ _ init
+    obtain ⟨r,hr,cr⟩ := onlineRoundsExact draw writer rounds
+    obtain ⟨hm,cm⟩ := onlineMuExact draw writer _ _ fail
+    exact ⟨2+r,.mu d pos ha hr hm,by simp only [List.length_append]; omega⟩
+  | more d pos init rounds fold _ ih =>
+    obtain ⟨ha,ca⟩ := onlineAlphaExact draw writer _ _ init
+    obtain ⟨r,hr,cr⟩ := onlineRoundsExact draw writer rounds
+    obtain ⟨hm,cm⟩ := onlineMuExact draw writer _ _ fold
+    obtain ⟨n,tail,cost⟩ := ih
+    exact ⟨2+r+n,.more d pos ha hr hm tail,by simp only [List.length_append]; omega⟩
+
+private theorem rhoSuccessWork {a d k x b work}
+    (step : RhoTrace draw writer a d k (some x) b work) :
+    work.length = 4 + (claimWork a.claim).length ∧ (claimWork b.claim).length = 1 := by
+  generalize eq : some x = out at step
+  cases step <;> simp_all [claimWork]
+  split <;> simp
+
+private theorem roundsSuccessWork {d a i xs b pass work}
+    (path : OnlineRounds draw writer d a i xs b pass work) (okRun : pass = true) :
+    work.length + (if xs.isEmpty then (claimWork a.claim).length else 1) =
+      5*xs.length + (claimWork a.claim).length := by
+  induction path with
+  | done => simp
+  | stop => contradiction
+  | more _ _ step _ ih =>
+    obtain ⟨cur,next⟩ := rhoSuccessWork draw writer step
+    specialize ih okRun
+    rw [next,ite_self] at ih
+    simp only [List.length_append,List.length_cons,List.isEmpty_cons,Bool.false_eq_true,ite_false]
+    omega
+
+private theorem scheduleSuccessWork {a js b pass work}
+    (path : OnlineSchedule draw writer ds a js b pass work) (okRun : pass = true) :
+    work.length + 6*js.length = 5*(js.map fun j => j.val+3).sum := by
+  induction path with
+  | done => simp
+  | alpha | rho | mu => contradiction
+  | @more a b c e f j js u v w pass tail d pos init rounds fold _ ih =>
+    have ha : u.length = 2 ∧ b.claim = none := by cases init; exact ⟨rfl,rfl⟩
+    have hm : w.length = 3 := by
+      generalize eq : some (bankCell (ds.layers j).mu) = out at fold
+      cases fold <;> simp_all only [reduceCtorEq,List.length_cons,List.length_nil]
+    have hr := roundsSuccessWork draw writer rounds rfl
+    have nonempty : (List.ofFn (ds.layers j).rho).isEmpty = false := by
+      have len : (List.ofFn (ds.layers j).rho).length = j.val+1 := List.length_ofFn
+      cases hx : List.ofFn (ds.layers j).rho with
+      | nil => rw [hx,List.length_nil] at len; omega
+      | cons => rfl
+    rw [nonempty,ha.2,List.length_ofFn] at hr
+    change v.length + 1 = 5*(j.val+1) + 0 at hr
+    specialize ih okRun
+    simp only [List.length_append,List.length_cons,List.map_cons,List.sum_cons]
+    omega
+
+theorem onlineSuccessWork {a b work}
+    (path : OnlineSchedule draw writer ds a (List.finRange s.layers) b true work) :
+    work.length = 4*s.layers + 5*(s.layers*(s.layers+1)/2) := by
+  have h := scheduleSuccessWork draw writer ds path rfl
+  rw [gkrCount,List.length_finRange] at h
+  omega
+
+end
+end v13_kernel
