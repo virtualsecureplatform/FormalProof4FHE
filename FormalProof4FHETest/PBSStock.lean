@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPreciseWide
+import FormalProof4FHE.TFHE.PBSVerifierExamples
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -779,6 +779,18 @@ example : Precise.check false 72 51 3 (1/2^40) = false := by decide +kernel
 example : Precise.perGate false 72 51 606 40 = false := by decide +kernel
 example : Precise.perGate false 71 53 607 40 = false := by decide +kernel
 example : Precise.check true 67 61 2457 (1/2^40) = false := by decide +kernel
+
+open Gates.Renew.Direct.History.Circuit
+example : Verifier.check 2 71 1 Program.xorNet := by decide +kernel
+example : Verifier.check 2 72 1 Program.xorNet = false := by decide +kernel
+example : Verifier.check 5 70 1 Program.adder := by decide +kernel
+example : Verifier.check 5 71 1 Program.adder = false := by decide +kernel
+example : Verifier.checkChain 72 4933 4933 41 := by decide +kernel
+example : Verifier.checkChain 66 4933 1 40 := by decide +kernel
+example : Verifier.checkChain 67 4933 1 40 = false := by decide +kernel
+example : Verifier.check 1 72 2 [(0,0),(0,2)] = false := by decide +kernel
+example : Verifier.check 0 72 1 [(0,0)] = false := by decide +kernel
+
 end Conventional
 
 namespace ThreeNand

@@ -2945,6 +2945,10 @@ import FormalProof4FHE.TFHE.PBSPreciseLocal
 import FormalProof4FHE.TFHE.PBSPreciseCone
 import FormalProof4FHE.TFHE.PBSPreciseReach
 import FormalProof4FHE.TFHE.PBSPreciseWide
+import FormalProof4FHE.TFHE.PBSVerifierRoute
+import FormalProof4FHE.TFHE.PBSVerifierProgram
+import FormalProof4FHE.TFHE.PBSVerifierChain
+import FormalProof4FHE.TFHE.PBSVerifierExamples
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

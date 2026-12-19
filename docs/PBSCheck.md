@@ -652,13 +652,13 @@ number of earlier gates.
 Run these commands in the Lean project directory.
 
 ```sh
-scripts/pbs-check stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
-scripts/pbs-check stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
+scripts/pbs-check stock-circuit 71 joint 2 0,1 0,2 1,2 3,4
+scripts/pbs-check stock-circuit 72 per-gate 1 0,0 1,1 1,0 2,3
 scripts/pbs-check stock-chain self 4933
-scripts/pbs-check stock-chain adjacent 4933
+scripts/pbs-check stock-chain adjacent 4933 66 joint
 ```
 
-The circuit syntax takes a radius denominator (61, 64, 65 or 66), a
+The circuit syntax takes a radius denominator (55 through 72), a
 budget mode, a positive input count $N$ and a nonempty sequence of
 operand pairs in **execution order**. Inputs are numbered $0$ through
 $N-1$. Gate $k$, counting from zero, writes wire $N+k$. The two operands
@@ -670,8 +670,10 @@ NANDs of XOR. Wire 5 is their final result.
   gate outputs. `per-gate` asks for a joint upper bound of $G/2^{40}$
   for $G$ gates. Both include faults at unused gates. Neither conditions
   on an observed key or a sequence of successful gates.
-* The chain forms use the specialized linked proof with $1/66$ turn
-  and $G/2^{40}$ through 4,933 gates. `self` starts with one input and
+* The chain forms use the specialized linked proof. Omitting the last
+  two arguments selects `72 per-gate`. The chain certificate charges
+  **half** the per-gate budget, $G/2^{41}$, through 4,933 gates. For
+  `66 joint`, even 4,933 gates fit in $2^{-40}$ for the entire chain. `self` starts with one input and
   applies NAND to two copies of the most recent ciphertext. `adjacent`
   starts with two inputs and always consumes the two newest registers.
 * A failure means either wrong decoded logic or an error outside the
@@ -679,19 +681,23 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Program.sound**](../FormalProof4FHE/TFHE/PBSProgramCheck.lean)
+* [**Verifier.sound**](../FormalProof4FHE/TFHE/PBSVerifierProgram.lean)
   proves that acceptance implies the requested bound. Lean checks the
-  actual wire list, the rational rate calculation and the integer
-  probability charge. It tries the size bound first, followed by the linked
-  proof and the shared and reduced programs. In particular, `65 joint` succeeds for the
-  first example. Asking for `66 joint` on the same graph exceeds
-  the current certificate. This is an inconclusive result.
+  actual wire list, the rational estimate and the integer probability
+  charge. The [tests](../FormalProof4FHE/TFHE/PBSVerifierRoute.lean)
+  include the total gate count, linked wiring, the number of distinct
+  operations and a local check of each gate's ancestors. Previously
+  accepted bounds remain available via `Program.sound`.
+* The XOR example passes `71 joint`. [**Verifier.xor71**](../FormalProof4FHE/TFHE/PBSVerifierExamples.lean)
+  also proves the Boolean function computed on wire 5. The checker
+  rejects `72 joint` for this graph. Rejection means that the available
+  proof did not certify the budget. It gives no lower bound on errors.
 
 Use `--proof` to export the checked Lean file, or `--tfhepp-proof` to
 also extract and certify the local SPQLIOS-Intl transform table.
 
 ```sh
-scripts/pbs-check --tfhepp-proof stock-circuit 65 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
+scripts/pbs-check --tfhepp-proof stock-circuit 71 joint 2 0,1 0,2 1,2 3,4 > Xor.lean
 scripts/in-container lake env lean -s 64000 Xor.lean
 ```
 
@@ -1086,12 +1092,12 @@ limit. The other wiring tests can still certify larger programs.
 For instance, the following circuit adds two two-bit numbers with a carry-in.
 
 ```sh
-scripts/pbs-check stock-circuit 64 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+scripts/pbs-check stock-circuit 70 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
 ```
 
-For all 32 input patterns, [**Program.sum64**](../FormalProof4FHE/TFHE/PBSNetworkRead.lean)
+For all 32 input patterns, [**Verifier.adder70**](../FormalProof4FHE/TFHE/PBSVerifierExamples.lean)
 bounds the probability of an incorrect integer result or **any** violation
-of the 18 gate contracts by $2^{-40}$. The two addends use wires 0 and 3,
+of the 18 gate contracts at $1/70$ turn by $2^{-40}$. The two addends use wires 0 and 3,
 and 1 and 4 respectively, with the low bit first. Wire 2 supplies the
 carry-in. Wires 12, 21 and 22 give the result from least to most significant.
 The checker certifies the specified NAND program and radius.

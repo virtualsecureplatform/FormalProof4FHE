@@ -26,7 +26,8 @@ compare_cli() {
 compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
 compare_cli --proof stock-chain self 4933
-compare_cli --proof stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
+compare_cli --proof stock-chain adjacent 4933 66 joint
+compare_cli --proof stock-circuit 71 joint 2 0,1 0,2 1,2 3,4
 verify_nand() {
   "$native" --proof "$@" >"$tmp/Check.lean"
   grep -q '^theorem outputBound ' "$tmp/Check.lean"
@@ -35,23 +36,26 @@ verify_nand() {
 }
 verify_nand stock-chain self 4933
 verify_nand stock-chain adjacent 4933
-verify_nand stock-circuit 65 joint 2 0,1 0,2 1,2 3,4
-verify_nand stock-circuit 64 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+verify_nand stock-chain self 4933 66 joint
+verify_nand stock-circuit 71 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 70 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
 verify_nand stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
-# The 604-gate boundary uses 151 XOR diamonds in one shared-key execution.
+# The first 604 gates use 151 XOR diamonds in one shared-key execution.
 wiring=()
 for ((i=0; i<151; i++)); do
   a=$((2*i)) b=$((2*i+1)) g=$((302+4*i))
   wiring+=("$a,$b" "$a,$g" "$b,$g" "$((g+1)),$((g+2))")
 done
 verify_nand stock-circuit 66 per-gate 302 "${wiring[@]}"
+verify_nand stock-circuit 72 per-gate 302 "${wiring[@]}" 905,905
+verify_nand stock-circuit 71 per-gate 302 "${wiring[@]}" 905,905 906,906
 # A well-formed but over-budget request must not yield a checked proof.
-"$native" --proof stock-circuit 66 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+"$native" --proof stock-circuit 72 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
 if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'Program.check 2 66 1' "$tmp/over"
+grep -q 'Verifier.check 2 72 1' "$tmp/over"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor
@@ -271,6 +275,11 @@ fi
 grep -q "is false" "$tmp/changed.log"
 run_case 0 --proof stock
 run_case 2 --proof stock-chain self 4934
+run_case 2 --proof stock-chain self 3 72
+run_case 2 --proof stock-chain self 3 72 invalid
+run_case 2 --proof stock-chain adjacent 10 73 joint
+run_case 2 --proof stock-circuit 54 joint 1 0,0
+run_case 2 --proof stock-circuit 73 joint 1 0,0
 run_case 2 --proof stock-chain adjacent 0
 run_case 2 --proof stock-circuit 65 joint 1 0,1
 run_case 2 --proof stock-circuit 66 per-gate 1 0,0 0,2

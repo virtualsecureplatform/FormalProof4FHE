@@ -479,18 +479,23 @@ private def stockHeader (header : String) : String :=
 
 private inductive CircuitSpec where
   | explicit (d inputs : Nat) (joint : Bool) (gates : List (Nat × Nat))
-  | chain (adjacent : Bool) (count : Nat)
+  | chain (adjacent : Bool) (count d : Nat) (joint : Bool)
 
 private def parseCircuit : List String → Option CircuitSpec
-  | ["stock-chain", kind, count] => do
+  | "stock-chain" :: kind :: count :: args => do
     guard (kind == "self" || kind == "adjacent")
     let g ← count.toNat?
     guard (0 < g && g ≤ 4933)
-    return .chain (kind == "adjacent") g
+    let (d, mode) ← match args with
+      | [] => some (72, "per-gate")
+      | [ds, mode] => ds.toNat?.map (·, mode)
+      | _ => none
+    guard (55 ≤ d && d ≤ 72 && (mode == "joint" || mode == "per-gate"))
+    return .chain (kind == "adjacent") g d (mode == "joint")
   | "stock-circuit" :: d :: mode :: inputs :: gates => do
     let d ← d.toNat?
     let n ← inputs.toNat?
-    guard ([61,64,65,66].contains d && 0 < n && !gates.isEmpty)
+    guard (55 ≤ d && d ≤ 72 && 0 < n && !gates.isEmpty)
     guard (mode == "joint" || mode == "per-gate")
     let mut os := []
     let mut nextWire := n
@@ -508,39 +513,43 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
   let (data, arg, t) := match table with
     | none => ("", " (t : Stockham.Twiddles)", "t")
     | some xs => (tableProof xs, "", "coefficients")
-  let (n,d,bound,setup,event,proof) := match p with
+  let (n,d,bound,exponent,setup,event,proof) := match p with
     | .explicit d n joint os =>
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : Program.check {n} {d} {b} network = true := by decide +kernel\n"
-      (n,d,b,setup,s!"Program.failure bits {t} {d} network",
-        s!"Program.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
-    | .chain adjacent g =>
+        s!"theorem accepted : Verifier.check {n} {d} {b} network = true := by decide +kernel\n"
+      (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
+        s!"Verifier.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+    | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
-      let method := if adjacent then "adjacent66" else "self66"
+      let b := if joint then 1 else g
+      let e := if joint then 40 else 41
+      let method := if adjacent then "adjacent" else "self"
       let os := if adjacent then "FourStep.adjacent" else "chain"
-      (n,66,g,s!"theorem accepted : {g} ≤ 4933 := by decide +kernel\n",
-        s!"Tilt.failure bits {t} 66 ({os} {g})",s!"Pivot.{method} rows {t} bits {g} accepted")
+      let setup := s!"theorem accepted : Verifier.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
+      (n,d,b,e,setup,s!"Tilt.failure bits {t} {d} ({os} {g})",
+        s!"Verifier.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
+  let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSProgramCheck\n"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSVerifierExamples\n"
   return header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
     "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
     "set_option maxRecDepth 32000\n" ++ setup ++
     s!"theorem maxWordError : Tilt.limit {d} = {radius} := by decide +kernel\n" ++
     s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool) :\n" ++
-    s!"    (stockLaw rows {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^40 := by\n" ++
+    s!"    (stockLaw rows {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} := by\n" ++
     s!"  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using\n" ++
     s!"    ({proof})\n" ++
-    s!"-- Result Stock NAND on {n} inputs. Joint failure at most {bound}/2^40 across all outputs.\n" ++
+    s!"-- Result Stock NAND on {inputs}. Joint failure at most {bound}/2^{exponent} across all outputs.\n" ++
     s!"-- Result Strict radius 1/{d} turn. Maximum inclusive word error {radius}.\n" ++
     "-- Result One shared evaluation key under the primitive sampling laws and certified FFT arithmetic.\n"
 
 private def circuitCommand (full withTable : Bool) (args : List String) : IO UInt32 := do
   let some spec := parseCircuit args | do
-    IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with D in 61,64,65,66."
+    IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with 55 ≤ D ≤ 72."
     IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
-    IO.eprintln "For a chain use stock-chain (self|adjacent) G with 1 through 4933 gates."
+    IO.eprintln "For a chain use stock-chain (self|adjacent) G [D (joint|per-gate)] with 1 through 4933 gates."
     return 2
   unless full do
     IO.eprintln "Use scripts/pbs-check to verify circuit budgets or --proof to generate a Lean candidate."
@@ -1140,8 +1149,8 @@ private def usage : String :=
   "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
-  "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, D in 61,64,65,66)\n" ++
-  "  stock-chain (self|adjacent) G    (1 through 4933 shared-key NAND gates at 1/66)\n" ++
+  "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 55 ≤ D ≤ 72)\n" ++
+  "  stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 4933 gates, default 72 per-gate)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
