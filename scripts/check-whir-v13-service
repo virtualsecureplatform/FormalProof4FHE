@@ -1643,6 +1643,8 @@ def main():
                        "V13FractionVerifyGivenSource.lean.in", "V13FractionVerifySourceFields.lean.in",
                        "V13FractionVerifySourceJob.lean.in", "V13FractionVerifyAtSlot.lean.in",
                        "V13FractionVerifyIssued.lean.in", "V13FractionVerifySlotIssued.lean.in",
+                       "V13FractionVerifyCopyTerms.lean.in", "V13FractionVerifyUseCached.lean.in",
+                       "V13FractionVerifyCachedLinear.lean.in", "V13FractionVerifyCacheRefines.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2243,7 +2245,8 @@ def main():
                      "verdictForSlot", "reattachedExact", "exactOnSuccess", "storedFill", "validatedSent",
                      "configuredPlan", "changeSaved", "validateAtCode", "uniqueDecoded", "validSource",
                      "sourceFields", "sourceJob", "slotMatches", "verifyAtSlot", "registryIssuedBound",
-                     "onlineAtWorld", "slotIssuedBound"):
+                     "onlineAtWorld", "slotIssuedBound", "ledgerCopy", "copyTerms", "useCached",
+                     "returnedStep", "cachedLinear", "cachedRefines"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

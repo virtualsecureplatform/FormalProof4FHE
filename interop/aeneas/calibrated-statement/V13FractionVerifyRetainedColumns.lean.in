@@ -66,7 +66,8 @@ theorem retainedColumns
   refine ⟨_,?_,ready.read⟩
   have stage := publicAux p l r pl pr x y u v angles t.lin data.shifts
   rw [first] at stage
-  simp only [retainedBuilder,borrowedCircuit,replayCircuit,lanes.ledger.retained_columns,known.lin,
+  simp only [retainedBuilder,borrowedCircuit,replayCircuit,lanes.ledger.retained_columns,
+    lanes.ledger.ledger_at,known.lin,
     stage,last,cost,bind_tc_ok,ready.built]
 
 end
