@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSignedTail
+import FormalProof4FHE.TFHE.PBSFourStepWord
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -446,6 +446,26 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (m : ℕ) (hm : m ≤ 2513) :
     (stockLaw rows 1).real (Set.ofPred (Layer.outputFailure b t (chain m))) ≤ m * (1/2^40) :=
   Signed.outputs b rows t m hm
+
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example {n : ℕ} (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (h : Fiber.linked os) (hn : os.length ≤ 2514) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Radius.outputFailure b t os)) ≤ os.length * (1/2^40) :=
+  FourStep.outputs b rows t os h hn
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 2 → Bool)
+    (m : ℕ) (hm : m ≤ 2514) :
+    (stockLaw rows 2).real (Set.ofPred (Radius.outputFailure b t (FourStep.adjacent m))) ≤
+      m * (1/2^40) :=
+  FourStep.adjacent55 rows t b m hm
+
+open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (m : ℕ) (hm : m < 2502) :
+    (stockLaw rows 1).real (Set.ofPred (FourStep.miss 55 b t (chain m) (0,0))) ≤ 1/2^40 :=
+  FourStep.self_local rows t b m hm
 
 end Conventional
 

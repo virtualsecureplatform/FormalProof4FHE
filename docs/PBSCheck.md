@@ -647,6 +647,67 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Two bootstrapped operands through 2,514 gates
+
+[**FourStep.outputs**](../FormalProof4FHE/TFHE/PBSFourStepWord.lean)
+certifies conventional stock NAND programs of length $G\le2514$ under
+one shared key, with strict radius **$1/55$** and joint failure at
+most $G/2^{40}$. After the first instruction each gate must read
+the most recent output. Its other operand may be any register,
+including that same output. The proof covers the actual correlations
+among earlier ciphertexts. The two examples use a repeated operand
+at every step or always read the two latest registers. In the latter
+case both inputs have been bootstrapped from gate three onward.
+
+[**FourStep.local55**](../FormalProof4FHE/TFHE/PBSFourStepStock.lean)
+bounds the joint event that both operands are inside $1/55$ and the
+result misses $1/55$ by $2^{-40}$ through gate **2,502**. It also
+applies after reducing to the gate's ancestors by `FourStep.cone_local`.
+The input requirement matters. The earlier unit-translation estimate
+allows $1/42$ on the inputs. The longer-chain proof uses $1/55$
+on both sides of the renewal contract. It also gives a joint guarantee
+on all the reads and outputs of a linked program, including the
+original primary reads, of
+
+$$
+2^{-44}+2^{-630}+G/2^{79}+2^{-80}+2^{G-2543}+113G/2^{50}.
+$$
+
+This is at most $G/2^{42}$ through 2,511 gates. The program at
+length zero has no reads or outputs. Each output check includes
+correct decoding and distance at most 78,090,314 word units from the
+intended encoding modulo $2^{32}$.
+
+The proof uses the signed-pattern translation estimate below.
+The probability bounds below apply to joint events over the primitive
+draws. They do not condition on successful preceding gates.
+
+* [**FourStep.draw**](../FormalProof4FHE/TFHE/PBSFourStepPair.lean)
+  first moves the later operand while preserving the earlier operand's
+  entire history. Moving the earlier operand next gives an upper
+  bound by two reference vectors and two choices of rotation cell.
+  The same operand twice needs only one reference response. Both
+  references use the **same ring tape and row errors**. The retained
+  angles depend only on the vector after rounding, so a stride of
+  four suffices even when two low bits cannot be freely translated.
+* A signed switch term above $1560/65536$ costs $2^{-45}$. With
+  input allowance $2/55$, the key-switch tail test accepts 67 bits.
+  This gives $2^{22}/2^{68}=2^{-46}$ over all pairs of cells.
+  [**FourStep.address_bound**](../FormalProof4FHE/TFHE/PBSFourStepGate.lean)
+  combines these terms for a total of $48/2^{50}$.
+* The shared-key blind rotation uses the joint signed concentration
+  proof at each of 511 possible cells. For a secret-weight band
+  with $b$ bits this adds $511(2/2^b+9/2^{63})$.
+  [**FourStep.rate55**](../FormalProof4FHE/TFHE/PBSFourStepRate.lean)
+  sums the six weight bands to obtain $113/2^{50}$ on ordinary
+  secrets and passing translations. Translation losses, exceptional
+  secrets and primary errors are included separately in the displayed
+  estimate.
+
+The exponential term bounds a loss of a translation. Extending this
+argument to unlimited depth requires a way to control first failures
+after those losses, or a different bound avoiding them.
+
 #### Signed switching patterns through 2,513 self-NANDs
 
 [**Signed.local48**](../FormalProof4FHE/TFHE/PBSSignedLocal.lean)
