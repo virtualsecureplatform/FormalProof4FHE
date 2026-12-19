@@ -647,6 +647,58 @@ give costs $2^{-46}$ and $2^{-48}$ for the two switching thresholds.
 $511/2^{52}$ for blind rotation. None of these costs grows with the
 number of earlier gates.
 
+#### Following the two operands
+
+[**Route.output55**](../FormalProof4FHE/TFHE/PBSRouteCycle.lean)
+gives the same $G/2^{40}$ joint bound and exact $1/55$ word check
+on a larger class of conventional NAND programs. Test each gate with
+`Route.score n os o ≤ 875` or the whole program with
+`Route.accepts (Route.score n) 875 os`. As elsewhere $n+1$
+is the number of primary inputs and the most recent instruction is
+first in the list. [**Route.local55**](../FormalProof4FHE/TFHE/PBSRouteStock.lean)
+gives the $2^{-40}$ local bound for a single passing gate with both
+operands within $1/42$ on the original joint draw.
+
+The score takes the minimum over the original and reduced schedules,
+then over two ways to bound the chance of a failed translation.
+Both proofs use at most 846 prior queries in the selected schedule.
+One uses full linear independence. The other needs only the current
+query and the producers of the two operands to have a unit translation,
+each preserving its preceding queries. [**Route.raw**](../FormalProof4FHE/TFHE/PBSRoutePin.lean)
+proves these suffice. Repeated operands cost one producer.
+
+* For a producer, follow a path of first reads backwards. If the next
+  operand is a gate output, permute its producer to the last position
+  before this read. The ciphertexts are unchanged. Bound
+  the *joint* event that the producer has its
+  translation and the consumer loses its own. This costs at most
+  $2^{-50}$ by the collision estimate. If the gate first reads a primary
+  input, [**Route.source_bound**](../FormalProof4FHE/TFHE/PBSRouteSource.lean)
+  gives $2^{-134}$, rounded up to one unit of $2^{-50}$ in the checker.
+* [**Route.seek_bound**](../FormalProof4FHE/TFHE/PBSRouteSeek.lean)
+  adds these charges along a shortest available path. All preceding
+  queries enter the nullspace test, including those off the path.
+  The proof allows arbitrary linear dependencies among them. When the
+  current instruction reads the latest result, the current loss costs
+  just one more unit once that producer has been charged.
+
+For example, take the NAND pairs in order
+$A=(a,b), B=(b,c), C=(a,c), D=(B,d), E=(D,C), F=(E,A)$.
+The complete triangle of primary pairs survives pruning at $F$ and
+the previous check rejects it. The new proof follows $F,E,D$ to $d$
+and $A$ to a primary input. The final score is four and the total is
+12. Lean checks all six outputs within one $2^{-40}$ budget, for all
+four fixed input bits and one evaluation key.
+
+[**Route.arbitrary55**](../FormalProof4FHE/TFHE/PBSRouteCycle.lean)
+uses the formula below with $M$ the sum of available scores. A score
+of at least 4096 means unavailable, contributes zero to $M$, and
+leaves a first-miss probability when the actual translation test fails.
+[**Route.smaller**](../FormalProof4FHE/TFHE/PBSRouteStock.lean)
+proves this residual event is contained in the earlier residual.
+The proof still leaves open histories for which all available paths
+stop at reused operands or extend beyond the counting bound.
+
 #### Stock circuits at 1/55 turn
 
 [**Radius.output55**](../FormalProof4FHE/TFHE/PBSRadiusDecode.lean)
