@@ -1509,7 +1509,10 @@ def main():
                        "V13FractionVerifyCubicTail.lean.in", "V13FractionVerifyCubicState.lean.in",
                        "V13FractionVerifyCubicLoop.lean.in", "V13FractionVerifyCubicResult.lean.in",
                        "V13FractionVerifyGateRead.lean.in", "V13FractionVerifyGate.lean.in",
-                       "V13FractionVerifyGateTotal.lean.in",
+                       "V13FractionVerifyGateTotal.lean.in", "V13FractionVerifyChild.lean.in",
+                       "V13FractionVerifyCross.lean.in", "V13FractionVerifyBatchDraw.lean.in",
+                       "V13FractionVerifyBatch.lean.in", "V13FractionVerifyBeforeInstance.lean.in",
+                       "V13FractionVerifyBatchTotal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2070,7 +2073,9 @@ def main():
                      "advanceCubic", "finishCubic", "continueAfterCubic", "nextCubicMsgs", "attachCubic",
                      "verifyCubicLoop", "cubicLast", "firstGateSum", "cubicTerminal", "readyGate",
                      "alignedCubics", "verifyGateSplit", "gateProgramSplit", "alignedGate",
-                     "gateCheckCharges"):
+                     "gateCheckCharges", "alignedFork", "crossLoop", "verifyCross", "alignedLinear",
+                     "alignedRoot", "alignedBeta", "batchSteps", "readBatch", "alignedBatch",
+                     "beforeInstanceCharges"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
