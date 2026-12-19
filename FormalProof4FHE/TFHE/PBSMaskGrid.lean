@@ -183,8 +183,8 @@ theorem Spreads.coarse {f : α → Poly} (h : Spreads f) (w : Poly) (hw : ∀ j,
 
 omit [Nonempty α] in
 private theorem unique_average (p : α → Prop) (h : ∀ x y, p x → p y → x = y)
-    (hc : 2^64 ≤ Fintype.card α) :
-    (𝔼 x, flag (p x)) ≤ 1 / 2^64 := by
+    (hc : 2^80 ≤ Fintype.card α) :
+    (𝔼 x, flag (p x)) ≤ 1 / 2^80 := by
   classical
   have hs : (∑ x, flag (p x)) ≤ 1 := by
     by_cases hp : ∃ x, p x
@@ -203,7 +203,7 @@ def Flat (x : Poly) : Prop := ∀ i, ((x i + 8192) / 16384) % 4 = 0
 /-- The two translations differ by two low digits. Even after perturbation
 at most one can yield a multiple of four at a given coordinate. -/
 theorem Spreads.flat {f : α → Poly} (h : Spreads f) :
-    (𝔼 a, flag (Flat (f a))) ≤ 1 / 2^64 := by
+    (𝔼 a, flag (Flat (f a))) ≤ 1 / 2^80 := by
   obtain ⟨g, hg⟩ := h
   choose e he using fun y : Index → Fin 2 => hg (fun j => 256 * (y j).val)
   apply perm_bound _ e
@@ -226,7 +226,7 @@ set_option exponentiation.threshold 1024 in
 /-- Coarse translations are 65536 units apart. At most one can bring
 every coefficient into the zero digit cell, including the perturbation. -/
 theorem Spreads.near {f : α → Poly} (h : Spreads f) :
-    (𝔼 a, flag (NearZero (f a))) ≤ 1 / 2^64 := by
+    (𝔼 a, flag (NearZero (f a))) ≤ 1 / 2^80 := by
   obtain ⟨g, hg⟩ := h
   choose e he using fun y : Index → Fin 65536 => hg (fun j => 512 * (y j).val)
   apply perm_bound _ e
@@ -244,7 +244,7 @@ theorem Spreads.near {f : α → Poly} (h : Spreads f) :
     rw [abs_le] at hδ hε ht hq
     norm_num [Int.ModEq] at h1 h2
     omega
-  · apply le_trans (show (2:ℕ)^64 ≤ 65536^4 by decide)
+  · apply le_trans (show (2:ℕ)^80 ≤ 65536^5 by decide)
     simp only [Fintype.card_fun, Fintype.card_fin]
     exact Nat.pow_le_pow_right (by decide) (by decide)
 

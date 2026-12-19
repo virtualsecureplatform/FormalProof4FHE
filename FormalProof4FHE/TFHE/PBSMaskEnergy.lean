@@ -53,14 +53,14 @@ theorem exponential (k : Bin) : Real.exp (cost k) ≤ cubic k / (9*1024^3:ℝ) :
   unfold cost at *
   linarith
 
-theorem average : (𝔼 k, Real.exp (cost k)) ≤ Real.exp (44/100) := by
+theorem average : (𝔼 k, Real.exp (cost k)) ≤ Real.exp (433/1000) := by
   have h : (∑ k, cubic k) * 100 ≤ 154 * 64 * (9*1024^3) := by
     rw [← List.sum_ofFn]
     decide +kernel
   refine (Finset.expect_le_expect (fun k _ => exponential k)).trans ?_
   rw [Fintype.expect_eq_sum_div_card, ← Finset.sum_div, ← Nat.cast_sum, Fintype.card_fin]
   have hc : ((∑ k, cubic k : ℕ):ℝ) * 100 ≤ 154*64*(9*1024^3) := by exact_mod_cast h
-  refine le_trans ?_ (Real.sum_le_exp_of_nonneg (show (0:ℝ) ≤ 44/100 by norm_num) 4)
+  refine le_trans ?_ (Real.sum_le_exp_of_nonneg (show (0:ℝ) ≤ 433/1000 by norm_num) 5)
   simp only [Finset.sum_range_succ, Finset.sum_range_zero]
   norm_num [Nat.factorial]
   push_cast at hc
@@ -69,13 +69,13 @@ theorem average : (𝔼 k, Real.exp (cost k)) ≤ Real.exp (44/100) := by
 def row (r : Fin 3) (v : Poly) : ℝ := ∑ i, (signedDigit 6 3 (v i) r:ℝ)^2
 
 theorem row_tail256 {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : Spreads f 256) (r : Fin 3) :
-    (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^68 := by
+    (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^78 := by
   obtain ⟨g,hg⟩ := h
   choose e he using fun y : Index → Bin => hg (fun i => 64 * (64:ℤ)^r.val * (y i).val)
   apply perm_bound _ e
   intro a
   let b := fun i y => cost (bin (g a i) r y)
-  have hm (i) : (𝔼 y, Real.exp (b i y)) ≤ Real.exp (44/100) :=
+  have hm (i) : (𝔼 y, Real.exp (b i y)) ≤ Real.exp (433/1000) :=
     (Fintype.expect_equiv (bin (g a i) r) _ (fun k => Real.exp (cost k)) (fun _ => rfl)).le.trans average
   refine exp_tail _ (exp_product b hm) (b := 500) ?_ ?_
   · intro y hy
@@ -95,7 +95,7 @@ theorem row_tail256 {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h 
     linarith [Real.log_two_lt_d9]
 
 theorem row_tail {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : Spreads f) (r : Fin 3) :
-    (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^68 := by
+    (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^78 := by
   apply row_tail256 _ r
   obtain ⟨g,hg⟩ := h
   refine ⟨g, fun z => ?_⟩
@@ -120,7 +120,7 @@ theorem light_zero (j : RoundIdx) (r : Fin 3) (old : Stored)
 
 theorem heavy_step (j : RoundIdx) (r : Fin 3) (i : RoundIdx) (R : RingTape) :
     (𝔼 W, flag (p.heavy j r (p.state (Function.update R i W) (i.val+1)))) ≤
-      flag (p.heavy j r (p.state R i.val)) + 1/2^68 := by
+      flag (p.heavy j r (p.state R i.val)) + 1/2^78 := by
   simp only [state_resample]
   by_cases h : Live p.addr i (p.state R i.val)
   · by_cases hr : angle p.addr j % 2048 = 0
@@ -133,7 +133,7 @@ theorem heavy_step (j : RoundIdx) (r : Fin 3) (i : RoundIdx) (R : RingTape) :
   exact le_add_of_nonneg_right (by norm_num)
 
 theorem heavy_bound (j : RoundIdx) (r : Fin 3) (k : ℕ) (hk : k ≤ stock.n) :
-    (𝔼 R, flag (p.heavy j r (p.state R k))) ≤ k * (1/2^68) := by
+    (𝔼 R, flag (p.heavy j r (p.state R k))) ≤ k * (1/2^78) := by
   induction k with
   | zero =>
     have hm : firstAcc p.lut p.addr false = 0 := by
@@ -150,7 +150,7 @@ theorem heavy_bound (j : RoundIdx) (r : Fin 3) (k : ℕ) (hk : k ≤ stock.n) :
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
 theorem mask_energy45 :
-    (𝔼 R, flag (energyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^45 := by
+    (𝔼 R, flag (energyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^55 := by
   refine le_trans (b := 𝔼 R, ∑ j, ∑ r, flag (p.heavy j r (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
@@ -167,7 +167,7 @@ theorem mask_energy45 :
     · rw [flag_false he]
       exact Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => flag_nonneg _
   simp only [Finset.expect_sum_comm]
-  refine le_trans (b := ∑ _ : RoundIdx, ∑ _ : Fin 3, (stock.n:ℝ)*(1/2^68)) ?_ ?_
+  refine le_trans (b := ∑ _ : RoundIdx, ∑ _ : Fin 3, (stock.n:ℝ)*(1/2^78)) ?_ ?_
   · exact Finset.sum_le_sum fun j _ => Finset.sum_le_sum fun r _ =>
       (p.heavy_bound j r _ j.isLt.le).trans
         (mul_le_mul_of_nonneg_right (by exact_mod_cast j.isLt.le) (by norm_num))

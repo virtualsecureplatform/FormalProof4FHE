@@ -170,7 +170,7 @@ theorem body_zero (j : RoundIdx) (r : Fin 3) (old : Stored)
 
 theorem bodyHeavy_step (hs : ActiveKey p.s) (j : RoundIdx) (r : Fin 3) (i : RoundIdx) (R : RingTape) :
     (𝔼 W, flag (p.bodyHeavy j r (p.state (Function.update R i W) (i.val+1)))) ≤
-      flag (p.bodyHeavy j r (p.state R i.val)) + 1/2^68 := by
+      flag (p.bodyHeavy j r (p.state R i.val)) + 1/2^78 := by
   simp only [state_resample]
   by_cases h : Live p.addr i (p.state R i.val)
   · by_cases hr : angle p.addr j % 2048 = 0
@@ -183,7 +183,7 @@ theorem bodyHeavy_step (hs : ActiveKey p.s) (j : RoundIdx) (r : Fin 3) (i : Roun
   exact le_add_of_nonneg_right (by norm_num)
 
 theorem bodyHeavy_bound (hs : ActiveKey p.s) (j : RoundIdx) (r : Fin 3) (k : ℕ) (hk : k ≤ stock.n) :
-    (𝔼 R, flag (p.bodyHeavy j r (p.state R k))) ≤ k * (1/2^68) := by
+    (𝔼 R, flag (p.bodyHeavy j r (p.state R k))) ≤ k * (1/2^78) := by
   induction k with
   | zero =>
     have h : ¬p.bodyHeavy j r (firstAcc p.lut p.addr) := by
@@ -206,7 +206,7 @@ theorem bodyHeavy_bound (hs : ActiveKey p.s) (j : RoundIdx) (r : Fin 3) (k : ℕ
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
 theorem body_energy45 (hs : ActiveKey p.s) :
-    (𝔼 R, flag (bodyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^45 := by
+    (𝔼 R, flag (bodyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^55 := by
   refine le_trans (b := 𝔼 R, ∑ j, ∑ r, flag (p.bodyHeavy j r (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
@@ -223,7 +223,7 @@ theorem body_energy45 (hs : ActiveKey p.s) :
     · rw [flag_false he]
       exact Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => flag_nonneg _
   simp only [Finset.expect_sum_comm]
-  refine le_trans (b := ∑ _ : RoundIdx, ∑ _ : Fin 3, (stock.n:ℝ)*(1/2^68)) ?_ ?_
+  refine le_trans (b := ∑ _ : RoundIdx, ∑ _ : Fin 3, (stock.n:ℝ)*(1/2^78)) ?_ ?_
   · exact Finset.sum_le_sum fun j _ => Finset.sum_le_sum fun r _ =>
       (p.bodyHeavy_bound hs j r _ j.isLt.le).trans
         (mul_le_mul_of_nonneg_right (by exact_mod_cast j.isLt.le) (by norm_num))

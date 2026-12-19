@@ -84,15 +84,15 @@ theorem process (hd : ∀ j, Measurable (d j)) (hx : ∀ j, Measurable (x j))
     exact (step (score_meas hd hx _ _) (measurable_const.mul (hd k)) (hx k)
       (hi k hk) (law k hk)).trans (ih (by omega))
 
-theorem tail (hd : ∀ j, Measurable (d j)) (hx : ∀ j, Measurable (x j))
+theorem tail (bits : ℕ) (hd : ∀ j, Measurable (d j)) (hx : ∀ j, Measurable (x j))
     (law : ∀ j < n, HasSubgaussianMGF (x j) (sqProxy σ) μ) (t : ℝ)
     (hi : ∀ k < n, IndepFun (fun a => (score d x σ t k a, t * d k a)) (x k) μ) :
-    μ.real {a | 45 * Real.log 2 ≤ score d x σ t n a} ≤ 1/2^45 := by
+    μ.real {a | bits * Real.log 2 ≤ score d x σ t n a} ≤ 1/2^bits := by
   have hm : Measurable (fun a => mass (score d x σ t n a)) :=
     (score_meas hd hx t n).exp.ennreal_ofReal
-  have he : (2:ℝ)^45 = Real.exp (45 * Real.log 2) := by
-    rw [show (45:ℝ) = (↑(45:ℕ) : ℝ) by norm_num, Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)]
-  have hb := (mul_meas_ge_le_lintegral (μ := μ) hm (ENNReal.ofReal (2^45))).trans
+  have he : (2:ℝ)^bits = Real.exp (bits * Real.log 2) := by
+    rw [Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)]
+  have hb := (mul_meas_ge_le_lintegral (μ := μ) hm (ENNReal.ofReal (2^bits))).trans
     (process hd hx law t hi)
   have hc := ENNReal.toReal_mono ENNReal.one_ne_top hb
   rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity), ENNReal.toReal_one] at hc

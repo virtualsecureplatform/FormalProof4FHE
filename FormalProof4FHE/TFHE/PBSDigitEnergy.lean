@@ -128,7 +128,7 @@ theorem signed (a : ℝ) :
     (samplingLaw stock ν laws).real
       {x | 45*Real.log 2 ≤ score (weight s t c lut) noise stock.bkSD a (brTerms stock) x}
       ≤ 1/2^45 := by
-  refine tail (weight_meas s t c lut) noise_meas ?_ a (fresh s t c lut ν laws a)
+  refine tail 45 (weight_meas s t c lut) noise_meas ?_ a (fresh s t c lut ν laws a)
   intro j hj
   have h := drawLaw (ν := ν) laws (ringSlot j ())
   rw [ringSlot, dite_eq_left hj] at h

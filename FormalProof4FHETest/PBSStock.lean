@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRenewCipher
+import FormalProof4FHE.TFHE.PBSRenewCircuit
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -140,5 +140,16 @@ example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) :
       Gates.violation (Gates.outputPhase t .nand a b d) (!(a && b)) ∨
       Gates.violation (Gates.outputPhase t .xorGate a b d) (a != b)} ≤ 1/2^40 :=
   Gates.nandXor40 t a b rows
+
+-- Both choices of the downstream gate, with any first gate.
+open Gates.Renew.Shared in
+example (t : Stockham.Twiddles) (a b c : Bool) (rows : RowLaws stock) (f : Gate) :
+    (circuitLaw rows).real {w | circuitBad t .nand a b f c w} ≤ 1/2^40 :=
+  circuit40 t .nand a b rows f c (by decide)
+
+open Gates.Renew.Shared in
+example (t : Stockham.Twiddles) (a b c : Bool) (rows : RowLaws stock) (f : Gate) :
+    (circuitLaw rows).real {w | circuitBad t .xorGate a b f c w} ≤ 1/2^40 :=
+  circuit40 t .xorGate a b rows f c (by decide)
 
 end FormalProof4FHETest.PBSStock

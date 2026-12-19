@@ -108,7 +108,7 @@ def omittedAt (k : ℕ) (j : RoundIdx) (old : Stored) :=
 abbrev omitted (j : RoundIdx) := p.omittedAt j.val j
 
 theorem omitted_fresh (j i : RoundIdx) (old : Stored) (h : Live p.addr i old) :
-    (𝔼 W, flag (p.omittedAt (i.val+1) j (p.step i old W))) ≤ 1/2^64 := by
+    (𝔼 W, flag (p.omittedAt (i.val+1) j (p.step i old W))) ≤ 1/2^80 := by
   by_cases hr : angle p.addr j % 2048 = 0
   · have hz (u : Stored) : ¬ p.omittedAt (i.val+1) j u := fun h' => h'.2.1 hr
     simp only [flag_false (hz _), Fintype.expect_const]
@@ -138,7 +138,7 @@ theorem started_next (i : RoundIdx) (R : RingTape) :
 
 theorem omitted_step (j i : RoundIdx) (R : RingTape) :
     (𝔼 W, flag (p.omittedAt (i.val+1) j (p.state (Function.update R i W) (i.val+1)))) ≤
-    flag (p.omittedAt i.val j (p.state R i.val)) + 1/2^64 := by
+    flag (p.omittedAt i.val j (p.state R i.val)) + 1/2^80 := by
   simp only [state_resample]
   by_cases h : Live p.addr i (p.state R i.val)
   · exact le_add_of_nonneg_of_le (flag_nonneg _) (p.omitted_fresh _ _ _ h)
@@ -146,7 +146,7 @@ theorem omitted_step (j i : RoundIdx) (R : RingTape) :
   exact le_add_of_nonneg_right (by norm_num)
 
 theorem omitted_bound (j : RoundIdx) (k : ℕ) (hk : k ≤ stock.n) :
-    (𝔼 R, flag (p.omittedAt k j (p.state R k))) ≤ k * (1/2^64) := by
+    (𝔼 R, flag (p.omittedAt k j (p.state R k))) ≤ k * (1/2^80) := by
   induction k with
   | zero =>
     have h (u) : ¬ p.omittedAt 0 j u := fun ⟨_,_,_,h,_⟩ => Nat.not_lt_zero _ h
@@ -159,7 +159,7 @@ theorem omitted_bound (j : RoundIdx) (k : ℕ) (hk : k ≤ stock.n) :
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
 theorem any_omitted :
-    (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^45 := by
+    (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^53 := by
   refine le_trans (b := 𝔼 R, ∑ j, flag (p.omitted j (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
@@ -172,7 +172,7 @@ theorem any_omitted :
     · rw [flag_false h]
       exact Finset.sum_nonneg fun _ _ => flag_nonneg _
   rw [Finset.expect_sum_comm]
-  refine (Finset.sum_le_sum (g := fun _ => (stock.n:ℝ) * (1/2^64)) ?_).trans ?_
+  refine (Finset.sum_le_sum (g := fun _ => (stock.n:ℝ) * (1/2^80)) ?_).trans ?_
   · intro j _
     exact (p.omitted_bound j _ j.isLt.le).trans
       (mul_le_mul_of_nonneg_right (by exact_mod_cast j.isLt.le) (by norm_num))

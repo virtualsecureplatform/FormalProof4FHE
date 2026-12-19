@@ -316,7 +316,7 @@ independently in each coordinate. A perturbation of at most 34 word
 units can change a digit by one step modulo 64. The signed magnitude
 in bin $k$ is therefore bounded by $a_k=\min(32,|k-32|+1)$, including
 wraparound. Lean sums a cubic upper bound for $\exp(a_k^2/1024)$
-and verifies a mean of at most $\exp(0.44)$.
+and verifies a mean of at most $\exp(0.433)$.
 
 **Body translations.** The [body proof](../FormalProof4FHE/TFHE/PBSBodyEnergy.lean)
 works with the same primitive draws. With errors fixed, translating a
@@ -331,12 +331,12 @@ therefore applies separately to both components, including the
 34-unit perturbation. It requires no independence between them.
 
 For either component, a row sum of squares above 512,000 costs at most
-$\exp(1024\cdot0.44-500)\le 2^{-68}$ after a live update.
+$\exp(1024\cdot0.433-500)\le 2^{-78}$ after a live update.
 The initial mask is zero. The initial body difference is zero or
 $\pm 2^{30}$ modulo $2^{32}$, so its digits have magnitude at most 16.
 Idle rounds preserve the previous state. Resampling each possible last
-live block gives $3\cdot630^2\cdot 2^{-68}\le 2^{-45}$ per component.
-A union bound costs $2^{-44}$ for the two components together. Outside
+live block gives $3\cdot630^2\cdot 2^{-78}\le 2^{-55}$ per component.
+A union bound costs $2^{-54}$ for the two components together. Outside
 this event the [total energy](../FormalProof4FHE/TFHE/PBSDigitEnergy.lean)
 of all six signed rows per round is at most
 
@@ -472,17 +472,60 @@ for the accumulated error or independence of the two successes is used.
 
 #### Shared evaluation keys
 
-`Renew.sharedFixed` uses a union bound for two predeclared calls on
-the same randomness. For dependent feedback, `Renew.reuse` retains the
-entire noisy evaluation key, and `Renew.same_key` verifies equality
-of the prepared tables. `Renew.reused_conditional` is **conditional**.
-For a fixed secret within the weight limits it needs a bound on the
-increase in probability of second-stage failure with first-stage
-success, relative to independent evaluation draws. An increase of
-at most $9/2^{44}$ suffices for a $2^{-40}$ incremental budget. The
-transfer bound remains open. In this experiment the new left prefix
-and error are fresh, while its suffix mask is fixed as in the first call.
-The product-law proof cannot be applied to an ordinary reused key.
+[Renew.Shared.circuit40](../FormalProof4FHE/TFHE/PBSRenewCircuit.lean)
+covers $u=f(a,b)$ followed by $v=g(c,u)$ with **one prepared evaluation
+key**. The second gate takes the extracted ciphertext unchanged. The
+three input encryptions have independent uniform masks and primitive
+errors as in the stock experiment. A single $2^{-40}$ budget covers
+either wrong bit or either radius violation.
+
+| Evaluation keys | First radius | Second radius |
+|---|---|---|
+| Independent under the common secret | $<1/44$ | $<1/44$ |
+| Same switch and rotation tables | $<1/44$ | $<1/42$ |
+
+Both choices of NAND and XOR are supported in both positions. In general,
+the second gate must have equal left and right coefficients. For the
+shared case use the table specialization above with the module
+`FormalProof4FHE.TFHE.PBSRenewCircuit` and the following theorem.
+
+```lean
+theorem nandThenXor (a b c : Bool) :
+    (Gates.Renew.Shared.circuitLaw (.normal stock)).real
+      {v | Gates.Renew.Shared.circuitBad coefficients .xorGate a b .nand c v} ≤ 1/2^40 :=
+  Gates.Renew.Shared.circuit40 coefficients .xorGate a b _ .nand c (by decide)
+```
+
+The proof handles two sources of dependence on the first output.
+
+1. [Mask translation](../FormalProof4FHE/TFHE/PBSRenewShared.lean).
+   Add the feedback mask to the fresh mask of $c$ before multiplying
+   by the gate coefficient. This is a permutation even for XOR, since
+   it requires no division by two. Exchanging the two fresh input draws
+   after translation preserves the full joint law point by point.
+   The switching and rotation masks and error words stay in place.
+2. [Initial rotation](../FormalProof4FHE/TFHE/PBSRenewGrid.lean).
+   On first success the signed displacement has magnitude at most
+   $2\cdot97{,}612{,}893$ word units. The switched mask is unchanged.
+   Accounting for both narrowing operations, wraparound and the signed
+   correction, the initial rotation agrees with one obtained using
+   $k\cdot2^{21}$ for some $-94\le k\le94$. All subsequent accumulator
+   words then agree exactly. The choice of $k$ may depend on the key.
+
+The [per-offset proof](../FormalProof4FHE/TFHE/PBSRenewWide.lean)
+uses a signed threshold of 81, a projection exponent reserve of 38
+and 51-bit row tests. The [union bound](../FormalProof4FHE/TFHE/PBSRenewPair.lean)
+over all 189 offsets gives a joint cost, including the secret exception,
+of $2^{-44}+7/2^{44}+189\cdot7/2^{52} < 2^{-40}$.
+
+The second radius gives an inclusive maximum of 102,261,126 word
+units. `Shared.carry42` proves that even twice the residual fits the
+$1/21$ displacement allowance of `Renew.step`.
+
+This covers two successive gates. It requires a fresh **full** mask for
+$c$. With a fixed suffix and only a fresh prefix, `Renew.reused_conditional`
+still requires a transfer bound. The two-gate theorem gives no independence
+claim for a further adaptive use of the same key.
 
 ### Combine two fresh inputs
 
@@ -1151,7 +1194,7 @@ that a compiled binary refines every operation of `Native.execute`.
    has all low mask digits divisible by four. Translating each coordinate
    by either zero or 32,768 leaves at most one such translation vector,
    even with the 34-unit perturbations. The probability is bounded by
-   $630^2\,2^{-64}\le 2^{-45}$ over the full tape. On retained paths
+   $630^2\,2^{-80}\le 2^{-53}$ over the full tape. On retained paths
    the induction bounds the partial exponential moment multiplied by a
    test of the next state. A trivial rotation carries the test forward.
    This accounts for dependence between successive decompositions.
