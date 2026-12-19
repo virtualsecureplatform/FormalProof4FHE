@@ -1040,6 +1040,53 @@ the two preceding ciphertexts are computed values. Translating their
 prefixes as if they were uniform primary inputs would lose the
 correlation with the table. A bound on $J_g$ is still needed.
 
+##### Accounting for the actual errors of two previous rotations
+
+For any two **fixed** rotation states $z,w$ and bits $i,j$, reconstruct
+both outputs with the same secret, ring table and row errors. Apply the
+ordinary NAND switch to those two ciphertexts using the same key.
+[**Interior.address**](../FormalProof4FHE/TFHE/PBSInteriorAddress.lean)
+bounds the intersection of these events.
+
+* The level-1 secret has at least one nonzero coefficient.
+* Both outputs are within $1/42$ turn of their intended bits.
+* The combined request has a nonzero switch digit.
+* Its address leaves the NAND window for $i,j$.
+
+The probability is at most $1081/2^{200}$ for any such pair. For
+$z=w$ and $i=j$, **Interior.repeated** improves this to $545/2^{200}$.
+The estimates do not require the previous addresses to be in their
+intended windows. [**Interior.previous**](../FormalProof4FHE/TFHE/PBSInteriorPrevious.lean)
+uses the phase identity for an arbitrary rotated lookup. An output
+inside the wider contract that misses a stricter radius must have a
+large sum of row errors and signed rounding terms, since either
+encoding within the stricter radius identifies the bit uniquely.
+
+Use successive radii $1/d$ for $d=42,48,55,62,69,76$.
+If both operands meet the next radius, continue. Otherwise one of
+them is in the band between the two radii. For denominator pair $d,l$,
+[**Interior.conditional**](../FormalProof4FHE/TFHE/PBSInteriorUnroll.lean)
+first holds the ring rows fixed and averages over the original switch
+draws. At fixed secret $k$ the switch cost is at most $p_d(k)$, the
+signed address price. The probability in that band is bounded by
+
+$$
+  \mathbb E_k[p_d(k)(c_l(k)+2^{-73})]
+  \le 2^{33} B_A(d)\,\mathbb E_k[c_l(k)] + B_A(d)2^{-73}.
+$$
+
+Here $c_l(k)$ is the two-sided retained rotation estimate at one cell.
+The inequality uses $p_d(k)\le 2^{33}B_A(d)$ for **every** key and
+$\mathbb E_k[p_d(k)]\le B_A(d)$. It retains the dependence on the
+shared secret. The [two-operand sum](../FormalProof4FHE/TFHE/PBSInteriorRisk.lean)
+charges each band twice, or once for a repeated operand. It ends with
+the unrestricted signed address estimate at $1/76$.
+
+These are **reference** risks. A state selected from the evaluation
+history can depend on all the primitive draws. To apply the bounds to
+it one still needs a distribution comparison, such as the first-merger
+estimate for self-NAND. The all-zero digit case requires its own bound.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
