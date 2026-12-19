@@ -978,8 +978,8 @@ A query with no active slot is also covered by this test.
 The fifth step can involve a binary relation with four computed
 queries. Even parity at a position now allows four nonzero digits,
 so the pigeonhole argument for 920 zeros does not extend directly.
-This leaves a proof obligation for the fifth step and gives no lower
-bound on the probability of an actual failure.
+The [fifth-step proof](#five-successive-repeated-nands) uses the signed
+row maps modulo eight to handle this case.
 
 #### Continuing a certified prefix
 
@@ -1057,6 +1057,76 @@ evaluations exactly.
   combines these estimates with the aggregate blind-rotation bounds.
   Averaging the four secret-weight bands costs at most $9/2^{45}$
   per additional gate.
+
+#### Five successive repeated NANDs
+
+[Five.five](../FormalProof4FHE/TFHE/PBSFiveChain.lean) proves
+
+$$
+\Pr[\text{input or any of five outputs misses the strict }1/48\text{ radius}]
+\le 11651/2^{54} < 2^{-40}.
+$$
+
+Each call reads the same ciphertext twice. The five calls share the
+switching table, blind-rotation table and their errors. The bound is
+joint over the original primitive draw. The translation argument varies
+that draw by permutations only.
+
+* [Five.dependence](../FormalProof4FHE/TFHE/PBSFiveSpan.lean)
+  eliminates any list of earlier unit pivots. If the fifth query
+  cannot be shifted by four while preserving its four predecessors,
+  its signed row map is a combination of the earlier maps modulo eight.
+  [Five.cases5](../FormalProof4FHE/TFHE/PBSFiveCases.lean)
+  separates relations involving the primary input, a sparse query,
+  a matched pair, and the case of four odd coefficients among the
+  computed queries.
+* In the last case [Five.slot_lift](../FormalProof4FHE/TFHE/PBSFiveLift.lean)
+  lifts the modular slot relation to an integer one. Each entry
+  belongs to $\{-1,0,1\}$. Choosing a common odd multiplier gives
+  total absolute coefficient weight at most 12.
+  [Five.extracted](../FormalProof4FHE/TFHE/PBSFiveGap.lean)
+  bounds the signed combination of doubled output masks by 1,572,864
+  word units modulo $2^{32}$ at every tested coordinate.
+* If some weighted gadget row is nonzero, consider the last such
+  round. The common ring mask can shift its result by any multiple
+  of 512 in each of 300 coordinates. The two shifts 0 and $2^{29}$
+  per coordinate leave at most one choice inside the required interval.
+  This permits 204 units of arithmetic error at the translated round
+  and 408 per later round for the doubled masks. The union over all
+  possible last rounds costs at most $2^{-290}$ per reference path
+  by [Five.selected_bound](../FormalProof4FHE/TFHE/PBSFiveRewind.lean).
+* If all weighted rows cancel, the first three digit sequences determine
+  the fourth one. Outside [a single exceptional event](../FormalProof4FHE/TFHE/PBSFiveCollision.lean)
+  of probability at most $2^{-46}$, two such fourth paths on the same
+  tape must agree modulo 2048 on 16 later angles. Averaging translations
+  of those angles costs at most $2^{-176}$ per path by
+  [Five.unique_fourth](../FormalProof4FHE/TFHE/PBSFiveUnique.lean).
+  The exceptional event is paid once for the fourth vector and all its
+  cells. The total for odd relations, including $2048^4$ cell tuples
+  and $4^3$ factors, is at most $2^{-45}$.
+* A relation involving the original input fixes 128 of its parity
+  bits after the four reference paths have been fixed. Including the
+  possible cells and $8^4$ factors gives $2^{-72}$. The four sparse
+  events cost $4\cdot 2^{-47}$ and three pair events cost
+  $3\cdot 2^{-46}$. [Five.peel_four](../FormalProof4FHE/TFHE/PBSFivePeel.lean)
+  and [Five.blocked5_bound](../FormalProof4FHE/TFHE/PBSFiveChain.lean)
+  transfer the sum, at most $2^{-43}$, to the adaptive fifth query
+  with all four earlier unit pivots present.
+
+For $D=d+5$, [Five.after_five](../FormalProof4FHE/TFHE/PBSFiveExtension.lean)
+proves the stronger continuation bound
+
+$$
+\Pr[\mathrm{failed48}]\le (11651+4608d)/2^{54}+\Pr[\mathrm{later}].
+$$
+
+The remaining event requires a first failure at gate six or later,
+distinct labeled codes through the failure, and a failed step-four test.
+The first four unit pivots and a fifth step-four translation are available.
+It suffices to bound this event by $(70269+11776d)/2^{54}$.
+A fifth shift by four need not give a fifth unit pivot. Reusing the
+same elimination lemma without addressing this distinction would leave
+a gap. This is a limitation of this proof method.
 
 #### Numerical checks for tighter radii
 

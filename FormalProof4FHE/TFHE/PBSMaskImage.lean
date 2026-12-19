@@ -251,12 +251,16 @@ private theorem mul_basis (d : Poly) : mulPoly d basisZero = d := by
   simp_rw [hd]
   exact (convolve_delta d i.val).trans (value_index d i)
 
-/-- Two stock digit polynomials may share a mask. A nonzero coefficient
-of their sum is still strictly smaller in magnitude than 128. -/
+/-- A nonzero coefficient modulo q suffices to translate by multiples of q. -/
+theorem coefficient_image (d : Poly) (j : Index) {q : ℤ} (hq : q ∣ 2^32)
+    (hi : d j % q ≠ 0) (z : Poly) :
+    ∃ u, Congr (mulPoly d u) (q • z) :=
+  realize (fun y => mul_rot d y 1) hq basisZero j (by rw [mul_basis]; exact hi) z
+
+/-- A pair of stock digit polynomials sharing a mask has absolute coefficient at most 64. -/
 theorem pair_image (d : Poly) (j : Index) (hj : d j ≠ 0) (hb : |d j| ≤ 64) (z : Poly) :
     ∃ u, Congr (mulPoly d u) ((128:ℤ) • z) := by
-  exact realize (fun y => mul_rot d y 1) (show (128:ℤ) ∣ 2^32 by decide)
-    basisZero j (by rw [mul_basis]; have := abs_le.mp hb; omega) z
+  exact coefficient_image d j (by decide) (by have := abs_le.mp hb; omega) z
 
 /-- A single unit coefficient suffices to lift all even target polynomials. -/
 theorem secret_image (s : Poly) (j : Index) (hj : |s j| = 1) (z : Poly) :
