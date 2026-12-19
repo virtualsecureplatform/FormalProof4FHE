@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+variable (expected : OutputWords) (prior : Slice U8) (submitted : OutputWords)
+  (fields : body.Fields)
+local notation "Pre" => body.Fields.prefix fields
+
+def ExactEnvelope := expected = submitted ∧ (Pre).val = prior.val
+
+theorem whirMatchesExact :
+    whir_matches expected prior submitted fields =
+      ok (flag (ExactEnvelope expected prior submitted fields)) := by
+  by_cases size : (Pre).val.length = prior.val.length
+  · have eq : Vec.len Pre = Slice.len prior := UScalar.eq_of_val_eq size
+    simp only [whir_matches,eq,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,whirOutputExact,
+      bind_tc_ok, ExactEnvelope]
+    by_cases same : expected = submitted
+    · rw [flagYes same]
+      simp only [ite_true,samePrefixExact,same,true_and]
+      change ok (flag ((Pre).val.take prior.val.length = prior.val)) = _
+      rw [← size,List.take_length]
+    · rw [flagNo same,flagNo (fun h => same h.1)]
+      rfl
+  · have neq : Vec.len Pre ≠ Slice.len prior :=
+      fun h => size (congrArg UScalar.val h)
+    have mismatch : ¬ ExactEnvelope expected prior submitted fields :=
+      fun h => size (congrArg List.length h.2)
+    simp only [whir_matches,bne_iff_ne.mpr neq,ite_true,flagNo mismatch]
+
+end
+end v13_kernel
