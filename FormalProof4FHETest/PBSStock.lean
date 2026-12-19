@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCoincideLater
+import FormalProof4FHE.TFHE.PBSEdgeBudget
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -813,6 +813,20 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : �
     (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+2)))) ≤
       (g+2:ℕ)*(1/2^40) := Coincide.chain42 r t b g h
 
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    Merge.added r t b 48 0 ≤ 8357 := Edge.first_gain r t b 48
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g : ℕ)
+    (h : Coincide.later r t b 48 g ≤ 29981 + (g:ℝ) * 21624) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+2)))) ≤
+      (g+2:ℕ)*(1/2^40) := Edge.chain48 r t b g h
+
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 48 (chain 3))) ≤
+      (3:ℝ)*(1/2^40) := Edge.three48 r t b
 end Conventional
 
 namespace ThreeNand

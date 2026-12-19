@@ -996,6 +996,50 @@ case uses no test for independence of the entire evaluation history.
 The existing linked-program proof still gives stronger finite-depth
 guarantees.
 
+##### Preserving both primary responses
+
+[**Edge.second**](../FormalProof4FHE/TFHE/PBSEdgeSecond.lean)
+sharpens the second-state coincidence bound to
+$3/2^{6930}+1/2^{7245}$ and gives **$H_0\le8357$**. This uses
+the same shared table and the same primitive laws as above.
+
+* For a translation that moves just one request, shift the switch
+  table and both primary mask prefixes together.
+  [**Edge.fixed_req**](../FormalProof4FHE/TFHE/PBSEdgePair.lean)
+  preserves both complete requests. A direction selected from the
+  requests therefore [gives a permutation](../FormalProof4FHE/TFHE/PBSEdgeOrder.lean)
+  even though the selection depends on the key. Averaging pays
+  $2^{-6930}$ with the actual starting cells.
+* For identical gadget decompositions, the jumps of the initial
+  signed test polynomial [locate the first live angle](../FormalProof4FHE/TFHE/PBSEdgeDirection.lean)
+  up to a sign, even with two unrelated starting cells. Before this
+  step both angles are zero modulo 2048. After it, equality of the
+  mask digits determines the rotations modulo 2048 except in the
+  previously bounded near-periodic case.
+  [**Edge.two**](../FormalProof4FHE/TFHE/PBSEdgeTrace.lean)
+  thus leaves at most two target vectors, costing $2/2^{6930}$
+  across all choices of cells.
+* Only the [other events](../FormalProof4FHE/TFHE/PBSEdgeRare.lean)
+  still pay for $2048^2$ cell pairs. They cost at most
+  $2^{-7267}$ per pair and $2^{-7245}$ in total.
+
+For $g+2$ gates the [updated conditions](../FormalProof4FHE/TFHE/PBSEdgeBudget.lean)
+on $J_g=\sum_{i<g}\sum_{j<i} H_{j+1}$ are as follows.
+
+| Radius | Sufficient upper bound on $J_g$ |
+|---|---:|
+| $1/42$ | $266287969565+266287961208g$ |
+| $1/44$ | $8588883229+8588874872g$ |
+| $1/46$ | $8385821+8377464g$ |
+| $1/48$ | $29981+21624g$ |
+
+In particular, the calculation now reaches $1/48$ through three calls
+without a test on the rank of the history. The joint risk is at most
+$(g+2)/2^{40}$ whenever the indicated bound holds. For longer chains,
+the two preceding ciphertexts are computed values. Translating their
+prefixes as if they were uniform primary inputs would lose the
+correlation with the table. A bound on $J_g$ is still needed.
+
 #### Pooling first visits at arbitrary depth
 
 [**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
