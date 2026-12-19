@@ -1,0 +1,142 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+variable {E S : Type} {ops : LiveXof E S} {domain : E}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (res : BatchResult) (z : Square) (mf : MaskFFT) (f : ForkFinish)
+local notation "Post" => octets (Subtype.val (OpenResult.post (BatchResult.previous res)))
+local notation "Pre" => Post ++ suffix I
+local notation "Fee" => UScalar.val (OpenResult.trials (BatchResult.previous res))
+local notation "Prior" => MaskCommitment w mf m
+local notation "Step" => sendEta ops domain desc f (maskTree w mf m) z res
+
+variable (hist log : SeedLog) (bill : SenderBill) (n : ℕ)
+
+theorem PrefixPrice.draw {bill : SenderBill} {n j i r d : ℕ}
+    (h : PrefixPrice bill n j i r d) {ls : SeedLog} {v a b : ℕ}
+    (paid : Traffic ls 1 v a) (words : (ls.map liveOutput).sum = 8*v+64)
+    (blocks : WhirNativeFractionMeter.blocks ls ≤ b) :
+    PrefixPrice (bill.join (SenderBill.draws ls)) (n+v) (j+3) (i+a) (r+64) (d+b) := by
+  have used := paid.commands
+  have sent := paid.hashed
+  obtain ⟨x,y,z,f⟩ := h
+  constructor <;> simp only [SenderBill.join,SenderBill.draws] <;> omega
+
+structure SharedPrice (out : Option SharedResult) : Prop where
+  calls : (bill.join (SenderBill.draws log)).calls ≤ 400347
+  received : (bill.join (SenderBill.draws log)).received ≤ 25246664
+  full : ∀ o, out = some o →
+    (108 ≤ o.trials.val ∧ o.trials.val ≤ 243) ∧
+      PrefixPrice (bill.join (SenderBill.draws log)) (n + o.trials.val)
+        395010 148788673 25203968 1492979
+
+theorem sharedPrice {out : Option SharedResult}
+    (span : 104 ≤ Fee ∧ Fee ≤ 234) (limit : n ≤ 5094)
+    (h : PrefixPrice bill (n + Fee) 395007 148747097 25203904 1492671)
+    (hit : EtaPath s b e t lin root m par seed fn w k res z hist log out) :
+    SharedPrice log bill n out := by
+  have a := h.issued
+  have b := h.output
+  cases hit with
+  | exhausted _ calls words =>
+    refine ⟨?_,?_,fun _ e => by cases e⟩ <;> simp only [SenderBill.join,SenderBill.draws] <;> omega
+  | success _ _ _ _ paid rate =>
+    obtain ⟨u,traffic,total,words⟩ := paid
+    have plus := h.draw traffic words rate
+    rw [Nat.add_assoc,← total] at plus
+    have lo := traffic.low
+    have hi := traffic.high
+    have x := plus.issued
+    have y := plus.output
+    refine ⟨by omega,by omega,?_⟩
+    intro o eq
+    cases eq
+    exact ⟨by dsimp; omega,plus⟩
+
+end
+end v13_kernel

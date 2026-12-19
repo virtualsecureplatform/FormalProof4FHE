@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeTranscript (utf8)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirAuxFork (Parent)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux profile)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirInstanceFrame (payload)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar)
+open WhirSharedSumcheck (etaTag)
+
+variable (par : Parent) (f : ForkFinish)
+local notation "Commit" => commits aux par
+local notation "Rows" => groups Commit
+local notation "Vals" => (arrayRep 4#usize scalarRep)
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (desc : Array U8 1158#usize)
+    (layout : octets desc.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec layout in
+theorem instanceDraw (v : Vec U8) (x : Square) (root : Digest) (q : Four)
+    (h : FinishMatch f par.fields)
+    (fit : v.val.length + 2262 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ (pre : Vec U8), ∃ out log,
+      instance_eta ops d v desc fuel f x (baseArray root) q = ok out ∧
+      octets pre.val = octets v.val ++ WhirSharedPath.suffix (framedInstance par x root q) ∧
+      pre.val.length = v.val.length + 908 ∧ SeedDraw pre fuel etaTag pr w out log := by
+  obtain ⟨p,frame,init,hidden,mask,exec,make,made,write,done,size,width,eq⟩ :=
+    instanceFrames par f x root q h
+  obtain ⟨mid,a,first⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change mid.val = v.val ++ frame.val at first
+  have n : mid.val.length = v.val.length + 772 := by rw [first,List.length_append,size]
+  obtain ⟨pre,b,last⟩ := appendCursor mid (Vec.deref mask)
+    (by change mid.val.length + mask.val.length ≤ _; omega)
+  change pre.val = mid.val ++ mask.val at last
+  have len : pre.val.length = v.val.length + 908 := by
+    rw [last,List.length_append,width,n,Nat.add_assoc]
+  obtain ⟨out,log,draw,rel⟩ := seedDrawExact spec desc layout fuel pr pre
+    (Array.to_slice instanceEtaLabel) etaTag (by decide +kernel)
+    (by change pre.val.length + 2*29 + 1296 ≤ _; omega) space
+  refine ⟨pre,out,log,?_,?_,len,rel⟩
+  · unfold instanceEtaLabel at draw
+    unfold instanceLabel at make
+    unfold hiddenLabel at done
+    simp only [instance_eta,exec,make,made,write,done,a,b,lift,bind_tc_ok,draw]
+  · rw [last,first,← eq]
+    simp only [octets,List.map_append,List.append_assoc]
+
+end
+end v13_kernel
