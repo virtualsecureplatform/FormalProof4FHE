@@ -1167,7 +1167,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifySelection\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyIssued\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1638,7 +1638,11 @@ def main():
                        "V13FractionVerifyReattach.lean.in", "V13FractionVerifyRefill.lean.in",
                        "V13FractionVerifyValidates.lean.in", "V13FractionVerifyLiftedPlan.lean.in",
                        "V13FractionVerifySlotDecision.lean.in", "V13FractionVerifySlotVerdict.lean.in",
-                       "V13FractionVerifySlotExact.lean.in",
+                       "V13FractionVerifySlotExact.lean.in", "V13FractionVerifyLinkedReceipt.lean.in",
+                       "V13FractionVerifyConfigured.lean.in", "V13FractionVerifySource.lean.in",
+                       "V13FractionVerifyGivenSource.lean.in", "V13FractionVerifySourceFields.lean.in",
+                       "V13FractionVerifySourceJob.lean.in", "V13FractionVerifyAtSlot.lean.in",
+                       "V13FractionVerifyIssued.lean.in", "V13FractionVerifySlotIssued.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1740,7 +1744,8 @@ def main():
                    "WhirNativeFractionVerifyLedger", "WhirNativeFractionVerifyReplaced",
                    "WhirNativeFractionVerifyReplay", "WhirNativeFractionVerifyEdited",
                    "WhirNativeFractionVerifyAdmitted", "WhirNativeFractionVerifyOnline",
-                   "WhirNativeFractionVerifyRecorded", "WhirNativeFractionVerifySelection"):
+                   "WhirNativeFractionVerifyRecorded", "WhirNativeFractionVerifySelection",
+                   "WhirNativeFractionVerifyIssued"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -2235,7 +2240,10 @@ def main():
                      "ResponseEvidence.ordered", "planAccepted", "planReturned", "planEquivalence",
                      "registryReadyBound", "linkedActual", "reattachRead", "reattachSaved",
                      "reattachFilled", "validatesIff", "validatesPlan", "checkedDecision", "checkedWork",
-                     "verdictForSlot", "reattachedExact", "exactOnSuccess"):
+                     "verdictForSlot", "reattachedExact", "exactOnSuccess", "storedFill", "validatedSent",
+                     "configuredPlan", "changeSaved", "validateAtCode", "uniqueDecoded", "validSource",
+                     "sourceFields", "sourceJob", "slotMatches", "verifyAtSlot", "registryIssuedBound",
+                     "onlineAtWorld", "slotIssuedBound"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -2254,7 +2262,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifySelection '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionVerifyIssued '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
