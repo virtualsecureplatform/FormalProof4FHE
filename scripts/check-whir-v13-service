@@ -27,16 +27,16 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "f88f3991913675367db64a0a204bbbbf320cd168e28827c91065a542915572b4"
+    linear_digest = "e6ae79262917bc83355018e0681571eec87c334a828207fd12ad49e40089d21c"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,GateProof,GateStart,Opened};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,GateProof,GateStart,Opened};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "f83ebcce50708ea97fe8c5702f55aba6e62fd3af6fecbbda217c322028b037ec"
+    base_digest = "ce1a542201c6f084a4e3b31ebb4142815ad7c59a27bd3c35cff51fb0b4a0084a"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
-        raise SystemExit("Review the singleton commitment and prover schedule")
+        raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
@@ -46,9 +46,12 @@ def lane_source(source):
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
     if compact(tables) not in compact((source / "pcs/src/v13/native.rs").read_text()):
         raise SystemExit("Review public key selection for the registered prover")
-    vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]()
-    if f'let expected = "{vector.hex()}";' not in (base_path.parent / "base/tests.rs").read_text():
+    vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]
+    tests = (base_path.parent / "base/tests.rs").read_text()
+    if f'let expected = "{vector().hex()}";' not in tests:
         raise SystemExit("Update the WHB1 test vector from the registered profile")
+    if f'let mask_expected = "{vector(mask=True).hex()}";' not in tests:
+        raise SystemExit("Update the WHG1 test vector from the registered profile")
     rows = (source / "pcs/src/v13/rows.rs").read_text()
     helper = rows[rows.index("fn encode(row:"):rows.index("fn tree(")]
     if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
@@ -1001,7 +1004,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionOpeningPrice\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionMaskMeter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1243,7 +1246,9 @@ def main():
                        "V13FractionOpeningBatch.lean.in", "V13FractionOpeningResult.lean.in",
                        "V13FractionOpeningFrame.lean.in", "V13FractionOpeningReceipt.lean.in",
                        "V13FractionOpeningApplied.lean.in", "V13FractionOpeningRegistered.lean.in",
-                       "V13FractionOpeningCharge.lean.in",
+                       "V13FractionOpeningCharge.lean.in", "V13FractionMaskedLeaf.lean.in",
+                       "V13FractionMaskedCode.lean.in", "V13FractionMaskedPrice.lean.in",
+                       "V13FractionMaskedCharge.lean.in", "V13FractionMaskedRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1315,7 +1320,8 @@ def main():
                    "WhirNativeFractionLiftRegistered", "WhirNativeFractionLiftHeads",
                    "WhirNativeFractionLiftFinal", "WhirNativeFractionFoldAgree",
                    "WhirNativeFractionBetaTraffic", "WhirNativeFractionShortWeight",
-                   "WhirNativeFractionOpeningWeights", "WhirNativeFractionOpeningPrice"):
+                   "WhirNativeFractionOpeningWeights", "WhirNativeFractionOpeningPrice",
+                   "WhirNativeFractionMaskTransform", "WhirNativeFractionMaskMeter"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1641,7 +1647,10 @@ def main():
                      "prefixCellsStart", "prefixCellsEnd", "prefixCellRead", "indexViaMutation",
                      "prefixCellWrite", "openingSumSucc", "combinedAtValue", "openingEntry",
                      "openingLoop", "openingBatch", "installedBatchExact", "batchFrame", "openedLog",
-                     "reachedBeta", "applyBatch", "registeredBatch", "shortCall", "batchCharge"):
+                     "reachedBeta", "applyBatch", "registeredBatch", "shortCall", "batchCharge",
+                     "maskHeaderExact", "maskLeafExact", "maskFrameExact", "maskCellsExact",
+                     "maskTreeExact", "maskCommitment", "PrefixPrice.extra", "openedPrice", "maskedPrice",
+                     "registeredMask"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1660,7 +1669,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionOpeningPrice '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionMaskMeter '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
