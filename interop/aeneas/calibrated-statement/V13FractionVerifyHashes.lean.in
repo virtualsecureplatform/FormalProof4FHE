@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirNativeFractionRootMeter (meter)
+open WhirNativeFractionHashCheck (HashCheck)
+open WhirNativeFractionHashPaths (forExtension forRows)
+open WhirNativeFractionAuthTraffic (sponge cap capAt Schedule)
+open WhirNativeFractionAuthBudget (basePrice baseWeight extWeight)
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+open WhirNativeFractionPath (bound)
+open WhirSharedMachine (shared)
+open WhirHonestAdaptivePlan (value)
+
+def hashCap (fee : (ℕ → ℕ) → ℕ) : VerifyCap :=
+  ⟨fee (fun _ => 1),fee id,fee (fun _ => 64),136*fee sponge⟩
+
+def checkedUnit (x : Result Bool) : Result (Option Unit) := do
+  let pass ← x
+  if pass then ok (some ()) else ok none
+
+variable {w : World} {p : Check Unit} {call : Result Bool} {yes : Bool} {m : ℕ}
+    {fee : (ℕ → ℕ) → ℕ}
+
+theorem alignedHash (onlyHashes : HashCheck w p)
+    (cost : ∀ f, meter w f p ≤ fee f) (run : call = ok yes)
+    (result : Charged w p (passedUnit yes) m) :
+    Aligned w p (checkedUnit call) Eq (hashCap fee) := by
+  let l := (OracleProgram.run p (shared w)).run.2
+  have eq : SeedRun w p (passedUnit yes) l := by rw [← result.output]; rfl
+  refine ⟨passedUnit yes,_,l,?_,eq,?_,?_⟩
+  · rw [run];cases yes <;> rfl
+  · cases yes
+    · exact .none
+    · exact .some rfl
+  · obtain ⟨a,b,c,d⟩ := WhirNativeFractionHashCheck.OnlyHashes.traffic onlyHashes
+    exact ⟨a.le.trans (cost _),b.le.trans (cost _),c.le.trans (cost _),
+      Nat.mul_le_mul_left _ (d.le.trans (cost _))⟩
+
+def branchFee (width height draws : ℕ) (f : ℕ → ℕ) :=
+  cap f draws (bound height draws) width
+
+def baseFee (draws : ℕ) (f : ℕ → ℕ) :=
+  4*branchFee 120 15 draws f + branchFee 212 15 draws f
+
+end
+end v13_kernel
