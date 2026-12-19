@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+theorem installedSlice {A : Type} (v : Vec A) {k : ℕ} (len : v.val.length = k)
+    (j : Fin k) (i : Usize) (eq : i.val = j.val) :
+    Slice.index_usize v.deref i = ok (topVector id v len j) := by
+  have le : i.val < v.val.length := by rw [len,eq]; exact j.isLt
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec v.deref i le)
+  rw [read]
+  change ok (v.val[i.val]'le) = _
+  simp only [topVector,eq,id]
+
+theorem installedSquare {A : Type} (a : Array A 4#usize) (i : Usize)
+    (h : i.val < 4) :
+    Array.index_usize a i = ok (item4 a ⟨i.val,h⟩) := by
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+    (by rw [Array.length,Array.length_eq]; exact h))
+  exact read
+
+theorem installedLayer (out : FracResponse) (rep : InstalledData c out)
+    (j : Index s) (i : Usize) (eq : i.val = j.val) :
+    ∃ l, Slice.index_usize (installedView out).layers i = ok l ∧
+      ∃ len : l.children.val.length = slots s.keys, ∀ u : Row s,
+        (arrayRep 4#usize scalarRep).read (topVector id l.children len u) =
+          (c.layers j).children u := by
+  obtain ⟨l,e,h⟩ := rep.layers j
+  refine ⟨l,?_,h⟩
+  rw [List.getElem?_eq_getElem (by rw [rep.count]; exact j.isLt)] at e
+  rw [← Option.some.inj e]
+  exact installedSlice out.layers rep.count j i eq
+
+theorem installedChildRead (v : Vec Square) {k : ℕ} (len : v.val.length = k)
+    (j : Fin k) (i : Usize) (eq : i.val = j.val) :
+    Vec.index (core.slice.index.SliceIndexUsizeSlice Square) v i =
+      ok (topVector id v len j) := by
+  have le : i.val < v.val.length := by rw [len,eq]; exact j.isLt
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i le)
+  change Vec.index_usize v i = _
+  rw [read]
+  simp only [topVector,eq,id]
+
+end
+end v13_kernel

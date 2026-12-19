@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirAuxBuilder (MulRow gate)
+variable (l r : Branch) (i : Usize)
+
+/-- The two sparse factors have four terms each for the first 1625
+entries. The other 120 entries copy an additive pad. -/
+def InstalledCell (g : Gate) :=
+  ∃ v, lanes.installed.at l r i = ok v ∧ GateRep v g ∧
+    v.a.terms.val.length = (if i.val < 1625 then 4 else 0) ∧
+    v.b.terms.val.length = (if i.val < 1625 then 4 else 0)
+
+theorem installedCell {m : ℕ} (p : MulRow m) (lt : i.val < 1625)
+    (addr : addresses i.val = some ⟨p.left.off,p.right.off,p.off⟩)
+    (inputs : InstalledPair (lanes.installed.inputs l r i) p.left.value p.right.value) :
+    InstalledCell l r i (gate p) := by
+  have a : p.left.off + 4 ≤ 32264 := p.left.safe
+  have b : p.right.off + 4 ≤ 32264 := p.right.safe
+  have c : p.off + 4 ≤ 32264 := p.safe
+  have ax : (counter p.left.off).val = p.left.off := counterVal (by omega)
+  have bx : (counter p.right.off).val = p.right.off := counterVal (by omega)
+  have cx : (counter p.off).val = p.off := counterVal (by omega)
+  obtain ⟨x,y,read,ex,ey⟩ := inputs
+  obtain ⟨s,hs,es,ls⟩ := installedOperandExact x (counter p.left.off) (by omega)
+  obtain ⟨t,ht,et,lt'⟩ := installedOperandExact y (counter p.right.off) (by omega)
+  rw [ax,ex] at es
+  rw [bx,ey] at et
+  refine ⟨⟨s,t,counter p.off⟩,?_,⟨es,et,cx⟩,?_,?_⟩
+  · simp only [lanes.installed.at,initialAddressesExact,addr,Option.map_some,initialTriple,
+      read,hs,ht,bind_tc_ok]
+  · rw [ite_eq_left lt]; exact ls
+  · rw [ite_eq_left lt]; exact lt'
+
+theorem installedCopy (ge : 1625 ≤ i.val) (lt : i.val < 1745) :
+    InstalledCell l r i ⟨⟨0,[]⟩,⟨0,[]⟩,4*i.val⟩ := by
+  have empty : addresses i.val = none := by
+    unfold addresses
+    split_ifs <;> first | omega | rfl
+  let x : lanes.GateExpr := ⟨Array.repeat 4#usize 0#u64,Vec.new _⟩
+  have zero : ExprRep x ⟨0,[]⟩ := ⟨emitZero,rfl⟩
+  obtain ⟨p,hp,vp⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 4#usize) (y := i) (by
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    change 4*i.val ≤ _
+    omega))
+  refine ⟨⟨x,x,p⟩,?_,⟨zero,zero,vp⟩,?_,?_⟩
+  · simp only [lanes.installed.at,initialAddressesExact,empty,Option.map_none,hp,bind_tc_ok]
+    rfl
+  · rw [ite_eq_right (Nat.not_lt.mpr ge)]; rfl
+  · rw [ite_eq_right (Nat.not_lt.mpr ge)]; rfl
+
+end
+end v13_kernel

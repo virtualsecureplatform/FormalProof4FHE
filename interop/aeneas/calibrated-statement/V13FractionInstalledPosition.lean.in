@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+open WhirAuxBuilder (MulRow)
+open WhirNativeFractionGateShape (top inner)
+open WhirTopFraction (start masks)
+
+def gateOffsets (g : MulRow m) : Addresses := ⟨g.left.off,g.right.off,g.off⟩
+
+theorem installedTopOffsets (i : Row s) (j : Fin 5) :
+    gateOffsets (WhirTopFraction.product s c.stage.top c.stage.loc i j) =
+      top (start s) (masks s) i.val j.val := by
+  fin_cases j <;> rfl
+
+theorem installedInnerOffsets (j : Index s) (i : Row s) (h : Fin 3) :
+    gateOffsets (WhirGkrLayout.product c j i h) =
+      WhirNativeFractionGateShape.inner (masks s + 20*slots s.keys) (ordinal j i) h.val := by
+  fin_cases h <;> rfl
+
+end
+end v13_kernel

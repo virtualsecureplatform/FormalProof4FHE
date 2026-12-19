@@ -26,7 +26,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "c75475fdffaefb739d7a14ca85ee0e8d47e42d1506e70349e481ceef28707b38"
+    base_digest = "20d23fda4841e23b0c091f3c8feeb22d521b0c4c65ce07ac34a6f07544e0313d"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton commitment and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -884,6 +884,11 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
     if code.count(declaration) != 1:
         raise SystemExit("Review the registered layer schedule")
     code = code.replace(declaration, "pub mod chain {\n" + chain + "}\n")
+    installed = (source / "pcs/src/v13/fold/installed.rs").read_text()
+    declaration = "pub(crate) mod installed;"
+    if code.count(declaration) != 1:
+        raise SystemExit("Review the registered multiplication gate layout")
+    code = code.replace(declaration, "pub mod installed {\n" + installed + "}\n")
     return "pub mod lanes {\n" + code.replace(imports, "use super::gold_arithmetic;").replace(
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
@@ -1143,7 +1148,15 @@ def main():
                        "V13FractionCachePrefix.lean.in", "V13FractionCacheReset.lean.in",
                        "V13FractionCacheRequest.lean.in", "V13FractionCacheTrace.lean.in",
                        "V13FractionCachePath.lean.in", "V13FractionCacheStream.lean.in",
-                       "V13FractionCacheDebit.lean.in",
+                       "V13FractionCacheDebit.lean.in", "V13FractionInstalledFactor.lean.in",
+                       "V13FractionInstalledData.lean.in", "V13FractionInstalledRead.lean.in",
+                       "V13FractionInstalledTop.lean.in", "V13FractionInstalledInner.lean.in",
+                       "V13FractionInstalledCell.lean.in", "V13FractionInstalledPosition.lean.in",
+                       "V13FractionInstalledPlan.lean.in", "V13FractionInstalledRotation.lean.in",
+                       "V13FractionInstalledSwitch.lean.in", "V13FractionInstalledShape.lean.in",
+                       "V13FractionInstalledLoop.lean.in", "V13FractionInstalledBuild.lean.in",
+                       "V13FractionInstalledCost.lean.in", "V13FractionInstalledBranches.lean.in",
+                       "V13FractionInstalledPackage.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1436,7 +1449,16 @@ def main():
                      "publicHeaderAt", "publicFieldsReady", "preparedPublic", "publicRecordExact",
                      "boundOnSlot", "slotKey", "slotData", "recordOnSlot", "byteSliceEq", "retainedExact",
                      "prefixReset", "prefixCompare", "cacheRequest", "cacheSavings", "cacheBudget",
-                     "cacheTrace", "cacheStream", "cacheReport", "recordCacheReports"):
+                     "cacheTrace", "cacheStream", "cacheReport", "recordCacheReports", "negLaneEq",
+                     "installedOperandExact", "installedData", "installedValue", "installedItem",
+                     "installedSlice", "installedSquare", "installedLayer", "installedChildRead",
+                     "installedPairEq", "installedTop", "installedInner", "installedCell",
+                     "installedCopy", "installedTopOffsets", "installedInnerOffsets", "installedLast",
+                     "installedRotationTop", "installedRotationInner", "installedSwitchTop",
+                     "installedSwitchInner", "installedAt", "installedShapeLoop", "installedShape",
+                     "installedLoop", "installedBuild", "installedGateRep", "installedGateRow",
+                     "installedTermCount", "installedCost", "installedBranches", "installedPositions",
+                     "installedPackage"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
