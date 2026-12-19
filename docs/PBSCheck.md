@@ -702,6 +702,78 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
+#### Pooling first visits at arbitrary depth
+
+[**Profile.joint**](../FormalProof4FHE/TFHE/PBSProfileRisk.lean)
+gives an alternative shared-key bound for **any fixed NAND program**.
+It covers arbitrary fan-out, reconvergence and repeated operands.
+Let $G$ be its length, and let failure mean that some gate returns
+the wrong bit or a phase outside $1/d$ turn, with $42\le d\le256$.
+
+Use the pair of the intended output bit and the rotation code
+(initial cell and all 630 rounded angles, including carries) as a label.
+[**Profile.remembered**](../FormalProof4FHE/TFHE/PBSProfileFirst.lean)
+shows that a label already evaluated successfully returns exactly
+the same ciphertext and retains its radius. Hence only the first
+occurrence of a label can give the first failure.
+[**Profile.witness**](../FormalProof4FHE/TFHE/PBSProfileSplit.lean)
+uses this fact without assuming any earlier gate is correct.
+
+For each of the two observations described below, form a table $M(y)$
+by adding, over all gates, the probability of a first visit with
+observation $y$. The reference $Q(y)$ adds the corresponding unrestricted
+reference probabilities over the same gates. Both tables are
+**unnormalized**. For the rotation table the two intended input bits
+are included in the observation. Neither table keeps a gate number,
+the path by which it was reached or the result of a correctness test.
+The two tables use different observations and different reference laws.
+
+Define $E(M,Q,k)=\sum_y\max(M(y)-kQ(y),0)$ and
+$C(M,Q)=\sum_{Q(y)>0}M(y)^2/Q(y)$.
+[**Profile.pooled** and **optimal**](../FormalProof4FHE/TFHE/PBSProfilePool.lean)
+show that pooling never costs more than adding the separate excesses,
+and that $E$ is the least additive charge valid for **every** event
+on the given observation at multiplier $k$.
+
+Let $A$ denote the address calculation, $R$ the rotation, and $B_A,B_R$
+their verified reference bounds for the chosen radius. For any
+nonnegative $k,l$ the theorem gives
+
+$$
+  \Pr[\text{failure}]\le S(G) + G(kB_A+lB_R) + E_A(k) + E_R(l),
+  \qquad S(G)=2^{-44}+2^{-630}+G2^{-79}.
+$$
+
+The first two terms in $S$ cover the shared secret and the third
+covers primary inputs. All gates in the actual experiment still use
+one key. There is no independence assumption on the sequence of
+observations, the two error sources, or the polynomial coefficients.
+
+| Strict radius | $\log_2 k$ | $\log_2 l$ | Sufficient $C_A$ | Sufficient $C_R$ |
+|---|---:|---:|---:|---:|
+| $1/42$ | 76 | 81 | $G2^{34}$ | $G2^{39}$ |
+| $1/44$ | 84 | 71 | $G2^{42}$ | $G2^{29}$ |
+| $1/46$ | 91 | 61 | $G2^{49}$ | $G2^{19}$ |
+| $1/48$ | 98 | 53 | $G2^{56}$ | $G2^{11}$ |
+
+There are two ways to complete the $G/2^{40}$ proof for a program.
+
+* With the listed multipliers, it suffices that $E_A(k)+E_R(l)$
+  is at most $G/2^{41}-S(G)$.
+  [**Profile.loss42**](../FormalProof4FHE/TFHE/PBSProfileLoss.lean)
+  includes the full $1/42$ specialization.
+* The two bounds on $C$ in the same row suffice on their own.
+  [**Profile.certified**](../FormalProof4FHE/TFHE/PBSProfileCert.lean)
+  uses a separate quadratic estimate for each table.
+  [**Profile.self42**](../FormalProof4FHE/TFHE/PBSProfileLoss.lean)
+  specializes this to a self-NAND chain of any length.
+
+**Open step.** The tables are defined entirely by the primitive draws
+and arithmetic. Their large-depth costs have not been bounded in
+general. In particular, failing one comparison would refute that
+sufficient test only. It would give no lower bound on decryption
+failure. The bounded-program guarantees below need neither comparison.
+
 #### Joint signed address check
 
 [**Address.detect**](../FormalProof4FHE/TFHE/PBSAddressObserve.lean)

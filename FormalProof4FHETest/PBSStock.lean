@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAddressBudget
+import FormalProof4FHE.TFHE.PBSProfileLoss
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -705,6 +705,26 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twi
     (h : Address.pairs b t os o r P ≤ 2^56) :
     (stockLaw r (n+1)).real {w | P w ∧ Address.outside b t os o 48 w} ≤ 1/2^42 :=
   Address.pairs48 b t os o r P h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Profile.condition b t r os 56 11) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤ os.length * (1/2^40) :=
+  Profile.joint48 b t r os h
+
+example (b : Fin 1 → Bool) (r : RowLaws stock) (t : Stockham.Twiddles) (m : ℕ)
+    (h : Profile.condition b t r (chain m) 34 39) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain m))) ≤ m * (1/2^40) :=
+  Profile.self42 t r b m h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Profile.loss b t r os (2^76) (2^81) ≤ Profile.room os.length) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ≤ os.length * (1/2^40) :=
+  Profile.loss42 b t r os h
+
+example {Y : Type} [Fintype Y] (k : ℝ) (u v : Y → ℝ) (z : ℝ) :
+    Profile.excess u v k ≤ z ↔
+      ∀ B : Y → Prop, Profile.portion B u ≤ k * Profile.portion B v + z :=
+  Profile.optimal k u v z
 end Conventional
 
 namespace ThreeNand
