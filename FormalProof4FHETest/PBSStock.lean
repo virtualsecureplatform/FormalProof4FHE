@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSResponseTrim
+import FormalProof4FHE.TFHE.PBSHybridStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1104,6 +1104,23 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     Response.shared r t b 48 g ≤ Window.price r t b 48 g ∧
       Window.price r t b 48 g ≤ Overflow.entry + g * Response.limit 171 + Response.shared r t b 48 g :=
   Response.sandwich r t b 48 (by decide) (by decide) Compensated.reference48 g
+
+open Gates.Renew.Direct.History.Circuit
+example : Hybrid.pairs [(0,1),(0,0),(0,0)] = 1 := by decide +kernel
+example : Hybrid.pairs (chain 16) = 0 := by decide +kernel
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) :
+    Hybrid.shared t 42 b r os ≤ (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ∧
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 42 os)) ≤
+      Hybrid.shared t 42 b r os + Hybrid.estimate 190 193 (Hybrid.pairs os) os.length :=
+  Hybrid.interval t 42 b r os Hybrid.budget42
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (h : Hybrid.condition t 48 b r 148) (os : List Op) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Hybrid.via48 t b r h os
 end Conventional
 
 namespace ThreeNand

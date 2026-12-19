@@ -1927,6 +1927,102 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### One switch response in arbitrary NAND circuits
+
+Fix any input bits and any list of NAND gates before sampling. The
+event is a wrong bit or a violation of the strict radius $1/d$ at
+**any** output. The [exact identity](../FormalProof4FHE/TFHE/PBSHybridTotal.lean)
+and [interval](../FormalProof4FHE/TFHE/PBSHybridBounds.lean) give
+
+$$
+ C\le P_{\rm fail}=C+L
+ \le C+J\,2^{-p}+(G-J)\,2^{-q}.
+$$
+
+Here $G$ is the instruction count, and $J$ counts gates reading two
+*different* previously computed wires. Reading the same result twice,
+reading a primary input again, and reconverging paths are allowed.
+The [local budgets](../FormalProof4FHE/TFHE/PBSHybridTable.lean) are
+unconditional for this decomposition.
+
+| $d$ | $p$ | $q$ |
+|---:|---:|---:|
+| 42 | 190 | 193 |
+| 44 | 184 | 195 |
+| 46 | 165 | 176 |
+| 48 | 148 | 159 |
+| 55 | 102 | 114 |
+| 69 | 49 | 61 |
+| 72 | 42 | 53 |
+| 78 | 29 | 41 |
+| 86 | 17 | 28 |
+
+**What remains.** $C$ is the signed effect of retaining the switch
+response in each continuation. It can be negative. At $d=42$ it
+suffices to prove $C\le G(2^{-40}-2^{-190})$ and it is necessary that
+$C\le G2^{-40}$. This leaves a relative gap of at most $2^{-150}$.
+Neither estimate for $C$ is known in general. The small bound on $L$
+alone does not bound the actual failure probability. The
+[reduction](../FormalProof4FHE/TFHE/PBSHybridReduce.lean) only needs the
+sufficient inequality on the [remaining schedules](../FormalProof4FHE/TFHE/PBSHybridKnown.lean).
+These have valid wire indices and no duplicate requests, from 1,357 to
+$2^{40}-1$ gates, with at least one gate having over 1,356 distinct
+ancestors including itself. Linked schedules up to 5,176 gates are
+also excluded. At $d=42,44,48$ the resulting
+[conditional theorems](../FormalProof4FHE/TFHE/PBSHybridStock.lean)
+apply to the original circuit with $G$ in the final failure bound
+replaced by its distinct gate count.
+
+**The signed term.** Hold fixed the primary encryptions and all of the
+key except its switch-mask table $W$, including every error row.
+A register file $f$ stores the preceding outputs and all the original
+inputs. For the next instruction let $y(W)$ be its output frame,
+and let $A(W)$ require a nonzero switch request and an accurate
+result. Let $D(W,y)$ indicate a failure in the remaining gates after
+pushing the result of frame $y$ onto $f$. In each continuation,
+all later gates use the same table and can refer to any earlier
+register. At this file the correction is
+
+$$
+ \mathbb E_W\big[\mathbf1_{A(W)}
+   (D(W,y(W))-\mathbb E_V D(V,y(W)))\big].
+$$
+
+The [projection](../FormalProof4FHE/TFHE/PBSHybridProject.lean)
+expresses it by conditioning on just the present 630-word switch
+response. The contribution to $L$ is the probability of both
+$\neg A(W)$ and an actual failure at the current or a later gate.
+That distinction preserves equality even on an all-zero request.
+
+To sum the contributions, start at the actual primary inputs.
+For each prefix, [average the retained transitions](../FormalProof4FHE/TFHE/PBSHybridSum.lean)
+as finite sums, advancing a register file by a frame with its
+retained mass. Average the resulting sums over the original fixed
+draws. These weights need not be the conditional distribution of
+actual registers. The second table in the difference occurs only
+inside the proof. There is no extra encryption or evaluation-key draw
+in the circuit.
+
+**Paying the local term.** Only the two read registers affect the
+local upper bound. [Projecting to those registers](../FormalProof4FHE/TFHE/PBSHybridFactor.lean)
+costs at most $2786^2$ for distinct computed wires, and at most $2786$
+otherwise. A repeated wire is integrated on the diagonal. No factor
+is paid for the other prefix gates. The proof uses the
+[paired estimate](../FormalProof4FHE/TFHE/PBSHybridBoth.lean) if both
+registers are computed. For a primary input, its original sampled
+error exceeds or meets $2^{-18}$ turn with probability at most
+[$2^{-512}$](../FormalProof4FHE/TFHE/PBSHybridInput.lean). The
+[asymmetric margin](../FormalProof4FHE/TFHE/PBSHybridMargin.lean) uses
+$1/d+2^{-18}\le 2/(2d-1)$. For fixed comparison frames, the
+[all-zero request](../FormalProof4FHE/TFHE/PBSHybridSilent.lean)
+costs at most $2^{-5516}$ by varying each of 394 suffix mask
+coordinates over $2^{14}$ shifts. If both sockets name the same
+primary input, each shift is halved before NAND doubles it. This is
+a count over the existing primary distribution. The
+[address](../FormalProof4FHE/TFHE/PBSHybridAddress.lean) and
+[rotation](../FormalProof4FHE/TFHE/PBSHybridRotation.lean) proofs
+use the original primitive row laws.
+
 ##### Conditioning on one switch response
 
 The following identity isolates how key reuse changes the probability
