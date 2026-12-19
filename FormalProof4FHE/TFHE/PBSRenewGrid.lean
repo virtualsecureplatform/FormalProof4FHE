@@ -7,13 +7,13 @@ noncomputable section
 variable (t : Twiddles) (g : Gate) (a b : Bool) (s : Setup stock)
   (rows : RowLaws stock) (y : Gate.Mask stock)
 
-def offset (i : Fin 189) : ℤ := (i.val - 94 : ℤ)*2097152
+def offset (i : Fin 197) : ℤ := (i.val - 98 : ℤ)*2097152
 
-theorem anchor (hk : FitsKey joint s) (i : Fin 189) :
+theorem anchor (hk : FitsKey joint s) (i : Fin 197) :
     (experiment rows).real {v | ¬ Within (output t g a b s y (offset i) false v).val
       (encodeWord (g.truth a b)) (1/42)} ≤ 7/2^52 := by
-  have he : |((offset i):ℝ)/2^32| ≤ 94/2048 := by
-    have h : (i.val:ℝ) ≤ 188 := by exact_mod_cast (show i.val ≤ 188 by omega)
+  have he : |((offset i):ℝ)/2^32| ≤ 98/2048 := by
+    have h : (i.val:ℝ) ≤ 196 := by exact_mod_cast (show i.val ≤ 196 by omega)
     unfold offset
     push_cast
     rw [abs_le]
@@ -63,10 +63,10 @@ theorem index_eq (d : ℤ) :
   norm_num [Int.ModEq,nearest,halfStep] at h ⊢
   omega
 
-/-- A displacement bounded by twice the first radius changes the rounded
-index by at most 94 cells. Each integer cell shift is realized exactly by
+/-- A displacement bounded by twice the renewed radius changes the rounded
+index by at most 98 cells. Each integer cell shift is realized exactly by
 adding a multiple of 2^21 before the two narrowing steps. -/
-theorem grid (e : ℤ) (he : |e| ≤ 195225786) :
+theorem grid (e : ℤ) (he : |e| ≤ 204522252) :
     ∃ i, indexAt s x (c+e) ≡ indexAt s x (c+offset i) [ZMOD 2048] := by
   let u := (s.address c x).body - (s.address c x).correction.tdiv 2
   let v := c + x none + (∑ i, s.suffixKey i * s.suffixMask i) + (∑ i, s.prefixKey i * s.prefixMask i)
@@ -81,17 +81,17 @@ theorem grid (e : ℤ) (he : |e| ≤ 195225786) :
     norm_num [nearest,halfStep,Int.ModEq] at h ⊢
     omega
   let k := nearest (u + (nearest (v+e) 16 - nearest v 16)) 5 - nearest u 5
-  have hk : -94 ≤ k ∧ k ≤ 94 := by
+  have hk : -98 ≤ k ∧ k ≤ 98 := by
     norm_num [k,nearest,halfStep,abs_le] at he ⊢
     omega
-  let i : Fin 189 := ⟨(k+94).toNat,by omega⟩
+  let i : Fin 197 := ⟨(k+98).toNat,by omega⟩
   have ho : offset i = k*2097152 := by unfold offset i; simp only; omega
   refine ⟨i,(hi e).trans (Int.ModEq.trans ?_ (hi _).symm)⟩
   rw [ho]
   norm_num [k,Int.ModEq,nearest,halfStep]
   omega
 
-theorem acc_grid (e : ℤ) (he : |e| ≤ 195225786) :
+theorem acc_grid (e : ℤ) (he : |e| ≤ 204522252) :
     ∃ i, s.acc (backend t s) (c+e) x positive stock.n =
       s.acc (backend t s) (c+offset i) x positive stock.n := by
   obtain ⟨i,h⟩ := grid s x c e he

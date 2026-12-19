@@ -19,7 +19,7 @@ theorem marginal {P : Rear → Draw → Prop} {q : ℝ} (hq : 0 ≤ q)
   exact h r
 
 def outside (w : Word) (d : Bool) := ¬ Within w.val (encodeWord d) (1/42)
-def fixed (i : Fin 189) (u : Joint) :=
+def fixed (i : Fin 197) (u : Joint) :=
   outside (output t g a b (setupRear s u.1) zero (offset i) false u.2.1) (g.truth a b)
 
 /-- The mask and displacement may be arbitrary functions of the first draw.
@@ -27,10 +27,10 @@ The permutation removes mask dependence. The finite union pays for the
 remaining dependence of the chosen initial rotation on the key. -/
 theorem adaptive (hk : FitsKey joint s) (hg : g.form.right = g.form.left)
     (Y : Draw → Gate.Mask stock) (E : Draw → ℤ) :
-    (law rows).real {u | |E u.2.1| ≤ 195225786 ∧
+    (law rows).real {u | |E u.2.1| ≤ 204522252 ∧
       outside (output t g a b (setupRear s u.1) (Y u.2.1) (E u.2.1) false
-        (inject u.2.1 u.2.2.1 u.2.2.2)) (g.truth a b)} ≤ 189*(7/2^52) := by
-  let event (i : Fin 189) := {u | fixed t g a b s i (shuffle Y u)}
+        (inject u.2.1 u.2.2.1 u.2.2.2)) (g.truth a b)} ≤ 197*(7/2^52) := by
+  let event (i : Fin 197) := {u | fixed t g a b s i (shuffle Y u)}
   have h (i) : (law rows).real (event i) ≤ 7/2^52 := by
     unfold event
     rw [(invariant rows Y).measureReal_eq (p := fixed t g a b s i)
@@ -80,7 +80,7 @@ theorem pair (hk : FitsKey joint s) (hg : g.form.right = g.form.left) :
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
     ((add_le_add h₁ h₂).trans (by norm_num)))
   intro u bad
-  exact or_iff_not_imp_left.mpr fun hn => ⟨small t g a b s y f _ hn,
+  exact or_iff_not_imp_left.mpr fun hn => ⟨(small t g a b s y f _ hn).trans (by decide),
     Or.resolve_left bad hn⟩
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Shared

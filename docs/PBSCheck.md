@@ -43,9 +43,9 @@ with kernel-checked integer weights.
 compare the model with the local TFHEpp code. They cannot prove that a
 particular compiled binary implements the program, or that its PRNG
 and normal sampler realize the ideal law. The probabilities include input and evaluation-key errors and, in
-the stock proof, fresh masks. The two-gate result permits shared keys
-for the specified fixed pair of calls. It gives no guarantee for every
-fixed noisy evaluation key or for adaptive reuse of that key.
+the stock proof, fresh masks. The [chain result](#arbitrary-depth-shared-key-chains) permits one
+shared key throughout a fixed sequence with fresh left operands.
+The probability averages over evaluation-key generation.
 [Several calls](#several-calls-and-key-reuse) explains the available
 batch and independent-key program bounds.
 Cryptographic security needs a separate assessment.
@@ -251,7 +251,8 @@ include the earlier $1/32$ bounds. The $1/40$ theorems remain available in `PBST
 
 The single-stage result uses two independently encrypted operands.
 The [two-stage theorem](#two-consecutive-stock-gates) covers a specific
-feedback pattern. Neither theorem covers adaptive plaintext selection.
+feedback pattern. The [chain theorem](#arbitrary-depth-shared-key-chains)
+extends this pattern to any finite depth. These results require fixed plaintexts.
 
 #### Checking a fixed secret
 
@@ -505,27 +506,76 @@ The proof handles two sources of dependence on the first output.
    after translation preserves the full joint law point by point.
    The switching and rotation masks and error words stay in place.
 2. [Initial rotation](../FormalProof4FHE/TFHE/PBSRenewGrid.lean).
-   On first success the signed displacement has magnitude at most
-   $2\cdot97{,}612{,}893$ word units. The switched mask is unchanged.
+   For an incoming radius below $1/42$, the displacement has magnitude at most
+   $2\cdot102{,}261{,}126$ word units. The switched mask is unchanged.
    Accounting for both narrowing operations, wraparound and the signed
    correction, the initial rotation agrees with one obtained using
-   $k\cdot2^{21}$ for some $-94\le k\le94$. All subsequent accumulator
+   $k\cdot2^{21}$ for some $-98\le k\le98$. All subsequent accumulator
    words then agree exactly. The choice of $k$ may depend on the key.
 
 The [per-offset proof](../FormalProof4FHE/TFHE/PBSRenewWide.lean)
-uses a signed threshold of 81, a projection exponent reserve of 38
+uses a fourth-degree exponential majorant to bound each signed log moment
+by $59/1000$. This permits a signed threshold of 74, a projection exponent reserve of 38
 and 51-bit row tests. The [union bound](../FormalProof4FHE/TFHE/PBSRenewPair.lean)
-over all 189 offsets gives a joint cost, including the secret exception,
-of $2^{-44}+7/2^{44}+189\cdot7/2^{52} < 2^{-40}$.
+over all 197 offsets gives a joint cost, including the secret exception,
+of $2^{-44}+7/2^{44}+197\cdot7/2^{52} < 2^{-40}$.
 
 The second radius gives an inclusive maximum of 102,261,126 word
 units. `Shared.carry42` proves that even twice the residual fits the
 $1/21$ displacement allowance of `Renew.step`.
 
-This covers two successive gates. It requires a fresh **full** mask for
-$c$. With a fixed suffix and only a fresh prefix, `Renew.reused_conditional`
-still requires a transfer bound. The two-gate theorem gives no independence
-claim for a further adaptive use of the same key.
+### Arbitrary-depth shared-key chains
+
+[Shared.depth41](../FormalProof4FHE/TFHE/PBSRenewStock.lean) covers a
+chain of any finite depth $D\ge1$. The first gate takes two fresh
+encryptions. Each later gate takes a fresh left encryption and the
+previous output unchanged on the right. NAND and XOR can be mixed in
+any fixed order. All evaluations use **the same noisy key**.
+
+Success means that **every** output decrypts to its intended bit and
+has circular phase distance strictly below $1/42$ turn, or at most
+102,261,126 word units. The radius stays constant with depth. The
+joint failure probability grows with the number of gates. In particular,
+`Shared.stock_depth` and `Shared.depth41` give
+
+$$
+\Pr[\text{any failure}] \le
+2^{-41} + (D-1)\frac{197\cdot7}{2^{52}}
+\le D\,2^{-41}.
+$$
+
+The initial term pays once for the sampled secret and first gate.
+[Shared.renewal](../FormalProof4FHE/TFHE/PBSRenewDepth.lean) bounds
+the joint event that the incoming ciphertext meets the contract and the
+next one fails. This bound averages over key generation. It does not
+bound failure conditioned on every particular key or prior success.
+The incoming ciphertext may be any function of the original draw.
+[Shared.splitLaw](../FormalProof4FHE/TFHE/PBSRenewHistory.lean) separates
+the latest fresh encryption from earlier draws. Fixing those earlier
+fresh inputs leaves the incoming ciphertext as a function of the
+original draw, so the induction can apply the same estimate at every
+depth. No Gaussian assumption on accumulated noise is needed.
+
+The fresh input requires a full independent mask, including the suffix.
+For a fixed suffix, `Renew.reused_conditional` still needs a transfer
+bound. A gate with two feedback operands, or a gate or plaintext chosen
+adaptively after observing the key, is outside the chain theorem.
+
+To check a concrete transform table, use the specialization procedure
+above with `FormalProof4FHE.TFHE.PBSRenewStock` and append
+
+```lean
+open Gates.Renew.Shared
+theorem nandChain (a b : Bool) (ls : List Link) :
+    (stockLaw (.normal stock) ls.length).real
+      (Set.ofPred (failure coefficients .nand a b ls)) ≤ ((ls.length : ℝ) + 1)/2^41 :=
+  depth41 coefficients .nand a b _ ls
+```
+
+The list contains the $D-1$ subsequent gates, outermost first. For
+example, `[⟨.nand,false,by decide⟩,⟨.xorGate,true,by decide⟩]` applies
+XOR with a fresh encryption of true and then NAND with a fresh
+encryption of false.
 
 ### Combine two fresh inputs
 

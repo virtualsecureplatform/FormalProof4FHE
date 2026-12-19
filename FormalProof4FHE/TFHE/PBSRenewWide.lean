@@ -2,7 +2,7 @@ module
 public import FormalProof4FHE.TFHE.PBSRenewCipher
 /-! Per-offset certificate for shared-key feedback. The row and projection
 tests each use 51 bits, leaving room to take the union over 189 offsets.
-We allow 94/2048 turn at the input and certify a strict 1/42 turn output. -/
+We allow 98/2048 turn at the input and certify a strict 1/42 turn output. -/
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive
 open MeasureTheory ProbabilityTheory Words Words.Fourier Words.Fourier.Stockham Projected
@@ -140,18 +140,48 @@ theorem controlledWide {both : Bool} {q : ℚ} (ok : fits 51 q (proxyFor both) =
 end Energy
 namespace Gates.Renew.Wide
 open scoped Fin.CommRing
+private theorem small {x : ℝ} (h : |x| ≤ 1/2) :
+    Real.exp x ≤ 1 + x + x^2/2 + x^3/6 + x^4/18 := by
+  have ht := (abs_le.mp (Real.exp_bound (h.trans (by norm_num))
+    (show (0:ℕ) < 4 by decide))).2
+  norm_num [Finset.sum_range_succ, Nat.factorial] at ht
+  rw [show |x|^4 = x^4 by exact Even.pow_abs (by decide : Even 4) x] at ht
+  linarith [sq_nonneg (x^2)]
+
+def major (b : Bool) (j : Fin 32) : ℤ := 18874368 + 589824*z b j + 9216*(z b j)^2 + 96*(z b j)^3 + (z b j)^4
+
+theorem mgf (b : Bool) : (𝔼 j, Real.exp (cost b j)) ≤ Real.exp (59/1000) := by
+  have hm (j : Fin 32) : Real.exp (cost b j) ≤ (major b j:ℝ)/18874368 := by
+    have h : |z b j| ≤ 16 := by
+      unfold z
+      split <;> norm_num [roundingError, halfStep, abs_le] <;> omega
+    have hr : |(z b j:ℝ)| ≤ 16 := by exact_mod_cast h
+    refine (small (x := cost b j) (by rw [cost,abs_div]; norm_num; linarith)).trans ?_
+    unfold cost major
+    push_cast
+    exact le_of_eq (by ring)
+  have h : (∑ j, major b j) ≤ 639447312 := by
+    rw [← List.sum_ofFn]
+    cases b <;> decide +kernel
+  have hr : ((∑ j, major b j : ℤ):ℝ) ≤ 639447312 := by exact_mod_cast h
+  refine (Finset.expect_le_expect (fun j _ => hm j)).trans ?_
+  rw [Fintype.expect_eq_sum_div_card, ← Finset.sum_div, ← Int.cast_sum, Fintype.card_fin]
+  refine le_trans ?_ (Real.add_one_le_exp _)
+  norm_num only [Nat.cast_ofNat]
+  linarith
+
 theorem side (k : RoundIdx → Bool) :
-    (𝔼 v, flag (81 ≤ signedSum k v)) ≤ 1/2^53 := by
-  refine exp_tail (signedSum k) (b := 81)
+    (𝔼 v, flag (74 ≤ signedSum k v)) ≤ 1/2^53 := by
+  refine exp_tail (signedSum k) (b := 74)
     (exp_product (fun i => cost (k i)) (fun i => mgf _)) (fun _ h => h) ?_
   rw [Fintype.card_fin, show stock.n = 630 by rfl]
   push_cast
   linarith [Real.log_two_lt_d9]
 
-def pass (s : Setup stock) := |signedSum s.key (lowField s)| < 81
+def pass (s : Setup stock) := |signedSum s.key (lowField s)| < 74
 
 theorem terms (s : Setup stock) (h : pass s) :
-    |∑ i, (s.address 0 0).term i| ≤ 1296/65536 := by
+    |∑ i, (s.address 0 0).term i| ≤ 1184/65536 := by
   have he : signedSum s.key (lowField s) = (∑ i, (s.address 0 0).term i)*4096 := by
     rw [signedSum, Finset.sum_mul]
     apply Finset.sum_congr rfl
@@ -172,10 +202,10 @@ theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : Mas
   have hr (a : Prefix) (R : RingTape) :
       pass (withRing (combined g s y a) R) = pass (combined g s y a) := rfl
   simp only [hr, Fintype.expect_const]
-  change (𝔼 a, flag (¬ |signedSum s.key (lowField (combined g s y a))| < 81)) ≤ _
-  rw [low_uniform g s y (fun v => flag (¬ |signedSum s.key v| < 81))] -- key unchanged
-  refine le_trans (b := 𝔼 v, (flag (81 ≤ signedSum s.key v) +
-    flag (81 ≤ signedSum (fun i => !(s.key i)) v))) ?_ ?_
+  change (𝔼 a, flag (¬ |signedSum s.key (lowField (combined g s y a))| < 74)) ≤ _
+  rw [low_uniform g s y (fun v => flag (¬ |signedSum s.key v| < 74))] -- key unchanged
+  refine le_trans (b := 𝔼 v, (flag (74 ≤ signedSum s.key v) +
+    flag (74 ≤ signedSum (fun i => !(s.key i)) v))) ?_ ?_
   · apply Finset.expect_le_expect
     intro v _
     have hn : signedSum (fun i => !(s.key i)) v = -signedSum s.key v := by
@@ -184,7 +214,7 @@ theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : Mas
       intro i _
       cases s.key i <;> simp [cost,z] <;> ring
     rw [hn]
-    by_cases h : ¬ |signedSum s.key v| < 81
+    by_cases h : ¬ |signedSum s.key v| < 74
     · rw [flag_true h]
       rcases le_abs.mp (le_of_not_gt h) with h|h
       · exact (flag_true h).symm.le.trans (le_add_of_nonneg_right (flag_nonneg _))
@@ -195,7 +225,7 @@ theorem signed_tail {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} (m : Mas
     exact (add_le_add (side _) (side _)).trans (by norm_num)
 
 def budget (p : Params) : ℚ := switchRadius p +
-  (((halfStep (p.lowBits - 11) : ℚ) + 1/2) / 2^p.lowBits + 1296/65536) + 94/2048
+  (((halfStep (p.lowBits - 11) : ℚ) + 1/2) / 2^p.lowBits + 1184/65536) + 98/2048
 
 def check (l : Limits) (both : Bool) (g : Gate) : Bool :=
   decide (8 < l.d) && valid (params stock g) &&
@@ -211,10 +241,10 @@ section
 variable {p : Params} {u : ℕ} {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
   [IsProbabilityMeasure μ] [StandardBorelSpace Ω]
 
-theorem shifted_rows (e : ℤ) (he : |(e:ℝ)/2^32| ≤ 94/2048) {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (budget p) (addressProxy p) = true)
+theorem shifted_rows (e : ℤ) (he : |(e:ℝ)/2^32| ≤ 98/2048) {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (budget p) (addressProxy p) = true)
     (good : Ω → Prop)
     (m : NoiseModel p u μ)
-    (mask : ∀ ω, |∑ i, (m.addr ω).term i| ≤ 1296/65536)
+    (mask : ∀ ω, |∑ i, (m.addr ω).term i| ≤ 1184/65536)
     (hout : μ.real {ω | 1/8 - (outputBudget p u allowance radius : ℝ) ≤
       |m.br.partialSum (brTerms p) ω| ∧ good ω} ≤ 1/2^(bits+2) + 1/2^(bits+2))
     : μ.real {ω | (1/8 ≤ |m.addressError ω + (e:ℝ)/2^32| ∨ (radius:ℝ) ≤ |m.outputError ω|) ∧
@@ -249,7 +279,7 @@ theorem shifted_rows (e : ℤ) (he : |(e:ℝ)/2^32| ≤ 94/2048) {bits : ℕ} {a
 
 end
 variable {both : Bool} (e : ℤ) (freshBoth : Bool)
-theorem restricted (he₀ : |(e:ℝ)/2^32| ≤ 94/2048) {q : ℚ} {d : ℕ} {bit : Bool} {u : ℕ}
+theorem restricted (he₀ : |(e:ℝ)/2^32| ≤ 98/2048) {q : ℚ} {d : ℕ} {bit : Bool} {u : ℕ}
     (center : ℤ) (lut : LUT) (hu : Bounded s (backend t s) u)
     (hp : valid (params stock g) = true)
     (ha : fits 51 (budget (params stock g)) (addressProxy (params stock g)) = true)
@@ -265,7 +295,7 @@ theorem restricted (he₀ : |(e:ℝ)/2^32| ≤ 94/2048) {q : ℚ} {d : ℕ} {bit
   let v := input g rows freshBoth
   let run := (setup p g s).run (engine p g f) center lut v hp
     (engine_ok p g s f hu) (rowLaws p g rows)
-  have hm' : ∀ x, |∑ i, (run.noise.addr x).term i| ≤ 1296/65536 := by
+  have hm' : ∀ x, |∑ i, (run.noise.addr x).term i| ≤ 1184/65536 := by
     intro x
     change |∑ i, ((setup p g s).address center (words x)).term i| ≤ _
     rw [words_eq p g x, addr_eq, fixed_mask]
@@ -342,7 +372,7 @@ def limitedEvent (both : Bool) (l : Limits) (x : Errors stock) :=
   FitsKey l s ∧ pass s ∧ bad t g a b s e x (1/(l.d:ℝ)) ∧
     |proj t g a b s e x| < (l.wide:ℝ) ∧ ¬ Energy.over s t (g.center a b + e) positive both x
 
-theorem limited_tail (he : |(e:ℝ)/2^32| ≤ 94/2048) (ok : check l both g = true) :
+theorem limited_tail (he : |(e:ℝ)/2^32| ≤ 98/2048) (ok : check l both g = true) :
     (samplingLaw stock (input g rows freshBoth).measure rows).real
       {x | limitedEvent t g a b s e both l (words x)} ≤ 1/2^51 := by
   by_cases hk : FitsKey l s
@@ -405,7 +435,7 @@ theorem energy_tail (has : both = true → ActiveKey s)
     · rw [Finset.expect_add_distrib]
       exact (add_le_add p.mask_energy45 (p.body_energy45 (has rfl))).trans (by norm_num)
 
-theorem energy_bound (he : |(e:ℝ)/2^32| ≤ 94/2048) (ok : check l both g = true) (hk : FitsKey l s)
+theorem energy_bound (he : |(e:ℝ)/2^32| ≤ 98/2048) (ok : check l both g = true) (hk : FitsKey l s)
     (has : both = true → ActiveKey s)
     (src : WordSource μ (input g rows freshBoth).measure rows) (m : MaskSource μ)
     (hi : IndepFun m.draw src.draw μ) :
@@ -428,7 +458,7 @@ theorem energy_bound (he : |(e:ℝ)/2^32| ≤ 94/2048) (ok : check l both g = tr
   · exact Or.inl h
 
 
-theorem mode_source (he : |(e:ℝ)/2^32| ≤ 94/2048) (ok : check l both g = true) (hk : FitsKey l s)
+theorem mode_source (he : |(e:ℝ)/2^32| ≤ 98/2048) (ok : check l both g = true) (hk : FitsKey l s)
     (has : both = true → ActiveKey s)
     {d : Ω → Samples} (hd : HasLaw d (samples rows) μ) (m : MaskSource μ)
     (hi : IndepFun m.draw d μ) :

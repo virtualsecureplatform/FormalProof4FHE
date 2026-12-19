@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRenewCircuit
+import FormalProof4FHE.TFHE.PBSRenewStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -152,4 +152,20 @@ example (t : Stockham.Twiddles) (a b c : Bool) (rows : RowLaws stock) (f : Gate)
     (circuitLaw rows).real {w | circuitBad t .xorGate a b f c w} ≤ 1/2^40 :=
   circuit40 t .xorGate a b rows f c (by decide)
 
+
+namespace Depth
+open Gates.Renew.Shared
+
+def two : List Link := [⟨.nand,false,by decide⟩,⟨.xorGate,true,by decide⟩]
+
+example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) :
+    (stockLaw rows 2).real (Set.ofPred (failure t .nand a b two)) ≤ 3/2^41 := by
+  exact (depth41 t .nand a b rows two).trans (by norm_num [two])
+
+example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) (ls : List Link) :
+    (stockLaw rows ls.length).real (Set.ofPred (failure t .xorGate a b ls)) ≤
+      ((ls.length:ℝ) + 1)/2^40 :=
+  depth40 t .xorGate a b rows ls
+
+end Depth
 end FormalProof4FHETest.PBSStock
