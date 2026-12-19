@@ -485,7 +485,7 @@ private def parseCircuit : List String → Option CircuitSpec
   | "stock-chain" :: kind :: count :: args => do
     guard (kind == "self" || kind == "adjacent")
     let g ← count.toNat?
-    guard (0 < g && g ≤ 4933)
+    guard (0 < g && g ≤ 5517)
     let (d, mode) ← match args with
       | [] => some (76, "per-gate")
       | [ds, mode] => ds.toNat?.map (·, mode)
@@ -518,21 +518,21 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point)) : Strin
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : RMS.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
+        s!"theorem accepted : Folded.checkProgram {n} {d} {b} network = true := by decide +kernel\n"
       (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
-        s!"RMS.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+        s!"Folded.sound (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
-      let e := if joint then 40 else 41
+      let e := if joint || g > 5159 then 40 else 41
       let method := if adjacent then "adjacent" else "self"
       let os := if adjacent then "FourStep.adjacent" else "chain"
-      let setup := s!"theorem accepted : RMS.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
+      let setup := s!"theorem accepted : Folded.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
       (n,d,b,e,setup,s!"Tilt.failure bits {t} {d} ({os} {g})",
-        s!"RMS.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
+        s!"Folded.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSRMSExamples\n"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSFoldedExamples\n"
   return header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
     "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
     "set_option maxRecDepth 32000\n" ++ setup ++
@@ -549,7 +549,7 @@ private def circuitCommand (full withTable : Bool) (args : List String) : IO UIn
   let some spec := parseCircuit args | do
     IO.eprintln "Expected stock-circuit D (joint|per-gate) INPUTS i,j ... with 55 ≤ D ≤ 76."
     IO.eprintln "Wire numbers begin at 0. Each gate may read only inputs or earlier results."
-    IO.eprintln "For a chain use stock-chain (self|adjacent) G [D (joint|per-gate)] with 1 through 4933 gates."
+    IO.eprintln "For a chain use stock-chain (self|adjacent) G [D (joint|per-gate)] with 1 through 5517 gates."
     return 2
   unless full do
     IO.eprintln "Use scripts/pbs-check to verify circuit budgets or --proof to generate a Lean candidate."
@@ -1150,7 +1150,7 @@ private def usage : String :=
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
   "  stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 55 ≤ D ≤ 76)\n" ++
-  "  stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 4933 gates, default 76 per-gate)\n" ++
+  "  stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 76 per-gate)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++

@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 76 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 4933
-scripts/pbs-check stock-chain adjacent 4933 70 joint
+scripts/pbs-check stock-chain self 5173
+scripts/pbs-check stock-chain adjacent 5111 70 joint
 ```
 
 The circuit syntax takes a radius denominator (55 through 76), a
@@ -671,9 +671,12 @@ NANDs of XOR. Wire 5 is their final result.
   for $G$ gates. Both include faults at unused gates. Neither conditions
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
-  two arguments selects `76 per-gate`. The chain certificate charges
-  **half** the per-gate budget, $G/2^{41}$, through 4,933 gates. For
-  `70 joint`, even 4,933 gates fit in $2^{-40}$ for the entire chain. `self` starts with one input and
+  two arguments selects `76 per-gate`. The chain certificate retains
+  $G/2^{41}$ through 5,159 gates and checks $G/2^{40}$ above
+  that length. At $1/76$ it covers 5,173 gates. For `70 joint`,
+  5,111 gates fit in $2^{-40}$ for the entire chain. The input
+  limit of 5,517 reflects the range of the counting formula.
+  `self` starts with one input and
   applies NAND to two copies of the most recent ciphertext. `adjacent`
   starts with two inputs and always consumes the two newest registers.
 * A failure means either wrong decoded logic or an error outside the
@@ -681,13 +684,13 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**RMS.sound**](../FormalProof4FHE/TFHE/PBSRMSProgram.lean)
+* [**Folded.sound**](../FormalProof4FHE/TFHE/PBSFoldedProgram.lean)
   proves that acceptance implies the requested bound. Lean checks the
   actual wire list, the rational estimate and the integer probability
   charge. The [tests](../FormalProof4FHE/TFHE/PBSRMSRoute.lean)
   include the total gate count, the 960-gate grouped estimate, linked
   wiring, duplicate removal and a local check of each gate's ancestors. Previously
-  accepted bounds remain available via `Verifier.sound`.
+  accepted bounds remain available via `RMS.sound` and `Verifier.sound`.
 * The XOR example passes `75 joint`. [**RMS.xor75**](../FormalProof4FHE/TFHE/PBSRMSExamples.lean)
   also proves the Boolean function computed on wire 5. The checker
   rejects `76 joint` for this graph. Rejection means that the available
@@ -707,6 +710,69 @@ the candidate. The raw native executable emits **candidates** for
 `RowLaws stock`. Checking the table discharges the twiddle parameter.
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
+
+#### Linked gates through 5176 requests
+
+These bounds use the [same signed rotation costs](#shared-key-nand-certificates-at-176-turn)
+and a tighter count of histories. A linked program starts with an
+arbitrary input pair. Each later NAND consumes the preceding output
+in either position, with any available register as its other operand.
+Repeating that output is allowed. The entire program, including
+wiring and inputs, is fixed before the primary encryptions and one
+shared evaluation key are drawn.
+
+| Strict radius | Maximum linked gates $G$ | Probability of **any** failure |
+|---|---:|---:|
+| $1/69$ | 5,103 | $2^{-42}$ |
+| $1/70$ | 5,111 | $2^{-40}$ |
+| $1/75$ | 5,176 | $G/2^{40}$ |
+| $1/76$ | 5,173 | $G/2^{40}$ |
+| $1/76$ | 5,159 | $G/2^{41}$ |
+
+[**Folded.linked76**, **linked41** and **linked75**](../FormalProof4FHE/TFHE/PBSFoldedStock.lean)
+bound the joint failure event. A distinct
+[**Folded.local76**](../FormalProof4FHE/TFHE/PBSFoldedLocal.lean)
+bounds a specified gate's accurate-input/output-miss intersection
+by $2^{-40}$ through gate 5,113. This is a local event and does
+not follow by division of a circuit bound by $G$.
+
+##### Counting after doubling
+
+When an operand is reused, form twice its mask before the finite
+smoothing count. The [two halves](../FormalProof4FHE/TFHE/PBSFoldedBox.lean)
+of the inverse image of a 21,624-word interval have width 10,812
+each. A single operand gives one interval of width 21,624. With
+the finite transform error included, each coordinate uses at most
+170 grid points either way. The argument applies to shared ring
+tables and uses the last unequal gadget row, or the separate
+identical-digit estimate. It never adds a random offset to a gate.
+
+Write $D$ for the resulting mean squared density relative to
+uniform over the 394 suffix words, averaged over the ring mask table.
+After doubling, the [enlarged signed digit window](../FormalProof4FHE/TFHE/PBSFoldedContain.lean)
+still has width only $262144+21624=283768$. The
+[verified product](../FormalProof4FHE/TFHE/PBSFoldedPrice.lean)
+is $D(283768/2^{32})^{394}\le2^{-5458}$. This
+[reduces the risk](../FormalProof4FHE/TFHE/PBSFoldedList.lean)
+of hitting a list of $M$ signed responses to at most
+$\sqrt M/2^{2718}$, including all 2,048 cells.
+
+##### Summing charges in order
+
+With $m$ previous requests, the [pivot count](../FormalProof4FHE/TFHE/PBSFoldedCapacity.lean)
+gives $M\le2^{5516}(3/4)^{5516-m}$ for $m\le5516$. No rounding
+up to a power of four is needed. Since $(181/209)^2\ge3/4$, the
+charge for the next possible interruption is bounded by
+$C_m=2^{40}(181/209)^{5516-m}$. The
+[chronological sum](../FormalProof4FHE/TFHE/PBSFoldedRank.lean)
+for $1\le G\le5517$ is at most $2^{-80}+(209/28) C_{G-1}$,
+including the first gate. The [checker](../FormalProof4FHE/TFHE/PBSFoldedCost.lean)
+adds the initial, spectral, address and rotation terms before
+testing the requested budget. The [boundary tests](../FormalProof4FHE/TFHE/PBSFoldedExamples.lean)
+include a rejection at 5,174 gates for $1/76$ and $G/2^{40}$ and
+at 5,112 gates for $1/70$ and $2^{-40}$. These are boundaries for
+this certificate. A failed translation need not cause a wrong bit
+or large noise. The general adaptive-history obligation remains.
 
 #### Shared-key NAND certificates at 1/76 turn
 

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSBasinFour
+import FormalProof4FHE.TFHE.PBSFoldedExamples
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -961,6 +961,23 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (j : �
     Overflow.value r t b (j+1) (a*c) ≤
       Overflow.value r t b j a + a * (6964 / (4*c)) :=
   Basin.step r t b j ha hc
+
+open Gates.Renew.Direct.History.Circuit
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 76 (chain 5173))) ≤ 5173/2^40 :=
+  Folded.self76 r t b
+
+example {n : ℕ} (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin (n+1) → Bool)
+    (os : List Op) (hl : Fiber.linked os) (hg : os.length ≤ 5111) :
+    (stockLaw r (n+1)).real (Set.ofPred (Tilt.failure b t 70 os)) ≤ 1/2^40 :=
+  Folded.joint70 b r t os hl hg
+
+example : Folded.checkChain 76 5173 5173 40 := Folded.full
+example : Folded.checkChain 76 5174 5174 40 = false := Folded.boundary
+example : Folded.checkChain 75 5176 5176 40 := Folded.lower
+example : Folded.checkChain 70 5111 1 40 := Folded.one_budget
+example : Folded.checkChain 70 5112 1 40 = false := Folded.one_more
 end Conventional
 
 namespace ThreeNand

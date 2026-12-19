@@ -25,8 +25,8 @@ compare_cli() {
 }
 compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
-compare_cli --proof stock-chain self 4933
-compare_cli --proof stock-chain adjacent 4933 70 joint
+compare_cli --proof stock-chain self 5173
+compare_cli --proof stock-chain adjacent 5111 70 joint
 compare_cli --proof stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
 verify_nand() {
   "$native" --proof "$@" >"$tmp/Check.lean"
@@ -35,8 +35,13 @@ verify_nand() {
   lean "${opts[@]}" "$tmp/Check.lean"
 }
 verify_nand stock-chain self 4933
-verify_nand stock-chain adjacent 4933
-verify_nand stock-chain self 4933 70 joint
+verify_nand stock-chain adjacent 5159
+grep -Fq '5159 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain self 5173
+grep -Fq '5173 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5176 75 per-gate
+verify_nand stock-chain self 5111 70 joint
+grep -Fq '1 / 2^40' "$tmp/Check.lean"
 verify_nand stock-circuit 72 joint 2 0,1 0,2 1,2 3,4
 verify_nand stock-circuit 76 joint 2 0,1 2,2
 verify_nand stock-circuit 75 joint 2 0,1 0,2 1,2 3,4
@@ -57,7 +62,7 @@ if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'RMS.checkProgram 2 76 1' "$tmp/over"
+grep -q 'Folded.checkProgram 2 76 1' "$tmp/over"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor
@@ -276,7 +281,7 @@ if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
 fi
 grep -q "is false" "$tmp/changed.log"
 run_case 0 --proof stock
-run_case 2 --proof stock-chain self 4934
+run_case 2 --proof stock-chain self 5518
 run_case 2 --proof stock-chain self 3 72
 run_case 2 --proof stock-chain self 3 72 invalid
 run_case 2 --proof stock-chain adjacent 10 77 joint
