@@ -47,6 +47,11 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
     {n m : ℕ} (template : Lookup n m 11) (a b e : Memory)
     (rotation switching : AuxWords) (hb : HistogramRow rotation b) (he : HistogramRow switching e)
     (hl : template.br.length = 1534) (hr : template.ks.length = 255)
+    (brTerms ksTerms : LookupTerms)
+    (brInput : LookupInput template.br brTerms) (ksInput : LookupInput template.ks ksTerms)
+    (brReady : WhirLookupWeights.build template.br ≠ none)
+    (ksReady : WhirLookupWeights.build template.ks ≠ none)
+    (brScratch : Array Four 1534#usize) (ksScratch : Array Four 255#usize)
     (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable)
     (left right : PackedWords) (seed : WhirForkVerifier.Wire 11) :
     let l := liveLookup template b e
@@ -58,8 +63,9 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
     let run := fun gate cross => (OracleProgram.run (stagePrefix pr fuel.val
       (rootPrefix pr p fuel.val l.claims gate) cross) (shared w)).run
     let full := run (WhirHonestGate.generate pr fuel.val c a) honest
-    ∃ out trace, LiveStagePath fork ops d v f frames descriptor fuel (bankMemory a 32768#usize)
-        rotation switching (shortWeights l.br 1534#usize) (shortWeights l.ks 255#usize)
+    ∃ br ks out trace, lookupColumns brTerms ksTerms brScratch ksScratch = ok (some (br,ks)) ∧
+      LiveStagePath fork ops d v f frames descriptor fuel (bankMemory a 32768#usize)
+        rotation switching br ks
         (circuitWords c gs) (ledgerWords c (sizes 0).toLedgerSizes) (ledgerAuxWords c 0 (sizes 0))
         gm row weights table left right out ∧
       match out with
@@ -78,6 +84,9 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
           o.post.val.length = 39406 ∧ o.trials.val ≤ 26*fuel.val ∧
           trace.length = o.trials.val + 85 ∧ (trace.map liveOutput).sum = 8*o.trials.val + 1856 := by
   intro l c gs sizes room off honest run full
+  have columns := lookupColumnsExact template.br template.ks brTerms ksTerms brInput ksInput
+    hl hr brScratch ksScratch
+  rw [ite_eq_right (not_or.mpr ⟨brReady,ksReady⟩)] at columns
   let x := bankCell (dot b (vector template.br 1))
   let y := bankCell (dot e (vector template.ks 2))
   obtain ⟨draw,claims,_,_⟩ := liveDiagonalsExact template b e rotation switching hb he hl hr
@@ -88,7 +97,7 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
   rw [claims] at h
   rcases result with _ | ⟨lin,claim,s,t,pre,root,spent⟩
   · obtain ⟨fail,count,bytes⟩ := h
-    refine ⟨none,log,⟨x,y,none,draw,exec,rfl⟩,?_,
+    refine ⟨_,_,none,log,columns,⟨x,y,none,draw,exec,rfl⟩,?_,
       count.trans (liveStageLimit _ _),bytes.trans (liveStageLimit _ _)⟩
     unfold full run stagePrefix
     exact seedStop fail
@@ -114,7 +123,7 @@ theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
     pre spent len limit space budget l a b e z g u seed rows (circuitWords c gs) start last
     (circuitWordsExact c gs) (room _) terminal gm off (sizes z) left right hl hr valid p
     (gateRep.read ⟨claim,t.polys,t.sent⟩) log count bytes gen verify
-  refine ⟨_,trace,⟨x,y,some (lin,claim,s,t,pre,root,spent),draw,exec,
+  refine ⟨_,_,_,trace,columns,⟨x,y,some (lin,claim,s,t,pre,root,spent),draw,exec,
     balancedRow,start,last,finish,?_,?_,?_,?_,rfl⟩,?_⟩
   · rw [elin,value]; exact gate
   · rw [point]; exact init

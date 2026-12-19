@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (ts : LookupTerms) {N : Usize} (scratch : Array Four N)
+
+/-- Forward and reverse paths each cover the whole input. A zero
+denominator stops the computation before inversion or any output write. -/
+theorem lookupWeightsExact (fit : LookupFits ts N.val) :
+    let n := ts.val.length
+    let product := lookupProd ts n
+    let output := indexedWeights N (lookupSum ts n)
+    ∃ ps, LookupForward ts (Vec.with_capacity _ (Slice.len ts)) (bankCell 1) 0#usize ps
+        (bankCell product) n ∧
+      if product = 0 then lanes.lookup_weights ts scratch = ok (false,scratch)
+      else lanes.lookup_weights ts scratch = ok (true,output) ∧
+        LookupReverse ts ps (indexedWeights N (fun _ => 0)) (bankCell product⁻¹)
+          (Slice.len ts) output n := by
+  intro n product output
+  obtain ⟨ps,run,path,saved⟩ := lookupPrefixExact ts
+  refine ⟨ps,path,?_⟩
+  change lanes.lookup_prefix ts = ok (ps,bankCell product) at run
+  simp only [lanes.lookup_weights,run,lift,bind_tc_ok,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,seedZero]
+  split
+  · rfl
+  rename_i nz
+  have tail := lookupReverseLoop ts ps fit saved (Slice.len ts) le_rfl nz (fun _ => 0)
+  simp only [zero_add] at tail
+  change LookupReverse ts ps (indexedWeights N (fun _ => 0)) (bankCell product⁻¹)
+    (Slice.len ts) output n at tail
+  refine ⟨?_,tail⟩
+  have clear : Array.repeat N (Array.repeat 4#usize 0#u64) =
+      indexedWeights N (fun _ => 0) := packZeroAt N
+  simp only [lookupInverseExact product nz,clear,bind_tc_ok,lookupReverseRun ts ps tail]
+
+end
+end v13_kernel

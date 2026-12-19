@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+abbrev LookupTerms := Slice lanes.LookupTerm
+abbrev LookupProducts := Vec Four
+variable (ts : LookupTerms)
+
+def lookupDen (i : ℕ) : K :=
+  if h : i < ts.val.length then fromColumn ts.val[i].denominator else 1
+
+def lookupProd (n : ℕ) : K := ∏ i ∈ Finset.range n, lookupDen ts i
+
+def lookupSaved (i : ℕ) : Four :=
+  if h : i < ts.val.length then bankCell (lookupProd ts i * fromColumn ts.val[i].factor)
+  else emptyColumn
+
+def lookupList (n : ℕ) := List.ofFn fun i : Fin n => lookupSaved ts i.val
+
+inductive LookupForward : LookupProducts → Four → Usize → LookupProducts → Four → ℕ → Prop
+  | stop {a p i} (halt : lanes.lookup_prefix_loop.body ts a p i = ok (done (a,p))) :
+      LookupForward a p i a p 0
+  | more {a p i b q j out r n}
+      (step : lanes.lookup_prefix_loop.body ts a p i = ok (cont (b,q,j)))
+      (tail : LookupForward b q j out r n) : LookupForward a p i out r (n+1)
+
+theorem lookupForwardRun {a p i out r n} (path : LookupForward ts a p i out r n) :
+    lanes.lookup_prefix_loop ts a p i = ok (out,r) := by
+  unfold lanes.lookup_prefix_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem lookupProdStep {i : ℕ} (lt : i < ts.val.length) :
+    lookupProd ts (i+1) = lookupProd ts i * fromColumn ts.val[i].denominator := by
+  rw [lookupProd,Finset.prod_range_succ,show lookupDen ts i = fromColumn ts.val[i].denominator by
+    rw [lookupDen,dite_eq_left lt]]
+  rfl
+
+private theorem lookupForwardLoop (a : LookupProducts) (i : Usize)
+    (le : i.val ≤ ts.val.length) (ha : a.val = lookupList ts i.val) :
+    ∃ out, LookupForward ts a (bankCell (lookupProd ts i.val)) i out
+        (bankCell (lookupProd ts ts.val.length)) (ts.val.length-i.val) ∧
+      out.val = lookupList ts ts.val.length := by
+  induction rem : ts.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = ts.val.length := by omega
+    have stop : ¬ i < Slice.len ts := Nat.not_lt.mpr eq.ge
+    rw [eq] at ha ⊢
+    exact ⟨a,.stop (by simp only [lanes.lookup_prefix_loop.body,ite_eq_right stop]),ha⟩
+  | succ n ih =>
+    have lt : i.val < ts.val.length := by omega
+    have cap : ts.val.length ≤ Usize.max := ts.property
+    obtain ⟨t,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts i lt)
+    have len : a.val.length = i.val := by rw [ha,lookupList,List.length_ofFn]
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists (Vec.push_spec a (lookupSaved ts i.val) (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have next : b.val = lookupList ts j.val := by
+      rw [hb,ha,vj,lookupList,lookupList,List.ofFn_succ',List.concat_eq_append]
+      rfl
+    obtain ⟨out,path,post⟩ := ih b j (by omega) next (by omega)
+    rw [vj,lookupProdStep ts lt] at path
+    rw [lookupSaved,dite_eq_left lt] at push
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.lookup_prefix_loop.body,ite_eq_left (show i < Slice.len ts from lt),
+      read,gateProductExact,decodeGateWord,emitZero,add_zero,push,ej,bind_tc_ok]
+
+theorem lookupPrefixExact :
+    ∃ out, lanes.lookup_prefix ts = ok (out,bankCell (lookupProd ts ts.val.length)) ∧
+      LookupForward ts (Vec.with_capacity _ (Slice.len ts)) (bankCell 1) 0#usize out
+        (bankCell (lookupProd ts ts.val.length)) ts.val.length ∧
+      out.val = lookupList ts ts.val.length := by
+  obtain ⟨out,path,post⟩ := lookupForwardLoop ts (Vec.with_capacity _ (Slice.len ts))
+    0#usize (Nat.zero_le _) rfl
+  rw [show (0#usize).val = 0 from rfl,Nat.sub_zero,show lookupProd ts 0 = 1 by simp [lookupProd]] at path
+  refine ⟨out,?_,path,post⟩
+  rw [lanes.lookup_prefix,gateOne]
+  exact lookupForwardRun ts path
+
+end
+end v13_kernel

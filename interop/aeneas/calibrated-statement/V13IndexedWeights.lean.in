@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+def indexedWeights (N : Usize) (f : ℕ → K) : Array Four N :=
+  bankWeights (N := N) (fun j => f j.val)
+
+private theorem indexedRead (N : Usize) (f : ℕ → K) (i : Usize) (lt : i.val < N.val) :
+    Array.index_usize (indexedWeights N f) i = ok (bankCell (f i.val)) := by
+  have read (a : Array Four N) : Array.index_usize a i = ok (a.val[i.val]'(by
+      rw [Array.length_eq]; exact lt)) := by
+    obtain ⟨x,h,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    exact h
+  rw [read]
+  simp only [indexedWeights,bankWeights,List.getElem_ofFn]
+
+private theorem indexedWrite (N : Usize) (f g : ℕ → K) (i : Usize) (lt : i.val < N.val)
+    (same : ∀ j, i.val ≠ j → g j = f j) :
+    Array.update (indexedWeights N f) i (bankCell (g i.val)) = ok (indexedWeights N g) := by
+  have write (a : Array Four N) (x : Four) : Array.update a i x = ok (a.set i x) := by
+    obtain ⟨out,h,rfl⟩ := WP.spec_imp_exists (Array.update_spec a i x
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    exact h
+  rw [write]
+  apply congrArg Result.ok
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj hk
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem hj,← List.getElem?_eq_getElem hk,
+    Array.set_val_eq,List.getElem?_set,Array.length_eq,ite_eq_left (show i.val < N.val from lt)]
+  have bound : j < N.val := by rw [Array.length_eq] at hk; exact hk
+  by_cases eq : i.val = j
+  · subst j
+    simp only [ite_true,indexedWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound]
+  simp only [ite_eq_right eq,indexedWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound,same j eq]
+
+end
+end v13_kernel

@@ -36,6 +36,16 @@ def lane_source(source):
         checkpoint:*include_bytes!("checkpoint.bin"),child:*include_bytes!("child.bin"),
         identity:*include_bytes!("identity.bin"),receipt:*include_bytes!("receipt.bin"),
     };"""
+    columns = """impl<'a> LookupColumns<'a> {
+        /// Return neither column on failure. Scratch can be reused after the last opening.
+        pub fn build(rotation:&[fold::LookupTerm], switching:&[fold::LookupTerm],
+            br:&'a mut [Cell;1534], ks:&'a mut [Cell;255]) -> Option<Self> {
+            if !fold::lookup_weights(rotation,br) || !fold::lookup_weights(switching,ks) {
+                return None;
+            }
+            Some(Self {br,ks})
+        }
+    }"""
     schedule = """pub fn prove<'a>(slot:u64, salt:super::Salt, mut prior:Vec<u8>, finish:&ForkFinish, fuel:usize,
             circuit:Circuit<'a>, row:&'a mut Auxiliary, table:&mut GateTable) -> Option<Segment<'a>> {
         if fuel < 4 || fuel > (usize::MAX - 34) / 8 { return None; }
@@ -44,7 +54,7 @@ def lane_source(source):
         let mut pre = kernel::fork_child(&domain, prior, finish, &FORK);
         let end = 1716 + SEGMENT_BYTES;
         pre.try_reserve_exact(SEGMENT_BYTES + 1783).ok()?;
-        let Circuit { aux, gates, equations, auxiliary, gm, rotation,switching,br,ks, } = circuit;
+        let Circuit { aux, gates, equations, auxiliary, gm, rotation,switching,columns:LookupColumns{br,ks}, } = circuit;
         let claims=fold::lookup_claims(rotation,switching,br,ks);
         let (pre,lin,first) = kernel::gate_linear(&domain,pre,include_bytes!("scalar.bin"),fuel,&claims[0],&claims[1])?;
         let y = fold::gate_claim(aux, gates, equations, lin, row)?;
@@ -90,7 +100,7 @@ def lane_source(source):
     segment = gate.split("pubstructSegment<'a>{", 1)
     if len(segment) != 2 or "pub" in segment[1].split("}", 1)[0]:
         raise SystemExit("Review retained gate state visibility")
-    for part in (engine, frames, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
+    for part in (engine, frames, columns, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
             raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
 
@@ -330,7 +340,24 @@ use algebra::reduce::{AddReduce, MulReduce};"""
     # four-lane conversions in the extraction so their order is proved.
     if code.count("super::veil::horner(") != 2:
         raise SystemExit("Review the registered Horner call")
-    if code.count("super::veil::gate_product(") != 29:
+    # Pin the work of the addition chain independently of its field value.
+    shift = """fn lookup_shift(mut acc: Cell, count: usize, tail: Cell) -> Cell {
+        let mut i = 0;
+        while i < count {
+            acc = super::veil::gate_product(acc, acc, [0; 4]);
+            i += 1;
+        }
+        super::veil::gate_product(acc, tail, [0; 4])
+    }"""
+    chain = re.search(r"fn lookup_inverse\(x: Cell\) -> Cell \{([^{}]*)\}", code)
+    if compact(shift) not in compact(code) or chain is None:
+        raise SystemExit("Review lookup inversion work")
+    steps = chain[1].strip().splitlines()
+    calls = [re.fullmatch(r"(?:let \w+ = )?lookup_shift\(\w+, (\d+), \w+\);?", line.strip())
+             for line in steps]
+    if len(calls) != 17 or not all(calls) or sum(int(call[1]) for call in calls) != 259:
+        raise SystemExit("Review lookup inversion product count")
+    if code.count("super::veil::gate_product(") != 35:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -485,14 +512,17 @@ def main():
                        "V13ForkModel.lean.in", "V13ForkParent.lean.in",
                        "V13ForkWire.lean.in", "V13ForkWrap.lean.in",
                        "V13CrossMatrix.lean.in", "V13BetaDraw.lean.in", "V13BetaMatrix.lean.in",
-                       "V13BetaRoot.lean.in", "V13PackAdd.lean.in", "V13PackBlind.lean.in",
+                       "V13BetaRoot.lean.in", "V13IndexedWeights.lean.in",
+                       "V13PackAdd.lean.in", "V13PackBlind.lean.in",
                        "V13PackFold.lean.in", "V13PackResult.lean.in", "V13PackStage.lean.in",
                        "V13FactorAppend.lean.in", "V13FactorBlock.lean.in",
                        "V13FactorLoop.lean.in", "V13SumMaskBlock.lean.in",
                        "V13SumMaskLoop.lean.in", "V13SumMaskResult.lean.in",
                        "V13LedgerColumnLoop.lean.in", "V13LedgerColumnResult.lean.in",
                        "V13FactorStage.lean.in", "V13SparseCount.lean.in",
-                       "V13BetaStage.lean.in", "V13LookupLivePath.lean.in",
+                       "V13BetaStage.lean.in", "V13InvChain.lean.in", "V13InvPrefix.lean.in",
+                       "V13InvReverse.lean.in", "V13InvWeights.lean.in", "V13InvWire.lean.in",
+                       "V13InvWrapper.lean.in", "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -636,7 +666,11 @@ def main():
                      "factorColumnsExact", "appendCubicExact", "sumMaskPathRun",
                      "sumcheckColumnsExact", "ledgerColumnRun", "ledgerColumnsExact",
                      "factorStageExact", "stageSparseCount", "liveDiagonalsExact",
-                     "liveLookupCircuit", "liveStageExact", "liveStageUnique"):
+                     "liveLookupCircuit", "liveStageExact", "liveStageUnique",
+                     "lookupSquaresRun", "lookupSquaresExact", "lookupShiftPower",
+                     "lookupInverseExact", "lookupForwardRun", "lookupPrefixExact",
+                     "lookupReverseRun", "lookupWeightsExact", "registeredWeightsExact",
+                     "lookupColumnsExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+inductive LookupSquares (count : Usize) : Four → Usize → Four → ℕ → Prop
+  | stop {a i} (halt : lanes.lookup_shift_loop.body count a i = ok (done a)) :
+      LookupSquares count a i a 0
+  | more {a i b j out n}
+      (step : lanes.lookup_shift_loop.body count a i = ok (cont (b,j)))
+      (tail : LookupSquares count b j out n) : LookupSquares count a i out (n+1)
+
+theorem lookupSquaresRun {count a i out n} (path : LookupSquares count a i out n) :
+    lanes.lookup_shift_loop a count i = ok out := by
+  unfold lanes.lookup_shift_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+theorem lookupSquaresExact (x : K) (count i : Usize) (le : i.val ≤ count.val) :
+    LookupSquares count (bankCell x) i (bankCell (x ^ (2 ^ (count.val-i.val) : ℕ)))
+      (count.val-i.val) := by
+  induction rem : count.val-i.val generalizing i x with
+  | zero =>
+    have stop : ¬ i < count := by change ¬ i.val < count.val; omega
+    rw [pow_zero,pow_one]
+    exact .stop (by simp only [lanes.lookup_shift_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    have lt : i.val < count.val := by omega
+    have cap : count.val ≤ Usize.max := by scalar_tac
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    rw [pow_succ' (2 : ℕ),pow_mul,pow_two]
+    refine .more ?_ (ih (x*x) j (by omega) (by omega))
+    simp only [lanes.lookup_shift_loop.body,ite_eq_left (show i < count from lt),
+      gateProductExact,decodeGateWord,emitZero,add_zero,ej,bind_tc_ok]
+
+theorem lookupShiftPower (x : K) (a b : ℕ) (n : Usize) :
+    lanes.lookup_shift (bankCell (x^a)) n (bankCell (x^b)) =
+      ok (bankCell (x^(a * 2^n.val + b))) := by
+  have path := lookupSquaresExact (x^a) n 0#usize (Nat.zero_le _)
+  rw [show (0#usize).val = 0 from rfl,Nat.sub_zero] at path
+  simp only [lanes.lookup_shift,lookupSquaresRun path,bind_tc_ok,gateProductExact,
+    decodeGateWord,emitZero,add_zero,pow_add,pow_mul]
+
+/-- The fixed exponent is the field cardinality minus two. The prefix
+product is tested for zero before entering this chain. -/
+theorem lookupInverseExact (x : K) (nz : x ≠ 0) :
+    lanes.lookup_inverse (bankCell x) = ok (bankCell x⁻¹) := by
+  have field : x^(WhirParameters.goldExt4Size-2) = x⁻¹ := by
+    apply eq_inv_of_mul_eq_one_left
+    rw [← pow_succ,show WhirParameters.goldExt4Size-2+1 = Fintype.card K-1 by
+      rw [WhirGoldFour.card]; decide]
+    exact FiniteField.pow_card_sub_one_eq_one x nz
+  rw [← field,show bankCell x = bankCell (x^1) by rw [pow_one]]
+  simp only [lanes.lookup_inverse,lookupShiftPower,bind_tc_ok]
+  apply congrArg Result.ok
+  apply congrArg bankCell
+  apply congrArg (fun n : ℕ => x^n)
+  decide
+
+end
+end v13_kernel

@@ -25,36 +25,13 @@ theorem packStepsRun {B : Type}
   | more step _ ih => rw [loop]; simp only [step]; exact ih
 
 private theorem packRead (f : ℕ → K) (i : Usize) (lt : i.val < 32768) :
-    Array.index_usize (lookupWeights f) i = ok (bankCell (f i.val)) := by
-  have read (a : PackedWords) : Array.index_usize a i = ok (a.val[i.val]'(by
-      rw [Array.length_eq]; exact lt)) := by
-    obtain ⟨x,h,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
-      (by rw [Array.length,Array.length_eq]; exact lt))
-    exact h
-  rw [read]
-  simp only [lookupWeights,bankWeights,List.getElem_ofFn]
+    Array.index_usize (lookupWeights f) i = ok (bankCell (f i.val)) :=
+  indexedRead 32768#usize f i lt
 
 private theorem packWrite (f g : ℕ → K) (i : Usize) (lt : i.val < 32768)
     (same : ∀ j, i.val ≠ j → g j = f j) :
-    Array.update (lookupWeights f) i (bankCell (g i.val)) = ok (lookupWeights g) := by
-  have write (a : PackedWords) (x : Four) : Array.update a i x = ok (a.set i x) := by
-    obtain ⟨out,h,rfl⟩ := WP.spec_imp_exists (Array.update_spec a i x
-      (by rw [Array.length,Array.length_eq]; exact lt))
-    exact h
-  rw [write]
-  apply congrArg Result.ok
-  apply Subtype.ext
-  apply List.ext_getElem
-  · rw [Array.length_eq,Array.length_eq]
-  intro j hj hk
-  apply Option.some.inj
-  rw [← List.getElem?_eq_getElem hj,← List.getElem?_eq_getElem hk,
-    Array.set_val_eq,List.getElem?_set,Array.length_eq,ite_eq_left (show i.val < (32768#usize).val from lt)]
-  have bound : j < (32768#usize).val := by rw [Array.length_eq] at hk; exact hk
-  by_cases eq : i.val = j
-  · subst j
-    simp only [ite_true,lookupWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound]
-  simp only [ite_eq_right eq,lookupWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound,same j eq]
+    Array.update (lookupWeights f) i (bankCell (g i.val)) = ok (lookupWeights g) :=
+  indexedWrite 32768#usize f g i lt same
 
 def addSparse (f : ℕ → K) (p : K) (ts : Terms) (k : ℕ) := f k + dense (scaled p ts) k
 
