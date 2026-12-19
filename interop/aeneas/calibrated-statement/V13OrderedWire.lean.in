@@ -1,0 +1,138 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupRetry (challenges Values)
+open WhirHonestLoop (Run parts)
+open WhirLookupRegistration (Setup Sums Draws register)
+open WhirLookupLayout (rows)
+open WhirLookupWeights (items)
+variable {w : World} {n m : ℕ} {pr : Digest} {f a : ℕ}
+    {rs : Fin m → Rows n} {pre post : Input} {ds : Values m} {log : SeedLog}
+
+/-- A witness for each accepted table uses the slice consumed by its
+own retry in the completed branch, including all rejected shifts. -/
+theorem orderedReadsExact (run : Run w (challenges pr f a m rs pre) (post,ds) log) :
+    ∀ i, ∃ xs : List K, xs.length ≤ a ∧
+      xs.find? (accepts (attach (rs i) (ds i).1)) = some (ds i).2 ∧
+      ∃ u v l, ShiftReads pr f w u xs v l ∧ List.Sublist l log := by
+  induction m generalizing pre log with
+  | zero => exact fun i => Fin.elim0 i
+  | succ k ih =>
+    rw [challenges] at run
+    obtain ⟨y,p,q,hy,hq,rfl⟩ := parts run
+    obtain ⟨z,b,c,hz,hc,rfl⟩ := parts hq
+    obtain ⟨⟨endPre,tail⟩,e,g,he,hg,rfl⟩ := parts hc
+    obtain ⟨same,rfl⟩ := WhirHonestLoop.done hg
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj same
+    intro i
+    cases i using Fin.cases with
+    | zero =>
+      obtain ⟨xs,path,size,found,_⟩ := retryReadsExact pr f w _ hz
+      refine ⟨xs,size,found,_,_,_,path,?_⟩
+      exact (List.sublist_append_left _ _).trans (List.sublist_append_right _ _)
+    | succ j =>
+      obtain ⟨xs,size,found,u,v,l,path,sub⟩ := ih he j
+      refine ⟨xs,size,found,u,v,l,path,?_⟩
+      rw [List.append_nil]
+      exact (sub.trans (List.sublist_append_right _ _)).trans (List.sublist_append_right _ _)
+
+variable (s : Setup) (input : OrderedRows (rows s.keys))
+
+theorem orderedBatchExact {ds : Draws s} (sums : Sums s) (delta : K)
+    (run : Run w (challenges pr f a _ (rows s.keys) pre) (post,ds) log)
+    (attempts : a ≤ Usize.max) (count : WhirLookupLayout.count s.keys ≤ Usize.max)
+    (space : (items (register s ds sums delta)).length ≤ Usize.max) :
+    ∃ b : TableBatch (register s ds sums delta),
+      (tableGroups _ b).val = orderedGroups input ds ∧
+      ∀ i, ∃ u v l, ShiftReads pr f w u ((b.source i).draws.val.map fromColumn) v l ∧ List.Sublist l log := by
+  choose xs size found reads using orderedReadsExact run
+  let draws := fun i => (⟨(xs i).map bankCell,by rw [List.length_map]; exact (size i).trans attempts⟩ : Slice Four)
+  have vals (i) : (draws i).val.map fromColumn = xs i := by
+    change ((xs i).map bankCell).map fromColumn = _
+    simp only [List.map_map,Function.comp_def,decodeGateWord]
+    exact List.map_id _
+  let src := fun i => (⟨liveAttach (input i) (ds i).1,draws i,by
+    rw [vals]
+    change (xs i).find? (accepts (attach (rows s.keys i) (ds i).1)) ≠ none
+    rw [found]; simp⟩ : TableSource _)
+  have shift (i) : (src i).z = bankCell (ds i).2 := by
+    change bankCell ((((draws i).val.map fromColumn).find?
+      (accepts (attach (rows s.keys i) (ds i).1))).getD 0) = _
+    rw [vals,found]; rfl
+  have reg : ∀ i, (register s ds sums delta).groups i =
+      WhirLookupWeights.group (src i).table (fromColumn (src i).z) := by
+    intro i
+    change Fin (WhirLookupLayout.count s.keys) at i
+    rw [shift,decodeGateWord]
+    rfl
+  refine ⟨⟨src,reg,count,space⟩,?_,?_⟩
+  · change List.ofFn (fun i => tableOutput (src i)) = _
+    unfold orderedGroups
+    apply congrArg List.ofFn
+    funext i
+    rw [tableOutput,shift]
+  · intro i
+    change Fin (WhirLookupLayout.count s.keys) at i
+    change ∃ u v l, ShiftReads pr f w u ((draws i).val.map fromColumn) v l ∧ List.Sublist l log
+    rw [vals]
+    exact reads i
+
+variable {D S : Type} {ops : LiveXof D S} {d : D}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel attempts : Usize)
+
+include spec prefixEq in
+theorem registeredTablesExact (pr : Digest) (ts : Slice RetryTable)
+    (rep : ts.val = orderedInput input) (v : Vec U8)
+    (width : WhirLookupLayout.length s.keys ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max)
+    (fit : v.val.length + WhirLookupLayout.count s.keys*(1356 + attempts.val*1368) ≤ Usize.max)
+    (budget : WhirLookupLayout.count s.keys*((attempts.val+1)*fuel.val) ≤ Usize.max) :
+    let m := WhirLookupLayout.count s.keys
+    let check := challenges pr fuel.val attempts.val m (rows s.keys) (octets v.val)
+    ∃ out log, live_tables ops shiftTest d v descriptor fuel attempts ts = ok out ∧
+      match out with
+      | none => SeedRun w check none log ∧ seedLimit fuel (m*(attempts.val+1)) log
+      | some (last,pairs,groups,total) => ∃ (draws : Draws s) (k : ℕ),
+          Run w check (octets last.val,draws) log ∧ pairs.val = orderedPairs draws ∧
+          m ≤ k ∧ k ≤ m*attempts.val ∧
+          last.val.length = v.val.length + m*1356 + k*1368 ∧
+          total.val ≤ (m+k)*fuel.val ∧ log.length = total.val + 3*(m+k) ∧
+          (log.map liveOutput).sum = 8*total.val + 64*(m+k) ∧
+          ∀ (sums : Sums s) (delta : K), let reg := register s draws sums delta
+          (items reg).length ≤ Usize.max →
+          ∃ b : TableBatch reg, tableGroups reg b = Vec.deref groups ∧ TablesBuilt reg b ∧
+            ∀ i, ∃ u v l, ShiftReads pr fuel.val w u ((b.source i).draws.val.map fromColumn) v l ∧
+              List.Sublist l log := by
+  intro m check
+  obtain ⟨out,trace,exec,h⟩ := liveTablesExact spec descriptor prefixEq fuel attempts pr width
+    space ts input rep v fit budget
+  refine ⟨out,trace,exec,?_⟩
+  cases h with
+  | stop run cost => exact ⟨run,cost⟩
+  | @hit _ last pairs groups total draws k run ok hp hg lo hi len lower upper cmd bytes =>
+    change pairs.val = orderedPairs draws at hp
+    change groups.val = orderedGroups input draws at hg
+    simp only [show (0#usize).val = 0 from rfl,Nat.zero_add,Nat.add_zero,Nat.mul_zero] at upper cmd bytes
+    refine ⟨draws,k,run,hp,lo,hi,len,upper,cmd,bytes,?_⟩
+    intro sums delta reg room
+    have count : WhirLookupLayout.count s.keys ≤ Usize.max := by
+      have cap : ts.val.length ≤ Usize.max := ts.property
+      rw [rep,orderedInput,List.length_ofFn] at cap
+      exact cap
+    obtain ⟨b,vals,reads⟩ := orderedBatchExact s input sums delta run
+      (by scalar_tac) count room
+    exact ⟨b,Subtype.ext (vals.trans hg.symm),tablesBuiltExact _ b width,reads⟩
+
+end
+end v13_kernel

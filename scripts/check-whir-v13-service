@@ -69,6 +69,45 @@ pub fn draw_table(
         &table,
     )
 }"""
+    ordered = """pub fn draw_tables(
+    slot: u64,
+    salt: super::Salt,
+    mut pre: Vec<u8>,
+    tables: &[LiveTable<'_>],
+    fuel: usize,
+    attempts: usize,
+) -> Option<BranchDraws> {
+    if fuel > (usize::MAX - 34) / 8 {
+        return None;
+    }
+    for table in tables {
+        table.start.checked_add(table.rows.len())?;
+    }
+    if !tables.is_empty() {
+        attempts
+            .checked_add(1)?
+            .checked_mul(fuel)?
+            .checked_mul(tables.len())?;
+        let growth = attempts.checked_mul(1368)?.checked_add(1356)?;
+        pre.try_reserve_exact(growth.checked_mul(tables.len())?)
+            .ok()?;
+    }
+    let domain = Domain::Online(slot, salt).shake();
+    let (post, pairs, groups, trials) = kernel::live_tables(
+        &domain,
+        pre,
+        include_bytes!("scalar.bin"),
+        fuel,
+        attempts,
+        tables,
+    )?;
+    Some(BranchDraws {
+        post,
+        pairs,
+        groups,
+        trials,
+    })
+}"""
     columns = """impl<'a> LookupColumns<'a> {
         /// Return neither column on failure. Scratch can be reused after the last opening.
         pub fn build(rotation:LookupBatch<'_>, switching:LookupBatch<'_>,
@@ -134,7 +173,7 @@ pub fn draw_table(
     segment = gate.split("pubstructSegment<'a>{", 1)
     if len(segment) != 2 or "pub" in segment[1].split("}", 1)[0]:
         raise SystemExit("Review retained gate state visibility")
-    for part in (engine, frames, lookup, columns, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
+    for part in (engine, frames, lookup, ordered, columns, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
             raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
 
@@ -504,7 +543,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex\n"
                         "import FormalProof4FHE.HasteBoots.WhirRegisteredFork\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
-                        "import FormalProof4FHE.HasteBoots.WhirLookupRetry\n"
+                        "import FormalProof4FHE.HasteBoots.WhirLookupRegistration\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
@@ -562,6 +601,8 @@ def main():
                        "V13ShiftData.lean.in", "V13ShiftScan.lean.in", "V13ShiftTry.lean.in",
                        "V13ShiftWalk.lean.in", "V13ShiftWorld.lean.in", "V13TableWire.lean.in",
                        "V13RetryBase.lean.in", "V13RetryLoop.lean.in", "V13RetryTable.lean.in",
+                       "V13OrderedJoin.lean.in", "V13OrderedMatch.lean.in",
+                       "V13OrderedRun.lean.in", "V13OrderedWire.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -717,7 +758,8 @@ def main():
                      "shiftOutputExact", "scanDenomsRun", "scanDenomsExact", "shiftScanExact",
                      "lookupTryExact", "shiftPathRun", "lookupSelectExact", "shiftBuiltExact",
                      "retryReadsExact", "retrySelectExact", "shiftTestExact",
-                     "liveShiftExact", "liveTableExact"):
+                     "liveShiftExact", "liveTableExact", "liveTablesExact", "orderedReadsExact",
+                     "orderedBatchExact", "registeredTablesExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -733,7 +775,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
-         'FormalProof4FHE.HasteBoots.WhirLookupRetry '
+         'FormalProof4FHE.HasteBoots.WhirLookupRegistration '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '

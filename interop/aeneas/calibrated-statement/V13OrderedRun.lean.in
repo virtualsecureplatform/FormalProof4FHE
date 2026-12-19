@@ -1,0 +1,114 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupRetry (challenges Values)
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel attempts : Usize) (pr : Digest)
+    {n : ℕ} (width : n ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max)
+    (ts : Slice RetryTable)
+
+include spec prefixEq width space in
+private theorem orderedLoop {m : ℕ} {rs : Fin m → Rows n} (a : OrderedRows rs)
+    (v : Vec U8) (ps : OrderedPairs) (gs : OrderedGroups) (spent i : Usize)
+    (size : i.val + m = ts.val.length) (pending : ts.val.drop i.val = orderedInput a)
+    (hp : ps.val.length = i.val) (hg : gs.val.length = i.val)
+    (fit : v.val.length + m*(1356 + attempts.val*1368) ≤ Usize.max)
+    (budget : spent.val + m*((attempts.val+1)*fuel.val) ≤ Usize.max) :
+    ∃ out log, live_tables_loop ops shiftTest d v descriptor fuel attempts ts ps gs spent i = ok out ∧
+      OrderedMatch a pr fuel attempts w v ps gs spent out log := by
+  induction m generalizing v ps gs spent i with
+  | zero =>
+    have stop : ¬ i < Slice.len ts := by change ¬ i.val < ts.val.length; omega
+    refine ⟨some (v,ps,gs,spent),[],?_,.hit Fin.elim0 0 rfl (fun j => Fin.elim0 j)
+      (by simp [orderedPairs]) (by simp [orderedGroups]) (by omega) (by simp) (by simp)
+      le_rfl (by simp) (by simp) (by simp)⟩
+    rw [live_tables_loop,loop]
+    simp only [live_tables_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < ts.val.length := by omega
+    have cap : ts.val.length ≤ Usize.max := ts.property
+    rw [orderedInput,List.ofFn_succ,List.drop_eq_getElem_cons lt,List.cons.injEq] at pending
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts i lt)
+    rw [pending.1] at read
+    rw [Nat.succ_mul] at fit budget
+    obtain ⟨result,log,draw,rel⟩ := liveTableExact (a 0) spec descriptor prefixEq fuel attempts pr
+      width v (by omega) (by omega) space
+    rw [live_tables_loop,loop]
+    simp only [live_tables_loop.body,ite_eq_left (show i < Slice.len ts from lt),read,draw,bind_tc_ok]
+    rcases result with _ | ⟨post,y,z,g,used⟩
+    · obtain ⟨fail,lim⟩ := rel
+      refine ⟨none,log,rfl,.stop (orderedStop rs fail) ?_⟩
+      unfold seedLimit at *
+      rw [Nat.succ_mul,Nat.add_mul (k*(attempts.val+1)) (attempts.val+1),Nat.add_mul (k*(attempts.val+1)) (attempts.val+1)]
+      omega
+    obtain ⟨x,t,c,rfl,rfl,rfl,good,first,lo,hi,len,limit,commands,bytes⟩ := rel
+    have plus : c+1 ≤ attempts.val+1 := by omega
+    have bound := limit.trans (Nat.mul_le_mul_right fuel.val plus)
+    obtain ⟨total,add,vt⟩ := WP.spec_imp_exists (Usize.add_spec (x := spent) (y := used) (by omega))
+    obtain ⟨pairs,pushP,vp⟩ := WP.spec_imp_exists (Vec.push_spec ps (bankCell x,bankCell t) (by omega))
+    obtain ⟨groups,pushG,vg⟩ := WP.spec_imp_exists
+      (Vec.push_spec gs (shiftOutput (liveAttach (a 0) x) (bankCell t)) (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    let b : OrderedRows (Fin.tail rs) := fun l => a l.succ
+    obtain ⟨out,tail,step,path⟩ := ih b post pairs groups total j (by omega)
+      (by rw [vj]; exact pending.2)
+      (by rw [vp,List.length_append,List.length_singleton,hp,vj])
+      (by rw [vg,List.length_append,List.length_singleton,hg,vj]) (by omega) (by omega)
+    refine ⟨out,log ++ tail,?_,?_⟩
+    · simp only [add,pushP,pushG,ej,bind_tc_ok]
+      exact step
+    cases path with
+    | stop rest lim =>
+      refine .stop (orderedJoin rs first rest) ?_
+      have max := Nat.mul_le_mul_right (fuel.val+3) plus
+      have maxB := Nat.mul_le_mul_right (8*fuel.val+64) plus
+      rw [Nat.mul_add] at max maxB
+      rw [Nat.mul_left_comm] at maxB
+      unfold seedLimit at *
+      rw [List.length_append,List.map_append,List.sum_append,Nat.succ_mul,Nat.add_mul (k*(attempts.val+1)) (attempts.val+1),Nat.add_mul (k*(attempts.val+1)) (attempts.val+1)]
+      omega
+    | @hit _ last p q final ds count rest ok ph gh low high length lower upper cmd amount =>
+      refine .hit (Fin.cons (x,t) ds) (c+count) (orderedJoin rs first rest) ?_ ?_ ?_
+        (by omega) (by rw [Nat.succ_mul]; omega) (by omega) (by omega) ?_ ?_ ?_
+      · intro j
+        cases j using Fin.cases with
+        | zero => exact good
+        | succ j => exact ok j
+      · rw [ph,vp,List.append_assoc,List.singleton_append,orderedPairs,orderedPairs,List.ofFn_succ]
+        rfl
+      · rw [gh,vg,List.append_assoc,List.singleton_append,orderedGroups,orderedGroups,List.ofFn_succ]
+        rfl
+      · rw [show k+1+(c+count) = c+1+(k+count) by omega,Nat.add_mul]
+        omega
+      · rw [List.length_append]; omega
+      · rw [List.map_append,List.sum_append]; omega
+
+include spec prefixEq width space in
+theorem liveTablesExact {m : ℕ} {rs : Fin m → Rows n} (a : OrderedRows rs)
+    (input : ts.val = orderedInput a) (v : Vec U8)
+    (fit : v.val.length + m*(1356 + attempts.val*1368) ≤ Usize.max)
+    (budget : m*((attempts.val+1)*fuel.val) ≤ Usize.max) :
+    ∃ out log, live_tables ops shiftTest d v descriptor fuel attempts ts = ok out ∧
+      OrderedMatch a pr fuel attempts w v (Vec.with_capacity _ (Slice.len ts))
+        (Vec.with_capacity _ (Slice.len ts)) 0#usize out log := by
+  have len : ts.val.length = m := by rw [input,orderedInput,List.length_ofFn]
+  exact orderedLoop spec descriptor prefixEq fuel attempts pr width space ts a v
+    (Vec.with_capacity _ (Slice.len ts)) (Vec.with_capacity _ (Slice.len ts))
+    0#usize 0#usize (by change 0 + m = _; omega) input rfl rfl fit
+    (by change 0 + _ ≤ _; rw [Nat.zero_add]; exact budget)
+
+end
+end v13_kernel

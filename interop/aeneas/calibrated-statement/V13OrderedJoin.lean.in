@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupRetry (challenges Values)
+
+variable {n m : ℕ} (rs : Fin (m+1) → Rows n) {pr : Digest} {f a : ℕ}
+    {w : World} {pre : Input} {l r : SeedLog}
+
+private theorem orderedStop
+    (first : SeedRun w (challenges pr f a 1 (fun _ => rs 0) pre) none l) :
+    SeedRun w (challenges pr f a (m+1) rs pre) none l := by
+  rw [challenges] at first ⊢
+  cases h : (OracleProgram.run (scalar pr f (label true) pre) (shared w)).run with
+  | mk y ll =>
+    cases y with
+    | none =>
+      unfold SeedRun at first
+      simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,h,OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil] at first
+      have eq : ll = l := congrArg Prod.snd first
+      subst l
+      exact seedStop h
+    | some y =>
+      have draw : SeedRun w (scalar pr f (label true) pre) (some y) ll := h
+      unfold SeedRun at first
+      rw [seedNext draw] at first
+      cases hz : (OracleProgram.run (retry pr f (attach (rs 0) y.2) a y.1) (shared w)).run with
+      | mk z lr =>
+        cases z with
+        | none =>
+          have fail : SeedRun w (retry pr f (attach (rs 0) y.2) a y.1) none lr := hz
+          simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,hz,OracleProgram.run,
+            CanonicalTranscriptSampler.run_pure,List.append_nil] at first
+          have eq : ll ++ lr = l := congrArg Prod.snd first
+          rw [← eq]
+          exact seedJoin draw (seedStop fail)
+        | some z =>
+          simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,hz,challenges,
+            OracleProgram.run,CanonicalTranscriptSampler.run_pure] at first
+          cases first
+
+private theorem orderedJoin {mid : Input} {x t : K}
+    (first : SeedRun w (challenges pr f a 1 (fun _ => rs 0) pre)
+      (some (mid,Fin.cons (x,t) Fin.elim0)) l)
+    {tail : Option (Input × Values m)}
+    (rest : SeedRun w (challenges pr f a m (Fin.tail rs) mid) tail r) :
+    SeedRun w (challenges pr f a (m+1) rs pre)
+      (tail.map fun z => (z.1,Fin.cons (x,t) z.2)) (l ++ r) := by
+  rw [challenges] at first ⊢
+  obtain ⟨y,u,v,hy,hv,rfl⟩ := WhirHonestLoop.parts first
+  obtain ⟨z,p,q,hz,hq,rfl⟩ := WhirHonestLoop.parts hv
+  change (some (z.1,(Fin.cons (y.2,z.2) Fin.elim0 : Values 1)),([] : SeedLog)) =
+    (some (mid,(Fin.cons (x,t) Fin.elim0 : Values 1)),q) at hq
+  have ei : z.1 = mid := congrArg (fun b => (b.1.map Prod.fst).getD []) hq
+  have ep : (y.2,z.2) = (x,t) := congrArg (fun b => (b.1.map (fun a => a.2 0)).getD (0,0)) hq
+  have eq : [] = q := congrArg Prod.snd hq
+  rw [← eq,List.append_nil,List.append_assoc]
+  apply seedJoin hy
+  apply seedJoin hz
+  rw [ei,ep]
+  cases tail with
+  | none => exact seedStop rest
+  | some pair =>
+    rw [← List.append_nil r]
+    apply seedJoin rest
+    rfl
+
+end
+end v13_kernel
