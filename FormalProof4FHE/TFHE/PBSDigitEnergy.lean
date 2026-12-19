@@ -1,13 +1,13 @@
 module
 
-public import FormalProof4FHE.TFHE.PBSMaskEnergy
+public import FormalProof4FHE.TFHE.PBSBodyEnergy
 public import FormalProof4FHE.TFHE.PBSPredictableEnergy
 
 @[expose] public section
 
 /-! Sum the squared signed digits actually used on the extraction path.
-Only mask rows receive the probabilistic cap. The body can depend on
-every mask, key and previous error. -/
+Use the mask-only fallback for the zero key and the two component
+bounds whenever the high secret has a unit coefficient. -/
 
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Energy
 open MeasureTheory ProbabilityTheory Words Words.Fourier.Stockham Projected Gates
@@ -74,6 +74,25 @@ theorem total (x : Tape stock) (he : ¬ energyBad s t c lut (words x)) :
     exact (s.multiplier_le (backend t s) c lut (words x) (brIndex (p := stock) i true r h)).trans
       (by norm_num [maxDigit, stock, tfhepp])
 
+def over (both : Bool) (x : Errors stock) : Prop :=
+  energyBad s t c lut x ∨ (both = true ∧ bodyBad s t c lut x)
+
+theorem capped (both : Bool) (x : Tape stock) (he : ¬ over s t c lut both (words x)) :
+    squares (weight s t c lut) (brTerms stock) x ≤ cap both := by
+  cases both with
+  | false => exact total s t c lut x (fun h => he (.inl h))
+  | true =>
+    rw [squares, reindex]
+    refine le_trans (b := ∑ _ : RoundIdx, ∑ _ : Bool, ∑ _ : Fin stock.levels, (512000:ℝ)) ?_ ?_
+    · refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun b _ => Finset.sum_le_sum fun r _ => ?_
+      rw [row_eq]
+      apply le_of_not_gt
+      cases b
+      · exact fun h => he (.inl ⟨i,r,h⟩)
+      · exact fun h => he (.inr ⟨rfl,i,r,h⟩)
+    · simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, Fintype.card_bool, nsmul_eq_mul]
+      norm_num [cap, bothLimit, stock, tfhepp]
+
 theorem weight_meas (i : ℕ) : Measurable (weight s t c lut i) :=
   words_compute (fun x => (s.multiplier (backend t s) c lut x i : ℝ))
 
@@ -117,34 +136,34 @@ theorem signed (a : ℝ) :
   rw [ringSlot, dite_eq_left hj]
   exact laws.br.draw h
 
-theorem reserve {q : ℚ} (ok : fits 43 q energyProxy = true) :
+theorem reserve {both : Bool} {q : ℚ} (ok : fits 43 q (proxyFor both) = true) :
     ∃ a : ℝ, 0 < a ∧
-      45 * Real.log 2 ≤ a*(1/8-(q:ℝ)) - (stock.bkSD:ℝ)^2 * a^2 * energyLimit / 2 := by
+      45 * Real.log 2 ≤ a*(1/8-(q:ℝ)) - (stock.bkSD:ℝ)^2 * a^2 * (cap both) / 2 := by
   obtain ⟨_,hr,hp,hq⟩ := of_decide_eq_true ok
-  have hpos : (0:ℝ) < energyProxy := by exact_mod_cast hp
+  have hpos : (0:ℝ) < (proxyFor both) := by exact_mod_cast hp
   have hrad : (q:ℝ) < 1/8 := by simpa using (Rat.cast_lt (K := ℝ)).mpr hr
   have h := (Rat.cast_le (K := ℝ)).mpr hq
   push_cast at h
   have hl : Real.log 2 ≤ (logTwoUpper:ℝ) := Real.log_two_lt_d9.le.trans (by norm_num [logTwoUpper])
-  have hh : 2*(energyProxy:ℝ)*(45*Real.log 2) ≤ (1/8-(q:ℝ))^2 :=
+  have hh : 2*((proxyFor both):ℝ)*(45*Real.log 2) ≤ (1/8-(q:ℝ))^2 :=
     le_trans (by gcongr; norm_num) h
-  have he : (energyProxy:ℝ) = energyLimit * (stock.bkSD:ℝ)^2 := by
-    unfold energyProxy; push_cast; rfl
-  refine ⟨(1/8-(q:ℝ))/energyProxy, div_pos (by linarith) hpos, ?_⟩
-  rw [show (stock.bkSD:ℝ)^2 * ((1/8-(q:ℝ))/energyProxy)^2 * energyLimit =
-    (energyProxy:ℝ)*((1/8-(q:ℝ))/energyProxy)^2 by rw [he]; ring]
+  have he : ((proxyFor both):ℝ) = (cap both) * (stock.bkSD:ℝ)^2 := by
+    unfold proxyFor; push_cast; rfl
+  refine ⟨(1/8-(q:ℝ))/(proxyFor both), div_pos (by linarith) hpos, ?_⟩
+  rw [show (stock.bkSD:ℝ)^2 * ((1/8-(q:ℝ))/(proxyFor both))^2 * (cap both) =
+    ((proxyFor both):ℝ)*((1/8-(q:ℝ))/(proxyFor both))^2 by rw [he]; ring]
   field_simp
   linarith
 
-theorem controlled {q : ℚ} (ok : fits 43 q energyProxy = true) :
+theorem controlled {both : Bool} {q : ℚ} (ok : fits 43 q (proxyFor both) = true) :
     (samplingLaw stock ν laws).real {x |
       1/8-(q:ℝ) ≤ |sum (weight s t c lut) noise (brTerms stock) x| ∧
-        ¬ energyBad s t c lut (words x)} ≤ 1/2^45 + 1/2^45 := by
+        ¬ over s t c lut both (words x)} ≤ 1/2^45 + 1/2^45 := by
   obtain ⟨a,ha,hr⟩ := reserve ok
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
     (add_le_add (signed s t c lut ν laws a) (signed s t c lut ν laws (-a))))
   rintro x ⟨hs,hg⟩
-  have he := total s t c lut x hg
+  have he := capped s t c lut both x hg
   have hp := mul_le_mul_of_nonneg_left he
     (by positivity : (0:ℝ) ≤ (stock.bkSD:ℝ)^2*a^2)
   rcases le_abs.mp hs with h|h

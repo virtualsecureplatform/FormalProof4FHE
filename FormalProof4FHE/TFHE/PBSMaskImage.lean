@@ -251,6 +251,18 @@ private theorem mul_basis (d : Poly) : mulPoly d basisZero = d := by
   simp_rw [hd]
   exact (convolve_delta d i.val).trans (value_index d i)
 
+/-- A single unit coefficient suffices to lift all even target polynomials. -/
+theorem secret_image (s : Poly) (j : Index) (hj : |s j| = 1) (z : Poly) :
+    ∃ u, Congr (mulPoly s u) ((2:ℤ) • z) := by
+  exact realize (fun y => mul_rot s y 1) (show (2:ℤ) ∣ 2^32 by decide)
+    basisZero j (by
+      rw [mul_basis]
+      by_cases h : 0 ≤ s j
+      · rw [abs_of_nonneg h] at hj
+        omega
+      · rw [abs_of_neg (not_le.mp h)] at hj
+        omega) z
+
 def shiftDiff (r : ℤ) : AddMonoid.End Poly := rot r - 1
 
 theorem shiftDiff_apply (r : ℤ) (x : Poly) : shiftDiff r x = rot r x - x := rfl

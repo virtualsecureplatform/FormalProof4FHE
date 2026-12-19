@@ -68,10 +68,10 @@ theorem average : (𝔼 k, Real.exp (cost k)) ≤ Real.exp (44/100) := by
 
 def row (r : Fin 3) (v : Poly) : ℝ := ∑ i, (signedDigit 6 3 (v i) r:ℝ)^2
 
-theorem row_tail {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : Spreads f) (r : Fin 3) :
+theorem row_tail256 {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : Spreads f 256) (r : Fin 3) :
     (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^68 := by
   obtain ⟨g,hg⟩ := h
-  choose e he using fun y : Index → Bin => hg (fun i => 128 * (64:ℤ)^r.val * (y i).val)
+  choose e he using fun y : Index → Bin => hg (fun i => 64 * (64:ℤ)^r.val * (y i).val)
   apply perm_bound _ e
   intro a
   let b := fun i y => cost (bin (g a i) r y)
@@ -84,6 +84,7 @@ theorem row_tail {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : S
       apply Finset.sum_le_sum
       intro i _
       obtain ⟨δ,hd,hv⟩ := he y a i
+      rw [show 256 * (64 * (64:ℤ)^r.val * (y i).val) = 128 * (128 * (64:ℤ)^r.val * (y i).val) by ring] at hv
       have hs : |(signedDigit 6 3 (f (e y a) i) r:ℝ)| ≤ (envelope (bin (g a i) r (y i)):ℝ) := by
         exact_mod_cast (show |signedDigit 6 3 (f (e y a) i) r| ≤
             (envelope (bin (g a i) r (y i)):ℤ) from by
@@ -92,6 +93,15 @@ theorem row_tail {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : S
     exact le_trans (by linarith) hh
   · norm_num [Index]
     linarith [Real.log_two_lt_d9]
+
+theorem row_tail {α : Type} [Fintype α] [Nonempty α] {f : α → Poly} (h : Spreads f) (r : Fin 3) :
+    (𝔼 a, flag (512000 < row r (f a))) ≤ 1/2^68 := by
+  apply row_tail256 _ r
+  obtain ⟨g,hg⟩ := h
+  refine ⟨g, fun z => ?_⟩
+  obtain ⟨e,he⟩ := hg (fun i => 2*z i)
+  refine ⟨e, fun a i => ?_⟩
+  simpa only [← mul_assoc, show (128:ℤ)*2 = 256 by decide] using he a i
 end Energy
 
 def energyBad (s : Setup stock) (t : Twiddles) (center : ℤ) (lut : LUT) (x : Errors stock) :=
@@ -139,8 +149,8 @@ theorem heavy_bound (j : RoundIdx) (r : Fin 3) (k : ℕ) (hk : k ≤ stock.n) :
     rw [Finset.expect_add_distrib, Fintype.expect_const, Nat.cast_succ, add_mul, one_mul]
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
-theorem energy_tail :
-    (𝔼 R, flag (energyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^44 := by
+theorem mask_energy45 :
+    (𝔼 R, flag (energyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^45 := by
   refine le_trans (b := 𝔼 R, ∑ j, ∑ r, flag (p.heavy j r (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
@@ -162,6 +172,10 @@ theorem energy_tail :
       (p.heavy_bound j r _ j.isLt.le).trans
         (mul_le_mul_of_nonneg_right (by exact_mod_cast j.isLt.le) (by norm_num))
   norm_num [stock, tfhepp]
+
+theorem energy_tail :
+    (𝔼 R, flag (energyBad (withRing p.s R) p.t p.center p.lut p.x)) ≤ 1/2^44 :=
+  p.mask_energy45.trans (by norm_num)
 end Trial
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive

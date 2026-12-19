@@ -13,7 +13,7 @@ certifies the unchanged 7×2 switch and 3×6 gadget under independent
 uniform prefix and bootstrapping-key masks and independent error words.
 For [stock NAND and XOR](#stock-nand-and-xor), a single $2^{-40}$
 budget covers both gates on the same fresh input pair and sampled keys,
-including each output bit and a strict $1/40$-turn phase radius. Run `scripts/pbs-check stock nand` or
+including each output bit and a strict $1/44$-turn phase radius. Run `scripts/pbs-check stock nand` or
 `scripts/pbs-check stock xor`.
 For the Python variance model and its additional tail assumptions, see
 [Gaussian variance checker](#gaussian-variance-checker).
@@ -156,14 +156,14 @@ center and one Boolean output at a time.
 For any fixed pair of bits, encrypt each bit once. Evaluate NAND and
 XOR on those same two ciphertexts with the same evaluation key.
 **The probability that either output bit is wrong or either output
-phase error reaches $1/40$ turn is at most $2^{-40}$.** Each gate
+phase error reaches $1/44$ turn is at most $2^{-40}$.** Each gate
 alone has a $2^{-41}$ bound. Both statements include key generation.
 
 Measure the shortest circular distance from the phase of the extracted
 level-1 TLWE to the encoding of the correct output, $+2^{29}$ for
 true and $-2^{29}$ for false. In integer units the maximum on success
-is **107,374,182**. The first failing distance is 107,374,183 units.
-The radius is 20% smaller than the previous $1/32$ certificate. The
+is **97,612,893**. The first failing distance is 97,612,894 units.
+The radius is about 9.1% smaller than the previous $1/40$ certificate. The
 older Lean theorems remain available for replay.
 
 ```sh
@@ -188,7 +188,7 @@ digits are stored most significant first. `Gates.row_order` verifies the
 six physical FFT rows are visited in order, three mask rows followed by
 three body rows. The payloads are 6,961,192 and 61,931,520 bytes.
 
-In [`Gates.tightNandXor40`](../FormalProof4FHE/TFHE/PBSTightGates.lean),
+In [`Gates.jointNandXor40`](../FormalProof4FHE/TFHE/PBSTightGates.lean),
 `Gates.encrypt` constructs two 1,025-word inputs. Both calls to
 `Gates.evaluate` use the same prepared tables and ciphertexts. The
 evaluator takes the transform constants, gate, evaluation key and
@@ -234,25 +234,54 @@ specifies the following independent draws, with one shared secret prefix.
 | `nandXorBound` | Both gates together with any certified primitive error laws |
 | `finiteNandXorBound` | Both gates with `--masses FILE` |
 | `stockFailureBound` | The selected gate alone at $2^{-41}$ with the ideal primitive laws |
-| `outputBound` | The selected gate at $2^{-41}$ with radius $1/40$ for any certified pair of primitive error laws |
+| `outputBound` | The selected gate at $2^{-41}$ with radius $1/44$ for any certified pair of primitive error laws |
 | `finiteStockFailureBound` | With `--masses FILE`, the two [checked finite laws](#finite-symmetric-errors) |
-| `failureBound` | A $2^{-40}$ bound with radius $1/27$ turn for any fixed admissible secret, both input suffix masks, the second prefix and all switching masks |
+| `failureBound` | A $2^{-40}$ bound with radius $1/29$ turn for any fixed admissible secret, both input suffix masks, the second prefix and all switching masks |
 
 The fixed-secret theorem only needs the first input prefix and all
 bootstrapping-key masks to be fresh and uniform, independently of
 the two input errors and the evaluation-key error tables. The
-$1/27$ bound covers all secrets, including unusually dense ones.
+$1/29$ bound covers all secrets, including unusually dense ones.
 The per-gate proof works for every gate in the [gate list](#combine-two-fresh-inputs).
-`Gates.tightOutput41` covers each gate separately.
-`Gates.tightNandXor40` uses the same draw for both calls, including
+`Gates.jointOutput41` covers each gate separately.
+`Gates.jointNandXor40` uses the same draw for both calls, including
 both encryptions and the complete evaluation key. The
 [program definitions](../FormalProof4FHE/TFHE/PBSGateCipher.lean)
-also include the previous $1/32$ bounds.
+include the earlier $1/32$ bounds. The $1/40$ theorems remain available in `PBSTightGates`.
 
 The two inputs within one call must be independently encrypted.
 Using one ciphertext for both operands, choosing bits after seeing
 the key, or feeding one gate's output into the next requires separate
 analysis. The radius alone does not establish a fresh input distribution.
+
+#### Checking a fixed secret
+
+Run `scripts/pbs-check stock-key LOW HIGH D` with the **exact nonzero
+counts**. LOW counts ones in the 630-bit prefix. HIGH counts nonzero
+coefficients in all 1024 positions, including the same prefix. Both
+signs of a nonzero ternary coefficient count as one. The checker
+requires $0\le L\le630$ and $L\le H\le L+394$.
+
+```sh
+scripts/pbs-check stock-key 315 578 51
+scripts/pbs-check --tfhepp-proof stock-key 315 578 51 > build/Key51.lean
+scripts/in-container lake env lean -s 64000 build/Key51.lean
+```
+
+For this example the maximum distance is 84,215,045 word units.
+Denominator 52 fails the current budget. A rejection only means the
+requested bound was not certified. Replace the counts and denominator
+with the ones you want to check. The counts are visible in the command
+and certificate. Keep them local if they are sensitive.
+
+The certificate's `failureBound` instantiates [`Gates.keyPair40`](../FormalProof4FHE/TFHE/PBSTightGates.lean).
+It requires proofs of `lowWeight s.key = LOW` and `highWeight s = HIGH` for
+the actual setup. The checker does not read or validate a key file.
+Both gates use the same ciphertexts and evaluation key. For any such
+secret, either a wrong bit or a distance reaching $1/D$ on either output
+has probability at most $2^{-40}$. No secret sampling law is used. The
+first prefix, ring masks, and primitive errors still have the fixed-secret
+requirements above. The proof averages over evaluation-key generation.
 
 #### Where the radius comes from
 
@@ -290,18 +319,37 @@ in bin $k$ is therefore bounded by $a_k=\min(32,|k-32|+1)$, including
 wraparound. Lean sums a cubic upper bound for $\exp(a_k^2/1024)$
 and verifies a mean of at most $\exp(0.44)$.
 
-For a mask row, a sum of squares above 512,000 costs at most
+**Body translations.** The [body proof](../FormalProof4FHE/TFHE/PBSBodyEnergy.lean)
+works with the same primitive draws. With errors fixed, translating a
+row mask by $u$ moves the row body by the negacyclic product $s u$,
+where $s$ is the high secret. For any nonzero admissible $s$, at least
+one coefficient has magnitude one. The [image lemma](../FormalProof4FHE/TFHE/PBSMaskImage.lean)
+then realizes every even polynomial modulo $2^{32}$. The previous
+digit product and rotation difference can realize multiples of 128,
+so the body difference can realize multiples of 256. The smallest
+digit step is 16,384, divisible by 256. The same six-bit argument
+therefore applies separately to both components, including the
+34-unit perturbation. It requires no independence between them.
+
+For either component, a row sum of squares above 512,000 costs at most
 $\exp(1024\cdot0.44-500)\le 2^{-68}$ after a live update.
-The initial mask is zero. Idle rounds preserve the previous state.
-Resampling each possible last live block gives an upper bound of
-$3\cdot630^2\cdot 2^{-68}\le 2^{-44}$ for any mask row to exceed the cap.
-The three body rows keep the worst case of 1,024 digits of magnitude 32.
-Outside this exceptional event the [total energy](../FormalProof4FHE/TFHE/PBSDigitEnergy.lean)
-of the signed path multipliers is at most
+The initial mask is zero. The initial body difference is zero or
+$\pm 2^{30}$ modulo $2^{32}$, so its digits have magnitude at most 16.
+Idle rounds preserve the previous state. Resampling each possible last
+live block gives $3\cdot630^2\cdot 2^{-68}\le 2^{-45}$ per component.
+A union bound costs $2^{-44}$ for the two components together. Outside
+this event the [total energy](../FormalProof4FHE/TFHE/PBSDigitEnergy.lean)
+of all six signed rows per round is at most
 
 $$
-E=630\cdot3(512000+1024\cdot32^2)=2{,}949{,}488{,}640.
+E=630\cdot6\cdot512000=1{,}935{,}360{,}000.
 $$
+
+For the all-zero secret the body translation argument is unavailable.
+The checker instead uses the existing deterministic body bound of
+$1024\cdot32^2$ per row, giving $E=2{,}949{,}488{,}640$ and $L=H=0$.
+Both the sampled and arbitrary-secret certificates verify this branch
+separately. The exact-weight checker selects it when $H=0$.
 
 The row weights depend on earlier errors. For the other averaging order,
 fix the masks and let $S_k$ be the first $k$ weighted errors and $Q_k$
@@ -331,8 +379,11 @@ $$
 
 | Secret | Projection $R$ | FFT | Row tail | Total upper estimate | Strict radius |
 |---|---:|---:|---:|---:|---:|
-| Sampled, $L=409$, $H=694$ | 0.010426 | 0.001734 | 0.012784 | 0.024943 | $1/40$ |
-| Arbitrary, $L=630$, $H=1024$ | 0.020638 | 0.002556 | 0.012784 | 0.035977 | $1/27$ |
+| Sampled, $L=409$, $H=694$ | 0.010426 | 0.001734 | 0.010356 | 0.022514 | $1/44$ |
+| Arbitrary, $L=630$, $H=1024$ | 0.020638 | 0.002556 | 0.010356 | 0.033549 | $1/29$ |
+| Fixed, $L=315$, $H=578$ | 0.007488 | 0.001444 | 0.010356 | 0.019288 | $1/51$ |
+| Fixed, $L=330$, $H=600$ | 0.007949 | 0.001499 | 0.010356 | 0.019803 | $1/50$ |
+| Zero secret | 0.001954 | 0.000003 | 0.012784 | 0.014740 | $1/67$ |
 
 Decimals round up independently. The [joint proof](../FormalProof4FHE/TFHE/PBSTightGates.lean)
 also checks the address. Its deterministic allowance is $163/2048$ turn.
@@ -343,7 +394,7 @@ plus $2758\,(853272570516939/2^{63})^2$.
 | Event per gate | Probability budget |
 |---|---:|
 | Either secret weight exceeds its cutoff | $2^{-44}$ |
-| Any mask row exceeds its energy limit | $2^{-44}$ |
+| Any mask or body row exceeds its energy limit | $2^{-44}$ |
 | Switched mask exceeds the sum limit of 8,192 | $2^{-43}$ |
 | Signed gadget projection reaches $R$ | $2^{-43}$ |
 | Input and switching errors spoil the address | $2^{-44}$ |
@@ -1218,8 +1269,8 @@ extreme input deviations inside the $1/90$ radius at all four lookup
 centers and checks the output radius. For `2 8 9 3` it repeatedly applies
 NAND with identical operands for three steps, regenerating the keys
 for each step and checking the $1/115$ radius. For the stock type it also
-checks the mask-row and total energy limits on a rotation trace, the
-$1/40$ radius for the same operand pair across gates, the
+checks the mask, body and total energy limits on a rotation trace, the
+$1/44$ radius for the same operand pair across gates, the
 signed input phase, word equality against TFHEpp's public gate functions,
 all 32 translations in each prefix position for every gate, a nontrivial
 zero-digit rotation and the 34-unit mask difference bound against

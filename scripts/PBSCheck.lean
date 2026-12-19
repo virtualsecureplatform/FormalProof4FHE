@@ -491,21 +491,21 @@ private def gateProof (g : Tail.Words.Gate) (full : Bool) (table : Option (List 
     "theorem truthTable : [gate.truth false false, gate.truth false true,\n" ++
     s!"    gate.truth true false, gate.truth true true] = {reprStr truth} := by decide +kernel\n" ++
     s!"theorem inputProxy : (Gates.params candidate gate).inputMSE = {g.proxy Tail.Projected.stock} := by decide +kernel\n" ++
-    "theorem accepted : Gates.tight.checkEnergy gate = true := by decide +kernel\n" ++
-    "theorem fixedAccepted : Gates.tightFixed.checkEnergy gate = true := by decide +kernel\n" ++
+    "theorem accepted : Gates.joint.checkAll gate = true := by decide +kernel\n" ++
+    "theorem fixedAccepted : Gates.universal.checkAll gate = true := by decide +kernel\n" ++
     "set_option exponentiation.threshold 1024 in\n" ++
     "set_option maxRecDepth 8000 in\n" ++
     "theorem exactCounts : Exact.tail 0 221 * 2^45 ≤ 2^630 ∧\n" ++
     "    Exact.tail 394 330 * 2^45 ≤ 2^630*3^394 := Exact.checks\n" ++
-    "theorem digitEnergy : Gates.energyLimit = 2949488640 := by decide +kernel\n" ++
-    "theorem weightLimits : Gates.tight.low = 409 ∧ Gates.tight.high = 694 ∧\n" ++
-    "    Gates.tight.units = 11815 ∧ Gates.tightFixed.units = 17425 := by decide +kernel\n" ++
-    "theorem radii : Gates.tight.d = 40 ∧ Gates.tightFixed.d = 27 ∧\n" ++
-    "    (2^32-1)/Gates.tight.d = 107374182 ∧\n" ++
-    "    (2^32-1)/Gates.tightFixed.d = 159072862 := by decide +kernel\n" ++
+    "theorem digitEnergy : Gates.bothLimit = 1935360000 := by decide +kernel\n" ++
+    "theorem weightLimits : Gates.joint.low = 409 ∧ Gates.joint.high = 694 ∧\n" ++
+    "    Gates.joint.units = 11815 ∧ Gates.universal.units = 17425 := by decide +kernel\n" ++
+    "theorem radii : Gates.joint.d = 44 ∧ Gates.universal.d = 29 ∧\n" ++
+    "    (2^32-1)/Gates.joint.d = 97612893 ∧\n" ++
+    "    (2^32-1)/Gates.universal.d = 148102320 := by decide +kernel\n" ++
     (if withNandXor g then
-      "theorem pairAccepted : Gates.tight.checkEnergy .nand = true ∧\n" ++
-      "    Gates.tight.checkEnergy .xorGate = true := by decide +kernel\n"
+      "theorem pairAccepted : Gates.joint.checkAll .nand = true ∧\n" ++
+      "    Gates.joint.checkAll .xorGate = true := by decide +kernel\n"
     else "")
   if !full then return base
   let (data, arg, t) := match table with
@@ -516,17 +516,17 @@ private def gateProof (g : Tail.Words.Gate) (full : Bool) (table : Option (List 
       (if rows == "rows" then " (rows : RowLaws candidate)" else "") ++ " :\n" ++
     "    (Gates.stockExperiment " ++ rows ++ ").real {v |\n" ++
     "      let w := Gates.outputPhase " ++ t ++ " gate a b v\n" ++
-    "      Tail.decodeWord w ≠ gate.truth a b ∨ ¬ Within w.val (encodeWord (gate.truth a b)) (1/40) ∨\n" ++
-    "        107374182 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41 :=\n" ++
-    s!"  Gates.tightOutput41 {t} gate a b {rows}\n"
+    "      Tail.decodeWord w ≠ gate.truth a b ∨ ¬ Within w.val (encodeWord (gate.truth a b)) (1/44) ∨\n" ++
+    "        97612893 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41 :=\n" ++
+    s!"  Gates.jointOutput41 {t} gate a b {rows}\n"
   let together := fun name rows =>
     if withNandXor g then
       "\ntheorem " ++ name ++ arg ++ " (a b : Bool)" ++
         (if rows == "rows" then " (rows : RowLaws candidate)" else "") ++ " :\n" ++
       "    (Gates.stockExperiment " ++ rows ++ ").real {v |\n" ++
-      "      Gates.outside (Gates.outputPhase " ++ t ++ " .nand a b v) (!(a && b)) ∨\n" ++
-      "      Gates.outside (Gates.outputPhase " ++ t ++ " .xorGate a b v) (a != b)} ≤ 1 / 2^40 :=\n" ++
-      s!"  Gates.tightNandXor40 {t} a b {rows}\n"
+      "      Gates.outside44 (Gates.outputPhase " ++ t ++ " .nand a b v) (!(a && b)) ∨\n" ++
+      "      Gates.outside44 (Gates.outputPhase " ++ t ++ " .xorGate a b v) (a != b)} ≤ 1 / 2^40 :=\n" ++
+      s!"  Gates.jointNandXor40 {t} a b {rows}\n"
     else ""
   let result := base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words.Fourier\n" ++ data ++
     "\ntheorem ciphertextProgram" ++ arg ++ " (a b : Bool) (v : Gates.StockDraw) :\n" ++
@@ -538,8 +538,8 @@ private def gateProof (g : Tail.Words.Gate) (full : Bool) (table : Option (List 
     "    (rows : RowLaws candidate) (y : Gate.Mask candidate) {d : Ω → Gates.Samples}\n" ++
     "    (hd : HasLaw d (Gates.samples rows) μ) (m : MaskSource μ) (hi : IndepFun m.draw d μ) :\n" ++
     "    μ.real {ω | Gates.failure " ++ t ++ " gate a b (Gates.drawSetup gate s y (m.draw ω))\n" ++
-    "      (values (Gates.assemble gate (d ω))) (1/27)} ≤ 1 / 2^40 :=\n" ++
-    s!"  Gates.fixedEnergy40 {t} gate a b s rows y hd m hi\n" ++
+    "      (values (Gates.assemble gate (d ω))) (1/29)} ≤ 1 / 2^40 :=\n" ++
+    s!"  Gates.universal40 {t} gate a b s rows y hd m hi\n" ++
     sampled "outputBound" "rows" ++ sampled "stockFailureBound" "(.normal candidate)" ++
     together "nandXorBound" "rows" ++ together "stockNandXorBound" "(.normal candidate)"
   let some m := masses | return result
@@ -552,16 +552,67 @@ private def gateReport (name : String) (g : Tail.Words.Gate) : IO Unit := do
   IO.println s!"Weights ({g.form.left}, {g.form.right}), body offset {g.form.offset} × 2^29. Combined input proxy {g.proxy p} turns²."
   IO.println "PASS at 2^(-40) for every fixed input pair, covering the bit and the output phase."
   IO.println "With sampled stock keys and masks, the per-gate bound is 2^(-41)."
-  IO.println "Exact weight tails use cutoffs 409 and 694. The squared digit sum is capped at 2949488640 outside the energy exception."
-  IO.println "The output radius is < 1/40 turn (at most 107374182 word units)."
+  IO.println "Exact weight tails use cutoffs 409 and 694. For a nonzero secret the mask and body rows each have cap 512000 outside the energy exception."
+  IO.println "Total energy cap 1935360000. The zero key uses the mask-only fallback with cap 2949488640."
+  IO.println "The output radius is < 1/44 turn (at most 97612893 word units)."
   if withNandXor g then
     IO.println "NAND and XOR on the same ciphertexts and keys share a total budget of 2^(-40)."
-  IO.println "With any fixed admissible secret, the 2^(-40) radius is < 1/27 turn."
+  IO.println "With any fixed admissible secret, the 2^(-40) radius is < 1/29 turn."
   IO.println "The first input prefix and ring masks must remain fresh in the fixed-secret case."
   IO.println "Use independent uniform masks and independent certified input and evaluation-key error words."
   IO.println s!"Scales in turns are {p.keySD} for switching and {p.bkSD} for inputs and ring errors."
   IO.println "The stock key shares its uniform binary prefix and has an independent uniform ternary suffix."
   IO.println s!"Use --tfhepp-proof stock {name} to check the local transform table. The sampler law is an assumption."
+
+/-- This interface needs only two counts. No secret coefficients occur in
+the command line or in a generated certificate. -/
+private def keyProof (l : Tail.Primitive.Gates.Limits) (full : Bool)
+    (table : Option (List Point)) : String := Id.run do
+  let header := stockHeader (if full then "import FormalProof4FHE.TFHE.PBSTightGates\n"
+    else "import FormalProof4FHE.TFHE.PBSGateCheck\n")
+  let base := header ++ "open Tail.Primitive\n" ++
+    s!"def limits : Gates.Limits := ⟨{l.low}, {l.high}, {l.d}⟩\n" ++
+    "theorem accepted : limits.checkPair = true := by decide +kernel\n" ++
+    s!"theorem distanceLimit : limits.maxDistance = {l.maxDistance} := by decide +kernel\n"
+  if !full then return base
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  return base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words Tail.Words.Fourier\n" ++ data ++
+    "\nvariable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+    "theorem failureBound" ++ arg ++ " (a b : Bool) (s : Setup stock)\n" ++
+    "    (rows : RowLaws stock) (y : Gate.Mask stock) {d : Ω → Gates.Samples}\n" ++
+    s!"    (lo : lowWeight s.key = {l.low}) (high : highWeight s = {l.high})\n" ++
+    "    (hd : HasLaw d (Gates.samples rows) μ) (m : MaskSource μ) (hi : IndepFun m.draw d μ) :\n" ++
+    "    μ.real {ω | Gates.outsideAt limits (Gates.fixedPhase " ++ t ++
+    " .nand a b s y (m.draw ω) (d ω)) (!(a && b)) ∨\n" ++
+    "      Gates.outsideAt limits (Gates.fixedPhase " ++ t ++
+    " .xorGate a b s y (m.draw ω) (d ω)) (a != b)} ≤ 1 / 2^40 :=\n" ++
+    s!"  Gates.keyPair40 (l := limits) {t} a b s rows y accepted lo high hd m hi\n"
+
+private def keyCommand (emit full withTable : Bool) (args : List String) : IO UInt32 := do
+  let some [low, high, den] := args.mapM String.toNat? | do
+    IO.eprintln "Expected stock-key LOW HIGH D with nonnegative integers."
+    return 2
+  let l : Tail.Primitive.Gates.Limits := ⟨low, high, den⟩
+  unless l.checkPair do
+    IO.eprintln "REJECT"
+    return 1
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | do
+      IO.eprintln "Expected 2048 pairs of integers, one per line."
+      return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  if emit then IO.print (keyProof l full table) else
+    IO.println s!"PASS at 2^(-40) jointly for NAND and XOR with exact secret weights {low} and {high}."
+    IO.println s!"Output radius < 1/{den} turn (at most {l.maxDistance} word units)."
+    IO.println "Requires fresh uniform first prefix and ring masks and independent certified input and key errors."
+    IO.println "Both calls share the two ciphertexts and evaluation key. Probability includes evaluation-key generation."
+  return 0
 
 private def stockProof (full moments : Bool) (table : Option (List Point))
     (program : Option Program) (masses : Option Masses) : String :=
@@ -589,9 +640,9 @@ private def stockCommand (emit full withTable moments : Bool)
     | none => (program.all Program.accepted) && Tail.Projected.check p 49200 &&
         Tail.transformCaps p 45 0 48 .nearest && Tail.componentBudget p 0 48 == 49200
     | some (_, g) =>
-      let sampled := Tail.Primitive.Gates.tight
-      Tail.Primitive.Gates.tightFixed.checkEnergy g && sampled.checkEnergy g &&
-        (!withNandXor g || (sampled.checkEnergy .nand && sampled.checkEnergy .xorGate))
+      let sampled := Tail.Primitive.Gates.joint
+      Tail.Primitive.Gates.universal.checkAll g && sampled.checkAll g &&
+        (!withNandXor g || (sampled.checkAll .nand && sampled.checkAll .xorGate))
   unless ok do
     IO.eprintln "REJECT"
     return 1
@@ -1008,6 +1059,7 @@ private def usage : String :=
   "  [--masses file] [--lut entries center expected] stock    (2^(-40), fresh input, primitive laws)\n" ++
   "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
+  "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
@@ -1045,6 +1097,7 @@ def main (args : List String) : IO UInt32 := do
     | "--table-proof" :: rest => (true, true, rest)
     | _ => (false, false, args)
   if args == ["stock-moments"] then return ← stockCommand emit full withTable true none none
+  if let "stock-key" :: counts := args then return ← keyCommand emit full withTable counts
   if let ["stock-mask", file] := args then
     if withTable then return 2
     return ← maskCommand file emit

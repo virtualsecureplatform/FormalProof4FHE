@@ -16,6 +16,13 @@ run_cmd do
   let names := [
     ``FormalProof4FHE.TFHE.PBSCheck.sound,
     ``FormalProof4FHE.TFHE.GLNoise.ddKeySwitchNoise,
+    ``Tail.Primitive.Gates.jointNandXor40, ``Tail.Primitive.Gates.jointOutput41,
+    ``Tail.Primitive.Gates.universal40, ``Tail.Primitive.Gates.all_source,
+    ``Tail.Primitive.Gates.keyPair40, ``Tail.Primitive.Gates.keyOutput,
+    ``Tail.Primitive.Gates.fixedPhase_eq, ``Tail.Primitive.Gates.outsideAt_iff,
+    ``Tail.Primitive.Energy.capped, ``Tail.Primitive.Energy.row_tail256,
+    ``Tail.Primitive.Trial.body_energy45, ``Tail.Primitive.Trial.mask_energy45,
+    ``Tail.Primitive.Body.advance_spreads, ``Tail.Primitive.secret_image,
     ``Tail.Primitive.Gates.tightNandXor40, ``Tail.Primitive.Gates.tightOutput41,
     ``Tail.Primitive.Gates.fixedEnergy40, ``Tail.Primitive.Gates.energy_source,
     ``Tail.Primitive.Gates.outside_iff, ``Tail.Primitive.Exact.probability,

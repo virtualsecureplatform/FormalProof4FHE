@@ -42,12 +42,15 @@ For [stock NAND and XOR](docs/PBSCheck.md#stock-nand-and-xor), run
 Add `--tfhepp-proof` before `stock` to export the full proof with the
 local transform table. For any fixed pair of bits, the two gates may
 share both fresh input ciphertexts and evaluation keys. The probability
-of a wrong result or a phase error of at least `1/40` turn is at most
+of a wrong result or a phase error of at least `1/44` turn is at most
 `2^-41` per gate and `2^-40` for the pair over the stock draws.
 The bound covers the output TLWE after extraction, with an inclusive
-limit of 107,374,182 word units. Lean counts the secret weights exactly
-and bounds the energy of the actual signed gadget digits. With any admissible
-fixed secret, the certificate gives a `1/27`-turn radius.
+limit of 97,612,893 word units. Lean counts the secret weights exactly
+and bounds the squared gadget digits of both the mask and body. With any admissible
+fixed secret, the certificate gives a `1/29`-turn radius.
+Use `scripts/pbs-check stock-key 315 578 51` for the example with 315
+nonzeros in the prefix and 578 in the full key. The joint radius for
+these exact weights is below `1/51` turn.
 
 For arbitrary fixed masks, run `scripts/pbs-check search tfhepp 40 fresh rn45`.
 The worst-case rounding check selects `8 2 3 8`. Add `--tfhepp-proof` before

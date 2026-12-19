@@ -30,6 +30,13 @@ def tightFixed : Limits := ⟨630, 1024, 27⟩
 def energyLimit : Nat := 630 * 3 * (512000 + 1024 * 32^2)
 def energyProxy : Rat := energyLimit * stock.bkSD^2
 
+/-- The two components use separate tail bounds over the same fresh masks. -/
+def bothLimit : Nat := 630 * 6 * 512000
+def cap (both : Bool) := if both then bothLimit else energyLimit
+def proxyFor (both : Bool) : Rat := cap both * stock.bkSD^2
+def joint : Limits := ⟨409, 694, 44⟩
+def universal : Limits := ⟨630, 1024, 29⟩
+
 namespace Limits
 
 /-- Signed mask projection at tilt 16384, plus the body roundings. -/
@@ -44,10 +51,29 @@ def check (l : Limits) (g : Gate) : Bool :=
     fits 43 (lowRadius (params stock g)) (addressProxy (params stock g)) &&
     fits 43 (outputBudget stock l.units l.rounding (1/l.d)) (outputProxy stock)
 
-def checkEnergy (l : Limits) (g : Gate) : Bool :=
+def checkMode (l : Limits) (both : Bool) (g : Gate) : Bool :=
   decide (8 < l.d) && valid (params stock g) &&
     fits 43 (lowRadius (params stock g)) (addressProxy (params stock g)) &&
-    fits 43 (outputBudget stock l.units l.rounding (1/l.d)) energyProxy
+    fits 43 (outputBudget stock l.units l.rounding (1/l.d)) (proxyFor both)
+
+def checkEnergy (l : Limits) (g : Gate) := l.checkMode false g
+
+/-- A zero high weight forces the entire subset key to be zero. -/
+def zeroCase (l : Limits) : Limits := ⟨0, 0, l.d⟩
+
+def checkAll (l : Limits) (g : Gate) : Bool :=
+  l.checkMode true g && l.zeroCase.checkEnergy g
+
+/-- Exact weights include the binary prefix in the high count. -/
+def feasible (l : Limits) : Bool :=
+  decide (l.low ≤ 630 ∧ l.low ≤ l.high ∧ l.high ≤ l.low + 394)
+
+def checkKey (l : Limits) (g : Gate) : Bool :=
+  l.feasible && l.checkMode (l.high != 0) g
+
+def checkPair (l : Limits) := l.checkKey .nand && l.checkKey .xorGate
+
+def maxDistance (l : Limits) := (2^32-1)/l.d
 
 end Limits
 

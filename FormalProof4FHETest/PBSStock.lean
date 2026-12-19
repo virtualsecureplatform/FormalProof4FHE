@@ -45,6 +45,22 @@ example (t : Stockham.Twiddles) (b : Bool) :
 -- Gate inputs contribute independent signed errors before switching.
 example : Gate.nand.proxy stock = 2 * stock.bkSD^2 := by decide +kernel
 example : Gate.xorGate.proxy stock = 8 * stock.bkSD^2 := by decide +kernel
+example : Gates.joint.checkAll .nand && Gates.joint.checkAll .xorGate := by decide +kernel
+example : Gates.bothLimit = 1935360000 ∧ Gates.joint.maxDistance = 97612893 := by decide +kernel
+example : Gates.universal.maxDistance = 148102320 := by decide +kernel
+example : ({ Gates.joint with d := 45 } : Gates.Limits).checkAll .xorGate = false := by decide +kernel
+example : Gates.joint.checkEnergy .nand = false := by decide +kernel
+example : (Gates.Limits.mk 315 578 51).checkPair = true := by decide +kernel
+example : (Gates.Limits.mk 315 578 52).checkPair = false := by decide +kernel
+example : (Gates.Limits.mk 0 0 67).checkPair = true := by decide +kernel
+example : (Gates.Limits.mk 0 0 68).checkPair = false := by decide +kernel
+example : (Gates.Limits.mk 0 0 68).checkMode true .nand = true := by decide +kernel
+example : (Gates.Limits.mk 1 0 29).checkPair = false := by decide +kernel
+example : (Gates.Limits.mk 100 495 29).checkPair = false := by decide +kernel
+example : (Gates.Limits.mk 631 1024 29).checkPair = false := by decide +kernel
+example : Gates.distance ⟨2^29 + 97612893, by decide⟩ true = 97612893 := by decide +kernel
+example : Gates.distance ⟨2^32 - 2^29 - 97612894, by decide⟩ false = 97612894 := by decide +kernel
+
 example : Gates.fixed.check .nand && Gates.sampled.check .xorGate := by decide +kernel
 example : ({ Gates.tightFixed with d := 28 } : Gates.Limits).checkEnergy .nand = false := by decide +kernel
 example : ({ Gates.tight with d := 41 } : Gates.Limits).checkEnergy .xorGate = false := by decide +kernel
