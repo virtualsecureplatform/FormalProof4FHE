@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+variable {k : ℕ} (r : WhirGateCubic.Vec (k+1)) (cap : 2^k ≤ Usize.max)
+
+def fracStack (i : Fin (k+1)) : Slice Four :=
+  ⟨fracWeightList r i,by
+    rw [fractionWeightCount,pairs]
+    split
+    · exact le_trans (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)) cap
+    · exact Nat.zero_le _⟩
+
+theorem fractionStackLayout (i : Fin (k+1)) :
+    (fracStack r cap i).val.length = pairs k i.val ∧
+    (i.val = k → (fracStack r cap i).val = []) ∧
+    (i.val+1 = k → (fracStack r cap i).val = [bankCell 1]) := by
+  refine ⟨fractionWeightCount r i,?_,?_⟩
+  · intro eq
+    simp [fracStack,fracWeightList,eq]
+  · intro eq
+    change fracWeightList r i = _
+    rw [fracWeightList,ite_eq_left (by omega),eq,fractionWeightOne]
+
+/-- Stack entries are built from high to low, and popped from low to
+high. Every nontrivial entry comes from the preceding Rust result. -/
+theorem fractionStackStep (i : Fin (k+1)) (lt : i.val+1 < k) :
+    let j : Fin (k+1) := ⟨i.val+1,by omega⟩
+    let v := fracStack r cap j
+    ∃ out, lanes.fractions.suffix v (bankCell (r j)) = ok out ∧
+      Vec.deref out = fracStack r cap i ∧
+      WriterLoop (fracSuffixBody v (bankCell (r j))) (Vec.new _,0#usize) out (pairs k (i.val+1)) := by
+  let j : Fin (k+1) := ⟨i.val+1,by omega⟩
+  let v := fracStack r cap j
+  have prev : v.val = fracWeights r (j.val+1) k := ite_eq_left lt
+  have len : v.val.length = pairs k j.val := fractionWeightCount r j
+  have fits : 2*v.val.length ≤ Usize.max := by
+    rw [len,WhirNativeFractionCost.width (show j.val < k from lt)]
+    exact le_trans (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)) cap
+  obtain ⟨out,run,post,path⟩ := fractionSuffixExact r j k lt v prev fits
+  rw [len] at path
+  refine ⟨out,run,Subtype.ext ?_,path⟩
+  change out.val = fracWeightList r i
+  rw [post,fracWeightList,ite_eq_left (by omega)]
+
+end
+end v13_kernel

@@ -81,7 +81,7 @@ theorem switchingUnique : unique (keys ks) = List.ofFn switchingKey := by
   rw [switchingKeys,unique,← List.map_ofFn]
   exact (uniqueMap switchingKey switchingInjective _ []).trans (by rw [order,List.map_ofFn,Function.comp_id])
 
-private theorem readKey {n : ℕ} {xs : List Key} {f : Fin n → Key}
+theorem readKey {n : ℕ} {xs : List Key} {f : Fin n → Key}
     (eq : xs = List.ofFn f) (i : Fin xs.length) (j : Fin n) (same : i.val = j.val) :
     xs.get i = f j := by
   subst xs

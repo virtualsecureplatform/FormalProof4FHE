@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+def fracRowBody (rot : Bool) (group height : Usize) (st : Vec (Vec U64) × Usize) :=
+  comparison_rows_loop.body rot group height st.1 st.2
+
+def fracRowValues (vs : Vec (Vec U64)) := vs.val.map fun row => row.val.map laneField
+
+theorem fractionRowsExact (rot : Bool) (group height : Usize)
+    (xs : ℕ → List Goldilocks) (small : height.val ≤ 1024)
+    (entry : ∀ j : U64, j.val < height.val → FracEntry (comparison_entry rot group j) (xs j.val)) :
+    ∃ out, comparison_rows rot group height = ok out ∧
+      fracRowValues out = writerList height.val xs ∧
+      WriterLoop (fracRowBody rot group height) (Vec.new _,0#usize) out height.val := by
+  have cap : height.val ≤ Usize.max := small.trans (by scalar_tac)
+  have rows (l : ℕ) : ∃ v, l < height.val →
+      (∀ j : U64, j.val = l → comparison_entry rot group j = ok v) ∧ v.val.map laneField = xs l := by
+    by_cases lt : l < height.val
+    · let j := UScalar.cast .U64 (counter l)
+      have h : j.val = l := by
+        unfold j
+        rw [UScalar.cast_val_eq,counterVal (by omega)]
+        exact Nat.mod_eq_of_lt (lt.trans_le (small.trans (by decide)))
+      obtain ⟨row,run,eq⟩ := entry j (by omega)
+      rw [h] at eq
+      exact ⟨row,fun _ => ⟨fun k hk => (show j = k by scalar_tac) ▸ run,eq⟩⟩
+    · exact ⟨Vec.new _,fun h => False.elim (lt h)⟩
+  choose f hf using rows
+  obtain ⟨out,path,post⟩ := writerCollect (fracRowBody rot group height) height.val f cap
+    (by
+      intro a i _ hi b j push add
+      have cast : (UScalar.cast .U64 i).val = i.val := by
+        rw [UScalar.cast_val_eq]
+        exact Nat.mod_eq_of_lt (hi.trans_le (small.trans (by decide)))
+      simp only [fracRowBody,comparison_rows_loop.body,ite_eq_left (show i < height from hi),
+        lift,bind_tc_ok,(hf _ hi).1 _ cast,push,add])
+    (by
+      intro a i hi
+      have stop : ¬ i < height := by change ¬ i.val < height.val; omega
+      simp only [fracRowBody,comparison_rows_loop.body,ite_eq_right stop])
+    (Vec.new _) 0#usize rfl (Nat.zero_le _)
+  refine ⟨out,path.run,?_,path⟩
+  rw [fracRowValues,post,writerList,writerList,List.map_ofFn,List.ofFn_inj]
+  exact funext fun i => (hf _ i.isLt).2
+
+end
+end v13_kernel
