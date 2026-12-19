@@ -644,21 +644,25 @@ below concern different events.
 * [Triple.child41 and Triple.children40](../FormalProof4FHE/TFHE/PBSTripleStock.lean)
   bound each child's failure at radius $1/44$ by $2^{-41}$ and the union
   by $2^{-40}$. The proof checks each marginal under the same joint draw.
-* [Triple.enabled40 and Triple.parent_residual](../FormalProof4FHE/TFHE/PBSAdaptiveFinal.lean)
-  concern the event $F$ that both children are within $1/42$ turn of
-  their intended encodings and the parent misses that same strict
-  radius. Write $E$ for at least one nonzero parent switch digit.
-  Both results allow feeding the same child output to both parent inputs.
+* [Triple.parent40](../FormalProof4FHE/TFHE/PBSThreeNand.lean) bounds
+  the probability of $F$ by $2^{-40}$. Here $F$ means both parent inputs
+  are within $1/42$ turn of their intended encodings and the parent
+  misses that same strict radius. This covers both $\mathrm{NAND}(y,z)$
+  and $\mathrm{NAND}(y,y)$.
+
+This is a joint probability over the full primitive draw. No conditioning
+on child success or on switch digits is needed. Combining
+[Triple.parent_residual](../FormalProof4FHE/TFHE/PBSAdaptiveFinal.lean)
+with the all-zero bound below gives
 
 $$
-\Pr(F\cap E)\le 6815/2^{53}+2^{-630}<2^{-40},\qquad
-\Pr(F)\le 6815/2^{53}+2^{-630}+\Pr(\mathrm{dormancy}).
+\Pr(F)\le 6815/2^{53}+2^{-630}+2^{-68}<2^{-40}.
 $$
 
-The first probability is joint. There is no division by the probability
-that the children succeed or that a parent digit is nonzero.
-**The unconditional parent certificate remains open.** With this
-allocation the remaining allowance is $1377/2^{53}-2^{-630}$.
+Including inherited failures, `Triple.circuit39` bounds the probability
+of any used gate missing its radius by $2^{-39}$. `Triple.output39`
+gives the same bound for a wrong final decoded bit or a missed final
+radius. The $2^{-40}$ budget applies per gate.
 
 #### Adaptive evaluation-key rows
 
@@ -699,7 +703,7 @@ uses permutations preserving the parent query to obtain a factor of
 $2^{-18}$ on the original row tail. No new row or mask is sampled at
 evaluation time.
 
-#### Remaining all-zero case
+#### Bounding the all-zero switch digits
 
 [Triple.dormancy](../FormalProof4FHE/TFHE/PBSAdaptiveBudget.lean)
 requires every parent switch digit to vanish and at least one of the
@@ -709,8 +713,29 @@ proves that the signed key-switch row sum is exactly zero on that branch.
 [Triple.inactive_range](../FormalProof4FHE/TFHE/PBSTripleSilent.lean)
 restricts all 394 suffix words to $[-2^{17},2^{17})$ modulo $2^{32}$.
 For a repeated child, `Triple.repeated_range` restricts the original child
-words to intervals around zero and the half turn. These restrictions
-alone give no probability estimate without a joint distribution bound.
+words to intervals around zero and the half turn. [Dormant.inactive_bound](../FormalProof4FHE/TFHE/PBSDormantBound.lean)
+bounds the probability of the entire all-zero event by $2^{-68}$.
+
+1. [Extraction](../FormalProof4FHE/TFHE/PBSDormantExtract.lean) puts eight
+   coefficients of the sum of the child masks in a small box. At any
+   round with a nonzero sum of gadget digit polynomials, permutations of
+   the shared ring mask give $1024^8$ separated translations. At most one
+   can meet the [enlarged box](../FormalProof4FHE/TFHE/PBSDormantBox.lean),
+   even allowing 17 units of numerical error per child.
+2. In later rounds with complete digit cancellation the ideal sum is
+   unchanged and the actual sum moves by at most 34 units per round.
+   [Rewinding](../FormalProof4FHE/TFHE/PBSDormantLast.lean) to the last
+   noncancelling round and taking a union over 630 rounds costs at most
+   $2^{-70}$.
+3. If all rounds cancel, a repeated child cannot have started rotating.
+   For two children, a differing angle after the first child starts
+   forces a small rotation difference. The [last live round](../FormalProof4FHE/TFHE/PBSDormantRotate.lean)
+   bounds this case by another $2^{-70}$.
+4. [Original input mask permutations](../FormalProof4FHE/TFHE/PBSDormantAngles.lean)
+   bound each of two exceptional events by $2^{-80}$, namely eight initial
+   zero angles or eight subsequent angles matching the second child.
+   All permutations act on the original samples. The proof needs no
+   independence between the two bootstrapped masks.
 
 #### Why the linear history test disappears
 

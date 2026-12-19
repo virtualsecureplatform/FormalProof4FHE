@@ -1,6 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAdaptiveFinal
-import FormalProof4FHE.TFHE.PBSTripleSilent
+import FormalProof4FHE.TFHE.PBSThreeNand
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -219,6 +218,14 @@ example (t : Stockham.Twiddles) (i j k l : Bool) (v : Sample) :
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (reuse i j k l : Bool) :
     (law rows).real {v | parentFail t reuse i j k l v ∧ enabled t reuse i j k l v} ≤ 1/2^40 :=
   enabled40 t reuse i j k l rows
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (i j k l : Bool) :
+    (law rows).real (Set.ofPred (parentFail t true i j k l)) ≤ 1/2^40 :=
+  parent40 t true i j k l rows
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (reuse i j k l : Bool) :
+    (law rows).real (Set.ofPred (anyFail t reuse i j k l)) ≤ 1/2^39 :=
+  circuit39 t reuse i j k l rows
 
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (i j k l : Bool) :
     (law rows).real (Set.ofPred (parentFail t false i j k l)) ≤
