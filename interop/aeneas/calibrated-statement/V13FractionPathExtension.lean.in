@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+open WhirProofRounds (Queries)
+open WhirHonestTree (layer proof)
+open WhirConcreteV13Profile (aux)
+open WhirMultiProof (Raw Quartic plain ext)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirOpeningRows (lanes Flat)
+variable {T : Usize} {data : Array Usize T} {q : Queries} {v : Ids} {p : NodePlan}
+    (w : World)
+
+open WhirNativeFractionExtensionCode (code)
+open WhirMultiProof (extValue)
+open WhirClaimWords (decoded)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) {W : Usize} (slots : W.val = 2^k)
+
+variable {depth : Usize} (order : OpeningOrder depth data q v p)
+    (short : depth.val ≤ 15) (draws : T.val ≤ 106)
+
+def copyExt (n : Usize) := Array.Insts.CoreMarkerCopy n copyBase
+
+def extOpened (short : depth.val ≤ 15) (q : Queries) (v : Ids) (p : NodePlan) :=
+  TreeOpening w depth short q v p (copyExt W) (symbolsAt fft b k d fit bits a slots)
+    (widthRep k W slots).read (code b k d a) (extensionLeaves fft b k d r fit bits a w)
+    (layer w (fun i => ext aux r.val i) (code b k d a))
+
+include order draws in
+theorem readExtensionTree (dep : depth.val = b) :
+    ∃ out : body.Opening W,
+      extOpened w fft b k d r fit bits a slots short q v p out.blocks out.path ∧
+      (openingRep k W slots).read out =
+        WhirHonestQueries.opening w aux r.val b (code b k d a) q.unique := by
+  have leaf : ∀ i < 2^depth.val, extensionLeaves fft b k d r fit bits a w i =
+      layer w (fun j => ext aux r.val j) (code b k d a) i := by
+    intro i hi
+    have small : 2^k < (2:ℕ)^64 := Nat.pow_lt_pow_right (by decide) (by omega)
+    have cap : i < 2^64 := hi.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
+    simp only [extensionLeaves,extensionCellsExact,extensionFrameExact _ _ small,
+      trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt cap]
+    rfl
+  obtain ⟨cells,nodes,h⟩ := openTree w order short draws (copyExt W)
+    (symbolsAt fft b k d fit bits a slots) (widthRep k W slots).read (code b k d a) _ _
+    (fun i hi => symbolsRead fft b k d fit bits a slots i (by rw [← dep]; exact hi)) leaf
+  refine ⟨⟨cells,nodes⟩,h,?_⟩
+  have proof := h.siblings
+  rw [dep] at proof
+  exact congrArg₂ WhirProofRounds.Opening.mk h.selected proof
+
+end
+end v13_kernel

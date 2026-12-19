@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+open WhirProofRounds (Queries)
+open WhirHonestTree (layer proof)
+open WhirConcreteV13Profile (aux)
+open WhirMultiProof (Raw Quartic plain ext)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirOpeningRows (lanes Flat)
+variable {T : Usize} {data : Array Usize T} {q : Queries} {v : Ids} {p : NodePlan}
+    (w : World)
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+variable {ordered : Array Usize 106#usize} (h : OpeningOrder 15#usize ordered q v p)
+    (fft : FFTBackend) (a : Rows) (r : Row) (mf : MaskFFT) (m : Memory)
+local notation "RowAt" => WhirHonestSource.blocks (generator 17) a baseHalf r
+local notation "MaskAt" => WhirHonestSource.mask (generator 17) (fun k => pad m (4*k))
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionPathGroups (four pathOf)
+variable (be : Row → FFTBackend) (c : Commitments) (t : Table) (ok : Accepted (groups c) t)
+local notation "RowsAt" => WhirHonestSource.blocks (generator 17) a baseHalf
+local notation "BaseAt" => WhirHonestBase.opening w aux t RowsAt MaskAt (Queries.unique q)
+
+def openingBase (vals : Row → Vec Four) (mask : Vec (Array U64 16#usize))
+    (nodes : Row → AuthLayer) (tail : AuthLayer) : body.Base :=
+  ⟨⟨List.ofFn vals,by rw [List.length_ofFn]; rfl⟩,mask,
+    ⟨List.ofFn nodes,by rw [List.length_ofFn]; scalar_tac⟩,tail⟩
+
+structure BaseTreeReads (out : body.Base) : Prop where
+  issued : ∃ vals mask nodes tail,
+    out = openingBase vals mask nodes tail ∧
+    (∀ j, baseOpened w (be j) a j q v p (vals j) (nodes j)) ∧
+    maskOpened w mf m q v p mask tail
+  read : baseRep.read out = BaseAt
+
+include h ok in
+theorem readBaseTreeReads : ∃ out, BaseTreeReads (q := q) (v := v) (p := p) w a mf m be t out := by
+  choose vals nodes run using (fun j => readBaseTree w h (be j) a j)
+  obtain ⟨mask,tail,opened⟩ := readMaskTree w h mf m
+  refine ⟨openingBase vals mask nodes tail,⟨vals,mask,nodes,tail,rfl,run,opened⟩,?_⟩
+  have row : (arrayRep 4#usize (vectorRep scalarRep)).read (openingBase vals mask nodes tail).rows =
+      (BaseAt).rows := by
+    funext j
+    simp only [arrayRep,getArray,openingBase,List.getElem_ofFn]
+    exact (run j).selected
+  have paths : (vectorRep (vectorRep hashRep)).read (openingBase vals mask nodes tail).paths =
+      (BaseAt).paths := by
+    rw [WhirNativeFractionPathGroups.four w aux c t _ _ ok]
+    change (List.ofFn nodes).map (vectorRep hashRep).read = _
+    rw [List.map_ofFn]
+    exact congrArg (List.ofFn (n := 4) (α := List Digest))
+      (show ((vectorRep hashRep).read ∘ nodes) = pathOf w aux RowsAt q.unique from
+        funext fun j => (run j).siblings)
+  have data : (vectorRep (arrayRep 16#usize rawRep)).read mask = (BaseAt).masks := opened.selected
+  have auth : (vectorRep hashRep).read tail = (BaseAt).maskPath := opened.siblings
+  change WhirProofProgram.Base.mk _ ((vectorRep (arrayRep 16#usize rawRep)).read mask)
+    _ ((vectorRep hashRep).read tail) = _
+  rw [row,paths,data,auth]
+
+end
+end v13_kernel

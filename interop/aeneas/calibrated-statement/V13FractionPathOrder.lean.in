@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (depth : Usize) (data : Ids)
+
+structure PathWork (out : NodePlan) : Prop where
+  run : whir_path data depth = ok out
+  outer : WriterLoop (pathBody depth) (data,Vec.new Ids,0#usize) out depth.val
+  inner : PathLog data depth.val (visits depth.val (locationsOf data))
+  levels : layersOf out = plan depth.val (locationsOf data)
+
+theorem pathWork (small : depth.val ≤ 15) (shape : Shape depth.val (locationsOf data)) :
+    ∃ out, PathWork depth data out := by
+  obtain ⟨out,run,log,eq⟩ := pathLoop depth data depth.val (Vec.new Ids) 0#usize
+    small shape rfl (Nat.zero_add _)
+  exact ⟨out,run.run,run,log,eq⟩
+
+open WhirProofRounds (Queries)
+open WhirNativeFractionPath (bound visitBound pathBound exactShape)
+variable {T : Usize} (draws : Array Usize T) (q : Queries)
+
+structure OpeningOrder (v : Ids) (p : NodePlan) : Prop where
+  source : rawIndices draws = q.ordered
+  shape : Shape depth.val q.unique
+  sorted : ∃ n, DistinctWork draws v n
+  indices : locationsOf v = q.unique
+  path : PathWork depth v p
+  layout : layersOf p = plan depth.val q.unique
+  leaves : q.unique.length ≤ T.val
+  iterations : visits depth.val q.unique ≤ bound depth.val T.val
+  reads : (layersOf p).flatten.length ≤ bound (depth.val-1) T.val + 1
+  exact : (layersOf p).flatten.length + q.unique.length = visits depth.val q.unique + 1
+
+theorem openingOrder (small : depth.val ≤ 15) (pos : 0 < depth.val)
+    (ok : Shape depth.val q.unique) (rep : rawIndices draws = q.ordered) :
+    ∃ v p, OpeningOrder depth draws q v p := by
+  obtain ⟨v,n,sorted⟩ := distinctWork draws
+  have eq : locationsOf v = q.unique := by rw [sorted.exact,rep]; rfl
+  have size : q.unique.length ≤ T.val := by
+    rw [← eq,locationsOf,List.length_map]; exact sorted.cap
+  obtain ⟨p,path⟩ := pathWork depth v small (by rw [eq]; exact ok)
+  have layout := path.levels
+  rw [eq] at layout
+  refine ⟨v,p,rep,ok,⟨n,sorted⟩,eq,path,layout,size,visitBound ok _ size,?_,?_⟩
+  · rw [layout]
+    cases h : depth.val with
+    | zero => omega
+    | succ k =>
+      rw [h] at ok
+      exact pathBound ok _ size
+  · rw [layout]; exact exactShape ok
+
+end
+end v13_kernel

@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (data ps ms : Ids) (i x : Usize) (xs : List Usize)
+
+variable (state : LevelState data ps ms i (x :: xs)) (a : Ids) (j : Usize)
+    (moved : j.val = i.val+1) (drop : data.val.drop j.val = xs)
+    (up : locationsOf a = locationsOf ps ++ [x.val/2])
+
+include state moved drop up in
+theorem levelPair {y k : Usize} {ys : List Usize} (left : xs = y :: ys)
+    (both : paired x.val y.val)
+    (more : k.val = j.val+1) (rest : data.val.drop k.val = ys)
+    (run : levelBody data (ps,ms,i) = ok (cont (a,ms,k))) :
+    LevelStep data ps ms i (x :: xs) a ms k ys := by
+  cases left.symm
+  have pos := (openHead data j drop).1
+  change j.val < data.val.length at pos
+  have pa := congrArg List.length up
+  have pp := state.ps
+  have mm := state.ms
+  simp only [locationsOf,List.length_map,List.length_append,List.length_cons,List.length_nil]
+    at pa pp mm
+  refine ⟨run,⟨by omega,rest,by omega,by omega,fun v h => state.small v
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))⟩,?_,?_,?_,?_⟩
+  · simp
+  · simp only [List.map_cons,parents,ite_eq_left both,List.length_cons]
+  · simp only [List.map_cons,up,parents,ite_eq_left both,List.append_assoc,
+      List.cons_append,List.nil_append]
+  · simp only [List.map_cons,gaps,ite_eq_left both]
+
+theorem pushIndex (s : Ids) (u : Usize) (cap : s.val.length < Usize.max) :
+    ∃ t, Vec.push s u = ok t ∧ locationsOf t = locationsOf s ++ [u.val] := by
+  obtain ⟨t,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec s u cap)
+  exact ⟨_,push,by simp only [locationsOf,eq,List.map_append,List.map_cons,List.map_nil]⟩
+
+end
+end v13_kernel

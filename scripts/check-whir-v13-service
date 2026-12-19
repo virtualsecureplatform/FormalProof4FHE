@@ -27,14 +27,14 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "ab4adce6d8d9af502b9ba4e6329075c54c3f7b5b2d57b2eca75955157302cc7b"
+    linear_digest = "5a7e4eff86bcc21189c72277ba49df01122998552cddc9f378ce531ad83892b7"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "d0cd42010b27747806436d82005c2f06c951a51ad7bd6965b0d4f5b55cb456b4"
+    base_digest = "96acd283ea581a9536b73fc1905e30fb6fd76b6c647419523077e5f8d4e14cf5"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -1013,7 +1013,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionShiftTotals\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPathGroups\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1335,7 +1335,19 @@ def main():
                        "V13FractionFinalCollect.lean.in", "V13FractionFinalDirect.lean.in",
                        "V13FractionFinalStart.lean.in", "V13FractionFinalWinner.lean.in",
                        "V13FractionFinalBuild.lean.in", "V13FractionFinalTotal.lean.in",
-                       "V13FractionFinalRegistered.lean.in",
+                       "V13FractionFinalRegistered.lean.in", "V13FractionInsertRead.lean.in",
+                       "V13FractionInsertStep.lean.in", "V13FractionInsertLoop.lean.in",
+                       "V13FractionDistinctStep.lean.in", "V13FractionDistinctLoop.lean.in",
+                       "V13FractionPathLevel.lean.in", "V13FractionPathSingle.lean.in",
+                       "V13FractionPathPair.lean.in", "V13FractionPathStep.lean.in",
+                       "V13FractionPathLoop.lean.in", "V13FractionPathPlan.lean.in",
+                       "V13FractionPathOrder.lean.in", "V13FractionPathGather.lean.in",
+                       "V13FractionPathCells.lean.in", "V13FractionPathStorage.lean.in",
+                       "V13FractionPathNodes.lean.in", "V13FractionPathNext.lean.in",
+                       "V13FractionPathCopy.lean.in", "V13FractionPathExact.lean.in",
+                       "V13FractionPathTree.lean.in", "V13FractionPathBase.lean.in",
+                       "V13FractionPathSymbols.lean.in", "V13FractionPathExtension.lean.in",
+                       "V13FractionPathGroups.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1421,7 +1433,8 @@ def main():
                    "WhirNativeFractionSearch", "WhirNativeFractionMining", "WhirNativeFractionCosets",
                    "WhirNativeFractionExchange", "WhirNativeFractionExchangeReady",
                    "WhirNativeFractionSubdomain", "WhirNativeFractionResponses",
-                   "WhirNativeFractionShiftTotals"):
+                   "WhirNativeFractionShiftTotals", "WhirNativeFractionInsert", "WhirNativeFractionPath",
+                   "WhirNativeFractionPathGroups"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -1800,7 +1813,15 @@ def main():
                      "runFinal", "finalReplay", "finalPrice", "finalSearchBound", "FinalStopped.limit",
                      "finalLimit", "finalOnSuccess", "finishWinner", "splitRounds", "legGenerated",
                      "finalInputs", "finalRegistered", "lastWinner", "lastBuild", "allPrices",
-                     "registeredPost"):
+                     "registeredPost", "openRead", "openInc", "insertHit", "insertStep", "insertLoop",
+                     "insertWork", "partialSize", "distinctStep", "distinctLoop", "distinctWork",
+                     "openHead", "openNext", "noPairEquations", "levelSingle", "levelPair", "pushIndex",
+                     "makeLevelStep", "levelLoop", "levelWork", "pathLoop", "pathWork", "openingOrder",
+                     "storedGet", "gatherLoop", "gatherWork", "baseRead", "layerFits", "authLength",
+                     "carryLayer", "readGaps", "nodeNext", "nodeLoop", "nodesExact", "pathCapacity",
+                     "openTree", "readBaseRaw", "readBaseWords", "readMaskWords", "readBaseTree",
+                     "readMaskTree", "widthRead", "symbolsSlice", "symbolsRead", "readExtensionTree",
+                     "readBaseTreeReads"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -1819,7 +1840,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionShiftTotals '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPathGroups '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

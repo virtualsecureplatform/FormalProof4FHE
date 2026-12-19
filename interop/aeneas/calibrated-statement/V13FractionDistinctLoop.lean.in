@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+variable {T : Usize} (data : Array Usize T)
+
+/-- `n` counts continuing insertion steps. Each draw also has one terminal
+step, which either hits an existing value or appends the carry. -/
+inductive DistinctLog : Ids → Usize → Ids → ℕ → Prop
+  | stop (v : Ids) (i : Usize) (eq : i.val = T.val) : DistinctLog v i v 0
+  | more {v i x w j out n m} (read : Array.index_usize data i = ok x)
+      (work : InsertWork v x w n) (next : j.val = i.val+1)
+      (tail : DistinctLog w j out m) : DistinctLog v i out (n+m)
+
+theorem distinctLoop (k : ℕ) (v : Ids) (i : Usize) (h : partialKeys data v i)
+    (len : i.val+k = T.val) :
+    ∃ out n, WriterLoop (distinctBody data) (v,i) out k ∧ DistinctLog data v i out n ∧
+      locationsOf out = distinct (rawIndices data) ∧
+      2*n + i.val*i.val + T.val ≤ T.val*T.val + i.val := by
+  induction k generalizing v i with
+  | zero =>
+    have eq : i.val = T.val := by omega
+    have ge : ¬i < T := by change ¬ i.val < T.val; omega
+    refine ⟨v,0,.stop ?_,.stop v i eq,?_,by rw [eq]; omega⟩
+    · simp only [distinctBody,whir_unique_loop.body,ite_eq_right ge]
+    · rw [partialKeys,eq,List.take_of_length_le
+        (by rw [rawIndices,List.length_map,Array.length_eq] : (rawIndices data).length ≤ T.val)] at h
+      exact h
+  | succ k ih =>
+    obtain ⟨w,j,x,n,step,read,work,count,move,keep⟩ := distinctStep data v i (by omega) h
+    obtain ⟨out,m,run,log,eq,bound⟩ := ih w j keep (by omega)
+    refine ⟨out,n+m,.more step run,.more read work move log,eq,?_⟩
+    rw [move,Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at bound
+    omega
+
+structure DistinctWork (out : Ids) (n : ℕ) : Prop where
+  run : whir_unique data = ok out
+  outer : WriterLoop (distinctBody data) (Vec.new Usize,0#usize) out T.val
+  inner : DistinctLog data (Vec.new Usize) 0#usize out n
+  exact : locationsOf out = (rawIndices data).mergeSort.dedup
+  cap : out.val.length ≤ T.val
+  count : 2*n + T.val ≤ T.val*T.val
+
+theorem distinctWork : ∃ out n, DistinctWork data out n := by
+  have start : partialKeys data (Vec.new Usize) 0#usize := rfl
+  obtain ⟨out,n,run,log,eq,cap⟩ :=
+    distinctLoop data T.val (Vec.new Usize) 0#usize start (Nat.zero_add _)
+  refine ⟨out,n,run.run,run,log,eq.trans (NativeIndexRequest.distinct_eq_mergeSort _),?_,?_⟩
+  · have h := distinctSize (rawIndices data)
+    rw [← eq,locationsOf,rawIndices,List.length_map,List.length_map,Array.length_eq] at h
+    exact h
+  · simpa only [show (0#usize).val = 0 from rfl,Nat.zero_mul,Nat.add_zero] using cap
+
+end
+end v13_kernel

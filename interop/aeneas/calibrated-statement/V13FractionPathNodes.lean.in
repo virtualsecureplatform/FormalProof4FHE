@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (w : World) (h l : ℕ) (f g : Layer) (small : h ≤ 15)
+
+variable (tree : AuthTree) (schedule : NodePlan) (out : AuthLayer) (i : Usize)
+    (js : List ℕ)
+
+def nodeBody (st : AuthLayer × Usize) := whir_nodes_loop.body tree schedule st.1 st.2
+
+structure NodeState : Prop where
+  layers : tree.val.drop i.val = authLayers w h l f small
+  positions : (schedule.val.drop i.val).map locationsOf = plan h js
+  equal : ∀ j < 2^h, f j = g j
+  valid : Shape h js
+  depth : l + h ≤ 15
+  capacity : out.val.length + (plan h js).flatten.length ≤ Usize.max
+
+inductive NodeLog (tree : AuthTree) (schedule : NodePlan) :
+    AuthLayer → Usize → AuthLayer → ℕ → ℕ → Prop
+  | stop (v i) : NodeLog tree schedule v i v 0 0
+  | step {v i next j dst keys n k m r} {row : ℕ → AuthHash} {fit : n ≤ Usize.max}
+      (look : Vec.index_usize tree i = ok (storedVector n row fit))
+      (select : Vec.index_usize schedule i = ok keys)
+      (gather : GatherWork hashCopy n row fit keys r v next)
+      (after : NodeLog tree schedule next j dst k m) :
+      NodeLog tree schedule v i dst (k+1) (r.length+m)
+
+theorem readGaps (equal : ∀ j < 2^(h+1), f j = g j) (shape : Shape (h+1) js) :
+    (gaps js).map (baseArray ∘ f) = (WhirHonestSiblings.siblings g js).map baseArray := by
+  rw [← WhirNativeFractionPath.content,List.map_map]
+  apply List.map_congr_left
+  intro j mem
+  exact congrArg baseArray (equal j (WhirNativeFractionPath.missingBound shape j mem))
+
+end
+end v13_kernel

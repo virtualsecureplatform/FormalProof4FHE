@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (data ps ms : Ids) (i x : Usize) (xs : List Usize)
+
+variable (state : LevelState data ps ms i (x :: xs)) (a : Ids) (j : Usize)
+    (moved : j.val = i.val+1) (drop : data.val.drop j.val = xs)
+    (up : locationsOf a = locationsOf ps ++ [x.val/2])
+
+def noPair (x : Usize) (l : List Usize) : Prop :=
+  ∀ (y : Usize) ys, l = y::ys → ¬ paired x.val y.val
+
+theorem noPairEquations (single : noPair x xs) :
+    parents ((x :: xs).map UScalar.val) = x.val/2 :: parents (xs.map UScalar.val) ∧
+    gaps ((x :: xs).map UScalar.val) = neighbor x.val :: gaps (xs.map UScalar.val) := by
+  cases xs with
+  | nil => exact ⟨rfl,rfl⟩
+  | cons y ys =>
+    simp only [List.map_cons,parents,gaps,ite_eq_right (single y ys rfl),and_self]
+
+include state moved drop up in
+theorem levelSingle (single : noPair x xs) (b : Ids)
+    (gap : locationsOf b = locationsOf ms ++ [neighbor x.val])
+    (run : levelBody data (ps,ms,i) = ok (cont (a,b,j))) :
+    LevelStep data ps ms i (x :: xs) a b j xs := by
+  have pos := (openHead data i state.todo).1
+  change i.val < data.val.length at pos
+  have pa := congrArg List.length up
+  have mb := congrArg List.length gap
+  have pp := state.ps
+  have mm := state.ms
+  simp only [locationsOf,List.length_map,List.length_append,List.length_cons,List.length_nil]
+    at pa mb pp mm
+  obtain ⟨top,missing⟩ := noPairEquations x xs single
+  refine ⟨run,⟨by omega,drop,by omega,by omega,fun v h => state.small v
+    (List.mem_cons_of_mem _ h)⟩,Nat.lt_succ_self _,?_,?_,?_⟩
+  · rw [top,List.length_cons]
+  · rw [up,top,List.append_assoc]; rfl
+  · rw [gap,missing,List.append_assoc]; rfl
+
+end
+end v13_kernel

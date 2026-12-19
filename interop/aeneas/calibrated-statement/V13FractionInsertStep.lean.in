@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+variable (v : Ids) (x i : Usize) (a : List Usize) (y : Usize) (b : List Usize)
+    (rep : v.val = a ++ y :: b) (pos : i.val = a.length)
+
+include rep pos in
+theorem insertStep (ne : x ≠ y) (cap : v.val.length < Usize.max) :
+    ∃ w j low high, insertBody (v,x,i) = ok (cont (w,high,j)) ∧
+      w.val = (a ++ [low]) ++ b ∧ j.val = a.length+1 ∧
+      low.val = min x.val y.val ∧ high.val = max x.val y.val := by
+  obtain ⟨lt,r⟩ := openRead v i rep pos
+  obtain ⟨j,add,hj⟩ := openInc i ((show i.val < v.val.length from lt).trans cap)
+  by_cases xy : x < y
+  · obtain ⟨⟨z,back⟩,edit,_,same⟩ := WP.spec_imp_exists (Vec.index_mut_usize_spec v i lt)
+    have le : x.val ≤ y.val := Nat.le_of_lt xy
+    refine ⟨v.set i x,j,x,y,?_,?_,hj.trans (by rw [pos]),(min_eq_left le).symm,
+      (max_eq_right le).symm⟩
+    · simp only [insertBody,whir_insert_loop.body,ite_eq_left lt,Vec.index_slice_index,r,
+        bind_tc_ok,ite_eq_right ne,ite_eq_left xy,Vec.index_mut_slice_index,edit,same,add]
+    · rw [Vec.set_val_eq,rep,List.set_append_right i.val x (by omega),pos,Nat.sub_self,
+        List.append_assoc]
+      rfl
+  · have le : y.val ≤ x.val := Nat.le_of_not_gt xy
+    refine ⟨v,j,y,x,?_,by rw [rep,List.append_assoc]; rfl,hj.trans (by rw [pos]),
+      (min_eq_right le).symm,(max_eq_left le).symm⟩
+    simp only [insertBody,whir_insert_loop.body,ite_eq_left lt,Vec.index_slice_index,r,
+      bind_tc_ok,ite_eq_right ne,ite_eq_right xy,add]
+
+end
+end v13_kernel

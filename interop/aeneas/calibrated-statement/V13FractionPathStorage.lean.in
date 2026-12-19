@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (w : World) (h l : ℕ) (f g : Layer) (small : h ≤ 15)
+
+abbrev AuthHash := Array U8 64#usize
+abbrev AuthLayer := Vec AuthHash
+abbrev AuthTree := Vec AuthLayer
+def hashCopy := Array.Insts.CoreMarkerCopy 64#usize core.marker.CopyU8
+
+theorem layerFits (le : h ≤ 15) : 2^h ≤ Usize.max :=
+  (Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) le).trans
+    (by change 32768 ≤ Usize.max; scalar_tac)
+
+def authLayer (height : h ≤ 15) := storedVector (2^h) (baseArray ∘ f) (layerFits h height)
+
+def authLayers (w : World) : (d : ℕ) → ℕ → Layer → d ≤ 15 → List AuthLayer
+  | 0,_,u,v => [authLayer 0 u v]
+  | d+1,k,u,v => authLayer (d+1) u v :: authLayers w d (k+1) (nextLayer w (k+1) u) (Nat.le_of_succ_le v)
+
+theorem authLength : (authLayers w h l f small).length = h+1 := by
+  induction h generalizing l f with
+  | zero => rfl
+  | succ h ih =>
+    rw [authLayers,List.length_cons,ih]
+
+def authTree (height : h ≤ 15) : AuthTree :=
+  ⟨authLayers w h l f height,by rw [authLength]; have big : 16 ≤ Usize.max := by scalar_tac
+                                omega⟩
+
+theorem carryLayer (depth : l+(h+1) ≤ 15) (same : ∀ i < 2^(h+1), f i = g i) :
+    ∀ i < 2^h, nextLayer w (l+1) f i = rise w (l+1) g i := by
+  intro i hi
+  have cap : 2^h ≤ 2^15 := Nat.pow_le_pow_right (by decide) (by omega)
+  rw [pow_succ] at same
+  unfold nextLayer
+  obtain ⟨tag,loc,e,msg⟩ := parentExact
+    (U8.ofNatCore ((l+1) % 256) (Nat.mod_lt _ (by decide)))
+    (U32.ofNatCore (i % 2^32) (Nat.mod_lt _ (by decide))) (f (2*i)) (f (2*i+1))
+  simp only [joinFrame,e,msg]
+  simp only [U8.ofNatCore_val_eq,U32.ofNatCore_val_eq,
+    Nat.mod_eq_of_lt (show l+1 < 256 by omega),Nat.mod_eq_of_lt (show i < 2^32 by omega),
+    same (2*i) (by omega),same (2*i+1) (by omega)]
+  rfl
+
+end
+end v13_kernel

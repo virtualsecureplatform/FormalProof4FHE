@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (w : World) (h l : ℕ) (f g : Layer) (small : h ≤ 15)
+
+variable (tree : AuthTree) (schedule : NodePlan) (out : AuthLayer) (i : Usize)
+    (js : List ℕ)
+
+theorem nodesExact (eq : ∀ j < 2^h, f j = g j) (shape : Shape h js)
+    (layout : layersOf schedule = plan h js) (cap : (plan h js).flatten.length ≤ Usize.max) :
+    ∃ dst, NodeWork w h f g small schedule js dst := by
+  have st : NodeState w h 0 f g small (retainedTree w h f small) schedule
+      (Vec.new AuthHash) 0#usize js :=
+    ⟨rfl,layout,eq,shape,by omega,by change 0+_ ≤ _; omega⟩
+  obtain ⟨dst,run,log,vals⟩ := nodeLoop w h 0 f g small (retainedTree w h f small)
+    schedule (Vec.new AuthHash) 0#usize js st
+  change dst.val = (path w h 0 g js).map baseArray at vals
+  refine ⟨dst,run.run,run,?_,vals,?_⟩
+  · rw [WhirNativeFractionPath.bytes]; exact log
+  · rw [vals,List.map_map]
+    simp only [Function.comp_def,baseRead]
+    exact List.map_id _
+
+theorem pathCapacity {depth : Usize} {T : Usize} {data : Array Usize T}
+    {q : WhirProofRounds.Queries} {v p} (work : OpeningOrder depth data q v p)
+    (short : depth.val ≤ 15) (draws : T.val ≤ 106) :
+    (plan depth.val q.unique).flatten.length ≤ Usize.max := by
+  have eq := WhirNativeFractionPath.exactShape work.shape
+  have cap := work.iterations
+  have bound (n : ℕ) : WhirNativeFractionPath.bound n T.val ≤ n*106 := by
+    induction n with
+    | zero => exact le_rfl
+    | succ n ih =>
+      rw [WhirNativeFractionPath.bound,Nat.succ_mul]
+      omega
+  have size := bound depth.val
+  have big : 1591 ≤ Usize.max := by scalar_tac
+  omega
+
+end
+end v13_kernel

@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (data ps ms : Ids) (i x : Usize) (xs : List Usize)
+
+theorem levelLoop (k : ℕ) (h : LevelState data ps ms i xs)
+    (len : xs.length ≤ k) :
+    ∃ a b, WriterLoop (levelBody data) (ps,ms,i) (a,b) (parents (xs.map UScalar.val)).length ∧
+      locationsOf a = locationsOf ps ++ parents (xs.map UScalar.val) ∧
+      locationsOf b = locationsOf ms ++ gaps (xs.map UScalar.val) := by
+  induction k using Nat.strong_induction_on generalizing i ps ms xs with
+  | h k ih =>
+    cases xs with
+    | nil =>
+      have zero := congrArg List.length h.todo
+      rw [List.length_drop,List.length_nil] at zero
+      have ge : ¬i < Vec.len data := by change ¬i.val < data.val.length; omega
+      refine ⟨ps,ms,.stop ?_,(List.append_nil _).symm,(List.append_nil _).symm⟩
+      simp only [levelBody,whir_layer_loop.body,ite_eq_right ge]
+    | cons y ys =>
+      obtain ⟨u,v,j,tail,step⟩ := makeLevelStep data ps ms i y ys h
+      obtain ⟨a,b,run,top,empty⟩ := ih tail.length (step.fewer.trans_le len)
+        u v j tail step.next le_rfl
+      rw [step.steps]
+      exact ⟨a,b,.more step.run run,top.trans step.up,empty.trans step.missing⟩
+
+structure LevelWork (up omitted : Ids) : Prop where
+  run : whir_layer data = ok (up,omitted)
+  steps : WriterLoop (levelBody data) (Vec.new Usize,Vec.new Usize,0#usize)
+    (up,omitted) (parents (locationsOf data)).length
+  top : locationsOf up = parents (locationsOf data)
+  positions : locationsOf omitted = gaps (locationsOf data)
+
+theorem levelWork (all : ∀ u ∈ locationsOf data, u < Usize.max) :
+    ∃ up omitted, LevelWork data up omitted := by
+  have init : LevelState data (Vec.new Usize) (Vec.new Usize) 0#usize data.val := by
+    have size : 0 + data.val.length ≤ Usize.max := by rw [Nat.zero_add]; exact data.property
+    exact ⟨Nat.zero_le _,rfl,size,size,fun u mem => all u.val (List.mem_map_of_mem mem)⟩
+  obtain ⟨up,omitted,run,top,eq⟩ := levelLoop data _ _ _ _ data.val.length init le_rfl
+  exact ⟨up,omitted,run.run,run,top,eq⟩
+
+end
+end v13_kernel
