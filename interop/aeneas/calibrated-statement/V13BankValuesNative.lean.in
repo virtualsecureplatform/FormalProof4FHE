@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGoldFour (K basis)
+open lift_budget
+noncomputable section
+
+def highTarget (bank : Array U64 744#usize) (p : Fin 3 → K) (i : Fin 18) :=
+  (ExtensionQuery.coefficients (padding := 0) basis 3 p).fold
+    (fun u => PaddedExtension.encode basis (highTable (foldedCell bank) i u))
+
+theorem rotationValueExact (bank : Array U64 744#usize) (p : Fin 3 → K)
+    (i : Fin 18) (u : Usize) (idx : u.val = i.val) :
+    ∃ a, lanes.bank_value bank true (bankCell (p 0)) (bankCell (p 1)) u = ok a ∧
+      cellField a = highTarget bank p i := by
+  obtain ⟨j,run,vj,fit⟩ := rotationBaseExact i u idx
+  obtain ⟨k1,e1,v1⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := j) (y := 1#usize) (by scalar_tac))
+  obtain ⟨k2,e2,v2⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := j) (y := 2#usize) (by scalar_tac))
+  change k1.val = j.val+1 at v1
+  change k2.val = j.val+2 at v2
+  obtain ⟨a,fold,val⟩ := rotationFoldExact (foldedCell bank) i p
+  refine ⟨a,?_,val⟩
+  simp only [lanes.bank_value,ite_true,run,e1,e2,bind_tc_ok,
+    bankRowExact bank (highRow i 0) j vj (by decide),
+    bankRowExact bank (highRow i 1) k1 (v1.trans (by rw [vj]; rfl)) (by decide),
+    bankRowExact bank (highRow i 2) k2 (v2.trans (by rw [vj]; rfl)) (by decide),fold]
+
+theorem rotationValuesExact (bank : Array U64 744#usize) (p : Fin 3 → K) :
+    ∃ out, lanes.rotation_values bank (bankCell (p 0)) (bankCell (p 1)) = ok out ∧
+      ValueWork bank true (bankCell (p 0)) (bankCell (p 1)) 18#usize out ∧
+      ∃ len : out.val.length = 18, ∀ i : Fin 18,
+        cellField (topVector id out len i) = highTarget bank p i := by
+  exact bankValuesExact bank true (bankCell (p 0)) (bankCell (p 1)) 18#usize
+    (highTarget bank p) rfl (rotationValueExact bank p)
+
+theorem switchingValuesExact (bank : Array U64 100#usize) :
+    ∃ out, lanes.switching_values bank = ok out ∧
+      ValueWork bank false (Array.repeat 4#usize 0#u64) (Array.repeat 4#usize 0#u64) 25#usize out ∧
+      ∃ len : out.val.length = 25, ∀ i : Fin 25,
+        cellField (topVector id out len i) = cellField (foldedCell bank i) := by
+  apply bankValuesExact bank false (Array.repeat 4#usize 0#u64) (Array.repeat 4#usize 0#u64)
+    25#usize (fun i : Fin 25 => cellField (foldedCell bank i)) rfl
+  intro i k eq
+  exact ⟨_,bankRowExact bank i k eq (by decide),rfl⟩
+
+end
+end v13_kernel

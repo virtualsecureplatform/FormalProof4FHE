@@ -263,30 +263,14 @@ fn terminal_bank<S: fold::StageRead>(
     }
     if depth == 16 {
         let bank = fold::rotation_bank(trace, &query)?;
-        let row = |i: usize| {
-            [
-                bank[4 * i],
-                bank[4 * i + 1],
-                bank[4 * i + 2],
-                bank[4 * i + 3],
-            ]
-        };
-        let values = (0..18)
-            .map(|i| {
-                let j = fold::rotation_base(i);
-                fold::rotation_high(row(j), row(j + 1), row(j + 2), rho[17], rho[18])
-            })
-            .collect();
+        let values = fold::rotation_values(&bank, rho[17], rho[18]);
         Some((
             values,
             kernel::masked_rotation_stage(bank, &fold::rotation_pads(aux)),
         ))
     } else {
         let bank = fold::switching_bank(trace, &query)?;
-        let values = bank
-            .chunks_exact(4)
-            .map(|x| [x[0], x[1], x[2], x[3]])
-            .collect();
+        let values = fold::switching_values(&bank);
         Some((
             values,
             kernel::masked_switching_stage(bank, &fold::switching_pads(aux)),
@@ -945,6 +929,7 @@ def main():
                        "V13TerminalRows.lean.in", "V13TerminalWork.lean.in",
                        "V13PointMatrix.lean.in", "V13PointQuery.lean.in",
                        "V13PointRoute.lean.in", "V13PointStage.lean.in", "V13PointRegistered.lean.in",
+                       "V13BankValues.lean.in", "V13BankValuesNative.lean.in", "V13BankValuesRegistered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1113,7 +1098,9 @@ def main():
                      "terminalQueryExact", "rotationBaseExact", "rotationHighExact",
                      "rotationFoldExact", "routedBankExact", "switchingBankExact", "rotationBankExact",
                      "registeredFoldExact", "registeredBankExact", "registeredValuesExact",
-                     "registeredPointExact"):
+                     "registeredPointExact", "bankRowExact", "valueStepsRun", "bankValuesExact",
+                     "rotationValueExact", "rotationValuesExact", "switchingValuesExact",
+                     "registeredRotationValues", "registeredSwitchingValues"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

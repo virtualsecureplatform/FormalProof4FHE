@@ -1,0 +1,111 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGoldFour (K)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (bank : Array U64 N)
+
+private theorem bankReadAt (k : Usize) (lt : k.val < N.val) :
+    Array.index_usize bank k = ok (laneAt bank k.val) := by
+  have fit : k.val < bank.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨x,h,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec bank k fit)
+  rw [h,laneAt,List.getElem?_eq_getElem fit,Option.getD_some]
+
+theorem bankRowExact {r : ℕ} (i : Fin r) (u : Usize) (idx : u.val = i.val)
+    (room : 4*r ≤ N.val) :
+    lanes.bank_row bank u = ok (foldedCell bank i) := by
+  have cap : N.val ≤ Usize.max := by scalar_tac
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 4#usize) (y := u) (by change 4*u.val ≤ _; omega))
+  change j.val = 4*u.val at vj
+  obtain ⟨k1,e1,v1⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+  change k1.val = j.val+1 at v1
+  obtain ⟨k2,e2,v2⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := j) (y := 2#usize) (by change j.val+2 ≤ _; omega))
+  change k2.val = j.val+2 at v2
+  obtain ⟨k3,e3,v3⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := j) (y := 3#usize) (by change j.val+3 ≤ _; omega))
+  change k3.val = j.val+3 at v3
+  simp only [lanes.bank_row,ej,e1,e2,e3,bind_tc_ok,bankReadAt bank j (by omega),
+    bankReadAt bank k1 (by omega),bankReadAt bank k2 (by omega),
+    bankReadAt bank k3 (by omega),v1,v2,v3,vj,idx,Nat.mul_comm 4]
+  rfl
+
+variable (rot : Bool) (x y : Four) (count : Usize)
+
+inductive ValueSteps : Vec Four → Usize → Vec Four → ℕ → Prop
+  | stop {a i} (halt : lanes.bank_values_loop.body bank rot x y count a i = ok (done a)) :
+      ValueSteps a i a 0
+  | more {a i b j out n}
+      (step : lanes.bank_values_loop.body bank rot x y count a i = ok (cont (b,j)))
+      (tail : ValueSteps b j out n) : ValueSteps a i out (n+1)
+
+theorem valueStepsRun {a i out n} (path : ValueSteps bank rot x y count a i out n) :
+    lanes.bank_values_loop bank rot x y count a i = ok out := by
+  unfold lanes.bank_values_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+variable {r : ℕ} (target : Fin r → WhirPulled.Vector 0)
+
+private def valuePrefix (n : ℕ) :=
+  List.ofFn fun i : Fin n => if h : i.val < r then target ⟨i.val,h⟩ else 0
+
+private theorem valuesLoop (size : count.val = r)
+    (read : ∀ (j : Fin r) (k : Usize), k.val = j.val →
+      ∃ u, lanes.bank_value bank rot x y k = ok u ∧ cellField u = target j)
+    (a : Vec Four) (i : Usize) (le : i.val ≤ r)
+    (prev : a.val.map cellField = valuePrefix target i.val) :
+    ∃ out, ValueSteps bank rot x y count a i out (r-i.val) ∧
+      out.val.map cellField = valuePrefix target r := by
+  induction rem : r-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = r := by omega
+    have stop : ¬ i < count := by change ¬ i.val < count.val; omega
+    rw [eq] at prev
+    exact ⟨a,.stop (by simp only [lanes.bank_values_loop.body,ite_eq_right stop]),prev⟩
+  | succ n ih =>
+    have lt : i.val < r := by omega
+    have cap : count.val ≤ Usize.max := by scalar_tac
+    obtain ⟨u,run,val⟩ := read ⟨i.val,lt⟩ i rfl
+    have len := congrArg List.length prev
+    simp only [List.length_map,valuePrefix,List.length_ofFn] at len
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists (Vec.push_spec a u (by omega))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change k.val = i.val+1 at vk
+    have next : b.val.map cellField = valuePrefix target k.val := by
+      rw [hb,List.map_append,prev,vk,valuePrefix,valuePrefix,List.ofFn_succ',
+        List.concat_eq_append,List.map_singleton,val]
+      simp only [Fin.val_last,dite_eq_left lt,Fin.val_castSucc]
+    obtain ⟨out,path,post⟩ := ih b k (by omega) next (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.bank_values_loop.body,ite_eq_left (show i < count by
+      change i.val < count.val; omega),run,push,ek,bind_tc_ok]
+
+def ValueWork (out : Vec Four) :=
+  ValueSteps bank rot x y count (Vec.with_capacity _ count) 0#usize out count.val
+
+theorem bankValuesExact (size : count.val = r)
+    (read : ∀ (j : Fin r) (k : Usize), k.val = j.val →
+      ∃ u, lanes.bank_value bank rot x y k = ok u ∧ cellField u = target j) :
+    ∃ out, lanes.bank_values_loop bank rot x y count (Vec.with_capacity _ count) 0#usize = ok out ∧
+      ValueWork bank rot x y count out ∧ ∃ len : out.val.length = r,
+        ∀ i : Fin r, cellField (topVector id out len i) = target i := by
+  obtain ⟨out,path,post⟩ := valuesLoop bank rot x y count target size read
+    (Vec.with_capacity _ count) 0#usize (Nat.zero_le _) (by simp [Vec.with_capacity,valuePrefix])
+  have len := congrArg List.length post
+  simp only [List.length_map,valuePrefix,List.length_ofFn] at len
+  refine ⟨out,valueStepsRun bank rot x y count path,by unfold ValueWork; rw [size]; exact path,len,?_⟩
+  intro i
+  have h := congrArg (fun xs => xs[i.val]?) post
+  simp only [List.getElem?_map,List.getElem?_eq_getElem (show i.val < out.val.length by omega),
+    valuePrefix,List.getElem?_ofFn,dite_eq_left i.isLt,Option.map_some,Option.some.injEq] at h
+  exact h
+
+end
+end v13_kernel
