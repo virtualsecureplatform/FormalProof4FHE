@@ -1,0 +1,121 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+open WhirConcreteV13Profile (aux)
+variable {D : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {domain : D} {w : World} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (v : PackedWords) (f : ℕ → K)
+    (c : WhirCarry 2#usize 106#usize) (e : WhirCarry 3#usize 78#usize)
+    (h : WhirCarry 3#usize 47#usize) (last : WhirChecks 1#usize)
+    (x : WhirProofLoop.Output 2) (y z : WhirProofLoop.Output 3)
+    (t : WhirProofLoop.Record 1)
+    (s : State K) (pre : Input)
+    (first : CarryRead 15#usize c x) (second : CarryRead 13#usize e y)
+    (third : CarryRead 12#usize h z)
+    (checked : ChecksRead (terminalRep.read p.terminal) s pre [] 0 last t)
+local notation "Ax" => challenges (WhirProofLoop.Output.trace x)
+local notation "Ay" => challenges (WhirProofLoop.Output.trace y)
+local notation "Az" => challenges (WhirProofLoop.Output.trace z)
+local notation "At" => challenges t
+local notation "All" => challenges9 Ax Ay Az At
+local notation "A" => savedReply (T := 106#usize) 15#usize (WhirProofLoop.Output.reply x)
+local notation "B" => savedReply (T := 78#usize) 13#usize (WhirProofLoop.Output.reply y)
+local notation "C" => savedReply (T := 47#usize) 12#usize (WhirProofLoop.Output.reply z)
+local notation "Wgt" => rebuild All f A B C
+local notation "CloseAt" => whir_close ops fork whirField verifyScale whirDomain verifyWeights
+  domain () p v c e h last
+local notation "Sigma" => State.sigma (advance 1 Terminal t s)
+local notation "Post" => WhirChecks.post last
+local notation "Time" => List.length (Subtype.val Post)
+
+local notation "Alpha" => bankCell ((At) 0)
+local notation "Beta" => whir_alphas (WhirCarry.alphas c) (WhirCarry.alphas e)
+  (WhirCarry.alphas h) Alpha
+
+include checked in
+theorem readLastAlpha :
+    Array.index_usize last.alphas 0#usize = ok Alpha := by
+  have data : last.alphas.val = List.ofFn (fun j => bankCell (challenges t j)) := checked.alphas
+  exact pendingFromList last.alphas _ data 0#usize (⟨0,by decide⟩) rfl
+
+include first second third in
+theorem closeRebuild (prior : sumCells v f 32768) :
+    ∃ a out scratch, Beta = ok a ∧ WeightRebuild a All f v c.saved e.saved h.saved A B C out scratch := by
+  obtain ⟨a,run,seq⟩ := combinedAlphas Ax Ay Az At c.alphas e.alphas h.alphas
+    first.alphas second.alphas third.alphas
+  obtain ⟨out,scratch,got⟩ := rebuildExact a All f v c.saved e.saved h.saved A B C
+    first.saved second.saved third.saved seq prior
+  exact ⟨a,out,scratch,run,got⟩
+
+local notation "Receipt" => whirCounts c e h last
+local notation "FinalTest" => whir_finish ops fork whirField verifyScale whirDomain domain ()
+  Post ThirdRoot (body.Proof.last p) Alpha
+
+include checked first second third in
+theorem closeCall (prior : sumCells v f 32768) :
+    ∃ out, CellRange out Wgt 0 64 ∧ closeResult CloseAt =
+      onSuccess (checkedUnit (FinalTest out (bankCell Sigma))) (fun _ => ok (some Receipt)) := by
+  obtain ⟨a,out,scratch,aa,got⟩ := closeRebuild v f c e h x y z t
+    first second third prior
+  have read := readLastAlpha p last t s pre checked
+  refine ⟨out,got.cells,?_⟩
+  simp only [closeResult,whir_close,read,aa,got.run,checked.claim,bind_tc_ok,
+    onSuccess,checkedUnit,bind_assoc]
+  congr 1
+  funext yes
+  cases yes <;> rfl
+
+end
+end v13_kernel

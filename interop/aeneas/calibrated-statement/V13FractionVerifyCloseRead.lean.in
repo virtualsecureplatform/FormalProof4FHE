@@ -1,0 +1,116 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+open WhirConcreteV13Profile (aux)
+variable {D : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {domain : D} {w : World} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (v : PackedWords) (f : ℕ → K)
+    (c : WhirCarry 2#usize 106#usize) (e : WhirCarry 3#usize 78#usize)
+    (h : WhirCarry 3#usize 47#usize) (last : WhirChecks 1#usize)
+    (x : WhirProofLoop.Output 2) (y z : WhirProofLoop.Output 3)
+    (t : WhirProofLoop.Record 1)
+    (s : State K) (pre : Input)
+    (first : CarryRead 15#usize c x) (second : CarryRead 13#usize e y)
+    (third : CarryRead 12#usize h z)
+    (checked : ChecksRead (terminalRep.read p.terminal) s pre [] 0 last t)
+local notation "Ax" => challenges (WhirProofLoop.Output.trace x)
+local notation "Ay" => challenges (WhirProofLoop.Output.trace y)
+local notation "Az" => challenges (WhirProofLoop.Output.trace z)
+local notation "At" => challenges t
+local notation "All" => challenges9 Ax Ay Az At
+local notation "A" => savedReply (T := 106#usize) 15#usize (WhirProofLoop.Output.reply x)
+local notation "B" => savedReply (T := 78#usize) 13#usize (WhirProofLoop.Output.reply y)
+local notation "C" => savedReply (T := 47#usize) 12#usize (WhirProofLoop.Output.reply z)
+local notation "Wgt" => rebuild All f A B C
+local notation "CloseAt" => whir_close ops fork whirField verifyScale whirDomain verifyWeights
+  domain () p v c e h last
+local notation "Sigma" => State.sigma (advance 1 Terminal t s)
+local notation "Post" => WhirChecks.post last
+local notation "Time" => List.length (Subtype.val Post)
+
+def whirCounts : WhirCounts :=
+  ⟨Array.make 4#usize [c.checks,e.checks,h.checks,last.trials],
+    Array.make 3#usize [c.exchange,e.exchange,h.exchange],
+    Array.make 3#usize [c.distinct,e.distinct,h.distinct]⟩
+
+def closeResult (run : Result (Option WhirCounts × PackedWords)) : Result (Option WhirCounts) := do
+  let (out,_) ← run
+  ok out
+
+def RecordedCounts (u : WhirCounts) :=
+  ∃ a b c d x y z, u.checks.val.map UScalar.val = [a,b,c,d] ∧
+    u.exchange.val.map UScalar.val = [x,y,z] ∧
+    a ≤ 18 ∧ b ≤ 27 ∧ c ≤ 27 ∧ d ≤ 9 ∧ x ≤ 18 ∧ y ≤ 18 ∧ z ≤ 18
+
+structure CloseRead (x : WhirProofLoop.Output 2) (y z : WhirProofLoop.Output 3)
+    (u : WhirCounts) : Prop where
+  trials : RecordedCounts u
+  positions : u.distinct.val.map UScalar.val =
+    [x.reply.queries.unique.length,y.reply.queries.unique.length,z.reply.queries.unique.length]
+  first : x.reply.queries.unique.length ≤ 106
+  second : y.reply.queries.unique.length ≤ 78
+  third : z.reply.queries.unique.length ≤ 47
+
+include first second third checked in
+theorem closeNumbers : CloseRead x y z (whirCounts c e h last) := by
+  refine ⟨?_,?_,first.count ▸ first.bound,second.count ▸ second.bound,third.count ▸ third.bound⟩
+  · exact ⟨c.checks.val,e.checks.val,h.checks.val,last.trials.val,
+      c.exchange.val,e.exchange.val,h.exchange.val,rfl,rfl,
+      first.checks,second.checks,third.checks,checked.count,
+      first.exchange,second.exchange,third.exchange⟩
+  · rw [← first.count,← second.count,← third.count];rfl
+
+end
+end v13_kernel

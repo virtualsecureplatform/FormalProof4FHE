@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+open WhirProofLoop (challenges execute advance post)
+open WhirFinalWeights (rebuild)
+open NativeTranscript (Transcript)
+variable (p : body.Proof)
+local notation "Terminal" => Representation.read terminalRep (body.Proof.terminal p)
+local notation "Last" => Representation.read finalRep (body.Proof.last p)
+local notation "ThirdRoot" => body.Stage.next_root (body.Proof.third p)
+
+def singleCheck : Array QuadCells 1#usize := Array.make 1#usize [p.terminal]
+
+theorem singleRead :
+    (arrayRep 1#usize polyRep).read (singleCheck p) = Terminal := by
+  funext j
+  have eq : j = (⟨0,by decide⟩ : Fin (1#usize).val) := by
+    apply Fin.ext
+    have lt : j.val < 1 := j.isLt
+    change j.val = 0
+    omega
+  rw [eq];rfl
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (s : State K) (pre : Input)
+
+include spec layout in
+theorem alignedLast (prior : octets v.val = pre) (fit : v.val.length+1479 ≤ Usize.max) :
+    Aligned w (WhirProofLoop.execute profile 3 9 1 Terminal 0 pre s.sigma)
+      (whir_last ops whirField domain () desc v (bankCell s.sigma) p)
+      (ChecksRead Terminal s pre [] 0) (checksCap 1 v.val.length) := by
+  have h := alignedChecks spec layout 3#u8 (by decide) (singleCheck p) v s pre
+    (by decide) prior (by change v.val.length+1479*1 ≤ _;omega)
+  rw [singleRead] at h
+  exact h
+
+end
+end v13_kernel
