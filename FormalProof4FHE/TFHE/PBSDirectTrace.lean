@@ -67,12 +67,12 @@ theorem issue_bound (p : Trial) (hk : FitsKey joint p.s) :
       (ActiveKey p.s ∧ ∃ i j, 512000 < Energy.row j (diff p R i true))) id).trans ?_
   exact add_le_add le_rfl (flag_union id)
 
-theorem congr_issue (p q : Trial) (R : RingTape)
+theorem congr_trace (p q : Trial) (R : RingTape)
     (hl : p.lut = q.lut) (hc : cell p = cell q)
     (ha : p.addr.mask = q.addr.mask) (hk : p.addr.key = q.addr.key)
     (hh : p.s.highKey = q.s.highKey)
     (step : ∀ i old w, p.step i old w = q.step i old w) :
-    issue p R ↔ issue q R := by
+    score p R = score q R ∧ diff p R = diff q R := by
   have hs (k : ℕ) (hle : k ≤ stock.n) : p.state R k = q.state R k := by
     induction k with
     | zero => rw [Trial.state_zero,Trial.state_zero]; exact start_eq p q hl hc
@@ -99,6 +99,15 @@ theorem congr_issue (p q : Trial) (R : RingTape)
     change term p.s.highKey p.addr.key (diff p R i) (p.addr.target (i.val+1)) =
       term q.s.highKey q.addr.key (diff q R i) (q.addr.target (i.val+1))
     rw [hk,hd,ht,hh]
+  exact ⟨he,hd⟩
+
+theorem congr_issue (p q : Trial) (R : RingTape)
+    (hl : p.lut = q.lut) (hc : cell p = cell q)
+    (ha : p.addr.mask = q.addr.mask) (hk : p.addr.key = q.addr.key)
+    (hh : p.s.highKey = q.s.highKey)
+    (step : ∀ i old w, p.step i old w = q.step i old w) :
+    issue p R ↔ issue q R := by
+  obtain ⟨he,hd⟩ := congr_trace p q R hl hc ha hk hh step
   unfold issue ActiveKey
   rw [he,hd,hh]
 

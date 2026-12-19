@@ -837,6 +837,98 @@ $$
 2^{-44}+2^{-630}+4\cdot2^{-80}+(3\cdot4921+514)2^{-54}<2^{-40}.
 $$
 
+#### A 1/48-turn guarantee for four repeated NANDs
+
+[Aggregate.prefix48](../FormalProof4FHE/TFHE/PBSAggregateFour.lean)
+proves a joint bound of $5/2^{44}$ for the encrypted input and every
+output through four self-NANDs. Each step reads the same wire twice and
+uses the original evaluation key. The success event requires a strict
+phase distance below $1/48$ turn from each wire's intended encoding
+modulo one turn. This is 31.25% of a single $2^{-40}$ budget. The only
+parameters are the Stockham table, a bit, the primitive row laws and
+the depth up to four. The primitive sampling and numerical arithmetic
+model is unchanged.
+
+For arbitrary wiring, [Aggregate.circuit48](../FormalProof4FHE/TFHE/PBSAggregateStock.lean)
+uses the same strict radius for all primary inputs and all computed
+registers. For $I$ primary inputs and $G$ gates it gives
+
+$$
+\Pr[\mathrm{failed48}]\le
+2^{-44}+2^{-630}+I\,2^{-80}+G\,2^{-45}
+ + \Pr[\mathrm{residual48}].
+$$
+
+The residual requires a good secret and primary inputs, then a first
+failing gate for which `History.tested` fails. This statement uses the
+translation test alone. The $1/42$ counting bound below has a different
+residual. A claim about one residual cannot be substituted for the other.
+The four-gate specialization uses `prefix_tests` and the existing
+`Four.unavailable_bound` to pay at most $1922/2^{54}$ for this term.
+
+**Total gadget energy.** Fix the reference address, key and primitive
+error tape. For each of the mask and body polynomials and each of the
+three levels, sum the squares of the 1024 signed digits at each of 630
+rounds. [Aggregate.heavy_bound](../FormalProof4FHE/TFHE/PBSAggregateTape.lean)
+bounds the probability that any of these six sums exceeds
+$630\cdot390000$ by $6/2^{70}$ for an active key.
+
+* [Aggregate.row_mgf](../FormalProof4FHE/TFHE/PBSAggregateRow.lean)
+  uses the existing block translations at spacing 256. A cubic
+  exponential majorant includes the 34-word-unit perturbation.
+  The conditional exponential moment at tilt $1/16384$ is at most
+  $\exp(23.61)$ after a live update.
+* The first live contribution can be as large as $1024\cdot32^2$.
+  An idle step costs zero and preserves the current accumulator. The
+  induction carries a nonnegative test of that state and charges
+  $\exp(23.61)+1\le\exp(23.62)$ per step. This yields an exponential
+  moment at most $\exp(64+630\cdot23.62)$ for one sum. The factorization
+  uses permutations of the primitive mask blocks. The intermediate
+  coefficients, row energies and operands may be correlated.
+* [Aggregate.controlled](../FormalProof4FHE/TFHE/PBSAggregateError.lean)
+  uses the realized predictable squared coefficients in the primitive
+  row-error exponential bound. The total proxy is
+  $6\cdot630\cdot390000\cdot 2^{-50}$. The event restricting the
+  energy remains inside the probability throughout.
+
+**Secret-dependent allowances.** [Aggregate.accepts](../FormalProof4FHE/TFHE/PBSAggregateCheck.lean)
+checks the rational inequalities. At projection setting $u$, write
+$L,H$ for the two weight limits. The allowance in turns is
+
+$$
+\frac{0.000444\,L H + 1/2 + u\cdot0.693147181}{16384}
++\frac{8192 L}{2^{32}} .
+$$
+
+[Aggregate.rare](../FormalProof4FHE/TFHE/PBSAggregateProjection.lean)
+retains the exceptional-path cost $2^{-61}$ per sign. The two-sided
+projection and energy cost per rotation cell is bounded by
+$2/2^u+9/2^{63}$. With row setting $v$, the row tail costs $2^{-(v+1)}$.
+Using 511 possible cells, the signed switching bound and both
+key-switch tails gives a charge per tested gate of at most
+$331/2^{54}+511(2/2^u+2^{-(v+1)})$.
+
+| Radius | $L$ | $H$ | $u$ | $v$ | Upper bound on mass charged |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| $1/44$ | 409 | 694 | 56 | 54 | 1 |
+| $1/48$ | 338 | 607 | 59 | 57 | 1 |
+| $1/48$ | 356 | 629 | 55 | 53 | $2^{-4}$ |
+| $1/48$ | 376 | 654 | 51 | 48 | $2^{-10}$ |
+| $1/48$ | 409 | 694 | 44 | 40 | $2^{-20}$ |
+
+The $1/44$ row applies uniformly across the allowed weights. For
+$1/48$, [Aggregate.weight_tail](../FormalProof4FHE/TFHE/PBSAggregateWeights.lean)
+uses exact coefficient counts from $(1+X)^{630}(2+X)^{394}$ and the
+binary marginal. The two weights share all 630 binary coefficients.
+[Aggregate.mixture](../FormalProof4FHE/TFHE/PBSAggregateMixture.lean)
+charges each later band only when the previous weight limits are
+exceeded. Their weighted sum is at most $2^{-45}$ per gate.
+[Aggregate.local_bound](../FormalProof4FHE/TFHE/PBSAggregateRenew.lean)
+only needs $1/42$-turn inputs for the local implication. The probability
+bound covers the joint event of in-budget inputs, a passing test and
+an out-of-budget output. It gives no conditional probability after
+observing earlier successes.
+
 #### Four successive repeated NANDs
 
 [Four.four](../FormalProof4FHE/TFHE/PBSFourChain.lean) proves
@@ -920,12 +1012,15 @@ run `lake build FormalProof4FHETest.PBSAudit` followed by
 
 [History.Radius](../FormalProof4FHE/TFHE/PBSHistoryRadius.lean) checks
 the rational blind-rotation row inequality with all other allowances
-fixed. At the current per-row energy cap 512,000 the adjacent passing
+fixed. At the original per-row energy cap 512,000 the adjacent passing
 and failing bit settings are 51 and 52 for $1/42$, 41 and 42 for
 $1/44$, and 26 and 27 for $1/48$. To retain setting 51, the check passes
 at 421,990 for $1/44$ and at 279,862 for $1/48$, and fails one unit above
-each. The probability of violating these smaller energy caps still needs
-a proof. Neither tighter radius is certified for the feedback theorem.
+each. These are limits of the original uniform per-row test. The
+[aggregate bound](#a-148-turn-guarantee-for-four-repeated-nands)
+instead controls the total energy and varies both tail settings with
+the primitive weights. It certifies the tighter radii on tested paths
+and the four-call prefix.
 
 ### Conventional NAND on two previous outputs
 

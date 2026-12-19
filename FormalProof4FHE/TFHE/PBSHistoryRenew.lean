@@ -23,14 +23,15 @@ theorem addr_eq (hk : FitsKey joint s) (x : Tape stock) (hx : x none = 0) (hr : 
   rw [← hr,raw_eq x hx]
   exact rfl
 
-theorem outside (hk : FitsKey joint s) (h : misses s t R r a b i j W)
+theorem outside_inputs (hk : FitsKey joint s) (h : inside s (run S t r W a) i ∧
+    inside s (run S t r W b) j)
     (hs : ¬ largeSwitch S t r a b W)
     (hn : ¬ Near i j (current s t r a b R W).addr.index) :
     exceeds s (query S t r a b W) margin r ∨
     (mid s (observed S t r a b W) ∧ exceeds s (query S t r a b W) (Wide.budget stock) r) := by
   let m := program s t R W hk (query S t r a b W)
   have hi : Within (Native.phase s (query S t r a b W)) (Gate.nand.center i j) (2/42) := by
-    have he := Native.gate_margin (d := 42) .nand h.1 h.2.1
+    have he := Native.gate_margin (d := 42) .nand h.1 h.2
     rw [show Gate.nand.weight = 2 by rfl,Nat.cast_ofNat,Nat.cast_ofNat] at he
     exact he
   by_cases hm : mid s (observed S t r a b W)
@@ -46,6 +47,13 @@ theorem outside (hk : FitsKey joint s) (h : misses s t R r a b i j W)
   unfold margin at he
   push_cast at he
   exact he
+
+theorem outside (hk : FitsKey joint s) (h : misses s t R r a b i j W)
+    (hs : ¬ largeSwitch S t r a b W)
+    (hn : ¬ Near i j (current s t r a b R W).addr.index) :
+    exceeds s (query S t r a b W) margin r ∨
+    (mid s (observed S t r a b W) ∧ exceeds s (query S t r a b W) (Wide.budget stock) r) := by
+  exact outside_inputs s t R r a b i j W hk ⟨h.1,h.2.1⟩ hs hn
 
 theorem rotate (hk : FitsKey joint s) (ha : ActiveKey s) (h : misses s t R r a b i j W)
     (hg : ¬ issue (current s t r a b R W) R)

@@ -50,13 +50,13 @@ theorem address_near {z : ℤ} (a b : Bool) (l : Lookup m (fun _ => z) positive)
     (((m.addr x).index:ℝ) + 2048*z)*2^21 - Gate.nand.center a b < 2^29 by
     constructor <;> linarith only [ha,hz])
 
-theorem output_near {z : ℤ} (a b : Bool) (l : Lookup m (fun _ => z) positive)
+theorem output_at (allowance radius : ℚ) {z : ℤ} (a b : Bool) (l : Lookup m (fun _ => z) positive)
     (hp : valid p = true) (x : Ω)
     (hn : Near a b (m.addr x).index)
-    (hr : |m.br.partialSum (brTerms p) x| < 1/8 - (outputBudget p u Wide.lim.wide (1/42):ℝ))
-    (hg : |∑ i, projection m.rotation i x| < (Wide.lim.wide:ℝ)) :
-    Within (l.word x).val (encodeWord (Gate.nand.truth a b)) (1/42) := by
-  have ho : |m.outputError x| < 1/42 := by
+    (hr : |m.br.partialSum (brTerms p) x| < 1/8 - (outputBudget p u allowance radius:ℝ))
+    (hg : |∑ i, projection m.rotation i x| < (allowance:ℝ)) :
+    Within (l.word x).val (encodeWord (Gate.nand.truth a b)) (radius:ℝ) := by
+  have ho : |m.outputError x| < (radius:ℝ) := by
     have h1 := rotation_remainder (m.rotation x)
     rw [Fintype.sum_prod_type] at h1
     change |rotationError (m.rotation x) - ∑ i, projection m.rotation i x| ≤ _ at h1
@@ -81,6 +81,16 @@ theorem output_near {z : ℤ} (a b : Bool) (l : Lookup m (fun _ => z) positive)
   · push_cast
     convert ho using 2
     linarith only [hk]
+
+theorem output_near {z : ℤ} (a b : Bool) (l : Lookup m (fun _ => z) positive)
+    (hp : valid p = true) (x : Ω)
+    (hn : Near a b (m.addr x).index)
+    (hr : |m.br.partialSum (brTerms p) x| < 1/8 - (outputBudget p u Wide.lim.wide (1/42):ℝ))
+    (hg : |∑ i, projection m.rotation i x| < (Wide.lim.wide:ℝ)) :
+    Within (l.word x).val (encodeWord (Gate.nand.truth a b)) (1/42) := by
+  have h := output_at Wide.lim.wide (1/42) a b l hp x hn hr hg
+  push_cast at h
+  exact h
 
 def offsets (a b : Bool) (s : Setup stock) (v : Vector) (i : Fin 511) : Fin 2048 :=
   let m := ∑ k : RoundIdx, (if s.key k then (1:ℤ) else 0) * nearest (lift v k) 5
