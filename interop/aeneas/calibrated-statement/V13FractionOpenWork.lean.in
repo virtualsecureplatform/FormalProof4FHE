@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+structure OpeningInputs : Prop where
+  aux : OpenAux p C x y l r pl pr u v
+  gm : (C).gm = 28000
+  gates : GatesRep C gs
+  size : ∀ z, InstalledFactors C z
+  valid : ∀ i, HistogramRow (rows i) (base C s b e i)
+  rotation : L.br = x.1
+  switching : L.ks = y.1
+  left : L.br.length = 1534
+  right : L.ks.length = 255
+
+variable {D S : Type} (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+local notation "Exec" => installedOpen ops domain desc p l r pl pr BR KS u v gs rows left right
+
+structure OpenWork : Prop where
+  columns : ∃ aux, auxiliaryColumn p l r pl pr BR KS u v o.linear = ok (some aux) ∧
+    FirstAux C lin aux u.2.val ∧ FirstGate C lin o.column ∧
+    CompactStageWork C s lin t.rs t.rho t.zs aux o.column u.2.val root Diag left right gs o.body.weights
+  run : Exec (some o) = finishOpen o (lookupWeights (WS 0)) (lookupWeights (WS 3))
+    (betaExecution ops domain desc 9#usize o.body.post o.body.trials
+      (crossRun rows L.br L.ks (WS 0) (WS 3)))
+
+theorem openWork (input : OpeningInputs p l r pl pr x y u v L s b e gs rows)
+    (pkg : GateMatch C s l r o t lin root) :
+    OpenWork p l r pl pr x y u v L s b e gs rows left right o t lin root ops domain desc := by
+  obtain ⟨d,_,rep,run⟩ := pkg.derived
+  have gate := firstGate rep run
+  obtain ⟨a,exec,aux⟩ := input.aux.derive lin
+  have work := compactStageWork C s lin t.rs t.rho t.zs a o.column u.2.val root Diag left right
+    gs o.body.weights aux gate input.gates pkg.finish.weights (input.size _) input.gm
+  refine ⟨⟨a,by rw [pkg.linear,exec],aux,gate,work⟩,?_⟩
+  simp only [installedOpen,pkg.linear,exec,bind_tc_ok,pkg.finish.fold,pkg.finish.root,
+    work.run,matrixOpen,crossRun]
+  rw [input.rotation,input.switching]
+
+end
+end v13_kernel

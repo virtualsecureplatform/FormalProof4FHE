@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (parent : Parent) (seed : Wire 11) (w : World) (fork : SeedLog)
+
+inductive SenderOpen : Option OpenResult → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (honestOpen L s b e seed parent) none (fork ++ log))
+      (calls : log.length ≤ 312) (words : (log.map liveOutput).sum ≤ 3536) :
+      SenderOpen none log
+  | success {out : OpenResult} {t : Batch 11} {lin root k : K} {log : SeedLog}
+      (run : Run w (honestOpen L s b e seed parent) (octets out.post.val,k) (fork ++ log))
+      (check : Run w (readOpen parent L.claims out) (octets out.post.val,k) (fork ++ log))
+      (cert : OpeningMatch l r L s b e out.earlier t lin root seed out k)
+      (bill : Traffic log 26 out.trials.val 536203)
+      (words : (log.map liveOutput).sum = 8*out.trials.val + 1664) :
+      SenderOpen (some out) log
+
+theorem openJoin {o : GatePackage} {t : Batch 11} {lin root : K} {ls extra : SeedLog}
+    (run : Run w (rootPrefix profile parent 9 L.claims (generate profile 9 C s))
+      (octets o.body.post.val,t,lin,root) (fork ++ ls))
+    (check : Run w (rootPrefix profile parent 9 L.claims (fun _ => gate profile 9 o.body.read))
+      (octets o.body.post.val,t,lin,root) (fork ++ ls))
+    (bill : Traffic ls 25 o.body.trials.val 496884)
+    (words : (ls.map liveOutput).sum = 8*o.body.trials.val + 1600)
+    {out : Option OpenResult} (draw : OpenDraw l r L s b e o t lin root w seed out extra) :
+    SenderOpen l r L s b e parent seed w fork out (ls ++ extra) := by
+  cases draw with
+  | stop fail calls size =>
+    have cost := bill.commands
+    have hi := bill.high
+    refine .stop ?_ ?_ ?_
+    · rw [← List.append_assoc]
+      exact seedJoin run fail
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  | @success result k _ done ok spend amount =>
+    obtain ⟨j,pay,eq⟩ := spend
+    refine .success (t := t) (lin := lin) (root := root) (k := k) ?_ ?_ ?_ ?_ ?_
+    · rw [← List.append_assoc]
+      exact seedJoin run done
+    · rw [← List.append_assoc,readOpen,ok.earlier]
+      have same := ok.cross
+      simp only [same]
+      exact seedJoin check done
+    · rw [ok.earlier]
+      exact ok
+    · rw [eq]
+      exact WhirNativeFractionMeter.append bill pay
+    · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

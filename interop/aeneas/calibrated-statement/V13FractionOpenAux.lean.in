@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionLiftPackage (column)
+open WhirStageExecution (Trace)
+open WhirGkrCircuit (spec)
+open WhirOtp (Memory eval pad)
+open WhirHonestNativeSchema (blind switchBank)
+open NativeRootMessage (Digest)
+open WhirDeltaExecution (Built)
+variable (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (c : Circuit equations gates 11) (d : NativePlan)
+    (x y : Built) (l r : FracResponse) (rest : Memory → K → K)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+
+variable (tail last : Memory → K → K) (pl pr : SampledStage) (tr : Trace 186 × Trace 25)
+
+
+open WhirStageWeights (eval_append)
+open WhirOtp (eval_block eval_scaled)
+variable (u : SM) (v : TM)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+
+structure OpenAux : Prop where
+  derive : ∀ z : K, ∃ aux,
+    auxiliaryColumn p l r pl pr BR KS u v (bankCell z) = ok (some aux) ∧
+    FirstAux c z aux u.2.val
+
+theorem openAux (sources : SourcePair a b u v) (index : (WhirGateLayout.book c).j4Mask = 6976)
+    (work : LiftHeader p a b c d x y l r rest tail last pl pr tr) :
+    OpenAux p c x y l r pl pr u v := by
+  refine ⟨fun z => ?_⟩
+  obtain ⟨aux,k,ans⟩ := firstAnswer p a b c d x y l r rest tail last pl pr tr z index work
+  obtain ⟨i,j,angles,src,rfl,h⟩ := ans.derived
+  obtain ⟨rfl,rfl⟩ := sameSources a b sources src
+  exact ⟨aux,auxiliaryColumnExact p a b c d x y l r rest tail last pl pr tr _ _ angles z aux h,
+    ans.first⟩
+
+end
+end v13_kernel

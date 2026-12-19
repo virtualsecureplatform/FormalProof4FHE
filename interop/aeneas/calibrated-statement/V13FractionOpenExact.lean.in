@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+variable (parent : Parent) (seed : Wire 11) (fork : SeedLog)
+local notation "Exec" => installedOpen ops domain desc p l r pl pr BR KS u v gs rows left right
+
+def StageWork (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (o : Option GatePackage) :=
+  ∀ pkg, o = some pkg → ∃ t : Batch 11, ∃ lin root,
+    GateMatch C s l r pkg t lin root ∧
+    OpenWork p l r pl pr x y u v L s b e gs rows left right pkg t lin root ops domain desc ∧
+    MatrixWork rows (base C s b e) L.br L.ks
+      (WhirStageWeights.weights (book C) (endData C s lin t.rs t.rho t.zs) Diag lin root 0)
+      (WhirStageWeights.weights (book C) (endData C s lin t.rs t.rho t.zs) Diag lin root 3)
+
+include spec layout in
+theorem installedOpenExact (input : OpeningInputs p l r pl pr x y u v L s b e gs rows)
+    {o : Option GatePackage} {ls : SeedLog}
+    (fee : SenderGate C s l r parent L.claims w fork o ls) :
+    StageWork p l r pl pr x y u v L s b e gs rows left right ops domain desc o ∧
+    ∃ out log, Exec o = ok out ∧ SenderOpen l r L s b e parent seed w fork out (ls ++ log) := by
+  cases fee with
+  | stop fail calls words =>
+    refine ⟨(fun _ bad => nomatch bad),none,[],rfl,?_⟩
+    rw [List.append_nil]
+    exact .stop (seedStop fail) (by omega) (by omega)
+  | @success pkg t lin root _ run check cert bill words =>
+    obtain ⟨work,matrix,out,log,exe,draw⟩ := registeredDraw p l r pl pr x y u v L s b e gs rows
+      left right pkg t lin root spec layout seed input cert bill.high
+    refine ⟨?_,out,log,exe,openJoin l r L s b e parent seed w fork run check bill words draw⟩
+    intro result eq
+    cases eq
+    exact ⟨t,lin,root,cert,work,matrix⟩
+
+end
+end v13_kernel

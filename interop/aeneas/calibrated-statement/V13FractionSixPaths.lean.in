@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+variable (c : Circuit equations gates 11) (s : Memory) (lin : K) (r : Fin 11 → K)
+    (rho : K) (z : Fin 11 → K) (a g : SparseWords) (aliases : ℕ)
+local notation "E" => endData c s lin r rho z
+local notation "LeftT" => liveAux E a
+local notation "RightT" => liveGate E g
+variable (gs : Slice lanes.Gate) (table : EqWords)
+
+local notation "GM" => 28000#usize
+local notation "Reservation" => Vec.with_capacity (Usize × Four)
+
+structure SixPaths (x y d prod val sum : SparseWords) : Prop where
+  factors : lanes.factor_columns gs table = ok (some (x,y,d))
+  read : ∃ cap : Usize, cap.val = 6980 ∧
+    FactorPath gs table (Vec.new _,Vec.new _,Reservation cap) 0#usize (x,y,d) 1745 19980
+  product : lanes.product_column table = ok prod
+  entries : ProductPath table (Reservation 8192#usize) 0#usize prod 2048
+  masks : lanes.sumcheck_columns GM (gatePoints z) = ok (some (val,sum))
+  pads : ∃ e t,
+    EmitSteps (lanes.append_block_loop.body GM (bankCell 1)) (Reservation 136#usize) 0#usize e 4 ∧
+    EmitSteps (lanes.append_block_loop.body GM (bankCell 2048)) (Reservation 136#usize) 0#usize t 4 ∧
+    SumMaskPath GM z e t 0#usize val sum 11
+  left : [sparseTerms a,sparseTerms x,sparseTerms y,sparseTerms d,sparseTerms val,sparseTerms sum] =
+    List.ofFn LeftT
+  right : [sparseTerms g,sparseTerms prod] = List.ofFn RightT
+
+theorem sixPaths (rep : GatesRep c gs) (valid : EqTableRep z table) (size : InstalledFactors c z)
+    (slot : c.gm = 28000) :
+    ∃ x y d prod val sum, SixPaths c s lin r rho z a g gs table x y d prod val sum := by
+  obtain ⟨x,y,d,count,run,cap,path,hx,hy,hd⟩ :=
+    factorColumnsExact c z gs table rep valid (installedRoom c z size)
+  obtain ⟨prod,product,steps,hp⟩ := productColumnExact table z valid
+  obtain ⟨val,sum,e,t,masks,pe,pt,mask,he,hs⟩ := sumcheckColumnsExact GM z (by decide)
+  unfold InstalledFactors at size
+  rw [size] at path
+  refine ⟨x,y,d,prod,val,sum,run,⟨count,cap,path⟩,product,steps,masks,⟨e,t,pe,pt,mask⟩,?_,?_⟩
+  · rw [liveAuxList,hx,hy,hd,he,hs,slot]
+    rfl
+  · rw [liveGateList,hp]
+
+end
+end v13_kernel

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+def openingRows (m : Rows) : Fin 4 → AuxWords := fun i => bankMemory (m i) 32768#usize
+
+theorem openingInputs {w : World} {fft : Row → FFTBackend} {gs : Vec lanes.Gate}
+    {row : Memory} {bl dr : Four} (prepared : SenderBuild w fft C s b e row l r gs)
+    (claims : SenderClaims b e x y l r (view L) bl dr)
+    (ledger : SenderLedger C s l r) (hl : x.1.length = 1534) (hr : y.1.length = 255)
+    (aux : OpenAux p C x y l r pl pr u v) :
+    OpeningInputs p l r pl pr x y u v L s b e gs.deref (openingRows ![s,b,e,row]) := by
+  have le : L.br = x.1 := claims.rotation
+  have ri : L.ks = y.1 := claims.switching
+  refine ⟨aux,ledger.start,prepared.exactGates,fun z => installedFactors C z prepared,
+    ?_,le,ri,le ▸ ?_,ri ▸ ?_⟩
+  · rw [prepared.row]
+    exact fun i => histogramMemory _
+  · exact hl
+  · exact hr
+
+end
+end v13_kernel
