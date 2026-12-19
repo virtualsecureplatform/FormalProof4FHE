@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+variable (r z : ReadChallenge)
+local notation "Factors" => (fun i : Fin 11 => (1-r i)*(1-z i)+r i*z i)
+local notation "R" => gatePoints r
+local notation "Z" => gatePoints z
+
+def verifyEqBody := fun (v : Four × Usize) =>
+  lanes.opening.gate_equality_loop.body R Z (bankCell 1) v.1 v.2
+
+theorem verifyEquality :
+    lanes.opening.gate_equality R Z = ok (bankCell (∏ i, Factors i)) ∧
+    WriterLoop (verifyEqBody r z) (bankCell 1,0#usize) (bankCell (∏ i, Factors i)) 11 := by
+  let term := fun i : ℕ => if h : i < 11 then Factors ⟨i,h⟩ else 1
+  let acc := fun j => ∏ i ∈ range j, term i
+  have run (n : ℕ) (i : Usize) (rem : i.val+n=11) :
+      WriterLoop (verifyEqBody r z) (bankCell (acc i.val),i) (bankCell (∏ j, Factors j)) n := by
+    induction n generalizing i with
+    | zero =>
+      have stop : ¬ i < 11#usize := Nat.not_lt.mpr (show 11 ≤ i.val by omega)
+      have pos : i.val = 11 := by omega
+      apply WriterLoop.stop
+      simp only [verifyEqBody,lanes.opening.gate_equality_loop.body,ite_eq_right stop,pos,
+        acc,← Fin.prod_univ_eq_prod_range,term,dite_eq_left (Fin.isLt _)]
+    | succ n ih =>
+      have lt : i.val < 11 := by omega
+      let j : Fin 11 := ⟨i.val,lt⟩
+      have cap : 11 ≤ Usize.max := by scalar_tac
+      obtain ⟨k,step,add⟩ := openInc i (by omega)
+      have scale : acc k.val = acc i.val * ((r j) * (z j + z j - 1) + (1-z j)) := by
+        simp only [acc,term,add,prod_range_succ,dite_eq_left lt,j]
+        ring
+      refine .more ?_ (ih k (by omega))
+      simp only [verifyEqBody,lanes.opening.gate_equality_loop.body,ite_eq_left (show
+        i < 11#usize from lt),gatePointAt z i j rfl,gatePointAt r i j rfl,bind_tc_ok,
+        gateAddExact,gateDifferenceExact,gateProductExact,decodeGateWord,emitZero,add_zero,
+        step,scale]
+  have path := run 11 0#usize rfl
+  have init : acc (0#usize).val = 1 := by simp [acc]
+  rw [init] at path
+  rw [lanes.opening.gate_equality,gateOne]
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

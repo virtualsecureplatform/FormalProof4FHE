@@ -1512,7 +1512,9 @@ def main():
                        "V13FractionVerifyGateTotal.lean.in", "V13FractionVerifyChild.lean.in",
                        "V13FractionVerifyCross.lean.in", "V13FractionVerifyBatchDraw.lean.in",
                        "V13FractionVerifyBatch.lean.in", "V13FractionVerifyBeforeInstance.lean.in",
-                       "V13FractionVerifyBatchTotal.lean.in",
+                       "V13FractionVerifyBatchTotal.lean.in", "V13FractionVerifyInverseChain.lean.in",
+                       "V13FractionVerifyEquality.lean.in", "V13FractionVerifyDiagonal.lean.in",
+                       "V13FractionVerifyDiagonalRead.lean.in", "V13FractionVerifyMatrix.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2075,7 +2077,9 @@ def main():
                      "alignedCubics", "verifyGateSplit", "gateProgramSplit", "alignedGate",
                      "gateCheckCharges", "alignedFork", "crossLoop", "verifyCross", "alignedLinear",
                      "alignedRoot", "alignedBeta", "batchSteps", "readBatch", "alignedBatch",
-                     "beforeInstanceCharges"):
+                     "beforeInstanceCharges", "verifierInverse", "gatePointAt", "verifyEquality",
+                     "diagonalFormula", "matchesGateFormula", "verifyDiagonal", "verifyMatrix",
+                     "canonicalClaimsRead"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (stage)
+variable {n m : ℕ} (pub : Public n m 11) (par : Parent) (b : body.Body)
+    (x : WhirBatch) (u : BatchedFork) (c : QuadCells)
+local notation "G" => body.Body.gates b
+local notation "Y" => body.Gate.y G
+local notation "H" => body.Gate.sent G
+local notation "T" => BatchedFork.batch u
+local notation "C" => WhirForkPath.Public.circuit pub par
+local notation "E" => terminal C (WhirGateLoop.result T)
+local notation "Scale" => BatchedFork.fold u
+local notation "Lin" => BatchedFork.lin u
+local notation "Bx" => WhirBatch.fold x
+local notation "First" => combine (WhirAuxLinear.Terminal.claim0 (End.bind E 0 0) (Book.bind (book C) 0 0) Lin) Scale
+
+structure GateConstants : Prop where
+  ledger : fromColumn (quadCell c 0) = ((book C).bind 0 0).constant Lin
+  left : fromColumn (quadCell c 1) = (E).publicA
+  right : fromColumn (quadCell c 2) = (E).publicB
+
+def readDiagonal : Result Four := do
+  let e ← lanes.opening.gate_equality x.r x.z
+  lanes.opening.gate_diagonal x.fold x.rho e Y H x.initial x.terminal c
+
+theorem verifyDiagonal (known : BatchRead b x u) (fixed : GateConstants pub par u c) :
+    readDiagonal b x c = ok (bankCell First) := by
+  have y : fromColumn Y = extValue (T).y := by
+    rw [installedValue]
+    exact congrArg extValue (congrArg WhirForkExecution.Gate.y known.messages).symm
+  have sent (i : Fin 4) : fromColumn (item4 H i) = extValue ((T).sent i) := by
+    rw [installedItem]
+    exact congrArg extValue (congrFun (congrArg WhirForkExecution.Gate.sent known.messages).symm i)
+  simp only [readDiagonal,known.point,known.alphas,known.fold,known.rho,known.start,known.finish,
+    (verifyEquality (T).rs (T).zs).1,bind_tc_ok,diagonalFormula,fixed.ledger,fixed.left,fixed.right,
+    y,sent]
+  exact congrArg (fun z => ok (bankCell z)) (matchesGateFormula (book C) E Lin Scale)
+
+end
+end v13_kernel
