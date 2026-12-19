@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+def orderedRoots : RootArray := Array.make 4#usize [f.aux,f.rotation,f.switching,f.gate_c]
+
+theorem digestInput (r : AuthHash) (d : Digest) (eq : octets r.val = List.ofFn d) :
+    hashRep.read r = d := by
+  rw [hashEncoding] at eq
+  exact List.ofFn_injective eq
+
+theorem orderedRead (h : FinishMatch f p.fields) :
+    (arrayRep 4#usize hashRep).read (orderedRoots f) = (Commit).roots := by
+  funext i
+  change Fin 4 at i
+  fin_cases i
+  · exact digestInput f.aux _ h.aux
+  · exact digestInput f.rotation _ h.rotation
+  · exact digestInput f.switching _ h.switching
+  · exact digestInput f.gate_c _ h.gate_c
+
+end
+end v13_kernel
