@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMarginGates
+import FormalProof4FHE.TFHE.PBSCollapseSize
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1036,6 +1036,25 @@ example : Margin.checkChain 82 5172 5172 40 = false := Margin.stop_5172
 example : Margin.checkChain 81 5175 5175 40 := Margin.self_5175
 set_option maxRecDepth 16000 in
 example : Margin.checkChain 42 5117 1 40 := by decide +kernel
+
+open Gates.Renew.Direct.History.Circuit
+
+example (r : RowLaws stock) (t : Stockham.Twiddles)
+    (h : Backward.late r t 42 ≤ 11/2^55) (b : Fin 1 → Bool) (g : ℕ) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Backward.later42 r t b h g
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) :
+    Backward.level r t 48 1 ≤ 1/2^73 :=
+  Backward.level48 r t
+
+open Gates.Renew.Direct.History.Circuit
+example (s : Collapse.Key Collapse.points) (x : Fin Collapse.points) :
+    Collapse.event s ((Collapse.advance s)^[6942] x) :=
+  Collapse.fails s x
+
+example : Fintype.card Merge.Frame = Collapse.points := Collapse.size
 end Conventional
 
 namespace ThreeNand

@@ -1756,6 +1756,112 @@ primitive sampler laws remain unchanged. At $G\ge2^{40}$ the target joint inequa
 probability being at most one. That observation gives no local renewal
 claim for a gate reached at such a depth.
 
+##### Working backward from the first failure
+
+For a frame $z$ and a fixed key $k$, write $T_k z$ for the self-NAND
+successor. Let $A_k$ consist of frames with active key and output
+within the requested strict radius of one of the two bits. For $d\ge42$
+the bit is unique. In $B_k\subseteq A_k$ the successor misses the
+radius of the intended next bit. Write
+
+$$
+ U_0=\varnothing,\qquad U_{i+1}=B_k\cup(A_k\cap T_k^{-1}U_i),
+ \qquad L_i=U_{i+1}\setminus U_i .
+$$
+
+[**Backward.exact_chain**](../FormalProof4FHE/TFHE/PBSBackwardVisit.lean)
+shows that for an active key and accurate first NAND, a failure among
+$g+1$ outputs is **equivalent** to the first frame belonging to $U_g$.
+In particular a cycle of safe states never contributes to any $U_g$,
+even if many paths merge into it.
+
+Use $\rho(S)=\mathbb E_k |S_k|/N$ for the average fraction of the
+frame space. Let $D_k(z)$ count the predecessors of $z$ in
+$A_k\setminus B_k$. The actual starting frame assigns at most
+$2786/N$ to each point at fixed key.
+[**Backward.initial**](../FormalProof4FHE/TFHE/PBSBackwardEntry.lean)
+therefore gives joint failure at most
+$2^{-630}+2^{-63}+2786\rho(U_g)$.
+A [signed identity](../FormalProof4FHE/TFHE/PBSBackwardDrift.lean)
+for the first-hit layers gives
+
+$$
+ \rho(L_i)=\rho(B)+
+ \mathbb E_k\frac1N\sum_{z\in U_i} (D_k(z)-1).
+$$
+
+A state without allowed predecessors contributes $-1$. A state
+with one predecessor contributes zero. Replacing the signed term by
+a positive part loses this cancellation. The same masks, errors and
+key occur in both factors.
+
+One number covers all nontrivial lengths. With $M=2^{40}$ put
+$C=\sum_{i<M}\rho(L_i)/(i+1)$. Then $\rho(U_g)\le gC$ for $g\le M$.
+Conversely if $\rho(U_g)\le gb$ throughout this interval, then
+$C\le H_M b\le41b$ by [summation by parts](../FormalProof4FHE/TFHE/PBSBackwardSharp.lean).
+This comparison concerns the **uniform frame count**, before the
+entry estimate for the actual primary distribution.
+
+The first two layers have [unconditional bounds](../FormalProof4FHE/TFHE/PBSBackwardSecond.lean).
+The second uses the same-key predecessor moment at most 6,964.
+
+| Radius | $\rho(L_0)$ at most | $\rho(L_1)$ at most |
+|---|---:|---:|
+| $1/42$ | $2^{-211}$ | $2^{-99}$ |
+| $1/44$ | $2^{-195}$ | $2^{-91}$ |
+| $1/48$ | $2^{-160}$ | $2^{-73}$ |
+
+[**Backward.trimmed**](../FormalProof4FHE/TFHE/PBSBackwardTrim.lean)
+separates these terms. It gives
+$C\le41(\rho(L_0)+\rho(L_1))+R$ where
+
+$$
+ R = \mathbb E_k \frac1N\sum_z (D_k(z)-1)
+     \sum_{i<M}\frac{\mathbf 1\{z\in U_i\setminus B_k\}}{i+1}.
+$$
+
+[**Backward.later42, later44 and later48**](../FormalProof4FHE/TFHE/PBSBackwardNumbers.lean)
+each require just $R\le11/2^{55}$ at the chosen radius for
+$G/2^{40}$ jointly at **every** length $G$. No condition on full
+history rank or on the mass of safe attractors is used. The bound on
+$R$ is open. Only states from which the first failure is still at
+least one move away and within the finite horizon contribute to it.
+
+##### Why exact uniform marginals and one-step collision bounds do not suffice
+
+This is a **counterexample to an inference about finite maps**.
+Its transition and key law are artificial. It makes no claim that
+TFHEpp can realize them.
+
+Take $N=2048\cdot 2049^{630}$ points, the [same cardinality](../FormalProof4FHE/TFHE/PBSCollapseSize.lean)
+as the rotation frames. Use a uniform permutation $s$ of these points
+as one common key. Put $h(x)=\lfloor x/2\rfloor$,
+$T_s=s^{-1}\circ h\circ s$, and $B_s=\{x\mid s(x)=0\}$. Every
+predecessor is allowed. Even the following estimates together
+would leave a gap in a proof of long-time correctness.
+
+* For every fixed $x$, $\Pr_s[x\in B_s]=1/N\le2^{-6941}$.
+  Every output has [at most two predecessors](../FormalProof4FHE/TFHE/PBSCollapseBound.lean)
+  at every key.
+* For fixed distinct $x,y$, the chance that $T_s x=T_s y$ is at
+  most $1/(N-1)$. Moreover for any fixed $x$, every positive iterate
+  $T_s^j x$ has the **exact uniform distribution** over $s$.
+  [**Collapse.marginal**](../FormalProof4FHE/TFHE/PBSCollapsePaths.lean)
+  uses the fact that $h^j$ has precisely one fixed point and counts
+  the off-diagonal pairs by relabeling.
+* [**Collapse.early**](../FormalProof4FHE/TFHE/PBSCollapseSize.lean)
+  gives probability at most $2^{-1765}$ of any visit to $B_s$ from
+  time 0 through 5,176. This holds for every fixed starting state.
+* By step 6,942 every start at **every** key has reached $B_s$.
+  Indeed $s(T_s^j x)=\lfloor s(x)/2^j\rfloor$.
+  [**Collapse.incompatible**](../FormalProof4FHE/TFHE/PBSCollapseSize.lean)
+  compares the resulting risk to $6944/2^{40}$.
+
+A proof must use more information about the interaction of the
+transition with its key-dependent failure set, or stronger control
+of long trajectories. Uniformity of the state after averaging out
+the key can coexist with certain failure.
+
 ##### Charging excess state mass once in a self-NAND chain
 
 Fix the input bit. Keep all primary draws, at every key, including
