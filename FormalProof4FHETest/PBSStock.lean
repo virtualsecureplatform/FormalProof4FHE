@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSNetworkRead
+import FormalProof4FHE.TFHE.PBSTransportPairs
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -660,6 +660,29 @@ example (b : Fin 1 → Bool) (r : RowLaws stock) (t : Stockham.Twiddles) (os : L
 
 example : Schur.scale false = 8064 ∧ Fintype.card Schur.Location = 63712591872 :=
   ⟨rfl,Schur.locations⟩
+
+example : Dense.bill 42 ≤ 1/2^123 ∧ Dense.bill 48 ≤ 1/2^95 :=
+  ⟨Dense.bill42,Dense.bill48⟩
+
+example (p : Trial) : (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^1005 :=
+  Dense.rare p
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (P : Batch (n+1) → Prop) :
+    (stockLaw r (n+1)).real {w | P w ∧ Transport.missed b t os o 42 w} ≤
+      1/2^42 + Transport.excess b t os o r P (2^81) := Transport.local42 b t os o r P
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (P : Batch (n+1) → Prop)
+    (h : Transport.pairs b t os o r P ≤ 2^11) :
+    (stockLaw r (n+1)).real {w | P w ∧ Transport.missed b t os o 48 w} ≤ 1/2^42 :=
+  Transport.pairs48 b t os o r P h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (r : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (o : Op) (P : Batch (n+1) → Prop) :
+    Transport.excess b t os o r P (2^81) ≤
+      (stockLaw r (n+1)).real {w | P w ∧ ¬Transport.mobile b t os o w} :=
+  Transport.compare_rank b t os o r P (by norm_num)
 end Conventional
 
 namespace ThreeNand

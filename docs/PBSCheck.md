@@ -702,6 +702,64 @@ the candidate. The raw native executable emits **candidates** for
 The actual C++ random source, error sampler and compiled execution are
 outside this proof.
 
+#### Comparing the last rotation request
+
+[**Transport.local42** and **local48**](../FormalProof4FHE/TFHE/PBSTransportBudget.lean)
+are reductions for a single gate following any fixed program. Take any
+event $P$ on the original draws. Count a miss when both operands are
+inside $1/42$, the output leaves the requested strict radius, the secret
+passes the existing test, and the actual address stays in the NAND
+window. The bound on the probability of $P$ **and** this miss is
+
+$$
+  K B_d + \sum_y \max\{m(y)-Kq(y),0\}.
+$$
+
+* [The observation](../FormalProof4FHE/TFHE/PBSTransportAngles.lean)
+  $y$ keeps the secret, rotation mask table, row words and the 630
+  rounded mask angles of this gate. The final carry has its own bin.
+  Earlier angles, primary inputs and the switch mask table are omitted.
+* $m(y)$ is the actual joint probability of $P$ and observation $y$.
+  The reference mass $q(y)$ averages the same primitive experiment with
+  a uniform 16-bit vector in the last angle calculation and without $P$.
+  This average is used only in the proof. The evaluated circuit still
+  uses the original shared key and both original operands.
+* $B_d$ bounds [the reference event](../FormalProof4FHE/TFHE/PBSTransportUniform.lean)
+  for radius $1/d$. For each fixed vector, sum over 511 possible
+  rotation cells, retain the signed joint moment for the gadget residual
+  and row errors, then average over the **same** secret in both terms.
+
+| $d$ | 42 | 44 | 46 | 48 | 50 | 52 | 55 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Verified $b$ with $B_d\le 2^{-b}$ | 123 | 113 | 103 | 95 | 87 | 79 | 69 |
+
+[**Dense.flat**](../FormalProof4FHE/TFHE/PBSDenseFlat.lean) tests one
+bit at each of 1024 coefficients via permutations of the original mask
+draw. It allows the existing 34-unit perturbation. A union over at most
+$630^2$ tests charges $2^{-1005}$ for an omitted step. For each of
+the six mask and body digit polynomials,
+[**Dense.tail**](../FormalProof4FHE/TFHE/PBSDenseEnergy.lean) bounds
+the chance of squared energy above $630\cdot358000$ by $2^{-151}$.
+The combined discard cost is at most $2^{-148}$ per cell.
+[**Dense.checked**](../FormalProof4FHE/TFHE/PBSDenseNumeric.lean)
+uses total energy at most 1,353,240,000 on the retained paths. No
+independence of intermediate polynomial coefficients is used.
+
+For $d=42$ choose $K=2^{81}$, and for $d=48$ choose $K=2^{53}$.
+The first term is at most $2^{-42}$ in each case.
+[**Transport.compare_rank**](../FormalProof4FHE/TFHE/PBSTransportShift.lean)
+bounds the second term by the probability of $P$ and failure of the
+existing stride-four translation. It may be smaller. A second test
+uses $C=\sum_{q(y)>0}m(y)^2/q(y)$. The [pair identity](../FormalProof4FHE/TFHE/PBSTransportPairs.lean)
+expresses this sum through coincidences of two mathematical copies of
+the experiment. The bound on the whole intersection is $2^{-42}$ if
+$C\le 2^{39}$ at $d=42$, or $C\le 2^{11}$ at $d=48$.
+
+**Open for arbitrary histories.** The table alone gives no such estimate
+on $C$ or on the excess mass. The reference calculation also excludes
+out-of-window addresses and exceptional secrets. The verified size
+limits below are unconditional under the stated primitive model.
+
 #### Arbitrary wiring through 604 distinct gates
 
 [**Program.all66** and **accepts66**](../FormalProof4FHE/TFHE/PBSNetworkSize.lean)
