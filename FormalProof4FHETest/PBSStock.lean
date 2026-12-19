@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSClippedFive
+import FormalProof4FHE.TFHE.PBSBasinFour
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -950,6 +950,17 @@ example (r : RowLaws stock) (t : Stockham.Twiddles) (b c : Fin 1 → Bool) (m n 
     ((Merge.keys r).prod ((inputLaw r 1).prod (inputLaw r 1))).real
       (Set.ofPred (Paired.failure t b c m n 42)) ≤ (m+n+3:ℕ)*(1/2^40) :=
   Clipped.arms42 r t b c m n hx hy
+
+open Gates.Renew.Direct.History.Circuit
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) :
+    (stockLaw r 1).real (Set.ofPred (Tilt.failure b t 42 (chain 4))) ≤ 1/2^39 :=
+  Basin.four r t b
+
+example (r : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (j : ℕ)
+    {a c : ℝ} (ha : 0 ≤ a) (hc : 0 < c) :
+    Overflow.value r t b (j+1) (a*c) ≤
+      Overflow.value r t b j a + a * (6964 / (4*c)) :=
+  Basin.step r t b j ha hc
 end Conventional
 
 namespace ThreeNand

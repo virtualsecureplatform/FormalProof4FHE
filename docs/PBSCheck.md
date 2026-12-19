@@ -1527,6 +1527,52 @@ small set of safe cycles could give large excess without any errors.
 An obstruction to this comparison does not by itself obstruct
 correctness.
 
+##### A one-step count for arbitrary prior states
+
+Let $T_k$ be the deterministic self-NAND transition on frames.
+Count two starting frames $u,v$ uniformly at fixed key. The
+[collision theorem](../FormalProof4FHE/TFHE/PBSBasinMoment.lean)
+bounds
+
+$$
+ N\,\mathbb E_k\Pr_{u,v}[T_k(u)=T_k(v)]\le6964.
+$$
+
+There are no conditions on which frames the real NAND chain has
+visited. The two uniform frames are indices in a finite count.
+All primitive tables and row errors are common to the two transitions.
+
+Each mask angle ranges from 0 to 2048, inclusive. Even though the
+two endpoints agree modulo 2048, keeping them separate matters
+for the skip condition. The [coordinate count](../FormalProof4FHE/TFHE/PBSBasinProduct.lean)
+gives weight $2/2049$ to a fixed endpoint and $1/2049$ to other bins.
+Using the [last differing gadget row](../FormalProof4FHE/TFHE/PBSBasinVolume.lean)
+for separated rotations and this count for identical decompositions,
+[**Basin.pair**](../FormalProof4FHE/TFHE/PBSBasinPair.lean)
+bounds the probability of the same next angle vector by
+$2^{-6930}+2^{-7217}+3\cdot 2^{-6931}$. The estimate holds at each
+pair of initial cells. Coincidence of the entire next frame implies
+this event.
+
+[**Basin.arbitrary**](../FormalProof4FHE/TFHE/PBSBasinStep.lean)
+allows an arbitrary selected input subdistribution at each key.
+In particular for all $a\ge0,c>0$,
+
+$$
+ E_{j+1}(ac)\le E_j(a)+a\,6964/(4c).
+$$
+
+The [composition rule](../FormalProof4FHE/TFHE/PBSBasinTransfer.lean)
+pulls the test back through the deterministic transition before
+applying the input estimate. This avoids conditioning on the past.
+At $j=1,a=2^{51},c=2^{103}$ the new bound is
+$E_2(2^{154})\le 3/2^{41}$. [**Basin.four**](../FormalProof4FHE/TFHE/PBSBasinFour.lean)
+certifies four self-NANDs jointly at $1/42$ and $2^{-39}$ from
+primitive sampling with no test of linear independence.
+The existing translation proof covers longer chains at tighter radii.
+For long runs the multiplier $ac$ here grows too quickly. The
+one-step estimate does not provide the long-time excess bound.
+
 ##### Joining two arms under one key
 
 For two previously bootstrapped operands, define a local failure as
