@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTightGates
+import FormalProof4FHE.TFHE.PBSRenewCipher
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -45,6 +45,17 @@ example (t : Stockham.Twiddles) (b : Bool) :
 -- Gate inputs contribute independent signed errors before switching.
 example : Gate.nand.proxy stock = 2 * stock.bkSD^2 := by decide +kernel
 example : Gate.xorGate.proxy stock = 8 * stock.bkSD^2 := by decide +kernel
+example : (2:ℚ)/44 < 1/21 ∧ (1:ℚ)/21 < 4/44 := by norm_num
+example : Tail.fits 43 (Gates.Renew.budget (Gates.params stock .xorGate))
+    (Tail.addressProxy (Gates.params stock .xorGate)) = true := by decide +kernel
+example : Tail.fits 43 (lowRadius (Gates.params stock .nand) + 2/44)
+    (Tail.addressProxy (Gates.params stock .nand)) = false := by decide +kernel
+
+example (t : Stockham.Twiddles) (a b c : Bool) (rows : RowLaws stock) :
+    (Gates.Renew.chainLaw rows).real
+      {v | Gates.Renew.circuitBad t .xorGate a b .nand c v} ≤ 1/2^40 :=
+  Gates.Renew.circuit40 t .xorGate a b .nand c rows
+
 example : Gates.joint.checkAll .nand && Gates.joint.checkAll .xorGate := by decide +kernel
 example : Gates.bothLimit = 1935360000 ∧ Gates.joint.maxDistance = 97612893 := by decide +kernel
 example : Gates.universal.maxDistance = 148102320 := by decide +kernel

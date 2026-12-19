@@ -249,10 +249,9 @@ both encryptions and the complete evaluation key. The
 [program definitions](../FormalProof4FHE/TFHE/PBSGateCipher.lean)
 include the earlier $1/32$ bounds. The $1/40$ theorems remain available in `PBSTightGates`.
 
-The two inputs within one call must be independently encrypted.
-Using one ciphertext for both operands, choosing bits after seeing
-the key, or feeding one gate's output into the next requires separate
-analysis. The radius alone does not establish a fresh input distribution.
+The single-stage result uses two independently encrypted operands.
+The [two-stage theorem](#two-consecutive-stock-gates) covers a specific
+feedback pattern. Neither theorem covers adaptive plaintext selection.
 
 #### Checking a fixed secret
 
@@ -403,6 +402,87 @@ plus $2758\,(853272570516939/2^{63})^2$.
 
 The union for NAND and XOR costs at most $2^{-40}$. No independence
 between the events or accumulated noise law is required.
+
+### Two consecutive stock gates
+
+[Renew.circuit40](../FormalProof4FHE/TFHE/PBSRenewCipher.lean) proves
+a single $2^{-40}$ bound for the whole circuit
+$u=f(a,b)$ followed by $v=g(c,u)$, where each gate may be NAND or
+XOR. The bad event is a wrong decryption or a circular phase error
+reaching $1/44$ turn on **either** output. The second evaluator consumes
+the first extracted TLWE unchanged. The secret and transform are common.
+The three plaintext bits and the two gates are fixed before sampling.
+Each input encryption has fresh masks and an independent primitive
+error. Each stage has its own independently generated evaluation key
+conditional on the secret.
+
+The [product experiment](../FormalProof4FHE/TFHE/PBSRenewChain.lean)
+resamples switching masks, switching errors, ring masks and ring errors
+for the second step. The auxiliary setup contributes only masks.
+[Renew.single_law](../FormalProof4FHE/TFHE/PBSRenewInput.lean) integrates
+out the unused input draw. The second right operand carries the actual
+previous phase error. No primitive error is added to that operand.
+
+To specialize to the local table, build
+`scripts/in-container lake build FormalProof4FHE.TFHE.PBSRenewCipher`.
+In the output of `scripts/pbs-check --tfhepp-proof stock xor`, replace
+the first import with `import FormalProof4FHE.TFHE.PBSRenewCipher` and
+append the following example. The gate argument order is outer, then inner.
+
+```lean
+theorem nandThenXor (a b c : Bool) :
+    (Gates.Renew.chainLaw (.normal stock)).real
+      {v | Gates.Renew.circuitBad coefficients .xorGate a b .nand c v} ≤ 1/2^40 :=
+  Gates.Renew.circuit40 coefficients .xorGate a b .nand c _
+```
+
+#### Signed modulus switching
+
+[Renew.signed_tail](../FormalProof4FHE/TFHE/PBSSignedRenewal.lean)
+uses the fresh **left** prefix to make the discarded five-bit fields
+jointly uniform with an arbitrary fixed right mask. For secret bit $s_i$
+and five-bit residual $r_i$ the signed sum is
+$S=\sum_i(2s_i-1)r_i/32$. A quadratic exponential majorant on
+$[-1/2,1/2]$ and a finite sum over the 32 cells give a log moment
+bound of $7/100$ per coordinate for either sign. This includes the
+half-unit bias of the asymmetric residual range. Hence
+$\Pr[|S|\ge77]\le2^{-44}$. The mask contribution is bounded by
+$1232/65536$ turn on success, down from $4096/65536$. Truncating
+the correction and rounding the body cost another $16.5/65536$.
+
+The [address test](../FormalProof4FHE/TFHE/PBSRenewStep.lean) reserves
+$1/21$ turn for an already present **combined** displacement, in addition
+to the fresh input and switching errors. The deterministic allowance is
+
+$$
+\operatorname{switchRadius}+\frac{1232+16.5}{65536}+\frac1{21}.
+$$
+
+The worst coefficient on the previous output is two, so
+$2/44<1/21$. Two previous outputs would satisfy the displacement
+inequality for NAND, but the proof still needs a fresh left prefix.
+For XOR, $4/44>1/21$. A gate with two dependent incoming ciphertexts
+is outside this contract.
+
+For fixed low and high weights at most 409 and 694 respectively, the
+step bound is $7/2^{44}$, including the zero-secret fallback. The two
+steps cost at most $14/2^{44}$ in total. The sampled-secret exception
+costs $1/2^{44}$ once, giving $15/2^{44}<2^{-40}$. No Gaussian law
+for the accumulated error or independence of the two successes is used.
+
+#### Shared evaluation keys
+
+`Renew.sharedFixed` uses a union bound for two predeclared calls on
+the same randomness. For dependent feedback, `Renew.reuse` retains the
+entire noisy evaluation key, and `Renew.same_key` verifies equality
+of the prepared tables. `Renew.reused_conditional` is **conditional**.
+For a fixed secret within the weight limits it needs a bound on the
+increase in probability of second-stage failure with first-stage
+success, relative to independent evaluation draws. An increase of
+at most $9/2^{44}$ suffices for a $2^{-40}$ incremental budget. The
+transfer bound remains open. In this experiment the new left prefix
+and error are fresh, while its suffix mask is fixed as in the first call.
+The product-law proof cannot be applied to an ordinary reused key.
 
 ### Combine two fresh inputs
 

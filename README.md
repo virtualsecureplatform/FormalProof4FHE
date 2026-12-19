@@ -52,6 +52,11 @@ Use `scripts/pbs-check stock-key 315 578 51` for the example with 315
 nonzeros in the prefix and 578 in the full key. The joint radius for
 these exact weights is below `1/51` turn.
 
+[Two consecutive stock gates](docs/PBSCheck.md#two-consecutive-stock-gates)
+also share one `2^-40` budget when the second gate consumes one fresh
+encryption and the first output, with independent evaluation keys under
+the same secret. Feedback with a reused noisy key remains conditional.
+
 For arbitrary fixed masks, run `scripts/pbs-check search tfhepp 40 fresh rn45`.
 The worst-case rounding check selects `8 2 3 8`. Add `--tfhepp-proof` before
 `search` to capture the local transform coefficients and export a
