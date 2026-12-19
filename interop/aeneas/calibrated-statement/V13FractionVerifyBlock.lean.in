@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+
+open WhirCosetEvaluation (inverses)
+variable {b : ℕ} {W H : Usize} (p : Fin (2^b))
+    (bits position : Usize) (zs : Array Four H) (v : Array Four W) (i rowWidth : Usize)
+    (size : W.val = 2^H.val) (small : H.val ≤ 3)
+    (depth : bits.val = b) (height : b ≤ 15) (index : position.val = p.val)
+
+include size small depth height index in
+theorem foldBlock (a : Block K H.val) (xs : Fin H.val → K)
+    (input : CellRange v (atBlock a) 0 (2^H.val))
+    (positive : 0 < H.val) (data : zs.val = List.ofFn (fun i => bankCell (xs i))) :
+    let out := bankCell (WhirCosetFold.fold (inverses (generator (b+H.val)) H.val p)
+      H.val a xs)
+    whir_fold whirField verifyScale whirDomain () v bits position zs = ok (some out) ∧
+      FoldCharges bits position zs (v,W,0#usize) out H.val (2^H.val-1) := by
+  intro out
+  have paid := blockLoop p bits position zs v 0#usize W size small depth height index
+    H.val a xs (Nat.zero_add _) size input (fun bad => False.elim (by omega))
+    (pendingFromList zs xs data)
+  have run : whir_fold_loop whirField verifyScale whirDomain () v bits position zs
+      W 0#usize = ok (some out) := paid.steps.run
+  obtain ⟨w,sh,eq⟩ := fracLeafPower H (by omega)
+  have same : w = W := UScalar.eq_of_val_eq (eq.trans size.symm)
+  obtain ⟨n,pow,nv⟩ := fracLeafPower bits (by omega)
+  have lo : ¬ position ≥ n := Nat.not_le.mpr (show position.val < n.val by
+    rw [nv,index,depth];exact p.isLt)
+  refine ⟨?_,paid⟩
+  simp only [whir_fold,ite_eq_right (show ¬ H > 3#usize from Nat.not_lt.mpr small),
+    sh,same,bind_tc_ok,bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right
+      (show ¬ bits > 15#usize from Nat.not_lt.mpr (show bits.val ≤ 15 by omega)),
+    pow,ite_eq_right lo,run]
+
+end
+end v13_kernel

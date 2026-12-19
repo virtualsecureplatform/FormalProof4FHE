@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+variable {b k d : ℕ} {W : Usize} (p : Fin (2^b)) (a : Block K (d+1))
+    (x : K) (depth off n : Usize)
+    (width : b+k ≤ 18) (small : k ≤ 3) (lt : d < k)
+    (total : W.val = 2^k)
+    (bits : depth.val = b+(d+1)) (base : off.val = p.val*2^(d+1))
+    (half : n.val = 2^d)
+    (v : Array Four W) (j : Usize)
+
+def reducePairs (u : Array Four W × Usize) :=
+  whir_pair_layer_loop.body whirField verifyScale whirDomain () depth (bankCell x) off n u.1 u.2
+
+def PairPortion (k : ℕ) :=
+  EncodedRange v (atBlock (nextBlock p x k a)) j.val ∧
+    CellRange v (atBlock a) (2*j.val) (2^(d+1))
+
+include width small lt total bits base half in
+theorem reduceStep (pos : j.val < n.val) (h : PairPortion p a x v j k) :
+    ∃ out i, reducePairs x depth off n (v,j) = ok (cont (out,i)) ∧
+      i.val = j.val + 1 ∧ PairPortion p a x out i k := by
+  have hi : j.val < 2^d := by omega
+  have fit : 2^(d+1) ≤ W.val := by
+    rw [total]; exact Nat.pow_le_pow_right (by decide) lt
+  have hi' : 2*j.val+1 < 2^(d+1) := by rw [pow_succ];omega
+  have room : W.val ≤ 8 := by
+    rw [total];exact Nat.pow_le_pow_right (by decide) small
+  obtain ⟨l,r,i,mul,add,inc,lv,rv,iv⟩ := pairOffsets j (by omega)
+  obtain ⟨u,inv,offAdd,work,point⟩ :=
+    foldAddress p depth off bits base j l lv hi (by omega)
+  obtain ⟨s,readS,hs⟩ := h.2 l (by omega) (by omega)
+  obtain ⟨t,readT,ht⟩ := h.2 r (by omega) (by omega)
+  obtain ⟨out,write,hit,other⟩ := overwriteFour v j (by omega)
+    (bankCell (atBlock (nextBlock p x k a) j.val))
+  refine ⟨out,i,?_,iv,?_,?_⟩
+  · simp only [reducePairs,whir_pair_layer_loop.body,ite_eq_left (show j < n from pos),
+      whirDomain,mul,offAdd,work.execute,bind_tc_ok,readS,add,readT,pairExact,point,
+      decodeGateWord,hs,ht,lv,rv,foldAt p x a j.val (show b+k ≤ 32 by omega) lt hi,write,inc]
+  · intro q hq
+    by_cases eq : j.val = q.val
+    · have same := UScalar.eq_of_val_eq eq
+      rw [← same];exact hit
+    exact other q (by omega) eq _ (h.1 q (by omega))
+  · intro q lo high
+    obtain ⟨cell,read,eq⟩ := h.2 q (by omega) high
+    exact ⟨cell,other q (by omega) (by omega) _ read,eq⟩
+
+end
+end v13_kernel

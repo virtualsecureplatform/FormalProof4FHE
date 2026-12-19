@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+variable {b k d : ℕ} {W : Usize} (p : Fin (2^b)) (a : Block K (d+1))
+    (x : K) (depth off n : Usize)
+    (width : b+k ≤ 18) (small : k ≤ 3) (lt : d < k)
+    (total : W.val = 2^k)
+    (bits : depth.val = b+(d+1)) (base : off.val = p.val*2^(d+1))
+    (half : n.val = 2^d)
+    (v : Array Four W) (j : Usize)
+
+include bits base in
+theorem foldAddress (left : Usize) (pos : left.val = 2*j.val)
+    (hi : j.val < 2^d) (limit : depth.val ≤ 18) :
+    ∃ u inv, off + left = ok u ∧ InverseWork depth u inv ∧
+      (inv.val : K) = inverseAt p d j.val := by
+  have lo : off.val+left.val < 2^depth.val := by
+    rw [base,pos,bits]
+    exact inverseFits p _ hi
+  have room : 2^depth.val ≤ Usize.max := le_trans (Nat.pow_le_pow_right (by decide) limit)
+    (show 2^18 ≤ Usize.max by scalar_tac)
+  obtain ⟨i,add,iv⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := left) (lo.le.trans room))
+  obtain ⟨inv,info⟩ := inverseWork depth i (by omega) (by rw [iv];exact lo)
+  exact ⟨i,inv,add,info,by rw [info.inverse,bits,iv,base,pos];rfl⟩
+
+variable (position rowWidth : Usize)
+
+include width lt in
+theorem foldOffsets (pos : position.val = p.val) (sz : rowWidth.val = 2^(d+1)) :
+    ∃ off half, position * rowWidth = ok off ∧ rowWidth / 2#usize = ok half ∧
+      off.val = p.val*2^(d+1) ∧ half.val = 2^d := by
+  have room : p.val*2^(d+1) ≤ Usize.max := by
+    apply le_trans (Nat.mul_le_mul_right _ p.isLt.le)
+    rw [← pow_add]
+    exact le_trans (Nat.pow_le_pow_right (by decide) (show b+(d+1) ≤ 18 by omega))
+      (by scalar_tac : 2^18 ≤ Usize.max)
+  obtain ⟨off,mul,iv⟩ := WP.spec_imp_exists (Usize.mul_spec (x := position) (y := rowWidth)
+    (by rw [pos,sz];exact room))
+  obtain ⟨n,_,halve,nv⟩ := oodHalf rowWidth (2^d) (by rw [sz,pow_succ'])
+  exact ⟨off,n,mul,halve,by rw [iv,pos,sz],nv⟩
+
+end
+end v13_kernel

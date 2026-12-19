@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+variable (js : List ℕ) (j pos : Usize)
+    (lt : j.val < js.length)
+
+variable (b : body.Base) (eta : K) (xs : Fin 2 → K)
+    (a : Array Four 2#usize)
+local notation "Op" => Representation.read baseRep b
+local notation "RowsAt" => WhirProofProgram.Base.blocks Op js
+local notation "MaskAt" => WhirProofProgram.Base.mask Op js
+
+def baseResponse := WhirOpeningRows.value (generator 17) eta xs RowsAt MaskAt
+
+include lt in
+theorem firstResponse (form : Shape 15 js) (proper : BaseLengths b js)
+    (p : Fin (2^15)) (hit : p.val = js[j.val]) (atPos : pos.val = p.val)
+    (data : a.val = List.ofFn (fun i => bankCell (xs i))) :
+    let out := bankCell (baseResponse js b eta xs p)
+    ∃ v, whir_mix_leaf whirField whirMix () (mixPowers eta) b j = ok v ∧
+      whir_fold whirField verifyScale whirDomain () v 15#usize pos a = ok (some out) ∧
+      FoldCharges 15#usize pos a (v,4#usize,0#usize) out 2 3 := by
+  obtain ⟨v,run,h⟩ := mixedLeaf eta b js j form proper lt
+  rw [← hit] at h
+  have eq := foldBlock p 15#usize pos a v rfl (by decide) rfl le_rfl atPos
+    (mixedBlock eta (fun i => RowsAt i p.val) (WhirOpeningRows.lanes MaskAt p.val))
+    xs (encodedRaw h) (by decide) data
+  dsimp only at eq
+  change whir_fold _ _ _ _ _ _ _ _ = ok (some (bankCell
+    (WhirCosetFold.fold (inverses (generator 17) 2 p) 2 _ xs))) ∧
+    FoldCharges _ _ _ _ (bankCell (WhirCosetFold.fold (inverses (generator 17) 2 p) 2 _ xs)) 2 3 at eq
+  rw [oneFold] at eq
+  exact ⟨v,run,eq⟩
+
+end
+end v13_kernel

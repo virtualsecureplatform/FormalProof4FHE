@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+variable (eta : K)
+
+open WhirHonestSiblings (Shape)
+open WhirOpeningRows (lanes)
+variable (b : body.Base) (js : List ℕ) (j : Usize)
+    (form : Shape 15 js)
+local notation "Op" => Representation.read baseRep b
+local notation "RowsAt" => WhirProofProgram.Base.blocks Op js
+local notation "MaskAt" => WhirProofProgram.Base.mask Op js
+local notation "MaskCells" => body.Base.masks b
+local notation "ReadLeaf" => whir_mix_leaf whirField whirMix () (mixPowers eta) b j
+
+variable (proper : BaseLengths b js) (lt : j.val < js.length)
+
+structure MixedLeaf (lt : j.val < js.length) (out : Square) : Prop where
+  run : ReadLeaf = ok out
+  reads : EncodedRange out (atBlock (d := 2) (mixedBlock eta (fun r => RowsAt r js[j.val])
+    (WhirOpeningRows.lanes MaskAt js[j.val]))) 4
+
+include form proper lt in
+theorem mixedLeaf :
+    ∃ out, MixedLeaf eta b js j lt out := by
+  obtain ⟨a,m,read,mask,rows,columns⟩ := mixedReads b js j form proper lt
+  let empty := Array.repeat 4#usize (Array.repeat 4#usize 0#u64)
+  obtain ⟨out,path,rep⟩ := mixedLoop eta a m 0#usize empty 4 rfl
+    (fun _ bad => False.elim (Nat.not_lt_zero _ bad))
+  have fold : whir_block whirField whirMix () (mixPowers eta) (a 0) (a 1) (a 2) (a 3) m =
+      ok out := path.run
+  refine ⟨out,?_,?_⟩
+  · simp only [whir_mix_leaf,verifyAccess 0#usize b.rows (by decide),
+      verifyAccess 1#usize b.rows (by decide),verifyAccess 2#usize b.rows (by decide),
+      verifyAccess 3#usize b.rows (by decide),Vec.index_slice_index,bind_tc_ok,read,mask]
+    exact fold
+  · rw [rows,columns];exact rep
+
+end
+end v13_kernel
