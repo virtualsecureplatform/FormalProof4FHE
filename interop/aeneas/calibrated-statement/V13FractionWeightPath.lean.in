@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionCost (pairs)
+variable {k : ℕ} (r : WhirGateCubic.Vec (k+1)) (cap : 2^k ≤ Usize.max)
+    (xs : Slice Four)
+
+abbrev FracWeights := Vec (Vec Four)
+
+def FracWeightAt (j : ℕ) (v : Vec Four) :=
+  ∃ i : Fin (k+1), i.val = j ∧ Vec.deref v = fracStack r cap i
+
+def fracWeightsBody (st : FracWeights × Vec Four × Usize) :=
+  lanes.fractions.weights_loop.body xs st.1 st.2.1 st.2.2
+
+def FracPoint := xs.val = List.ofFn fun i => bankCell (r i)
+
+theorem fracPointRead (rep : FracPoint r xs) (i : Usize) (lt : i.val < k+1) :
+    Slice.index_usize xs i = ok (bankCell (r ⟨i.val,lt⟩)) := by
+  unfold FracPoint at rep
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists
+    (Slice.index_usize_spec xs i (by change i.val < xs.val.length; rw [rep,List.length_ofFn]; exact lt))
+  simp only [rep,List.getElem_ofFn] at read
+  exact read
+
+theorem fractionWeightsLoop (rep : FracPoint r xs)
+    (a : FracWeights) (v : Vec Four) (i : Usize)
+    (prev : WriterStack (FracWeightAt r cap) (k+1) i.val a.val)
+    (pos : 0 < i.val) (small : i.val ≤ k)
+    (current : Vec.deref v = fracStack r cap ⟨i.val-1,by omega⟩) :
+    ∃ b w out, WriterLoop (fracWeightsBody xs) (a,v,i) (b,w) (i.val-1) ∧
+      Vec.push b w = ok out ∧ WriterStack (FracWeightAt r cap) (k+1) 0 out.val := by
+  have fits : k+1 ≤ Usize.max := by
+    have len : xs.val.length = k+1 := by rw [rep,List.length_ofFn]
+    rw [← len]; exact xs.property
+  induction rem : i.val-1 generalizing a v i with
+  | zero =>
+    have one : i.val = 1 := by omega
+    rw [one] at prev
+    obtain ⟨out,push,post⟩ := prev.push fits v ⟨_,rem,current⟩
+    refine ⟨a,v,out,.stop ?_,push,post⟩
+    simp only [fracWeightsBody,lanes.fractions.weights_loop.body,
+      ite_eq_right (show ¬ i > 1#usize from Nat.not_lt.mpr one.le)]
+  | succ l ih =>
+    obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize) pos)
+    change j.val = i.val-1 at vj
+    have high : i.val = j.val+1 := by omega
+    rw [high] at prev
+    let f : Fin (k+1) := ⟨j.val-1,by omega⟩
+    obtain ⟨a',push,next⟩ := prev.push fits v ⟨_,vj.symm,current⟩
+    have read := fracPointRead r xs rep j (by omega)
+    obtain ⟨v',call,entry,inner⟩ := fractionStackStep r cap f (by dsimp [f]; omega)
+    have eq : (⟨f.val+1,by dsimp [f]; omega⟩ : Fin (k+1)) = ⟨j.val,by omega⟩ :=
+      Fin.ext (by dsimp [f];omega)
+    have old : Vec.deref v = fracStack r cap ⟨j.val,by omega⟩ := by
+      exact current.trans (congrArg (fracStack r cap) (Fin.ext vj.symm))
+    rw [eq,← old] at call
+    obtain ⟨b,w,out,path,last,post⟩ := ih a' v' j next (by omega) (by omega) entry (by omega)
+    refine ⟨b,w,out,.more ?_ path,last,post⟩
+    simp only [fracWeightsBody,lanes.fractions.weights_loop.body,
+      ite_eq_left (show i > 1#usize from show 1 < i.val by omega),ej,read,call,push,bind_tc_ok]
+
+end
+end v13_kernel

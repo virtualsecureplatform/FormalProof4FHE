@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirLookupLayout (slots rows)
+open WhirNativeFractionOutput (top finalRow)
+open WhirTopFraction (start)
+open WhirHonestChainWriter renaming write → fracWrite
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+    (a : Memory) (aux : AuxWords) (valid : HistogramRow aux a)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v)
+
+def FracHeaderRun (f : FracForest s) (t : LookupTop) (shape : TopShape t (slots s.keys)) :=
+  ∀ u : Row s, ∃ x off, (f.trees u).first = some x ∧ off.val = start s + 28*u.val ∧
+    lanes.fractions.header aux off x = ok (some (fracTopRow t shape u))
+
+include valid cfg
+
+theorem fractionStartWriter (groups : LookupGroups) (rep : groups.val = orderedGroups v c.stage.draws)
+    (accepted : WhirHonestRetries.Accepted c.stage.draws) :
+    ∃ f t shape, FracForestRun reader tr rot groups f ∧ FracForestRep c p f ∧
+      FracHeaderRun aux f t shape ∧ topMeaning t shape =
+        WhirHonestChainWriter.header c a p (fracFlags s) := by
+  obtain ⟨f,run,stored⟩ := fractionForestExact c p reader tr rot v cfg groups rep
+  let record := fun u => fracHeader a (start s+28*u.val) (top c p u)
+  have fit : slots s.keys ≤ Usize.max := cfg.limits.2.2.trans (by scalar_tac)
+  let t := fracColumns fit record
+  let h : TopShape t (slots s.keys) := fracColumnsShape fit record
+  have two := cfg.limits.1
+  have pos : 0 < s.layers := by omega
+  have get (u : Row s) :
+      (f.trees u).first = some (sentWords (finalRow c p u pos)) :=
+    fractionStoredTop _ u _ (stored u) two
+  have each (u : Row s) : ∃ off : Usize, off.val = start s + 28*u.val ∧
+      lanes.fractions.header aux off (sentWords (finalRow c p u pos)) =
+        ok (some (fracTopRow t h u)) := by
+    have bound := WhirNativeFractionOutput.headerFits c u
+    change start s + 28*u.val+28 ≤ 32264 at bound
+    have idx : (counter (start s+28*u.val)).val = start s+28*u.val := counterVal (by omega)
+    have nz := (fractionNonzero c p u).mpr (cfg.nonzero c accepted u)
+    refine ⟨_,idx,?_⟩
+    rw [fractionHeaderWritten c a p pos (cfg.copies c) aux valid _ _ idx,
+      ite_eq_right nz,idx,fracColumnsItem]
+  refine ⟨f,t,h,run,stored,?_,(fractionTopExact c a p pos (cfg.copies c) aux valid t h each).1⟩
+  intro u
+  obtain ⟨off,loc,header⟩ := each u
+  exact ⟨_,off,get u,loc,header⟩
+
+end
+end v13_kernel

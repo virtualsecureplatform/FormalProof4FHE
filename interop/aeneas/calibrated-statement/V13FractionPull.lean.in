@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirGkrRewind (Level)
+open WhirNativeFractionTree (atRow)
+variable {s : Setup} (leaf : Level s (s.layers+1)) (u : Row s) (input : Slice FracPair)
+
+def FracTree.pull (t : FracTree) (j : Index s) : Option FracBlock :=
+  if j.val+1 = s.layers then some (.leaf (Vec.deref t.pairs))
+  else ((writerRemain t.levels.val j.val).getLast?).map fun a => .full (Vec.deref a)
+
+theorem fractionPull (t : FracTree) (rep : FracStored leaf u t) (j : Index s) :
+    ∃ v, t.pull j = some v ∧ v.leafMode = decide (j.val+1 = s.layers) ∧
+      FracLive v (2^j.val) (atRow (tree leaf (j.val+1) j.isLt) u) := by
+  obtain ⟨v,built,_,live,mode⟩ := fractionLevelsExact leaf u _ rep.1 (j.val+1) (by omega) j.isLt
+  refine ⟨v,?_,mode,live⟩
+  rw [FracTree.pull]
+  split
+  next h =>
+    have last : FracBuilt s.layers (Vec.deref t.pairs) (j.val+1) (.leaf (Vec.deref t.pairs)) :=
+      h.symm ▸ (show FracBuilt s.layers (Vec.deref t.pairs) s.layers (.leaf (Vec.deref t.pairs))
+        from .bottom)
+    rw [built.unique last]
+  next h =>
+    obtain ⟨x,read,hx,_⟩ := (rep.2.take j.val (by omega)).pop (by omega)
+    rw [read,built.unique hx]
+    rfl
+
+theorem fractionLayerStart {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+    (f : FracForest s) (stored : FracForestRep c p f) (j : Index s) :
+    ∃ a : Row s → FracBlock, ∀ i, (f.trees i).pull j = some (a i) ∧
+      (a i).leafMode = decide (j.val+1 = s.layers) ∧
+      fracActive (c.layers j).rho (fracLevel c p j) i 0 (a i) := by
+  choose a h using fun i => fractionPull _ _ _ (stored i) j
+  refine ⟨a,fun i => ⟨(h i).1,(h i).2.1,?_⟩⟩
+  exact (h i).2.2.congr fun l _ =>
+    (WhirNativeFractionPoints.first (c.layers j).rho (fracLevel c p j) i l).symm
+
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {T : Type} {P : ℕ → T → Prop} {size : ℕ} {v : List T}
+
+def writerRemain (v : List T) (n : ℕ) := v.take (v.length-n)
+
+theorem WriterStack.take (rep : WriterStack P size 0 v) (j : ℕ) (le : j ≤ size) :
+    WriterStack P size j (writerRemain v j) := by
+  have len := rep.len
+  refine ⟨by rw [writerRemain,List.length_take,min_eq_left (Nat.sub_le _ _)]; omega,?_⟩
+  intro i lo lt
+  obtain ⟨x,read,h⟩ := rep.item i (Nat.zero_le _) lt
+  exact ⟨x,by rw [writerRemain,List.getElem?_take_of_lt (by omega),read],h⟩
+
+theorem writerPop (v : List T) (j : ℕ) :
+    (writerRemain v j).dropLast = writerRemain v (j+1) := by
+  rw [writerRemain,writerRemain,List.dropLast_eq_take,List.length_take,
+    min_eq_left (Nat.sub_le _ _),List.take_take,min_eq_left (Nat.sub_le _ _),Nat.sub_sub]
+
+theorem writerStart (v : List T) : writerRemain v 0 = v := by
+  rw [writerRemain,Nat.sub_zero,List.take_length]
+
+theorem writerEnd (rep : WriterStack P size 0 v) : writerRemain v size = [] := by
+  have len := rep.len
+  rw [writerRemain,Nat.sub_eq_zero_of_le (by omega),List.take_zero]
+
+theorem fracWeightPop {k : ℕ} (r : WhirGateCubic.Vec (k+1)) (cap : 2^k ≤ Usize.max)
+    (ws : FracWeights) (rep : WriterStack (FracWeightAt r cap) (k+1) 0 ws.val)
+    (i : Fin (k+1)) :
+    ∃ w, (writerRemain ws.val i.val).getLast? = some w ∧
+      Vec.deref w = fracStack r cap i ∧ w.val.length = WhirNativeFractionCost.pairs k i.val := by
+  obtain ⟨w,last,⟨j,hj,h⟩,_⟩ := (rep.take i.val i.isLt.le).pop i.isLt
+  cases Fin.ext hj
+  refine ⟨w,last,h,?_⟩
+  change (Vec.deref w).val.length = _
+  rw [h,(fractionStackLayout r cap i).1]
+
+end
+end v13_kernel

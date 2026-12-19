@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+open WhirLookupLayout (slots)
+variable {T : Type} (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+variable (v : OrderedRows (rows s.keys))
+
+structure FracForest (s : Setup) where
+  bins : Vec Four
+  trees : Row s → FracTree
+
+def FracForestRun (groups : LookupGroups) (out : FracForest s) :=
+  lanes.fractions.denominators groups (fracWidth rot) = ok (some out.bins) ∧
+  FracCopyPath groups (fracWidth rot) (Vec.new _) 0#usize out.bins
+    (if rot then 3 else 5) (fracWidth rot).val ∧
+  ∀ u : Row s, (counter u.val).val = u.val ∧
+    FracBuild readers tr rot (counter u.val) (Vec.deref out.bins) (out.trees u)
+
+def FracForestRep (out : FracForest s) :=
+  ∀ u : Row s, FracStored (leaves c p) u (out.trees u)
+
+/-- Independent workers access the same immutable bin array and saved
+trace. The function index is the collection index in the Rust driver. -/
+theorem fractionForestExact (cfg : FracProfile p readers tr rot v)
+    (groups : LookupGroups) (rep : groups.val = orderedGroups v c.stage.draws) :
+    ∃ out, FracForestRun readers tr rot groups out ∧ FracForestRep c p out := by
+  obtain ⟨_,_,layout⟩ := cfg.layout
+  obtain ⟨bins,run,path,table⟩ :=
+    fractionBinsExact c p v layout cfg.full groups _ rep cfg.len
+  rw [cfg.groups,← cfg.len] at path
+  have lt (u : Row s) : (counter u.val).val = u.val :=
+    counterVal (lt_of_lt_of_le u.isLt (cfg.limits.2.2.trans (by decide)))
+  choose trees work stored using fun u : Row s => fractionBuildExact u c p readers tr rot
+    _ _ (cfg.reads u _ (lt u)) table cfg.full cfg.dim
+  exact ⟨⟨bins,trees⟩,⟨run,path,fun u => ⟨lt u,work u⟩⟩,stored⟩
+
+end
+end v13_kernel

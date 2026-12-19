@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirGkrRewind (Level)
+open WhirNativeFractionTree (atRow)
+variable {s : Setup} (leaf : Level s (s.layers+1)) (u : Row s) (input : Slice FracPair)
+
+def FracLevel (layers : ℕ) (input : Slice FracPair) (j : ℕ) (v : Vec Square) :=
+  FracBuilt layers input (j+1) (.full (Vec.deref v))
+
+variable (rep : FracInput leaf u input)
+include rep
+
+theorem fractionLevelData (j : ℕ) (v : Vec Square)
+    (built : FracLevel s.layers input j v) :
+    v.val.length = 2^j ∧
+    FracLive (.full (Vec.deref v)) (2^j) (atRow (tree leaf (j+1) built.depth) u) := by
+  obtain ⟨w,h,len,live,_⟩ := fractionLevelsExact leaf u input rep (j+1) (by omega) built.depth
+  cases h.unique built
+  exact ⟨len,live⟩
+
+private theorem fractionLevelDown (j : ℕ) (block : FracBlock)
+    (built : FracBuilt s.layers input (j+1+1) block) :
+    ∃ out, FracParent block out (2^j) ∧ FracBuilt s.layers input (j+1) out := by
+  obtain ⟨v,h,len,live,_⟩ := fractionLevelsExact leaf u input rep (j+1+1) (by omega) built.depth
+  cases h.unique built
+  obtain ⟨w,step,_⟩ := fractionParentExact (tree leaf (j+1+1) built.depth) u block len live
+  exact ⟨w,step,.ascend built step⟩
+
+theorem fractionFirstLevel (two : 2 ≤ s.layers) :
+    ∃ v, lanes.fractions.bottom input = ok v ∧ FracLevel s.layers input (s.layers-2) v := by
+  have built : FracBuilt s.layers input (s.layers-2+1+1) (.leaf input) := by
+    rw [show s.layers-2+1+1 = s.layers by omega]
+    exact .bottom
+  obtain ⟨_,step,h⟩ := fractionLevelDown leaf u input rep _ _ built
+  cases step with
+  | leaf run _ => exact ⟨_,run,h⟩
+
+theorem fractionNextLevel (j : ℕ) (v : Vec Square)
+    (built : FracLevel s.layers input (j+1) v) :
+    ∃ out, lanes.fractions.ascend (Vec.deref v) = ok out ∧ FracLevel s.layers input j out := by
+  obtain ⟨_,step,h⟩ := fractionLevelDown leaf u input rep j _ built
+  cases step with
+  | full run _ => exact ⟨_,run,h⟩
+
+end
+end v13_kernel

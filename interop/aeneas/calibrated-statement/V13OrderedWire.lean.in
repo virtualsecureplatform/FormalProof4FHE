@@ -105,6 +105,7 @@ theorem registeredTablesExact (pr : Digest) (ts : Slice RetryTable)
       | none => SeedRun w check none log ∧ seedLimit fuel (m*(attempts.val+1)) log
       | some (last,pairs,groups,total) => ∃ (draws : Draws s) (k : ℕ),
           Run w check (octets last.val,draws) log ∧ pairs.val = orderedPairs draws ∧
+          groups.val = orderedGroups input draws ∧ WhirHonestRetries.Accepted draws ∧
           m ≤ k ∧ k ≤ m*attempts.val ∧
           last.val.length = v.val.length + m*1356 + k*1368 ∧
           total.val ≤ (m+k)*fuel.val ∧ log.length = total.val + 3*(m+k) ∧
@@ -124,7 +125,7 @@ theorem registeredTablesExact (pr : Digest) (ts : Slice RetryTable)
     change pairs.val = orderedPairs draws at hp
     change groups.val = orderedGroups input draws at hg
     simp only [show (0#usize).val = 0 from rfl,Nat.zero_add,Nat.add_zero,Nat.mul_zero] at upper cmd bytes
-    refine ⟨draws,k,run,hp,lo,hi,len,upper,cmd,bytes,?_⟩
+    refine ⟨draws,k,run,hp,hg,ok,lo,hi,len,upper,cmd,bytes,?_⟩
     intro sums delta reg room
     have count : WhirLookupLayout.count s.keys ≤ Usize.max := by
       have cap : ts.val.length ≤ Usize.max := ts.property

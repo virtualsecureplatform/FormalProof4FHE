@@ -20,7 +20,7 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "1a6ca2dfefca67b111ffe0172fd855d6866b2b716d627c3ca6fbfd4460cf073d"
+    writer_digest = "86edd9f2ac9f3b767d992ef071fc5d2088a20538ebabbbd7ab1d31ec782a6e43"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     engine = """impl kernel::GateEngine for Engine<'_> {
@@ -969,6 +969,14 @@ def main():
                        "V13FractionCopy.lean.in", "V13FractionDenominators.lean.in",
                        "V13FractionLookup.lean.in", "V13FractionRead.lean.in",
                        "V13FractionLeafPath.lean.in", "V13FractionLeaves.lean.in",
+                       "V13FractionReverse.lean.in", "V13FractionLevelStep.lean.in",
+                       "V13FractionLevelPath.lean.in", "V13FractionWeightPath.lean.in",
+                       "V13FractionWeights.lean.in", "V13FractionStorage.lean.in",
+                       "V13FractionProfile.lean.in", "V13FractionProfiles.lean.in",
+                       "V13FractionForest.lean.in", "V13FractionVectors.lean.in",
+                       "V13FractionStart.lean.in", "V13FractionTake.lean.in", "V13FractionPull.lean.in",
+                       "V13FractionDisplacement.lean.in", "V13FractionOffsets.lean.in",
+                       "V13FractionRegions.lean.in", "V13FractionEmit.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1174,7 +1182,19 @@ def main():
                      "fractionSwitchingEntry", "fractionRowsExact", "fractionRotationTables",
                      "fractionSwitchingTables", "fractionFlatRead", "fractionAlignment",
                      "FracCopyPath.outer", "fractionDenominatorsExact", "fractionBinsExact",
-                     "fractionReadExact", "fractionInputExact", "fractionLeafPath", "fractionLeavesExact"):
+                     "fractionReadExact", "fractionInputExact", "fractionLeafPath", "fractionLeavesExact",
+                     "WriterStack.empty", "WriterStack.push", "WriterStack.pop", "fractionLevelData",
+                     "fractionFirstLevel", "fractionNextLevel", "fractionLevelPath", "fracPointRead",
+                     "fractionWeightsLoop", "fractionWeightsExact", "fractionBuildExact",
+                     "fractionStoredTop", "FracProfile.limits", "FracProfile.groups",
+                     "FracProfile.copies", "FracProfile.nonzero", "fractionRotationProfile",
+                     "fractionSwitchingProfile", "fractionForestExact", "fracVectorLength",
+                     "fracVectorItem", "fracColumnsShape", "fracColumnsItem", "fractionStartWriter",
+                     "WriterStack.take", "writerPop", "writerStart", "writerEnd", "fracWeightPop",
+                     "fractionPull", "fractionLayerStart", "fractionScaleExact", "fractionRowOffset",
+                     "fractionMaskOffset", "fractionHeaderBase", "fractionChildBase",
+                     "fractionChildrenFit", "fractionRegions", "fractionOffsetsNext",
+                     "fractionStoredChildOffset", "fractionEmit", "fractionUpdate"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
