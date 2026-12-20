@@ -2154,6 +2154,11 @@ def main():
                        "V13FractionAttemptPeakShift.lean.in", "V13FractionAttemptPeakTable.lean.in",
                        "V13FractionAttemptPeakTables.lean.in", "V13FractionAttemptPeakWhen.lean.in",
                        "V13FractionAttemptPeakRead.lean.in", "V13FractionAttemptPeakChild.lean.in",
+                       "V13FractionAttemptPeakTop.lean.in", "V13FractionAttemptPeakGkr.lean.in",
+                       "V13FractionAttemptPeakDraw.lean.in", "V13FractionAttemptPeakCursor.lean.in",
+                       "V13FractionAttemptPeakAlpha.lean.in", "V13FractionAttemptPeakRho.lean.in",
+                       "V13FractionAttemptPeakInner.lean.in", "V13FractionAttemptPeakDepth.lean.in",
+                       "V13FractionAttemptPeakOuter.lean.in", "V13FractionAttemptPeakCollect.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3389,7 +3394,11 @@ def main():
                      "inputBeginGate", "inputProveGate", "inputBase", "inputCommit", "inputInstall",
                      "inputGates", "inputAttempt", "retryInduct", "inputShift", "inputTable",
                      "inputTableStep", "inputTables", "InputSpec.afterSome", "inputRead",
-                     "lookupParentSize", "inputLookupChild"):
+                     "lookupParentSize", "inputLookupChild", "returnedTopShape", "returnedTopSize",
+                     "gkrMaskWidth", "gkrPolyWidth", "gkrChildrenWidth", "inputGkrScalar", "inputGkr",
+                     "inputCursor", "inputAlphaLayer", "inputMuLayer", "inputRhoLayer", "roundInputStep",
+                     "inputInner", "layerBytesMono", "layerBytesCap", "inputAtDepth", "inputLayerStep",
+                     "inputCollection", "inputCollected", "inputTop"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+variable {data : Input} {f : Vec U8 → Result (Vec U8)} {bytes : ℕ}
+open WhirGateWire (ordinal four)
+variable {top : LookupTop} {rot : Bool} {depth round : Usize} {poly : Square}
+theorem returnedTopShape
+    (eq : lookup_top v n top = ok (some z)) : TopShape top n.val := by
+  simp only [lookup_top] at eq
+  split at eq
+  · cases eq
+  rename_i a
+  split at eq
+  · cases eq
+  rename_i b
+  split at eq
+  · cases eq
+  rename_i c
+  split at eq
+  · cases eq
+  rename_i d
+  exact ⟨by simpa using a,by simpa using b,by simpa using c,by simpa using d⟩
+
+theorem returnedTopSize (small : v.val.length ≤ 16000)
+    (eq : lookup_top v (fracSlots rot) top = ok (some z)) :
+    z.val.length ≤ 21000 := by
+  have count : (fracSlots rot).val ≤ 18 := by cases rot <;> decide
+  have header : (ordinal (fracSlots rot).val).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have short : v.val.length + topSize (fracSlots rot).val ≤ 21000 := by
+    unfold topSize
+    omega
+  obtain ⟨out,run,_,size,_⟩ :=
+    lookupTopExact _ _ _ (returnedTopShape eq) (short.trans (by scalar_tac))
+  rw [run] at eq
+  cases eq
+  exact size.le.trans short
+end
+end v13_kernel

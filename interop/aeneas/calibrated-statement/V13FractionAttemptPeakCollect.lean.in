@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+theorem inputCollected (count : depth.val ≤ 20) (few : size.val ≤ 18)
+    (small : cur.1.val.length ≤ 21000) :
+    InputSpec (chargedCollected e cap fit writer cur depth size base) 500000
+      (OnValue (fun r => LayerSpace r.1 472200)) := by
+  unfold chargedCollected
+  apply InputSpec.step (inputCursor .First e cap cur (by omega) trivial)
+  rintro ⟨_|first,c⟩ _ left
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+  change c.1.val.length ≤ cur.1.val.length + 1600 at left
+  dsimp only [Charged.optionAt]
+  apply InputSpec.step (inputCursor (.Mask base) e cap c (by omega) trivial)
+  rintro ⟨_|mask,a⟩ _ right
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+  change a.1.val.length ≤ c.1.val.length + 1600 at right
+  dsimp only [Charged.optionAt]
+  apply InputSpec.after
+  rintro ⟨_|_,stage⟩ _
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+  dsimp only [Charged.optionAt]
+  have ready : LayerSpace (W := FracWriter s) ⟨a,stage,size,none⟩ 24200 :=
+    ⟨show a.1.val.length ≤ 24200 by omega,few⟩
+  apply InputSpec.finish (inputCollection e cap (fracWriter fit) _ depth first count ready)
+  rintro ⟨_|⟨mu,rho⟩,last⟩ _ endAt out ret <;> cases ret
+  · exact trivial
+  exact endAt
+
+theorem inputTop (small : cur.1.val.length ≤ 16000) :
+    InputSpec (chargedTop aux e cap fit readers tr rot cur groups) 500000
+      (OnValue (fun r => r.head.val.length ≤ 21000 ∧ LayerSpace r.layers.1 472200)) := by
+  unfold chargedTop
+  apply InputSpec.tryThen
+  rintro ⟨w,top⟩ _
+  apply InputSpec.tryThen
+  intro head eq
+  have size := returnedTopSize small eq
+  apply InputSpec.last (inputCollected e cap fit w (head,cur.2)
+    (fracLimit rot) (fracSlots rot) (fracBase s)
+    (by cases rot <;> decide) (by cases rot <;> decide) size)
+  intro z _ le out ret
+  cases ret
+  exact ⟨size,le⟩
+end
+end v13_kernel

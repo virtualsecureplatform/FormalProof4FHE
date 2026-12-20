@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+variable {start : ℕ}
+theorem inputRhoLayer (small : LayerSpace src start) (room : start ≤ 480000) :
+    InputSpec (chargedRho e cap writer src depth round) 500000
+      (fun entry => LayerSpace entry.2 (start + 1600)) := by
+  unfold chargedRho
+  apply InputSpec.after
+  rintro ⟨_|p,w⟩ _
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,
+      small.1.trans (Nat.le_add_right _ _),small.2⟩⟩
+  dsimp only [Charged.optionAt]
+  split
+  case _ =>
+    apply InputSpec.finish (inputCursor (.Rho depth round p) e cap src.cursor
+      (small.1.trans room) trivial)
+    rintro ⟨_|x,c⟩ _ length out run
+    · cases run
+      exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+    obtain ⟨a,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨_|b,v⟩,_,run⟩ := (returnedBind ..).mp run <;>
+      cases run <;> exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+  apply InputSpec.after
+  intro pass _
+  apply InputSpec.branch
+  · intro _
+    apply InputSpec.finish (inputCursor (.Rho depth round p) e cap src.cursor
+      (small.1.trans room) trivial)
+    rintro ⟨_|x,c⟩ _ length out run
+    · cases run
+      exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+    obtain ⟨a,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨_|b,v⟩,_,run⟩ := (returnedBind ..).mp run <;>
+      cases run <;> exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+  intro _
+  apply InputSpec.free
+  intro out h
+  cases h
+  exact ⟨small.1.trans (Nat.le_add_right _ _),small.2⟩
+end
+end v13_kernel

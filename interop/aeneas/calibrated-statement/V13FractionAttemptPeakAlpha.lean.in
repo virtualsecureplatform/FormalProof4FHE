@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+variable {start : ℕ}
+def LayerSpace (s : OnlineLayers FracCursor W) (upper : ℕ) :=
+  s.cursor.1.val.length ≤ upper ∧ s.slots.val ≤ 18
+
+theorem inputAlphaLayer (small : LayerSpace src start) (room : start ≤ 480000) :
+    InputSpec (chargedAlpha e cap writer src depth) 500000
+      (fun entry => LayerSpace entry.2 (start + 1600)) := by
+  unfold chargedAlpha
+  apply InputSpec.finish (inputCursor .Alpha e cap src.cursor (small.1.trans room) trivial)
+  rintro ⟨_|x,c⟩ _ length out run
+  · cases run
+    exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+  obtain ⟨⟨_|a,w⟩,_,run⟩ := (returnedBind ..).mp run <;>
+    cases run <;> exact ⟨length.trans (Nat.add_le_add_right small.1 1600),small.2⟩
+
+theorem inputMuLayer (small : LayerSpace src start) (room : start ≤ 480000) :
+    InputSpec (chargedMu e cap writer src depth) 500000
+      (fun entry => LayerSpace entry.2 (start + 4000)) := by
+  unfold chargedMu
+  apply InputSpec.after
+  rintro ⟨_|children,w⟩ _
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,
+      small.1.trans (Nat.le_add_right _ _),small.2⟩⟩
+  dsimp only [Charged.optionAt]
+  apply InputSpec.branch
+  · intro _
+    apply InputSpec.free
+    intro out h
+    cases h
+    exact ⟨small.1.trans (Nat.le_add_right _ _),small.2⟩
+  intro eq
+  have count : children.val.length = src.slots.val := by simpa using eq
+  apply InputSpec.finish (inputCursor (.Mu depth children) e cap src.cursor (small.1.trans room)
+    (count.le.trans small.2))
+  rintro ⟨_|x,c⟩ _ length out run
+  · cases run
+    exact ⟨length.trans (Nat.add_le_add_right small.1 4000),small.2⟩
+  obtain ⟨⟨_|a,v⟩,_,run⟩ := (returnedBind ..).mp run <;>
+    cases run <;> exact ⟨length.trans (Nat.add_le_add_right small.1 4000),small.2⟩
+end
+end v13_kernel
