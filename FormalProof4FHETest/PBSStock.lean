@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSOrderMixPoint
+import FormalProof4FHE.TFHE.PBSOrderBandTable
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2328,6 +2328,44 @@ end
 set_option exponentiation.threshold 100000 in
 example : PhaseSum.cost (1/2^5415) (Fintype.card Z) (5*16) ((272^16)^2758) ≤
     1/2^(4689*16) := OrderMix.number 16
+
+section
+set_option exponentiation.threshold 100000
+example : OrderBand.fitsCount 5388 16 120 16 := by decide +kernel
+example : ¬ OrderBand.fitsCount 5389 16 121 16 := by decide +kernel
+example : OrderBand.fitsCount 5517 8 249 7 := by decide +kernel
+example : OrderBand.fitsCount 5517 11 249 11 := by decide +kernel
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (h : OrderBand.remains cs) (hq : q ∈ LevelSix.finer cs)
+    (hg : Quarter.grid 7 q) (hn : n ≤ 5339) :
+    (OrderBand.orders q 7).card < 5 := OrderBand.seven cs q h hq hg hn
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (h : OrderBand.remains cs) (hq : q ∈ Harmonic.residual (Harmonic.requests cs)) :
+    ¬ OrderBand.passes q (OrderBand.share 16 q) :=
+  OrderBand.escape cs q h (by decide) le_rfl hq (fun _ => one_dvd _)
+end
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
+
+example : OrderBand.risk rows bits t (chain g) ≤ LevelSix.risk rows bits t (chain g) :=
+  OrderBand.improves rows bits t _
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+    OrderBand.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  OrderBand.probability rows bits t 42 Hybrid.budget42 g hg hn
+
+include hn in
+example (ha : OrderBand.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  OrderBand.certified rows bits t 48 (by decide) (by decide) g hn ha
+end
 end Conventional
 
 namespace ThreeNand

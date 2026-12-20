@@ -4993,6 +4993,78 @@ The extra cost on a good tape is
 All counts use the same primitive draws and retain the chronological
 phase dependence.
 
+##### Counting distinct coefficient orders in a shared-key history
+
+For $5325\le G\le5517$ self-NANDs the [new bound](../FormalProof4FHE/TFHE/PBSOrderBandStock.lean) is
+
+$$
+ P_G\le r_{\rm ord}+G2^{-p}+231/2^{40},
+ \qquad r_{\rm ord}\le r_{64}.
+$$
+
+At $1/42$ turn, $p=190$. For $5328\le G\le5517$, proving
+$r_{\rm ord}\le61G/2^{46}$ would [suffice](../FormalProof4FHE/TFHE/PBSOrderBandCertificate.lean)
+for $G2^{-40}$ at $1/42$, $1/44$ or $1/48$. This inequality remains
+open. The unconditional range stays at 5,327 linked gates.
+
+**Testing one proposed relation.** After the first request, choose
+two disjoint groups of $k$ entries in the relation $q$. Suppose
+that in each group every one-site sum can be produced by at most
+$M$ digit tuples. The [fixed-relation probability](../FormalProof4FHE/TFHE/PBSOrderMixFixed.lean)
+on a good tape is at most $2^{-5399k}M^{2758}$. The two groups may
+have different coefficients. Their selection preserves the order
+of the actual phase transitions.
+
+For each of $r$ distinct additive orders $2^{j+1}$ represented at
+least ten times after the first request, select five occurrences
+in each group. Multiplication by $2^j$ maps that order to 32,768
+and [kills every smaller order](../FormalProof4FHE/TFHE/PBSOrderMixOrder.lean).
+Start at the largest selected order. For a given projected sum,
+each five-entry block admits at most 272 digit assignments. Thus $k=5r$ and
+$M=272^r$ give [probability at most $2^{-4689r}$](../FormalProof4FHE/TFHE/PBSOrderMixPoint.lean).
+This counts digit assignments without assuming independence of their
+errors.
+
+**Testing a history.** For each grid of $2^d$ points, $7\le d\le16$,
+use $w=17/32$. The [inverse-square sum](../FormalProof4FHE/TFHE/PBSOrderBandSum.lean)
+of $g_w$ on this grid is at most $(3/50)2^d$. Lean checks the two
+smallest grids directly and uses [512 intervals](../FormalProof4FHE/TFHE/PBSOrderBandBins.lean)
+on the others. Assign each possible $q$ on that grid the weight
+
+$$
+ b_d(q)=\frac{D_w(q)^{-2}}{2^{56}((3/50)2^d)^G}.
+$$
+
+If the fixed-relation bound is at most $b_d(q)$, charge the whole
+event that $q$ is a relation. The [union bound](../FormalProof4FHE/TFHE/PBSOrderBandBatch.lean)
+over all such tests and all ten grids is at most $10/2^{56}$ on the
+same good tape. This amount fits inside the existing $231/2^{40}$.
+Consequently on [every remaining history](../FormalProof4FHE/TFHE/PBSOrderBandEscape.lean)
+**every** nonzero relation fails these tests, including combinations
+of the relations in the remaining sum.
+
+For a relation still contributing to that sum let $m$ be the number
+of omitted pivots, at most $G-5268$. The following [rational test](../FormalProof4FHE/TFHE/PBSOrderBandTest.lean)
+would exclude it on any containing grid with $r$ represented orders.
+
+$$
+ 2^{2dm+182}\big((7203/51200)2^d\big)^G \le 2^{4689r}.
+$$
+
+The [checked thresholds](../FormalProof4FHE/TFHE/PBSOrderBandTable.lean)
+below give the largest length used in each test with $r=d$.
+Through that length at least one of the $d$ nontrivial orders
+occurs fewer than ten times after the first request.
+
+| Grid exponent $d$ | 7–11 | 12 | 13 | 14 | 15 | 16 |
+|---|---:|---:|---:|---:|---:|---:|
+| Length through | 5,517 | 5,502 | 5,466 | 5,436 | 5,411 | 5,388 |
+
+For $d=7$, at most four orders can occur ten or more times through
+5,339 gates, and at most five through 5,517. For $d=8$, at most six
+orders can do so through 5,517. These are necessary conditions on
+the remaining event. They give no lower bound on actual gate failure.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

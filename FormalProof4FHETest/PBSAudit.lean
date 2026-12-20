@@ -13,6 +13,44 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitOrderBand : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.integer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.lower,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.coarse,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.small,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.price,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.from_layers,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.any_list,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.positive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.sum_share,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.enough,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.batch,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.both,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.found_of,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.escape,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.required,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.sixtyFour,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.tape,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.account,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.linked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.improves,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.certified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.cast,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.increase,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.scarce,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.frontier,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.all,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.seven,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.seven_long,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderBand.eight]
+
 private def pbsAuditCircuitOrderMix : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.side,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.pair,
@@ -7091,6 +7129,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitOrderBand,
     pbsAuditCircuitOrderMix,
     pbsAuditCircuitLevelSix,
     pbsAuditCircuitTwoWeights,
