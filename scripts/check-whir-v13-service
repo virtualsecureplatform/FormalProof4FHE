@@ -2098,6 +2098,13 @@ def main():
                        "V13FractionAttemptMeterBound.lean.in", "V13FractionAttemptMeterTrees.lean.in",
                        "V13FractionAttemptMeterCommit.lean.in", "V13FractionAttemptMeterFinish.lean.in",
                        "V13FractionAttemptMeterSource.lean.in", "V13FractionAttemptMeterInstall.lean.in",
+                       "V13FractionAttemptMeterPointBody.lean.in", "V13FractionAttemptMeterPoint.lean.in",
+                       "V13FractionAttemptMeterSeeds.lean.in",
+                       "V13FractionAttemptMeterRoundsBody.lean.in",
+                       "V13FractionAttemptMeterGateRounds.lean.in",
+                       "V13FractionAttemptMeterGateDraws.lean.in",
+                       "V13FractionAttemptMeterWhirDraws.lean.in", "V13FractionAttemptMeterApply.lean.in",
+                       "V13FractionAttemptMeterFullGate.lean.in", "V13FractionAttemptMeterStart.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3276,7 +3283,13 @@ def main():
                      "chargedChainRun", "newPlanSize", "chargedVeilRun", "chargedSamplesRun",
                      "Charged.proceedRun", "comparisonPlanLimit", "installedRowBill",
                      "allAttemptTreeCounts", "allAttemptTreeBill", "chargedCommitRowsRun",
-                     "chargedFinishRun", "chargedSourceRun", "chargedInstallRun", "chargedMaskRun"):
+                     "chargedFinishRun", "chargedSourceRun", "chargedInstallRun", "chargedMaskRun",
+                     "chargedPointBodyRun", "chargedPointRank", "chargedGatePointRun", "chargedSeedsRun",
+                     "chargedRoundsBodyRun", "chargedRoundsRank", "chargedGateRoundsRun",
+                     "chargedGateLinearRun", "chargedGateFoldRun", "chargedGateBetaRun",
+                     "chargedWhirPointRun", "chargedWhirGammaRun", "chargedRunRoundsRun",
+                     "chargedCheckedRun", "chargedInstalledRoundsRun", "proveGateExact",
+                     "chargedStartRun", "chargedBeginGateRun", "chargedProveGateRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
