@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "554fe9303e3b8e11d17b57861bc66b9df6d7718959c376dce548a2d1e323f256",
-        "v13/rows/session.rs": "cc8df1aad559e6aa268ca34bb0b1fd24a93b731381a4e7c60f56b01dd85c93f0",
+        "v13/rows/session.rs": "fb6944816a28a6d780cdca84f690af90ebad3ff6a548b69e1d634ac9ea4e1fb7",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1879,6 +1879,8 @@ def main():
                        "V13FractionMerkleSlot.lean.in", "V13FractionMerkleCost.lean.in",
                        "V13FractionMerkleKey.lean.in", "V13FractionMerkleOrder.lean.in",
                        "V13FractionMerkleBatch.lean.in", "V13FractionMerkleLedger.lean.in",
+                       "V13FractionTicketVector.lean.in", "V13FractionTicketStep.lean.in",
+                       "V13FractionTicketOutside.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2779,7 +2781,8 @@ def main():
                      "TransformedTree.charged", "registrationRow", "ServiceConfig.keyTrees",
                      "ServiceConfig.PacketBuild.charged", "openingCount", "HostLedger.openings",
                      "ServiceConfig.atRegistration", "HostExecution.registrationOrder",
-                     "HostExecution.registrationWork"):
+                     "HostExecution.registrationWork", "ticketIndex", "ticketSet", "ticketFirst",
+                     "ticketDenied", "ticketAgain", "ticketOutside"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
