@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+variable {A M B : Type}
+    (initial : A → Result (Option (RecordedRows × M))) (a : A)
+    (send copy : FinishedProof → M → Result (Option B))
+
+
+set_option maxRecDepth 4096 in
+theorem attemptCalls :
+    control.attempt (packedDriver w tmp dst initial send) a =
+      threeCalls (control.gates (packedDriver w tmp dst initial send) a)
+        (control.combine (packedDriver w tmp dst initial send))
+        (control.rounds (packedDriver w tmp dst initial send)) send := by
+  unfold control.attempt threeCalls
+  congr 1
+  funext gate
+  rcases gate with _|⟨g,work⟩
+  · rfl
+  dsimp only
+  congr 1
+
+set_option maxRecDepth 4096 in
+theorem stagedEmit :
+    control.attempt (packedDriver w tmp dst initial send) a =
+      emitAfter send (control.attempt (packedDriver w tmp dst initial beforeEmit) a) := by
+  rw [attemptCalls,attemptCalls]
+  let methods := packedDriver w tmp dst initial send
+  exact threeCallsSplit (control.gates methods a) (control.combine methods)
+    (control.rounds methods) send
+
+set_option maxRecDepth 4096 in
+theorem emitAgreement
+    (same : ∀ src x q final m, ThroughMix w tmp dst src (x,q) →
+      send (x,final) m = copy (x,final) m) :
+    control.attempt (packedDriver w tmp dst initial send) a =
+      control.attempt (packedDriver w tmp dst initial copy) a := by
+  rw [stagedEmit w tmp dst initial a send,stagedEmit w tmp dst initial a copy]
+  rcases h : control.attempt (packedDriver w tmp dst initial beforeEmit) a with
+    (_|⟨z,m⟩)|_|_ <;> try rfl
+  obtain ⟨src,output,x,q,final,_,chain,_,joined⟩ :=
+    (stageDriverExact w tmp dst initial beforeEmit a (z,m)).mp h
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (Result.ok.inj joined))
+  exact same src x q final output chain
+
+end
+end v13_kernel
