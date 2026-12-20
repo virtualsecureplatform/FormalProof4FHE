@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+theorem vectorRealizes (ns : List Usize) {k : ℕ} (eq : k = sampleCount ns)
+    (r : PrivateResult k) (seen : r ∈ support (program goldilocksModulus 6 k)) :
+    RealizesSamples suffix ns (view r) := by
+  induction ns generalizing k with
+  | nil =>
+    have e : k = 0 := eq
+    clear eq
+    subst k
+    simp only [program,support_pure,Set.mem_singleton_iff] at seen
+    subst r
+    exact spliceEmpty suffix
+  | cons n ns ih =>
+    rw [sampleCountCons] at eq
+    subst k
+    obtain ⟨x,h,y,hy,same⟩ := cut (a := n.val) (b := sampleCount ns) 6 r seen
+    rw [same]
+    exact spliceSamples suffix n ns x h (view y) (ih rfl y hy)
+
+abbrev PrivateTrial := PrivateResult 2334052
+
+/-- The sequential reference stops at the first exhaustion across all
+nine arrays. It preserves any following words on both outcomes. -/
+theorem trialRealizes (r : PrivateTrial)
+    (seen : r ∈ support (program goldilocksModulus 6 2334052)) :
+    ∃ v, SampledCoins privateTape (r.chunks ++ suffix) r.chunks suffix v ∧
+      v.map (flatPads ∘ coinLists) = r.values.map List.ofFn := by
+  obtain ⟨result,batch,eq⟩ := vectorRealizes suffix proofSizes allPrivateWords.symm r seen
+  obtain ⟨v,got,rfl⟩ := PrivateBatch.control privateTape _ batch
+  refine ⟨v,⟨got,batch,privateTapeDraws _ _,CoefficientTraceWork.chunks_le _ _ _ r seen⟩,?_⟩
+  exact (Option.map_map ..).symm.trans eq
+
+end
+end v13_kernel

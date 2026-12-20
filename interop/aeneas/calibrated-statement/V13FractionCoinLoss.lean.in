@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+def padLoss : ENNReal := 2334052 * (1 / 2^32)^6
+
+theorem padSuspension : padLaw {c | ¬ c.complete} ≤ padLoss := by
+  let out := Array.repeat 2334052#usize 0#u64
+  have fail : padLaw {c | ¬ c.complete} ≤ bufferFailure out [] := by
+    unfold padLaw
+    rw [← prEvent_eq_evalDist_of_discrete padProgram (fun c => ¬ c.complete)]
+    rw [padProgram,prEvent_map,bufferFailure]
+    apply prEvent_mono_of_support
+    intro r hit bad
+    rw [privateOutputExact out r hit []]
+    by_contra ne
+    exact bad (completeTrial r hit ne)
+  have work : bufferFailure out [] ≤ ((2334052 : ℕ) : ENNReal) * (1 / 2^32)^6 :=
+    bufferFailureBound out []
+  rw [Nat.cast_ofNat] at work
+  exact fail.trans work
+
+theorem padTiny : padLoss ≤ 1 / 2^170 := by
+  rw [padLoss,← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+end
+end v13_kernel

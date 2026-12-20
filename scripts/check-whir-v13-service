@@ -1178,7 +1178,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExposureReserve\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateCut\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1830,7 +1830,10 @@ def main():
                        "V13FractionCoinBatch.lean.in", "V13FractionCoinAppend.lean.in",
                        "V13FractionCoinStages.lean.in", "V13FractionCoinOrder.lean.in",
                        "V13FractionCoinTake.lean.in", "V13FractionCoinReturn.lean.in",
-                       "V13FractionCoinTyped.lean.in",
+                       "V13FractionCoinTyped.lean.in", "V13FractionCoinLength.lean.in",
+                       "V13FractionCoinSplice.lean.in", "V13FractionCoinVector.lean.in",
+                       "V13FractionCoinLaw.lean.in", "V13FractionCoinDistribution.lean.in",
+                       "V13FractionCoinLoss.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1965,7 +1968,8 @@ def main():
                    "WhirNativeFractionExposureAllocation", "WhirNativeFractionExposureCombine",
                    "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration",
                    "WhirNativeFractionExposureExact", "WhirNativeFractionExposureLevels",
-                   "WhirNativeFractionExposureReserve"):
+                   "WhirNativeFractionExposureReserve", "WhirNativeFractionPrivateView",
+                   "WhirNativeFractionPrivateCut"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2668,7 +2672,10 @@ def main():
                      "samplesAssoc", "samplesMap", "sampleListAppend", "veilFlow", "maskFlow", "coinFlow",
                      "veilOrder", "maskOrder", "coinOrder", "takePrivate", "PrivateBatch.returned",
                      "PrivateBatch.control", "PrivateBatch.aligned", "sampledCoins",
-                     "SampledCoins.aligned"):
+                     "SampledCoins.aligned", "sampleCountCons", "allPrivateWords", "flatHead",
+                     "spliceEmpty", "spliceSamples", "vectorRealizes", "trialRealizes",
+                     "SampledCoins.read", "privateValues", "mapElim", "privateJointLaw", "completeTrial",
+                     "padSuspension", "padTiny"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -2687,7 +2694,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionExposureReserve '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateCut '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
