@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+/-- The recorded reply is the return of the extracted guard.
+The caller checks the countdown before it can proceed. -/
+def WithSearches.seek (lo hi : U8) (v : Vec U8)
+    (debit : hi.val + 1 = lo.val := by decide) :
+    WithSearches e lo hi (Vec U8 × Array U8 32#usize × U64) where
+  run := guardedSeek e lo hi v
+  trace := do
+    let (ans,q) ← Searches.run e.challenge e.fork ⟨lo⟩ e.domain v
+    ok ((if q.remaining = hi then ans else none),[(v,ans)],q)
+  valid := by
+    intro out ran
+    rw [guardedSeek] at ran
+    obtain ⟨⟨ans,⟨left⟩⟩,query,check⟩ := (returnedBind ..).mp ran
+    refine ⟨[(v,ans)],⟨left⟩,?_,⟨_,query,rfl⟩,?_,by simp; omega⟩
+    · rw [query,bind_tc_ok]
+      by_cases h : left = hi
+      · subst left
+        simp only [ite_true] at check ⊢
+        cases Result.ok.inj check
+        rfl
+      · simp only [ite_eq_right h] at check ⊢
+        cases Result.ok.inj check
+        rfl
+    · by_cases h : left = hi
+      · subst left; exact fun _ => rfl
+      simp only [ite_eq_right h] at check
+      cases Result.ok.inj check
+      simp
+
+end
+end v13_kernel

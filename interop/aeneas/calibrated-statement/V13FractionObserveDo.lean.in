@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+def WithSearches.simple (lo : U8) (step : Result (Option A)) :
+    WithSearches e lo lo A where
+  run := step
+  trace := do
+    let out ← step
+    ok (out,[],⟨lo⟩)
+  valid := by
+    intro out done
+    exact ⟨[],⟨lo⟩,by rw [done]; rfl,rfl,fun _ => rfl,by simp⟩
+
+def WithSearches.fromValue (step : Result A) (next : A → WithSearches e lo hi B) :
+    WithSearches e lo hi B where
+  run := do
+    let x ← step
+    (next x).run
+  trace := do
+    let x ← step
+    (next x).trace
+  valid := by
+    intro out ran
+    obtain ⟨x,first,rest⟩ := (returnedBind ..).mp ran
+    rw [first,bind_tc_ok]
+    exact (next x).valid rest
+
+def WithSearches.follow (first : WithSearches e lo mid A) (next : A → WithSearches e mid hi B)
+    (room : hi.val ≤ mid.val := by decide) : WithSearches e lo hi B where
+  run := do
+    let o ← first.run
+    match o with
+    | none => ok none
+    | some x => (next x).run
+  trace := do
+    let (o,a,t) ← first.trace
+    match o with
+    | none => ok (none,a,t)
+    | some x =>
+      let (out,b,u) ← (next x).trace
+      ok (out,a++b,u)
+  valid := by
+    intro out ran
+    obtain ⟨o,one,rest⟩ := (returnedBind ..).mp ran
+    obtain ⟨a,t,start,oneStep,paid,small⟩ := first.valid one
+    rw [start,bind_tc_ok]
+    cases o with
+    | none =>
+      cases Result.ok.inj rest
+      exact ⟨a,t,rfl,oneStep,by simp,by omega⟩
+    | some x =>
+      have same := paid rfl
+      subst t
+      obtain ⟨b,u,stop,more,left,limit⟩ := (next x).valid rest
+      refine ⟨a++b,u,?_,oneStep.joined e more,left,?_⟩
+      · simp only [stop,bind_tc_ok]
+      rw [List.length_append]
+      omega
+
+end
+end v13_kernel

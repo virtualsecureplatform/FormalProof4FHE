@@ -2063,7 +2063,12 @@ def main():
                        "V13FractionChronologyBundle.lean.in", "V13FractionChronologyBill.lean.in",
                        "V13FractionChronologyReport.lean.in", "V13FractionChronologyOutcome.lean.in",
                        "V13FractionChronologyDraw.lean.in", "V13FractionChronologyConsumed.lean.in",
-                       "V13FractionChronologyPrivate.lean.in",
+                       "V13FractionChronologyPrivate.lean.in", "V13FractionObservePlan.lean.in",
+                       "V13FractionObserveDo.lean.in", "V13FractionObserveSeek.lean.in",
+                       "V13FractionObserveMap.lean.in", "V13FractionObservePass.lean.in",
+                       "V13FractionObserveMiddle.lean.in", "V13FractionObserveEnd.lean.in",
+                       "V13FractionObserveBind.lean.in", "V13FractionObserveRounds.lean.in",
+                       "V13FractionObserveHistory.lean.in", "V13FractionObserveExact.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3132,7 +3137,13 @@ def main():
                      "OrderedRun.report", "ServiceConfig.orderedReport", "attemptOutcomeExact",
                      "AttemptWords.took", "AttemptWords.execute", "ServiceConfig.attemptWords",
                      "AttemptPath.draws", "Invocations.serialPath", "Invocations.indexedPath",
-                     "AttemptPath.charged", "ServiceConfig.serialOrdered", "ServiceConfig.indexedOrdered"):
+                     "AttemptPath.charged", "ServiceConfig.serialOrdered", "ServiceConfig.indexedOrdered",
+                     "SearchReplay.joined", "WithSearches.carryRun", "inspectNonceRun",
+                     "WithSearches.valueRun", "WithSearches.followRun", "WithSearches.continueRun",
+                     "WithSearches.mapRun", "WithSearches.simpleRun", "inspectMiddleRun",
+                     "inspectRemainingRun", "inspectTerminalRun", "inspectFinishRun", "inspectRoundsRun",
+                     "inspectAttemptRun", "SearchHistory.recorded", "observeAttempt",
+                     "ObservedAttempt.unique"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

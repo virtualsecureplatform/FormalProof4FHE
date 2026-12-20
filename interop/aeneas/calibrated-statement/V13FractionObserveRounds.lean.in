@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+def inspectRounds (folded : SharedColumn × QuadPacket 2) :
+    WithSearches Engine 4#u8 0#u8 FinishedProof :=
+  fromValue Engine ((Protected).commit folded) fun root =>
+  follow Engine (simple Engine 4#u8 ((Protected).evaluate root)) fun point =>
+  follow Engine (inspectFirst w tmp point) fun nonce =>
+  follow Engine (simple Engine 3#u8 ((Protected).draw nonce)) fun reply =>
+  follow Engine (simple Engine 3#u8 ((Protected).shift reply)) fun first =>
+  follow Engine (inspectTwo w tmp first) (inspectLast w tmp)
+
+theorem inspectRoundsRun (folded : SharedColumn × QuadPacket 2) :
+    (inspectRounds w tmp dst initial publish folded).run = control.rounds Protected folded := by
+  simp only [inspectRounds,WithSearches.valueRun,WithSearches.followRun,
+    WithSearches.simpleRun,control.rounds]
+  rfl
+
+def inspectAttempt : WithSearches Engine 4#u8 0#u8 B :=
+  follow Engine (simple Engine 4#u8 (control.gates Protected a)) fun (proof,work) =>
+  follow Engine (simple Engine 4#u8 (control.combine Protected proof work)) fun (folded,mode) =>
+  follow Engine (inspectRounds w tmp dst initial publish folded) fun completed =>
+    simple Engine 0#u8 ((Protected).emit completed mode)
+
+theorem inspectAttemptRun :
+    (inspectAttempt w tmp dst initial publish a).run = control.attempt Protected a := by
+  simp only [inspectAttempt,WithSearches.followRun,WithSearches.simpleRun,
+    inspectRoundsRun,control.attempt]
+  congr 1
+  funext first
+  cases first with
+  | none => rfl
+  | some v =>
+    obtain ⟨proof,buffer⟩ := v
+    simp only
+    congr 1
+    funext second
+    cases second with
+    | none => rfl
+    | some t =>
+      obtain ⟨folded,mode⟩ := t
+      rfl
+
+end
+end v13_kernel
