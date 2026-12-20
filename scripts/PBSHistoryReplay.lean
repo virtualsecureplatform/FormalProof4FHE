@@ -3,7 +3,7 @@ import Lean.Util.FoldConsts
 open Lean
 unsafe def main : IO Unit := do
   initSearchPath (← findSysroot)
-  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSArcRefine}] {} fun env => do
+  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSMixedCountPoint}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
       if [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History].any (·.isPrefixOf n) then
@@ -22,7 +22,10 @@ unsafe def main : IO Unit := do
     IO.println s!"{roots.size} roots, {out.size} declarations"
     (← IO.getStdout).flush
     let checked ← (← mkEmptyEnvironment).toKernelEnv.replay out
-    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Taper.per82,
+    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.MixedCount.mixed,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.MixedCount.exact_value,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.MixedCount.fixed,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Taper.per82,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ramp.per84,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Taper.interruption,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Taper.certified,

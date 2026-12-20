@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSArcRefine
+import FormalProof4FHE.TFHE.PBSMixedCountPoint
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2276,6 +2276,11 @@ example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockh
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 84 (xs++ys))) ≤
       (Cone.distinct n (xs++ys)).length * (1/2^40) := Ramp.per84 bits rows t ys xs ht hy hg
 end
+
+example (z : MixedCount.Pos) (L : List MixedCount.C)
+    (hl : L.length = 16) (hL : ∀ b ∈ L, MixedCount.large b) :
+    MixedCount.paths (List.replicate 16 1 ++ L) z ≤ 46356162580665324 :=
+  MixedCount.at_large z L hl hL
 end Conventional
 
 namespace ThreeNand
