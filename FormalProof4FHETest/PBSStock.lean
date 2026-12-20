@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRelationBandsStock
+import FormalProof4FHE.TFHE.PBSSixteenthStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2135,6 +2135,28 @@ example (hl : Fiber.linked os) (hn : os.length ≤ 5517) (h : RelationBands.fits
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
       os.length * (1/2^40) :=
   RelationBands.certified rows bits t os 48 (by decide) (by decide) hl hn h
+end
+
+example : Letters.ways 15 0 4 ≤ 35770280 :=
+  (OctSum.exact_value 15 le_rfl _ _).trans_le (OctSum.checked _ _)
+
+example : (Sixteenth.menu 5517).card ≤ 2^10990 := Sixteenth.card le_rfl
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 44 (chain g))) ≤
+    Sixteenth.risk rows bits t (chain g) + g * (1/2^184 + 1/2^44) + 232/2^40 :=
+  Sixteenth.probability rows bits t 44 Hybrid.budget44 g hg hn
+
+include hn in
+example (h : Sixteenth.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  Sixteenth.certified rows bits t 48 (by decide) (by decide) g hn h
 end
 end Conventional
 

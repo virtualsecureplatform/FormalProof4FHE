@@ -4668,6 +4668,44 @@ At shorter lengths the unconditional linked certificate applies.
 Neither probability test is proved for all programs. A large absolute
 sum in such a test need not imply any actual decryption failure.
 
+##### Self-NAND chains and sixteenth-turn relations
+
+For a self-NAND chain with $5325\le G\le5517$ the
+[shared-key estimate](../FormalProof4FHE/TFHE/PBSSixteenthProgram.lean) is
+$$
+ P_G\le r_{16}+G(2^{-p}+2^{-44})+232/2^{40}.
+$$
+Compute $r_{16}$ exactly as for $r_{\rm link}$, first deleting every
+remaining relation whose coefficients are all divisible by 4096.
+The subscript 16 refers to fractions of a turn. The
+[remaining relations](../FormalProof4FHE/TFHE/PBSSixteenthRemove.lean)
+each have at least one coefficient of additive order at least 32.
+The same [sufficient allowances](../FormalProof4FHE/TFHE/PBSSixteenthStock.lean)
+as for $r_{\rm link}$ apply. The term $r_{16}$ remains open.
+
+For this step, [15 layers of counts](../FormalProof4FHE/TFHE/PBSOctSumTable.lean)
+replace the four-layer count for eighths. The table stores the counts
+in base $2^{32}$, one entry per pair modulo eight. Lean's kernel
+[checks the initial values, every recurrence and the final maximum](../FormalProof4FHE/TFHE/PBSOctSumProof.lean).
+Thus there are at most 35,770,280 ways to realize any one-site sum
+of 15 letters modulo eight. At a fixed tape passing the earlier energy
+test the probability of a particular relation with 31 copies of a
+coefficient outside the quarter-turn grid is at most
+[$2^{-11250}$](../FormalProof4FHE/TFHE/PBSOctSumFixed.lean),
+using $(2^{-5380}2^{16})^{15}35770280^{2758}$. This last estimate
+has no length cutoff.
+
+In the range above, a remaining relation has at least 923 coordinates
+outside the quarter-turn grid. With 16 choices there are at least 31
+copies of one such coefficient. The product of gains is below
+$2^{4\cdot249+999}=2^{1995}$. Group the odd sixteenths in fours by
+successive quarter turns. The [chord identities](../FormalProof4FHE/TFHE/PBSSixteenthFour.lean)
+and the earlier eighth-turn sum give
+$\sum_{a}g(a)^{-3}\le15/8$ over all 16 letters. This leaves
+[at most $2^{5985}(15/8)^{5517}\le2^{10990}$ candidates](../FormalProof4FHE/TFHE/PBSSixteenthSize.lean).
+Their total probability is [at most $2^{-69}+2^{-260}$](../FormalProof4FHE/TFHE/PBSSixteenthRisk.lean)
+including the common tape charge.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

@@ -13,6 +13,49 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitSixteenth : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.square,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.large,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.lift,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.standard,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.lower_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.two_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.small_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.large_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.four,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.even,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.reconstruct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.listed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.total_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.number,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.repeated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.listed_mode,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.strictly_finer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.excluded,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.cover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.program,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sixteenth.certified]
+
+private def pbsAuditCircuitOctSum : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.steps,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.checked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.exact_value,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.oct_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.numeric,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.strong,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.enough,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.fixed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.union,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OctSum.all]
+
 private def pbsAuditCircuitRelationBands : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.small_pad,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.ceiling,
@@ -6638,6 +6681,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitSixteenth,
+    pbsAuditCircuitOctSum,
     pbsAuditCircuitRelationBands,
     pbsAuditCircuitGreedy,
     pbsAuditCircuitEighth,
