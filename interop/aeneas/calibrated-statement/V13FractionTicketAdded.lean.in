@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+theorem Reserve.add (h : Running)
+    (records : x.records = StoredRows) (hit : slotMap i = some (p,s,d)) (vacant : db i = none)
+    (made : maker.make before (c.id i) p s d = ok (out,after)) (down : next.val ≤ left.val)
+    (price : activeCount Ready + left.val = activeCount flags + next.val + 1) :
+    Reserve c maker b retry first x (Function.update db i (out.map Prod.snd))
+      Ready next after (jobs ++ [Add]) := by
+  refine ⟨?_,.add Add h.called made,down.trans h.ticketsLeft,?_,?_,?_⟩
+  · obtain ⟨v,eq,book⟩ := h.paid
+    have same : slotMap = v := by
+      have rows := records.symm.trans eq
+      exact List.ofFn_injective (congrArg Subtype.val rows)
+    subst v
+    exact ⟨_,records,book.issue i (by rw [hit]; rfl)⟩
+  · rw [List.length_append,List.length_singleton]
+    have total := h.total
+    omega
+  · intro j
+    by_cases same : j = i
+    · subst j
+      exact ⟨fun _ => ⟨Add,by simp,rfl⟩,fun _ => Function.update_self ..⟩
+    · rw [Function.update_of_ne same,h.history]
+      simp [Ne.symm same]
+  · rw [List.countP_append,List.countP_singleton,← h.prepared]
+    cases out with
+    | none =>
+      change occupied (Function.update db i none) = occupied db + 0
+      rw [← vacant,Function.update_eq_self,Nat.add_zero]
+    | some r => exact (Grows.insert (x := r.2) vacant).size
+
+end
+end v13_kernel

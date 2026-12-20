@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+/-- A proof-only receipt. The Rust service places neither these
+inputs nor a failure log in the public counters. -/
+structure LocalTry (n : ℕ) where
+  index : Fin n
+  pair : Pair
+  salt : Bytes32
+  packet : Packet
+  result : Option (ServiceRequest × LocalJob)
+
+def LocalTry.done (a : LocalTry n) := a.result.isSome
+
+inductive Invocations (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) (start : T) :
+    List (LocalTry n) → T → Prop where
+  | empty : Invocations c maker start [] start
+  | add {trace u v} (item : LocalTry n)
+      (past : Invocations c maker start trace u)
+      (call : maker.make u (c.id item.index) item.pair item.salt item.packet =
+        ok (item.result,v)) :
+      Invocations c maker start (trace ++ [item]) v
+
+/-- One fresh ticket per tried slot and one unit per repeated try.
+Keep successes and failures together in chronological order. -/
+structure Reserve (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (b : U128) (retry : U64) (first : T) (x : ClientMemory) (db : Fin n → Option LocalJob)
+    (flags : Fin n → Bool) (left : U64) (before : T) (jobs : List (LocalTry n)) : Prop where
+  paid : ClientBook c.small b x flags
+  called : Invocations c maker first jobs before
+  ticketsLeft : left.val ≤ retry.val
+  total : jobs.length + left.val = activeCount flags + retry.val
+  history : ∀ i, flags i = true ↔ ∃ a ∈ jobs, a.index = i
+  prepared : occupied db = jobs.countP LocalTry.done
+
+def ProtectedRun (b : U128) (start : T) (mem : HostMemory (Capped T)) :=
+  ∃ entries bits jobs,
+    mem.installed = verifierSlots c.small entries ∧
+    mem.prover.used = fracVector bits c.small ∧
+    Reserve c maker b retry start mem.client entries bits mem.prover.retries mem.prover.inner jobs
+
+end
+end v13_kernel

@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable (j : Usize) (hj : j.val = i.val)
+    {req : Option ServiceRequest} {entries : Slice (Option LocalJob)} {tail : Capped T}
+local notation "Apply" => control.prepare (limited maker) (ClientMemory.account x)
+    (ClientMemory.records x) Entries j Current
+local notation "After" => Limited (HostMemory.mk x entries tail)
+
+theorem Reserve.preparation (h : Running) (run : Apply = ok (req,entries,tail)) : After := by
+  have skipped : Apply = ok (none,Entries,Current) → After := by
+    intro skip
+    rw [skip] at run
+    cases Result.ok.inj run
+    exact h.stable c maker retry
+  cases stop : x.account.stopped with
+  | true => exact skipped (installStopped _ _ _ _ _ _ _ stop)
+  | false =>
+    by_cases low : j.val < n
+    · let i : Fin n := ⟨j.val,low⟩
+      cases vacant : db i with
+      | some v => exact skipped (installOccupied _ _ i j rfl _ _ _ _ _ vacant)
+      | none =>
+        obtain ⟨v,eq,_⟩ := h.paid
+        cases hit : v i with
+        | some item =>
+          obtain ⟨p,s,d⟩ := item
+          exact h.preparedAt c maker retry j rfl eq hit vacant stop run
+        | none =>
+          apply skipped
+          apply installEmpty _ _ i j rfl _ _ _ _ vacant
+          simp only [eq,installed,ite_eq_right (cacheInside c.small v i j rfl),
+            cacheRead c.small v i j rfl,hit,bind_tc_ok]
+    · exact skipped (installOutside _ _ _ _ _ _ _ (Nat.le_of_not_gt low))
+
+end
+end v13_kernel

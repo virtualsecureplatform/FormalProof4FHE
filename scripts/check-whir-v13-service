@@ -1885,7 +1885,12 @@ def main():
                        "V13FractionTicketFits.lean.in", "V13FractionTicketCount.lean.in",
                        "V13FractionTicketRoute.lean.in", "V13FractionTicketDispatch.lean.in",
                        "V13FractionTicketPublic.lean.in", "V13FractionTicketReply.lean.in",
-                       "V13FractionTicketBilled.lean.in",
+                       "V13FractionTicketBilled.lean.in", "V13FractionTicketClient.lean.in",
+                       "V13FractionTicketJobs.lean.in", "V13FractionTicketReturn.lean.in",
+                       "V13FractionTicketAdded.lean.in", "V13FractionTicketMade.lean.in",
+                       "V13FractionTicketPresent.lean.in", "V13FractionTicketPrepared.lean.in",
+                       "V13FractionTicketRun.lean.in", "V13FractionTicketBegin.lean.in",
+                       "V13FractionTicketTotals.lean.in", "V13FractionTicketPrefix.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2792,7 +2797,12 @@ def main():
                      "paidDebit", "paidDebits", "paidReadBytes", "FundedPrefix.fits", "activeLimit",
                      "activeAdd", "Grows.same", "Grows.insert", "registerGrowth", "submitGrowth",
                      "dispatchGrowth", "OpenBook.close", "OpenBook.updated", "OpenBook.fits",
-                     "OpenBook.first", "OpenBook.issue", "issuedCharge", "issueBook", "queryBook"):
+                     "OpenBook.first", "OpenBook.issue", "issuedCharge", "issueBook", "queryBook",
+                     "ServiceConfig.invokeBook", "ServiceConfig.interactBook", "ticketReturned",
+                     "Reserve.add", "Reserve.stable", "Reserve.made", "Reserve.preparedAt",
+                     "Reserve.preparation", "ProtectedRun.step", "ProtectedRun.preserve",
+                     "ProtectedRun.initial", "ServiceConfig.returnsProtected", "BudgetFits.attempts",
+                     "Reserve.reports", "ServiceConfig.localCharges"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

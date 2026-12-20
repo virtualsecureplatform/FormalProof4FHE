@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+def ClientBook (small : n ≤ Usize.max) (b : U128) (x : ClientMemory) (flags : Fin n → Bool) :=
+  ∃ v : Fin n → Stored, x.records = verifierSlots small v ∧ OpenBook b x.account v flags
+
+theorem ServiceConfig.invokeBook (j : Usize) (cmd : Cmd ClientRequest)
+    {rep : Option Reply} {acct : Account} {rows : Slice Stored} {rest : List Bytes32}
+    (h : ClientBook c.small b x flags)
+    (run : c.invoke j cmd db x = ok (rep,rest,acct,rows)) :
+    ClientBook c.small b ⟨acct,rows,rest⟩ flags := by
+  obtain ⟨v,eq,book⟩ := h
+  cases cmd with
+  | Register =>
+    simp only [invoke,control.execute,eq] at run
+    exact issueBook _ _ _ _ _ _ _ book run
+  | Submit req =>
+    cases req <;> simp only [invoke,control.execute,control.submit,eq] at run <;>
+      exact issueBook _ _ _ _ _ _ _ book run
+
+theorem ServiceConfig.interactBook (op : ClientAction S) (h : ClientBook c.small b x flags)
+    (run : c.interact db op x = ok (answer,x')) : ClientBook c.small b x' flags := by
+  cases op with
+  | halt =>
+    cases Result.ok.inj run
+    exact h
+  | ask =>
+    unfold interact at run
+    obtain ⟨⟨go,acct,out⟩,ask,done⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj done
+    obtain ⟨v,eq,book⟩ := h
+    exact ⟨v,eq,queryBook _ book ask⟩
+  | execute =>
+    unfold interact at run
+    obtain ⟨⟨rep,rest,acct,rows⟩,call,done⟩ := (returnedBind ..).mp run
+    have more := c.invokeBook _ _ h call
+    cases rep
+    · cases Result.ok.inj done
+      exact more
+    · obtain ⟨_,_,eq⟩ := (returnedBind ..).mp done
+      cases Result.ok.inj eq
+      exact more
+
+end
+end v13_kernel
