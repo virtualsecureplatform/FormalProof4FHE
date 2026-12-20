@@ -1760,7 +1760,12 @@ def main():
                        "V13FractionClientCommitments.lean.in", "V13FractionControlQuery.lean.in",
                        "V13FractionControlIssue.lean.in", "V13FractionControlCall.lean.in",
                        "V13FractionControlSalt.lean.in", "V13FractionControlDenied.lean.in",
-                       "V13FractionControlResponse.lean.in",
+                       "V13FractionControlResponse.lean.in", "V13FractionControlMemory.lean.in",
+                       "V13FractionControlDrive.lean.in", "V13FractionControlInteract.lean.in",
+                       "V13FractionControlInvoked.lean.in", "V13FractionControlRun.lean.in",
+                       "V13FractionControlSilence.lean.in", "V13FractionControlSequence.lean.in",
+                       "V13FractionControlChange.lean.in", "V13FractionControlDraws.lean.in",
+                       "V13FractionControlContract.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2470,7 +2475,14 @@ def main():
                      "controlAvailable", "ServiceConfig.usesSalt", "ServiceConfig.admittedSalt",
                      "controlDenied", "ServiceConfig.clientStopped", "ServiceConfig.clientPaid",
                      "controlIssuedNone", "controlIssued", "controlResponse",
-                     "ServiceConfig.installedAfter"):
+                     "ServiceConfig.installedAfter", "invokeCall", "blankLength", "blankSize",
+                     "ServiceConfig.saltCons", "clientQueried", "ClientClosed.invoked",
+                     "ClientCall.sameVerifiers", "ServiceConfig.paidObservation", "ClientCall.invoked",
+                     "meterStep", "ClientRun.executed", "ServiceConfig.silent",
+                     "ServiceConfig.closedForever", "ServiceConfig.drawOrder", "activationAppend",
+                     "ServiceConfig.drawAppend", "ServiceConfig.changedSlot", "ClientCall.slotChange",
+                     "ClientRun.firstUse", "ClientRun.draws", "ClientRun.certified",
+                     "ServiceConfig.executable"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

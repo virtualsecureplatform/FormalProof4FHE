@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+open work (ServiceWork)
+open control (Account)
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "BeginAt" => ServiceConfig.memory c a (ServiceConfig.consumedSalts c l ++ tail)
+  (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.memory c y tail (control.Account.mk rem closed finish)
+
+def ClientEvent.activation : ClientEvent n → Option (Fin n)
+  | .remote idx _ .Install => some idx
+  | _ => none
+
+def activationOrder (l : List (ClientEvent n)) := l.filterMap ClientEvent.activation
+
+theorem ServiceConfig.drawOrder (l : List (ClientEvent n)) :
+    c.consumedSalts l = (activationOrder l).map (fun k => saltBytes (c.slot k).1) := by
+  induction l with
+  | nil => rfl
+  | cons e l ih =>
+    cases e with
+    | prefixRead => exact ih
+    | remote k _ rep =>
+      cases rep with
+      | Install => exact congrArg (List.cons (saltBytes (c.slot k).1)) ih
+      | Invalid | Decision => exact ih
+
+theorem activationAppend (l more : List (ClientEvent n)) :
+    activationOrder (l ++ more) = activationOrder l ++ activationOrder more :=
+  List.filterMap_append
+
+theorem ServiceConfig.drawAppend (l more : List (ClientEvent n)) :
+    c.consumedSalts (l ++ more) = c.consumedSalts l ++ c.consumedSalts more := by
+  rw [c.drawOrder,c.drawOrder,c.drawOrder,activationAppend,List.map_append]
+
+end
+end v13_kernel
