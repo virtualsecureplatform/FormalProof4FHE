@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+/-- The request in a live submission has a successful byte replay on
+the current registry at the allocated credit. This is established when
+the extracted preparation in the preceding instruction returns. -/
+inductive BatchPhaseOK (c : ServiceConfig n) (a : Sessions n) (credit : U128)
+    (pos : BatchPosition) : Phase → Prop where
+  | register (free : ∀ i : Fin n, pos.slot.val = i.val → a i = .vacant) :
+      BatchPhaseOK c a credit pos .Register
+  | prepare (i : Fin n) (same : pos.slot.val = i.val) (w : Inputs) (tail : Slice U8)
+      (read : batchRecord pos.rest = some (w,tail)) (legal : validWords w)
+      (occupied : a i = .bound (unpack w)) : BatchPhaseOK c a credit pos .Prepare
+  | submit (i : Fin n) (same : pos.slot.val = i.val) (w : Inputs) (tail : Slice U8)
+      (read : batchRecord pos.rest = some (w,tail)) (msg : WireRequest) (body : Vec U8)
+      (emit : batchEncode msg.proof = some body)
+      (bound : body.val.length ≤ 532009) (after : U128)
+      (debit : after.val + 110580000000001 = credit.val)
+      (run : ∀ salt, c.clientDispatch a pos.slot credit salt
+        (.Submit (.encoded (batchSubmitted w msg body))) =
+          ok (some (.Decision true),after,image c.small (c.slots a))) :
+      BatchPhaseOK c a credit pos (.Submit msg)
+
+structure BatchActive (c : ServiceConfig n) (data : Slice U8) (full : U128)
+    (a : Sessions n) (credit : U128) (s : BatchState) : Prop where
+  input : CanonicalBatch n data
+  enough : batchDebitPerPair * n ≤ full.val
+  used : credit.val + batchDebit s = full.val
+  cursor : BatchSuffix data s.«at»
+  registry : c.consistent a
+  later : ∀ i : Fin n, s.«at».slot.val < i.val → a i = .vacant
+  valid : BatchPhaseOK c a credit s.«at» s.phase
+
+theorem CanonicalBatch.start (input : CanonicalBatch n data)
+    (enough : batchDebitPerPair * n ≤ full.val) :
+    BatchActive c data full (fun _ => .vacant) full (batchBegin data) :=
+  ⟨input,enough,by change full.val + (110580000000003 * 0 + 0) = _; simp,
+    batchInitialSuffix data,c.initial,fun _ _ => rfl,.register (fun _ _ => rfl)⟩
+end
+end v13_kernel

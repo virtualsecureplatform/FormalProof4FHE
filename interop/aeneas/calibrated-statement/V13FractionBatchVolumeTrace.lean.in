@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+/-- Missing traffic lengths cannot occur along the standard client
+history. The exact two-way formula also holds at partial phases on a
+canonical funded input. -/
+theorem PayloadTrace.batchVolume
+    (path : PayloadTrace batchResume endpoint key (client) fuel s r d reply used next events)
+    (all : BatchPrefixes Q inspect well endpoint key fuel s r d) :
+    BatchVolumeLimit events ∧
+      (well → ∀ t, reply = some t → BatchFlow s t (sentBytes events) (receivedBytesCount events)) := by
+  induction path with
+  | exhausted | halt =>
+    refine ⟨.empty,?_⟩
+    rintro _ _ h
+    cases Option.some.inj h
+    exact .idle _
+  | @step st _ _ _ _ _ _ _ _ move _ _ | @lookup st _ _ _ _ _ _ _ _ move _ _ =>
+    obtain done|⟨q,sent⟩ := batchLift Q inspect st
+    · rw [done] at move; contradiction
+    rw [sent] at move; contradiction
+  | denied send run =>
+    exact ⟨batchDenied Q inspect send run (all.start Q inspect),fun _ _ => nofun⟩
+  | contact send run _ ih =>
+    have remaining := all.tail Q inspect send run
+    obtain ⟨counted,tx,rx,step⟩ := batchObservedStep Q inspect send run
+      (all.start Q inspect) (remaining.start Q inspect)
+    obtain ⟨cap,flow⟩ := ih remaining
+    refine ⟨cap.add counted tx rx,?_⟩
+    intro good x endAt
+    exact (step good).join (flow good x endAt)
+end
+end v13_kernel

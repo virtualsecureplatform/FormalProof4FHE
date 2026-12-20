@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+
+open resources (ResourceWeights CappedResources)
+open journal
+variable {granted used : ℕ} {events : List PayloadStep}
+    {q : CappedResources} {rates : ResourceWeights} {quote : traffic.SessionCost}
+
+theorem fundedOfProgress
+    (small : n ≤ 2^64) (input : CanonicalBatch n data)
+    (progress : BatchProgress n full rem t (sessionHorizon granted).val log.length)
+    (single : instructionCount log = log.length)
+    (views : JournalViews data book jrn)
+    (endState : jrn.state = ok (some t))
+    (limit : AtHorizon granted book)
+    (receipt : book.receipt.ticks.toCounts = billTicks Ticks.zero log 0 0)
+    (dec : book.receipt.decoded.val =
+      decodeCharge (sessionHorizon granted).val true book.receipt.ticks.toCounts.total)
+    (balance : rem.val + book.receipt.prepaid.val = full.val)
+    (flow : BatchFlow (batchBegin data) t (sentBytes events) (receivedBytesCount events)) :
+    FundedBatch n granted data full rem t book jrn events := by
+  have count := progress.count
+  rw [batchClockCalls small] at count
+  have cost := progress.debit
+  have accepted := progress.accepted
+  rw [count] at cost accepted
+  rw [batchTicks progress single,batchClockCalls small] at receipt
+  have total : book.receipt.ticks.toCounts.total = min granted (3*n) := by
+    simp only [receipt,Ticks.total,Nat.zero_add]
+  have alive := Result.ok.inj (views.state.symm.trans endState)
+  rw [total,batchClockDecode small] at dec
+  refine ⟨small,input,views,endState,views.status.trans ?_,receipt,dec,balance,
+    by omega,accepted,?_,flow⟩
+  · rw [batchClockStatus small limit alive total]
+  have fit := batchClockLimit small
+  rw [progress.complete,sessionHorizonVal]
+  omega
+end
+end v13_kernel

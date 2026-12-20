@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+def batchStatus (n granted : ℕ) : RunStatus :=
+  if 3*n < granted then .Halted else .Running
+
+theorem batchClockLimit (small : n ≤ 2^64) : 3*n < U128.max := by
+  rw [U128.max_eq]
+  omega
+
+theorem batchClockCalls (small : n ≤ 2^64) (granted : ℕ) :
+    min (sessionHorizon granted).val (3*n) = min granted (3*n) := by
+  have fit := batchClockLimit small
+  rw [sessionHorizonVal]
+  omega
+
+/-- The final submission makes the client complete. The clock needs
+one further instruction to observe the terminal halt. -/
+theorem batchClockStatus (small : n ≤ 2^64) {granted : ℕ} (ready : AtHorizon granted book)
+    (alive : book.state = some t)
+    (count : book.receipt.ticks.toCounts.total = min granted (3*n)) :
+    ledgerStatus book = batchStatus n granted := by
+  have fit := batchClockLimit small
+  have le := ready.fit
+  have cap := ready.upper
+  have settled := ready.stable
+  rw [sessionHorizonVal] at cap
+  rw [ledgerStatus,alive]
+  unfold batchStatus
+  have here : (sessionHorizon granted).val = min granted U128.max := sessionHorizonVal _
+  rcases settled with spent|gone|stopped
+  · have eq := congrArg UScalar.val spent
+    split_ifs <;> first | rfl | omega
+  · rw [alive] at gone; contradiction
+  split_ifs <;> first | rfl | omega
+
+theorem batchClockDecode (small : n ≤ 2^64) (granted : ℕ) :
+    decodeCharge (sessionHorizon granted).val true (min granted (3*n)) =
+      min granted (3*n+1) := by
+  have fit := batchClockLimit small
+  rw [decodeCharge,sessionHorizonVal]
+  simp only [eq_self,true_and]
+  split <;> omega
+end
+end v13_kernel

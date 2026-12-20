@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+theorem BatchActive.bound (h : BatchActive c data full a credit s) :
+    batchIndex s ≤ 3*n ∧
+    (s.complete = ok true ↔ batchIndex s = 3*n) ∧
+    (batchIndex s = 3*n → s.«at».slot.val = n ∧
+      credit.val + batchDebitPerPair * n = full.val) := by
+  obtain ⟨p,phase⟩ := s
+  have len := h.cursor.length data _
+  have size := h.input.size
+  have paid := h.used
+  have valid := h.valid
+  change BatchPhaseOK _ _ _ p phase at valid
+  change 11664*p.slot.val + p.rest.val.length = _ at len
+  cases valid with
+  | register =>
+    change p.slot.val * 3 + 0 ≤ _ ∧
+      (ok (decide (p.rest.val.length = 0)) = ok true ↔ p.slot.val * 3 + 0 = 3*n) ∧
+      (p.slot.val * 3 + 0 = 3*n → p.slot.val = n ∧ _)
+    change credit.val + (batchDebitPerPair * p.slot.val + 0) = full.val at paid
+    simp only [Result.ok.injEq,decide_eq_true_eq]
+    unfold batchDebitPerPair at paid ⊢
+    omega
+  | prepare i same | submit i same =>
+    simp only [BatchState.complete,Result.ok.injEq,Bool.false_eq_true,batchIndex,false_iff]
+    omega
+
+theorem BatchActive.registerFunds
+    (h : BatchActive c data full a credit (batchStep pos .Register))
+    (before : pos.slot.val < n) : 2 ≤ credit.val := by
+  have enough := h.enough
+  have used := h.used
+  simp only [batchStep,batchDebit,batchDebitPerPair] at used enough
+  omega
+
+theorem BatchActive.prepareFunds
+    (h : BatchActive c data full a credit (batchStep pos .Prepare))
+    (before : pos.slot.val < n) : 110580000000001 ≤ credit.val := by
+  have enough := h.enough
+  have used := h.used
+  simp only [batchStep,batchDebit,batchDebitPerPair] at used enough
+  omega
+end
+end v13_kernel

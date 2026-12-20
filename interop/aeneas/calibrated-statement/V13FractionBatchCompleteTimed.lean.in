@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+theorem ScheduledRun.timedBatch {k : ℕ}
+    (run : ScheduledRun key (BCode) c maker fuel Start Fresh full prv log t z rem final closed)
+    (time : TimeReceipt key (BCode) Bytes k log t closed w report t 0 0)
+    (input : CanonicalBatch n data) (funded : batchDebitPerPair * n ≤ full.val) :
+    closed = false ∧ instructionCount log = log.length ∧ BatchProgress n full rem t k log.length := by
+  obtain ⟨live,rfl,index,calls⟩ := run.progress Q inspect (input.start funded)
+  have zero : batchIndex Start = 0 := rfl
+  rw [zero,Nat.zero_add,calls] at index
+  have cap := time.limit
+  rw [calls] at cap
+  obtain ⟨le,done,all⟩ := live.bound
+  have count : log.length = min k (3*n) := by
+    obtain exactTime|closed|halt := time.reason
+    · rw [calls] at exactTime; omega
+    · contradiction
+    have finish := done.mp (live.halt Q inspect halt)
+    omega
+  obtain ⟨accepted,cost⟩ := live.counts
+  rw [index] at accepted cost
+  refine ⟨rfl,calls,count,accepted,?_,?_,?_⟩
+  · rw [← cost]; exact live.used
+  · rw [done]; omega
+  exact fun enough => all (by omega)
+
+theorem batchTicks {k : ℕ} (progress : BatchProgress n full rem t k log.length)
+    (single : instructionCount log = log.length) :
+    billTicks Ticks.zero log 0 0 = ⟨0,0,min k (3*n)⟩ := by
+  have sum := billTicksTotal Ticks.zero log 0 0
+  rw [single] at sum
+  simp only [billTicks,Ticks.total,Ticks.add,Ticks.zero] at sum
+  rw [← progress.count]
+  simp only [billTicks,Ticks.add,Ticks.zero,Ticks.mk.injEq]
+  omega
+end
+end v13_kernel

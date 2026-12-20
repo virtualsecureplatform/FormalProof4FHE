@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+theorem BatchActive.before (h : BatchActive c data full a credit (batchStep pos phase))
+    (read : batchRecord pos.rest = some (words,rest)) : pos.slot.val < n := by
+  have seen := (h.cursor.input read).1
+  have len := h.cursor.length data _
+  have size := h.input.size
+  simp only [batchStep] at seen len
+  omega
+
+theorem BatchActive.funded (h : BatchActive c data full a credit (batchStep pos phase))
+    (shape : BatchMove pos phase move) (pick : move.invoke = .client op) :
+    ¬ ClientClosed c a credit op := by
+  rw [clientClosedExact,Disconnected.exact _ _ _ _ h.registry]
+  cases shape with
+  | prepare => cases pick
+  | register w tail read legal =>
+    cases pick
+    have before := h.before read
+    have enough := h.registerFunds before
+    change ¬(n ≤ pos.slot.val ∨ credit.val < 2)
+    omega
+  | submit w tail msg body read emit =>
+    cases pick
+    have before := h.before read
+    have valid := h.valid
+    change BatchPhaseOK c a credit pos (.Submit msg) at valid
+    cases valid
+    change ¬(n ≤ pos.slot.val ∨ credit.val < 110580000000001)
+    omega
+
+theorem BatchActive.available (h : BatchActive c data full a credit (batchStep pos phase))
+    (shape : BatchMove pos phase move) (pick : move.invoke = .prepare k f) :
+    ¬ unavailable a k := by
+  cases shape <;> cases pick
+  have valid := h.valid
+  change BatchPhaseOK c a credit pos .Prepare at valid
+  cases valid with
+  | prepare i same w tail read legal occupied =>
+    exact fun lost => lost i _ same occupied
+end
+end v13_kernel

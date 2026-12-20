@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+theorem ScheduledRun.progress
+    (run : ScheduledRun key (BCode) c maker fuel s a credit prv log t z rem final closed)
+    (live : BatchActive c data full a credit s) :
+    BatchActive c data full z rem t ∧ closed = false ∧
+      batchIndex t = batchIndex s + instructionCount log ∧ instructionCount log = log.length := by
+  induction run with
+  | pause | quiet => exact ⟨live,rfl,rfl,rfl⟩
+  | close first pick stopped =>
+    exact (BatchActive.funded live (batchFirst Q inspect first).2.2 pick stopped).elim
+  | skip first pick no =>
+    exact (BatchActive.available live (batchFirst Q inspect first).2.2 pick no).elim
+  | paid first pick call _ ih =>
+    obtain ⟨localSteps,lookups,shape⟩ := batchFirst Q inspect first
+    obtain ⟨next,inc⟩ := BatchActive.client live shape pick call
+    obtain ⟨last,openAt,sum,calls⟩ := ih next
+    refine ⟨last,openAt,?_⟩
+    simp only [countSplit,Contact.span,localSteps,lookups,List.length_cons]
+    rw [sum,inc,calls]
+    simp only [Nat.zero_add,Nat.add_assoc,Nat.add_comm 1]
+    exact ⟨rfl,trivial⟩
+  | prepare first pick same prepared _ _ ih =>
+    obtain ⟨localSteps,lookups,shape⟩ := batchFirst Q inspect first
+    obtain ⟨next,inc⟩ := BatchActive.localCall live shape pick same prepared
+    obtain ⟨last,openAt,sum,calls⟩ := ih next
+    refine ⟨last,openAt,?_⟩
+    simp only [countSplit,Contact.span,localSteps,lookups,List.length_cons]
+    rw [sum,inc,calls]
+    simp only [Nat.zero_add,Nat.add_assoc,Nat.add_comm 1]
+    exact ⟨rfl,trivial⟩
+end
+end v13_kernel

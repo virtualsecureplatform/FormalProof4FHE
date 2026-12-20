@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable {rep : Reply} {p : Pair} {job : FrozenJob} {proof : WhirHonestStreamDesign.Request}
+    {fields : body.Fields} {id : Fin n}
+theorem BatchActive.free (h : BatchActive c data full a credit (batchStep pos .Register))
+    (same : pos.slot.val = i.val) : a i = .vacant := by
+  have valid := h.valid
+  change BatchPhaseOK c a credit pos .Register at valid
+  cases valid with
+  | register openAt => exact openAt i same
+
+theorem BatchActive.issued (h : BatchActive c data full a credit (batchStep pos .Register))
+    (same : pos.slot.val = i.val)
+    (call : c.clientDispatch a pos.slot credit
+        (c.usedSalt a i unusedSalt (.Register p)) (.Register p) =
+      ok (some rep,rem,image c.small (c.slots (remoteUpdate a i (.Register p))))) :
+    rep = .Install ∧ rem.val + 2 = credit.val := by
+  have fresh := h.free same
+  obtain ⟨r,pay,amount⟩ := debit credit 2#u128 (h.registerFunds (same.trans_lt i.isLt))
+  obtain ⟨reply,exactRun,valid⟩ := c.funded a i pos.slot same credit r unusedSalt (.Register p)
+    h.registry pay
+  simp only [ServiceConfig.observation,fresh] at valid
+  rw [ServiceConfig.clientDispatch,exactRun] at call
+  cases Result.ok.inj call
+  exact ⟨valid,amount⟩
+
+theorem BatchActive.register (h : BatchActive c data full a credit (batchStep pos .Register))
+    (same : pos.slot.val = i.val) (read : batchRecord pos.rest = some (words,rest))
+    (legal : validWords words)
+    (debit : rem.val + 2 = credit.val) :
+    BatchActive c data full (remoteUpdate a i (.Register (unpack words))) rem
+      (batchStep pos .Prepare) := by
+  have free := h.free same
+  refine ⟨h.input,h.enough,?_,h.cursor,(c.advance a i (.Register (unpack words)) h.registry).1,
+    ?_,.prepare i same words rest read legal ?_⟩
+  · have used := h.used
+    simp only [batchStep,batchDebit] at used ⊢
+    omega
+  · intro j lt
+    change pos.slot.val < j.val at lt
+    have ne : j ≠ i := fun eq => (Nat.ne_of_lt lt) (eq ▸ same)
+    simp only [remoteUpdate,free]
+    exact (Function.update_of_ne ne _ _).trans (h.later j lt)
+  simp only [remoteUpdate,free,Function.update_self]
+end
+end v13_kernel

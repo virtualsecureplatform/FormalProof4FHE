@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+theorem batchEncodedLength (emit : batchEncode msg.proof = some buf) :
+    buf.len.val = (fieldsBytes msg.proof).length := by
+  have count := congrArg List.length (batchEncodeSome msg.proof buf emit).1
+  simp only [octets,List.length_map] at count
+  exact count
+
+theorem BatchFlow.submit (out : Vec U8) (emit : batchEncode msg.proof = some out)
+    (fit : BatchSized (batchStep pos (.Submit msg))) (okPhase : (batchAdvance pos).phase ≠ .Failed) :
+    BatchFlow (batchStep pos (.Submit msg)) (batchAdvance pos) (offeredBytes out.len) 1 := by
+  change 100140 ≤ (fieldsBytes msg.proof).length ∧ (fieldsBytes msg.proof).length ≤ 532009 at fit
+  have size := batchEncodedLength emit
+  unfold batchAdvance at okPhase ⊢
+  split at okPhase
+  · rename_i enough
+    rw [dite_eq_left enough]
+    have val : (Usize.ofNatCore (pos.slot.val+1) (by scalar_tac)).val =
+        pos.slot.val + 1 := by scalar_tac
+    refine ⟨(fieldsBytes msg.proof).length,?_⟩
+    simp only [batchStep,batchSentBase,batchReceivedBase,offeredBytes,val]
+    omega
+  exact (okPhase rfl).elim
+
+theorem batchRegisterFlow (p : BatchPosition) (reply : control.Response PacketWords)
+    (legal : (batchResume.response p reply).phase ≠ .Failed)
+    (inc : batchIndex (batchResume.response p reply) = batchIndex (batchStep p .Register) + 1) :
+    BatchFlow (batchStep p .Register) (batchResume.response p reply) 11664
+      (replyPayload (some reply)) := by
+  cases reply with
+  | Issued => exact BatchFlow.register p
+  | Invalid => exact (legal rfl).elim
+  | Decision bit =>
+    cases bit
+    · exact (legal rfl).elim
+    change batchIndex (batchAdvance p) = _ at inc
+    unfold batchAdvance at inc
+    split at inc <;> simp only [batchIndex,batchStep] at inc <;> omega
+
+theorem batchSubmitFlow (r : control.Response PacketWords)
+    (emit : batchEncode msg.proof = some buf)
+    (fit : BatchSized (batchStep pos (.Submit msg)))
+    (legal : (batchResume.response pos r).phase ≠ .Failed)
+    (inc : batchIndex (batchResume.response pos r) = batchIndex (batchStep pos (.Submit msg)) + 1) :
+    BatchFlow (batchStep pos (.Submit msg)) (batchResume.response pos r)
+      (offeredBytes buf.len) (replyPayload (some r)) := by
+  cases r with
+  | Issued =>
+    simp only [batchResume,batchStep,batchIndex] at inc
+    omega
+  | Invalid => exact (legal rfl).elim
+  | Decision bit =>
+    cases bit
+    · exact (legal rfl).elim
+    exact BatchFlow.submit buf emit fit legal
+end
+end v13_kernel

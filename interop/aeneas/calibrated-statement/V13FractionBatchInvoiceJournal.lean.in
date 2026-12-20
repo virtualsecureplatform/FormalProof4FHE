@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+
+open resources (ResourceWeights CappedResources)
+open journal
+variable {granted used : ℕ} {events : List PayloadStep}
+    {q : CappedResources} {rates : ResourceWeights} {quote : traffic.SessionCost}
+
+theorem FundedBatch.invoice (h : FundedBatch n granted data full rem t book jrn events)
+    (enough : 3*n ≤ granted) (measured : transferUnits book.receipt.payload = payloadTotals events)
+    (vol : BatchVolumeLimit events)
+    (prices : BatchPrices data book.receipt events q rates used)
+    (issued : BatchSessionPrice data book.receipt events q rates quote) :
+    ∃! bytes, FinishedPrice n granted bytes book jrn q rates quote := by
+  obtain ⟨bytes,lo,hi,tx,rx,cost⟩ := h.cost enough
+  have charged := (h.finished enough).2.2
+  obtain ⟨v,found,sent,recv⟩ := (payloadReport _ _ measured).2 vol.available
+  obtain ⟨⟨reserve,⟨rs,rv,_⟩,_⟩,⟨amount,⟨pg,pv,_⟩,_⟩,_⟩ :=
+    prices.billed.available vol.available
+  have exactCost := issued.controller.trans cost
+  obtain ⟨low,high,cap⟩ := finishedLimits (granted := granted) h.width lo hi
+  rw [← h.views.reserve] at rs
+  rw [← h.views.program] at pg
+  rw [h.decoded,rx,batchAllowance] at rv
+  rw [cost,charged] at pv
+  refine ⟨bytes,⟨lo,hi,⟨v,found,sent.trans tx,recv.trans rx⟩,?_,?_,exactCost,
+    exactCost.symm ▸ low,exactCost.symm ▸ high,?_⟩,?_⟩
+  · refine ⟨reserve,⟨rs,by omega⟩,fun x check => ?_⟩
+    exact Option.some.inj (Result.ok.inj (check.1.symm.trans rs))
+  · refine ⟨amount,⟨pg,pv,by rw [pv]; exact cap⟩,fun x check => ?_⟩
+    exact Option.some.inj (Result.ok.inj (check.1.symm.trans pg))
+  · rw [issued.total,exactCost,issued.reserve]
+  intro other check
+  have eq := check.controller.symm.trans exactCost
+  unfold finishedController at eq
+  omega
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable {rep : Reply} {p : Pair} {job : FrozenJob} {proof : WhirHonestStreamDesign.Request}
+    {fields : body.Fields} {id : Fin n}
+theorem batchArrayFits : 532009 ≤ batchArrayLimit.val := by
+  rw [batchArrayLimit,IScalar.hcast_val_eq]
+  have fits : core.num.Isize.MAX.val < 2 ^ UScalarTy.Usize.numBits :=
+    core.num.Isize.MAX.hmax.trans_le
+      (pow_le_pow_right₀ (by decide) (Nat.sub_le System.Platform.numBits 1))
+  rw [Int.emod_eq_of_lt (by scalar_tac) fits]
+  scalar_tac
+
+theorem BatchActive.prepared
+    (h : BatchActive c data full a credit (batchStep pos .Prepare))
+    (same : pos.slot.val = i.val) (prep : Preparation c a i p job proof fields) :
+    BatchActive c data full (Function.update a i (.ready p job proof fields)) credit
+      (batchDelivery pos (some (c.published p fields))) := by
+  have path := h.valid
+  change BatchPhaseOK c a credit pos .Prepare at path
+  cases path with
+  | prepare j eq w tail read legal occupied =>
+    have ji : j = i := Fin.ext (eq.symm.trans same)
+    subst j
+    have pairs := SessionState.bound.inj (prep.waiting.symm.trans occupied)
+    subst p
+    obtain ⟨rem,pay,amount⟩ := debit credit 110580000000001#u128
+      (h.prepareFunds (same.trans_lt i.isLt))
+    obtain ⟨registry,slots,_⟩ := prep.install c a i _ job proof fields h.registry
+    have deliver := fun s => prep.submitBytes c a i pos.slot same credit rem s _ job proof
+      fields h.registry pay
+    obtain ⟨body,emit,_,_,_,⟨_,_,_,cost⟩,_⟩ := deliver unusedSalt
+    have encode := (batchEncodeExact fields body).2 ⟨emit,cost.size.2.trans batchArrayFits⟩
+    have count := congrArg List.length (batchEncodeSome fields body encode).1
+    simp only [octets,List.length_map] at count
+    refine ⟨h.input,h.enough,h.used,h.cursor,registry,?_,?_⟩
+    · intro k lt
+      change pos.slot.val < k.val at lt
+      have ne : k ≠ i := fun eq => (Nat.ne_of_lt lt) (eq ▸ same)
+      exact (Function.update_of_ne ne _ _).trans (h.later k lt)
+    refine BatchPhaseOK.submit i same w tail read _ body encode (count.trans_le cost.size.2) rem
+      amount ?_
+    intro salt
+    obtain ⟨other,again,_,_,pass,_⟩ := deliver salt
+    cases Option.some.inj (Result.ok.inj (again.symm.trans emit))
+    rw [pairRepack w legal] at pass
+    rw [ServiceConfig.clientDispatch,slots]
+    exact pass
+end
+end v13_kernel
