@@ -13,6 +13,44 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitArc : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.chord,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.sine,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.major,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.tally,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.reconstruct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.listed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.total_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.number,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.small,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.sign_total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.total_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.short_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.cheap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.odd_of_nonzero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.not_low,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.active,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.uniform,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.relative,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.strictly_finer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.batch,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.both,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.tape,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.account,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.linked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.certified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.shrinks,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Arc.improves]
+
 private def pbsAuditCircuitRotor : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.first,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.initial,
@@ -6796,6 +6834,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitArc,
     pbsAuditCircuitRotor,
     pbsAuditCircuitShuffleSum,
     pbsAuditCircuitParityWalk,

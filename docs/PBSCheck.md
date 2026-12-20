@@ -4801,6 +4801,49 @@ For a single non-quarter-turn coefficient occurring at least 31
 times, the [same tape bound](../FormalProof4FHE/TFHE/PBSRotorSingle.lean)
 strengthens $2^{-11250}$ to $2^{-11780}$.
 
+##### Removing all thirty-second-turn relations
+
+For $5325\le G\le5517$ self-NANDs, the
+[shared-key bound](../FormalProof4FHE/TFHE/PBSArcStock.lean) is
+$$
+ P_G\le r_{32}+G2^{-p}+231/2^{40}.
+$$
+Here $r_{32}$ is the [comparison probability](../FormalProof4FHE/TFHE/PBSArcRisk.lean)
+from the balanced parity test after deleting all residual relations
+whose coefficients are all divisible by 2,048. Every remaining
+relation has a coefficient of additive order at least 64.
+Lean [proves monotonicity](../FormalProof4FHE/TFHE/PBSArcRefine.lean)
+against $r_{\rm bal}$. The [sufficient allowances](../FormalProof4FHE/TFHE/PBSArcCertificate.lean)
+for radii $1/42$ through $1/72$ still apply. In particular,
+$p=190$ and $61G/2^{46}$ suffices at $1/42$. This last inequality
+for $r_{32}$ remains open in general.
+
+Outside the parity and pivot exceptions, multiply a relation on the
+32-point grid by 16. If it vanishes, the sixteenth-turn argument
+already applies. Otherwise its support has at least 1,491 positions.
+Thus [some odd letter $a$ occurs at least 31 times](../FormalProof4FHE/TFHE/PBSArcFrequent.lean).
+Use the [two-coefficient estimate](#counting-mixed-coefficients-in-the-actual-order)
+whenever one of its ratios is available. The product of gains is
+below $2^{5\cdot249+999}=2^{2244}$. For each letter $u/32$ set
+$x=3.14\min(u,32-u)/32$. The
+[chord bound](../FormalProof4FHE/TFHE/PBSArcAngle.lean)
+gives $g(u/32)\ge\max(1,7/8+4(x-x^3/6))$. The
+[sum of inverse fourth powers](../FormalProof4FHE/TFHE/PBSArcFee.lean)
+is at most $75/32$. This leaves
+[at most $2^{8976}(75/32)^{5517}\le 2^{15756}$ candidates](../FormalProof4FHE/TFHE/PBSArcSize.lean).
+
+If no ratio qualifies, divide all letters by $a$ modulo 32. Outside
+$0,1,-1$ there are at most $27\cdot8+2\cdot24=264$ positions.
+Give each other letter weight $1/160$. Counting the possible choices
+of $a$ as well, this gives
+[at most $32\cdot160^{264}(509/160)^{5517}\le2^{11150}$ candidates](../FormalProof4FHE/TFHE/PBSArcFewer.lean).
+The [union bound on a good tape](../FormalProof4FHE/TFHE/PBSArcBatch.lean)
+is $2^{10990-11780}+2^{15756-16291}+2^{11150-11780}\le2^{-534}$.
+This includes the old sixteenth-turn candidates. The
+[joint estimate](../FormalProof4FHE/TFHE/PBSArcBoth.lean)
+charges the common tape exclusion once for all three classes and
+the parity and pivot exceptions.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

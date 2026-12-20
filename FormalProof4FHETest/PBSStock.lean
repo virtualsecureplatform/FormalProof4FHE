@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRotorSingle
+import FormalProof4FHE.TFHE.PBSArcRefine
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2209,6 +2209,36 @@ example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
     (hb : ∀ o ∈ bs, o = (0,0)) (q : Harmonic.Tuple bs.length) (hq : Rotor.rich q) :
     (𝔼 u, flag (q ∈ Harmonic.residual (Harmonic.requests (Sparse.issued t k f bs u)))) ≤
       1/2^16291 := Rotor.fixed k t f bs h hb q hq
+end
+
+set_option exponentiation.threshold 18000 in
+example : (Arc.menu 5517).card ≤ 2^15756 := Arc.card le_rfl
+
+example : (Arc.rare 5517).card ≤ 2^11150 := Arc.cheap le_rfl
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (hq : q ∈ Arc.finer cs) :
+    (∃ j, ¬ 2048 ∣ (q j).val) ∧ q ∈ Harmonic.residual (Harmonic.requests cs) :=
+  Arc.strictly_finer q cs hq
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
+
+example : Arc.risk rows bits t (chain g) ≤ ParityWalk.fine rows bits t (chain g) :=
+  Arc.improves rows bits t _
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+    Arc.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  Arc.probability rows bits t 42 Hybrid.budget42 g hg hn
+
+include hn in
+example (ha : Arc.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  Arc.certified rows bits t 48 (by decide) (by decide) g hn ha
 end
 end Conventional
 
