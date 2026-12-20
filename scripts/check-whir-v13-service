@@ -41,7 +41,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "56995e1fc5a282e83a10fa2a36311eb95c44e4e74a2a81b1c9544fed093cd54c"
+    base_digest = "235ef1689da9a9b4d90b7f7e80bc5353a0835ef42f4a38a247edc4d2299a7ccc"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "b8ac1107633c2dc429fae408c456a007c3ac64761bdf531c7ddbee31559e8e5e",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "8ee5cfa601e192666c9d17c99d32152cf00b6ff9bd222ca4c994fbcfe9ce2627",
+        "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
         "v13/rows/session.rs": "3c6762c8f1e07af0a8ac31d516544d74a1cf07d2abdffba4105aac5ca4c3ac8f",
     }
     for name, digest in service_sources.items():
@@ -74,7 +74,7 @@ def lane_source(source):
         raise SystemExit("Update the WHG1 test vector from the registered profile")
     rows = (source / "pcs/src/v13/rows.rs").read_text()
     helper = rows[rows.index("fn encode(mut row:"):rows.index("fn tree(")]
-    if hashlib.sha256(helper.encode()).hexdigest() != "3ac5cb0247688c0e0d103c9fbe1614a81469fea490dd8a711c4b8bdcecde6b96":
+    if hashlib.sha256(helper.encode()).hexdigest() != "f0531fea671901b48f0d731f92d2046f79b672494481bb2d168823ee4c995ae3":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
     # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix, WhirWeights and WhirMatrix dictionaries.
@@ -2038,6 +2038,11 @@ def main():
                        "V13FractionOracleRuns.lean.in", "V13FractionOracleFrame.lean.in",
                        "V13FractionOraclePacket.lean.in", "V13FractionOracleInterface.lean.in",
                        "V13FractionOracleCost.lean.in", "V13FractionOracleInstall.lean.in",
+                       "V13FractionLeafHashWrite.lean.in", "V13FractionLeafHashAny.lean.in",
+                       "V13FractionLeafHashDirect.lean.in", "V13FractionLeafHashStep.lean.in",
+                       "V13FractionLeafHashLoop.lean.in", "V13FractionLeafHashCut.lean.in",
+                       "V13FractionLeafHashExt.lean.in", "V13FractionLeafHashSeed.lean.in",
+                       "V13FractionLeafHashHeaders.lean.in", "V13FractionLeafHashLeaves.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3154,7 +3159,12 @@ def main():
                      "ServiceConfig.spongeHostExact", "ServiceConfig.spongeBeginExact",
                      "HostExecution.sponge", "SpongeSpec.frame", "ServiceConfig.treeStateLaws",
                      "ServiceConfig.spongePacket", "ServiceConfig.spongeKeyTrees",
-                     "ServiceConfig.SpongePacket.charged", "ServiceConfig.installation"):
+                     "ServiceConfig.SpongePacket.charged", "ServiceConfig.installation", "octetWordStep",
+                     "octetWordsExact", "octetArrayWrite", "octetArrayFull", "octetDigest",
+                     "baseLeafHash", "maskLeafHash", "extWrite", "extStep", "extWrites", "extSlice",
+                     "extHeaderWrite", "extensionLeafHash", "SpongeSpec.seed", "SpongeSpec.baseSeed",
+                     "SpongeSpec.maskSeed", "SpongeSpec.extensionSeed", "SpongeSpec.baseLeaves",
+                     "SpongeSpec.maskLeaves", "SpongeSpec.extensionLeaves"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

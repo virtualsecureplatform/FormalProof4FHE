@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (Quartic)
+variable {W : Usize} (v : Fin W.val → Quartic)
+
+abbrev ExtBuffer := Array U8 336#usize
+abbrev ExtCursor := ExtBuffer × Usize × Usize
+
+def extBlock : Array (Array U64 4#usize) W :=
+  ⟨List.ofFn fun i => baseWords (v i),List.length_ofFn⟩
+
+def extBody : ExtCursor → Result (ControlFlow ExtCursor (ExtBuffer × Usize)) :=
+  fun (b,p,j) => leaf_hash.extension_loop.body (extBlock v) b p j
+
+theorem extWrite (x : Quartic) (buf : ExtBuffer) (pos : Usize)
+    (room : pos.val + 40 ≤ 336) :
+    ∃ a b i, extension_word (baseWords x) = ok a ∧
+      leaf_hash.write buf.to_slice pos a.to_slice = ok (i,b) ∧
+      WriterLoop (octetWords a.to_slice) (buf.to_slice,pos,0#usize) (i,b) 5 ∧
+      i.val = pos.val + 40 ∧
+      octets ((buf.from_slice b).val.take i.val) =
+        octets (buf.val.take pos.val) ++ extensionBytes x := by
+  have built : ∃ a, extension_word (baseWords x) = ok a := ⟨_,rfl⟩
+  obtain ⟨a,run⟩ := built
+  obtain ⟨b,i,write,path,count,text⟩ := octetArrayWrite buf pos a room
+  exact ⟨a,b,i,run,write,path,count,by rw [extensionBytes,run]; exact text⟩
+
+theorem extStep (buf : ExtBuffer) (pos j k : Usize)
+    (lt : j.val < W.val) (move : j + 1#usize = ok k) (room : pos.val + 40 ≤ 336) :
+    ∃ updated i, extBody v (buf,pos,j) = ok (cont (updated,i,k)) ∧
+      i.val = pos.val + 40 ∧ octets (updated.val.take i.val) =
+        octets (buf.val.take pos.val) ++ extensionBytes (v ⟨j.val,lt⟩) := by
+  have get : Array.index_usize (extBlock v) j = ok (baseWords (v ⟨j.val,lt⟩)) := by
+    obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec (extBlock v) j
+      (by change _ < (extBlock v).val.length; rwa [Array.length_eq]))
+    simpa only [extBlock,List.getElem_ofFn] using get
+  obtain ⟨a,b,i,run,write,_,count,text⟩ := extWrite (v ⟨j.val,lt⟩) buf pos room
+  refine ⟨buf.from_slice b,i,?_,count,text⟩
+  simp only [extBody,leaf_hash.extension_loop.body,ite_eq_left (show j < W from lt),
+    get,Array.to_slice_mut,lift,run,write,move,bind_tc_ok]
+
+end
+end v13_kernel
