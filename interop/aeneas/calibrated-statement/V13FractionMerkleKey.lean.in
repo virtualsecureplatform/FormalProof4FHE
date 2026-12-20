@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13ClassicalRandom (Family)
+open WhirConcreteV13ClassicalDomain renaming Raw → Sample
+open WhirConcreteV13Key (Coins)
+variable {n : ℕ} (c : ServiceConfig n) (fft : FFTDispatch) (i : Fin n) (p : Pair)
+
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "JobTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+local notation "T" => ServiceConfig.trusted c
+local notation "Last" => accumulator T (Prod.fst p) (Prod.snd p)
+
+
+open WhirJointSource (Values)
+
+def registrationBatch (src : (k : Tree) → Values (dimensions k).2.1) : RowBatch where
+  dispatch := fft
+  input k j := if h : j < (dimensions k).2.1 then src k ⟨j,h⟩ else 0
+
+theorem registrationRow (src : (k : Tree) → Values (dimensions k).2.1)
+    (k : Tree) (j : Fin (dimensions k).2.1) :
+    (registrationBatch fft src).input k j.val = src k j := by
+  simp only [registrationBatch,dite_eq_left j.isLt,Fin.eta]
+
+def ServiceConfig.keyRows : (k : Tree) → Values (dimensions k).2.1
+  | .Blind => materialize (n := 96) fun j =>
+      readBlindKey c.built c.cpu T (wordIndex j.val (by omega))
+  | .Switch => materialize (readSwitchKey c.built c.cpu T)
+  | _ => 0
+
+def ServiceConfig.keyBatch := registrationBatch fft c.keyRows
+def ServiceConfig.jobBatch (buf : List SavedRound) :=
+  registrationBatch fft (treeValues c.built c.cpu T Last buf)
+
+/-- The once-per-service transforms and tree passes require no issued
+    registration. Their inputs are the coefficient-domain public key. -/
+theorem ServiceConfig.keyTrees :
+    ChargedTree gameFork gamePrefix KeyTape (c.keyBatch fft) .Blind config.lc
+      (liftRoot KeyTape config.lc (WhirHonestNativeRegistry.evaluationKey T)) ∧
+    ChargedTree gameFork gamePrefix KeyTape (c.keyBatch fft) .Switch config.rc
+      (plainRoot KeyTape config.rc (WhirHonestNativeKeys.evaluationKey T)) := by
+  constructor
+  · have h := buildLiftTree (gameForkExact KeyTape) (gamePrefixExact _) fft .Blind
+      config.lc (c.keyRows .Blind) 96#usize rfl rfl (by decide +kernel)
+    have eq : liftRoot KeyTape config.lc (c.keyRows .Blind) =
+        liftRoot KeyTape config.lc (WhirHonestNativeRegistry.evaluationKey T) := by
+      apply encodedLiftExact
+      intro j k fit
+      exact blindKeyExact c.built c.cpu T j _ k (indexVal _ _) fit
+    rw [stagedLiftExact,eq] at h
+    exact h.charged _ rfl (registrationRow fft c.keyRows .Blind)
+  · have h := buildPlainTree (gameForkExact KeyTape) (gamePrefixExact _) fft .Switch
+      config.rc (c.keyRows .Switch) 13#usize rfl rfl (by decide +kernel)
+    have eq : plainRoot KeyTape config.rc (c.keyRows .Switch) =
+        plainRoot KeyTape config.rc (WhirHonestNativeKeys.evaluationKey T) := by
+      apply encodedPlainExact
+      intro j k fit
+      exact switchKeyExact c.built c.cpu T j k fit
+    rw [stagedPlainExact,eq] at h
+    exact h.charged _ rfl (registrationRow fft c.keyRows .Switch)
+
+theorem ServiceConfig.PacketBuild.charged {buf : List SavedRound}
+    (h : c.PacketBuild fft i p buf) (k : Tree) :
+    ChargedTree gameFork gamePrefix (c.treeTape i k) (c.jobBatch fft p buf) k
+      (treeContext k) (trees T p (c.treeTape i k) k) :=
+  (h.roots k).charged _ rfl (registrationRow fft _ k)
+
+end
+end v13_kernel

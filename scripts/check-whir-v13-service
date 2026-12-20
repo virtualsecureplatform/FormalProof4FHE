@@ -1876,7 +1876,9 @@ def main():
                        "V13FractionMerkleFull.lean.in", "V13FractionMerkleMatrix.lean.in",
                        "V13FractionMerklePass.lean.in", "V13FractionMerkleEncoding.lean.in",
                        "V13FractionMerkleStaged.lean.in", "V13FractionMerkleSix.lean.in",
-                       "V13FractionMerkleSlot.lean.in",
+                       "V13FractionMerkleSlot.lean.in", "V13FractionMerkleCost.lean.in",
+                       "V13FractionMerkleKey.lean.in", "V13FractionMerkleOrder.lean.in",
+                       "V13FractionMerkleBatch.lean.in", "V13FractionMerkleLedger.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2773,7 +2775,11 @@ def main():
                      "leafFinal", "leafWriteAll", "leafExtracted", "columnRoom", "columnAlignment",
                      "TreeBuild.charged", "matrixBuilt", "encodeForLeaves", "buildLiftTree",
                      "buildPlainTree", "sixTreeBuilds", "ServiceConfig.packetBuilt",
-                     "ServiceConfig.commitments", "modelCommitments"):
+                     "ServiceConfig.commitments", "modelCommitments", "EncodedRows.receipt",
+                     "TransformedTree.charged", "registrationRow", "ServiceConfig.keyTrees",
+                     "ServiceConfig.PacketBuild.charged", "openingCount", "HostLedger.openings",
+                     "ServiceConfig.atRegistration", "HostExecution.registrationOrder",
+                     "HostExecution.registrationWork"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
