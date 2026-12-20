@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "bd44f166c3847b6b7c76c992fba5c6d71e7cfd7055f3d339375fa94fa173c266",
+        "v13.rs": "d33ee01bdc1028c85cffe1018d351770d98040546d0a6892e2052ba5961b879d",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
-        "v13/rows/session.rs": "2f2b174fd04c61030545ccb21560beff9fcb5c845d8ecd0c15a3123fd99325ca",
+        "v13/rows/session.rs": "9df15bae84ab08142c9bc7186cd6953587cb8c785aaa3cb4d3322a533546ecbc",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1178,7 +1178,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateCut\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateLength\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1837,7 +1837,9 @@ def main():
                        "V13FractionRngDriver.lean.in", "V13FractionRngProver.lean.in",
                        "V13FractionRngBridge.lean.in", "V13FractionRngState.lean.in",
                        "V13FractionRngPrep.lean.in", "V13FractionRngRun.lean.in",
-                       "V13FractionRngExact.lean.in",
+                       "V13FractionRngExact.lean.in", "V13FractionRngReportFits.lean.in",
+                       "V13FractionRngCount.lean.in", "V13FractionRngMore.lean.in",
+                       "V13FractionRngMetered.lean.in", "V13FractionRngService.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1973,7 +1975,7 @@ def main():
                    "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration",
                    "WhirNativeFractionExposureExact", "WhirNativeFractionExposureLevels",
                    "WhirNativeFractionExposureReserve", "WhirNativeFractionPrivateView",
-                   "WhirNativeFractionPrivateCut"):
+                   "WhirNativeFractionPrivateCut", "WhirNativeFractionPrivateLength"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2683,7 +2685,10 @@ def main():
                      "bankOutside", "bankRun", "AlignedCoins.asPads", "ServiceConfig.emptySample",
                      "ServiceConfig.indexedRun", "ServiceConfig.emptyBank", "ClientCall.preserveBank",
                      "Preparation.selected", "Preparation.advanceBank", "Preparation.indexed",
-                     "HostRun.indexed", "HostExecution.replayCounters", "HostExecution.indexed"):
+                     "HostRun.indexed", "HostExecution.replayCounters", "HostExecution.indexed",
+                     "BudgetFits.privateReport", "PrivateBatch.minWords", "Supplied.wordCount",
+                     "Supplied.tally", "Additional.cost", "PrivateReport.covers",
+                     "HostExecution.privateLedger", "ServiceConfig.provision"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -2702,7 +2707,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateCut '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateLength '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

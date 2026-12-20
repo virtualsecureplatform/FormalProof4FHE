@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+local notation "Final" => ServiceConfig.bank c start out y
+
+open work (PrivateWork WorkBound)
+variable (w : ServiceWork) (retry : U64) (bill : PrivateWork)
+
+theorem PrivateBatch.minWords {s u : R} {ns : List Usize} {result : Option WordBuffers}
+    (h : PrivateBatch m s ns xs u result) (yes : result ≠ none) :
+    sampleCount ns ≤ xs.length := by
+  induction h with
+  | nil => exact Nat.le_refl _
+  | exhausted => contradiction
+  | filled r hit _ tag _ _ _ _ ih =>
+    have first := WhirNativeFractionPrivateLength.enough 5 r hit (by rw [tag]; simp)
+    have rest := ih (by simpa using yes)
+    rw [sampleCountCons,List.length_append]
+    omega
+
+theorem Supplied.wordCount (given : Supplied m start c.pads traces out) :
+    2334052 ≤ (traces i).length ∧ (traces i).length ≤ 14004312 := by
+  obtain ⟨v,h,_⟩ := given i
+  exact ⟨allPrivateWords ▸ PrivateBatch.minWords m _ h.batch (by simp),h.work⟩
+
+def consumedPrivate (y : Sessions n) :=
+  ∑ k, SessionState.proved (y k) * (traces k).length
+
+theorem Supplied.tally (given : Supplied m start c.pads traces out) :
+    2334052 * occupancy SessionState.proved z ≤ consumedPrivate traces z ∧
+      consumedPrivate traces z ≤ 14004312 * occupancy SessionState.proved z := by
+  simp only [occupancy,consumedPrivate,Finset.mul_sum]
+  constructor
+  · apply Finset.sum_le_sum
+    intro k _
+    rw [Nat.mul_comm]
+    exact Nat.mul_le_mul_left _ (Supplied.wordCount c m start k traces out given).1
+  · apply Finset.sum_le_sum
+    intro k _
+    rw [Nat.mul_comm 14004312]
+    exact Nat.mul_le_mul_left _ (Supplied.wordCount c m start k traces out given).2
+
+end
+end v13_kernel

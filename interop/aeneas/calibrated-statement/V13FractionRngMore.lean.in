@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+local notation "Final" => ServiceConfig.bank c start out y
+
+open work (PrivateWork WorkBound)
+variable (w : ServiceWork) (retry : U64) (bill : PrivateWork)
+
+/-- Extra attempts can exhaust partway through any buffer. No success,
+distribution or independence requirement is placed on these attempts. -/
+def Additional (extra : List (List PrivateChunk)) :=
+  ∀ xs ∈ extra, ∃ s t v, SampledCoins m s xs t v
+
+theorem Additional.cost {extra : List (List PrivateChunk)} (h : Additional m extra) :
+    (extra.map List.length).sum ≤ 14004312 * extra.length := by
+  induction extra with
+  | nil => simp
+  | cons a l ih =>
+    obtain ⟨_,_,_,draw⟩ := h a (List.mem_cons_self ..)
+    have rest := ih (fun x mem => h x (List.mem_cons_of_mem a mem))
+    simp only [List.map_cons,List.sum_cons,List.length_cons]
+    have first := draw.work
+    omega
+
+def DrawAllowance (n words : ℕ) (report : PrivateWork) :=
+  n ≤ report.attempts.val ∧ 2334052 * n ≤ report.coefficients.val ∧
+    words ≤ report.words.val ∧ 8 * words ≤ report.candidate_bytes.val
+
+theorem PrivateReport.covers (valid : PrivateReport w retry bill)
+    (n words : ℕ) (jobs : n ≤ w.installations.val) (draws : words ≤ 14004312 * n)
+    (extra : List (List PrivateChunk)) (ok : Additional m extra) (cap : extra.length ≤ retry.val) :
+    DrawAllowance (n + extra.length) (words + (extra.map List.length).sum) bill := by
+  have bound := ok.cost m
+  rw [DrawAllowance,valid.bytes,valid.trials,valid.accepted,valid.attempts]
+  omega
+
+end
+end v13_kernel
