@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+local notation "Path" => privatePath b fit small plan tmp dst H fuel
+local notation "Test" => seriesAlarm b fit small plan tmp dst H fuel
+local notation "Bad" => unorderedAlarm b fit small plan H fuel
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+
+/-- First-use order can depend on answers and delivery of earlier
+requests. The permutation argument takes place at a fixed hash
+provider and needs no measurability premise about host code. -/
+theorem orderedJobs :
+    pool Law n (chronological ⁻¹' Test) ≤ pool Law n Bad := by
+  refine WhirNativeFractionPrivateMix.ordered Path Bad (chronological ⁻¹' Test)
+    μ padLaw (iid WhirDynamicScript.coins n) (readSeries b fit small plan tmp dst H fuel)
+    (fun x g => (privatePathOk b fit small plan tmp dst H fuel x g).1) ?_ ?_
+  · intro x good
+    obtain ⟨suffix,jobs⟩ := privatePathJobs b fit small plan tmp dst H fuel x good
+    rw [readSeries,jobs]
+    exact ServicePlan.exactOrder b fit small tmp dst H fuel (plan x.1.1) x.2 _ _
+      (privatePathOk b fit small plan tmp dst H fuel x good) suffix
+  · intro x good fail
+    obtain ⟨suffix,jobs⟩ := privatePathJobs b fit small plan tmp dst H fuel x good
+    exact fail ⟨bankPads x.1.2,Path x,suffix,
+      privatePathOk b fit small plan tmp dst H fuel x good,jobs⟩
+
+theorem orderedRisk {δH : ENNReal} (hash : HostHashBound b fit Law P H δH) :
+    pool Law n (chronological ⁻¹' Test) ≤ sampledRisk n b.val + δH := by
+  refine (orderedJobs b fit small plan tmp dst μ H fuel).trans
+    ((measure_union_le _ _).trans ?_)
+  have salt := streamAttemptLe b fit small Law P H fuel
+  have alarm := (hash fuel).trans (add_le_add (exposureRisk b fit Law P fuel) le_rfl)
+  rw [sampledRisk,add_right_comm]
+  exact add_le_add (salt.trans alarm) (missingPrice μ (iid WhirDynamicScript.coins n))
+
+end
+end v13_kernel

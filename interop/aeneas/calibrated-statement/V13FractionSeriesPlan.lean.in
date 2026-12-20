@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+open WhirNativeFractionSaltOrder (complete)
+variable (tmp : ServiceScratch) (dst : AuxWords) (H : World) (fuel : ℕ)
+local notation "TapeSeed" => Seed (Ω × PadBank n) n
+
+variable (d : ServicePlan n S) (s : Fin n → Salt)
+    (a : Fin n → Pads) (order : List (Fin n))
+local notation "KeyAt" => configuredKey (ServicePlan.key d) H
+local notation "With" => ServicePlan.usePads d a
+
+def ServicePlan.routes :=
+  ((With).service fit small (s,H)).scheduled tmp dst (d.host KeyAt) order b s fuel (d.start KeyAt)
+
+/-- Reconstruct the slot order using the chronological job sequence.
+The dummy pads in the configuration do not affect the execution. -/
+def ServicePlan.readOrder (jobs : Option (List Pads)) : List (Fin n) :=
+  match ((d.usePads (fun _ => 0)).service fit small (s,H)).orderFrom tmp dst (d.host KeyAt)
+      b s fuel (d.start KeyAt) (jobs.getD []) with
+  | ok js => js
+  | _ => []
+
+theorem ServicePlan.exactOrder (h : d.routes b fit small tmp dst H fuel s a order)
+    (suffix : List Pads) :
+    d.readOrder b fit small tmp dst H fuel s (some (order.map a ++ suffix)) = order := by
+  let c := (d.usePads (fun _ => 0)).service fit small (s,H)
+  have got := ServiceConfig.recover (c.forPads a) tmp dst (d.host KeyAt) order b s fuel
+    (d.start KeyAt) h suffix
+  rw [noPadsNeeded] at got
+  change c.orderFrom tmp dst (d.host KeyAt) b s fuel (d.start KeyAt)
+    (order.map a ++ suffix) = ok order at got
+  simp only [ServicePlan.readOrder,Option.getD_some,show
+    ((d.usePads (fun _ => 0)).service fit small (s,H)).orderFrom tmp dst (d.host KeyAt)
+      b s fuel (d.start KeyAt) (order.map a ++ suffix) = ok order from got]
+
+def readSeries (x : TapeSeed) :=
+  (plan x.1.1).readOrder b fit small tmp dst H fuel x.2 (jobList x.1.2)
+
+def seriesAlarm : Set (SeriesView Ω n) :=
+  {x | ¬ ∃ a : Fin n → Pads, ∃ js tail,
+    (plan x.1.1).routes b fit small tmp dst H fuel x.2 a js ∧
+    x.1.2 = some (js.map a ++ tail)}
+
+end
+end v13_kernel

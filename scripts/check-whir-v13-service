@@ -1178,7 +1178,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateLength\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateMix\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1848,7 +1848,9 @@ def main():
                        "V13FractionSourceRngFixed.lean.in", "V13FractionSingleStep.lean.in",
                        "V13FractionSinglePath.lean.in", "V13FractionSingleReplay.lean.in",
                        "V13FractionSingleTrack.lean.in", "V13FractionSingleSchedule.lean.in",
-                       "V13FractionSingleTrace.lean.in",
+                       "V13FractionSingleTrace.lean.in", "V13FractionSeriesOutput.lean.in",
+                       "V13FractionSeriesPlan.lean.in", "V13FractionSeriesAdvance.lean.in",
+                       "V13FractionSeriesBound.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -1984,7 +1986,9 @@ def main():
                    "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration",
                    "WhirNativeFractionExposureExact", "WhirNativeFractionExposureLevels",
                    "WhirNativeFractionExposureReserve", "WhirNativeFractionPrivateView",
-                   "WhirNativeFractionPrivateCut", "WhirNativeFractionPrivateLength"):
+                   "WhirNativeFractionPrivateCut", "WhirNativeFractionPrivateLength",
+                   "WhirNativeFractionPrivateOrder", "WhirNativeFractionPrivateInjection",
+                   "WhirNativeFractionPrivateMix"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2708,7 +2712,9 @@ def main():
                      "sampledFixedModest80", "sampledFixedAny65", "provedFromJob", "unchangedJobs",
                      "HostRun.route", "HostExecution.route", "ServiceConfig.madeFromPad", "recordOne",
                      "recordJobs", "sameJobs", "ServiceConfig.schedule", "ServiceConfig.recover",
-                     "noPadsCall", "noPadsRun", "noPadsStart", "noPadsNeeded"):
+                     "noPadsCall", "noPadsRun", "noPadsStart", "noPadsNeeded", "jobListExact",
+                     "ServicePlan.exactOrder", "privatePathOk", "privatePathJobs", "orderedJobs",
+                     "orderedRisk"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -2727,7 +2733,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateLength '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionPrivateMix '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
