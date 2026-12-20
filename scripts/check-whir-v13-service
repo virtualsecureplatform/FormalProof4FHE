@@ -1967,6 +1967,11 @@ def main():
                        "V13FractionMiningShift.lean.in", "V13FractionMiningFinal.lean.in",
                        "V13FractionMiningFour.lean.in", "V13FractionMiningSize.lean.in",
                        "V13FractionMiningPath.lean.in", "V13FractionMiningRegistered.lean.in",
+                       "V13FractionMiningCapped.lean.in", "V13FractionMiningKeep.lean.in",
+                       "V13FractionMiningMiddle.lean.in", "V13FractionMiningRemaining.lean.in",
+                       "V13FractionMiningEnd.lean.in", "V13FractionMiningFit.lean.in",
+                       "V13FractionMiningRound.lean.in", "V13FractionMiningProtected.lean.in",
+                       "V13FractionMiningBridge.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2971,7 +2976,12 @@ def main():
                      "trySearchTotal", "everySearch", "AllSearches.cost", "LocalCharges.mining",
                      "ServiceConfig.miningCoverage", "RoundResult.mining", "FinalReply.mining",
                      "fourPaid", "FourSearches.certificate", "PostRun.room", "PostRun.mining",
-                     "ThroughRounds.output", "PostRun.protected", "WrittenPost.protected"):
+                     "ThroughRounds.output", "PostRun.protected", "WrittenPost.protected",
+                     "guardedSeekExact", "guardedNonceExact", "nonceKeeps", "replyKeeps", "shiftKeeps",
+                     "firstKeeps", "finishKeeps", "shiftFitsExact", "guardedMiddleExact",
+                     "guardedRemainingExact", "guardedTerminalExact", "guardedFinishExact",
+                     "searchAcceptedSize", "FourSearches.fits", "guardedRoundsExact", "guardedAttempt",
+                     "guardedDriverExact", "guardedDriverOutput", "guardedAttemptFour"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

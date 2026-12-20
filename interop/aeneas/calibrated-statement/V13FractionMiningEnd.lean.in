@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+theorem guardedTerminalExact (z : PackedFinal) :
+    guardedTerminal e src = ok (some z) ↔
+      finalPacked e src = ok (some z) ∧ TerminalFits z := by
+  rw [guardedTerminal,finalPacked]
+  cases h : checkedRounds e.live e.domain e.desc 3 1 0 src with
+  | fail | div => simp only [bind_tc_fail,bind_tc_div,reduceCtorEq,false_and]
+  | ok maybe =>
+    cases maybe with
+    | none => simp only [bind_tc_ok,Result.ok.injEq,reduceCtorEq,false_and]
+    | some pkt =>
+      simp only [bind_tc_ok]
+      by_cases wrong : pkt.dst.size.val ≠ 64
+      · simp only [ite_eq_left wrong,rustPure,Result.ok.injEq,reduceCtorEq,false_and]
+      simp only [ite_eq_right wrong]
+      cases wrap : whir_final pkt.dst.post (first64 pkt.dst.coeff) with
+      | fail | div => simp only [bind_tc_fail,bind_tc_div,reduceCtorEq,false_and]
+      | ok pre =>
+        simp only [bind_tc_ok,guardedSeekExact e 1#u8 0#u8 rfl]
+        by_cases fit : pre.val.length ≤ 68672
+        · rw [ite_eq_left fit]
+          refine ⟨fun same => ⟨same,?_⟩,And.left⟩
+          simp [returnedBind,Option.exists,Prod.exists,rustPure] at same
+          obtain ⟨_,_,_,_,_,_,_,rfl⟩ := same
+          exact ⟨pre,wrap,fit⟩
+        rw [ite_eq_right fit]
+        constructor
+        · intro h;cases h
+        rintro ⟨same,valid⟩
+        simp [returnedBind,Option.exists,Prod.exists,rustPure] at same
+        obtain ⟨_,_,_,_,_,_,_,rfl⟩ := same
+        obtain ⟨other,also,lim⟩ := valid
+        exact False.elim (fit (by rwa [Result.ok.inj (wrap.symm.trans also)]))
+
+def guardedFinish (a : RetainedShifts) : Result (Option RetainedFinal) := do
+  let some out ← guardedTerminal e a.third.state | ok none
+  return some ⟨a,out⟩
+
+theorem guardedFinishExact (a : RetainedShifts) (z : RetainedFinal) :
+    guardedFinish e a = ok (some z) ↔
+      finishPacked e a = ok (some z) ∧ TerminalFits z.last := by
+  simp only [guardedFinish,finishPacked,returnedBind,Option.exists,rustPure,
+    Result.ok.injEq,Option.some.injEq,reduceCtorEq,and_false,false_or,guardedTerminalExact]
+  constructor
+  · rintro ⟨x,⟨hx,fx⟩,rfl⟩
+    exact ⟨⟨x,hx,rfl⟩,fx⟩
+  rintro ⟨⟨x,hx,rfl⟩,fx⟩
+  exact ⟨x,⟨hx,fx⟩,rfl⟩
+
+end
+end v13_kernel

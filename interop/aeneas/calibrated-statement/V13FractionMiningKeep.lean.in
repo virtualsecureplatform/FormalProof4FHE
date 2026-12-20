@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+variable (s : RoundShape b k d t)
+
+theorem nonceKeeps (v : PackedPoint k) (z : PackedNonce k)
+    (hit : noncePacked e v = ok (some z)) : z.evaluation = v := by
+  simp [noncePacked,returnedBind,Option.exists,Prod.exists,rustPure] at hit
+  obtain ⟨a,i,j,_,rfl⟩ := hit
+  rfl
+
+theorem replyKeeps (v : PackedNonce k) (z : PackedReply k s.T)
+    (hit : replyPacked e s v = ok (some z)) : z.nonce = v := by
+  simp [replyPacked,returnedBind,Option.exists,Prod.exists,rustPure] at hit
+  obtain ⟨a,i,_,j,_,rfl⟩ := hit
+  rfl
+
+theorem shiftKeeps (v : PackedReply k s.T) (z : PackedShift k s.T)
+    (hit : shiftPacked e s v = ok (some z)) : z.answers = v := by
+  simp [shiftPacked,returnedBind,Option.exists,Prod.exists,rustPure] at hit
+  obtain ⟨a,i,_,rfl⟩ := hit
+  rfl
+
+theorem firstKeeps (v : FirstLive) (z : RetainedShifts)
+    (hit : remainingPacked e w v = ok (some z)) : z.first = v := by
+  simp [remainingPacked,returnedBind,Option.exists,rustPure] at hit
+  obtain ⟨a,_,i,_,rfl⟩ := hit
+  rfl
+
+theorem finishKeeps (v : RetainedShifts) (z : RetainedFinal)
+    (hit : finishPacked e v = ok (some z)) : z.rounds = v := by
+  simp [finishPacked,returnedBind,Option.exists,rustPure] at hit
+  obtain ⟨a,_,rfl⟩ := hit
+  rfl
+
+end
+end v13_kernel
