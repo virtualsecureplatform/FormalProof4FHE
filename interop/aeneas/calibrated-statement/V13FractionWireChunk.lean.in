@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wireChunk (n : Usize) :
+    ReadsWire (transport.chunk n) (fun a => octets a.val) := by
+  intro s
+  unfold transport.chunk
+  by_cases fit : n.val ≤ s.val.length
+  · obtain ⟨a,t,cut,fst,snd⟩ := splitCursor s n fit
+    have len : a.val.length = n.val := by rw [fst,List.length_take,min_eq_left fit]
+    have eq : Slice.len (Array.to_slice (Array.repeat n 0#u8)) = Slice.len a := by
+      apply UScalar.eq_of_val_eq
+      change (Array.repeat n 0#u8).val.length = a.val.length
+      rw [Array.length_eq,len]
+    simp only [ite_eq_right (show ¬ Slice.len s < n from Nat.not_lt.mpr fit),cut,
+      Array.to_slice_mut,lift,bind_tc_ok,core.slice.Slice.copy_from_slice,ite_eq_left eq]
+    refine ⟨_,rfl,fun b u => ?_⟩
+    have cons : s.val = (Array.from_slice (Array.repeat n 0#u8) a).val ++ t.val := by
+      rw [Array.from_slice_val _ _ len,fst,snd,List.take_append_drop]
+    constructor
+    · rintro e
+      cases e
+      exact ⟨trivial,by rw [cons,octets,List.map_append];rfl⟩
+    · rintro ⟨_,e⟩
+      have dec : s.val = b.val ++ u.val := octetsInj (by rw [e];simp only [octets,List.map_append])
+      obtain ⟨h,j⟩ := List.append_inj (cons.symm.trans dec) (by rw [Array.length_eq,Array.length_eq])
+      rw [Subtype.ext h,Subtype.ext j]
+  · rw [ite_eq_left (show Slice.len s < n from Nat.lt_of_not_ge fit)]
+    apply ReadsAt.reject
+    intro a _ t h
+    have len := congrArg List.length h
+    simp only [octets,List.length_map,List.length_append,Array.length_eq] at len
+    omega
+
+end
+end v13_kernel

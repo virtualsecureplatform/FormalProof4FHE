@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "65a92e7153a225a54b4fc7b4e3e4a5f9ac4f41bf9cf8633e9ae2eee6b441ab0e"
+    linear_digest = "7a5299877aa97ac78281dc6627b0cd675a1b16915cf1f042520e95c6ef50b28d"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -58,9 +58,10 @@ def lane_source(source):
     # path separately from the extracted kernel and verification steps.
     service_sources = {
         "v13.rs": "544d7ea9879cdf1be1b436ede47917c4caa431a625ef914735f6eaf85b6e1ec4",
+        "v13/body_bytes.rs": "eef04cc0f58e297ddafb5166a5d12567eb39962d44c9d786804001fdf33f57cc",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
-        "v13/rows/session.rs": "2a556526dc39604c4289cf9f9ef0d96ad1fc110b48f9b8b2c355010d84da6ea6",
+        "v13/rows/session.rs": "6b0f94f78c2a4e1436c041c41c90f0fb8322f49c5fdd2d061368549e7082ba40",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1719,6 +1720,12 @@ def main():
                        "V13FractionServiceSame.lean.in", "V13FractionServiceDeterministic.lean.in",
                        "V13FractionServiceResume.lean.in", "V13FractionServiceOperate.lean.in",
                        "V13FractionServiceDeployment.lean.in", "V13FractionServiceBound.lean.in",
+                       "V13FractionWireReader.lean.in", "V13FractionWireChain.lean.in",
+                       "V13FractionWireChunk.lean.in", "V13FractionWireNumber.lean.in",
+                       "V13FractionWireInteger.lean.in", "V13FractionWireSeries.lean.in",
+                       "V13FractionWirePut.lean.in", "V13FractionWireFixed.lean.in",
+                       "V13FractionWireFill.lean.in", "V13FractionWireBounds.lean.in",
+                       "V13FractionWireGuard.lean.in", "V13FractionWireVector.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2367,7 +2374,13 @@ def main():
                      "RemoteCall.notHalt", "Disconnected.notHalt", "Dialogue.deterministic",
                      "Dialogue.afterClose", "Dialogue.resume", "Dialogue.replayReady",
                      "ServiceConfig.reuseAfter", "ServiceConfig.operate", "ServiceConfig.deploy",
-                     "deploymentExact", "deploymentEvent", "deploymentSecurity", "deploymentLifetime"):
+                     "deploymentExact", "deploymentEvent", "deploymentSecurity", "deploymentLifetime",
+                     "octetsInj", "wireSuffix", "ReadsWire.total", "ReadsAt.rewrite", "ReadsAt.reject",
+                     "ReadsAt.finish", "ReadsAt.field", "wireChunk", "wireNumber", "wireU16", "wireU32",
+                     "wireU64", "wireHashRead", "ReadsSeries.step", "wirePut", "ReadsSeries.finished",
+                     "wireFixedLoop", "wireFixed", "wireFillLoop", "wireFill", "boundedStoreEmpty",
+                     "wireSizeCast", "wireVecCast", "wireListMin", "wireVectorRoom", "wireCountVal",
+                     "wireAllocation", "wireVector"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

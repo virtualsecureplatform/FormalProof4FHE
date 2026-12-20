@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+/-- A reader returns normally on arbitrary byte slices, even for a short
+or invalid input. Success characterizes *all* the bytes consumed, including
+the lengths of nested paths. The predicate records fields already read. -/
+def ReadsAt (s : Slice U8) (r : Result (Option (A × Slice U8)))
+    (valid : A → Prop) (encode : A → Input) : Prop :=
+  ∃ y, r = ok y ∧ ∀ a tail, y = some (a,tail) ↔
+    valid a ∧ octets s.val = encode a ++ octets tail.val
+
+abbrev WireReader (A : Type) := Slice U8 → Result (Option (A × Slice U8))
+
+def ReadsWire (r : WireReader A) (encode : A → Input) : Prop :=
+  ∀ s, ReadsAt s (r s) (fun _ => True) encode
+
+theorem octetsInj {x y : List U8} (h : octets x = octets y) : x = y := by
+  have inv (v : List U8) : (octets v).map replayByte = v := by
+    rw [octets,List.map_map]
+    exact List.map_id v
+  exact (inv x).symm.trans ((congrArg (List.map replayByte) h).trans (inv y))
+
+theorem wireSuffix {s : Slice U8} {a b : Input} (h : octets s.val = a ++ b) :
+    ∃ t : Slice U8, octets t.val = b := by
+  refine ⟨⟨s.val.drop a.length,?_⟩,?_⟩
+  · rw [List.length_drop]
+    exact le_trans (Nat.sub_le _ _) s.property
+  · change octets (s.val.drop _) = _
+    rw [octets,List.map_drop]
+    change (octets s.val).drop _ = _
+    rw [h,List.drop_left]
+
+theorem ReadsWire.total {r : WireReader A} {f : A → Input} (h : ReadsWire r f)
+    (s : Slice U8) :
+    ∃ y, r s = ok y ∧ ∀ a t, y = some (a,t) ↔ octets s.val = f a ++ octets t.val := by
+  obtain ⟨y,e,q⟩ := h s
+  exact ⟨y,e,fun a t => (q a t).trans (Iff.of_eq (true_and _))⟩
+
+theorem ReadsAt.rewrite {s : Slice U8} {r : Result (Option (A × Slice U8))}
+    {p q : A → Prop} {f g : A → Input} (h : ReadsAt s r p f)
+    (eq : ∀ a (t : Slice U8), (p a ∧ octets s.val = f a ++ octets t.val) ↔
+      (q a ∧ octets s.val = g a ++ octets t.val)) :
+    ReadsAt s r q g := by
+  obtain ⟨y,e,k⟩ := h
+  exact ⟨y,e,fun a t => (k a t).trans (eq a t)⟩
+
+end
+end v13_kernel
