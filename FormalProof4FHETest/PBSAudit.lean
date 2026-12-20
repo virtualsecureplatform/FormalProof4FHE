@@ -13,6 +13,53 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitNibble : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.replace,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.extract,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.rounded,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.moves,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.stays,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.digit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.cancel,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.higher,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.injective,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.uniform,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.add,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.one,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.unchanged,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.real,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.selected,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.compensate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.pinned,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.fixed_log,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.invariant,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.picked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.unchanged_log,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.undo,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.act,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.locally,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.conditional,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.respects_patch,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.faithful,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.follows,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.pin,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.spend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.patched,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.marginal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.full_of_independent,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.remove,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.unit_exists,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.coefficient,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.gain,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.single_exposed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.possible,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.one_cell,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.basic,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.tariff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Nibble.actual_mask]
+
 private def pbsAuditCircuitParallel : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.card,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.unclean,
@@ -5478,6 +5525,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitNibble,
     pbsAuditCircuitParallel,
     pbsAuditCircuitTwoStep,
     pbsAuditCircuitMinor,

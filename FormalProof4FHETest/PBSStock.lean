@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSParallelChains
+import FormalProof4FHE.TFHE.PBSNibbleCharge
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1701,6 +1701,18 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
       (g+1:ℕ)*(1/2^40) :=
   Parallel.chain48 rows t b h g
+
+-- The mask comparison includes the 2048th carry bin.
+example (v : Gates.Renew.Direct.Vector) (u : Nibble.Block) :
+    Transport.angles (v + Nibble.offset (Nibble.bits v) u) = Transport.angles v :=
+  Nibble.stays v u
+
+example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
+    (os : List Op) (o : Op) (F : Gates.Renew.Direct.Vector → ℝ) (hn : ∀ v, 0 ≤ F v) :
+    (𝔼 V, flag (Nibble.available (Nibble.replay t k f (fun _ => none) os V) os.length o) *
+      F (Nibble.seen k (Hybrid.query (Hybrid.run t k f os V) o) V)) ≤
+      (1 + 2048*(os.length:ℝ)) * 𝔼 v, F v :=
+  Nibble.actual_mask t k f os o F hn
 end Conventional
 
 namespace ThreeNand

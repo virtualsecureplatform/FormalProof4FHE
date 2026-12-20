@@ -2100,6 +2100,53 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Using the four discarded bits of earlier responses
+
+`Circuit.Nibble.actual_mask` enlarges the set of histories for which
+one can count the current switched mask. For any fixed inputs, secret,
+ring tape, row errors, list of earlier operations and next operation,
+write $n$ for the length of the list. The actual replay uses **one**
+uniform switch-mask table $W$. For any nonnegative test $F$ of the
+next switched mask $v(W)$ the theorem gives
+
+$$
+  E_W[1_{A(W)} F(v(W))] \le (1+2048n) E_u F(u).
+$$
+
+Here $u$ ranges over all vectors of 16-bit words. $A$ is the
+`available` test on the actual list of earlier signed requests.
+
+* For each earlier request there is a direction giving response one
+  there and zero at all other earlier requests. Independence modulo
+  two suffices by `full_of_independent`.
+* The next request is active and some direction gives response 16
+  there and zero everywhere earlier. All responses are modulo 65536.
+
+`unit_exists` subtracts the earlier directions from a pivot for
+the current request. Either the remainder gives an odd response,
+or one earlier direction already does. `single_exposed` combines
+that direction with multiples of the stride-16 direction.
+
+The more general `conditional` identity allows four directions of
+gains $16^i$ times units for $i=0,1,2,3$. Each can affect at most
+one earlier response, with coefficient one. The touched indices
+must be distinct. No rank test on the untouched requests is needed.
+In an earlier response word $x$ the four low bits can be changed
+cyclically without affecting $\lfloor (x+16)/32\rfloor$, including
+the last bin. `fixed_log` keeps every request, register and angle
+unchanged by pinning the starting cells of just the touched gates
+in an auxiliary replay. This includes changes to the switched body.
+`perm` proves reversibility on tables, even though the directions
+can depend on the history. The four digit changes enumerate the
+entire current mask exactly once by `uniform`.
+
+`pin` recovers the actual run by summing over possible cell values.
+For one previous index this costs 2048, with a separate unit cost
+for touching no index. These are finite counting variables. The
+evaluation uses no extra random samples. The bound keeps the event
+$A$ inside the expectation. It does not estimate how often $A$ fails,
+nor does it assert a uniform law conditional on $A$ in the actual run.
+
 ##### Two-step counting with equal, opposite and inactive requests
 
 For an ordered pair of uniform starting frames, use **one** secret,
