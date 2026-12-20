@@ -57,13 +57,13 @@ def lane_source(source):
     # installation and updates reside in the extracted owner. Review the
     # reborrow forwarding, native callbacks and public type adapters here.
     service_sources = {
-        "v13.rs": "459248990e7287ff82eab86b50673e9ff41740288287c3b71969609221eadc15",
+        "v13.rs": "f2c1d4200190203fb260b827bd52d8f70131291d7711c641b47dbfdb96ebc69e",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "e19a25b938364040e66df0d6743c79fcc5192b24a4ae01b28691abb071433ffe",
         "v13/rows.rs": "e35b13d1bf58fd943778b48c4c5baef59bc74f6bed8267999a9bfa4c4ace1963",
         "v13/rows/session.rs": "ebcd51d38fec06a3f85701de9170fb64549707e02c2bbc61d9895fca572f1a8c",
-        "v13/rows/metered.rs": "ed3f1120246cb6dbc2d2a54633038fa43601fe0662f5914ff46f945bce2c0ba5",
+        "v13/rows/metered.rs": "2d4e9b412b641d8d6d9f171365f69f8e8f8967fccaf1c2914f1d6655f9c9f98e",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2700,7 +2700,13 @@ def main():
                        "V13FractionRunnerViews.lean.in", "V13FractionRunnerReturn.lean.in",
                        "V13FractionRunnerRun.lean.in", "V13FractionRunnerCoverage.lean.in",
                        "V13FractionRunnerRateSerial.lean.in", "V13FractionRunnerRateIndexed.lean.in",
-                       "V13FractionRunnerRateAdvice.lean.in",
+                       "V13FractionRunnerRateAdvice.lean.in", "V13FractionExecutionCount.lean.in",
+                       "V13FractionExecutionSchedule.lean.in", "V13FractionExecutionSetup.lean.in",
+                       "V13FractionExecutionEntry.lean.in", "V13FractionExecutionStatus.lean.in",
+                       "V13FractionExecutionOverhead.lean.in", "V13FractionExecutionSums.lean.in",
+                       "V13FractionExecutionFinished.lean.in", "V13FractionExecutionInvoice.lean.in",
+                       "V13FractionExecutionReceipt.lean.in", "V13FractionExecutionReturn.lean.in",
+                       "V13FractionExecutionRun.lean.in", "V13FractionExecutionCoverage.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4415,7 +4421,14 @@ def main():
                      "RegistryReceipt.readBatch", "uniqueBatchAnswer", "RegistryReturn.owned",
                      "RegistryRun.owned", "RegistryCoverage.active", "ownedBankLength",
                      "serialOwnedEvent", "registeredOwnedSerial", "indexedOwnedEvent",
-                     "registeredOwnedIndexed", "serialOwnedWithAdvice", "indexedOwnedWithAdvice"):
+                     "registeredOwnedIndexed", "serialOwnedWithAdvice", "indexedOwnedWithAdvice",
+                     "grantFits", "grantStart", "grantNext", "ServiceConfig.grantEveryCall",
+                     "ServiceConfig.grantsExact", "ServiceConfig.withKeyMap",
+                     "ServiceConfig.runAccountedRejected", "ServiceConfig.accountedExact",
+                     "ServiceConfig.chargedStatus", "closedExecution", "executionOverhead",
+                     "executionSums", "HostSurcharge.finished", "HostSurcharge.invoice",
+                     "OwnedReceipt.execution", "OwnedBatchResult.execution", "OwnedRun.execution",
+                     "OwnedCoverage.execution"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

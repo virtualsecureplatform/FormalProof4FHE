@@ -1,0 +1,35 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (SessionCost)
+
+variable (grants : U128) (fee : U32) (extra : U128)
+    (base : WeightedCost) (service : SessionCost)
+
+/-- The largest possible call count times the largest rate, plus
+any 128-bit external charge, fits in 160 bits. -/
+theorem executionOverhead :
+    ∃ overhead, (WeightedCost.mk extra 0#u128).add grants fee = ok overhead ∧
+      overhead.units = extra.val + grants.val * fee.val ∧ overhead.units < 2^160 := by
+  have zero : (WeightedCost.mk extra 0#u128).units = extra.val := by
+    simp only [WeightedCost.units,show (0#u128).val = 0 by rfl,Nat.zero_mul,Nat.zero_add]
+  have ext : extra.val ≤ 2^128-1 := by scalar_tac
+  have count : grants.val ≤ 2^128-1 := by scalar_tac
+  have rate : fee.val ≤ 2^32-1 := by scalar_tac
+  have upper := Nat.mul_le_mul count rate
+  obtain ⟨out,paid,e⟩ := addPriceExact ⟨extra,0#u128⟩ fee grants (by rw [zero]; omega)
+  rw [zero] at e
+  exact ⟨out,paid,e,by omega⟩
+end
+end v13_kernel

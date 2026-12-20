@@ -1,0 +1,56 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (SessionCost)
+
+/-- A missing counter is permanent. It cannot be confused with a
+fresh handle, even after another call with zero grant. -/
+def grantField (calls : ℕ) : Option U128 :=
+  if calls ≤ U128.max then some (sessionHorizon calls) else none
+
+def afterGrants {C : Type} (calls : ℕ) (x : C) : Accounted C := ⟨x,grantField calls⟩
+
+theorem grantFits {calls : ℕ} (fit : calls ≤ U128.max) :
+    grantField calls = some (sessionHorizon calls) ∧ (sessionHorizon calls).val = calls := by
+  exact ⟨ite_eq_left fit,(sessionHorizonVal calls).trans (min_eq_left fit)⟩
+
+theorem grantStart {C : Type} (x : C) :
+    Accounted.begin x = ok (afterGrants 0 x) := by
+  have zero : sessionHorizon 0 = 0#u128 := by
+    apply UScalar.eq_of_val_eq
+    rw [sessionHorizonVal]
+    simp
+  simp only [Accounted.begin,afterGrants,(grantFits (Nat.zero_le U128.max)).1,zero]
+
+theorem grantNext {C : Type} (x : C) (calls : ℕ) :
+    Accounted.enter (afterGrants calls x) = ok (afterGrants (calls+1) x) := by
+  by_cases fits : calls ≤ U128.max
+  · obtain ⟨good,before⟩ := grantFits fits
+    have value : (sessionHorizon calls).val + (1#u128).val = calls + 1 := by
+      rw [before]
+      rfl
+    by_cases room : calls + 1 ≤ U128.max
+    · obtain ⟨next,after⟩ := grantFits room
+      obtain ⟨word,added,eq⟩ := tickWord (sessionHorizon calls) 1#u128 (by rw [value]; exact room)
+      have same : word = sessionHorizon (calls+1) := by
+        exact UScalar.eq_of_val_eq (eq.trans (value.trans after.symm))
+      simp only [Accounted.enter,afterGrants,good,next,added,lift,bind_tc_ok,same]
+    · have overflow := tickOverflow (sessionHorizon calls) 1#u128 (by rw [value]; exact room)
+      have absent : grantField (calls+1) = none := ite_eq_right room
+      simp only [Accounted.enter,afterGrants,good,absent,overflow,lift,bind_tc_ok]
+  · have closed : grantField calls = none := ite_eq_right fits
+    have again : grantField (calls+1) = none := ite_eq_right (by omega)
+    simp only [Accounted.enter,afterGrants,closed,again]
+end
+end v13_kernel

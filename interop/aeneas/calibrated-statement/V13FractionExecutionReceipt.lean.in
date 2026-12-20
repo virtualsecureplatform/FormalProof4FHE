@@ -1,0 +1,59 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open resources (ResourceWeights CappedResources)
+open work (ServiceWork RemoteWork)
+variable {c : ServiceConfig n} {input : Slice U8} {granted : ℕ}
+    {b rem : U128} {last : BatchState} {closed : Bool} {w : ServiceWork} {report : RemoteWork}
+    {width : Usize} {final : T} {j : Journal BatchState} {out : OwnerPort T}
+    {book : Ledger BatchState} {payload : List PayloadStep} {q : CappedResources}
+
+open execution (ExecutionCost)
+open resources (WeightedCost)
+open traffic (SessionCost)
+variable {live : OwnedBatch P} {calls : ℕ} {rates : ResourceWeights}
+    {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {base : WeightedCost} {service : SessionCost} {bytes : ℕ}
+
+/-- The underlying receipt remains available past counter exhaustion.
+The extra quote becomes unavailable permanently in that case. -/
+structure ExecutionReceipt (n granted calls : ℕ) (input : Slice U8) (b rem : U128)
+    (last : BatchState) (closed : Bool) (book : Ledger BatchState) (payload : List PayloadStep)
+    (q : CappedResources) (tracked : AccountedBatch P) : Prop where
+  batch : OwnedReceipt n granted input b rem last closed book payload q tracked.inner
+  count : tracked.grants = grantField calls
+  quote : ∀ rates fee extra, calls ≤ U128.max →
+    ∃! bill, execution.AccountedBatch.quote tracked rates fee extra = ok (some bill) ∧
+      ExecutionInvoice n granted calls input b book payload q tracked.inner rates fee extra bill
+  overflow : ∀ rates fee extra, U128.max < calls →
+    execution.AccountedBatch.quote tracked rates fee extra = ok none
+
+theorem OwnedReceipt.execution
+    (receipt : OwnedReceipt n granted input b rem last closed book payload q live) (calls : ℕ) :
+    ExecutionReceipt n granted calls input b rem last closed book payload q
+      (afterGrants calls live) := by
+  refine ⟨receipt,rfl,?_,?_⟩
+  · intro rates fee extra fit
+    obtain ⟨available,count⟩ := grantFits fit
+    obtain ⟨base,⟨charged,cost,program⟩,_⟩ := receipt.program
+    obtain ⟨service,⟨issued,price,bound,done⟩,_⟩ := receipt.session rates
+    obtain ⟨bill,⟨paid,sums⟩,_⟩ :=
+      executionSums (sessionHorizon calls) fee extra base service program price.total bound
+    rw [count] at sums
+    simp only [execution.AccountedBatch.quote,afterGrants,available,charged,issued,bind_tc_ok,paid]
+    refine ⟨bill,⟨rfl,sums.invoice charged cost issued price done⟩,fun other h => ?_⟩
+    exact (Option.some.inj (Result.ok.inj h.1)).symm
+  · intro rates fee extra full
+    have missing : grantField calls = none := ite_eq_right (Nat.not_le.mpr full)
+    simp only [execution.AccountedBatch.quote,afterGrants,missing]
+end
+end v13_kernel

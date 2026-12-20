@@ -1,0 +1,50 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (SessionCost)
+
+variable (grants : U128) (fee : U32) (extra : U128)
+    (base : WeightedCost) (service : SessionCost)
+
+/-- The program and weighted session use the same overhead. The
+weighted service work is preserved exactly, including both limbs. -/
+structure HostSurcharge (calls : ℕ) (fee : U32) (extra : U128)
+    (base : WeightedCost) (service : SessionCost) (bill : ExecutionCost) : Prop where
+  count : bill.grants.val = calls
+  overhead : bill.overhead.units = extra.val + calls * fee.val
+  fits : bill.overhead.units < 2^160
+  program : bill.program.units = base.units + bill.overhead.units
+  controller : bill.session.controller.units = service.controller.units + bill.overhead.units
+  work : bill.session.service = service.service
+  total : bill.session.total.units = service.total.units + bill.overhead.units
+  small : bill.program.units < 2^198
+  bounded : bill.session.total.units < 2^231
+
+theorem executionSums (program : base.units < 2^197)
+    (same : service.total.units = service.controller.units + service.service.units)
+    (total : service.total.units < 2^230) :
+    ∃! bill, execution.price grants fee extra base service = ok (some bill) ∧
+      HostSurcharge grants.val fee extra base service bill := by
+  obtain ⟨overhead,rate,e,fit⟩ := executionOverhead grants fee extra
+  obtain ⟨newBase,start,p⟩ := wideCheckedSum base overhead (by omega)
+  obtain ⟨client,charged,c⟩ := wideCheckedSum service.controller overhead (by omega)
+  obtain ⟨full,ended,t⟩ := wideCheckedSum service.total overhead (by omega)
+  let bill : ExecutionCost := ⟨grants,overhead,newBase,{ service with controller := client, total := full }⟩
+  have issued : execution.price grants fee extra base service = ok (some bill) := by
+    simp only [execution.price,rate,start,charged,ended,bind_tc_ok,bill]
+  exact ⟨bill,⟨issued,rfl,e,fit,p,c,rfl,t,show newBase.units < 2^198 by omega,
+    show full.units < 2^231 by omega⟩,fun _ h =>
+      Option.some.inj (Result.ok.inj (h.1.symm.trans issued))⟩
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (SessionCost)
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+local notation "API" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+abbrev AccountedBatch (P : Type) := Accounted (OwnedBatch P)
+abbrev AccountedCall (P : Type) :=
+  AccountedBatch P → U128 → Result (RunStatus × AccountedBatch P)
+
+def ServiceConfig.chargedCall : AccountedCall P := fun live fuel =>
+  execution.AccountedBatch.advance (spongeRaw ops) (InspectFn) saltSupply
+    (c.ownerRegistry ops l r engine fft scratch) (attachedKey factory) live () fuel
+
+local notation "Paid" => ServiceConfig.chargedCall c ops l r engine fft scratch inspect factory
+local notation "Live" => ServiceConfig.batchCall c ops l r engine fft scratch inspect factory
+
+variable (calls : ℕ) (handle : OwnedBatch P) (ask : U128) (asks : List U128)
+
+theorem ServiceConfig.grantEveryCall :
+    (Paid) (afterGrants calls handle) ask =
+      carryResult (fun r => (r.1,afterGrants (calls+1) r.2)) ((Live) handle ask) := by
+  simp only [chargedCall,execution.AccountedBatch.advance,grantNext,batchCall]
+  simp only [afterGrants,carryResult]
+  rfl
+
+/-- Iterate the extracted handler even when the program is already
+halted, denied, interrupted or out of fuel. -/
+def driveAccounted (step : AccountedCall P) : List U128 → AccountedBatch P →
+    Result (AccountedBatch P)
+  | [],live => ok live
+  | fuel::rest,live => do
+    let (_,next) ← step live fuel
+    driveAccounted step rest next
+
+theorem ServiceConfig.grantsExact :
+    driveAccounted (Paid) asks (afterGrants calls handle) =
+      carryResult (afterGrants (calls+asks.length)) (driveBatch (Live) asks handle) := by
+  induction asks generalizing calls handle with
+  | nil => rfl
+  | cons grant rest ih =>
+    rw [driveAccounted,driveBatch]
+    refine carryBind (c.grantEveryCall ops l r engine fft scratch inspect factory calls handle grant) ?_
+    rintro ⟨status,next⟩
+    rw [List.length_cons,show calls+(rest.length+1) = calls+1+rest.length by omega]
+    exact ih (calls+1) next
+end
+end v13_kernel

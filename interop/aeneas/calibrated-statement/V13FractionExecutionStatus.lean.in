@@ -1,0 +1,49 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (SessionCost)
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+local notation "API" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+local notation "Paid" => ServiceConfig.chargedCall c ops l r engine fft scratch inspect factory
+local notation "Live" => ServiceConfig.batchCall c ops l r engine fft scratch inspect factory
+
+/-- Status and call count can both be observed immediately on return. -/
+theorem ServiceConfig.chargedStatus (calls : ℕ) (handle : OwnedBatch P)
+    (next : AccountedBatch P) (ask : U128) (code : RunStatus)
+    (run : (Paid) (afterGrants calls handle) ask = ok (code,next)) :
+    next.inner.status = ok code ∧ next.grants = grantField (calls+1) := by
+  rw [c.grantEveryCall] at run
+  cases step : (Live) handle ask with
+  | div | fail => rw [step] at run; contradiction
+  | ok res =>
+    obtain ⟨status,after⟩ := res
+    rw [step,carryOk] at run
+    cases run
+    exact ⟨c.batchStatus ops l r engine fft scratch inspect factory handle after ask status step,rfl⟩
+
+theorem closedExecution (P : Type) (j : Journal BatchState) (calls : ℕ)
+    (rates : ResourceWeights) (fee : U32) (extra : U128) :
+    let lost : OwnedBatch P := ⟨j,none⟩
+    execution.AccountedBatch.quote (afterGrants calls lost) rates fee extra = ok none := by
+  simp only [execution.AccountedBatch.quote,afterGrants]
+  cases grantField calls <;> rfl
+end
+end v13_kernel
