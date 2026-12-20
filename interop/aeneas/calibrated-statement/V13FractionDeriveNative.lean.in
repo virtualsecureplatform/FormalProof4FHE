@@ -110,7 +110,7 @@ variable (dst : AuxWords) (idx : U64) (salt : Bytes32) (history : RecordedOracle
 publication which retains the local verifier. The input to the first
 method describes the observed replies which the Rust recorder saves. -/
 def nativeDriver : RegisteredStages RecordedOracle OutputWords Published :=
-  packedDriver w tmp dst Raw (publishRegistered w tmp idx salt)
+  guardedDriver w tmp dst Raw (publishRegistered w tmp idx salt)
 
 local notation "Driver" => nativeDriver t p a b v built cpu w d tmp dst idx salt
 

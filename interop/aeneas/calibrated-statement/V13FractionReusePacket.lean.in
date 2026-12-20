@@ -78,7 +78,7 @@ local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePu
 local notation "ResultAt" => (ServiceRequest.mk (pack p) Expected fields,LocalJob.mk idx salt frozen)
 
 def reuseDriver (registration : Packet) : RegisteredStages RecordedOracle OutputWords Published :=
-  packedDriver w tmp dst
+  guardedDriver w tmp dst
     (recordSource t p registration.1.2.2.1 registration.1.2.2.2 v built cpu w registration.2 tmp)
     (publishStored w tmp idx salt)
 

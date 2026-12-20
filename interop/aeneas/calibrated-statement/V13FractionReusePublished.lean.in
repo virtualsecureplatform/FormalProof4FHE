@@ -42,8 +42,8 @@ theorem publishStoredExact {src : RecordedRows} {x : SharedColumn} {q : SumState
     (ThroughMix.seal w tmp dst out h).symm
 
 theorem reuseAttempt {A : Type} (initial : A → Result (Option AttemptRecord)) (a : A) :
-    control.attempt (packedDriver w tmp dst initial (publishStored w tmp idx salt)) a =
-      control.attempt (packedDriver w tmp dst initial (publishRegistered w tmp idx salt)) a :=
+    control.attempt (guardedDriver w tmp dst initial (publishStored w tmp idx salt)) a =
+      control.attempt (guardedDriver w tmp dst initial (publishRegistered w tmp idx salt)) a :=
   emitAgreement w tmp dst initial a _ _ fun _ _ _ f m run =>
     publishStoredExact w tmp idx salt dst m f run
 

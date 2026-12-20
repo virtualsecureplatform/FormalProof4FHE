@@ -110,15 +110,15 @@ local notation "Issued" => (ServiceRequest.mk (pack p) Expected fields, LocalJob
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 140000 in
 theorem SentReceipt.bodyRun (h : OnTape) :
-    ∃ cursor, ThroughRounds Engine w q cursor ∧
+    ∃ cursor, ThroughRounds Engine w q cursor ∧ FourSearches Engine w cursor ∧
       outputBody w tmp (Destination,cursor) = ok raw := by
   obtain ⟨stage⟩ := h.stages
-  obtain ⟨cursor,run,done⟩ :=
-    WrittenPost.realized (WhirFixedAssignment.Fixed.base FX) Ref w (ST)
+  obtain ⟨cursor,run,fees,done⟩ :=
+    WrittenPost.protected (WhirFixedAssignment.Fixed.base FX) Ref w (ST)
       Engine q ns tmp.transforms (v 8) raw stage
   have rows : (Current).sources = (ST).a :=
     installedSources w tmp SourceRows o.gs RowAt Actual h.prepared.base.prepared.row
-  refine ⟨cursor,run,?_⟩
+  refine ⟨cursor,run,fees,?_⟩
   change emitProof w tmp.transforms (Current).sources tmp.mask (v 8) cursor = ok raw
   rw [rows]
   exact done

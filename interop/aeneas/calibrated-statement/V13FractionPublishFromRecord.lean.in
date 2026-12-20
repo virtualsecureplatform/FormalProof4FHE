@@ -124,11 +124,11 @@ theorem SourceCache.fromRecord (h : Stored) (dst : AuxWords) :
   have rcpt := h.proof.certified.source.1
   have mix := SentReceipt.through t p a b bd v roots built cpu w tmp bs prior lc rc x y obs
     iL iR sideL sideR rs wireSeed o res pkg u ff out q ns packet raw rcpt dst
-  obtain ⟨cursor,run,done⟩ :=
+  obtain ⟨cursor,run,fees,done⟩ :=
     SentReceipt.bodyRun t p a b bd v roots built cpu w tmp bs prior lc rc x y obs
       iL iR sideL sideR rs wireSeed o res pkg u ff out q ns packet raw rcpt
   exact runAttemptSuccess w tmp idx salt dst SourceRows Expected Destination q cursor Issued
-    mix run (SourceCache.publish t p a b bd v roots built cpu w tmp bs prior lc rc x y obs
+    mix run fees (SourceCache.publish t p a b bd v roots built cpu w tmp bs prior lc rc x y obs
       iL iR sideL sideR rs wireSeed o res pkg u ff out q ns packet raw idx salt job fields
       ha hg price trials ending check h cursor done)
 

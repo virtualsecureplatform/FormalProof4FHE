@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+theorem FourSearches.certificate (f : RetainedFinal) (h : FourSearches e w f) :
+    ∃ pre post seed log,
+      Searches.new = ok ⟨4#u8⟩ ∧
+      whir_final f.last.packet.dst.post (first64 f.last.packet.dst.coeff) = ok pre ∧
+      SearchReplay e.challenge e.fork e.domain ⟨4#u8⟩ (allSearchCalls f pre post seed) ⟨0#u8⟩ ∧
+      packedIndices e 272#usize 34#usize 8191#u64 post f.last.id =
+        ok (some (f.last.after,f.last.selected)) ∧
+      SearchHistory e.challenge e.fork e.domain w ⟨4#u8⟩ (allSearchCalls f pre post seed)
+        ⟨0#u8⟩ log ∧ log.length = 4 ∧ SearchCharges log := by
+  obtain ⟨pre,post,seed,t,l,final,history⟩ := h
+  obtain ⟨replay,eq,valid⟩ := searchConserved _ history
+  refine ⟨pre,post,seed,l++[t],miningFresh,final.1,replay,final.2.2,history,?_,searchCharges _ valid⟩
+  change 0 + (l++[t]).length = 4 at eq
+  exact (Nat.zero_add _).symm.trans eq
+
+end
+end v13_kernel
