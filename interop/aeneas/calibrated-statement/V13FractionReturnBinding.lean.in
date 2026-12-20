@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+def trustedAnswer (t : Trusted) (p : Pair) :=
+  CanonicalPBS.evaluate 8 5 1 (by decide : 728 ≤ 1024) t.key p
+
+structure IssuedBinding (t : Trusted) (p : Pair) (idx : U64) (salt : Bytes32)
+    (proof : ServiceRequest) (entry : LocalJob) : Prop where
+  inputs : proof.inputs = pack p
+  decoded : unpack proof.inputs = p
+  output : proof.output = packOutput (trustedAnswer t p)
+  recovered : unpackOutput proof.output = trustedAnswer t p
+  index : entry.idx = idx
+  domain : entry.salt = salt
+  expected : entry.frozen.output = packOutput (trustedAnswer t p)
+  message : proof.fields.prefix = entry.frozen.prior
+  length : entry.frozen.prior.val.length ≤ 117143
+
+theorem guardedBinding
+    (run : GuardedIssue w tmp dst (recordSource t p a b v built cpu w d tmp)
+      (publishStored w tmp idx salt) history (proof,entry)) :
+    IssuedBinding t p idx salt proof entry := by
+  obtain ⟨prior,out,x,src,q,record,opened,_,published⟩ := run
+  obtain ⟨input,expected,len⟩ := returnedRecord t p a b v built cpu d tmp history record
+  obtain ⟨packed,value,framed,idAt,domain,frozen,width,_⟩ :=
+    returnedPublication tmp idx salt published
+  have same := opened.sameSource tmp dst
+  rw [same,input] at packed
+  rw [same] at width framed
+  rw [nativePBSExact] at expected
+  have val := value.trans expected
+  exact ⟨packed,by rw [packed,roundtrip],val,by rw [val,outputRoundtrip]; rfl,
+    idAt,domain,frozen.trans expected,framed.trans width.symm,by rw [width]; exact len⟩
+end
+end v13_kernel

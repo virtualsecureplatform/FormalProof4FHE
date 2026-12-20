@@ -2180,6 +2180,10 @@ def main():
                        "V13FractionCappedOracleCoverage.lean.in",
                        "V13FractionCappedOracleDelivered.lean.in",
                        "V13FractionCappedOracleSerial.lean.in", "V13FractionCappedOracleIndexed.lean.in",
+                       "V13FractionReturnCaptured.lean.in", "V13FractionReturnClaims.lean.in",
+                       "V13FractionReturnMix.lean.in", "V13FractionReturnStore.lean.in",
+                       "V13FractionReturnBinding.lean.in", "V13FractionReturnJob.lean.in",
+                       "V13FractionReturnAll.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3435,7 +3439,11 @@ def main():
                      "ModelWork.Covers.trans", "SpongeAttempts.cumulative",
                      "ServiceConfig.serialCappedReport", "ServiceConfig.indexedCappedReport",
                      "HostExecution.cappedReceipt", "CappedTraffic.delivered",
-                     "HostExecution.serialTraffic", "rngBankInjective", "HostExecution.indexedTraffic"):
+                     "HostExecution.serialTraffic", "rngBankInjective", "HostExecution.indexedTraffic",
+                     "returnedRecord", "returnedInstall", "returnedGate", "ThroughMix.sameSource",
+                     "returnedSeal", "returnedPublication", "guardedBinding", "AttemptOutcome.binding",
+                     "AttemptWords.binding", "BilledJob.binding", "BilledPath.bindings",
+                     "CappedTraffic.bindings", "DeliveredTraffic.bindings"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
