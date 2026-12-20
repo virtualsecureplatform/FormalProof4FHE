@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+variable {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "Init" => ServiceConfig.measuredDevice c ops state limit budget prover
+  entropy balance width source p
+
+variable {X : Type} (enter : Slice ProductPair → Slice ProductPair → Result X)
+    (valid : CoefficientKey c.trusted.key blind switch)
+/-- The two errors of PublicKey::new are returned before the continuation
+can access any service state. -/
+def ServiceConfig.withKey : Result (key_setup.Admission X) := do
+  let (entry,left,right) ← key_setup.install productWord
+    (keyOwner c.built c.cpu engine) blind switch
+  match entry with
+  | .Dimensions => ok .Dimensions
+  | .Transform => ok .Transform
+  | .Ready _ => carryResult key_setup.Admission.Ready (enter left right)
+
+theorem ServiceConfig.preflightInvalid (bad : ¬ CheckedDimensions blind switch) :
+    c.withKey engine blind switch enter = ok .Dimensions := by
+  rw [withKey,admissionDimensions blind switch _ bad,bind_tc_ok]
+
+theorem ServiceConfig.withKeyExact
+    (known : PreparedKey c.built c.cpu engine c.trusted.key blind switch bs sw) :
+    c.withKey engine blind switch enter = carryResult key_setup.Admission.Ready (enter bs sw) := by
+  rw [withKey,known.install c.built c.cpu engine blind switch,bind_tc_ok]
+
+theorem carryAdmissionIff {m : Result X} {x : X} :
+    carryResult key_setup.Admission.Ready m = ok (.Ready x) ↔ m = ok x := by
+  constructor
+  · intro h
+    cases m with
+    | fail | div => contradiction
+    | ok y =>
+      have eq : y = x := key_setup.Admission.Ready.inj (Result.ok.inj h)
+      rw [eq]
+  rintro rfl
+  rfl
+end
+end v13_kernel

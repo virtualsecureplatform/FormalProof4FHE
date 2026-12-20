@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+open key_setup (Owner Admission)
+noncomputable section
+
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (engine : ProductEngine built cpu) {pk : Key}
+    (blind switch : Slice ProductPair) {bs sw : Slice ProductPair}
+    {P D : Type} (owner : Owner P U64 D)
+def keyOwner : Owner Unit U64 Unit :=
+  ⟨pbsPlan built cpu engine,probePermutation,ok (some ()),fun _ => ok (),
+    fun _ => keyWorkers built cpu engine⟩
+
+theorem checkedOwner :
+    key_setup.checked productWord (keyOwner built cpu engine) = ok (some ()) := by
+  simp only [key_setup.checked,keyOwner,bind_tc_ok,probeRun,ite_true]
+
+theorem PreparedKey.install (ready : PreparedKey built cpu engine pk blind switch bs sw) :
+    key_setup.install productWord (keyOwner built cpu engine) blind switch =
+      ok (.Ready (),bs,sw) := by
+  simp only [key_setup.install,ready.accepted,bind_tc_ok,ite_true,checkedOwner]
+  simp only [keyOwner,ready.workerResult built cpu engine,bind_tc_ok]
+
+theorem installIff :
+    key_setup.install productWord (keyOwner built cpu engine) blind switch =
+      ok (.Ready (),bs,sw) ↔
+      PreparedKey built cpu engine (coefficientKey blind switch) blind switch bs sw := by
+  refine ⟨?_,fun h => h.install built cpu engine blind switch⟩
+  intro h
+  obtain ⟨flag,run,shape,_⟩ := keyDimensions blind switch
+  cases flag with
+  | false =>
+    have bad := admissionDimensions blind switch (keyOwner built cpu engine)
+      (fun valid => Bool.false_ne_true (shape.mpr valid))
+    rw [bad] at h
+    cases (Prod.mk.inj (Result.ok.inj h)).1
+  | true =>
+    obtain ⟨x,y,ready⟩ := keyInitialized built cpu engine run
+    rw [ready.install built cpu engine blind switch] at h
+    obtain ⟨-,pair⟩ := Prod.mk.inj (Result.ok.inj h)
+    obtain ⟨hx,hy⟩ := Prod.mk.inj pair
+    rw [← hx,← hy]
+    exact ready
+end
+end v13_kernel

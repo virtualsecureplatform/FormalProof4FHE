@@ -61,8 +61,8 @@ def lane_source(source):
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
-        "v13/rows.rs": "34b0bff5811771144dc1168e3097f33ef1781cbda1f0e7420f255145fa45f636",
-        "v13/rows/session.rs": "c8b3652f3d733b34e2ce5495002850fab1a3531f4c3adc4812e166cb580b74e9",
+        "v13/rows.rs": "8ba9c6bd332e5eeb36b55358902aa66b8d33c000c614de3acb63ad1ddb858065",
+        "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1183,7 +1183,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "clock.Instruction", "clock.Request", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -2471,6 +2471,15 @@ def main():
                        "V13FractionTreeClientEndpoints.lean.in", "V13FractionTreeClockLoop.lean.in",
                        "V13FractionTreeClockAccess.lean.in", "V13FractionTreeClockRun.lean.in",
                        "V13FractionTreeClockPort.lean.in", "V13FractionTreeClockSegments.lean.in",
+                       "V13FractionKeyOwnerRefused.lean.in", "V13FractionKeyOwnerWorkers.lean.in",
+                       "V13FractionKeyOwnerReady.lean.in", "V13FractionKeyServiceInstall.lean.in",
+                       "V13FractionKeyServiceOpen.lean.in", "V13FractionKeyServiceRun.lean.in",
+                       "V13FractionKeyLaunchEntry.lean.in", "V13FractionKeyLaunchMeasure.lean.in",
+                       "V13FractionKeyLaunchChain.lean.in", "V13FractionNativeLaunchCost.lean.in",
+                       "V13FractionNativeLaunchReplay.lean.in", "V13FractionNativeLaunchReturn.lean.in",
+                       "V13FractionNativeLaunchProof.lean.in", "V13FractionNativeLaunchCut.lean.in",
+                       "V13FractionNativeLaunchCoverage.lean.in", "V13FractionLaunchRateSerial.lean.in",
+                       "V13FractionLaunchRateIndexed.lean.in", "V13FractionLaunchRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4010,7 +4019,17 @@ def main():
                      "ArrayMachine.runIssues", "recordedInjective", "ServiceConfig.loadedMeasured",
                      "ServiceConfig.loadedRun", "ServiceConfig.loadedMetered",
                      "ServiceConfig.loadedRemaining", "ServiceConfig.loadedPortExact", "receiptChainIff",
-                     "ServiceConfig.loadedCallsIff"):
+                     "ServiceConfig.loadedCallsIff", "admissionDimensions", "admissionMissing",
+                     "missingTable", "wrongTable", "PreparedKey.workerResult", "keyWorkersSchedule",
+                     "checkedOwner", "PreparedKey.install", "installIff",
+                     "ServiceConfig.installRegistryExact", "ServiceConfig.openRegistryExact",
+                     "ServiceConfig.installedMeasureExact", "ServiceConfig.installedRunExact",
+                     "ServiceConfig.preflightInvalid", "ServiceConfig.withKeyExact", "carryAdmissionIff",
+                     "ServiceConfig.coefficientMeasureExact", "ServiceConfig.coefficientRunExact",
+                     "ServiceConfig.coefficientCallsIff", "HostExecution.launch", "launchReplayIff",
+                     "MeasuredReturn.launch", "MeasuredCut.launch", "MeasuredCoverage.launch",
+                     "serialLaunchSubset", "registeredLaunchSerial", "indexedLaunchSubset",
+                     "registeredLaunchIndexed", "serialLaunchWithAdvice", "indexedLaunchWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
