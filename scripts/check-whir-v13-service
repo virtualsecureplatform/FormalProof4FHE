@@ -2050,7 +2050,11 @@ def main():
                        "V13FractionProverOracleChain.lean.in", "V13FractionProverOraclePartial.lean.in",
                        "V13FractionProverOracleEngine.lean.in", "V13FractionProverOracleEnd.lean.in",
                        "V13FractionProverOracleRecords.lean.in", "V13FractionProverOracleUse.lean.in",
-                       "V13FractionProverOracleDriver.lean.in",
+                       "V13FractionProverOracleDriver.lean.in", "V13FractionProverOracleDraw.lean.in",
+                       "V13FractionProverOracleCompare.lean.in",
+                       "V13FractionProverOracleBranches.lean.in", "V13FractionProverOracleSource.lean.in",
+                       "V13FractionProverOracleInitial.lean.in", "V13FractionProverOracleReuse.lean.in",
+                       "V13FractionProverOracleFrame.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3190,7 +3194,13 @@ def main():
                      "WhirDriver.Refines.terminal", "WhirDriver.Refines.finish",
                      "WhirDriver.Refines.start", "WhirDriver.Refines.beginGate",
                      "WhirDriver.Refines.prove", "WhirDriver.Refines.openGate", "WhirDriver.Refines.mode",
-                     "WhirDriver.Refines.eta", "incrementalExact"):
+                     "WhirDriver.Refines.eta", "incrementalExact", "WhirDriver.Refines.gkr",
+                     "WhirDriver.Refines.cursor", "WhirDriver.Refines.layers", "WhirDriver.Refines.top",
+                     "WhirDriver.Refines.readTables", "WhirDriver.Refines.delta",
+                     "WhirDriver.Refines.comparison", "WhirDriver.Refines.branches",
+                     "WhirDriver.Refines.veil", "WhirDriver.Refines.finishInitial",
+                     "WhirDriver.Refines.initial", "WhirDriver.Refines.reusingEq",
+                     "WhirDriver.Refines.attempt", "SpongeSpec.Frame.reuse", "SpongeSpec.Frame.result"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
