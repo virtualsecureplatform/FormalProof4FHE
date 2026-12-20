@@ -1524,19 +1524,36 @@ section
 set_option maxRecDepth 32000
 
 example : Accept.checkChain 83 5239 5239 40 = true := by decide +kernel
-example : Accept.checkChain 69 5240 5240 40 = false := by decide +kernel
+example : Accept.checkChain 69 5240 5240 40 = true := by decide +kernel
 example : Accept.checkChain 84 5234 5234 41 = true := by decide +kernel
 example : Accept.checkChain 85 5230 5230 41 = true := by decide +kernel
 example : Accept.checkChain 86 5228 5228 40 = true := by decide +kernel
-example : Accept.checkChain 86 5229 5229 40 = false := by decide +kernel
+example : Accept.checkChain 86 5229 5229 40 = true := by decide +kernel
 example : Accept.checkChain 76 5197 1 40 = true := by decide +kernel
-example : Accept.checkChain 76 5198 1 40 = false := by decide +kernel
+example : Accept.checkChain 76 5198 1 40 = true := by decide +kernel
 example : Accept.checkChain 78 5190 1 40 = true := by decide +kernel
 example : Accept.branches [(0,3),(4,0),(1,1),(0,1)] = 2 := by decide +kernel
 example : Accept.supports 82 2048 5196 5196 = true := by decide +kernel
 example : Accept.supports 78 1994 5127 1 = true := by decide +kernel
 example : Accept.supports 78 2048 5127 1 = false := by decide +kernel
 example : Accept.supports 86 2048 5180 5180 = true := by decide +kernel
+
+example : Accept.checkChain 83 5270 5270 40 = true := by decide +kernel
+example : Accept.checkChain 69 5271 5271 40 = false := by decide +kernel
+example : Accept.checkChain 84 5266 5266 41 = true := by decide +kernel
+example : Accept.checkChain 84 5269 5269 40 = true := by decide +kernel
+example : Accept.checkChain 85 5263 5263 41 = true := by decide +kernel
+example : Accept.checkChain 86 5262 5262 40 = true := by decide +kernel
+example : Accept.checkChain 86 5263 5263 40 = false := by decide +kernel
+example : Accept.checkChain 76 5240 1 40 = true := by decide +kernel
+example : Accept.checkChain 76 5241 1 40 = false := by decide +kernel
+example : Accept.checkChain 78 5235 1 40 = true := by decide +kernel
+example : Accept.supports 84 2048 5263 5263 = true := by decide +kernel
+example : Accept.supports 78 1994 5228 1 = true := by decide +kernel
+example : Accept.supports 86 2048 5255 5255 = true := by decide +kernel
+
+example : Cone.distinct 0 [(0,0),(1,1),(0,0)] = chain 2 := by decide +kernel
+example : Accept.recheck 0 84 1 [(0,0),(1,1),(0,0)] := by decide +kernel
 
 end
 
@@ -1575,6 +1592,38 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
   Lifetime.all_prefixes t 48 bits rows os _ _ Hybrid.budget48 (by decide) hm h hl
 
 example : Backward.harmonic (2^40) ≤ 29 := Lifetime.harmonic_limit le_rfl
+
+example (t : Stockham.Twiddles) (f : Fin 1 → Bool) (rows : RowLaws stock) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure f t 83 (chain 5270))) ≤
+      (5270:ℝ) * (1/2^40) := by
+  have hl := Cascade.per83 f rows t _ (Fiber.self_linked 5270)
+    (show (chain 5270).length ≤ 5270 from List.length_replicate.le)
+  simpa only [chain,List.length_replicate,Nat.cast_ofNat] using hl
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 5240) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 76 os)) ≤ 1/2^40 :=
+  Cascade.joint76 bits rows t os h hg
+
+example : Cascade.admissible 1 5050 (101/100) := by decide +kernel
+example : Cascade.admissible 2048 5150 25 := by decide +kernel
+example : Cascade.admissible 2048 5150 24 = false := by decide +kernel
+set_option exponentiation.threshold 8192 in
+set_option maxRecDepth 24000 in
+example : Cascade.fits Compensated.at69 2513 5050 5271 (5271/2^40) = false := by decide +kernel
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (xs ys : List Op) (hs : Frontier.continues xs) (hp : ys.length ≤ 2048)
+    (hg : (Cone.distinct n (xs++ys)).length ≤ 5263) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 84 (xs++ys))) ≤
+      (Cone.distinct n (xs++ys)).length * (1/2^40) :=
+  Opening.per84 bits rows t ys xs hs hp hg
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (xs ys : List Op) (hs : Frontier.continues xs) (hp : ys.length ≤ 1994)
+    (hg : (Cone.distinct n (xs++ys)).length ≤ 5228) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 (xs++ys))) ≤ 1/2^40 :=
+  Opening.joint78 bits rows t ys xs hs hp hg
 end Conventional
 
 namespace ThreeNand

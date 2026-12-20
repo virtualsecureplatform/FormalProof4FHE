@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 86 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 5238
-scripts/pbs-check stock-chain adjacent 5197 76 joint
+scripts/pbs-check stock-chain self 5269
+scripts/pbs-check stock-chain adjacent 5240 76 joint
 ```
 
 The circuit syntax takes a radius denominator (42 through 86), a
@@ -672,10 +672,10 @@ NANDs of XOR. Wire 5 is their final result.
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
   two arguments selects `84 per-gate`. The per-gate form checks
-  $G/2^{41}$ through 5,235 gates at denominators up to 83, through
-  5,234 at 84 and through 5,230 at 85. Other per-gate requests use
-  $G/2^{40}$. At $1/84$ the checker covers 5,238 gates. For
-  `76 joint`, 5,197 gates
+  $G/2^{41}$ through 5,267 gates at denominators up to 83, through
+  5,266 at 84 and through 5,263 at 85. Other per-gate requests use
+  $G/2^{40}$. At $1/84$ the checker covers 5,269 gates. For
+  `76 joint`, 5,240 gates
   fit in $2^{-40}$ for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
@@ -692,13 +692,15 @@ NANDs of XOR. Wire 5 is their final result.
   The [whole-program check](../FormalProof4FHE/TFHE/PBSAcceptBound.lean)
   accepts every valid list of up to 2,466 gates at `80 per-gate` or
   2,452 at `86 per-gate`. It tries the raw count first. A
-  [linked list](#counting-magnitude-two-slots-first) also gets the
+  [linked list](#charging-the-observed-number-of-eliminations) also gets the
   chain estimate, including in the numbered format. The
   [branching check](../FormalProof4FHE/TFHE/PBSAcceptBranch.lean)
   identifies the last instruction that does not read the
   preceding result. This gives the [prefix length](#branching-prefixes-and-linked-continuations)
   without an extra command argument. For example, 2,048 arbitrary
-  gates followed by 3,148 linked gates fit at `82 per-gate`. The
+  gates followed by 3,215 linked gates fit at `84 per-gate`. If
+  the initial checks fail, Lean also looks for linked gates after
+  caching equal operand pairs in either order. The
   [preservation proof](../FormalProof4FHE/TFHE/PBSAcceptScope.lean)
   keeps every previous positive verdict, including the depth-twelve
   test at `86 per-gate`, duplicate removal and compact ancestor tests.
@@ -1941,6 +1943,106 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Charging the observed number of eliminations
+
+The [linked table](../FormalProof4FHE/TFHE/PBSCascadeTable.lean),
+[smaller budgets](../FormalProof4FHE/TFHE/PBSCascadeJoint.lean)
+and [branching cases](../FormalProof4FHE/TFHE/PBSOpeningTable.lean)
+bound the **joint** probability of a wrong bit or a violation of
+the strict radius at any output. They use one shared evaluation
+key, the stated primitive laws and the word arithmetic model.
+They require no condition on the overlap of long trajectories.
+
+| Opening gates with arbitrary wiring | Maximum total $G$ | Radius in turns | Joint failure |
+|---:|---:|---:|---:|
+| 1 | 5,270 | $1/83$ | $G/2^{40}$ |
+| 1 | 5,269 | $1/84$ | $G/2^{40}$ |
+| 1 | 5,268 | $1/85$ | $G/2^{40}$ |
+| 1 | 5,262 | $1/86$ | $G/2^{40}$ |
+| 1 | 5,267 | $1/83$ | $G/2^{41}$ |
+| 1 | 5,266 | $1/84$ | $G/2^{41}$ |
+| 1 | 5,263 | $1/85$ | $G/2^{41}$ |
+| 1 | 5,240 | $1/76$ | $2^{-40}$ |
+| 1 | 5,239 | $1/77$ | $2^{-40}$ |
+| 1 | 5,235 | $1/78$ | $2^{-40}$ |
+| 2,048 | 5,263 | $1/84$ | $G/2^{40}$ |
+| 2,048 | 5,262 | $1/85$ | $G/2^{40}$ |
+| 2,048 | 5,255 | $1/86$ | $G/2^{40}$ |
+| 1,994 | 5,233 | $1/77$ | $2^{-40}$ |
+| 1,994 | 5,228 | $1/78$ | $2^{-40}$ |
+
+Each operation after the opening uses the preceding result on at
+least one side. Any earlier wire can be the other operand, including
+the preceding result again. For the branching rows the opening length
+is counted before caching and the total after caching. The
+[proof of preservation](../FormalProof4FHE/TFHE/PBSOpeningCache.lean)
+uses the fact that a cache hit before the linked part frees a position
+in the opening. The same theorems can be applied directly to the
+compressed graph.
+
+**Estimating a low count.** Use the [binary pivot construction](#counting-magnitude-two-slots-first).
+Let $h$ be the number of successful binary eliminations in the
+first $m$ switch requests. Call the history clear when all its
+stride-four translations exist. Write
+
+$$
+ E(y)=y(63/1000)^2/2^{5436},\quad
+ W_j=2^{5516}(3/4)^{2758-j},\quad
+ S_j(m)=2^m(3/2)^{2758-j}.
+$$
+
+Let $a$ be the opening length with $a\ge1$. Count stalls at heights
+**at most** $j$ only after the opening. On a clear history with
+$h\le j$, at least $m-j-a$ such stalls have occurred.
+At request $i+1$ the height cannot exceed $i$. The
+[earlier, smaller lists](../FormalProof4FHE/TFHE/PBSCascadeDecay.lean)
+allow a factor $(7/8)^{(j-i)_+}$ on the square root of the
+stall cost. Their sum through $m\ge j$ is at most $m-j+7$.
+Consequently the [second factorial moment](../FormalProof4FHE/TFHE/PBSCascadeMoment.lean)
+is at most $(m-j+7)^2E(W_j)$, including all shared-tape correlations.
+For $m\ge L\ge2586+a+2$ and $0\le j\le2586$ this yields
+
+$$
+ \Pr[\text{clear},\ h\le j]\le vE(W_j)
+ \quad\text{for}\quad
+ v\ge\left(\frac{L-2586+7}{L-2586-a-1}\right)^2.
+$$
+
+**Using every additional elimination.** At fixed switch and ring
+tables, put $D_j=(2/3)^{(\min(h,2586)-j)_+}$. For $j<2586$,
+
+$$
+ D_j=\tfrac13\mathbf1_{h\le j}+\tfrac23 D_{j+1}.
+$$
+
+Since $E(W_{j+1})=\tfrac43 E(W_j)$ and $E(W_{2586})\ge1$, a
+[backward induction](../FormalProof4FHE/TFHE/PBSCascadeAverage.lean)
+gives $\mathbb E[\mathbf1_{\rm clear}D_j]\le3vE(W_j)$.
+On a clear history with $h\ge k$, the list of possible interruptions
+now has size at most $D_k S_k(m)$. The
+[permutation used to count the next request](../FormalProof4FHE/TFHE/PBSCascadeLocal.lean)
+preserves the earlier requests, their height and all the earlier
+translation tests. This is why the observed height may be used.
+[Cauchy–Schwarz on the same draw](../FormalProof4FHE/TFHE/PBSCascadeRisk.lean)
+bounds the next interruption by $\sqrt{3vE(W_k)E(S_k(m))}$.
+
+For $G\ge L$ the total charge for losing a shift is at most
+
+$$
+ B_L + vE(W_{k-1}) + \frac{140}{41}\sqrt{3vE(W_k)E(S_k(G-1))}.
+$$
+
+Here $B_L$ pays for interruptions through the initial $L$ gates.
+For linked lists use the [initial cell count](#counting-the-last-unequal-gadget-row)
+with $L=5050$, $v=101/100$, $k=G-2758$ at the tabulated endpoints.
+For a branching opening include its [graph charge](#branching-prefixes-and-linked-continuations)
+and use $(L,v)=(5150,25)$ or $(5100,24)$ for the two opening sizes.
+The [rational comparison](../FormalProof4FHE/TFHE/PBSCascadeNumbers.lean)
+adds the primitive exclusions and the separate local error charge
+before checking the budget. Failure of this calculation at 5,271
+linked gates gives no lower bound on actual NAND failure. The method
+still relies on translations of the full history.
+
 ##### One first-visit test for every prefix
 
 Use a fixed list of at most $2^{40}$ gates. Suppose its first $m$
@@ -1983,7 +2085,7 @@ is $H\le29$ even with $m=a=0$.
 For [self-NAND](../FormalProof4FHE/TFHE/PBSLifetimeChain.lean), set
 $m=5207,a=7,G=2^{40}$. One inequality on this finite list implies
 the desired bound at **all lengths** for the chosen bit and radius.
-The three instances use $1/42,1/44,1/48$. Lengths through 5,239 have
+The three instances use $1/42,1/44,1/48$. Lengths through 5,270 have
 unconditional proofs in the word model and for $g\ge2^{40}$ the target exceeds or equals
 one. For an arbitrary fixed list the same method certifies every
 prefix of that list. The weighted overlap inequality remains open.

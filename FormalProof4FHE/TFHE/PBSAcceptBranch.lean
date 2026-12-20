@@ -32,11 +32,20 @@ vertices. Both the parameters and the resulting budget are checked. -/
 def exponent (k : ℕ) := (44279-20*k)/72
 def cutoff (k : ℕ) := 2639-4*exponent k
 
+/-- Use the exact squared ratio required by the stall estimate.
+The logarithm only proposes a height and has no soundness role. -/
+def adaptive (d k m B : ℕ) : Bool :=
+  let l := if B ≤ 100 then 5100 else 5150
+  let num := (l-2586+7)^2
+  let den := (l-2586-k-1)^2
+  Opening.fits (Compensated.request d).2 k (cutoff k) (exponent k) 9
+    (m-2758-Nat.log2 (num/den)) l m ((num:ℚ)/den) (Verifier.charge B)
+
 def supports (d k m B : ℕ) : Bool :=
   let v := Compensated.request d
   decide (42 ≤ d ∧ d ≤ v.1 ∧ 55 ≤ v.1 ∧ v.1 ≤ 256 ∧ m ≤ 5517) &&
     Bands.fits k (cutoff k) (exponent k) 9 &&
-    decide (Bands.bill v.2 (cutoff k) (exponent k) m ≤ Verifier.charge B)
+    (decide (Bands.bill v.2 (cutoff k) (exponent k) m ≤ Verifier.charge B) || adaptive d k m B)
 
 variable {n d m B : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Twiddles)
 
@@ -44,8 +53,14 @@ theorem prefix_ok (os : List Op) (hg : (Cone.distinct n os).length ≤ m)
     (h : supports d (max 1 (branches os)) m B) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ (Verifier.charge B:ℝ) := by
   obtain ⟨xs,ys,rfl,ht,hy⟩ := decompose os
-  simp only [supports,Bool.and_eq_true,decide_eq_true_eq,←hy] at h
+  simp only [supports,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq,←hy] at h
   obtain ⟨⟨⟨hl,hr,h₀,hi,hm⟩,hc⟩,hb⟩ := h
+  rcases hb with hb|hb
+  case inr =>
+    unfold adaptive at hb
+    exact (measureReal_mono (Margin.shrink bits t hl hr _)).trans
+      (Opening.certified bits rows t (Compensated.request d).2 hb _
+        (Cascade.extend (max 1 ys.length) ys xs (le_max_right _ _) ht) hg)
   have he := Bands.bound bits t rows _ (Compensated.request d).2 h₀ hi (Chronology.distinct n (xs++ys))
     (Bands.cache n ys xs ht (le_max_right 1 _)) hc (hg.trans hm)
   refine (measureReal_mono (Margin.shrink bits t hl hr _)).trans
