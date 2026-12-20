@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRootedStock
+import FormalProof4FHE.TFHE.PBSBalancedTable
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1273,6 +1273,72 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.
     (os : List Op) (h : Rooted.fits n 1641 os) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤ os.length * (1/2^147) :=
   Rooted.eachStrong48 b t rows os h
+
+open Gates.Renew.Direct.History.Circuit
+
+example {n : ℕ} (t : Expansion.Term n) : 2 * (Expansion.front t).card ≤ 2 ^ Expansion.depth t :=
+  Expansion.half t
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 11) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
+      (Cone.distinct n os).length * (1/2^147) :=
+  Expansion.eleven48 b t os rows h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 11) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Expansion.eleven72 b t os rows h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i < os.length, (Expansion.nodes (Expansion.expr n os i)).length < 3292) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Expansion.through72 b t os rows (Expansion.unfolded os n h (by decide))
+
+example (loop : Bool) (y : Smooth.Space) (m : Rectangle.Marks) :
+    (𝔼 z, flag (Diagonal.possible loop y m z)) ≤ 1/2^2628 :=
+  Diagonal.uniform loop y m
+
+example : DoubleView.fits 1876 52 9 = true := by decide +kernel
+example : DoubleView.fits 1877 52 9 = false := by decide +kernel
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 2297) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  DoubleView.per72 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 2254) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 55 os)) ≤ 1/2^40 :=
+  DoubleView.joint55 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Rooted.fits n 2263 os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤ os.length * (1/2^40) :=
+  DoubleView.each72 b t rows os h
+
+example {n : ℕ} (s u : Finset Op) (a : ℕ) (ha : a < n+1)
+    (hu : u ⊆ Relabel.image (Relabel.order s n) s) :
+    (Grouped.high u a).card * (Grouped.high u a).card ≤ 2*s.card :=
+  Relabel.square s u a ha hu
+
+example : Balanced.fits 4100 1858 2051 57 9 2244 90 = true := by decide +kernel
+example : Balanced.fits 4101 1858 2051 57 9 2244 90 = false := by decide +kernel
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 12) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 69 os)) ≤
+      (Cone.distinct n os).length * (1/2^45) :=
+  Balanced.twelve69 b t os rows h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 12) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^41) :=
+  Balanced.twelve72 b t os rows h
 end Conventional
 
 namespace ThreeNand

@@ -1927,6 +1927,220 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Depth twelve without a width restriction
+
+[**Balanced.twelve72** and **Balanced.twelve69**](../FormalProof4FHE/TFHE/PBSBalancedTable.lean)
+cover every fixed NAND circuit with maximum depth twelve, with
+inputs at depth zero. If $G$ is the number of distinct NANDs, the
+probability that any gate fails is at most $G/2^{41}$ at radius
+$1/72$, or $G/2^{45}$ at $1/69$. Success requires the right bit
+and a strict noise radius at every gate. Only the primitive law and
+arithmetic hypotheses are used. Arbitrary fan-out, repeated operands,
+reconvergence and a shared evaluation key are all allowed. This
+is a joint bound for each fixed circuit. It does not condition on
+survival of other gates.
+
+A finer criterion uses the maximum number $N$ of internal occurrences
+in **any one** unfolded gate expression, counting repeated subtrees
+with multiplicity. All depth-twelve circuits have $N\le4095$. Each
+row gives a sufficient condition, including for deeper circuits.
+
+| Strict radius | Maximum $N$ | Joint failure at most |
+|---|---:|---:|
+| $1/42$ | 3,009 | $G/2^{189}$ |
+| $1/44$ | 3,054 | $G/2^{183}$ |
+| $1/46$ | 3,198 | $G/2^{164}$ |
+| $1/48$ | 3,326 | $G/2^{147}$ |
+| $1/55$ | 3,674 | $G/2^{101}$ |
+| $1/69$ | 4,077 | $G/2^{48}$ |
+| $1/69$ | 4,100 | $G/2^{45}$ |
+| $1/72$ | 4,123 | $G/2^{41}$ |
+| $1/72$ | 4,130 | $G/2^{40}$ |
+
+**Why a large fan-out is allowed.** Use the expression schedule
+below. In the counting proof only, order the primaries by decreasing
+number of operand positions in the distinct graph. The
+[reindexed trace](../FormalProof4FHE/TFHE/PBSRelabelTrace.lean)
+reads the original values at inverse indices. All generated numbers
+stay fixed. Label sums, first-loss witnesses and the
+[availability of primary masks](../FormalProof4FHE/TFHE/PBSRelabelPrimary.lean)
+transfer on the same sample.
+
+In any remaining subgraph with $u$ edges, let $d$ be the number of
+edges with largest endpoint equal to the last vertex. If that vertex
+is primary, the $d$ smaller endpoints (including a possible loop)
+are distinct primaries. Each has at least $d$ operand positions in
+the original graph. Hence [**Relabel.square**](../FormalProof4FHE/TFHE/PBSRelabelMass.lean)
+gives $d^2\le2g$ where $g$ counts distinct internal expressions.
+If the last vertex is generated and $d\ge2$, its expression occurs
+at least $d$ times. Counting occurrences beyond the first two in the
+[capacity bound](../FormalProof4FHE/TFHE/PBSBalancedCapacity.lean)
+gives [**Balanced.tied**](../FormalProof4FHE/TFHE/PBSBalancedTied.lean),
+$2u+d\le N+3$. In either case $d\ge2$ implies $2u\le N+1$.
+
+**Numerical test.** For $N\le4100$ take $K=2051$, $k=1858$ and
+$e=57$. A group with $d\ge2$ has $u\le K$. If $u>k$ the bounds
+above give $u+d\le2244$, so [the two-neighbor estimate](#comparing-two-earlier-neighbors-on-one-ring-tape)
+costs at most $d\,2^{-57}$. Once $u\le k$ its whole-graph test
+applies with $m=9$. Singletons can always use the long-branch
+bound. The [induction](../FormalProof4FHE/TFHE/PBSBalancedTotal.lean)
+charges at most $\min(K,u)2^{-57}$ plus the branch bound at $u$.
+The [exact rational check](../FormalProof4FHE/TFHE/PBSBalancedCheck.lean)
+adds the local failure allowance once per distinct gate.
+
+##### Reordering a shared expression before counting
+
+For each gate, expand its two operands back to their primary wires.
+Use one representative of each unordered pair, so reversing two
+operands creates the same expression. Count internal NAND occurrences
+in this tree as $T$, distinct internal expressions as $g$, and
+expressions appearing at least twice as $r$. Mark an input **early**
+if it is primary or occurs at least twice. Let $k$ count distinct gates
+whose two operands are early. These counts are taken separately for
+each requested gate.
+
+[**Expansion.through42** through **through72**](../FormalProof4FHE/TFHE/PBSExpansionTable.lean)
+give the following unconditional bounds on **any** failure in the
+circuit. $G$ counts distinct NANDs in the full program. Each row
+requires the two size limits at every gate.
+
+| Strict radius | Maximum $k$ | Maximum $g$ | Joint failure at most |
+|---|---:|---:|---:|
+| $1/42$ | 1,242 | 4,388 | $G/2^{189}$ |
+| $1/44$ | 1,259 | 4,416 | $G/2^{183}$ |
+| $1/46$ | 1,310 | 4,508 | $G/2^{164}$ |
+| $1/48$ | 1,356 | 4,589 | $G/2^{147}$ |
+| $1/55$ | 1,480 | 4,809 | $G/2^{101}$ |
+| $1/69$ | 1,624 | 5,063 | $G/2^{48}$ |
+| $1/72$ | 1,646 | 5,110 | $G/2^{40}$ |
+
+All seven rows hold at **depth at most eleven** with no width or
+fan-out restriction. Indeed $g+r\le T$, and every unique non-root
+expression feeds a gate outside the $k$. There are at most $2(g-k)$
+such operand positions. Thus $g\le1+r+2(g-k)$ and
+[**Expansion.half**](../FormalProof4FHE/TFHE/PBSExpansionFront.lean)
+gives $2k\le g+r+1\le T+1\le2^{\rm depth}$. At depth eleven
+$k\le1024$ and $g\le2047$. Larger depths also qualify. For example
+$T\le3291$ at each output suffices at $1/72$.
+
+**Why reordering is valid.** An internal operand's occurrence count
+is at least its parent's count. The
+[sorted schedule](../FormalProof4FHE/TFHE/PBSExpansionOrder.lean)
+therefore computes repeated expressions first, sorting by increasing
+depth within each part. Only one instruction is generated for each
+distinct expression. The choice of representatives and this schedule
+are proof devices. [The evaluation identity](../FormalProof4FHE/TFHE/PBSExpansionEval.lean)
+uses commutativity for both logic and ciphertext evaluation. It holds
+pointwise for the same ciphertexts, twiddles, masks and errors. Each
+earlier instruction in the new schedule [matches a previous gate](../FormalProof4FHE/TFHE/PBSExpansionSource.lean)
+in the original execution, including when some of these gates fail.
+[**Expansion.increment**](../FormalProof4FHE/TFHE/PBSExpansionPrice.lean)
+can therefore charge one new failure as in the slice argument below.
+
+When two pairs have the same larger operand number, their common
+operand is early. Every pair with no larger number then has two
+early operands. This [proves the hypothesis](../FormalProof4FHE/TFHE/PBSExpansionTaper.lean)
+of the [long-branch bound](#long-branches-and-joins) at $k$.
+For any $e,m$ satisfying the whole-graph test at $k$, the
+[rate before rounding](../FormalProof4FHE/TFHE/PBSExpansionCheck.lean)
+is
+
+$$
+  2^{-p}+k2^{-e}
+  +\frac{209}{28}\,2^{40}(181/209)^{5516-(g-1)}
+$$
+
+for $1\le g\le5517$. The first term pays once for the new gate.
+The others cover pivot loss in its whole reordered program.
+[Removing duplicates](../FormalProof4FHE/TFHE/PBSExpansionCache.lean)
+preserves these size tests. The bound does not impose a distribution
+on any intermediate coefficient.
+
+##### Comparing two earlier neighbors on one ring tape
+
+Let $G$ count distinct NANDs after caching identical and swapped
+pairs. The [numerical bounds](../FormalProof4FHE/TFHE/PBSDoubleViewTable.lean)
+cover **any failure** anywhere in a fixed circuit. The wiring, input
+count, fan-out and depth are unrestricted subject to the stated size
+limit.
+
+| Strict radius | Maximum $G$ | Joint upper bound |
+|---|---:|---:|
+| $1/72$ | 2,297 | $G/2^{40}$ |
+| $1/69$ | 2,298 | $G/2^{40}$ |
+| $1/55$ | 2,254 | $2^{-40}$ |
+| $1/55$ | 2,186 | $2^{-57}$ |
+| $1/42$ | 1,699 | $G/2^{189}$ |
+| $1/44$ | 1,723 | $G/2^{183}$ |
+| $1/46$ | 1,799 | $G/2^{164}$ |
+| $1/48$ | 1,867 | $G/2^{147}$ |
+| $1/55$ | 2,051 | $G/2^{101}$ |
+| $1/69$ | 2,263 | $G/2^{48}$ |
+| $1/72$ | 2,291 | $G/2^{41}$ |
+
+The separate [ancestor test](#charging-only-the-requested-outputs)
+also improves. For $L$ instructions, if each requested output and its
+ancestors use at most 2,263 instructions, the bound is $L/2^{40}$ at
+$1/72$ turn. At most 1,835 instructions per such slice suffice for
+$L/2^{147}$ at $1/48$ turn.
+
+**At least two distinct earlier neighbors.** Consider a nonempty
+subset of the $d$ pairs at the latest vertex. Probe the value there
+twice, at $x,x'$. For a neighbor $y$, write
+$D(y)=\operatorname{label}(x,y)-\operatorname{label}(x',y)$.
+Choose the two most recent distinct earlier neighbors $y,z$. In a
+collision the target cancels. The remaining equation is
+$D(y)+D(z)+B=0$, where $B$ depends on the probes and registers
+strictly earlier than both neighbors. It can include a self-pair.
+[**DoubleView.neighbors**](../FormalProof4FHE/TFHE/PBSDoubleViewPair.lean)
+uses the two guarded comparisons in order. Both keep **the same ring
+tape**. Outside the heavy values, lifting these two comparisons costs
+at most $2^{2(i+1)}$ for cutoff $i$.
+
+The [finite dot product](../FormalProof4FHE/TFHE/PBSDoubleViewCompare.lean)
+of the two count tables is at most the mean of their squared norms,
+by $2ab\le a^2+b^2$. Each squared norm counts collisions on one
+source, which satisfy the smoothed rectangle test. Translating both
+probes by the same amount and the other two corners by its negative
+preserves that test. Consequently [both row and column averages](../FormalProof4FHE/TFHE/PBSDoubleViewShift.lean)
+are at most $2^{-2594}$. The [weighted sum](../FormalProof4FHE/TFHE/PBSDoubleViewSchur.lean)
+loses only the factor $2^{16}$ from the second moment of the probe
+density. These changes of counting variables do not add randomness
+to encryption or evaluation.
+
+**One earlier neighbor, possibly with a self-pair.** The
+[direct count](../FormalProof4FHE/TFHE/PBSDiagonalEdge.lean) fixes
+the label sum at $x,y$ and optionally $x,x$. Coordinatewise write
+$a=-x-y$ and $b=-2x=2a+2y$. For the rounding residual $u$ of $a$,
+the relative carry
+$J(u)=\lfloor(2y+2u+131072)/262144\rfloor$ takes at most three
+consecutive values. For $0\le d'<22272$, the [packed integer](../FormalProof4FHE/TFHE/PBSDiagonalPack.lean)
+
+$$
+ u+131072+22272-d'+22272(J(u)-J(-131072))
+$$
+
+lies in $[0,328960)$ and recovers the carry and $u-d'$. Seven
+positivity bits suffice to [recover the digits](../FormalProof4FHE/TFHE/PBSDiagonalRecovery.lean).
+Working from low to high, the doubled digit's parity is known from
+the carry and lower digits. The label sum then gives the first
+digit's parity. The high mark distinguishes $-2$ from $0$, and the
+positivity bit distinguishes $-1$ from $1$. This encoding determines
+the smoothed word $x+d'$, giving the uniform bound
+$(2^7\cdot328960/2^{32})^{394}\le2^{-2628}$. A self-pair alone
+uses the preceding one-vertex calculation.
+
+**Accounting.** For $g$ remaining edges, the [combined charge](../FormalProof4FHE/TFHE/PBSDoubleViewPeel.lean)
+for removing the $d$ pairs is at most $d\,2^{39-i}+2^{-h}$ if
+$g+d+2i+2h\le2554$. The first term includes all heavy-value
+exceptions for this group. The second includes the union over subsets
+and the 2,048 addresses. Substituting into the
+[ancestor calculation](../FormalProof4FHE/TFHE/PBSDoubleViewPlan.lean)
+gives $G(2^{-p}+(8-j)2^{-e})$ when $0\le j<4$ and
+$G+j+4e\le2471$. The whole-graph test for $g$ edges uses
+$4e\le2472$ and
+$2(m+1)g+45m^2<m(2(2473-4e)+45)$.
+
 ##### Charging only the requested outputs
 
 Fix arbitrary bits and wiring before sampling. The failure event includes
