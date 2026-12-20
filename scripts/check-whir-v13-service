@@ -1992,7 +1992,10 @@ def main():
                        "V13FractionMachineCover.lean.in", "V13FractionMachinePerfSerial.lean.in",
                        "V13FractionMachinePerfBank.lean.in", "V13FractionMachineProgram.lean.in",
                        "V13FractionMachinePlans.lean.in", "V13FractionMachineSerialRates.lean.in",
-                       "V13FractionMachineBankRates.lean.in",
+                       "V13FractionMachineBankRates.lean.in", "V13FractionMachineAgree.lean.in",
+                       "V13FractionMachineUnique.lean.in", "V13FractionMachineCut.lean.in",
+                       "V13FractionMachineIssued.lean.in", "V13FractionMachinePhases.lean.in",
+                       "V13FractionMachinePrefix.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3026,7 +3029,11 @@ def main():
                      "ScheduledRun.capped", "HostExecution.machineCoverage",
                      "ServiceConfig.machineSerialOf", "ServiceConfig.machineIndexedOf",
                      "serialMachineSubset", "registeredMachineSerial", "indexedMachineSubset",
-                     "registeredMachineIndexed"):
+                     "registeredMachineIndexed", "FirstContact.sameAction", "Preparation.sameJob",
+                     "contactSlice", "ScheduledRun.unique", "ScheduledRun.cut", "ScheduledRun.issued",
+                     "MachineInvoice.determined", "ScheduledRun.length", "machineEvents_append",
+                     "instructionBill_append", "MachineInvoice.increment", "ServiceConfig.salts_append",
+                     "ScheduledRun.charges"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

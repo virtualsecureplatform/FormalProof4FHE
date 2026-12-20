@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def instructionBill (log : List (MachineEntry n S)) :=
+  (log.map MachineEntry.cost).sum + (log.map MachineEntry.skipped).sum
+
+theorem machineEvents_append (h k : List (MachineEntry n S)) :
+    machineEvents (h++k) = machineEvents h ++ machineEvents k := by
+  simp [machineEvents,List.filterMap_append]
+
+theorem instructionBill_append (h k : List (MachineEntry n S)) :
+    instructionBill (h++k) = instructionBill h + instructionBill k := by
+  simp only [instructionBill,List.map_append,List.sum_append]
+  omega
+
+structure PhaseCharges (late : List (MachineEntry n S)) (first last : RemoteWork)
+    (u w : ServiceWork) (r rem : U128) : Prop where
+  calls : last.requests.val = first.requests.val + (machineEvents late).length
+  credits : last.prepaid.val = first.prepaid.val + (late.map MachineEntry.debit).sum
+  carried : rem.val + (late.map MachineEntry.debit).sum = r.val
+  offered : volumeNat w.offered = volumeNat u.offered + ((machinePaid late).map PaidCall.offered).sum
+  resources : last.total + (late.map MachineEntry.overhead).sum +
+    ((machinePaid late).map PaidCall.offered).sum = first.total + instructionBill late
+
+theorem MachineInvoice.increment {early late : List (MachineEntry n S)} {first last : RemoteWork}
+    {r : U128} {u : ServiceWork}
+    (one : MachineInvoice early b r u first) (two : MachineInvoice (early++late) b rem w last) :
+    PhaseCharges late first last u w r rem := by
+  have events := two.events
+  rw [machineEvents_append,List.length_append,← one.events] at events
+  have debits := two.payment
+  rw [List.map_append,List.sum_append,← one.payment] at debits
+  have offered := two.offer
+  rw [machinePaid,machineEvents_append,List.map_append,List.map_append,List.sum_append] at offered
+  change volumeNat w.offered = ((machinePaid early).map PaidCall.offered).sum +
+      ((machinePaid late).map PaidCall.offered).sum at offered
+  rw [← one.offer] at offered
+  refine ⟨events,debits,?_,offered,?_⟩
+  · have pre := one.balance
+    have allPaid := two.balance
+    omega
+  have cost : instructionBill early =
+      first.total + (early.map MachineEntry.overhead).sum + volumeNat u.offered := one.exactCost
+  have total : instructionBill (early++late) =
+      last.total + ((early++late).map MachineEntry.overhead).sum + volumeNat w.offered := two.exactCost
+  rw [instructionBill_append,cost,List.map_append,List.sum_append,offered] at total
+  omega
+
+end
+end v13_kernel
