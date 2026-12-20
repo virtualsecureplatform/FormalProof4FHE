@@ -27,7 +27,7 @@ def lane_source(source):
     gate = compact((source / "pcs/src/v13/gate.rs").read_text())
     # The Rayon orchestration is outside Charon. A source change needs
     # review against the row order, callback model and cost counts below.
-    writer_digest = "6f2fafcecf7d1fd329b311d50440db86fd61702c1192667e73bb30ec07675bac"
+    writer_digest = "424ae5838192a2d9d960cbddda170a76170c3920625d8303a04a06e2cb1e3955"
     if hashlib.sha256((source / "pcs/src/v13/gate/writer.rs").read_bytes()).hexdigest() != writer_digest:
         raise SystemExit("Review the registered writer schedule and update its checked digest")
     # The installed gate driver owns both input columns and joins the
@@ -2023,6 +2023,8 @@ def main():
                        "V13FractionSpongeFrame.lean.in", "V13FractionSpongeRead.lean.in",
                        "V13FractionSpongePrefix.lean.in", "V13FractionSpongeRequest.lean.in",
                        "V13FractionSpongeCursor.lean.in", "V13FractionSpongeBackend.lean.in",
+                       "V13FractionSpongeRetain.lean.in", "V13FractionSpongeUpdate.lean.in",
+                       "V13FractionSpongeCached.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3110,7 +3112,8 @@ def main():
                      "SpongeSpec.merklePrefix", "receiptAddition", "SpongeSpec.fromRequest",
                      "SpongeSpec.freshRequest", "SpongeSpec.trial", "SpongeSpec.absorb",
                      "SpongeSpec.endReceipt", "SpongeSpec.access", "SpongeSpec.answers",
-                     "SpongeSpec.registered"):
+                     "SpongeSpec.registered", "SpongeSpec.retain", "SpongeSpec.update",
+                     "SpongeSpec.cached"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

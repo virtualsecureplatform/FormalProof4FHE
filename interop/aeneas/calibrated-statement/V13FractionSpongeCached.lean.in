@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+def cacheChoice (c : PrefixCache H) (msg : Slice U8) (enabled : Bool)
+    (next : PrefixCache H) : Prop :=
+  if enabled then next.input.val = msg.val ∧ CacheDelta c msg.val next else next = c
+
+theorem SpongeSpec.cached (h : spec.holds state pre)
+    (initial : spec.ready ops pre c) (enabled : Bool) (msg : Slice U8)
+    (tag : Array U8 34#usize) (room : enabled → CacheRoom c msg.val.length) :
+    ∃ s d, xof.cached ops state c msg tag enabled = ok (s,d) ∧
+      spec.tracking ops pre s (octets msg.val) 0 (octets tag.val) ∧
+      spec.ready ops pre d ∧ cacheChoice c msg enabled d := by
+  cases enabled with
+  | false =>
+    obtain ⟨s,run,hs⟩ := spec.freshRequest ops h msg tag
+    refine ⟨s,c,?_,hs,initial,rfl⟩
+    change LiveXofHStream.Blanket.open ops state msg tag = ok s at run
+    simp only [xof.cached,Bool.false_eq_true,ite_false,run,bind_tc_ok]
+  | true =>
+    obtain ⟨d,update,input,hd,cost⟩ := spec.update ops h initial msg (room rfl)
+    have whole := hd
+    unfold SpongeSpec.ready at whole
+    rw [input] at whole
+    obtain ⟨b,snap,hb⟩ := spec.copy whole
+    obtain ⟨s,run,hs⟩ := spec.fromRequest ops h hb tag
+    refine ⟨s,d,?_,hs,hd,input,cost⟩
+    simp only [xof.cached,ite_true,update,snap,run,bind_tc_ok]
+
+end
+end v13_kernel

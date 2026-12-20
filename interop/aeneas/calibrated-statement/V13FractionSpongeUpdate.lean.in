@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+theorem SpongeSpec.update (h : spec.holds state pre)
+    (ready : spec.ready ops pre c) (msg : Slice U8) (room : CacheRoom c msg.val.length) :
+    ∃ d, cache_request Saved state c msg = ok d ∧ d.input.val = msg.val ∧
+      spec.ready ops pre d ∧ CacheDelta c msg.val d := by
+  obtain ⟨probes,hp,pv⟩ := prefixCompare c msg room.probes
+  obtain ⟨k,hk,kv,le,part⟩ := retainedExact (Vec.deref c.input) msg
+  obtain ⟨x,v,hv,ev,ex⟩ := spec.retain ops h ready msg k part
+  obtain ⟨s,t,hs,_,et⟩ := splitCursor msg k le
+  have whole : v.val ++ t.val = msg.val := by rw [ev,et,List.take_append_drop]
+  obtain ⟨z,hz,ez⟩ := appendCursor v t (by
+    rw [← List.length_append,whole]
+    have := room.salted
+    omega)
+  have val := ez.trans whole
+  obtain ⟨saved,extend,he⟩ := spec.append ex t
+  change spec.holds saved ((pre ++ octets v.val) ++ octets t.val) at he
+  rw [List.append_assoc,octets,octets,← List.map_append,whole] at he
+  obtain ⟨u,hu,vu⟩ := WP.spec_imp_exists (Usize.add_spec (x := c.reused) (y := k)
+    (le_trans (Nat.add_le_add_left le _) room.bytes))
+  obtain ⟨a,ha,va⟩ := WP.spec_imp_exists (Usize.add_spec (x := 42#usize) (y := k)
+    (le_trans (Nat.add_le_add_left le _) room.salted))
+  change a.val = 42 + k.val at va
+  obtain ⟨b,hb,vb⟩ := WP.spec_imp_exists (Usize.div_spec a (y := 136#usize) (by decide))
+  change b.val = a.val / 136 at vb
+  obtain ⟨g,hg,vg⟩ := WP.spec_imp_exists (Usize.add_spec (x := c.blocks) (y := b) (by
+    have := room.rate
+    omega))
+  rw [kv] at vu
+  rw [vb,va,kv] at vg
+  refine ⟨⟨saved,z,u,g,probes⟩,?_,val,?_,vu,pv,vg⟩
+  · by_cases zero : k = 0#usize
+    · obtain ⟨v',resize,_⟩ := WP.spec_imp_exists
+        (Vec.resize_spec core.clone.CloneU8 c.input 0#usize 0#u8 rfl)
+      obtain ⟨b',copy,_⟩ := spec.copy h
+      simp only [ite_eq_left zero,PrefixState.Blanket.reset_to,copy,resize,
+        bind_tc_ok,ok.injEq,Prod.mk.injEq] at hv
+      obtain ⟨rfl,rfl⟩ := hv
+      by_cases small : Vec.len c.input ≤ Slice.len msg <;>
+        simp only [small,ite_false,ite_true] at hp <;>
+        simp only [cache_request,small,ite_false,ite_true,hp,hk,ite_eq_left zero,
+          PrefixState.Blanket.reset_to,copy,resize,hs,hz,
+          PrefixState.Blanket.extend,extend,hu,ha,hb,hg,bind_tc_ok]
+    · rw [ite_eq_right zero] at hv
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj hv)
+      by_cases small : Vec.len c.input ≤ Slice.len msg <;>
+        simp only [small,ite_false,ite_true] at hp <;>
+        simp only [cache_request,small,ite_false,ite_true,hp,hk,ite_eq_right zero,
+          hs,hz,PrefixState.Blanket.extend,extend,hu,ha,hb,hg,bind_tc_ok]
+  · change spec.holds saved (pre ++ octets z.val)
+    rw [val]
+    exact he
+
+end
+end v13_kernel
