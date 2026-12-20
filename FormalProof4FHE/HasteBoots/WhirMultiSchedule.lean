@@ -22,10 +22,15 @@ noncomputable section
 
 variable (t : Trusted) (c : Context) (j : Job) (p : Public) (s : Program Choice) (w : World)
 
+/-- The shared sampling and mining evidence needed by the local implementation. -/
+def prepared (h : good t j.x j.y p) :=
+  WhirHonestNativeMaskBudget.Ready (install t p) j.x j.y p.2.2.1 p.2.2.2 c
+    j.mem j.first j.second j.m j.tail j.u h w
+
 def delivered :=
   let v := verifier t j.x j.y c j.mem j.first j.second j.m j.tail j.u p
   let d := value s w
-  ∃ h : good t j.x j.y p, ∃ q, send (install t p) j.x j.y p.2.2.1 p.2.2.2
+  ∃ h : good t j.x j.y p, prepared t c j p w h ∧ ∃ q, send (install t p) j.x j.y p.2.2.1 p.2.2.2
     c j.mem j.first j.second j.m j.tail j.u h d.roots d.cursor d.vec w = some q ∧
     accepted v.profile v.parse 9 q w
 

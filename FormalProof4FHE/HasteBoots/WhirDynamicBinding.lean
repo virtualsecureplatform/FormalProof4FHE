@@ -36,7 +36,8 @@ variable (c : Context) (p : Public) (plan : Program Choice) (w : World)
 def delivered :=
   let d := value plan w
   let v := decoder t c j p
-  ∃ h : good t j.x j.y p, ∃ q, send (install t p) j.x j.y p.2.2.1 p.2.2.2
+  ∃ h : good t j.x j.y p, WhirMultiSchedule.prepared t c j p w h ∧
+    ∃ q, send (install t p) j.x j.y p.2.2.1 p.2.2.2
     c j.mem j.first j.second j.m j.tail j.u h d.roots d.cursor d.vec w = some q ∧
     matchesPair t j q ∧ accepted v.profile v.parse 9 q w
 
@@ -44,8 +45,8 @@ set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
 theorem honest (small : cost plan w ≤ 2^46) (ok : ¬ outage t c j p plan w) :
     delivered t j c p plan w := by
-  obtain ⟨h,q,eq,yes⟩ := WhirDynamicLocal.deliver t c j p plan w small ok
-  refine ⟨h,q,eq,?_,yes⟩
+  obtain ⟨h,pre,q,eq,yes⟩ := WhirDynamicLocal.deliver t c j p plan w small ok
+  refine ⟨h,pre,q,eq,?_,yes⟩
   simp only [send,WhirHonestNativeMaskSender.send,WhirHonestNativeMaskSender.fromJob,
     WhirHonestNativeMaskSend.send] at eq
   split at eq

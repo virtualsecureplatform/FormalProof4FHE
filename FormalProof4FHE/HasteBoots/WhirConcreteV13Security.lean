@@ -30,7 +30,8 @@ noncomputable section
 variable (t : Trusted) {n : ℕ} (coins : Fin n → Pads) (z : Realization n)
 
 def obligation (a : Pads) (u : Slot) : Entry → Command → Prop
-  | none, .register xy => ∃ q, prove t a xy u = some q ∧ verify t a xy u q = bit true
+  | none, .register xy => valid t config u none (encode a (.register xy)) ∧
+      ∃ q, prove t a xy u = some q ∧ verify t a xy u q = bit true
   | some (j,s,p), .submit q =>
     decideReply t config u (some (j,s,p)) (.submit q) = bit true →
       q.table.design.claim = WhirDynamicBinding.statement t j (result t j)
@@ -39,7 +40,7 @@ def obligation (a : Pads) (u : Slot) : Entry → Command → Prop
 theorem correctStep (a : Pads) (u : Slot) (e : Entry) (cmd : Command)
     (ok : valid t config u e (encode a cmd)) : obligation t a u e cmd := by
   rcases e with _|⟨j,s,p⟩ <;> cases cmd <;> simp only [obligation]
-  · exact complete _ _ _ _ ok
+  · exact ⟨ok,complete _ _ _ _ ok⟩
   · exact sound _ _ _ _ _ _ ok
 
 def safe : Client n → Registry n → (Fin n → ℕ) → Prop

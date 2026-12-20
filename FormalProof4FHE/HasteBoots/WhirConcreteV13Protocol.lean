@@ -63,7 +63,7 @@ def verify (q : Request) := decideReply t config u
 
 theorem complete (ok : valid t config u none (.register (job a xy) (plan a))) :
     ∃ q, prove t a xy u = some q ∧ verify t a xy u q = bit true := by
-  obtain ⟨h,q,sent,_,yes⟩ := ok (Nat.zero_le _)
+  obtain ⟨h,_,q,sent,_,yes⟩ := ok (Nat.zero_le _)
   refine ⟨q,?_,yes⟩
   exact (release h (sender t a xy u)).trans sent
 

@@ -43,7 +43,8 @@ def serves (j : Job) (plan : Plan) :=
   let a := plan u.1 (packet t c j (u.2 u.1).1)
   let d := value a w
   cost a w ≤ 2^46 →
-    ∃ h : good t j.x j.y p, ∃ q, send t j.x j.y p.2.2.1 p.2.2.2
+    ∃ h : good t j.x j.y p, WhirMultiSchedule.prepared t c j p w h ∧
+    ∃ q, send t j.x j.y p.2.2.1 p.2.2.2
       c j.mem j.first j.second j.m j.tail j.u h d.roots d.cursor d.vec w = some q ∧
       matchesPair t j q ∧ decideReply t c u (some (j,u.1,p)) (.submit q) = bit true
 
@@ -58,8 +59,8 @@ theorem step (e : Entry) (op : Op) (ok : ¬ fault t c u e op) : valid t c u e op
   rcases e with _|⟨j,s,p⟩ <;> cases op <;> simp only [fault] at ok <;> simp only [valid]
   · intro small
     have yes := Classical.byContradiction (fun no => ok ⟨small,no⟩)
-    obtain ⟨h,q,out,pair,accept⟩ := yes
-    refine ⟨h,q,out,pair,?_⟩
+    obtain ⟨h,pre,q,out,pair,accept⟩ := yes
+    refine ⟨h,pre,q,out,pair,?_⟩
     rw [decideReply,ite_eq_left pair]
     exact congrArg bit ((WhirMultiFeedback.response _ _ _ _).mpr accept)
   · exact fun h => Classical.byContradiction fun no => ok ⟨h,no⟩

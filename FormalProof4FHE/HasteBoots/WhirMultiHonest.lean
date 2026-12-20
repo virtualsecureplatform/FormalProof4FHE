@@ -55,9 +55,12 @@ structure Choice where
 def pick (j : Choice) := selector t x y c (blind a) (switchBank b) L R mem first second V u
   j.roots j.cursor j.vec
 
+/-- Retain the preconditions of the verifier on the same history used
+for honest delivery. Both facts follow from the same sampling event. -/
 def rejected (p : Program Choice) (w : World) :=
   let j := value p w
-  cost p w ≤ 2^46 ∧ ¬ passes t x y a b c mem first second m tail u h j.roots j.cursor j.vec w
+  cost p w ≤ 2^46 ∧ ¬ (Ready t x y a b c mem first second m tail u h w ∧
+    passes t x y a b c mem first second m tail u h j.roots j.cursor j.vec w)
 
 theorem adaptive (p : Program Choice) :
     law {w | rejected t x y a b c mem first second m tail u h p w} ≤ 1 / 2^128 := by
@@ -83,7 +86,7 @@ theorem adaptive (p : Program Choice) :
   have room : (2^46 : ℕ) + 2^47 + 2^29 ≤ 2^48 := by decide
   have safe := cover ⟨(Nat.add_le_add low draw).trans room,(Nat.add_le_add low post).trans room⟩
   obtain ⟨q,hit⟩ := Option.ne_none_iff_exists'.mp (sufficient safe)
-  exact bad ⟨q,hit,WhirHonestNativeMaskProtocol.correct t x y a b c mem first second m tail u h
+  exact bad ⟨⟨on,nonce⟩,q,hit,WhirHonestNativeMaskProtocol.correct t x y a b c mem first second m tail u h
     w on j.roots j.cursor j.vec q hit⟩
 
 end

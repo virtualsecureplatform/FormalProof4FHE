@@ -9,6 +9,13 @@ import subprocess
 import tempfile
 
 
+def proof_names(source):
+    # Each proof header starts at column zero. A name can include a
+    # namespace and is followed by binders or a type declaration. This
+    # keeps prose such as "theorem accepts all inputs" out of the audit.
+    return re.findall(r"^theorem ([\w.']+)(?=\s*[:({\[⦃])", source, re.M)
+
+
 def lane_source(source):
     # The two Rust entry points compose the independently extracted bank
     # and masking functions. Check the forwarding calls at the source boundary.
@@ -1702,12 +1709,16 @@ def main():
                        "V13FractionServiceStable.lean.in", "V13FractionServiceHistory.lean.in",
                        "V13FractionServiceResources.lean.in", "V13FractionServiceDelivery.lean.in",
                        "V13FractionServiceOccupancy.lean.in", "V13FractionServiceCapacity.lean.in",
-                       "V13FractionServiceConcat.lean.in",
+                       "V13FractionServiceConcat.lean.in", "V13FractionServiceAvailable.lean.in",
+                       "V13FractionServiceCold.lean.in", "V13FractionServiceCapability.lean.in",
+                       "V13FractionServiceRun.lean.in", "V13FractionServiceStateMap.lean.in",
+                       "V13FractionServicePrepareSet.lean.in", "V13FractionServiceReuse.lean.in",
+                       "V13FractionServicePolicy.lean.in", "V13FractionServiceAdaptive.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
-    names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
+    names = ["v13_kernel." + n for n in proof_names(proof)]
     # Include shared proof dependencies in the same closed axiom audit.
     names += sorted(set(re.findall(r"^#print axioms (lift_budget\.[\w.]+)", shared, re.M)))
     names += ["lift_budget." + n for n in (
@@ -1809,7 +1820,7 @@ def main():
                    "WhirNativeFractionVerifyJoint"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
-                  for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
+                  for n in proof_names(declarations)]
     for required in ("simulate", "conservation", "sameEvent", "security", "lifetime",
                      "setupExact", "packetExact", "matchesClaim", "roundtrip", "packedValid",
                      "interpretExact", "checked", "driverExact", "reuseRange",
@@ -2338,7 +2349,12 @@ def main():
                      "SessionStep.delivery", "SessionHistory.delivery", "occupancyUpdate",
                      "SessionStep.occupancy", "SessionHistory.tally", "capacityAt",
                      "SessionHistory.capacity", "SessionHistory.append", "SessionStep.shared",
-                     "SessionHistory.shared"):
+                     "SessionHistory.shared", "deliveredTogether", "deliveredReady",
+                     "ServiceConfig.available", "ServiceConfig.afterAction", "ServiceConfig.afterRun",
+                     "ServiceConfig.agreesAt", "ServiceConfig.waiting", "ServiceConfig.forPair",
+                     "ServiceConfig.prepareSet", "ServiceConfig.reusableAll", "ServiceConfig.implement",
+                     "modelKey", "modelImplements", "failedPrefixExact", "ServiceConfig.coverage",
+                     "modelComplete", "failedIsPaid", "preparedSecurity", "preparedLifetime"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
