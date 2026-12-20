@@ -1924,6 +1924,8 @@ def main():
                        "V13FractionPbsBilled.lean.in", "V13FractionReadoutIndex.lean.in",
                        "V13FractionReadoutSwitch.lean.in", "V13FractionReadoutHom.lean.in",
                        "V13FractionReadoutInput.lean.in", "V13FractionReadoutLookup.lean.in",
+                       "V13FractionReadoutCells.lean.in", "V13FractionReadoutRoles.lean.in",
+                       "V13FractionReadoutWitness.lean.in", "V13FractionReadoutPrivate.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2879,7 +2881,10 @@ def main():
                      "PbsTrace.switching", "readSwitchSame", "PbsTrace.switched",
                      "ServiceConfig.switchRows", "ServiceConfig.lookup", "PbsEvaluation.view",
                      "PbsEvaluation.lookupInputs", "PbsEvaluation.comparisons",
-                     "PbsEvaluation.switchingRows"):
+                     "PbsEvaluation.switchingRows", "rowResultSmall", "rowResultBool",
+                     "MatchesStep.readDigit", "MatchesStep.difference", "MatchesStep.flag",
+                     "MatchesStep.accumulator", "sourceReady", "MatchesStep.read", "KeptSteps.witness",
+                     "KeptSteps.physical", "PbsEvaluation.witnessRows", "PbsEvaluation.flags"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
