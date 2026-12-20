@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open retained (RegisteredSubmission)
+
+variable (p : Pair) (raw : Inputs) (a : ServiceRequest) (q : RegisteredSubmission)
+
+variable {P D T V R : Type} (reg : retained.Registry T P D V)
+    (t : T) (dom : Domain) (pair : P) (data : D)
+local notation "TypedB" => Backend.Blanket submissionView reg
+local notation "ModelB" => Backend.Blanket offerView reg
+local notation "TypedV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst submissionView) (retained.Registry.StoredBodyInst reg)
+local notation "ModelV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst offerView) (retained.Registry.StoredBodyInst reg)
+theorem typedInstalled (s : Slice (Option V)) :
+    verify_installed TypedV dom s q.request = verify_installed ModelV dom s q.service := by
+  cases dom with
+  | Key | Setup => rfl
+  | Online idx salt =>
+    simp only [verify_installed,installedSalt]
+    rfl
+
+theorem typedRegistry :
+    (TypedB).packet t dom pair = (ModelB).packet t dom pair ∧
+    (TypedB).matches_pair t pair q = (ModelB).matches_pair t pair q.service ∧
+    (TypedB).verify t dom pair data q = (ModelB).verify t dom pair data q.service := by
+  refine ⟨rfl,rfl,?_⟩
+  unfold Backend.Blanket
+  dsimp only [Backend.Blanket.verify]
+  refine congrArg₂ Bind.bind rfl ?_
+  funext s
+  exact typedInstalled q reg dom s
+end
+end v13_kernel

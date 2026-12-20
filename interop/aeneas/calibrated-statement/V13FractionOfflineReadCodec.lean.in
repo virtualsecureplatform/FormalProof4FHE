@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian lengthLimit takeBytes sized readSized
+  readSized_sized readSized_sound decodeAll)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {S : Type} {store : transport.Storage S} (storage : WireStorage store)
+    (s front data : Slice U8) (f : body.Fields)
+
+open retained (RegisteredSubmission)
+variable (inputs : Inputs) (out : OutputWords) (q : RegisteredSubmission)
+theorem readsReencode (h : WholeFields s f) :
+    transport.encode_fields f = ok (some (ownedVector s)) ∧
+    CountedSize (transport.fields_size f) s.val.length := by
+  have fit : (fieldsBytes f).length ≤ Usize.max := by
+    rw [← h.1,octets,List.length_map]
+    exact s.property
+  obtain ⟨x,run,present,spec⟩ := wireEncodeFields f fit
+  rw [h.2] at present
+  cases x with
+  | none => contradiction
+  | some v =>
+    obtain ⟨words,counter⟩ := spec v rfl
+    have eq : v = ownedVector s := Subtype.ext (octetsInj (words.trans h.1.symm))
+    rw [eq] at run counter
+    exact ⟨run,counter⟩
+
+include storage in
+theorem readsInverse (run : RegisteredSubmission.decode store inputs out s = ok (some q)) :
+    q.inputs = inputs ∧ q.request.output = out ∧
+    transport.encode_fields q.request.proof = ok (some (ownedVector s)) ∧
+    CountedSize (transport.fields_size q.request.proof) s.val.length := by
+  obtain ⟨_,_,x,y,fields⟩ := ((decodedSubmission storage s inputs out).some q).mp run
+  exact ⟨x.symm,y.symm,readsReencode _ _ fields⟩
+
+theorem wholeSent {expected : OutputWords} {prior : Vec U8}
+    (send : SendsTo f expected prior) :
+    ∃ data, WholeFields data f ∧ data.val.length ≤ 532009 ∧
+      transport.response expected prior.deref expected data = ok (some f.body) := by
+  obtain ⟨v,run,_,⟨len,eq⟩,received⟩ := send
+  have fit : (fieldsBytes f).length ≤ Usize.max := by
+    rw [← eq,octets,List.length_map]
+    exact v.property
+  obtain ⟨x,encode,present,_⟩ := wireEncodeFields f fit
+  rw [run] at encode
+  rw [← Result.ok.inj encode] at present
+  exact ⟨v.deref,⟨eq,present.symm⟩,len,received⟩
+end
+end v13_kernel

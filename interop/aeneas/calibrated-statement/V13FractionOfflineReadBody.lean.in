@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian lengthLimit takeBytes sized readSized
+  readSized_sized readSized_sound decodeAll)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {S : Type} {store : transport.Storage S} (storage : WireStorage store)
+    (s front data : Slice U8) (f : body.Fields)
+include storage in
+theorem decodeBodyExact :
+    Recognizes (transport.decode_body store s)
+      (fun b => octets s.val = bodyBytes (bodyRep.read b)) := by
+  simp only [transport.decode_body,transport.body_minimum,bind_tc_ok]
+  split
+  · apply Recognizes.no
+    intro b hit
+    have size := congrArg List.length hit
+    rw [wireCountedBody,countedBody,octets,List.length_map] at size
+    rename_i too
+    change s.val.length < 5674 at too
+    omega
+  · exact wireComplete storage s
+
+/-- The structural decoder requires a complete frame sequence even when
+the bytes have yet to be compared with an installed transcript. -/
+def WholeFields : Prop :=
+  octets s.val = fieldsBytes f ∧ (decodeAll (octets f.prefix.val)).isSome = true
+
+theorem wholeFieldsIff :
+    WholeFields s f ↔
+      readSized (octets s.val) = some (octets f.prefix.val,bodyBytes (bodyRep.read f.body)) ∧
+      (decodeAll (octets f.prefix.val)).isSome = true := by
+  have eq : fieldsBytes f = sized (octets f.prefix.val) ++ bodyBytes (bodyRep.read f.body) := by
+    have len : (octets f.prefix.val).length = f.prefix.val.length := by rw [octets,List.length_map]
+    rewrite [registeredFields,registeredWire,sized,len]
+    rfl
+  unfold WholeFields
+  rw [eq]
+  apply and_congr_left'
+  constructor
+  · intro h
+    rw [h]
+    exact readSized_sized _ _ (by rw [octets,List.length_map]; exact wireLimit f.prefix.deref)
+  · exact fun h => (readSized_sound _ _ _ h).2
+end
+end v13_kernel

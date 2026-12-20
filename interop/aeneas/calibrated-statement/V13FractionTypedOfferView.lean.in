@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open retained (RegisteredSubmission)
+
+variable (p : Pair) (raw : Inputs) (a : ServiceRequest) (q : RegisteredSubmission)
+def ServiceRequest.typedSubmission : RegisteredSubmission where
+  inputs := a.inputs
+  request := a.publicFields
+
+def retained.RegisteredSubmission.service : ServiceRequest where
+  inputs := q.inputs
+  output := q.request.output
+  fields := q.request.proof
+
+theorem typedInverse :
+    q.service.typedSubmission = q ∧ a.typedSubmission.service = a := ⟨rfl,rfl⟩
+
+abbrev submissionView :=
+  retained.RegisteredSubmission.Insts.V13_kernelRetainedOfferRegisteredRequestFields
+
+theorem typedView :
+    submissionView.inputs q = ok q.service.inputs ∧
+    submissionView.request q = ok q.service.publicFields ∧
+    submissionView.TypedInst.result q.request = ok q.service.output ∧
+    submissionView.TypedInst.fields q.request = ok q.service.fields := ⟨rfl,rfl,rfl,rfl⟩
+end
+end v13_kernel

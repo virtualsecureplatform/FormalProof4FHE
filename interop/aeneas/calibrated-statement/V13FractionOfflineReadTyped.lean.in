@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian lengthLimit takeBytes sized readSized
+  readSized_sized readSized_sound decodeAll)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {S : Type} {store : transport.Storage S} (storage : WireStorage store)
+    (s front data : Slice U8) (f : body.Fields)
+
+open retained (RegisteredSubmission)
+variable (inputs : Inputs) (out : OutputWords) (q : RegisteredSubmission)
+def ReadsSubmission (inputs : Inputs) (out : OutputWords) (s : Slice U8)
+    (q : RegisteredSubmission) : Prop :=
+  validWords inputs ∧ canonicalWords out ∧ inputs = q.inputs ∧ out = q.request.output ∧
+    WholeFields s q.request.proof
+
+include storage in
+theorem decodedSubmission :
+    Recognizes (RegisteredSubmission.decode store inputs out s) (ReadsSubmission inputs out s) := by
+  by_cases good : validWords inputs
+  · by_cases output : canonicalWords out
+    · obtain ⟨y,run,spec⟩ := decodeFieldsExact storage s
+      simp only [RegisteredSubmission.decode,pairConstructor,outputConstructor,
+        flagYes good,flagYes output,ite_true,run,bind_tc_ok]
+      cases y with
+      | none =>
+        apply Recognizes.no
+        intro r h
+        cases (spec _).mpr h.2.2.2.2
+      | some b =>
+        refine ⟨some ⟨inputs,out,b⟩,rfl,?_⟩
+        rintro ⟨x,y,z⟩
+        simp only [Option.some.injEq,RegisteredSubmission.mk.injEq,retained.RegisteredRequest.mk.injEq,
+          ReadsSubmission,good,output,true_and,← spec]
+    · simp only [RegisteredSubmission.decode,pairConstructor,outputConstructor,flagYes good,
+        flagNo output,ite_true,bind_tc_ok,Bool.false_eq_true,ite_false]
+      exact Recognizes.no fun _ h => output h.2.1
+  · simp only [RegisteredSubmission.decode,pairConstructor,flagNo good,Bool.false_eq_true,
+      ite_false,bind_tc_ok]
+    exact Recognizes.no fun _ h => good h.1
+end
+end v13_kernel

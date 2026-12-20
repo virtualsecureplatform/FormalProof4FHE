@@ -58,10 +58,10 @@ def lane_source(source):
     # path separately from the extracted kernel and verification steps.
     service_sources = {
         "v13.rs": "7ec63445825898de5fb9b1ffaa255569ffa23ad922da3457f8254f93734d61ee",
-        "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
-        "v13/native.rs": "70429f597bfda0a47f0159cd95ae9ee45b4613cabdb2a4fb8e5b13b2cf76af98",
+        "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
+        "v13/native.rs": "e961307f6baa6a169c39ced94198161fadeb117751c9333f805af9be0a49367c",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "3dc2baf240d6f9fcd22f7e00b1b97c6218d6d163f1811592b1c4e1be3e3a041b",
+        "v13/rows/session.rs": "f741b061d01da582e6468a4de7ec242b736c26e5ec6afe4644a52b1802cbcd65",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2310,7 +2310,13 @@ def main():
                        "V13FractionSelectedCostShort.lean.in", "V13FractionSelectedCostPath.lean.in",
                        "V13FractionSelectedCostSavings.lean.in", "V13FractionSelectedCostReport.lean.in",
                        "V13FractionRetainedKeyDriver.lean.in", "V13FractionRetainedKeyModes.lean.in",
-                       "V13FractionRetainedKeyBridge.lean.in",
+                       "V13FractionRetainedKeyBridge.lean.in", "V13FractionTypedOfferPair.lean.in",
+                       "V13FractionTypedOfferView.lean.in", "V13FractionTypedOfferRegistry.lean.in",
+                       "V13FractionTypedOfferDispatch.lean.in", "V13FractionTypedOfferClient.lean.in",
+                       "V13FractionTypedOfferAdapter.lean.in", "V13FractionOfflineReadBody.lean.in",
+                       "V13FractionOfflineReadFront.lean.in", "V13FractionOfflineReadSegments.lean.in",
+                       "V13FractionOfflineReadDecode.lean.in", "V13FractionOfflineReadTyped.lean.in",
+                       "V13FractionOfflineReadCodec.lean.in", "V13FractionOfflineReadIssued.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3675,7 +3681,14 @@ def main():
                      "OrderedTransforms.savings", "ResourcePath.savings", "OwnedInvoice.selected",
                      "WhirDriver.Refines.retainingExact", "ServiceConfig.retainedKeyExact",
                      "ServiceConfig.serialRetained", "ServiceConfig.indexedRetained",
-                     "ServiceConfig.retainedSerial", "ServiceConfig.retainedIndexed"):
+                     "ServiceConfig.retainedSerial", "ServiceConfig.retainedIndexed", "pairConstructor",
+                     "pairConstructorSome", "pairConstructorPacked", "pairRepack",
+                     "pairConstructorUnique", "typedInverse", "typedView", "typedInstalled",
+                     "typedRegistry", "typedStep", "typedDispatch", "typedIssue", "typedExecute",
+                     "ServiceConfig.submitPublic", "ServiceConfig.registerPublic", "decodeBodyExact",
+                     "wholeFieldsIff", "offlinePrefix", "splitFields", "parsedSegments", "rejectFields",
+                     "decodeFieldsExact", "decodedSubmission", "readsReencode", "readsInverse",
+                     "wholeSent", "OwnedInvoice.transfers"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

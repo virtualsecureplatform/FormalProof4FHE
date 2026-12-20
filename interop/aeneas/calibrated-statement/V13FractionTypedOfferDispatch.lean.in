@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open retained (RegisteredSubmission)
+
+variable (p : Pair) (raw : Inputs) (a : ServiceRequest) (q : RegisteredSubmission)
+
+variable {P D T V R : Type} (reg : retained.Registry T P D V)
+    (t : T) (dom : Domain) (pair : P) (data : D)
+local notation "TypedB" => Backend.Blanket submissionView reg
+local notation "ModelB" => Backend.Blanket offerView reg
+local notation "TypedV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst submissionView) (retained.Registry.StoredBodyInst reg)
+local notation "ModelV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst offerView) (retained.Registry.StoredBodyInst reg)
+
+variable (cmd : Command P RegisteredSubmission) (bal : U128)
+   (j : Usize) (salt : Bytes32) (slots : Slice (Option (P × Bytes32 × D)))
+   (entropy : control.Entropy R) (rng : R) (acct : control.Account)
+def projectTyped : Command P ServiceRequest :=
+  match cmd with
+  | .Register x => .Register x
+  | .Submit x => .Submit x.service
+
+theorem typedStep (idx : U64) (cur : Option (P × Bytes32 × D)) :
+    step TypedB t bal idx salt cur cmd = step ModelB t bal idx salt cur (projectTyped cmd) := by
+  cases cmd <;> rfl
+
+theorem typedDispatch :
+    dispatch TypedB t bal slots j salt cmd =
+      dispatch ModelB t bal slots j salt (projectTyped cmd) := by
+  simp only [dispatch,typedStep reg]
+end
+end v13_kernel

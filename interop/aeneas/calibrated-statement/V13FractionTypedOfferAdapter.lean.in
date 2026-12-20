@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+
+open retained (RegisteredSubmission)
+variable (raw : Inputs) (inputs : retained.Pair)
+    (sub : RegisteredSubmission)
+local notation "Real" => Backend.Blanket submissionView
+    (spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+      (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c)))
+theorem ServiceConfig.submitPublic :
+    Client.execute saltSupply Real x c.trusted j (.Submit sub) =
+      c.ownedCommand ops db j (.Submit (.typed sub.service)) x :=
+  typedExecute _ _ _ _ _ _
+
+theorem ServiceConfig.registerPublic (constructed : retained.Pair.new raw = ok (some inputs)) :
+    pack (unpack inputs) = raw ∧
+    Client.execute saltSupply Real x c.trusted j (.Register (unpack inputs)) =
+      c.ownedCommand ops db j (.Register (unpack inputs)) x := by
+  refine ⟨?_,typedExecute _ _ _ _ _ _⟩
+  obtain ⟨valid,eq⟩ := (pairConstructorSome _).mp constructed
+  rw [eq,pairRepack _ valid]
+end
+end v13_kernel

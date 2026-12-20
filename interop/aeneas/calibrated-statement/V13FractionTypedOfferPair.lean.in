@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open retained (RegisteredSubmission)
+
+variable (p : Pair) (raw : Inputs) (a : ServiceRequest) (q : RegisteredSubmission)
+theorem pairConstructor :
+    retained.Pair.new raw = ok (if flag (validWords raw) then some raw else none) := by
+  rw [retained.Pair.new,canonicalExact,bind_tc_ok]
+  split <;> rfl
+
+theorem pairConstructorSome {accepted : retained.Pair} :
+    retained.Pair.new raw = ok (some accepted) ↔ validWords raw ∧ accepted = raw := by
+  rw [pairConstructor]
+  by_cases valid : validWords raw
+  · rw [flagYes valid]
+    simp only [ite_true,Result.ok.injEq,Option.some.injEq,valid,true_and]
+    exact eq_comm
+  · rw [flagNo valid]
+    simp [valid]
+
+theorem pairConstructorPacked :
+    retained.Pair.new (pack p) = ok (some (pack p)) ∧
+      retained.Pair.words (pack p) = ok (pack p) ∧ unpack (pack p) = p := by
+  refine ⟨?_,rfl,roundtrip p⟩
+  simp only [retained.Pair.new,packedValid,bind_tc_ok,ite_true]
+
+theorem pairRepack (valid : validWords raw) : pack (unpack raw) = raw := by
+  apply injective _ raw _ valid (roundtrip _)
+  exact ((pairConstructorSome _).mp (pairConstructorPacked _).1).1
+
+theorem pairConstructorUnique {accepted : retained.Pair}
+    (good : retained.Pair.new raw = ok (some accepted)) :
+    ∃! x : Pair, pack x = accepted := by
+  obtain ⟨valid,eq⟩ := (pairConstructorSome _).mp good
+  subst accepted
+  refine ⟨unpack raw,pairRepack raw valid,?_⟩
+  intro x same
+  rw [← same,roundtrip]
+end
+end v13_kernel
