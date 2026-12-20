@@ -1930,6 +1930,94 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting the last unequal gadget row
+
+[AngleCount](../FormalProof4FHE/TFHE/PBSAngleCountTable.lean)
+gives the following bounds for **linked lists**. The first gate
+uses the given primary ciphertexts. Each later NAND uses the
+preceding output at least once and may read any other wire. This
+includes self-NAND and the use of earlier ciphertexts many times.
+The bounds cover every output, the decoded bits and the strict
+radius together.
+
+| Maximum $G$ | Strict radius | Joint failure |
+|---:|---:|---:|
+| 5,196 | $1/82$ | $G/2^{40}$ |
+| 5,195 | $1/84$ | $G/2^{40}$ |
+| 5,193 | $1/85$ | $G/2^{40}$ |
+| 5,180 | $1/86$ | $G/2^{40}$ |
+| 5,136 | $1/76$ | $2^{-40}$ |
+| 5,135 | $1/77$ | $2^{-40}$ |
+| 5,127 | $1/78$ | $2^{-40}$ |
+
+**Where the improvement comes from.** Compare a reference trial
+with fixed initial cell and uniform mask vector $u$ to a fixed
+trial using the same setup, errors and arithmetic on the same ring
+tape $R$. For a test of the mask difference, let $H_k$ be the mass
+of successes after $k$ rows averaged over $u,R$. The [test interface](../FormalProof4FHE/TFHE/PBSAngleCountTest.lean)
+requires invariance under equality modulo $2^{32}$ and a bound $c$
+for the test after a single row whose two sets of digit polynomials
+differ. Then the [recurrence](../FormalProof4FHE/TFHE/PBSAngleCountRecurrence.lean)
+and [summation](../FormalProof4FHE/TFHE/PBSAngleCountDecay.lean) give
+
+$$
+ H_{k+1}\le c+2^{-8169}+H_k/2048,\qquad
+ H_{630}\le 2^{-6930}+\frac{2048}{2047}(c+2^{-8169}).
+$$
+
+* If any mask or body digits differ in row $k$, translating the
+  common ring block gives the one-row bound.
+* Otherwise the same computed FFT contribution cancels. A hit
+  requires a hit in the previous state. The [periodic exception](../FormalProof4FHE/TFHE/PBSCoincidePeriod.lean)
+  costs at most $2^{-8169}$.
+* Outside this exception [varying $u_k$ by multiples of 32](../FormalProof4FHE/TFHE/PBSAngleCountShift.lean)
+  leaves the whole earlier accumulator unchanged. At most one
+  of the 2,048 shifts matches the fixed digits. Before the first
+  active row this follows from the initial lookup table. Afterwards
+  a second match would force the periodic exception.
+  [Averaging these permutations](../FormalProof4FHE/TFHE/PBSAngleCountAverage.lean)
+  gives the factor $1/2048$ with the previous hit test still present.
+  Only the auxiliary finite sum is reindexed. The actual gate inputs
+  and intermediate noise coefficients have no new independence law.
+
+For the [folded interval](#counting-after-doubling) take
+$c=(170/33554432)^{394}$. The [exact arithmetic](../FormalProof4FHE/TFHE/PBSAngleCountBoxes.lean)
+and the [second moment comparison](../FormalProof4FHE/TFHE/PBSAngleCountList.lean)
+allow a multiplier $63/1000$ on the old loss bound for each
+additional request. For the 22,272-wide interval the mean squared
+density relative to uniform is now at most $2^4$.
+The [new sum](../FormalProof4FHE/TFHE/PBSAngleCountLoss.lean)
+bounds a first interruption of the stride-four test by
+
+$$
+  2^{-80}+\frac{63}{1000}\frac{209}{28}\,2^{40}
+   (181/209)^{5516-(G-1)}
+$$
+
+for $1\le G\le5517$. [Adding the actual local charge](../FormalProof4FHE/TFHE/PBSAngleCountBill.lean)
+gives the table. The 5,197-gate test at $1/69$ exceeds this
+calculation's budget. No lower bound on the true error follows.
+
+**Longer runs.** At $1/42,1/44,1/48$ the
+[prefix bounds](../FormalProof4FHE/TFHE/PBSAngleCountJoint.lean)
+and [long-run tests](../FormalProof4FHE/TFHE/PBSAngleCountExtend.lean)
+give three alternatives. For $G>5196$, choose any row with
+$L=G-m$. It suffices to bound the sum of the remaining phase
+excesses at $r=41$, or the corresponding collision charges, by
+the final column. For each remaining gate use the minimum from the
+three schedules described below.
+
+| First $m$ gates | Joint prefix bound | Permitted sum over the next $L$ gates |
+|---:|---:|---:|
+| 5,150 | $7/2^{40}$ | $(L+10286)/2^{41}$ |
+| 5,176 | $284/2^{40}$ | $(L+9784)/2^{41}$ |
+| 5,196 | $5042/2^{40}$ | $(L+308)/2^{41}$ |
+
+[Self-NAND](../FormalProof4FHE/TFHE/PBSAngleCountSelf.lean)
+is a special case. The numerical prefix bounds are unconditional
+in the word model. A proof of the remaining sum for all lengths
+is still needed.
+
 ##### Removing certified gates from the remaining sum
 
 [Frontier.per80](../FormalProof4FHE/TFHE/PBSFrontierPrefix.lean)

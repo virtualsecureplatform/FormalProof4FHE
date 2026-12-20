@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSieveReserve
+import FormalProof4FHE.TFHE.PBSAngleCountSelf
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1422,6 +1422,27 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
     (rows : RowLaws stock) (h : Sieve.squared bits t 48 rows 148 159) :
     Hybrid.goal t 48 bits rows :=
   Sieve.square_test bits t 48 rows Hybrid.budget48 (by decide) (by decide) h
+
+
+set_option maxRecDepth 24000 in
+example : AngleCount.fits Compensated.at82 5196 (5196/2^40) = true := by decide +kernel
+
+set_option maxRecDepth 24000 in
+example : AngleCount.fits Compensated.at69 5197 (5197/2^40) = false := by decide +kernel
+
+set_option maxRecDepth 24000 in
+example : AngleCount.fits Compensated.at76 5136 (1/2^40) = true := by decide +kernel
+
+example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (rows : RowLaws stock) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure bits t 82 (chain 5196))) ≤
+      (5196:ℕ) * (1/2^40) :=
+  AngleCount.short_self t rows bits _ (by decide)
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (h : Fiber.linked os)
+    (hc : AngleCount.cuts (Sieve.best (Sieve.collision bits t 48 rows 148 159 41) n) os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤ os.length * (1/2^40) :=
+  AngleCount.collision_test bits t 48 rows os Hybrid.budget48 (by decide) (by decide) h hc
 
 end Conventional
 
