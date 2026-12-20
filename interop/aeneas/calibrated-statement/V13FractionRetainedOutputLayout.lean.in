@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+theorem sealRecordResult {r : StoredRecord} :
+    sealRecord idx salt c lin expected = ok (some r) ↔
+      ∃ f, sealDraw c lin expected = ok (some f) ∧ r = (LocalJob.mk idx salt f).store := by
+  rw [sealRecordExact]
+  constructor
+  · intro h
+    obtain ⟨_|f,raw,e⟩ := (returnedBind ..).mp h
+    · cases e
+    exact ⟨f,raw,(Option.some.inj (Result.ok.inj e)).symm⟩
+  · rintro ⟨f,h,rfl⟩
+    rw [h]
+    rfl
+
+theorem sealRecordHeader {r : StoredRecord}
+    (sealed : sealRecord idx salt c lin expected = ok (some r)) :
+    r.slot = idx ∧ r.salt = salt ∧ r.output = expected ∧ r.prefix = c.installed.data.pre ∧
+    r.finish = c.installed.finish ∧ r.br = c.br ∧ r.ks = c.ks ∧
+    r.claims = Array.make 2#usize [c.bl,c.dr] ∧ r.source.1 = c.installed.gs.deref := by
+  obtain ⟨f,h,rfl⟩ := (sealRecordResult idx salt c lin expected).mp sealed
+  unfold sealDraw at h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|ledger,_,eq⟩ := (returnedBind ..).mp h
+  · cases eq
+  cases Result.ok.inj eq
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+end
+end v13_kernel
