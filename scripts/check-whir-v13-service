@@ -2204,7 +2204,9 @@ def main():
                        "V13FractionSubmittedEta.lean.in", "V13FractionSubmittedReady.lean.in",
                        "V13FractionReadWeightsCells.lean.in", "V13FractionReadWeightsShort.lean.in",
                        "V13FractionReadWeightsMatrix.lean.in", "V13FractionReadWeightsStep.lean.in",
-                       "V13FractionReadWeightsLoop.lean.in",
+                       "V13FractionReadWeightsLoop.lean.in", "V13FractionReplayProfile.lean.in",
+                       "V13FractionReplaySame.lean.in", "V13FractionReplayOpen.lean.in",
+                       "V13FractionReplayTail.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3483,7 +3485,8 @@ def main():
                      "finishParentMatch", "rawChildBlocks", "rawChildAligned", "rawFinishTotal",
                      "rawBatchAligned", "rawTable", "rawEtaAligned", "rawReadyAligned",
                      "rawWeightWordExact", "rawWeightShortExact", "rawWeightCell", "rawWeightEntry",
-                     "rawWeightLoop", "rawWeights"):
+                     "rawWeightLoop", "rawWeights", "replayProfile", "continuationResponses",
+                     "continuationIndependent", "replayOpenExact", "replayTailSteps", "replayTailAligned"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
