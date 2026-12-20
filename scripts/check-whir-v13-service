@@ -1788,7 +1788,8 @@ def main():
                        "V13FractionStreamPaid.lean.in", "V13FractionStreamSupply.lean.in",
                        "V13FractionStreamSalts.lean.in", "V13FractionStreamMaker.lean.in",
                        "V13FractionStreamPrefix.lean.in", "V13FractionStreamResult.lean.in",
-                       "V13FractionStreamRunPrefix.lean.in",
+                       "V13FractionStreamRunPrefix.lean.in", "V13FractionStreamWindow.lean.in",
+                       "V13FractionStreamSecurity.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2560,7 +2561,8 @@ def main():
                      "HostRun.usedPrefix", "independentCall", "independentRun", "independentStart",
                      "ServiceConfig.streamProductive", "HostRun.truncate", "ServiceConfig.standardStream",
                      "ServiceConfig.certifyStream", "ServiceConfig.earlierStream",
-                     "ServiceConfig.orderedRun"):
+                     "ServiceConfig.orderedRun", "Interaction.drivenBy", "streamWindow",
+                     "streamFailureMono", "allStreamPrefixes", "streamSecurity"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
