@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+theorem clientImageNew (rng : R) :
+    Client.new X D rng j bal =
+      carryResult (clientImage image) (Client.new P D rng j bal) := by
+  have width : j.val ≤ Usize.max := by scalar_tac
+  simp only [Client.new,openedRegistry j width _ _ bal rfl,bind_tc_ok,carryOk]
+  change ok (Client.mk _ _ _) = ok (Client.mk _ _ _)
+  congr 2
+  apply Subtype.ext
+  change List.ofFn _ = List.map _ (List.ofFn _)
+  rw [List.map_ofFn]
+  rfl
+
+def registrationImage (record : Option (U64 × P × Bytes32 × D)) :
+    Option (U64 × X × Bytes32 × D) :=
+  record.map fun x => (x.1,image x.2.1,x.2.2)
+
+theorem installedImage :
+    installed (registryImage image slots) j =
+      carryResult (registrationImage image) (installed slots j) := by
+  simp only [installed,registryLength]
+  split
+  · rfl
+  refine carryBind (registryCell image j slots) ?_
+  rintro (_|⟨_,_,_⟩) <;> rfl
+
+theorem clientImageRead :
+    Client.registration (clientImage image client) j =
+      carryResult (registrationImage image) (Client.registration client j) := by
+  cases stopped : client.account.stopped
+  · simp only [Client.registration,clientImage,stopped,Bool.false_eq_true,ite_false]
+    exact installedImage image j client.slots.deref
+  · simp only [Client.registration,clientImage,stopped,ite_true,carryOk,registrationImage,
+      Option.map_none]
+end
+end v13_kernel

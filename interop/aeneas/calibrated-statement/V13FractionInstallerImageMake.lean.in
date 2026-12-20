@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type} (publish : Q → B)
+    {src : Installer T P D Q V} {dst : Installer T X D B V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+def publishImage (out : Option (Q × V) × T) : Option (B × V) × T :=
+  (out.1.map fun x => (publish x.1,x.2),out.2)
+
+/-- Change both the input representation and the message delivered,
+retaining the exact verifier and advanced prover after each attempt. -/
+def InstallerImage (image : P → X) (publish : Q → B)
+    (src : Installer T P D Q V) (dst : Installer T X D B V) : Prop :=
+  ∀ t i p s d, dst.make t i (image p) s d =
+    carryResult (publishImage publish) (src.make t i p s d)
+
+theorem InstallerImage.capped (h : InstallerImage image publish src dst) :
+    InstallerImage image publish (Capped.Insts.V13_kernelControlInstaller src)
+      (Capped.Insts.V13_kernelControlInstaller dst) := by
+  intro t i p s d
+  simp only [Capped.Insts.V13_kernelControlInstaller.make,lift,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  apply carrySame
+  intro used
+  split
+  · split
+    · rfl
+    apply carrySame
+    intro remaining
+    refine carryBind (h t.inner i p s d) ?_
+    rintro ⟨_,_⟩
+    rfl
+  · apply carrySame
+    rintro ⟨_,save⟩
+    refine carryBind (h t.inner i p s d) ?_
+    rintro ⟨_,_⟩
+    rfl
+end
+end v13_kernel

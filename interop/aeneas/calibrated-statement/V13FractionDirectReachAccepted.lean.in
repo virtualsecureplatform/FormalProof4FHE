@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+
+variable {loc : OwnedService T} {final : DirectService T}
+    (j : Usize) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (job : LocalJob) (msg : Offered) (bit : Bool)
+    (k : control.Response Packet → S)
+    (received : Client (List Bytes32) retained.Pair Packet)
+structure DirectAcceptance (c : ServiceConfig n) (atStep final : DirectService T)
+    (j : Usize) (msg : Offered) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (record : StoredRecord) (fields : body.Fields) : Prop where
+  index : j.val = i.val
+  pairWords : msg.inputs = pack pair
+  outputWords : msg.output = packOutput (trustedAnswer c.trusted pair)
+  canonical : unpack msg.inputs = pair ∧ unpackOutput msg.output = trustedAnswer c.trusted pair
+  registration : atStep.client.registration j = ok (some (c.id i,pack pair,salt,packet))
+  retained : installed final.client.slots.deref j = ok (some (c.id i,pack pair,salt,packet))
+  current : atStep.cache.entries.deref.index_usize j = ok (some record)
+  persists : final.cache.entries.deref.index_usize j = ok (some record)
+  slot : record.slot = c.id i
+  domain : record.salt = salt
+  expected : record.output = msg.output
+  exactFields : msg.carries fields
+  framed : fields.prefix = record.prefix
+  checked : ∃ report,
+    responseAt (tape c.x.2 (.Online (c.id i) salt)) c.ha c.hg
+      (restoredJob record).frozen msg.output fields = ok (some report)
+
+theorem AcceptedAt.direct {request : ServiceRequest}
+    (h : AcceptedAt c loc owner j msg.message i pair salt packet job request) :
+    DirectAcceptance c loc.direct owner.direct j msg i pair salt packet job.store request.fields := by
+  obtain ⟨raw,out,fields⟩ := msg.uses h.exactMessage
+  obtain ⟨proof,bound⟩ := h.verified.issued
+  refine ⟨h.index,raw.trans h.verified.inputs,out.trans h.verified.output,?_,
+    directRegistration c loc _ _ _ _ _ h.registered,directLater c owner _ _ _ _ _ h.retained,
+    directEntry loc j i job h.current h.index,directEntry owner j i job h.published h.index,
+    bound.index,bound.domain,bound.expected.trans (out.trans h.verified.output).symm,
+    fields,h.verified.prior,?_⟩
+  · rw [raw,out]
+    exact ⟨h.verified.decoded,h.verified.recovered⟩
+  · rw [out,restoredExact]
+    exact h.verified.checked
+end
+end v13_kernel

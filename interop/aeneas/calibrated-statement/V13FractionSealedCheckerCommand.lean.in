@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open retained (RegisteredSubmission)
+noncomputable section
+
+variable {H L : Type} (ops : xof.Sponge H L) (ha hg : PackedWords)
+    (dom : Domain) (job : LocalJob)
+    (a p : Bool)
+local notation "Body" => spongeBody ops ha hg a p
+
+variable {n : ℕ} (c : ServiceConfig n) (w : World) (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (j : Usize) (entries : Slice (Option LocalJob))
+local notation "DB" => wordRegistry (spongeRegistry ops ha hg small db w)
+local notation "Saved" => entryImage LocalJob.store (verifierSlots small db)
+
+open control (Client Response)
+variable {S : Type} (action : RemoteAction S) (call : PublicCall)
+    (v : Slice (Option StoredRecord))
+    (x : Client (List Bytes32) Pair Packet)
+    (y : Client (List Bytes32) retained.Pair Packet)
+local notation "Actual" => Client (List Bytes32) retained.Pair Packet
+local notation "Store" => directRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (Prod.snd (ServiceConfig.x c)) v
+theorem slotsDatabase (len : entries.val.length = n) :
+    verifierSlots small (database entries) = entries := by
+  apply Subtype.ext
+  change List.ofFn (database entries : Fin n → Option LocalJob) = entries.val
+  apply List.ext_getElem
+  · rw [List.length_ofFn,len]
+  · intro i hi hj
+    rw [List.getElem_ofFn,database,List.getElem?_eq_getElem hj]
+    rfl
+
+def ServiceConfig.directCall : Result (Option (Response Packet) × Actual) :=
+  match call with
+  | .typed msg => Client.execute saltSupply (Backend.Blanket submissionView (Store))
+      y c.trusted j msg
+  | .bytes msg => Client.submit saltSupply (BackendTPDSubmitted.Blanket (Store))
+      y c.trusted j msg
+
+theorem ServiceConfig.directCommand (len : entries.val.length = n) :
+    c.directCall ops j call (entryImage LocalJob.store entries) y =
+      c.runPublic ops (database entries) j y call := by
+  have typed := directOffers ops c.ha c.hg c.x.2 c.small (database entries) submissionView
+  have bytes := directRequests ops c.ha c.hg c.x.2 c.small (database entries)
+  rw [slotsDatabase c.small entries len] at typed bytes
+  cases call with
+  | typed => simp only [directCall,runPublic,typed]
+  | bytes => simp only [directCall,runPublic,bytes]
+end
+end v13_kernel

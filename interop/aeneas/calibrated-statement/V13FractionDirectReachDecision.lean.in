@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+
+variable {loc : OwnedService T} {final : DirectService T}
+    (j : Usize) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (job : LocalJob) (msg : Offered) (bit : Bool)
+    (k : control.Response Packet → S)
+    (received : Client (List Bytes32) retained.Pair Packet)
+def DirectDecision (atStep : DirectService T) : Prop :=
+  c.directCall ops j msg.call atStep.cache.entries.deref atStep.client =
+    ok (some (.Decision bit),received)
+
+include len in
+theorem ServiceConfig.decisionRaw
+    (sent : DirectDecision c ops j msg bit received s.direct) :
+    ∃ seen, received = clientImage pack seen ∧
+      VisibleDecision c ops s j msg.message bit seen := by
+  change c.directCall ops j msg.call (entryImage LocalJob.store s.cache.entries.deref)
+    (clientImage pack s.client) = _ at sent
+  rw [c.directCommand ops j s.cache.entries.deref _ _ len,c.availableCommand ops _ _ _ msg.call msg.okCall,
+    msg.project,carryReturned] at sent
+  obtain ⟨⟨u,seen⟩,reply,eq⟩ := sent
+  obtain ⟨same,tail⟩ := Prod.mk.inj eq
+  change u = _ at same
+  subst u
+  exact ⟨seen,tail.symm,reply⟩
+
+theorem DirectDecision.continues (port : DirectPort T)
+    (chosen : program here = .remote (.execute j msg.call msg.okCall k))
+    (sent : DirectDecision c ops j msg bit received atStep) :
+    c.directStep ops (program here) atStep port =
+      ok (some (k (.Decision bit)),⟨received,atStep.cache,atStep.prover⟩) := by
+  unfold DirectDecision at sent
+  simp only [chosen,ServiceConfig.directStep,Prepared.impl.entries,ServiceConfig.directClient,
+    bind_tc_ok,sent,Option.map_some]
+end
+end v13_kernel

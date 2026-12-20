@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open retained (RegisteredSubmission)
+noncomputable section
+
+variable {H L : Type} (ops : xof.Sponge H L) (ha hg : PackedWords)
+    (dom : Domain) (job : LocalJob)
+    (a p : Bool)
+local notation "Body" => spongeBody ops ha hg a p
+
+variable {n : ℕ} (c : ServiceConfig n) (w : World) (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (j : Usize) (entries : Slice (Option LocalJob))
+local notation "DB" => wordRegistry (spongeRegistry ops ha hg small db w)
+local notation "Saved" => entryImage LocalJob.store (verifierSlots small db)
+def directRegistry (records : Slice (Option StoredRecord)) :
+    retained.Registry Trusted retained.Pair Packet StoredRecord where
+  StoredBodyInst := directBody ops ha hg true true
+  packet_for t d raw := do
+    let state ← xof.framed ops d
+    bindPacket (ForkOracle.Blanket ops) state t (unpack raw) (tape w d)
+  pair_words := retained.Pair.words
+  entries _ := ok records
+
+theorem directOffers {Q T : Type} (view : retained.Offer Q T) :
+    Backend.Blanket view (directRegistry ops ha hg w Saved) = Backend.Blanket view (DB) := by
+  unfold Backend.Blanket
+  refine congrArg₂ (fun a b => Backend.mk _ a b) rfl ?_
+  funext t d p packet q
+  simp only [Backend.Blanket.verify,directRegistry,wordRegistry,spongeRegistry,bind_tc_ok]
+  apply stepEq
+  intro request _
+  exact (directTyped ops ha hg true true view.TypedInst).installed d _ _
+
+theorem directRequests :
+    BackendTPDSubmitted.Blanket (directRegistry ops ha hg w Saved) =
+      BackendTPDSubmitted.Blanket (DB) := by
+  unfold BackendTPDSubmitted.Blanket
+  refine congrArg₂ (fun a b => Backend.mk _ a b) rfl ?_
+  funext t d p packet q
+  simp only [BackendTPDSubmitted.Blanket.verify,directRegistry,wordRegistry,spongeRegistry,
+    bind_tc_ok]
+  exact (directBytes ops ha hg true true).installed d _ _
+end
+end v13_kernel

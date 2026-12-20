@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type} (publish : Q → B)
+    {src : Installer T P D Q V} {dst : Installer T X D B V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+theorem InstallerImage.invoke (h : InstallerImage image publish src dst) :
+    retry.invoke dst account (registryImage image slots) entries j policy width prover =
+      carryResult (fun x => ((x.1.1.map publish,x.1.2),x.2))
+        (retry.invoke src account slots entries j policy width prover) := by
+  cases width with
+  | none => exact h.install _ _ _ _ _ _ _ _
+  | some count =>
+    simp only [retry.invoke]
+    split
+    · rfl
+    exact h.install _ _ _ _ _ _ _ _
+
+theorem InstallerImage.cached (h : InstallerImage image publish src dst) :
+    Prepared.prepare dst cache (clientImage image client) j width prover =
+      carryResult (fun x => ((x.1.1.map publish,x.1.2),x.2))
+        (Prepared.prepare src cache client j width prover) := by
+  simp only [Prepared.prepare,lift,bind_tc_ok,Vec.deref_mut]
+  refine carryBind (h.invoke image j client.slots.deref publish client.account cache.entries.deref
+    prover cache.limit width) ?_
+  rintro ⟨⟨_,_⟩,_,_⟩
+  rfl
+end
+end v13_kernel

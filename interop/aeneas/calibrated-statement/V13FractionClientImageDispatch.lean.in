@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+variable {small : Backend T P D Q} {large : Backend T X D Q} (t : T)
+    (draw : control.Entropy R) (rng : R) (acct : Account) (size : Option Usize)
+theorem BackendImage.dispatch (h : BackendImage image small large) :
+    v13_kernel.dispatch large t bal (registryImage image slots) j salt (commandImage image cmd) =
+      carryResult (fun x => (x.1,x.2.1,registryImage image x.2.2))
+        (v13_kernel.dispatch small t bal slots j salt cmd) := by
+  simp only [v13_kernel.dispatch,registryLength,lift,bind_tc_ok,Slice.index_mut_usize,
+    bind_assoc]
+  split
+  · rfl
+  · refine carryBind (registryCell image j slots) ?_
+    intro cur
+    refine carryBind (h.step image _ salt bal cur cmd t) ?_
+    rintro ⟨_|⟨rest,reply⟩,after⟩ <;>
+      simp only [registryWrite,carryOk]
+end
+end v13_kernel

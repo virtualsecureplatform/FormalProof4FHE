@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open retained (RegisteredSubmission)
+noncomputable section
+
+variable {H L : Type} (ops : xof.Sponge H L) (ha hg : PackedWords)
+    (dom : Domain) (job : LocalJob)
+    (a p : Bool)
+local notation "Body" => spongeBody ops ha hg a p
+/-- Verifier context with direct access to the retained record. -/
+def directRecordContext :
+    retained.Context StoredRecord SealedColumns (xof.Stream H L) H Unit where
+  WhirColumnsInst := cachedBuilder
+  LiveXofInst := LiveXofHStream.Blanket ops
+  ChallengeOracleInst := ChallengeOracle.Blanket ops
+  ForkOracleInst := ForkOracle.Blanket ops
+  WhirFieldInst := whirField
+  WhirScaleInst := verifyScale
+  WhirDomainInst := whirDomain
+  WhirMixInst := whirMix
+  WhirWeightsInst := verifyWeights
+  WhirMatrixInst := whirMatrix
+  «record» r := ok r
+  domain _ d := xof.framed ops d
+  arithmetic _ := ok ()
+  descriptor _ := ok gameDescriptor
+  frames _ := ok (gameFrames profile)
+  scratch _ := ok (if a then some (ha,hg) else none)
+  reserve_prefix _ _ := ok (if p then some (⟨[],Nat.zero_le _⟩ : Vec U8) else none)
+
+def directBody := StoredBody.Blanket (directRecordContext ops ha hg a p)
+
+theorem directCheck (message : body.Body) :
+    (directBody ops ha hg a p).registration job.store = (Body).registration job ∧
+    (directBody ops ha hg a p).expected job.store = (Body).expected job ∧
+    (directBody ops ha hg a p).prior job.store = (Body).prior job ∧
+    (directBody ops ha hg a p).check job.store message = (Body).check job message :=
+  ⟨rfl,rfl,rfl,rfl⟩
+end
+end v13_kernel

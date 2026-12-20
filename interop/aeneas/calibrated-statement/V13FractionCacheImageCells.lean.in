@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+def entryImage : Slice (Option W) :=
+  ⟨entries.val.map (Option.map store),by rw [List.length_map]; exact entries.property⟩
+
+def cacheImage : Prepared W :=
+  ⟨ownedVector (entryImage store cache.entries.deref),cache.limit⟩
+
+theorem entryLength :
+    (entryImage store entries).len = entries.len := by
+  apply UScalar.eq_of_val_eq
+  rw [Slice.len_val,Slice.len_val]
+  exact List.length_map (Option.map store)
+
+theorem entryRead :
+    (entryImage store entries).index_usize j =
+      carryResult (Option.map store) (entries.index_usize j) := by
+  rw [Slice.index_usize,Slice.index_usize,Slice.getElem?_Usize_eq,Slice.getElem?_Usize_eq]
+  simp only [entryImage,List.getElem?_map]
+  cases entries.val[j.val]? <;> rfl
+
+theorem entryWrite (v : Option V) :
+    (entryImage store entries).set j (v.map store) = entryImage store (entries.set j v) :=
+  Subtype.ext List.map_set.symm
+
+theorem cacheEntries :
+    Prepared.impl.entries (cacheImage store cache) =
+      carryResult (entryImage store) (Prepared.impl.entries cache) := rfl
+end
+end v13_kernel

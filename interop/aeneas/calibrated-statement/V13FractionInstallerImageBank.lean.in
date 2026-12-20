@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type} (publish : Q → B)
+    {src : Installer T P D Q V} {dst : Installer T X D B V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R X D B V}
+    (k : K) (seed : R) (bank : Slice R) (p : P) (d : D)
+def KeyImage (image : P → X) (publish : Q → B)
+    (key : ProvingKey K R P D Q V) (words : ProvingKey K R X D B V) : Prop :=
+  ∀ k, InstallerImage image publish (singleInstaller key k) (singleInstaller words k)
+
+theorem KeyImage.bankAdapter (h : KeyImage image publish key words) :
+    InstallerImage image publish (bankInstaller key k) (bankInstaller words k) := by
+  intro bank i p s d
+  simp only [bankInstaller,control.indexed,lift,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  apply carrySame
+  rintro ⟨r,save⟩
+  refine carryBind (h k r i p s d) ?_
+  rintro ⟨_,_⟩
+  rfl
+
+theorem KeyImage.serialEntry (h : KeyImage image publish key words) :
+    Prepared.serial words cache (clientImage image client) j k seed =
+      carryResult (fun x => ((x.1.1.map publish,x.1.2),x.2))
+        (Prepared.serial key cache client j k seed) := by
+  rw [v13_kernel.serialEntry,v13_kernel.serialEntry]
+  exact (h k).cached _ _ _ _ _ _ _
+
+theorem KeyImage.bankEntry (h : KeyImage image publish key words) :
+    Prepared.bank (control.callerBank R) words cache (clientImage image client) j k bank =
+      carryResult (fun x => ((x.1.1.map publish,x.1.2),x.2))
+        (Prepared.bank (control.callerBank R) key cache client j k bank) := by
+  rw [v13_kernel.bankEntry,v13_kernel.bankEntry]
+  exact (h.bankAdapter image publish k).cached _ _ _ _ _ _ _
+end
+end v13_kernel

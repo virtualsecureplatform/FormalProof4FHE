@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S) (call : DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+include law in
+theorem DirectReach.translate (slots : width.val = n)
+    (path : DirectReach c ops fuel state initial entropy balance width program retry dest here atStep) :
+    ∃ loc, atStep = loc.direct ∧ loc.cache.entries.val.length = n ∧
+      APIReach c ops (projectHost program) retry src width balance initial entropy fuel state here loc := by
+  obtain ⟨start,opened,path⟩ := path
+  obtain ⟨init,run,rfl⟩ := (c.directReturned ops _ _ _ _ _ _ _ program law slots state start).mp opened
+  have span : init.cache.entries.val.length = n := by
+    rw [c.portInitial ops _ retry slots] at run
+    cases Result.ok.inj run
+    exact List.length_ofFn
+  obtain ⟨loc,eq,len,trace⟩ := path.translate c ops fuel state init program law span
+  exact ⟨loc,eq,len,init,run,trace⟩
+end
+end v13_kernel

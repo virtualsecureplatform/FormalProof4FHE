@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+theorem CacheImage.install (h : CacheImage store src dst) :
+    retry.install dst account slots (entryImage store entries) j policy prover =
+      carryResult (fun x => (x.1,entryImage store x.2.1,x.2.2))
+        (retry.install src account slots entries j policy prover) := by
+  cases policy with
+  | none =>
+    simp only [retry.install]
+    refine carryBind (h.prepare j slots store account entries prover) ?_
+    rintro ⟨_,_,_⟩
+    rfl
+  | some limit =>
+    simp only [retry.install,core.mem.replace]
+    have bound := h.capped store
+    refine carryBind (bound.prepare j slots store account entries
+      ⟨limit.used,limit.remaining,prover⟩) ?_
+    rintro ⟨_,_,_⟩
+    rfl
+
+theorem CacheImage.invoke (h : CacheImage store src dst) :
+    retry.invoke dst account slots (entryImage store entries) j policy width prover =
+      carryResult (fun x => (x.1,entryImage store x.2.1,x.2.2))
+        (retry.invoke src account slots entries j policy width prover) := by
+  cases width with
+  | none => exact h.install _ _ _ _ _ _ _
+  | some count =>
+    simp only [retry.invoke]
+    split
+    · rfl
+    exact h.install _ _ _ _ _ _ _
+
+theorem CacheImage.cached (h : CacheImage store src dst) :
+    Prepared.prepare dst (cacheImage store cache) client j width prover =
+      carryResult (fun x => (x.1,cacheImage store x.2))
+        (Prepared.prepare src cache client j width prover) := by
+  simp only [Prepared.prepare,lift,bind_tc_ok,Vec.deref_mut]
+  refine carryBind (h.invoke j client.slots.deref store client.account cache.entries.deref
+    prover cache.limit width) ?_
+  rintro ⟨⟨_,_⟩,_,_⟩
+  rfl
+end
+end v13_kernel

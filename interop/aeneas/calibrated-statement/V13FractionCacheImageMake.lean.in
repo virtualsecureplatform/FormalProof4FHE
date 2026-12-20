@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+def saveImage (value : Option (Q × V) × T) : Option (Q × W) × T :=
+  (value.1.map fun x => (x.1,store x.2),value.2)
+
+def CacheImage (store : V → W)
+    (src : Installer T P D Q V) (dst : Installer T P D Q W) : Prop :=
+  ∀ t i p s d, dst.make t i p s d = carryResult (saveImage store) (src.make t i p s d)
+
+theorem CacheImage.capped (h : CacheImage store src dst) :
+    CacheImage store (Capped.Insts.V13_kernelControlInstaller src)
+      (Capped.Insts.V13_kernelControlInstaller dst) := by
+  intro t i p s d
+  simp only [Capped.Insts.V13_kernelControlInstaller.make,lift,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  apply carrySame
+  intro used
+  split
+  · split
+    · rfl
+    apply carrySame
+    intro remaining
+    refine carryBind (h t.inner i p s d) ?_
+    rintro ⟨_,_⟩
+    rfl
+  · apply carrySame
+    rintro ⟨_,save⟩
+    refine carryBind (h t.inner i p s d) ?_
+    rintro ⟨_,_⟩
+    rfl
+end
+end v13_kernel

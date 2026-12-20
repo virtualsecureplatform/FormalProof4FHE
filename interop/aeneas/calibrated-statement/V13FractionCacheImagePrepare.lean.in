@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+theorem entryWriteNone :
+    (entryImage store entries).set j none = entryImage store (entries.set j none) :=
+  entryWrite j store entries none
+
+theorem entryWriteSome (v : V) :
+    (entryImage store entries).set j (some (store v)) =
+      entryImage store (entries.set j (some v)) :=
+  entryWrite j store entries (some v)
+
+theorem CacheImage.prepare (h : CacheImage store src dst) :
+    control.prepare dst account slots (entryImage store entries) j prover =
+      carryResult (fun x => (x.1,entryImage store x.2.1,x.2.2))
+        (control.prepare src account slots entries j prover) := by
+  simp only [control.prepare,entryLength,Slice.index_mut_usize,bind_assoc,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  refine carryBind (entryRead j store entries) ?_
+  rintro (_|v)
+  · simp only [Option.map_none,core.option.Option.is_some,Option.isSome_none,Bool.false_eq_true,ite_false]
+    apply carrySame
+    rintro (_|⟨i,p,s,d⟩)
+    · simp only [entryWriteNone,carryOk]
+    refine carryBind (h prover i p s d) ?_
+    rintro ⟨_|⟨q,w⟩,next⟩ <;>
+      simp only [saveImage,Option.map_none,Option.map_some,entryWriteNone,entryWriteSome,carryOk]
+  · simp only [Option.map_some,core.option.Option.is_some,Option.isSome_some,ite_true,entryWriteSome,carryOk]
+end
+end v13_kernel

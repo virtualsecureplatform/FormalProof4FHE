@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+inductive Offered where
+  | typed (q : retained.RegisteredSubmission)
+  | encoded (q : Submitted)
+
+def Offered.call : Offered → PublicCall
+  | .typed x => .typed (.Submit x)
+  | .encoded x => .bytes x
+
+def Offered.message : Offered → ClientRequest
+  | .typed x => .typed x.service
+  | .encoded x => .encoded x
+
+def Offered.inputs : Offered → Inputs
+  | .typed x => x.inputs
+  | .encoded x => x.inputs
+
+def Offered.output : Offered → OutputWords
+  | .typed x => x.request.output
+  | .encoded x => x.output
+
+def Offered.size : Offered → Option Usize
+  | .typed _ => none
+  | .encoded x => some x.fields.len
+
+def Offered.carries (offer : Offered) (fields : body.Fields) : Prop :=
+  match offer with
+  | .typed x => x.request.proof = fields
+  | .encoded x => ProperTransfer x.fields fields
+
+variable (offer : Offered)
+
+theorem Offered.okCall : offer.call.available := by cases offer <;> trivial
+
+theorem Offered.project : offer.call.project = .Submit offer.message := by cases offer <;> rfl
+
+theorem Offered.charge : submittedBytes offer.message = offer.size := by cases offer <;> rfl
+
+theorem Offered.uses {req : ServiceRequest} (proof : RepresentsRequest req offer.message) :
+    offer.inputs = req.inputs ∧ offer.output = req.output ∧ offer.carries req.fields := by
+  cases offer with
+  | typed x =>
+    change x.service = req at proof
+    subst req
+    exact ⟨rfl,rfl,rfl⟩
+  | encoded x => exact proof
+end
+end v13_kernel

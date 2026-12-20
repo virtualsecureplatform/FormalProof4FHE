@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+
+
+variable {A B M Z : Type}
+    (record : A → Result (Option (RecordedRows × M)))
+    (before : FinishedProof → M → Result (Option B))
+    (after : FinishedProof → M → Result (Option Z))
+    (move : B → Z)
+    (same : ∀ proof mode, after proof mode =
+      carryResult (Option.map move) (before proof mode))
+def exposeRecord (y : SealedPair) : WireRequest × LocalJob := (y.1,restoredJob y.2)
+
+def publicKeyView (key : ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord) :
+    ProvingKey Unit R retained.Pair Packet WireRequest LocalJob where
+  produce k rng id pair s entry :=
+    carryResult (moveAttempt exposeRecord) (key.produce k rng id pair s entry)
+
+theorem recordView (res : Result (Option Published × R)) :
+    carryResult (moveAttempt exposeRecord) (carryResult (moveAttempt messageRecord) res) =
+      carryResult (publishImage ServiceRequest.publicFields) res := by
+  cases res with
+  | div | fail => rfl
+  | ok y =>
+    rcases y with ⟨_|⟨_,_⟩,_⟩ <;> rfl
+
+theorem ServiceConfig.wordKey :
+    KeyImage pack ServiceRequest.publicFields (c.retainedKey tmp dst m ops spec)
+      (publicKeyView (c.recordKey tmp dst m ops spec)) := by
+  rintro ⟨⟩ rng i pair s entry
+  simp only [singleInstaller,publicKeyView]
+  rw [ServiceConfig.recordProduce,recordView]
+end
+end v13_kernel

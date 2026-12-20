@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+
+open retained (RegisteredSubmission)
+variable (raw : Inputs) (inputs : retained.Pair)
+    (sub : RegisteredSubmission)
+local notation "Real" => Backend.Blanket submissionView
+    (spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+      (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c)))
+
+variable {T D Q W V : Type} (reg : retained.Registry T Pair D V)
+local notation "Words" => Client (List Bytes32) retained.Pair Packet
+/-- The raw adapter reads the stored words directly on both submission
+routes. Interpretation as ciphertexts is needed only to generate a packet. -/
+def wordRegistry : retained.Registry T retained.Pair D V where
+  StoredBodyInst := reg.StoredBodyInst
+  packet_for t dom words := reg.packet_for t dom (unpack words)
+  pair_words := retained.Pair.words
+  entries := reg.entries
+
+def PairReader : Prop := ∀ p, reg.pair_words p = ok (pack p)
+
+theorem wordTypedBackend (reader : PairReader reg) (view : retained.Offer Q W) :
+    BackendImage pack (Backend.Blanket view reg)
+      (Backend.Blanket view (wordRegistry reg)) where
+  packet := by
+    intro t dom p
+    change reg.packet_for t dom (unpack (pack p)) = _
+    rewrite [roundtrip]
+    rfl
+  same := by
+    intro t p q
+    simp only [Backend.Blanket.matches_pair,reader p,wordRegistry,
+      retained.Pair.words,bind_tc_ok]
+  check := by intros; rfl
+
+theorem wordBytesBackend (reader : PairReader reg) :
+    BackendImage pack (BackendTPDSubmitted.Blanket reg)
+      (BackendTPDSubmitted.Blanket (wordRegistry reg)) where
+  packet := by
+    intro t dom p
+    change reg.packet_for t dom (unpack (pack p)) = _
+    rewrite [roundtrip]
+    rfl
+  same := by
+    intro t p q
+    simp only [BackendTPDSubmitted.Blanket.matches_pair,
+      reader p,wordRegistry,retained.Pair.words,bind_tc_ok]
+  check := by intros; rfl
+end
+end v13_kernel

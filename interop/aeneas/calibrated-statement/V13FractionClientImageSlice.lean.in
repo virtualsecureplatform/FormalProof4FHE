@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+theorem registryLength :
+    Slice.len (registryImage image slots) = slots.len := by
+  apply UScalar.eq_of_val_eq
+  rw [Slice.len_val,Slice.len_val]
+  exact List.length_map (slotImage image)
+
+theorem registryCell :
+    (registryImage image slots).index_usize j =
+      carryResult (slotImage image) (slots.index_usize j) := by
+  rw [Slice.index_usize,Slice.index_usize,Slice.getElem?_Usize_eq,Slice.getElem?_Usize_eq]
+  simp only [registryImage,List.getElem?_map]
+  cases slots.val[j.val]? <;> rfl
+
+theorem registryWrite :
+    (registryImage image slots).set j (slotImage image cur) =
+      registryImage image (slots.set j cur) :=
+  Subtype.ext List.map_set.symm
+
+theorem registryNew (registering : Bool) :
+    control.new_slot bal (registryImage image slots) j registering =
+      control.new_slot bal slots j registering := by
+  simp only [control.new_slot,registryLength]
+  split
+  · split
+    · rfl
+    · split
+      · rfl
+      · refine carryThrough (registryCell image j slots) ?_
+        rintro (_|_) <;> rfl
+  · rfl
+
+theorem registryResponse (reply : Reply) :
+    control.response (registryImage image slots) j reply =
+      control.response slots j reply := by
+  cases reply with
+  | Decision | Invalid => rfl
+  | Install =>
+    simp only [control.response,registryLength]
+    split
+    · rfl
+    · refine carryThrough (registryCell image j slots) ?_
+      rintro (_|⟨_,_,_⟩) <;> rfl
+end
+end v13_kernel
