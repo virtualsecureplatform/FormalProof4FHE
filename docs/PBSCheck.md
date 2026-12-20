@@ -2100,6 +2100,55 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Comparing two translated switch requests
+
+For a fixed initial cell and a vector of mask angles, run the stock
+blind rotation, extract the ciphertext and combine two copies for the
+next self-NAND. [**Mosaic.stamp**](../FormalProof4FHE/TFHE/PBSMosaicStamp.lean)
+keeps the pair $(2q,2b)$ modulo $2^{16}$. Here $q$ gives the linear
+response of the switch request to any mask-table direction and $b$
+is the copied mask prefix, computed with a zero switch table to
+isolate the constant term. This identity evaluates an affine map at
+zero in the proof. The execution uses the same sampled table.
+
+* Fix any two initial cells. Count every ordered pair of angle
+  vectors with equal weight. Use one common ring tape $R$ and fix
+  all other row words. Write $(q_u,b_u)$ and $(q_v,b_v)$ for the
+  two requests and prefixes.
+* Choose any two functions $a(u),c(v)$ before $R$. The target pair
+  $(Q,L)$ can use **all** of $R$.
+  [**Mosaic.offsets**](../FormalProof4FHE/TFHE/PBSMosaicResult.lean)
+  bounds the mean fraction satisfying both
+  $2(q_u-q_v)=Q$ and
+  $|2(b_u-b_v)+a(u)-c(v)-L|\le64$ by **$2^{-6928}$**.
+  The second test uses circular distance in every one of the 630
+  coordinates. The same bound holds for a pair of uniform 16-bit
+  vectors. These are counting measures over possible arguments.
+  Applying the result to adaptive requests still requires controlling
+  their multiplicities under the shared switch table.
+
+For a comparison within either sample space the proof initially uses
+a wider box of radius 4,351. Equal doubled requests recover the signed
+digits. This restricts the last 394 doubled mask words to distance
+262,144 and restricts the first 630 quadrupled words to translated
+intervals of radius 285,278,208. At a differing gadget step
+[one joint translation](../FormalProof4FHE/TFHE/PBSMosaicVolume.lean)
+bounds the box by
+$(1114369/8388608)^{630}(1025/8388608)^{394}\le2^{-6956}$.
+The proof locates the last such step and counts identical histories
+separately. The resulting mean for a self-comparison is at most
+$1.51/2^{6930}$.
+
+To handle translations that depend on $R$, give each word a
+triangular weight of height 2,176 centered at 32,768. The squared
+norm is 6,868,872,576 and the inner product at distance at most 64 is
+at least 6,859,697,536. The product of these deterministic weights
+vanishes outside the wider box. [**Mosaic.translated**](../FormalProof4FHE/TFHE/PBSMosaicTranslate.lean)
+applies the squared-distance inequality for the two weighted sums
+at each fixed $R$ before averaging. This costs a factor at most
+$(6868872576/6859697536)^{630}<2.33$ and uses no independence
+between intermediate noise coefficients.
+
 ##### One first-visit test for every prefix
 
 Use a fixed list of at most $2^{40}$ gates. Suppose its first $m$

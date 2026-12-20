@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLifetimeChain
+import FormalProof4FHE.TFHE.PBSMosaicResult
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1651,6 +1651,16 @@ example : Accept.whole 77 2471 1 = true := by decide +kernel
 example : Accept.whole 77 2472 1 = false := by decide +kernel
 
 
+
+-- Allow the target to depend on the common ring tape.
+set_option exponentiation.threshold 8000 in
+example (s : Setup stock) (t : Stockham.Twiddles) (r : Gates.RowWords) (i j : Fin 2048)
+    (a b : Basin.Bins → Gates.Renew.Direct.Vector) (target : RingTape → Mosaic.Stamp) :
+    (𝔼 u, 𝔼 v, 𝔼 R, flag (Mosaic.fits 64
+      (Mosaic.stamp s t r i (Merge.representative u) R + Mosaic.put (a u) -
+        (Mosaic.stamp s t r j (Merge.representative v) R + Mosaic.put (b v) + target R))))
+      ≤ 1/2^6928 :=
+  Mosaic.offsets s t r i j a b target
 end Conventional
 
 namespace ThreeNand
