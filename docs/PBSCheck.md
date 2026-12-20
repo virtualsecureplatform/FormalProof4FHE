@@ -1935,6 +1935,83 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting magnitude-two slots first
+
+The [linked bounds](../FormalProof4FHE/TFHE/PBSPriorityTable.lean)
+and [joint bounds](../FormalProof4FHE/TFHE/PBSPriorityJoint.lean)
+hold for fixed NAND lists in which every gate after the first uses
+the preceding result on at least one side. The other operand can
+be any wire, including the same result. All probabilities refer to
+one shared evaluation key. They cover any incorrect bit or any
+violation of the strict phase radius among the gate outputs.
+
+| Maximum gates $G$ | Strict radius in turns | Joint failure |
+|---:|---:|---:|
+| 5,239 | $1/83$ | $G/2^{40}$ |
+| 5,238 | $1/84$ | $G/2^{40}$ |
+| 5,237 | $1/85$ | $G/2^{40}$ |
+| 5,228 | $1/86$ | $G/2^{40}$ |
+| 5,235 | $1/83$ | $G/2^{41}$ |
+| 5,234 | $1/84$ | $G/2^{41}$ |
+| 5,230 | $1/85$ | $G/2^{41}$ |
+| 5,197 | $1/76$ | $2^{-40}$ |
+| 5,196 | $1/77$ | $2^{-40}$ |
+| 5,190 | $1/78$ | $2^{-40}$ |
+
+**Two counts for the same requests.** Each of the $394\cdot7=2758$
+digit positions has a slot for magnitude one and a slot for magnitude
+two. Only the digit $-2$ uses the second slot. Start by
+[eliminating unit coefficients](../FormalProof4FHE/TFHE/PBSPriorityReduce.lean)
+in those binary columns. A step stalls when every remaining binary
+column has even response. After $m$ requests write $h$ for the number
+of successful eliminations. For a threshold $k\le2758$, put
+$D=2758-k$. The [two covers](../FormalProof4FHE/TFHE/PBSPriorityMenu.lean)
+have the following sizes.
+
+* While $h<k$, a stalled request is among at most
+  $W=2^{5516}(3/4)^D$ signed fingerprints. The selected binary
+  values determine the others for such a request. At an unselected
+  position this leaves at most three choices for the digit.
+* Once $h\ge k$, failure of a stride-four shift is among at most
+  $S_m=2^m(3/2)^D$ fingerprints. The [mixed encoding](../FormalProof4FHE/TFHE/PBSPriorityCount.lean)
+  uses the binary columns first, then at most $m-h$ additional
+  columns. It takes account of which slots belong to the same digit.
+
+**Dependent stalls.** Put $E(v)=v(63/1000)^2/2^{5436}$.
+For a fixed ring tape $R$, the [comparison](../FormalProof4FHE/TFHE/PBSPriorityWeight.lean)
+bounds the switch-mask average of a list hit preceded by a valid shift.
+The bound is a rate $a_i(R)$ times the average of any nonnegative
+weight depending on the earlier requests. Its
+[mean square](../FormalProof4FHE/TFHE/PBSPriorityMean.lean) is at most
+$E(v)$ for a list of size at most $v$. The permutation preserves the
+earlier requests exactly.
+
+Count stalls before reaching $k$ only when the preceding shift is
+available. With $N$ such stalls in $L$ requests, using the earlier
+count as the weight gives the [factorial moment](../FormalProof4FHE/TFHE/PBSPriorityFactorial.lean)
+bound $\mathbb E[N(N-1)\mid R]\le(\sum_i a_i(R))^2$ with all other
+primitive data except the switch masks fixed. Averaging over that
+same $R$ costs at most $L^2E(W)$. When no shift has failed and
+$h<k$ at $L$, [the count](../FormalProof4FHE/TFHE/PBSPriorityScore.lean)
+is at least $L-k$. For $k+2\le L\le5517$, the
+[interruption probability](../FormalProof4FHE/TFHE/PBSPriorityLinked.lean)
+is therefore bounded by
+
+$$
+  \mathrm{AngleCount.reserve}(L)
+  +\frac{L^2 E(W)}{(L-k)(L-k-1)}
+  +\frac{140}{41}\sqrt{E(S_{G-1})}.
+$$
+
+The final term sums the geometric charges after $L$. The tables use
+$L=5050$. At $G=5239$ and $1/83$ turn the threshold is $k=2510$.
+The [rational check](../FormalProof4FHE/TFHE/PBSPriorityExpense.lean)
+checks nonnegativity before squaring the remaining budget. Its failure
+at the next gate with the same threshold only limits this calculation.
+No assumption is made about independence between stalls, accumulated
+errors, or intermediate polynomial coefficients. Longer histories
+without an available shift still require a separate bound.
+
 ##### Branching prefixes and linked continuations
 
 Let the prefix contain up to $k$ NAND instructions with any wiring.

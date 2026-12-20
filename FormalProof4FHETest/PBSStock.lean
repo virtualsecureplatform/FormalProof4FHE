@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSBandsConsumers
+import FormalProof4FHE.TFHE.PBSPriorityJoint
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1503,6 +1503,23 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
 
 example : (Bands.unused 1 [(0,1),(3,1),(1,0),(0,1)]).card = 1 := by decide +kernel
 example : (Bands.unused 1 [(1,2),(0,1)]).card = 2 := by decide +kernel
+
+example : Priority.fits Compensated.at76 2480 5050 5197 (1/2^40) = true := by decide +kernel
+example : Priority.fits Compensated.at76 2480 5050 5198 (1/2^40) = false := by decide +kernel
+example : Priority.enough 2510 5050 5239 (5101 * (1/2^40 - Margin.usage Compensated.at83)) =
+    true := by decide +kernel
+example : Priority.enough 2510 5050 5240 (5101 * (1/2^40 - Margin.usage Compensated.at83)) =
+    false := by decide +kernel
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (hl : Fiber.linked os) (hg : os.length ≤ 5239) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 83 os)) ≤ os.length * (1/2^40) :=
+  Priority.per83 bits rows t os hl hg
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (hl : Fiber.linked os) (hg : os.length ≤ 5190) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 os)) ≤ 1/2^40 :=
+  Priority.joint78 bits rows t os hl hg
 end Conventional
 
 namespace ThreeNand
