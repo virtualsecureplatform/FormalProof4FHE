@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open work (ServiceWork PrivateWork TransformWork OracleWork WorkBound)
+open mining (MiningWork)
+
+variable {T : Type} {cap : U64} (st : Capped T)
+    {w : ServiceWork} {pr : PrivateWork} {tr : TransformWork}
+    {mn : MiningWork} {fees : OracleWork} {invoice : WorkBound}
+
+structure StoredReports (policy : Option RetryLimit) (w : ServiceWork)
+    (pr : PrivateWork) (tr : TransformWork) (mn : MiningWork)
+    (fees : OracleWork) (invoice : WorkBound) : Prop where
+  combined : retry.capped_work policy w = ok (some (pr,tr))
+  searches : retry.capped_mining_work policy w = ok (some mn)
+  oracles : retry.capped_oracle_work policy w = ok (some fees)
+  overall : retry.capped_work_bound policy w = ok (some invoice)
+
+theorem recordedReports (hp : PrivateReport w cap pr) (ht : TransformReport w cap tr)
+    (hm : MiningReport w cap mn) (hf : OracleReport w cap fees)
+    (hb : CappedReport w cap invoice) :
+    StoredReports (storedLimit cap st) w pr tr mn fees invoice := by
+  constructor
+  · simp only [retry.capped_work,storedAllowance,bind_tc_ok,hp.run,ht.run]
+  · simp only [retry.capped_mining_work,storedAllowance,bind_tc_ok,hm.returned]
+  · simp only [retry.capped_oracle_work,storedAllowance,bind_tc_ok,hf.run]
+  · simp only [retry.capped_work_bound,storedAllowance,bind_tc_ok,hb.returned]
+end
+end v13_kernel

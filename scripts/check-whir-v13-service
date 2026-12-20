@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "428f6b326c467308429e2f5f8f206359e3c11b5b2eb872408ef6c3d4a243b830",
+        "v13/rows/session.rs": "7fa2b0be7840f58dd52be7273d44550b76e17858f4d806a08cfa145556bb1894",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2222,6 +2222,7 @@ def main():
                        "V13FractionRetryStateInit.lean.in", "V13FractionRetryStateStore.lean.in",
                        "V13FractionRetryStateKeep.lean.in", "V13FractionSavedServiceCall.lean.in",
                        "V13FractionSavedServiceStep.lean.in", "V13FractionSavedServiceBegin.lean.in",
+                       "V13FractionStoredReportInit.lean.in", "V13FractionStoredReportPublic.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3516,7 +3517,8 @@ def main():
                      "freshLimit", "savedAttemptInjective", "retryInstallExact", "retryInstallIff",
                      "unlimitedInstall", "retryInstallReturned", "ServiceConfig.savedCallExact",
                      "ServiceConfig.savedHostExact", "ServiceConfig.savedBeginExact",
-                     "savedMemoryInjective", "ServiceConfig.savedReturn"):
+                     "savedMemoryInjective", "ServiceConfig.savedReturn", "recordedReports",
+                     "noCapReports", "samePublicReports"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
