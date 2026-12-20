@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
-        "v13/rows/session.rs": "f2169af7767ff8a53fedaee4b093fb239370011775f2a8ff00440d5c2885083a",
+        "v13/rows/session.rs": "cc8df1aad559e6aa268ca34bb0b1fd24a93b731381a4e7c60f56b01dd85c93f0",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1859,7 +1859,8 @@ def main():
                        "V13FractionTransformTraffic.lean.in", "V13FractionTransformLedger.lean.in",
                        "V13FractionSealLayout.lean.in", "V13FractionSealContext.lean.in",
                        "V13FractionSealDispatch.lean.in", "V13FractionSealStop.lean.in",
-                       "V13FractionSealBackend.lean.in",
+                       "V13FractionSealBackend.lean.in", "V13FractionRegistrySource.lean.in",
+                       "V13FractionRegistryDispatch.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2737,7 +2738,9 @@ def main():
                      "restoredClaims", "storedExact", "storedBinding", "recordPrefix", "storedCheck",
                      "storedStop", "storedMethods", "sealedTyped", "sealedWire", "sealedMalformed",
                      "sealedInstalled", "sealedTypedStop", "sealedWireStop", "claimedBinding",
-                     "claimedDecision", "claimedMethods", "selectedTyped", "selectedBytes"):
+                     "claimedDecision", "claimedMethods", "selectedTyped", "selectedBytes",
+                     "typedBackendExact", "wireBackendExact", "ServiceConfig.installedInvokeExact",
+                     "ServiceConfig.registeredAccept", "ServiceConfig.registeredBytesAccept"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

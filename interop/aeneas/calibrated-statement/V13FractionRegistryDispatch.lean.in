@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob)
+    (c : ServiceConfig n) (z : Sessions n)
+
+variable (j : Usize) (cmd : Cmd ClientRequest) (m : ClientMemory)
+local notation "Server" => registeredTyped (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Bytes" => registryBytes (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+
+def ServiceConfig.installedInvoke :=
+  match cmd with
+  | .Register p =>
+    control.execute Server saltSupply c.trusted m.entropy m.account m.records j (.Register p)
+  | .Submit (.typed a) =>
+    control.execute Server saltSupply c.trusted m.entropy m.account m.records j (.Submit a)
+  | .Submit (.encoded a) =>
+    control.submit Bytes saltSupply c.trusted m.entropy m.account m.records j a
+
+theorem ServiceConfig.installedInvokeExact :
+    c.installedInvoke db j cmd m = c.invoke j cmd db m := by
+  cases cmd with
+  | Register => simp only [installedInvoke,typedBackendExact]; rfl
+  | Submit a => cases a <;> simp only [installedInvoke,typedBackendExact,wireBackendExact] <;> rfl
+
+variable (b r : U128) (salt : Bytes32) (tab : Slice Stored)
+local notation "Before" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+local notation "Slots" => ServiceConfig.verifiers c z
+
+theorem ServiceConfig.registeredAccept (proposal : ServiceRequest) (known : c.consistent z)
+    (run : dispatch (registeredTyped c.x.2 c.ha c.hg c.small Slots) c.trusted b Before j salt
+      (.Submit proposal) = ok (some (.Decision true),r,tab)) :
+    (∃ k, j.val = k.val ∧ c.canonicalAt z k proposal) ∧
+      r.val + 110580000000001 = b.val ∧ tab = Before := by
+  rw [typedBackendExact] at run
+  exact c.acceptedDispatch z j b r salt proposal known tab run
+
+theorem ServiceConfig.registeredBytesAccept (known : c.consistent z)
+    (run : dispatch (registryBytes c.x.2 c.ha c.hg c.small Slots) c.trusted b Before j salt
+      (.Submit req) = ok (some (.Decision true),r,tab)) :
+    (∃ k, j.val = k.val ∧ c.wireCanonical z k req) ∧
+      r.val + 110580000000001 = b.val ∧ tab = Before := by
+  rw [wireBackendExact] at run
+  exact c.wireAccepted z j b r salt req known tab run
+
+end
+end v13_kernel
