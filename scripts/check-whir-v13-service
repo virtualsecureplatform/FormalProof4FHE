@@ -2066,7 +2066,15 @@ def main():
                        "V13FractionAttemptMeterLoop.lean.in", "V13FractionAttemptMeterLoopProof.lean.in",
                        "V13FractionAttemptMeterTrial.lean.in", "V13FractionAttemptMeterTerminal.lean.in",
                        "V13FractionAttemptMeterRecovered.lean.in", "V13FractionAttemptMeterSpend.lean.in",
-                       "V13FractionAttemptMeterScalar.lean.in", "V13FractionAttemptMeterScalarLog.lean.in",
+                       "V13FractionAttemptMeterScalar.lean.in",
+                       "V13FractionAttemptMeterScalarLog.lean.in",
+                       "V13FractionAttemptMeterBranch.lean.in",
+                       "V13FractionAttemptMeterShiftBody.lean.in",
+                       "V13FractionAttemptMeterShiftRank.lean.in", "V13FractionAttemptMeterTable.lean.in",
+                       "V13FractionAttemptMeterTableBody.lean.in",
+                       "V13FractionAttemptMeterTableRank.lean.in",
+                       "V13FractionAttemptMeterTables.lean.in", "V13FractionAttemptMeterDelta.lean.in",
+                       "V13FractionAttemptMeterGkr.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3226,7 +3234,9 @@ def main():
                      "grantedAppend", "Within.nil", "Within.one", "Within.mono", "Within.append",
                      "Within.finish", "Within.continue", "countDownRun", "trialCallback", "trialFinish",
                      "realizedScalarLoop", "requestScalarUsage", "chargedScalarRun",
-                     "chargedScalarHistory"):
+                     "chargedScalarHistory", "debitShiftRun", "debitShiftRank", "chargedShiftRun",
+                     "chargedTableRun", "debitTableRun", "debitTablesRank", "chargedTablesRun",
+                     "chargedDeltaRun", "chargedGkrScalarRun", "chargedGkrRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

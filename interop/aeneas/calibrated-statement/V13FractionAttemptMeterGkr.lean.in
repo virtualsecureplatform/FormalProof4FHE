@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} (live : LiveXof D S) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (input : Vec U8) (req : GkrRequest) (spent : Usize)
+
+def chargedGkrScalar : Charged (unitLimit .scalar) LiveResult :=
+  match req with
+  | .First =>
+    Charged.after (lift (Array.to_slice
+    (Array.make 23#usize [
+      76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+      32#u8, 108#u8, 97#u8, 121#u8, 101#u8, 114#u8, 32#u8, 102#u8, 111#u8,
+      108#u8, 100#u8, 32#u8, 109#u8, 117#u8
+      ]))) fun lab =>
+      chargedScalar live d lab fuel input desc cap
+  | .Mask offset =>
+    Charged.after (gkr_masks offset) fun msg =>
+    Charged.after (Vec.extend_from_slice core.clone.CloneU8 input (Vec.deref msg)) fun buf =>
+    Charged.after (lift (Array.to_slice
+    (Array.make 32#usize [
+      76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+      32#u8, 72#u8, 121#u8, 112#u8, 101#u8, 114#u8, 80#u8, 108#u8, 111#u8,
+      110#u8, 107#u8, 32#u8, 90#u8, 75#u8, 32#u8, 109#u8, 97#u8, 115#u8,
+      107#u8, 32#u8, 114#u8, 104#u8, 111#u8
+      ]))) fun lab =>
+      chargedScalar live d lab fuel buf desc cap
+  | .Alpha =>
+    Charged.after (lift (Array.to_slice
+    (Array.make 27#usize [
+      76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+      32#u8, 108#u8, 97#u8, 121#u8, 101#u8, 114#u8, 32#u8, 98#u8, 97#u8,
+      116#u8, 99#u8, 104#u8, 32#u8, 97#u8, 108#u8, 112#u8, 104#u8, 97#u8
+      ]))) fun lab =>
+      chargedScalar live d lab fuel input desc cap
+  | .Rho depth round p =>
+    Charged.after (gkr_poly depth round p) fun msg =>
+    Charged.after (Vec.extend_from_slice core.clone.CloneU8 input (Vec.deref msg)) fun buf =>
+    Charged.after (lift (Array.to_slice
+    (Array.make 22#usize [
+      76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+      32#u8, 115#u8, 117#u8, 109#u8, 99#u8, 104#u8, 101#u8, 99#u8, 107#u8,
+      32#u8, 114#u8, 104#u8, 111#u8
+      ]))) fun lab =>
+      chargedScalar live d lab fuel buf desc cap
+  | .Mu depth children =>
+    Charged.after (gkr_children depth children) fun msg =>
+    Charged.after (Vec.extend_from_slice core.clone.CloneU8 input (Vec.deref msg)) fun buf =>
+    Charged.after (lift (Array.to_slice
+    (Array.make 23#usize [
+      76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+      32#u8, 108#u8, 97#u8, 121#u8, 101#u8, 114#u8, 32#u8, 102#u8, 111#u8,
+      108#u8, 100#u8, 32#u8, 109#u8, 117#u8
+      ]))) fun lab =>
+      chargedScalar live d lab fuel buf desc cap
+
+theorem chargedGkrScalarRun :
+    (chargedGkrScalar live d desc fuel cap input req).run =
+      gkr_scalar live d input desc req fuel := by
+  cases req <;> rfl
+
+def chargedGkr : Charged (unitLimit .scalar) LiveResult :=
+  (chargedGkrScalar live d desc fuel cap input req).endWith fun
+  | none => ok none
+  | some val => do
+    let (post,x,used) := val
+    let room ← core.num.Usize.MAX - spent
+    if used > room then ok none
+    else
+      let total ← spent + used
+      ok (some (post,x,total))
+
+theorem chargedGkrRun :
+    (chargedGkr live d desc fuel cap input req spent).run =
+      gkr_draw live d input desc req fuel spent := by
+  cases req <;> rfl
+
+end
+end v13_kernel
