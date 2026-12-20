@@ -1866,6 +1866,9 @@ def main():
                        "V13FractionGroupData.lean.in", "V13FractionGroupWalk.lean.in",
                        "V13FractionGroupRun.lean.in", "V13FractionGroupSources.lean.in",
                        "V13FractionGroupPlan.lean.in", "V13FractionGroupInstall.lean.in",
+                       "V13FractionGroupPacket.lean.in", "V13FractionGroupSetup.lean.in",
+                       "V13FractionGroupRegistry.lean.in", "V13FractionGroupRates.lean.in",
+                       "V13FractionGroupService.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2750,7 +2753,12 @@ def main():
                      "BindingWalk.counters", "groupMessageSize", "groupMemberRead", "groupWrite",
                      "bindingSteps", "groupStored", "groupRun", "GroupRun.fill", "groupRestore",
                      "groupEmpty", "allGroupSources", "planPrefixLength", "planPrefixAccess",
-                     "planPrefixAgrees", "keyWorkExact", "jobWorkExact", "KeyWork.built", "JobWork.built"):
+                     "planPrefixAgrees", "keyWorkExact", "jobWorkExact", "KeyWork.built", "JobWork.built",
+                     "bindingOutput", "packetFromGroupsExact", "keyFromGroupsExact", "boundOnce",
+                     "publishedGroupsBound", "publishedUnique", "bindKeyExact", "bindPacketExact",
+                     "boundRegistryExact", "boundTypedExact", "boundBytesExact", "KeyWork.charge",
+                     "JobWork.charge", "KeyWork.totals", "JobWork.totals", "ServiceConfig.groupKey",
+                     "ServiceConfig.groupPacket", "ServiceConfig.boundInvokeExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
