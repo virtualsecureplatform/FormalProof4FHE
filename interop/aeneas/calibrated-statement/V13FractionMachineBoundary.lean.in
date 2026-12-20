@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def ClockCut (key : Trusted) (prog : ServiceMachine S) (k : ℕ)
+    (h : List (MachineEntry n S)) (last : S) (closed : Bool) :=
+  instructionCount h ≤ k ∧
+    (closed = false → pollService key prog (k-instructionCount h) last = none)
+
+theorem ClockCut.extend {e : MachineEntry n S} {k : ℕ}
+    (pay : e.reached.span ≤ k)
+    (done : ClockCut key prog (k-e.reached.span) history last closed) :
+    ClockCut key prog k (e::history) last closed := by
+  obtain ⟨room,stop⟩ := done
+  rw [ClockCut,show instructionCount (e::history) = e.reached.span + instructionCount history by
+    simp [instructionCount],← Nat.sub_sub]
+  exact ⟨by omega,stop⟩
+
+theorem FirstContact.waits {k : ℕ} (first : FirstContact key prog s v) (late : ¬v.span ≤ k) :
+    pollService key prog k s = none := by
+  cases h : pollService key prog k s with
+  | none => rfl
+  | some u =>
+    obtain ⟨h,le⟩ := (pollService_iff key prog).mp h
+    cases first.unique key prog h
+    exact (late le).elim
+
+theorem contactFits {k : ℕ} (v : Contact S) :
+    k - v.span ≤ fuel ↔ k ≤ fuel + v.span := Nat.sub_le_iff_le_add
+
+end
+end v13_kernel
