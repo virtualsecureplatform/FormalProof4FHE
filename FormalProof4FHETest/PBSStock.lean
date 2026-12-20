@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPinnedCertified
+import FormalProof4FHE.TFHE.PBSStairMass
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1735,6 +1735,16 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) {n : ℕ}
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
       os.length * (1/2^40) :=
   Pinned.certify48 t b rows os h
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 14 → Bool) :
+    0 < (Hybrid.base rows 13).real {x | ∀ W, Stair.separates t bits x W} :=
+  Stair.positive t bits rows
+
+example {L : Nibble.HistoryLog} {c : Native.Cipher} (h : Stair.realizes L 13)
+    (hc : Stair.finalRow c 13) :
+    Pinned.ready Stair.siteAt L 13 c ∧
+      ∀ d, Nibble.silent L 13 d → Gates.Renew.Direct.coeff c d = 0 :=
+  Stair.separate h hc
 end Conventional
 
 namespace ThreeNand

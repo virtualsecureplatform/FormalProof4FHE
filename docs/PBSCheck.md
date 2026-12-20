@@ -2100,6 +2100,31 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### A reachable dependent history
+
+[`Stair.positive`](../FormalProof4FHE/TFHE/PBSStairMass.lean)
+gives a strict separation between two ways of counting switch masks
+in the stock experiment. For each bit vector, take 14 NAND gates.
+Gate $j$ reads primary $j$ twice, with both register indices $2j$.
+A positive-mass set of original input masks gives the following result
+for **every** switch table.
+
+Write $x_i$ for the direction coordinate on the bottom switch row
+and first slot of suffix $i$. The first 13 requests respond by
+$x_j-\sum_{i<j}x_i$. The last responds by $\sum_{i<13}x_i$.
+The actual 32-bit primary mask words $0,2^{17},2^{32}-2^{17}$
+give coefficients $0,1,-1$ after the two copies are negated and
+added. The proof checks all seven switch rows.
+
+If all earlier responses are fixed, the last must be fixed as well.
+But adding one to response $j$ alone adds $2^{12-j}$ to the last.
+Thus positions 12, 8, 4 and 0 supply the four successive digits.
+`Pinned.passes` holds for these four positions and the full-history
+linear shift fails, even for stride 16. The specified mask tuple has
+probability $1/|\mathrm{MasksIn}(14)|$. This is an existence result.
+It gives neither a decryption failure nor a lower bound on the typical
+fraction of histories covered.
+
 ##### First misses covered by changes to earlier low bits
 
 For a fixed NAND program of length $G$, let $B$ be the probability

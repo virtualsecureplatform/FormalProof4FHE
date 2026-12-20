@@ -3907,6 +3907,14 @@ import FormalProof4FHE.TFHE.PBSPinnedCircuit
 import FormalProof4FHE.TFHE.PBSPinnedAvailable
 import FormalProof4FHE.TFHE.PBSPinnedStock
 import FormalProof4FHE.TFHE.PBSPinnedCertified
+import FormalProof4FHE.TFHE.PBSStairFields
+import FormalProof4FHE.TFHE.PBSStairRow
+import FormalProof4FHE.TFHE.PBSStairRows
+import FormalProof4FHE.TFHE.PBSStairRecurrence
+import FormalProof4FHE.TFHE.PBSStairGain
+import FormalProof4FHE.TFHE.PBSStairProgram
+import FormalProof4FHE.TFHE.PBSStairActual
+import FormalProof4FHE.TFHE.PBSStairMass
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

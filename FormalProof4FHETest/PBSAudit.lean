@@ -13,6 +13,42 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitStair : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.digit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.response_digit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.zero_field,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.signed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.response_one,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.part,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.per_suffix,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.response,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.total_coeff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.row_value,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.term,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.row_coeff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.more,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.prescribed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.triangular,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.sum_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.no_shift,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.amplification,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.unique,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.ready,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.separate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.length,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.read,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.newest,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.log_entry,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.current_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.history,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.last,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.occurs,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.mask_law,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.weight,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Stair.positive]
+
 private def pbsAuditCircuitPinned : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pinned.enabled_iff,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pinned.supported_patch,
@@ -5586,6 +5622,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitStair,
     pbsAuditCircuitPinned,
     pbsAuditCircuitNibble,
     pbsAuditCircuitParallel,
