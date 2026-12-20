@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAcceptScope
+import FormalProof4FHE.TFHE.PBSBandsConsumers
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1483,6 +1483,26 @@ example : Accept.whole 86 2453 2453 = false := by decide +kernel
 example : Accept.checkProgram 2 84 1 [(0,1),(0,2),(1,2),(3,4)] = true := by decide +kernel
 example : Accept.checkProgram 2 85 1 [(0,1),(0,2),(1,2),(3,4)] = false := by decide +kernel
 example : Accept.checkProgram 1 42 1 [(0,0),(1,2)] = false := by decide +kernel
+
+example : Bands.fits 2048 2455 46 9 = true := by decide +kernel
+example : Bands.fits 2049 2455 46 9 = false := by decide +kernel
+example : Bands.fits 1994 2395 61 9 = true := by decide +kernel
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os tail : List Op) (hc : Frontier.continues tail)
+    (hp : os.length ≤ 2048) (hn : (Cone.distinct n (tail++os)).length ≤ 5196) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 82 (tail++os))) ≤
+      (Cone.distinct n (tail++os)).length * (1/2^40) :=
+  Bands.extend82 bits t rows os tail hc hp hn
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os tail : List Op) (hc : Frontier.continues tail)
+    (hp : os.length ≤ 1994) (hn : (Cone.distinct n (tail++os)).length ≤ 5127) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 (tail++os))) ≤ 1/2^40 :=
+  Bands.extend78 bits t rows os tail hc hp hn
+
+example : (Bands.unused 1 [(0,1),(3,1),(1,0),(0,1)]).card = 1 := by decide +kernel
+example : (Bands.unused 1 [(1,2),(0,1)]).card = 2 := by decide +kernel
 end Conventional
 
 namespace ThreeNand

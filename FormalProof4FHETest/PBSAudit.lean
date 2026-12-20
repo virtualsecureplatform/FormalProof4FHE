@@ -13,6 +13,55 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitBands : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.head,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.shift,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.rotated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.promote,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.estimate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.price,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.prob,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.peel,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.one,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.many,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.last,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.rank,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.range,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.interval,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.supply,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.per82,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.per84,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.per85,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.per86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.joint,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.joint76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.joint77,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.joint78,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.suffix82,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.suffix86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.suffix76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.suffix78,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.nohit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.spare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.next,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.cache,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend82,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend84,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend85,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend77,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.extend78,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.used,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.profile,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.consumers82,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.consumers86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.consumers76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bands.consumers78]
+
 private def pbsAuditCircuitAccept : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.by_link,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.chain_sound,
@@ -4892,6 +4941,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitBands,
     pbsAuditCircuitAccept,
     pbsAuditCircuitNarrow,
     pbsAuditCircuitAngleCount,

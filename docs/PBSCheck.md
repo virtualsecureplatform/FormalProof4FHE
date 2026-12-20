@@ -1935,6 +1935,70 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Branching prefixes and linked continuations
+
+Let the prefix contain up to $k$ NAND instructions with any wiring.
+Each later NAND reads the preceding result on at least one side.
+Its other operand may be any available wire. Let $G$ be the total
+count after caching duplicates. The [combined bound](../FormalProof4FHE/TFHE/PBSBandsPrograms.lean)
+applies to all outputs of the original program under the same
+primitive sampling and arithmetic contracts.
+
+| Maximum prefix $k$ | $b$ | Maximum $G$ | Strict radius | Joint failure |
+|---:|---:|---:|---:|---:|
+| 2,048 | 2,455 | 5,196 | $1/82$ | $G/2^{40}$ |
+| 2,048 | 2,455 | 5,195 | $1/84$ | $G/2^{40}$ |
+| 2,048 | 2,455 | 5,193 | $1/85$ | $G/2^{40}$ |
+| 2,048 | 2,455 | 5,180 | $1/86$ | $G/2^{40}$ |
+| 2,012 | 2,415 | 5,136 | $1/76$ | $2^{-40}$ |
+| 2,005 | 2,407 | 5,135 | $1/77$ | $2^{-40}$ |
+| 1,994 | 2,395 | 5,127 | $1/78$ | $2^{-40}$ |
+
+**Why duplicates are allowed.** The last result may refer back to an
+older wire after caching. The [invariant](../FormalProof4FHE/TFHE/PBSBandsCache.lean)
+says that either the last output has relative index zero or the
+compressed prefix uses fewer than $k$ slots. In the second case
+even a new pair of old operands fits in the prefix. Once a gate is
+inserted, a read of that gate creates a pair with a new largest
+endpoint.
+
+**More general graphs.** For a schedule of distinct pairs, the
+[per-gate](../FormalProof4FHE/TFHE/PBSBandsTable.lean) and
+[joint](../FormalProof4FHE/TFHE/PBSBandsJoint.lean) results require
+only the [profile test](#removing-certified-gates-from-the-remaining-sum)
+with the indicated $k,b$. At an endpoint $a$ used as the larger
+operand in $d_a\ge2$ pairs, count all $t_a$ pairs with larger operand
+at most $a$. It suffices that $t_a\le k$ or $t_a+d_a\le b$.
+For example, let $m$ be the length of a prefix of distinct pairs and
+$u$ the number of its gate outputs unused within this prefix.
+The [count of later uses](../FormalProof4FHE/TFHE/PBSBandsUnused.lean)
+gives $t_a+d_a\le m+u$ inside the prefix. Consequently
+[$m+u\le b$ suffices](../FormalProof4FHE/TFHE/PBSBandsConsumers.lean)
+before a linked continuation. When all but one result are used,
+the first row permits **2,454** distinct gates before that continuation.
+
+**Calculation.** For $b+4e\le2639$, use the
+[two-neighbor estimate](#counting-the-difference-of-two-probes)
+at each repeated endpoint. For the first $k$ pairs we may also
+[move a vertex](../FormalProof4FHE/TFHE/PBSBandsPromote.lean)
+to the front of the comparison order. Moving one vertex costs
+a factor of 2,048, one term for each possible initial cell.
+With $i$ vertices moved, the estimate uses $e+11i$.
+[The finite test](../FormalProof4FHE/TFHE/PBSBandsEstimate.lean)
+rules out the need for $m$ moves provided
+
+$$
+   2(m+1)k+45m^2 < m(2(b+1)+45).
+$$
+
+After the prefix, a group with just one pair can instead use the
+[discounted list bound](../FormalProof4FHE/TFHE/PBSBandsLeaf.lean).
+The [combined sum](../FormalProof4FHE/TFHE/PBSBandsRank.lean)
+is at most the linked estimate below plus $(b-2)2^{-e}$.
+The table uses $m=9$, $e=46$ for the first four rows and
+$e=56,58,61$ respectively for the last three. The counts concern
+the proof order. No ciphertext is generated a second time.
+
 ##### Counting the difference of two probes
 
 [The arbitrary wiring theorem](../FormalProof4FHE/TFHE/PBSNarrowPrefix.lean)
