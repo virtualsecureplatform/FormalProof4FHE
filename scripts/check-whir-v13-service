@@ -2206,7 +2206,11 @@ def main():
                        "V13FractionReadWeightsMatrix.lean.in", "V13FractionReadWeightsStep.lean.in",
                        "V13FractionReadWeightsLoop.lean.in", "V13FractionReplayProfile.lean.in",
                        "V13FractionReplaySame.lean.in", "V13FractionReplayOpen.lean.in",
-                       "V13FractionReplayTail.lean.in",
+                       "V13FractionReplayTail.lean.in", "V13FractionCheckProject.lean.in",
+                       "V13FractionCheckFollow.lean.in", "V13FractionCheckAfter.lean.in",
+                       "V13FractionCheckAlign.lean.in", "V13FractionCheckRoot.lean.in",
+                       "V13FractionCheckRespond.lean.in", "V13FractionCheckVerifier.lean.in",
+                       "V13FractionCheckReceipt.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3486,7 +3490,11 @@ def main():
                      "rawBatchAligned", "rawTable", "rawEtaAligned", "rawReadyAligned",
                      "rawWeightWordExact", "rawWeightShortExact", "rawWeightCell", "rawWeightEntry",
                      "rawWeightLoop", "rawWeights", "replayProfile", "continuationResponses",
-                     "continuationIndependent", "replayOpenExact", "replayTailSteps", "replayTailAligned"):
+                     "continuationIndependent", "replayOpenExact", "replayTailSteps", "replayTailAligned",
+                     "BatchRead.columns", "BatchRead.claims", "BatchRead.opening",
+                     "Aligned.followReturned", "rawBodySteps", "replayBodyAligned", "rawResponseSteps",
+                     "replaySubmittedAligned", "replayVerifierAligned", "ResponseReceipt.unique",
+                     "replayVerifierReceipt"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

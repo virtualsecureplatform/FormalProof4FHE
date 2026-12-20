@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+
+open WhirOodBinding (Auxiliary)
+open WhirInstanceFrame (weights)
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18)
+    (hashes : ChallengeSpec sha domain (shared w))
+    (a g : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (y : WhirReady) (t : Input × K) (tab : Table)
+local notation "Proof" => body.Body.proof b
+local notation "Beta" => WhirBatch.beta x
+local notation "Shape" => PreparedContinuation Proof Expected Root Inst tab
+local notation "Tail" => whir_tail ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix domain () desc y Beta b Expected br ks a g
+
+
+open scoped Classical
+variable (src : Slice lanes.Gate × lanes.ledger.LedgerAt)
+local notation "Columns" => WhirColumns.columns cachedBuilder src
+local notation "Claims" => whir_claims whirMatrix ()
+local notation "StepBeta" => whir_batch ops fork whirField domain () desc frames v f bl dr b
+local notation "Main" => whir_body ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix cachedBuilder domain () desc f
+local notation "Part" => (fun curr => reportResult (Main curr b Expected bl dr br ks src a g))
+local notation "Whole" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix cachedBuilder domain () desc frames v f b bl dr br ks src a g
+
+
+variable (frozen : FrozenJob) (r : ServiceRequest) {out : Option WhirReport}
+local notation "Reply" => responseAt w a g frozen (ServiceRequest.output r) (ServiceRequest.fields r)
+local notation "Entry" => ExactEnvelope (FrozenJob.output frozen) (Vec.deref (FrozenJob.prior frozen))
+  (ServiceRequest.output r) (ServiceRequest.fields r)
+
+structure ResponseReceipt (w : World) (ha hg : PackedWords) (job : FrozenJob)
+    (req : ServiceRequest) (answer : Bool) (ls : SeedLog) : Prop where
+  returned : responseBit (responseAt w ha hg job req.output req.fields) = ok answer
+  replay : ∃ z, SeedRun w (replayVerifier ha hg job req) z ls ∧ z.isSome = answer
+  work : BelowBill ls 7336 3049837 443928 4004681
+  accepted : answer = true → ∃ result,
+    responseAt w ha hg job req.output req.fields = ok (some result) ∧ ReplayReport result ()
+
+theorem ResponseReceipt.unique {answer : Bool} {ls more : SeedLog}
+    (left : ResponseReceipt w a g frozen r answer ls)
+    (right : ResponseReceipt w a g frozen r answer more) : ls = more := by
+  obtain ⟨_,p,_⟩ := left.replay
+  obtain ⟨_,q,_⟩ := right.replay
+  exact (Prod.mk.inj (p.symm.trans q)).2
+
+theorem replayVerifierReceipt {answer : Bool}
+    (room : frozen.prior.val.length ≤ 117143) (run : responseBit Reply = ok answer) :
+    ∃! ls, ResponseReceipt w a g frozen r answer ls := by
+  obtain ⟨_,sent,_⟩ := (returnedBind ..).mp (show responseBit Reply = ok answer from run)
+  obtain ⟨report,z,ls,call,path,same,bill⟩ := replayVerifierAligned a g frozen r room sent
+  have bit := ((reportBit call).1.symm.trans run)
+  have parsed := Result.ok.inj bit
+  rw [responseCharges] at bill
+  suffices h : ResponseReceipt w a g frozen r answer ls from
+    ⟨ls,h,fun _ other => other.unique a g frozen r h⟩
+  refine ⟨run,⟨z,path,?_⟩,bill,?_⟩
+  · cases same <;> exact parsed
+  intro yes
+  cases same with
+  | none => cases parsed.trans yes
+  | some checked => exact ⟨_,call,checked⟩
+end
+end v13_kernel
