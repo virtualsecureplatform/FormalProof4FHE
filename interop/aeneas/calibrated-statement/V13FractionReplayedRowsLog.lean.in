@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirNativeFractionMaskTransform (strided)
+noncomputable section
+
+/-- The request offset chooses the base backend. All non-primary marks
+ignore this choice. This allows even the two commitments to the last row
+to be accounted for separately. -/
+def ServiceScratch.occupied (tmp : ServiceScratch) (pick : ℕ → Row) :
+    List RequestMark → ℕ → ℕ
+  | [], _ => 0
+  | mark :: tail, offset =>
+    tmp.slotCount (pick offset) mark.kind + tmp.occupied pick tail (offset+1)
+
+variable (tmp : ServiceScratch) (pick : ℕ → Row) (log : List RequestMark) (offset : ℕ)
+
+theorem ServiceScratch.occupiedBound :
+    tmp.occupied pick log offset ≤ measuredRows butterflyRate log := by
+  induction log generalizing offset with
+  | nil => exact le_rfl
+  | cons mark tail ih =>
+    simp only [ServiceScratch.occupied,measuredRows,List.map_cons,List.sum_cons]
+    exact Nat.add_le_add (tmp.slotCountBound _ _) (ih _)
+
+theorem ServiceScratch.occupiedResume (more : List RequestMark) :
+    tmp.occupied pick (log ++ more) offset =
+      tmp.occupied pick log offset + tmp.occupied pick more (offset + log.length) := by
+  induction log generalizing offset with
+  | nil => simp only [List.nil_append,List.length_nil,Nat.add_zero,occupied,Nat.zero_add]
+  | cons mark tail ih =>
+    rw [List.cons_append,occupied,occupied,ih,List.length_cons,← Nat.add_assoc]
+    rw [show offset + 1 + tail.length = offset + (tail.length+1) by omega]
+
+/-- A flat schedule covers every prefix of the actual retry trace.
+Neither the address function nor row data need to be reconstructed
+from a public counter. -/
+theorem RowBudget.occupied {attempts : ℕ} (budget : RowBudget log attempts) :
+    tmp.occupied pick log offset ≤ 13565952 * attempts :=
+  (tmp.occupiedBound pick log offset).trans budget.counts.2.2.2
+end
+end v13_kernel

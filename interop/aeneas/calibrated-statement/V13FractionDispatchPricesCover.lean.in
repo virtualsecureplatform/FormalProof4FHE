@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open resources (ResourceWeights CappedResources)
+open lift_budget
+open WhirGroupSlots (Row)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {R K T : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (retry : U64)
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {start finish : K → R} {checks : List (CheckTicket n)} {balance : U128}
+    {events : List (Sum Pair (LocalTry n))}
+    {recorded : HostMemory (T × Option v13_kernel.retry.RetryLimit)}
+    (q : CappedResources) {fresh attempts words : ℕ}
+    {pairs : List Pair} {bs sw : Slice ProductPair} {marks : List RequestMark}
+local notation "MeterAt" => control.Account.work (ClientMemory.account (HostMemory.client recorded))
+local notation "Jobs" => attemptList events
+
+
+variable {input : Slice U8} {extra : U128} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {bill : traffic.Measurement} {payload : List PayloadStep}
+    {result : traffic.SessionCost}
+
+theorem ReachedOperations.dispatch {workload : ModelWork}
+    (run : ReachedOperations c q bs sw pairs fresh attempts words workload marks)
+    (paid : PricedSession input extra q rates base w bill payload result) :
+    DispatchCharges c tmp q bs sw pairs fresh attempts words workload marks rates result := by
+  obtain ⟨tracks,writes,used,cap,sched⟩ := run
+  refine ⟨tracks,writes,used,cap,?_⟩
+  intro a d ap dp
+  obtain ⟨setup,entries,start,native,all⟩ := sched a d ap dp
+  refine ⟨setup,entries,start,native,?_⟩
+  intro key install pick
+  -- The registry count is independent of all coefficients and proof rows.
+  let enc : EncodingBatch :=
+    ⟨⟨key,fun _ _ => 0⟩,fun j => ⟨install j,fun _ _ => 0⟩,
+      fun _ => ⟨fun _ _ => tmp.transforms 0,fun _ _ => 0⟩⟩
+  have cover := (all enc rates _ (tmp.occupiedBound pick marks 0)).1
+  rw [dispatchOperationsExact] at cover
+  exact ⟨cover,paid.covers _ cover,paid.fits⟩
+
+def DispatchUsage (checks : List (CheckTicket n)) (initial final : K → R)
+    (events : List (Sum Pair (LocalTry n))) (mem : HostMemory (T × Option v13_kernel.retry.RetryLimit))
+    (q : CappedResources) (rates : ResourceWeights) (quote : traffic.SessionCost) : Prop :=
+  let w := mem.client.account.work
+  let jobs := attemptList events
+  ∃! rows, ∃ batch tape log bs sw,
+    BilledPath c tmp dst m which ops spec initial jobs tape final batch log rows ∧
+    SelectedEvaluations m which initial events tape final ∧
+    DispatchCharges c tmp q bs sw (pbsSchedule m which initial events).2
+      w.installations.val jobs.length (readTape tape).length
+      (cumulativeUse (observedWork w) (verifierLog c checks) rows.flatten log (publishedBytes jobs))
+      rows.flatten rates quote
+
+theorem ReachedUsage.dispatch
+    (usage : ReachedUsage c tmp dst m which ops spec checks start finish events recorded q)
+    (paid : PricedSession input extra q rates base w bill payload result) :
+    DispatchUsage c tmp dst m which ops spec checks start finish events recorded q rates result := by
+  obtain ⟨rows,⟨batch,tape,log,bs,sw,path,chosen,charges⟩,_⟩ := usage
+  refine ⟨rows,⟨batch,tape,log,bs,sw,path,chosen,charges.dispatch c tmp q paid⟩,?_⟩
+  rintro ys ⟨_,_,_,_,_,other,_⟩
+  exact (other.determined c tmp dst m which ops spec path rfl).2
+end
+end v13_kernel

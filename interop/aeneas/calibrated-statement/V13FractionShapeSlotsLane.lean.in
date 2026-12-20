@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open CachedFFT
+open SparseFFT (pad low high goldPair)
+noncomputable section
+
+variable {b k d : ℕ} {fit : d ≤ b+k} {bits : b+k ≤ 20} {backend : FFTBackend}
+    {height : U32} {width : Usize} {src dst : Vec Goldilocks} {slots : ℕ}
+
+theorem transformVectorSlots
+    (run : transformVector backend fit bits src height width = ok (dst,slots)) :
+    slots = rowSlots backend d (b+k) bits := by
+  unfold transformVector at run
+  split at run
+  · rw [(runRowSlots backend _ _ fit bits _).1,bind_tc_ok] at run
+    exact (Prod.mk.inj (Result.ok.inj run)).2.symm
+  contradiction
+
+def fourSlots (fft : MaskFFT) (d n : ℕ) (size : n ≤ 20) :=
+  ∑ j, rowSlots (fft j) d n size
+
+theorem fourSlotsBound (fft : MaskFFT) (d n : ℕ) (room : d ≤ n) (size : n ≤ 20) :
+    fourSlots fft d n size ≤ 4 * denseSlots n := by
+  have h := Finset.sum_le_sum (s := Finset.univ)
+    (fun (j : Fin 4) _ => rowSlotsBound (fft j) d n room size)
+  simpa only [fourSlots,Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul] using h
+
+theorem BatchCount.fixed {C : Type} {ops : transform_input.Columns C} {source : C}
+    {fft : MaskFFT} {rows : Fin 4 → ℕ → Goldilocks} {order : Equiv.Perm (Fin 4)}
+    {len depth : Usize} {bill : Fin 4 → ℕ × ℕ}
+    (paid : BatchCount ops source fit bits fft rows order len depth width bill) :
+    (∑ j, (bill j).2) = fourSlots fft d (b+k) bits := by
+  have each := fun j => transformVectorSlots (paid.actual j)
+  simp only [each,fourSlots]
+  exact Equiv.sum_comp order (fun j => rowSlots (fft j) d (b+k) bits)
+end
+end v13_kernel

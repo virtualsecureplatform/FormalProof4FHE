@@ -2585,6 +2585,15 @@ def main():
                        "V13FractionSealedTreesSeal.lean.in", "V13FractionSealedTreesProver.lean.in",
                        "V13FractionSealedTreesKey.lean.in", "V13FractionTreeRateSerial.lean.in",
                        "V13FractionTreeRateIndexed.lean.in", "V13FractionTreeRateAdvice.lean.in",
+                       "V13FractionRowTraceSchedule.lean.in", "V13FractionRowTracePath.lean.in",
+                       "V13FractionUsedTransformsPricing.lean.in",
+                       "V13FractionReachedInvoiceView.lean.in",
+                       "V13FractionReachedInvoiceSession.lean.in", "V13FractionShapeSlotsPlan.lean.in",
+                       "V13FractionShapeSlotsRow.lean.in", "V13FractionShapeSlotsLane.lean.in",
+                       "V13FractionShapeSlotsCharge.lean.in", "V13FractionReplayedRowsSlot.lean.in",
+                       "V13FractionReplayedRowsBatch.lean.in", "V13FractionReplayedRowsLog.lean.in",
+                       "V13FractionDispatchPricesUsage.lean.in", "V13FractionDispatchPricesCover.lean.in",
+                       "V13FractionDispatchPricesLedger.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4206,7 +4215,19 @@ def main():
                      "SpongeSpec.Frame.sendSample", "ServiceConfig.treeKeyExact",
                      "ServiceConfig.treeProduce", "serialTreeEvent", "registeredTreeSerial",
                      "indexedTreeEvent", "registeredTreeIndexed", "serialTreeWithAdvice",
-                     "indexedTreeWithAdvice"):
+                     "indexedTreeWithAdvice", "scheduledRowsExact", "measuredRowsAppend", "Within.rows",
+                     "RowBudget.append", "scheduledCosts", "RowBudget.counts", "RowBudget.reconcile",
+                     "RowBudget.resume", "EncodingBatch.registrySlotsBound", "TransformReport.reached",
+                     "BilledJob.rowBudget", "BilledPath.rowBudget", "OperationCounts.Covers.reached",
+                     "PricedOperations.reached", "ResourcePath.reached", "DirectInvoice.reached",
+                     "LedgerReturn.reached", "countedFFTSlots", "runRowSlots", "rowSlotsBound",
+                     "transformVectorSlots", "fourSlotsBound", "BatchCount.fixed", "rowChargeSlots",
+                     "ProofBatch.cellSlots", "treeChargeSlots", "packetChargeSlots",
+                     "EncodingBatch.registryExact", "ServiceScratch.slotCountBound",
+                     "ServiceScratch.primaryCharge", "FourExecutions.usage", "ServiceScratch.maskCharge",
+                     "ServiceScratch.foldCharges", "ServiceScratch.occupiedBound",
+                     "ServiceScratch.occupiedResume", "RowBudget.occupied", "dispatchOperationsExact",
+                     "ReachedOperations.dispatch", "ReachedUsage.dispatch", "LedgerReturn.dispatch"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

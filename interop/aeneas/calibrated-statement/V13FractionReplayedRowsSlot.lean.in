@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirNativeFractionMaskTransform (strided)
+noncomputable section
+
+/-- An index is needed only for a primary row. This works for every
+assignment, including the second use of row three on installation. -/
+def ServiceScratch.slotCount (tmp : ServiceScratch) (i : Row) : RequestClass → ℕ
+  | .primary => rowSlots (tmp.transforms i) 15 17 (by decide)
+  | .mask => fourSlots tmp.mask 15 17 (by decide)
+  | .fold1 => fourSlots tmp.mask 13 16 (by decide)
+  | .fold2 => fourSlots tmp.mask 10 15 (by decide)
+  | .fold3 => fourSlots tmp.mask 7 14 (by decide)
+  | _ => 0
+
+variable (tmp : ServiceScratch) (i : Row)
+
+theorem ServiceScratch.slotCountBound (k : RequestClass) :
+    tmp.slotCount i k ≤ rowPrice butterflyRate k := by
+  cases k
+  all_goals first
+    | exact le_rfl
+    | exact rowSlotsBound (tmp.transforms i) 15 17 (by decide) (by decide)
+    | exact fourSlotsBound tmp.mask 15 17 (by decide) (by decide)
+    | exact fourSlotsBound tmp.mask 13 16 (by decide) (by decide)
+    | exact fourSlotsBound tmp.mask 10 15 (by decide) (by decide)
+    | exact fourSlotsBound tmp.mask 7 14 (by decide) (by decide)
+
+theorem ServiceScratch.primaryCharge (a : AuxWords) :
+    let value := unpackBank a
+    let backend := tmp.transforms i
+    let fit : 15 ≤ 15+2 := by decide
+    let bits : 15+2 ≤ 20 := by decide
+    ColumnExecution (b := 15) (k := 2) (d := 15) baseColumns a 0#usize value backend
+      fit bits 32768#usize 15#usize 4#usize ∧
+    transformVector (b := 15) (k := 2) (d := 15) backend fit bits (columnWords value 32768#usize)
+      (UScalar.cast .U32 15#usize) 4#usize =
+      ok (transformedWords (b := 15) (k := 2) (d := 15) value backend fit bits,
+        tmp.slotCount i .primary) := by
+  have done := runBaseColumn (tmp.transforms i) a (unpackBank a) (fun _ _ => rfl)
+  obtain ⟨slots,run,_⟩ := done.count
+  rw [transformVectorSlots run] at run
+  exact ⟨done,run⟩
+end
+end v13_kernel
