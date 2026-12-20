@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+section
+variable (save bs sw old trace)
+def PbsReceipt :=
+  ∃ first s, Initialized (pair.1.body + pair.2.body) first ∧
+    WriterLoop (pbsBody pair built cpu e bs save) (firstState save first,0#usize) s 728 ∧
+    PbsChain built cpu e key pair bs save (List.finRange 728) (blankTrace pair)
+      (firstState save first) s ∧
+    old = s.acc ∧ PbsSwitch built cpu e key sw s Saved trace
+
+structure PbsEvaluation : Prop where
+  run : pbs.evaluate accWord productWord Engine () bs sw (pack pair) save = ok (trace,old)
+  final : ProductRows old (Saved).1
+  states : PbsTrace built cpu key save Saved trace
+  output : ∀ i : Usize, ∀ small : i.val < 729,
+    accumulator.output accWord trace.body trace.increment i =
+      ok (wordAt (packOutput ResultAt) ⟨i.val,small⟩)
+  calls : PbsReceipt pair built cpu e key old bs sw save trace
+end
+
+/-- The extracted controller produces all words of the canonical
+public PBS. With recording enabled it also produces the saved
+rounds used to commit the witness. -/
+theorem PbsKey.evaluate (h : PbsKey built cpu key bs sw) (save : Bool) :
+    ∃ out trace, PbsEvaluation pair built cpu e key out bs sw save trace := by
+  obtain ⟨old,init,started⟩ := pbsInitial pair built cpu e
+  have ready : PbsState save 0 (firstState save old) (blankTrace pair) :=
+    PbsState.initial pair started (freshEmpty save)
+  obtain ⟨s,sweep,path,history,state⟩ := h.rounds pair built cpu e key ready
+  obtain ⟨trace,last,rows,switched⟩ := h.finish built cpu e key state
+  refine ⟨s.acc,trace,pbsDriver pair built cpu e init sweep last,state.current,rows,?_,
+    old,s,started,path,history,rfl,switched⟩
+  intro i lt
+  rw [← productOutput built cpu key pair]
+  exact accOutputAt rows.increment rows.bias lt
+
+end
+end v13_kernel
