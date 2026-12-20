@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+theorem probeIndexMut (v : Slice U64) (old : U64) (get : Slice.index_usize v 1#usize = ok old) :
+    Vec.index_mut (core.slice.index.SliceIndexUsizeSlice U64) (productVec v) 1#usize =
+      ok (old,Slice.set v 1#usize) := by
+  change Slice.index_mut_usize v 1#usize = _
+  rw [Slice.index_mut_usize,get,bind_tc_ok]
+
+theorem probeEdit :
+    ∃ old, Vec.index_mut (core.slice.index.SliceIndexUsizeSlice U64)
+      (productVec (packProduct 0)) 1#usize =
+      ok (old,Slice.set (packProduct 0) 1#usize) := by
+  obtain ⟨old,get,_,_⟩ := (packedProduct 0).read (i := 1#usize) (k := 1) rfl
+  exact ⟨old,probeIndexMut _ _ get⟩
+
+theorem probeReady :
+    ∃ row, e.plan.forward () probeVector = ok row ∧ ProductRow row (ntt probePolynomial) ∧
+      key_setup.agrees productWord probePermutation row = ok true ∧
+      ∃ step, laneField step = probeRoot^2 ∧
+        WriterLoop (probeCheck row step) (455906449640507599#u64,0#usize) true 1024 := by
+  obtain ⟨row,run,read⟩ := e.forward probeMonomial
+  rw [planForwardExact,keyForwardExact] at read
+  obtain ⟨okShape,check,eq,cost⟩ := probeAgreement read
+  have yes := eq.mpr rfl
+  exact ⟨row,run,read,by rwa [yes] at check,cost yes⟩
+
+theorem probeRun :
+    key_setup.probe productWord (pbsPlan built cpu e) probePermutation () = ok true := by
+  obtain ⟨old,edit⟩ := probeEdit
+  obtain ⟨row,run,_,okRow,_⟩ := probeReady built cpu e
+  simp only [key_setup.probe,productWord,pbsPlan,bind_tc_ok,edit,lift]
+  change (do let y ← e.plan.forward () probeVector
+             key_setup.agrees productWord probePermutation y) = _
+  rw [run,bind_tc_ok,okRow]
+
+end
+end v13_kernel

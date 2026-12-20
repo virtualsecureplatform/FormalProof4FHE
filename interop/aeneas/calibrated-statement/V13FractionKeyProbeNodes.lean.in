@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+def probePolynomial : Polynomial := fun j => if j = 1 then 1 else 0
+
+def probeRoot : Goldilocks := 455906449640507599
+
+def oddProbe (j : ℕ) : Goldilocks := probeRoot ^ (2*j+1)
+
+theorem probeMapping (k : Fin 1024) :
+    ntt probePolynomial (reverseIndex 10 k) = oddProbe k.val := by
+  rw [ntt,Finset.sum_eq_single (1 : Fin 1024)]
+  · simp only [probePolynomial,ite_true,one_mul,NTTButterfly.nodes,probeInvolution,
+      oddProbe,probeRoot]
+    exact pow_one _
+  · intro b _ ne
+    rw [probePolynomial,ite_eq_right ne,zero_mul]
+  simp
+
+theorem probeInitial : laneField 455906449640507599#u64 = oddProbe 0 := by
+  rw [oddProbe,Nat.mul_zero,Nat.zero_add,pow_one,probeRoot,laneField]
+  change ((455906449640507599 : ℕ) : Goldilocks) = _
+  rw [Nat.cast_ofNat]
+
+theorem probeZero : laneField 0#u64 = 0 := Nat.cast_zero
+
+theorem probeStep : ∃ step, lanes.lane_mac 0#u64 455906449640507599#u64 455906449640507599#u64 =
+    ok step ∧ laneField step = probeRoot^2 := by
+  obtain ⟨s,call,val⟩ := laneMacExact 0#u64 455906449640507599#u64 455906449640507599#u64
+  exact ⟨s,call,by rw [val,probeZero,zero_add,probeInitial,oddProbe,Nat.mul_zero,
+    Nat.zero_add,pow_one,sq]⟩
+
+theorem probeNext {step expect : U64} (n : ℕ) (byTwo : laneField step = probeRoot^2)
+    (atN : laneField expect = oddProbe n) :
+    ∃ y, lanes.lane_mac 0#u64 expect step = ok y ∧ laneField y = oddProbe (n+1) := by
+  obtain ⟨y,call,val⟩ := laneMacExact 0#u64 expect step
+  refine ⟨y,call,?_⟩
+  rw [val,atN,byTwo,probeZero,zero_add,oddProbe,oddProbe,← pow_add,show 2*n+1+2 = 2*(n+1)+1 by omega]
+
+end
+end v13_kernel
