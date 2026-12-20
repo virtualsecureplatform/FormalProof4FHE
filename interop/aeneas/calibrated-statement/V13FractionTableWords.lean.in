@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+/-- Interpret the transparent slice as canonical Solinas words.
+Only canonical words reach the native plan. -/
+def tableWords (x : Slice U64) := x.val.map (fun a => storedWord a.bv.toFin)
+
+def tableBuffer (v : List Word) := packProduct (fun i => view v i.val)
+
+theorem tableWord (x : Goldilocks) :
+    storedWord (encodeWord x).bv.toFin = NativeGoldNttInverse.word x := by
+  rw [← word_value (storedWord _), NativeGoldSolinas.canonical_value,nativeWord]
+
+theorem tableWords_pack (p : Polynomial) : tableWords (packProduct p) = encode (n:=10) p := by
+  apply List.ext_getElem
+  · rw [tableWords,List.length_map,(packedProduct p).length,encode_len]
+    decide
+  intro i h j
+  have le : i < 1024 := by rw [encode_len] at j; exact j
+  have get : (packProduct p).val[i]? = some (encodeWord (p ⟨i,le⟩)) :=
+    (productOfFn (n:=1024) (by scalar_tac) (fun k => encodeWord (p k))).2 ⟨i,le⟩
+  have valid : i < (packProduct p).val.length := by rw [(packedProduct p).length]; exact le
+  rw [List.getElem?_eq_getElem valid] at get
+  simp only [tableWords,List.getElem_map,Option.some.inj get,tableWord,encode,List.getElem_ofFn,
+    Function.comp_apply]
+
+theorem tableWords_buffer (v : List Word) (len : v.length = 1024) :
+    tableWords (tableBuffer v) = v := by
+  rw [tableBuffer,tableWords_pack]
+  apply List.ext_getElem (by rw [encode_len,len]; decide)
+  intro i hi hj
+  simp only [encode,List.getElem_ofFn,Function.comp_apply,view,List.getElem?_eq_getElem hj,
+    Option.getD_some,word_value]
+
+theorem tableBuffer_read (v : List Word) (len : v.length = 1024) (i : Fin 1024) :
+    ∃ x, (tableBuffer v).val[i.val]? = some x ∧ x.val = (v[i.val]'(by rw [len]; exact i.isLt)).val := by
+  unfold tableBuffer packProduct
+  refine ⟨_,(productOfFn (n:=1024) (by scalar_tac)
+    (fun i => encodeWord (view v i.val))).2 i,?_⟩
+  have valid : i.val < v.length := by rw [len]; exact i.isLt
+  simp only [view,List.getElem?_eq_getElem valid,Option.getD_some,encodeWord,U64.ofNatCore_val_eq,
+    value,ZMod.val_natCast]
+  exact Nat.mod_eq_of_lt (v[i.val].isLt)
+
+end
+end v13_kernel

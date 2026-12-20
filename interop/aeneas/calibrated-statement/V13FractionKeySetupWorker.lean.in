@@ -14,23 +14,21 @@ variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
 
 variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
 
-/-- The canonical coefficient slice enters the same forward transform
-as a product digit. Both dispatch choices agree as field maps. -/
+/-- The worker now gives the original slice to the plan. Its standard
+input normalization takes 1024 steps. Both dispatch choices agree as
+field maps even for lazy input representatives. -/
 def KeyForward (a : Slice U64) (p : Polynomial) (b : Slice U64) :=
   WriterLoop normalizeWorker (a,0#usize) (packProduct p) 1024 ∧
-    e.plan.forward () (packProduct p) = ok b ∧ ProductRow b (planForward built cpu.key p)
+    e.plan.forward () a = ok b ∧ ProductRow b (planForward built cpu.key p)
 
 theorem keyPolynomial (read : ProductRow input p) :
-    ∃ b, key_setup.polynomial productWord e.plan () input = ok b ∧
-      KeyForward built cpu e input p b := by
-  obtain ⟨loop,path⟩ := keyNormalized read
-  obtain ⟨out,go,stored⟩ := e.forward (packedProduct p)
-  refine ⟨out,?_,path,go,?_⟩
-  · rw [key_setup.polynomial,loop,bind_tc_ok,go]
+    ∃ b, e.plan.forward () input = ok b ∧ KeyForward built cpu e input p b := by
+  obtain ⟨out,go,stored⟩ := e.forward read
+  refine ⟨out,go,(keyNormalized read).2,go,?_⟩
   rwa [planForwardExact,← planForwardExact built cpu.digit]
 
 structure RowPreparation (raw : ProductPair) (v : Acc) (final : ProductPair) : Prop where
-  execute : key_setup.prepare productWord e.plan () raw = ok final
+  execute : key_setup.prepare e.plan () raw = ok final
   original : ProductRows raw v
   stored : ProductRows final (preparedRow built cpu v)
   calls : ∃ a b x y, raw = productPair a b ∧ final = productPair x y ∧

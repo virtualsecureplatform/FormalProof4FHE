@@ -1085,6 +1085,48 @@ fn horner(gamma: Cell, c0: Cell, c1: Cell, c2: Cell, c3: Cell, pad: Cell) -> Cel
         mac, "gold_arithmetic::add_reduce(acc, gold_arithmetic::mul_reduce(x, y))") + "}\n"
 
 
+def table_adapter(source):
+    """Translate the field normalization loop and both PBS table wrappers."""
+    algebra = source / "algebra/src"
+    field = (algebra / "field/mod.rs").read_text()
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    module = (algebra / "transformation/concrete.rs").read_text()
+    prime = module.split("pub mod prime64 {", 1)[1]
+
+    def unique(pattern, text):
+        item, = re.findall(pattern, text, re.M | re.S)
+        return item
+
+    chunk = unique(r"^pub fn canonicalize_chunk<F: Field>.*?^}", field)
+    wrapper = unique(r"^pub struct Goldilocks\(u64\);", gold)
+    canonical = unique(r"^    fn canonicalized\(self\) -> Self \{.*?^    }",
+                       unique(r"^impl Field for Goldilocks \{.*?^}", gold))
+    table = unique(r"^    impl<F> AbstractNTT<F> for ConcreteTable<F>.*?^    }", prime)
+    forward = unique(r"^        fn transform_slice\(.*?^        }", table)
+    inverse = unique(r"^        fn inverse_transform_slice\(.*?^        }", table)
+    # The reduced Field interface uses the same transparent word type
+    # across the mutable view. The native library is represented by
+    # three separate callbacks, including inverse normalization.
+    return "\n".join([
+        "pub mod table_adapter {",
+        "use super::gold_arithmetic::to_canonical_u64;",
+        "pub trait Field: Copy {",
+        "    fn canonicalized(self) -> Self;",
+        "    fn peel_slice_mut(s: &mut [Self]) -> &mut [Self] { s }",
+        "}",
+        "#[derive(Clone, Copy)]", wrapper,
+        "impl Field for Goldilocks {", canonical, "}", chunk,
+        "pub trait Plan<F> {",
+        "    fn fwd(&self, values: &mut [F]);",
+        "    fn inv(&self, values: &mut [F]);",
+        "    fn normalize(&self, values: &mut [F]);",
+        "}",
+        "pub struct ConcreteTable<F, P> { pub root: F, pub plan: P }",
+        "impl<F: Field, P: Plan<F>> ConcreteTable<F, P> {",
+        forward, inverse, "}", "}",
+    ])
+
+
 def fft_source(root, source):
     lift = runpy.run_path(str(root / "scripts/check-hasteboots-lift-budget"))
     arithmetic = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
@@ -1103,7 +1145,8 @@ def fft_source(root, source):
                       whir["extract_veil_horner"](source), "}",
                       lift["extract_monomial"](rows, algebra),
                       lift["extract_sparse_fft"](rows, algebra),
-                      lift["extract_domain_root"](rows, algebra), lane_source(source)])
+                      lift["extract_domain_root"](rows, algebra), lane_source(source),
+                      table_adapter(source)])
 
 
 def fft_proofs(sources, generated):
@@ -1999,6 +2042,8 @@ def main():
                        "V13FractionMachineBoundary.lean.in", "V13FractionMachineSplit.lean.in",
                        "V13FractionMachineStop.lean.in", "V13FractionMachineTime.lean.in",
                        "V13FractionMachineAdvice.lean.in", "V13FractionMachineMenu.lean.in",
+                       "V13FractionTableWords.lean.in", "V13FractionTableKernels.lean.in",
+                       "V13FractionTableCalls.lean.in", "V13FractionTableEngine.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2975,22 +3020,23 @@ def main():
                      "ServiceConfig.checkSerial", "ServiceConfig.checkIndexed", "ServiceRates.certify",
                      "serialAuditSubset", "registeredSerial", "indexedAuditSubset", "registeredIndexed",
                      "productSplit", "shapePair", "suffixRow", "keyRowCheck", "keySuffixCheck",
-                     "keyFitsCheck", "keyDimensions", "Normalizing.write", "Normalizing.packed",
-                     "Normalizing.finish", "keyNormalized", "keyPolynomial", "prepareRow",
-                     "coefficientAt", "CoefficientRows.shape", "KeyShape.coefficients", "KeyMatrix.read",
-                     "CoefficientRows.value", "keyIndexCell", "keyIndexRead", "CheckedDimensions.decode",
-                     "CoefficientKey.exact", "pendingCell", "pendingLength", "pendingStart", "pendingEnd",
-                     "pendingStep", "pendingRun", "PrepareRun.unique", "CoefficientRows.prepare",
-                     "PreparedMatrix.same", "coefficientAdmission", "CoefficientKey.prepare",
-                     "keyInitialized", "PreparedKey.fixed", "coefficientStorageReady",
-                     "coefficientLengths", "canonicalCoefficientKey", "PreparedKey.orders",
-                     "TransformReceipt.load", "HostExecution.setup", "reversedProbe", "probePosition",
-                     "probeInvolution", "probeMapping", "probeInitial", "probeZero", "probeStep",
-                     "probeNext", "probeEncode", "probeCheckCell", "probeSuffix", "probeAll", "probeScan",
-                     "probeAgreement", "probeMonomial", "probeIndexMut", "probeEdit", "probeReady",
-                     "probeRun", "TransformReceipt.initialize", "lowValue", "lowBound", "upperWord",
-                     "raiseWord", "workTimes", "remoteCallsSmall", "requestExact", "remoteParts",
-                     "remoteDigits", "remoteBottom", "transferExact", "remoteExact", "FundedPrefix.debit",
+                     "keyFitsCheck", "keyDimensions", "tableField.canonical", "Normalizing.write",
+                     "Normalizing.packed", "Normalizing.finish", "keyNormalized", "tableNormalized",
+                     "keyPolynomial", "prepareRow", "coefficientAt", "CoefficientRows.shape",
+                     "KeyShape.coefficients", "KeyMatrix.read", "CoefficientRows.value", "keyIndexCell",
+                     "keyIndexRead", "CheckedDimensions.decode", "CoefficientKey.exact", "pendingCell",
+                     "pendingLength", "pendingStart", "pendingEnd", "pendingStep", "pendingRun",
+                     "PrepareRun.unique", "CoefficientRows.prepare", "PreparedMatrix.same",
+                     "coefficientAdmission", "CoefficientKey.prepare", "keyInitialized",
+                     "PreparedKey.fixed", "coefficientStorageReady", "coefficientLengths",
+                     "canonicalCoefficientKey", "PreparedKey.orders", "TransformReceipt.load",
+                     "HostExecution.setup", "reversedProbe", "probePosition", "probeInvolution",
+                     "probeMapping", "probeInitial", "probeZero", "probeStep", "probeNext", "probeEncode",
+                     "probeCheckCell", "probeSuffix", "probeAll", "probeScan", "probeAgreement",
+                     "probeMonomial", "probeIndexMut", "probeEdit", "probeReady", "probeRun",
+                     "TransformReceipt.initialize", "lowValue", "lowBound", "upperWord", "raiseWord",
+                     "workTimes", "remoteCallsSmall", "requestExact", "remoteParts", "remoteDigits",
+                     "remoteBottom", "transferExact", "remoteExact", "FundedPrefix.debit",
                      "FundedPrefix.remote", "paidTraffic", "RemoteReport.counted",
                      "HostExecution.clientPaid", "HostExecution.remote", "receiptProjection",
                      "callProjection", "RemoteReport.classical", "HostExecution.classical", "prefixPart",
@@ -3039,7 +3085,11 @@ def main():
                      "ScheduledRun.charges", "pollService_none", "SilentTail.time", "ClockCut.extend",
                      "FirstContact.waits", "contactFits", "ScheduledRun.splitTime", "ClockCut.stop",
                      "ScheduledRun.timed", "HostExecution.timed", "selectedLevels",
-                     "ServiceRates.selection", "serialWithAdvice", "indexedWithAdvice"):
+                     "ServiceRates.selection", "serialWithAdvice", "indexedWithAdvice", "tableWord",
+                     "tableWords_pack", "tableWords_buffer", "tableBuffer_read", "tableScale_length",
+                     "tableForward_size", "tableScaled", "tableInverse_size", "tableView",
+                     "tablePrepared", "transformSlice", "inverseSlice", "tablePlan_forward",
+                     "tablePlan_inverse", "dispatchedEngine_prepare"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
