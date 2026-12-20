@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open control (Capped ProofCoins Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {K R : Type} [DecidableEq K] (m : lanes.PrivateWords R) (which : Fin n → K)
+    (initial : K → R) (events : List (Sum Pair (LocalTry n)))
+    {jobs : List (LocalTry n)} {chunks : List (K × List PrivateChunk)} {finish : K → R}
+local notation "Work" => Sum Pair (LocalTry n)
+
+theorem StreamReads.selected (h : StreamReads m which initial jobs chunks finish) :
+    let active := localSchedule m which initial jobs
+    active.1 = finish ∧ jobs.countP LocalTry.done ≤ active.2.length ∧
+    active.2.length ≤ jobs.length ∧ 2334052 * active.2.length ≤ (readTape chunks).length := by
+  induction h with
+  | empty => exact ⟨rfl,le_rfl,le_rfl,le_rfl⟩
+  | @next prior tape mid j ys t earlier step ih =>
+    obtain ⟨state,lo,hi,cost⟩ := ih
+    obtain ⟨xs,sampled,required⟩ := step
+    simp only [localSchedule] at state lo hi cost
+    simp only [localSchedule,List.map_append,List.map_singleton,pbsScheduleStep,selectedInput,
+      state,pbsSelection,sampled.extracted,List.countP_append,List.countP_singleton,
+      List.length_append,List.length_singleton,readTape,List.flatMap_append,List.flatMap_cons,
+      List.flatMap_nil,List.append_nil] at *
+    cases xs with
+    | none =>
+      have failed : j.done = false := by
+        simp only [LocalTry.done,required rfl,Option.isSome_none]
+      simp only [failed,Bool.false_eq_true,ite_false,List.length_nil]
+      exact ⟨trivial,by omega,by omega,by omega⟩
+    | some pads =>
+      have needed := PrivateBatch.minWords m _ sampled.batch (by simp)
+      rw [allPrivateWords] at needed
+      simp only [List.length_singleton]
+      exact ⟨trivial,by split <;> omega,by omega,by omega⟩
+end
+end v13_kernel

@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "bff947349f5b7786318731faa22309542699a7db99636637f25819e013860f1f"
+    registered_digest = "1a95834e8f6620057938aeb3b3408601a1c67d5da525a801bb8847ce62a84b52"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -2303,6 +2303,10 @@ def main():
                        "V13FractionIssuedEncodingGuard.lean.in",
                        "V13FractionIssuedEncodingStored.lean.in", "V13FractionIssuedEncodingJob.lean.in",
                        "V13FractionIssuedEncodingAll.lean.in", "V13FractionIssuedEncodingInvoice.lean.in",
+                       "V13FractionDeferredTraceRoute.lean.in",
+                       "V13FractionDeferredTraceSchedule.lean.in",
+                       "V13FractionDeferredTraceReads.lean.in", "V13FractionDeferredTraceAttempt.lean.in",
+                       "V13FractionDeferredTraceTotal.lean.in", "V13FractionDeferredTraceHistory.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3660,7 +3664,9 @@ def main():
                      "returnedSealed", "guardedSealed", "AttemptOutcome.sealedReturn",
                      "AttemptWords.sealedReturn", "BilledJob.sealedReturn", "BilledPath.sealedReturns",
                      "CappedTraffic.sealedReturns", "DeliveredTraffic.sealedReturns",
-                     "OwnedInvoice.publications"):
+                     "OwnedInvoice.publications", "pbsScheduleStep", "pbsSelectionSubset",
+                     "pbsScheduleSubset", "pbsScheduleSize", "StreamReads.selected", "skippedEvaluation",
+                     "startedEvaluation", "StreamReads.evaluations", "BilledJob.drawn", "BilledPath.drawn"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
