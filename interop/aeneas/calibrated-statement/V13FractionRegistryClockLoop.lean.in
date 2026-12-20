@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open clock (Access Endpoint Machine)
+noncomputable section
+
+variable {M N S Q T C D : Type} (embed : M → N) (device : M)
+    (code : Machine S Q C) {left : Access M S Q C} {right : Access N S Q C}
+    (state : S) (fuel i j k : U128)
+
+def mapTickReturn (out : TickReturn M S) : TickReturn N S :=
+  (out.1,out.2.1,out.2.2.1,out.2.2.2.1,embed out.2.2.2.2)
+
+theorem LiftAccess.loopRun (h : LiftAccess embed left right) {n : ℕ} (length : fuel.val = n) :
+    clock.run_loop code right (embed device) state fuel i j k =
+      carryResult (mapTickReturn embed) (clock.run_loop code left device state fuel i j k) := by
+  induction n generalizing device state fuel i j k with
+  | zero =>
+    have zero : fuel = 0#u128 := UScalar.eq_of_val_eq length
+    rw [clockUnroll,clockUnroll,zero]
+    simp only [clock.run_loop.body,bne_self_eq_false,Bool.false_eq_true,ite_false,bind_tc_ok]
+    rfl
+  | succ n ih =>
+    obtain ⟨next,dec,rest,nonempty⟩ := clockDecrement length
+    have test := bne_iff_ne.mpr nonempty
+    rw [clockUnroll,clockUnroll]
+    simp only [clock.run_loop.body,test,ite_true,dec,bind_tc_ok]
+    cases code.decode state with
+    | fail | div => rfl
+    | ok step =>
+      cases step with
+      | Halt => rfl
+      | Local s =>
+        cases i + 1#u128 with
+        | fail | div => rfl
+        | ok i' => exact ih device s next i' j k rest
+      | PublicKey q =>
+        simp only [bind_tc_ok,h.inspect]
+        cases j + 1#u128 with
+        | fail | div => rfl
+        | ok j' =>
+          cases left.public_key device q with
+          | fail | div => rfl
+          | ok s => exact ih device s next i j' k rest
+      | Issue req =>
+        simp only [bind_tc_ok,h.issue]
+        cases k + 1#u128 with
+        | fail | div => rfl
+        | ok k' =>
+          cases left.issue device req with
+          | fail | div => rfl
+          | ok resp =>
+            obtain ⟨_|s,d⟩ := resp
+            · rfl
+            exact ih d s next i j k' rest
+end
+end v13_kernel

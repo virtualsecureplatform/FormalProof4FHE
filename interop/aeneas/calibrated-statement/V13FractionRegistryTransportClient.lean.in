@@ -1,0 +1,21 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Client Account)
+noncomputable section
+
+variable {A B R P D Q : Type} {a : A} {b : B} {left : Backend A P D Q} {right : Backend B P D Q}
+    (draw : control.Entropy R) (credit : U128) (i : U64) (salt : Bytes32)
+    (cur : Option (P × Bytes32 × D)) (slots : Slice (Option (P × Bytes32 × D)))
+    (slot : Usize) (cmd : Command P Q) (size : Option Usize)
+    (rng : R) (account : Account) (client : Client R P D)
+
+theorem BackendAt.execute (h : BackendAt left a right b) :
+    client.execute draw left a slot cmd = client.execute draw right b slot cmd := by
+  simp only [control.Client.execute,control.execute,h.issue]
+
+theorem BackendAt.submit {l : Backend A P D Submitted} {r : Backend B P D Submitted}
+    (request : Submitted) (h : BackendAt l a r b) :
+    client.submit draw l a slot request = client.submit draw r b slot request := by
+  simp only [control.Client.submit,control.submit,h.issue]
+end
+end v13_kernel

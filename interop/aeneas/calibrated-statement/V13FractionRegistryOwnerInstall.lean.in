@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+variable (limit : U64) (entropy : List Bytes32) (balance : U128) (width : Usize) (prover : T)
+    (spec : SpongeSpec ops c.x.2) (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+
+def openOwner : Result (OwnerPort T) := do
+  let some live ← installRegistry ops limit entropy balance width bs sw fft scratch
+    | .fail .panic
+  let service ← owner.install key live
+  device.Port.new service prover ()
+
+theorem openOwnerExact :
+    openOwner ops bs sw fft scratch key limit entropy balance width prover =
+      carryResult (fun v => bindPort v.1 key v.2)
+        (openRegistry ops limit prover entropy balance width bs sw fft scratch) := by
+  unfold openOwner openRegistry
+  cases installRegistry ops limit entropy balance width bs sw fft scratch with
+  | ok live => cases live <;> rfl
+  | fail | div => rfl
+
+include spec loaded built in
+theorem ServiceConfig.startOwner :
+    openOwner ops bs sw fft scratch c.trusted limit entropy balance width prover =
+      ok (bindPort (savedGroups c.trusted) c.trusted
+        (freshDevice limit prover entropy balance width)) := by
+  rw [openOwnerExact,c.openRegistryExact ops spec limit prover entropy balance width
+    bs sw fft scratch loaded built]
+  rfl
+end
+end v13_kernel

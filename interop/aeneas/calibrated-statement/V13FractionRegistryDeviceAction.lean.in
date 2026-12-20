@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+open retained (RegisteredSubmission)
+open retained.RegisteredSubmission.Insts (V13_kernelRetainedOfferRegisteredRequestFields)
+open device.Port.Insts (V13_kernelClockEndpoint)
+variable (source : device.Source T DeviceOwner) (feed : device.Source T RegistryOwner)
+    (slot : Usize) (cmd : Command retained.Pair RegisteredSubmission) (req : Submitted)
+    (input output : Slice U8)
+local notation "Old" => ServiceConfig.loadedRegistry c ops bs sw engine fft scratch binding
+local notation "Actual" => ServiceConfig.ownerRegistry c ops bs sw engine fft scratch
+local notation "Offer" => V13_kernelRetainedOfferRegisteredRequestFields
+local notation "API" => ServiceConfig.ownerStorage c ops bs sw engine fft scratch
+local notation "Contract" => ServiceConfig.loadedStorage c ops bs sw engine fft scratch binding
+local notation "Mounted" => V13_kernelClockEndpoint (API) feed (spongeRaw ops)
+local notation "Model" => V13_kernelClockEndpoint (Contract) source (spongeRaw ops)
+local notation "Repack" => bindPort binding (ServiceConfig.trusted c)
+
+variable {S Q A : Type} (code : clock.Machine S Q (clock.Request A))
+    (inspect : device.Inspect Q Trusted S) (resume : clock.Resume A S PacketWords)
+    (state : S) (fuel : U128)
+    (same : BoundSource c.trusted source feed)
+local notation "Access" => device.Port.Insts.V13_kernelClockAccessSQRequest
+local notation "Meter" => traffic.MeterPort.Insts.V13_kernelClockAccessSQRequest
+
+include same in
+theorem ServiceConfig.ownerEndpoint : LiftEndpoint (Repack) (Model) (Mounted) :=
+  ⟨fun x => c.ownerRead ops bs sw engine fft scratch binding x source feed,
+   fun x => c.ownerExecute ops bs sw engine fft scratch binding x source feed,
+   fun x => c.ownerSubmit ops bs sw engine fft scratch binding x source feed,
+   fun x i => c.ownerPrepare ops bs sw engine fft scratch binding x source feed i same⟩
+
+include same in
+theorem ServiceConfig.ownerAccess :
+    LiftAccess (Repack)
+      (Access (Contract) source (spongeRaw ops) inspect resume)
+      (Access (API) feed (spongeRaw ops) inspect resume) := by
+  refine ⟨fun _ _ => rfl,fun port req => ?_⟩
+  exact (c.ownerEndpoint ops bs sw engine fft scratch binding source feed same).dispatch
+    (Repack) port resume req
+
+include same in
+theorem ServiceConfig.ownerMeter :
+    LiftAccess (liftMeter (Repack))
+      (Meter (Contract) source (spongeRaw ops) inspect resume)
+      (Meter (API) feed (spongeRaw ops) inspect resume) := by
+  refine ⟨fun _ _ => rfl,fun port req => ?_⟩
+  have calls := c.ownerEndpoint ops bs sw engine fft scratch binding source feed same
+  exact (calls.meter (Repack)).dispatch (liftMeter (Repack)) port resume req
+end
+end v13_kernel

@@ -53,16 +53,16 @@ def lane_source(source):
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
     if compact(tables) not in compact((source / "pcs/src/v13/native.rs").read_text()):
         raise SystemExit("Review public key selection for the registered prover")
-    # The service wrapper owns the prepaid registry and the optional
-    # per-slot verifier. Check the public type adapters and the installation
-    # path separately from the extracted kernel and verification steps.
+    # The service wrapper owns the prepaid registry. Field projections,
+    # installation and updates reside in the extracted owner. Review the
+    # reborrow forwarding, native callbacks and public type adapters here.
     service_sources = {
-        "v13.rs": "f2067c5b9ef46d4258f0ec49cec470284dc568ec46f8b8f17cb623a214d360a3",
+        "v13.rs": "459248990e7287ff82eab86b50673e9ff41740288287c3b71969609221eadc15",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
-        "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
-        "v13/rows.rs": "98943ba8513685716b84d55240b18ca7d8a94b8f654f2619fc4425d5b807dada",
-        "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
+        "v13/native.rs": "e19a25b938364040e66df0d6743c79fcc5192b24a4ae01b28691abb071433ffe",
+        "v13/rows.rs": "e35b13d1bf58fd943778b48c4c5baef59bc74f6bed8267999a9bfa4c4ace1963",
+        "v13/rows/session.rs": "ebcd51d38fec06a3f85701de9170fb64549707e02c2bbc61d9895fca572f1a8c",
         "v13/rows/metered.rs": "fd897d78af936b442ffbc9215983a8456a64741f89b108956e5c8fd66903520d",
     }
     for name, digest in service_sources.items():
@@ -2641,7 +2641,31 @@ def main():
                        "V13FractionBatchInvoiceProgress.lean.in", "V13FractionBatchInvoiceCost.lean.in",
                        "V13FractionBatchInvoiceTotals.lean.in", "V13FractionBatchInvoiceJournal.lean.in",
                        "V13FractionBatchCertifiedResult.lean.in", "V13FractionBatchCertifiedBill.lean.in",
-                       "V13FractionBatchCertifiedCert.lean.in",
+                       "V13FractionBatchCertifiedCert.lean.in", "V13FractionRegistryOwnerShape.lean.in",
+                       "V13FractionRegistryOwnerFields.lean.in",
+                       "V13FractionRegistryOwnerProjection.lean.in",
+                       "V13FractionRegistryOwnerInstall.lean.in",
+                       "V13FractionRegistryTransportBackend.lean.in",
+                       "V13FractionRegistryTransportClient.lean.in",
+                       "V13FractionRegistryTransportRegistry.lean.in",
+                       "V13FractionRegistryTransportCalls.lean.in",
+                       "V13FractionRegistryTransportSources.lean.in",
+                       "V13FractionRegistryTransportPrepare.lean.in",
+                       "V13FractionRegistryClockOne.lean.in", "V13FractionRegistryClockLoop.lean.in",
+                       "V13FractionRegistryClockDispatch.lean.in",
+                       "V13FractionRegistryClockEndpoint.lean.in",
+                       "V13FractionRegistryClockMeter.lean.in", "V13FractionRegistryDeviceAction.lean.in",
+                       "V13FractionRegistryDeviceMeasure.lean.in",
+                       "V13FractionRegistryDeviceLedger.lean.in",
+                       "V13FractionRegistryDeviceRequests.lean.in",
+                       "V13FractionRegistryJournalStart.lean.in",
+                       "V13FractionRegistryJournalExact.lean.in",
+                       "V13FractionRegistryJournalBatch.lean.in",
+                       "V13FractionRegistryJournalResult.lean.in",
+                       "V13FractionRegistryBatchReceipt.lean.in", "V13FractionRegistryBatchOwned.lean.in",
+                       "V13FractionRegistryBatchRun.lean.in", "V13FractionRegistryBatchCover.lean.in",
+                       "V13FractionRegistryRateSerial.lean.in", "V13FractionRegistryRateIndexed.lean.in",
+                       "V13FractionRegistryRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4327,7 +4351,27 @@ def main():
                      "BatchVolumeLimit.add", "batchDenied", "batchObservedStep",
                      "PayloadTrace.batchVolume", "FundedBatch.finished", "fundedOfProgress",
                      "FundedBatch.prefix", "FundedBatch.cost", "finishedLimits", "FundedBatch.invoice",
-                     "JournalOutcome.certify", "JournalCoverage.certified"):
+                     "JournalOutcome.certify", "JournalCoverage.certified", "readOwner_bound",
+                     "bindOwner_read", "ownerJobs", "ownerSnapshot", "ownerInstalled",
+                     "ServiceConfig.ownerKey", "ServiceConfig.ownerRemote", "ServiceConfig.ownerLocal",
+                     "ServiceConfig.ownerPacket", "ServiceConfig.projectOwnerExact", "openOwnerExact",
+                     "ServiceConfig.startOwner", "BackendAt.step", "BackendAt.dispatch",
+                     "BackendAt.issue", "BackendAt.execute", "BackendAt.submit",
+                     "ServiceConfig.ownerTypedAt", "ServiceConfig.ownerWireAt",
+                     "ServiceConfig.ownerRemaining", "ServiceConfig.ownerRead",
+                     "ServiceConfig.ownerExecute", "ServiceConfig.ownerSubmit",
+                     "ServiceConfig.ownerSerialExact", "ServiceConfig.ownerIndexedExact",
+                     "ServiceConfig.ownerPrepare", "clockUnroll", "LiftAccess.loopRun", "LiftAccess.run",
+                     "LiftEndpoint.dispatch", "LiftEndpoint.meter", "ServiceConfig.ownerEndpoint",
+                     "ServiceConfig.ownerAccess", "ServiceConfig.ownerMeter", "ServiceConfig.ownerRun",
+                     "ServiceConfig.ownerMeasure", "ServiceConfig.ownerLedger",
+                     "ServiceConfig.ownerAdvance", "ServiceConfig.ownerRequestsExact", "bindReady",
+                     "ServiceConfig.ownerOpenExact", "ServiceConfig.ownerPlayExact",
+                     "ServiceConfig.ownerBatchNone", "ServiceConfig.ownerBatchOpen",
+                     "ServiceConfig.ownerBatchExact", "ServiceConfig.ownerBatchReady",
+                     "PricedBatch.onOwner", "JournalCoverage.onOwner", "JournalCoverage.registry",
+                     "serialRegistryEvent", "registeredRegistrySerial", "indexedRegistryEvent",
+                     "registeredRegistryIndexed", "serialRegistryWithAdvice", "indexedRegistryWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))
