@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+abbrev PlanStep (T : Type) := Vec U8 × VeilPlan T × StageWords
+
+def chargedVeilStep (s : PlanStep T) :
+    Charged (unitLimit .scalar) (ControlFlow (PlanStep T) (Option SampledStage)) :=
+  let (buf,plan,vs) := s
+  Charged.after (VeilPlan.Insts.V13_kernelDrawPlan.next bank plan (Vec.deref vs)) fun x =>
+    Charged.optionAt x (ok (done (some (buf,vs)))) fun start =>
+      let (post,extra,label) := start
+      Charged.after (Vec.extend_from_slice core.clone.CloneU8 buf (Vec.deref extra)) fun v =>
+        (chargedScalar live d (Vec.deref label) 9#usize v desc (by decide)).endWith fun
+        | none => ok (done none)
+        | some ans => do
+          let (out,cell,_) := ans
+          let slice ← lift cell.to_slice
+          let row ← Vec.extend_from_slice core.clone.CloneU64 (Vec.new U64) slice
+          let more ← Vec.push vs row
+          ok (cont (out,post,more))
+
+theorem chargedVeilStepRun (plan : VeilPlan T) :
+    (chargedVeilStep live bank d desc (input,plan,cells)).run =
+      live_chain_loop.body live (VeilPlan.Insts.V13_kernelDrawPlan bank)
+        d desc input plan cells := by
+  simp only [chargedVeilStep,Charged.after,Charged.optionAt,Charged.reserve,Charged.step,
+    Charged.liftRun,Charged.endWith,chargedScalarRun,live_chain_loop.body]
+  apply stepEq
+  rintro (_|⟨_,_,_⟩) _ <;> rfl
+
+end
+end v13_kernel

@@ -2090,7 +2090,12 @@ def main():
                        "V13FractionAttemptMeterWidth.lean.in", "V13FractionAttemptMeterLengths.lean.in",
                        "V13FractionAttemptMeterCarry.lean.in", "V13FractionAttemptMeterStage.lean.in",
                        "V13FractionAttemptMeterStages.lean.in", "V13FractionAttemptMeterFolds.lean.in",
-                       "V13FractionAttemptMeterBoth.lean.in",
+                       "V13FractionAttemptMeterBoth.lean.in", "V13FractionAttemptMeterRank.lean.in",
+                       "V13FractionAttemptMeterConsume.lean.in",
+                       "V13FractionAttemptMeterVeilBody.lean.in",
+                       "V13FractionAttemptMeterVeilRank.lean.in", "V13FractionAttemptMeterVeil.lean.in",
+                       "V13FractionAttemptMeterSample.lean.in", "V13FractionAttemptMeterKnown.lean.in",
+                       "V13FractionAttemptMeterBound.lean.in", "V13FractionAttemptMeterTrees.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3264,7 +3269,11 @@ def main():
                      "chargedBranchesRun", "rhoReturnedNext", "rhoReturnedDone", "rhoReturnedLoop",
                      "rhoReturnedWidth", "layerReturnedLoop", "layerReturnedWidth", "collectedWidth",
                      "startedWidth", "nativeFoldCount", "rotationFoldCount", "switchingFoldCount",
-                     "terminalFoldCount", "comparisonFoldCount", "comparisonStageCounts"):
+                     "terminalFoldCount", "comparisonFoldCount", "comparisonStageCounts", "stageConsumes",
+                     "veilConsumes", "veilExhausted", "chargedVeilStepRun", "chargedVeilRank",
+                     "chargedChainRun", "newPlanSize", "chargedVeilRun", "chargedSamplesRun",
+                     "Charged.proceedRun", "comparisonPlanLimit", "installedRowBill",
+                     "allAttemptTreeCounts", "allAttemptTreeBill"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirHonestSource (Rows)
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirConcreteV13Profile (aux)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair Pads)
+open NativeRootMessage (Digest)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+variable {w : World} {u : Rows} {backend : FFTBackend}
+
+/-- The initial product row is recorded before the comparisons.
+Installation commits its replacement under the retained gate list. -/
+def allAttemptTrees := proofTreeWork.join (uniformWork 15 120)
+
+theorem installedRowBill (h : InstalledMeter w backend u) :
+    SenderBill.trees w (selector standalone aux (baseBlocks u) 3) =
+      (uniformWork 15 120).bill := by
+  rw [SenderBill.trees,h.commands,h.sent,h.received,h.blocks]
+  rfl
+
+theorem allAttemptTreeCounts :
+    allAttemptTrees = ⟨217088,217079,80320976,27786688,892910⟩ ∧
+      allAttemptTrees.bill = ⟨434167,62085962,27786688,892910⟩ :=
+  ⟨rfl,rfl⟩
+
+theorem allAttemptTreeBill (h : InstalledMeter w backend u) {t : Trusted} {p : Pair} {a : Fin 18 → Digest} {b : Fin 25 → Digest}
+    {bd : WhirHonestNativeSources.Bound t p.1 p.2 a b} {v : Pads}
+    {fft : WhirGroupSlots.Row → FFTBackend} (base : BaseMeter t p a b bd v w fft)
+    {mf : MaskFFT} {m : Memory} (mask : MaskCommitment w mf m)
+    (x y z : ℕ → K) :
+    let roots := SenderBill.trees w (baseStart t p a b bd v)
+    let added := SenderBill.trees w (selector standalone aux (baseBlocks u) 3)
+    let masked := SenderBill.trees w (WhirNativeFractionMaskMeter.commit m)
+    let first := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 13 3 13 (1#u8).val x)
+    let second := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 12 3 10 (2#u8).val y)
+    let third := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 13 1 7 (3#u8).val z)
+    ((((roots.join added).join masked).join first).join second).join third = allAttemptTrees.bill := by
+  have total : SenderBill.trees w (baseStart t p a b bd v) = baseTreeWork.bill := by
+    rw [SenderBill.trees,base.commands,base.sent,base.received,base.blocks]
+    rfl
+  dsimp only
+  rw [total,installedRowBill h,mask.work,registeredExtensionBill,registeredExtensionBill,registeredExtensionBill]
+  rfl
+
+end
+end v13_kernel
