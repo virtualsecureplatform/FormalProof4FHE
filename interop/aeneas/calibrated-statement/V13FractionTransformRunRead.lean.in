@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+def coefficientView (row : Vec Goldilocks) (i : ℕ) : Goldilocks :=
+  if h : i < row.val.length then row.val[i] else 0
+
+theorem coefficientViewEq (len : n.val = 2^d) :
+    rowInput d (coefficientView (columnWords value n)) = rowInput d value := by
+  funext i
+  have room : i.val < (columnWords value n).val.length := by
+    rw [columnWordsLength,len]
+    exact i.isLt
+  rw [rowInput,coefficientView,dite_eq_left room,columnWordsAt]
+  rfl
+
+/-- Run the verified transform on the vector returned by the extracted
+collector, retaining the counted butterfly slots. -/
+def transformVector (row : Vec Goldilocks) (height : U32) (size : Usize) :
+    Result (Vec Goldilocks × ℕ) := do
+  if row.val.length = 2^d ∧ height.val = b ∧ size.val = 2^k then
+    let (out,slots) ← runRow backend d (b+k) fit bits (coefficientView row)
+    ok (encodedRow (fftCapacity bits) out,slots)
+  else fail .arrayOutOfBounds
+
+def transformPlan : transform_input.Transform Unit Goldilocks where
+  encode _ row height size := do
+    let (out,_) ← transformVector backend fit bits row height size
+    ok out
+end
+end v13_kernel

@@ -56,15 +56,15 @@ def withWorkTrees (w : World) (fft : Row → FFTBackend) (x : AttemptRecord) :=
 codeword on to the next stage. -/
 def recordTrees (ops : xof.Sponge H R) (s : H) :
     Result (Option (InitialRows × TreeRow)) := do
-  let (r0,t0) ← takeBase ops s (fft 0) (v 0)
+  let (r0,t0) ← readBaseMemory ops s (fft 0) (v 0)
   let some (rot,sw) ← histogramPair v (lookupReads t p built cpu) buf | ok none
   let (true,row) ← lanes.initial_gate_row (bankMemory (v 0) 32768#usize)
     (bankMemory (0 : Memory) 32768#usize) | ok none
   let br := recoverHistogram rot (v 1)
   let ks := recoverHistogram sw (v 2)
-  let (r1,t1) ← takeBase ops s (fft 1) br
-  let (r2,t2) ← takeBase ops s (fft 2) ks
-  let (r3,t3) ← takeBase ops s (fft 3) (unpackBank row)
+  let (r1,t1) ← readBaseMemory ops s (fft 1) br
+  let (r2,t2) ← readBaseMemory ops s (fft 2) ks
+  let (r3,t3) ← readBaseBuffer ops s (fft 3) row
   ok (some (⟨br,ks,![r0,r1,r2,r3]⟩,![t0,t1,t2,t3]))
 end
 end v13_kernel

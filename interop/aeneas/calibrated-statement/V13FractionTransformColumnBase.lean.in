@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+open WhirNativeFractionExtension (lane)
+
+variable (l : Fin 4)
+abbrev baseColumns := transform_input.Base.Insts.V13_kernelTransform_inputColumns
+abbrev maskColumns := transform_input.Mask.Insts.V13_kernelTransform_inputColumns
+abbrev extensionColumns := transform_input.Extension.Insts.V13_kernelTransform_inputColumns
+
+def laneNumber := wordIndex l.val (by omega)
+theorem laneNumberVal : (laneNumber l).val = l.val := indexVal _ _
+
+theorem readColumnCell (a : Array U64 n) (i : Usize) (lt : i.val < n.val) :
+    ∃ x, Array.index_usize a i = ok x ∧ laneField x = unpackBank a i.val := by
+  obtain ⟨x,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i (by
+    change i.val < a.val.length
+    rw [a.property]
+    exact lt))
+  refine ⟨_,get,?_⟩
+  rw [unpackBank,dite_eq_left lt]
+  rfl
+
+theorem baseColumnReads (a : AuxWords) :
+    ColumnReads baseColumns a 0#usize (unpackBank a) 32768#usize := by
+  exact ⟨rfl,readColumnCell a⟩
+end
+end v13_kernel

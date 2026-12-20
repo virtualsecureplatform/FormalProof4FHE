@@ -1,0 +1,27 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {b k d t : ℕ} (driver : WhirDriver D S)
+    {w : World} (shape : RoundShape b k d t)
+    {src : SumState} {packet : QuadPacket k} {start finish : U8}
+theorem firstShiftLength
+    {root : SharedColumn × PackedRoot 2} {point : SharedColumn × PackedPoint 2}
+    {nonce : SharedColumn × PackedNonce 2}
+    {reply : SharedColumn × PackedReply 2 shape1.T}
+    {result : SharedColumn × FirstLive}
+    (size : root.2.checks.dst.size.val = 8192)
+    (draw : carryPacked (pointPacked driver shape1) root = ok (some point))
+    (mined : carryPacked (guardedNonce driver 4#u8 3#u8) point = ok (some nonce))
+    (sample : carryPacked (replyPacked driver shape1) nonce = ok (some reply))
+    (shift : carryPacked (shiftPacked driver shape1) reply = ok (some result)) :
+    result.2.state.size.val = 8192 := by
+  rw [shiftLength driver shape1 (carriedStep shift),
+    replyNonce shape1 driver (carriedStep sample),minedPoint driver (carriedStep mined),
+    sampledLength driver shape1 (carriedStep draw)]
+  exact size
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {b k d t : ℕ} (driver : WhirDriver D S)
+    {w : World} (shape : RoundShape b k d t)
+    {src : SumState} {packet : QuadPacket k} {start finish : U8}
+theorem checkedLength {r j : ℕ}
+    (run : checkedRounds driver.live driver.domain driver.desc r k j src = ok (some packet)) :
+    packet.dst.size.val = src.size.val / 2^k := by
+  induction k generalizing src j with
+  | zero =>
+    cases run
+    rw [pow_zero,Nat.div_one]
+    rfl
+  | succ k ih =>
+    rw [checkedRounds] at run
+    obtain ⟨_|step,first,rest⟩ := (returnedBind ..).mp run
+    · cases rest
+    obtain ⟨_|tail,more,done⟩ := (returnedBind ..).mp rest
+    · cases done
+    cases done
+    change tail.dst.size.val = _
+    rw [ih more,sumHalf driver first,Nat.div_div_eq_div_mul,pow_succ']
+
+theorem packetLength (size : src.size.val = 2^k * 2^d)
+    (run : checkPacked driver src shape = ok (some packet)) :
+    packet.dst.size.val = 2^d := by
+  rw [checkedLength driver run,size,Nat.mul_div_cancel_left _ (by positivity)]
+
+theorem shiftLength {reply : PackedReply k shape.T} {shift : PackedShift k shape.T}
+    (hit : shiftPacked driver shape reply = ok (some shift)) :
+    shift.state.size = reply.nonce.evaluation.point.dst.size := by
+  obtain ⟨⟨_|claim,ws⟩,_,done⟩ := (returnedBind ..).mp hit
+  · cases done
+  cases done
+  rfl
+end
+end v13_kernel

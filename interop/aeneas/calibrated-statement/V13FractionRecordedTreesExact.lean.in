@@ -45,7 +45,7 @@ theorem SpongeSpec.Frame.recordExact :
     recordTrees t p v built cpu fft buf ops state =
       carryResult (Option.map (withInitialTrees WorldAt fft (v 0)))
         (commitRows t p v built cpu buf WorldAt fft) := by
-  simp only [recordTrees,commitRows,fr.takeBase,bind_tc_ok]
+  simp only [recordTrees,commitRows,readBaseMemoryExact,readBaseBufferExact,fr.takeBase,bind_tc_ok]
   apply carrySame
   rintro (_|⟨left,right⟩)
   · rfl

@@ -50,7 +50,7 @@ def installTrees (ops : xof.Sponge H R) (s : H) (record : SavedRecord) :
   let some gates ← lanes.installed.build (installedView v.l) (installedView v.r) | ok none
   let (success,row) ← lanes.gate_row (bankMemory v.first 32768#usize) gates.deref dst
   if !success then return none
-  let (root,tree) ← takeBase ops s (tmp.transforms 3) (unpackBank row)
+  let (root,tree) ← readBaseBuffer ops s (tmp.transforms 3) row
   let finish ← registered_finish (recordArray v.roots) (baseArray root)
   let old := record.2
   return some (⟨v,gates,row,finish⟩,![old 0,old 1,old 2,tree])

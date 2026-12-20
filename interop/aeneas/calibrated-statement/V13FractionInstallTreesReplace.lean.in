@@ -44,7 +44,7 @@ theorem SpongeSpec.Frame.installsTrees (v : RecordedRows) :
   apply carrySame
   rintro ⟨_|_,row⟩
   · rfl
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, fr.takeBase, bind_tc_ok]
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, readBaseBufferExact, fr.takeBase, bind_tc_ok]
   apply carrySame
   intro finish
   simp only [rustPure,carryOk,Option.map_some,addInstalled,attachTrees]

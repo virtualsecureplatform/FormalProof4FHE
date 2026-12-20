@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+
+open WhirMultiProof (extValue)
+variable (l : Fin 4)
+def BufferMatches (a : Array U64 n) (m : Memory) :=
+  ∀ i : ℕ, i < n.val → unpackBank a i = m i
+
+theorem packedBuffer (m : Memory) (size : Usize) :
+    BufferMatches (bankMemory m size) m := unpackWithin m size
+
+theorem ColumnReads.onPrefix (input : ColumnReads ops source lane value n) (next : Memory)
+    (eq : ∀ i : ℕ, i < n.val → value i = next i) :
+    ColumnReads ops source lane next n := by
+  refine ⟨input.cells,?_⟩
+  intro i lt
+  obtain ⟨x,run,same⟩ := input.reads i lt
+  exact ⟨x,run,same.trans (eq i.val lt)⟩
+
+theorem runBaseColumn (a : AuxWords) (m : Memory) (ok : BufferMatches a m) :
+    ColumnExecution (b := 15) (k := 2) (d := 15) baseColumns a 0#usize m backend
+      (by decide) (by decide) 32768#usize 15#usize 4#usize :=
+  columnExecution _ _ _ _ _ _ _ ((baseColumnReads a).onPrefix _ _ _ _ m ok) rfl rfl rfl
+
+theorem runMaskColumns (a : Array U64 131072#usize) (m : Memory) (ok : BufferMatches a m) :
+    FourExecutions (b := 15) (k := 2) (d := 15) maskColumns a
+      (by decide) (by decide) fft (strided m) 32768#usize 15#usize 4#usize := by
+  refine fourExecutions _ _ _ _ _ _ (fun j => ?_) rfl rfl rfl
+  apply (maskColumnReads j a).onPrefix
+  intro i lt
+  exact ok (4*i+j.val) (by change i < 32768 at lt; change 4*i+j.val < 131072; omega)
+end
+end v13_kernel

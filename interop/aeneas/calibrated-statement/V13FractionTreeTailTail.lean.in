@@ -36,19 +36,21 @@ variable (driver : WhirDriver A B)
 
 open WhirHonestSource (Rows)
 include fr in
-theorem SpongeSpec.Frame.storedTail (x : SharedColumn × FirstLive) :
+theorem SpongeSpec.Frame.storedTail (x : SharedColumn × FirstLive)
+    (live : x.2.state.size.val = 8192) :
     storedRemaining Online ops state (withFirst tmp WorldAt shiftRoot x) =
       carryResult (Option.map (withTail WorldAt tmp))
         (carryPacked (guardedRemaining Online WorldAt) x) := by
   have two := fr.storedMiddle shape2 (by decide) Online (depth := 12#usize) rfl
-    (by decide) x.2.state 3#u8 2#u8
+    (by decide) x.2.state 3#u8 2#u8 live
   have three := fr.storedMiddle shape3 (by decide) Online (depth := 13#usize) rfl
     (by decide)
   simp only [storedRemaining,withFirst,carryPacked,guardedRemaining,two,carryResult,bind_assoc]
-  apply bind_congr
-  rintro (_|b)
+  apply stepEq
+  rintro (_|b) checked
   · rfl
-  simp only [Option.map_some,keptShift,three _ 2#u8 1#u8,carryResult,bind_assoc,bind_tc_ok]
+  have length := middleLength Online shape2 (src := x.2.state) live checked
+  simp only [Option.map_some,keptShift,three _ 2#u8 1#u8 length,carryResult,bind_assoc,bind_tc_ok]
   apply bind_congr
   rintro (_|c)
   · rfl

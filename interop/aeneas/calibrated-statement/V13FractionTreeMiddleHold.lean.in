@@ -40,15 +40,16 @@ variable {depth : Usize} (size : depth.val = cfg.height)
     (width : cfg.W.val ≤ 8) (src : SumState) (now next : U8)
 def keepRoot (ops : xof.Sponge H R) (s : H) (depth : Usize) (z : QuadPacket k) :
     Result (PackedRoot k × SavedExtension cfg.W) := do
-  let (digest,tree) ← takeFold ops s driver.fft cfg depth (foldedCells z.dst.coeff)
+  let (digest,tree) ← readFoldBuffer ops s driver.fft cfg depth z.dst.coeff z.dst.size
   ok (⟨z,digest⟩,tree)
 
 include fr size width in
-theorem SpongeSpec.Frame.keepRoot (z : QuadPacket k) :
+theorem SpongeSpec.Frame.keepRoot (z : QuadPacket k) (live : z.dst.size.val = 2^count) :
     v13_kernel.keepRoot cfg driver ops state depth z =
       ok (PackedRoot.mk z (commitChecked driver WorldAt cfg z),
         heldRound cfg height WorldAt driver.fft z) := by
-  rw [v13_kernel.keepRoot,fr.takeFold cfg driver.fft depth _ size width height,bind_tc_ok]
+  rw [v13_kernel.keepRoot,readFoldBufferExact _ _ _ _ _ _ _ live size,
+    fr.takeFold cfg driver.fft depth _ size width height,bind_tc_ok]
   rfl
 
 def keptShift (w : World) (x : PackedShift k cfg.T) :=

@@ -52,14 +52,14 @@ def withMixedTrees (w : World) (tmp : ServiceScratch) (x : SharedColumn × A) :=
 
 def commitMaskTree (ops : xof.Sponge H R) (s : H) (x : PostedBatch × TreeRow) :
     Result (PreMasked × MaskedTrees) := do
-  let (digest,tree) ← takeMask ops s tmp.mask x.1.claims.installed.data.mask
+  let (digest,tree) ← readMaskMemory ops s tmp.mask x.1.claims.installed.data.mask
   ok ((x.1,digest),(x.2,tree))
 
 include fr in
 theorem SpongeSpec.Frame.committedMask (x : PostedBatch) :
     commitMaskTree tmp ops state (batchTrees WorldAt tmp.transforms x) =
       carryResult (withMask WorldAt tmp) (maskRecorded WorldAt tmp x) := by
-  simp only [commitMaskTree,fr.takeMask,bind_tc_ok,maskRecorded,carryOk]
+  simp only [commitMaskTree,readMaskMemoryExact,fr.takeMask,bind_tc_ok,maskRecorded,carryOk]
   rfl
 end
 end v13_kernel

@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+
+open WhirMultiProof (extValue)
+variable (l : Fin 4)
+theorem rawColumnLane (x : Four) :
+    ∃ z, Array.index_usize x (laneNumber l) = ok z ∧
+      laneField z = WhirGoldFour.basis.equivFun (extValue (scalarRep.read x)) l := by
+  obtain ⟨z,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec x (laneNumber l)
+    (by
+      change (laneNumber l).val < x.val.length
+      rw [laneNumberVal,x.property]
+      exact l.isLt))
+  refine ⟨_,get,?_⟩
+  unfold WhirMultiProof.extValue
+  rw [LinearEquiv.apply_symm_apply]
+  simp only [laneNumberVal]
+  rfl
+
+theorem rawFoldReads (p : PackedWords) (room : n.val ≤ 32768) :
+    ColumnReads extensionColumns (columnPrefix p n) (laneNumber l)
+      (WhirNativeFractionExtension.lane (foldedCells p) l) n := by
+  refine ⟨congrArg ok (columnLength p room),?_⟩
+  intro i lt
+  have inside : i.val < (32768#usize).val := lt.trans_le room
+  obtain ⟨x,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec p i (by
+    change i.val < p.val.length
+    rw [p.property]
+    exact inside))
+  obtain ⟨z,read,same⟩ := rawColumnLane l (p.val[i.val]'(by rw [p.property]; exact inside))
+  refine ⟨z,?_,?_⟩
+  · simp only [extensionColumns,transform_input.Extension.Insts.V13_kernelTransform_inputColumns,
+      transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
+      readColumnPrefix p room i lt,get,bind_tc_ok,read]
+  · rw [WhirNativeFractionExtension.lane,foldedCells,dite_eq_left inside]
+    exact same
+end
+end v13_kernel

@@ -55,15 +55,17 @@ theorem shiftedOwner {z : QuadPacket k} {r : PackedReply k cfg.T}
   rfl
 
 include fr size width in
-theorem SpongeSpec.Frame.storedMiddle :
+theorem SpongeSpec.Frame.storedMiddle
+    (live : src.size.val = 2^k * 2^count) :
     runStoredMiddle cfg driver src now next ops state depth =
       carryResult (Option.map (keptShift cfg height driver WorldAt))
         (guardedMiddle driver WorldAt src cfg now next) := by
   unfold runStoredMiddle guardedMiddle
-  apply carrySame
-  rintro (_|z)
+  apply carrySameAt
+  rintro (_|z) checked
   · rfl
-  simp only [fr.keepRoot cfg height driver size width,rootPacked,bind_tc_ok]
+  have length := packetLength driver cfg live checked
+  simp only [fr.keepRoot cfg height driver size width z length,rootPacked,bind_tc_ok]
   apply carrySameAt
   rintro (_|point) eval
   · rfl

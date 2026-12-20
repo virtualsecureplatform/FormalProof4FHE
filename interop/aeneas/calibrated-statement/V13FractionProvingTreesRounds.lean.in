@@ -33,25 +33,27 @@ local notation "Online" => spongeDriver ops state tmp.mask
 variable (packet : Packet)
 local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
 local notation "Own" => SpongeSpec.Frame.treeStages fr t p built cpu tmp dst idx salt packet
-theorem SpongeSpec.Frame.treeRounds (x : PendingFold) :
+theorem SpongeSpec.Frame.treeRounds (x : PendingFold) (live : x.2.dst.size.val = 8192) :
     control.rounds Own (withMixedTrees WorldAt tmp x) =
       carryResult (Option.map (withFinal WorldAt tmp)) (control.rounds Stages x) := by
   unfold control.rounds
-  apply carryBind (fr.storedFirst tmp x)
-  intro root
-  apply carryBind (heldEvaluate (w := WorldAt) tmp Online root)
-  rintro (_|point)
+  apply carryBindAt (fr.storedFirst tmp x live)
+  intro root committed
+  have ready : root.2.checks.dst.size.val = 8192 := by cases committed; exact live
+  apply carryBindAt (heldEvaluate (w := WorldAt) tmp Online root)
+  rintro (_|point) draw
   · rfl
-  apply carryBind (heldMine (w := WorldAt) tmp Online point)
-  rintro (_|nonce)
+  apply carryBindAt (heldMine (w := WorldAt) tmp Online point)
+  rintro (_|nonce) mine
   · rfl
-  apply carryBind (heldDraw (w := WorldAt) tmp Online nonce)
-  rintro (_|reply)
+  apply carryBindAt (heldDraw (w := WorldAt) tmp Online nonce)
+  rintro (_|reply) sampled
   · rfl
-  apply carryBind (heldShift (w := WorldAt) (ops := ops) (state := state) tmp reply)
-  rintro (_|first)
+  apply carryBindAt (heldShift (w := WorldAt) (ops := ops) (state := state) tmp reply)
+  rintro (_|first) shifted
   · rfl
-  apply carryBind (fr.storedTail tmp first)
+  have length := firstShiftLength Online ready draw mine sampled shifted
+  apply carryBind (fr.storedTail tmp first length)
   rintro (_|tail)
   · rfl
   exact finishTrees (w := WorldAt) tmp Online tail

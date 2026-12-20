@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+open WhirNativeFractionExtension (lane)
+
+variable (l : Fin 4)
+theorem maskColumnReads (a : Array U64 131072#usize) :
+    ColumnReads maskColumns a (laneNumber l) (strided (unpackBank a) l) 32768#usize := by
+  refine ⟨rfl,?_⟩
+  intro i lt
+  change i.val < 32768 at lt
+  have max : 131072 ≤ Usize.max := by scalar_tac
+  obtain ⟨j,mul,eq⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 4#usize) (y := i)
+    (by change 4*i.val ≤ _; omega))
+  change j.val = 4*i.val at eq
+  obtain ⟨k,add,index⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := laneNumber l)
+    (by rw [laneNumberVal]; omega))
+  rw [eq,laneNumberVal] at index
+  obtain ⟨x,get,same⟩ := readColumnCell a k (by change k.val < 131072; omega)
+  refine ⟨x,?_,by rw [same,index]; rfl⟩
+  simp only [maskColumns,transform_input.Mask.Insts.V13_kernelTransform_inputColumns,
+    transform_input.Mask.Insts.V13_kernelTransform_inputColumns.at,
+    mul,add,bind_tc_ok,get]
+end
+end v13_kernel

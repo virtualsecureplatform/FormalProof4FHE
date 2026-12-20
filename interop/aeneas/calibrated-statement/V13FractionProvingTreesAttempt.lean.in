@@ -41,10 +41,11 @@ theorem SpongeSpec.Frame.treeAttempt (x : Unit × ProofCoins) :
   apply carryThrough (fr.treeGates t p built cpu tmp dst idx salt packet x)
   rintro (_|⟨g,out⟩)
   · rfl
-  apply carryThrough (fr.treeCombine t p built cpu tmp dst idx salt packet g out)
-  rintro (_|⟨folded,mode⟩)
+  apply carryThroughAt (fr.treeCombine t p built cpu tmp dst idx salt packet g out)
+  rintro (_|⟨folded,mode⟩) hit
   · rfl
-  apply carryThrough (fr.treeRounds t p built cpu tmp dst idx salt packet folded)
+  have live := combinedLength Online tmp dst _ _ hit
+  apply carryThrough (fr.treeRounds t p built cpu tmp dst idx salt packet folded live)
   rintro (_|finalRound)
   · rfl
   exact publishedTrees (w := WorldAt) tmp idx salt finalRound mode
