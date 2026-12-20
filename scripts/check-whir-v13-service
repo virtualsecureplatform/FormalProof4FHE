@@ -2060,6 +2060,8 @@ def main():
                        "V13FractionChronologyTrace.lean.in", "V13FractionChronologyLive.lean.in",
                        "V13FractionChronologyReconstruct.lean.in", "V13FractionChronologyReplay.lean.in",
                        "V13FractionChronologyDeterministic.lean.in",
+                       "V13FractionChronologyBundle.lean.in", "V13FractionChronologyBill.lean.in",
+                       "V13FractionChronologyReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3124,7 +3126,8 @@ def main():
                      "CallPrefix.initial", "CallPrefix.step", "CallPrefix.preserve", "CallInputs.call",
                      "OrderedRun.run", "CallPrefix.charges", "ServiceConfig.orderedInputs",
                      "TryEdge.read", "CallInputs.read", "CallInputs.unique", "OrderedRun.unique",
-                     "ServiceConfig.orderedIff"):
+                     "ServiceConfig.orderedIff", "BatchVisits.entries", "LocalCharges.inOrder",
+                     "OrderedRun.report", "ServiceConfig.orderedReport"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
