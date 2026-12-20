@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "32294d92439b4e8ea8b73ea64e6be9b899897fd3e5e7b9b436847f815fcea523"
+    registered_digest = "eeb8f5c4fd602924bf0c99bbabb47edf8ad910568c6eb44b9b889a365c7d8d8b"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "d7f4ad3402c60dff86c1028b53f6cb8815a63fc7a88170496df4489d7316e233",
+        "v13.rs": "a973f5cf72ebd0dc573f9406bfc3fdb4928671b7a40a0ce655e168cf705bd881",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
-        "v13/rows/session.rs": "75bbc21a4407dadf68b96bb0eb7145d0232a458933eb130569cbc692f7e4eef3",
+        "v13/rows/session.rs": "148eb25282ad188c8c21a304afd6ad594d221f8b969f8241f11fe4faa6ca3a43",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1757,7 +1757,9 @@ def main():
                        "V13FractionClientOrdinary.lean.in", "V13FractionClientEncoded.lean.in",
                        "V13FractionClientCharges.lean.in", "V13FractionClientApply.lean.in",
                        "V13FractionClientPayment.lean.in", "V13FractionClientLimits.lean.in",
-                       "V13FractionClientCommitments.lean.in",
+                       "V13FractionClientCommitments.lean.in", "V13FractionControlQuery.lean.in",
+                       "V13FractionControlIssue.lean.in", "V13FractionControlCall.lean.in",
+                       "V13FractionControlSalt.lean.in", "V13FractionControlDenied.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2460,7 +2462,12 @@ def main():
                      "applyCountersExact", "applyCountersAppend", "clientMeter", "paidCorrespondence",
                      "Paired.totals", "ClientRun.debit", "ClientRun.measured", "clientCounterOrder",
                      "SessionHistory.limits", "ClientRun.resources", "issuedCorrespondence",
-                     "Paired.installations", "ClientRun.occupancy", "ServiceLimits.total"):
+                     "Paired.installations", "ClientRun.occupancy", "ServiceLimits.total", "serviceStart",
+                     "destinationBytes", "destinationLength", "controlStoppedQuery", "controlFailedQuery",
+                     "controlPaidQuery", "controlStopped", "controlNoReply", "controlReply",
+                     "ServiceConfig.closedCall", "ServiceConfig.failedCall", "ServiceConfig.paidCall",
+                     "controlAvailable", "ServiceConfig.usesSalt", "ServiceConfig.admittedSalt",
+                     "controlDenied", "ServiceConfig.clientStopped", "ServiceConfig.clientPaid"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

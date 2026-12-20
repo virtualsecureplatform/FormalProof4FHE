@@ -1,0 +1,113 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+include hj in
+theorem controlAvailable (can : 2 ≤ b.val) :
+    control.new_slot b Image j true = ok (store (c.slots z i)).isNone := by
+  have paid : ¬ b < 2#u128 := Nat.not_lt.mpr can
+  simp only [control.new_slot,↓reduceIte,ite_eq_right paid,
+    ite_eq_right (inBounds i c.small Slots j hj),readable i c.small Slots j hj,bind_tc_ok]
+  rfl
+
+include hj in
+theorem ServiceConfig.usesSalt (can : 2 ≤ b.val)
+    (obs : c.observation z i cmd rep) :
+    control.new_slot b Image j (isRegistration cmd) = ok (firstRegistration rep) ∧
+    c.usedSalt z i unusedSalt cmd = useSalt (firstRegistration rep) SaltAt := by
+  cases cmd with
+  | Register p =>
+    rw [isRegistration,controlAvailable c z i j hj b can]
+    cases state : z i <;> simp only [ServiceConfig.observation,state] at obs <;>
+      subst rep <;> simp only [ServiceConfig.slots,state,ServiceConfig.usedSalt,firstRegistration,
+        useSalt,Bool.false_eq_true,↓reduceIte] <;> exact ⟨rfl,trivial⟩
+  | Submit req =>
+    rw [submitSalt]
+    cases state : z i with
+    | vacant | bound =>
+      simp only [ServiceConfig.observation,state] at obs
+      subst rep
+      exact ⟨rfl,rfl⟩
+    | ready =>
+      simp only [ServiceConfig.observation,state] at obs
+      obtain ⟨d,rfl,_⟩ := obs
+      exact ⟨rfl,rfl⟩
+
+include hj in
+theorem ServiceConfig.admittedSalt (known : c.consistent z)
+    (call : Live = ok (some rep,r,SlotsAfter)) :
+    control.new_slot b Image j (isRegistration x) = ok (firstRegistration rep) ∧
+    SaltArg = useSalt (firstRegistration rep) SaltAt := by
+  rw [c.clientExact] at call
+  by_cases le : (reserve (clientCommand x)).val ≤ b.val
+  · obtain ⟨left,pay,_⟩ := debit b (reserve (clientCommand x)) le
+    obtain ⟨q,ok,obs⟩ := c.funded z i j hj b left unusedSalt (clientCommand x) known pay
+    rw [ok] at call
+    cases Result.ok.inj call
+    have small : 2 ≤ b.val := le_trans (by cases x <;> first | exact Nat.le_refl 2 | exact (by decide : 2 ≤ 110580000000001)) le
+    rw [show isRegistration x = isRegistration (clientCommand x) from by cases x <;> rfl]
+    exact c.usesSalt z i j hj b _ _ small obs
+  · rw [dispatchUnpaid c.small Slots i j hj Driver TrustedAt b _ _ (Nat.lt_of_not_ge le)] at call
+    cases congrArg Prod.fst (Result.ok.inj call)
+
+end
+end v13_kernel
