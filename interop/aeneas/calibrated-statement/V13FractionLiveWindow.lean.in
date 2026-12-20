@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+/-- The host and its initial state may be arbitrary functions of the
+public key. Independent coins or auxiliary input are fixed at this point. -/
+structure Interaction (n : ℕ) (S : Type) where
+  key : Coins
+  pads : Fin n → Pads
+  host : Trusted → S → HostAction S
+  start : Trusted → S
+
+variable (g : Interaction n S) (x : Raw n) (fuel : ℕ)
+
+def fixedPolicy (t : Trusted) (a : Fin n → Pads) : PolicyData n :=
+  ⟨fit,t,a,planExists.choose,planExists.choose_spec,⟨none,none,none⟩⟩
+
+def Interaction.tree (t : Trusted) :=
+  monitor (fixedPolicy fit t g.pads) (g.host t) fuel (g.start t) (fun _ => .empty)
+
+def Interaction.service :=
+  fixedService fit small x (configuredKey g.key x.2) g.pads
+
+def Interaction.supported :=
+  let t := configuredKey g.key x.2
+  (g.service fit small x).hosted b (g.host t) fuel (g.start t)
+
+def failedInteraction : Set (Raw n) := {z | ¬ g.supported b fit small z fuel}
+
+theorem Interaction.covered (v : World)
+    (h : WhirNativeFractionActivationPublic.covered fit g.key (g.tree fit fuel) b.val x v) :
+    g.supported b fit small x fuel :=
+  (g.service fit small x).hostedOn v b (g.host (configuredKey g.key x.2)) fuel
+    (g.start (configuredKey g.key x.2)) (slotKey x g.key) (fun i _ => h i trivial)
+
+theorem interactionSecurity :
+    experiment n (failedInteraction b fit small g fuel) ≤ (b.val : ENNReal) / 2^128 := by
+  refine (measure_mono ?_).trans
+    (WhirNativeFractionActivationPublic.security fit g.key (g.tree fit fuel) b.val)
+  intro z bad mask ok
+  exact bad (g.covered b fit small z fuel mask ok)
+
+end
+end v13_kernel
