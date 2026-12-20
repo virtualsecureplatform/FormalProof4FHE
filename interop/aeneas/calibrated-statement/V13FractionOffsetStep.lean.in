@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+def remoteSteps : Receipt n → ℕ
+  | .localStep | .publicKey => 0
+  | _ => 1
+
+def MeasuredStep (b r : U128) (w u : ServiceWork) : Receipt n → Prop
+  | .localStep | .publicKey => b = r ∧ d = d' ∧ w = u
+  | .read x i m data => d = d' ∧ OffsetRead world.2 b r w u x i m data
+  | .register k p resp =>
+      BilledCmd world key (Q := Empty) Empty.elim small pads k d d' (.Register p) resp b r w u
+  | .submit k q resp _ =>
+      BilledCmd world key (Q := Unit) (fun _ => q) small pads k d d' (.Submit ()) resp b r w u
+
+theorem MeterChange.same (v : ServiceWork) : MeterChange v v 0 0 0 :=
+  ⟨(Nat.add_zero _).symm,(Nat.add_zero _).symm,(Nat.add_zero _).symm⟩
+
+include fit in
+theorem replayStep (before : FundedPrefix cap b w) (e : Receipt n)
+    (valid : transition world key small pads b r d d' e) (fits : bufferFits e) :
+    ∃ next, MeasuredStep world key small pads d d' b r w next e ∧ FundedPrefix cap r next ∧
+      MeterChange w next (remoteSteps e) (price e) (traffic e + skipCost e) := by
+  cases e with
+  | localStep | publicKey =>
+    obtain ⟨rfl,same⟩ := valid
+    exact ⟨w,⟨rfl,same,rfl⟩,before,MeterChange.same w⟩
+  | read x i m data =>
+    have pay := transitionCost fit world key small pads b r d d' (.read x i m data) valid
+    obtain ⟨ok,same,ans⟩ := valid
+    obtain ⟨h,t⟩ := fits
+    obtain ⟨v,call,ready,eq⟩ := offsetRead before ok pay h t ans
+    exact ⟨v,⟨same,call⟩,ready,eq⟩
+  | register k p resp =>
+    exact billedCommand fit world key (Q := Empty) Empty.elim small pads k d d'
+      (.Register p) resp before valid
+  | submit k q resp _ =>
+    exact billedCommand fit world key (Q := Unit) (fun _ => q) small pads k d d'
+      (.Submit ()) resp before valid
+
+end
+end v13_kernel

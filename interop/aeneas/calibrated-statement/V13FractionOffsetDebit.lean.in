@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+/-- The next paid update starting from an arbitrary funded prefix. -/
+theorem FundedPrefix.canPay (old : FundedPrefix cap b w)
+    (op : PaidCall) (pay : r.val + op.fee = b.val) :
+    ∃ next, PaidCall.update w op = ok next ∧
+      FundedPrefix cap r next ∧ observedWork next = observedWork w + op.charge := by
+  have fits : meterFits (observedWork w + op.charge) := by
+    obtain ⟨l,cost,all⟩ := old
+    have room : fees (op::l) ≤ U128.max := by
+      have h := fullPrepaid cap
+      rw [U128.max_eq]
+      have eq : fees (op::l) = op.fee + fees l := by simp [fees]
+      omega
+    have merge : observedWork w + op.charge = paidCounts (op::l) := by
+      simp [all,paidCounts,add_comm]
+    rw [merge]
+    intro f
+    exact (paidBound _ f).trans (Nat.mul_le_mul_right _ room)
+  obtain ⟨v,call,_⟩ := PaidCall.exactUpdate w op fits
+  exact ⟨v,call,old.step op pay call⟩
+
+def rawTraffic (w : ServiceWork) := volumeNat w.raw_input + volumeNat w.raw_output
+
+structure MeterChange (w u : ServiceWork) (steps price bytes : ℕ) : Prop where
+  requests : remoteCalls u = remoteCalls w + steps
+  prepaid : remoteCharge u = remoteCharge w + price
+  traffic : rawTraffic u = rawTraffic w + bytes
+
+theorem MeterChange.paid (op : PaidCall) (change : observedWork u = observedWork w + op.charge) :
+    MeterChange w u 1 op.fee op.traffic := by
+  have a := congrFun change .reads
+  have b := congrFun change .registrations
+  have c := congrFun change .submissions
+  have d := congrFun change .rawInput
+  have e := congrFun change .rawOutput
+  constructor <;> simp only [remoteCalls,remoteCharge,rawTraffic] <;>
+    cases op with
+    | read | register =>
+      simp only [observedWork,Pi.add_apply,PaidCall.charge,PaidCall.fee,PaidCall.traffic] at *
+      omega
+    | submit hint =>
+      cases hint <;>
+        simp only [observedWork,Pi.add_apply,PaidCall.charge,PaidCall.fee,PaidCall.traffic] at * <;>
+        omega
+
+end
+end v13_kernel
