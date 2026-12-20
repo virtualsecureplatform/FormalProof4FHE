@@ -27,14 +27,14 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "2c78c11bd0e0716bcea26c796691b231a4fc6760d08f80445ac40f818fb2462f"
+    linear_digest = "fdb20de56dec1c25404a11403f4c6a8fb3199dd76d016ea514ca8174cd28cfab"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
-            "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,Shared,ShiftedRounds,};" not in gate):
+            "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "a27a074c3e9c93cadcc1bd27006f6dc8e3dac13744c4ea6c15133bda7ed74b01"
+    base_digest = "1bc27b014428865e4323e8e2f092bd90729a5aaa118f1f42a4dd19d659bf076e"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -206,6 +206,22 @@ impl kernel::WhirColumns for fold::ledger::RetainedCircuit<'_> {
         gate: &mut [Cell; 32768],
     ) -> Option<[Cell; 3]> {
         fold::ledger::retained_columns(x.lin, &x.z, x.fold, self, aux, gate)
+    }
+}
+
+pub(super) struct CachedColumns {
+    gates: Vec<fold::Gate>,
+    ledger: fold::ledger::LedgerAt,
+}
+
+impl kernel::WhirColumns for CachedColumns {
+    fn columns(
+        &self,
+        x: &kernel::WhirBatch,
+        aux: &mut [Cell; 32768],
+        gate: &mut [Cell; 32768],
+    ) -> Option<[Cell; 3]> {
+        fold::ledger::cached_columns(x.lin, &x.z, x.fold, &self.gates, &self.ledger, aux, gate)
     }
 }"""
     if gate.count(compact(arithmetic)) != 1:
@@ -1645,6 +1661,14 @@ def main():
                        "V13FractionVerifyIssued.lean.in", "V13FractionVerifySlotIssued.lean.in",
                        "V13FractionVerifyCopyTerms.lean.in", "V13FractionVerifyUseCached.lean.in",
                        "V13FractionVerifyCachedLinear.lean.in", "V13FractionVerifyCacheRefines.lean.in",
+                       "V13FractionVerifyAcceptHit.lean.in", "V13FractionVerifyCodeHit.lean.in",
+                       "V13FractionVerifyLocatedHit.lean.in", "V13FractionVerifySourceAccepts.lean.in",
+                       "V13FractionVerifyFixedDraw.lean.in", "V13FractionVerifyFrozenBody.lean.in",
+                       "V13FractionVerifyFrozenResponse.lean.in", "V13FractionVerifyUsesLedger.lean.in",
+                       "V13FractionVerifyLedgerAvailable.lean.in", "V13FractionVerifyPrepare.lean.in",
+                       "V13FractionVerifyFreezePrepared.lean.in", "V13FractionVerifyFreezeReport.lean.in",
+                       "V13FractionVerifyFreezeAny.lean.in", "V13FractionVerifyFreezeSource.lean.in",
+                       "V13FractionVerifyCacheLocated.lean.in", "V13FractionVerifyCacheAtSlot.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2246,7 +2270,10 @@ def main():
                      "configuredPlan", "changeSaved", "validateAtCode", "uniqueDecoded", "validSource",
                      "sourceFields", "sourceJob", "slotMatches", "verifyAtSlot", "registryIssuedBound",
                      "onlineAtWorld", "slotIssuedBound", "ledgerCopy", "copyTerms", "useCached",
-                     "returnedStep", "cachedLinear", "cachedRefines"):
+                     "returnedStep", "cachedLinear", "cachedRefines", "acceptedHit", "fastSentHit",
+                     "locatedHit", "sourceAccepts", "fixedBatchDraw", "frozenBody", "stepEq",
+                     "frozenResponse", "usesDraw", "usesLedger", "ledgerAvailable", "freezePrepared",
+                     "freezeFromReport", "freezeAny", "freezeSource", "cacheLocated", "cacheAtSlot"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

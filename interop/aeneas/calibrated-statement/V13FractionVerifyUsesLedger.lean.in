@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (prior : Vec U8) (finish : ForkFinish) (bl dr : Four) (b : body.Body)
+    (source : RetainedCircuit) (cache : LedgerAt) (a g : PackedWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (lin : Four)
+local notation "Fork" => fork_child fork domain prior finish frames
+local notation "Run" => whir_batch ops fork whirField domain () desc frames prior finish bl dr b
+
+
+local notation "Registered" => PreparedDraw ops fork domain desc frames prior finish bl dr lin
+local notation "Calculated" => lanes.ledger.ledger_at lin source = ok (some cache)
+local notation "Saved" => ((lanes.ledger.PublicCircuit.gates (RetainedCircuit.circuit source)), cache)
+local notation "Evaluate" => whir_body ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix
+local notation "Respond" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix
+local notation "Installed" => Respond retainedBuilder domain () desc frames prior finish b bl dr br ks
+  source a g
+local notation "Frozen" => Respond cachedBuilder domain () desc frames prior finish b bl dr br ks
+  Saved a g
+
+
+theorem usesDraw (x : WhirBatch) (hit : Run = ok (some x)) :
+    PreparedDraw ops fork domain desc frames prior finish bl dr x.lin := by
+  have seen := hit
+  unfold whir_batch at seen
+  obtain ⟨input,init,first⟩ := returnedStep seen
+  obtain ⟨o,draw,step⟩ := returnedStep first
+  cases o with
+  | none => cases step
+  | some t =>
+    obtain ⟨pre,z,n⟩ := t
+    have known : PreparedDraw ops fork domain desc frames prior finish bl dr z :=
+      ⟨input,pre,n,init,draw⟩
+    rw [fixedBatchDraw ops fork domain desc frames prior finish bl dr b z known x hit]
+    exact known
+
+theorem usesLedger (x : WhirBatch) (roots : Array (Array U8 64#usize) 4#usize)
+    {r : WhirReport} {a' g' : PackedWords}
+    (hit : Evaluate retainedBuilder domain () desc finish x b roots bl dr br ks source a g =
+      ok (some r,a',g')) :
+    ∃ cache, lanes.ledger.ledger_at x.lin source = ok (some cache) := by
+  unfold whir_body at hit
+  obtain ⟨⟨o,_,_⟩,made,step⟩ := returnedStep hit
+  cases o with
+  | none => cases step
+  | some constants1 =>
+    simp only [retainedBuilder,lanes.ledger.retained_columns] at made
+    obtain ⟨o,known,used⟩ := returnedStep made
+    cases o with
+    | none => cases used
+    | some cache => exact ⟨cache,known⟩
+
+end
+end v13_kernel

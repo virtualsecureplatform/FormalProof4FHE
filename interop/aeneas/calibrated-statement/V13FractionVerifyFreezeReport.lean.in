@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (pair : Inputs) (expected : OutputWords) (pre : Vec U8) (f : ForkFinish)
+    (l r : FracResponse) (pl pr : SampledStage)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (gs : Slice lanes.Gate) (mem rot sw row : AuxWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (ha hg : PackedWords)
+
+
+local notation "Prepare" => prepareVerifier ops fork domain desc frames pair expected pre f
+  l r pl pr u v gs mem rot sw row br ks
+local notation "Service" => (fun sub msg => verifyResponse ops sha fork domain desc frames pair
+  expected pre f l r pl pr u v gs mem rot sw row sub msg br ks ha hg)
+local notation "Cached" => checkVerifier ops sha fork domain desc frames ha hg
+local notation "AtAngles" => serviceSource l r pl pr u v gs
+variable (i : Array Four 1534#usize) (j : Array Four 255#usize)
+    (bl dr lin : Four) (angles : PbsAngles) (cache : LedgerAt)
+local notation "Before" => shortInputs l r rot sw br ks
+local notation "Draw" => PreparedDraw ops fork domain desc frames pre f bl dr lin
+local notation "Original" => AtAngles angles i j mem row
+local notation "Fresh" => FrozenJob.mk expected pre f bl dr i j gs cache
+
+/- The frozen state does not depend on the chosen witness to acceptance.
+All fields, including the envelope, may vary after construction. -/
+set_option maxHeartbeats 136000 in
+theorem freezeFromReport (output : OutputWords) (fields : body.Fields)
+    (report : WhirReport) (hit : Service output fields = ok (some report)) :
+    ∃ job, Prepare = ok (some job) ∧ job.output = expected ∧
+      job.prior = pre ∧ job.finish = f ∧ Cached job = Service := by
+  unfold verifyResponse at hit
+  obtain ⟨flag,_,step⟩ := returnedStep hit
+  cases flag with
+  | false => cases step
+  | true =>
+    obtain ⟨o,short,step⟩ := returnedStep step
+    cases o with
+    | none => cases step
+    | some t =>
+      obtain ⟨i,j,bl,dr⟩ := t
+      obtain ⟨z,shifts,pass⟩ := returnedStep step
+      obtain ⟨lin,cache,draw,ledger⟩ := ledgerAvailable ops sha fork domain desc frames pre f
+        bl dr fields.body (AtAngles z i j mem row) ha hg i j pass
+      obtain ⟨done,equal⟩ := freezePrepared ops sha fork domain desc frames pair expected pre f
+        l r pl pr u v gs mem rot sw row br ks ha hg i j bl dr lin z cache short shifts draw ledger
+      exact ⟨_,done,rfl,rfl,rfl,equal⟩
+
+end
+end v13_kernel
