@@ -36,14 +36,15 @@ verify_nand() {
   lean "${opts[@]}" "$tmp/Check.lean"
 }
 verify_nand stock-chain self 4933
-verify_nand stock-chain adjacent 5170
-grep -Fq '5170 / 2^41' "$tmp/Check.lean"
-verify_nand stock-chain self 5176
-grep -Fq '5176 / 2^40' "$tmp/Check.lean"
-verify_nand stock-chain adjacent 5174 85 per-gate
-verify_nand stock-chain self 5161 86 per-gate
+verify_nand stock-chain adjacent 5189
+grep -Fq '5189 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain self 5195
+grep -Fq '5195 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5193 85 per-gate
+verify_nand stock-chain self 5196 82 per-gate
+verify_nand stock-chain self 5180 86 per-gate
 grep -Fq '49941480' "$tmp/Check.lean"
-verify_nand stock-chain self 5117 76 joint
+verify_nand stock-chain self 5136 76 joint
 grep -Fq '1 / 2^40' "$tmp/Check.lean"
 verify_nand stock-circuit 42 joint 2 0,1 0,2 1,2 3,4
 verify_nand stock-circuit 76 joint 2 0,1 2,2
@@ -72,31 +73,36 @@ for ((i=4; i<1356; i++)); do
 done
 verify_nand stock-circuit 79 joint 2 "${wiring[@]}"
 # Extend the same circuit beyond the previous distinct-gate limit.
-for ((i=1356; i<2285; i++)); do
+for ((i=1356; i<2452; i++)); do
   wiring+=("$i,$((i+1))")
 done
 verify_nand stock-circuit 86 per-gate 2 "${wiring[@]}"
-grep -Fq 'Inspect.Passed 2 86 2285' "$tmp/Check.lean"
+grep -Fq 'Accept.Passed 2 86 2452' "$tmp/Check.lean"
+for ((i=2452; i<2466; i++)); do
+  wiring+=("$i,$((i+1))")
+done
+verify_nand stock-circuit 80 per-gate 2 "${wiring[@]}"
+grep -Fq 'Accept.Passed 2 80 2466' "$tmp/Check.lean"
 # More gates than the whole-graph test. Every output has depth twelve or less.
 wiring=()
-for ((i=0; i<191; i++)); do
+for ((i=0; i<206; i++)); do
   j=$i
   for ((k=0; k<12; k++)); do
     wiring+=("$j,$j")
-    j=$((191+12*i+k))
+    j=$((206+12*i+k))
   done
 done
-verify_nand stock-circuit 86 per-gate 191 "${wiring[@]}"
-grep -Fq 'Inspect.Passed 191 86 2292' "$tmp/Check.lean"
+verify_nand stock-circuit 86 per-gate 206 "${wiring[@]}"
+grep -Fq 'Accept.Passed 206 86 2472' "$tmp/Check.lean"
 # A well-formed but over-budget request must not yield a checked proof.
 "$native" --proof stock-circuit 85 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
 if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'Inspect.checkProgram 2 85 1' "$tmp/over"
-sed -En '/^theorem accepted : Inspect\.Passed/ {
-  s/Inspect\.Passed/Inspect.checkProgram/
+grep -q 'Accept.checkProgram 2 85 1' "$tmp/over"
+sed -En '/^theorem accepted : Accept\.Passed/ {
+  s/Accept\.Passed/Accept.checkProgram/
   s/ network := .*/ network = false := by decide +kernel/
   p; q
 }; p' "$tmp/Check.lean" >"$tmp/rejected.lean"

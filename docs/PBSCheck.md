@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 86 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 5176
-scripts/pbs-check stock-chain adjacent 5117 76 joint
+scripts/pbs-check stock-chain self 5195
+scripts/pbs-check stock-chain adjacent 5136 76 joint
 ```
 
 The circuit syntax takes a radius denominator (42 through 86), a
@@ -672,9 +672,9 @@ NANDs of XOR. Wire 5 is their final result.
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
   two arguments selects `84 per-gate`. For denominators through 84 the
-  per-gate form checks $G/2^{41}$ through 5,170 gates. For 85 this
-  extends to 5,164 gates. Other per-gate requests use $G/2^{40}$.
-  At $1/84$ the checker covers 5,176 gates. For `76 joint`, 5,117 gates
+  per-gate form checks $G/2^{41}$ through 5,189 gates. For 85 this
+  extends to 5,183 gates. Other per-gate requests use $G/2^{40}$.
+  At $1/84$ the checker covers 5,195 gates. For `76 joint`, 5,136 gates
   fit in $2^{-40}$ for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
@@ -685,14 +685,19 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Inspect.verify**](../FormalProof4FHE/TFHE/PBSInspectCheck.lean)
+* [**Accept.verify**](../FormalProof4FHE/TFHE/PBSAcceptCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
   wire list, the rational estimate and the integer probability charge.
-  The [whole-program and expression checks](#a-tighter-radius-for-shared-key-circuits)
-  cover every valid list of at most 2,285 gates or depth at most
-  twelve at `86 per-gate`. The checker also tries duplicate removal
-  and retains the [earlier tests](../FormalProof4FHE/TFHE/PBSCompensatedProgram.lean)
-  for linked wiring and compact ancestor lists.
+  The [whole-program check](../FormalProof4FHE/TFHE/PBSAcceptBound.lean)
+  accepts every valid list of up to 2,466 gates at `80 per-gate` or
+  2,452 at `86 per-gate`. It tries the raw count first. A
+  [linked list](#counting-the-last-unequal-gadget-row) also gets the
+  chain estimate, including in the numbered format. The
+  [preservation proof](../FormalProof4FHE/TFHE/PBSAcceptScope.lean)
+  keeps every previous positive verdict, including the depth-twelve
+  test at `86 per-gate`, duplicate removal and compact ancestor tests.
+  The numerical limits in the sections below describe individual
+  sufficient tests.
 * The XOR example passes `84 joint`. [**Compensated.xor84**](../FormalProof4FHE/TFHE/PBSCompensatedGates.lean)
   also proves the Boolean function computed on wire 5. The checker
   rejects `85 joint` for this graph. Rejection means that the available

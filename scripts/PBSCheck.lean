@@ -519,23 +519,21 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : Inspect.Passed {n} {d} {b} network := ⟨by decide +kernel⟩\n"
+        s!"theorem accepted : Accept.Passed {n} {d} {b} network := ⟨by decide +kernel⟩\n"
       (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
-        s!"Inspect.certified (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+        s!"Accept.certified (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
-      let e := if joint || d == 86 || g > 5170 || (d == 85 && g > 5164) then 40 else 41
+      let e := if joint || d == 86 || g > 5189 || (d == 85 && g > 5183) then 40 else 41
       let method := if adjacent then "adjacent" else "self"
       let os := if adjacent then "FourStep.adjacent" else "chain"
-      let setup := s!"theorem accepted : Compensated.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
+      let setup := s!"theorem accepted : Accept.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"
       (n,d,b,e,setup,s!"Tilt.failure bits {t} {d} ({os} {g})",
-        s!"Compensated.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
+        s!"Accept.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader (match p with
-    | .explicit .. => "import FormalProof4FHE.TFHE.PBSInspectMonotone\n"
-    | .chain .. => "import FormalProof4FHE.TFHE.PBSCompensatedGates\n")
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSAcceptScope\n"
   let instanceProof := fun name rows =>
     s!"theorem {name}{arg} (bits : Fin {n} → Bool) :\n" ++
     s!"    (stockLaw {rows} {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} :=\n" ++

@@ -3708,6 +3708,11 @@ import FormalProof4FHE.TFHE.PBSNarrowGeometric
 import FormalProof4FHE.TFHE.PBSNarrowQuote
 import FormalProof4FHE.TFHE.PBSNarrowTable
 import FormalProof4FHE.TFHE.PBSNarrowPrefix
+import FormalProof4FHE.TFHE.PBSAcceptChain
+import FormalProof4FHE.TFHE.PBSAcceptPrice
+import FormalProof4FHE.TFHE.PBSAcceptCheck
+import FormalProof4FHE.TFHE.PBSAcceptBound
+import FormalProof4FHE.TFHE.PBSAcceptScope
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSNarrowPrefix
+import FormalProof4FHE.TFHE.PBSAcceptScope
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1460,6 +1460,29 @@ example : Narrow.exactTail (Charge.rate Compensated.at80) 2458 8 ≤ (2466:ℚ)/
 example : (2467:ℚ)/2^40 < Narrow.exactTail (Charge.rate Compensated.at80) 2459 8 :=
   by decide +kernel
 
+
+set_option maxRecDepth 32000 in
+example : Accept.checkChain 82 5196 5196 40 = true := by decide +kernel
+
+set_option maxRecDepth 32000 in
+example : Accept.checkChain 69 5197 5197 40 = false := by decide +kernel
+
+set_option maxRecDepth 32000 in
+example : Accept.checkChain 84 5189 5189 41 = true := by decide +kernel
+
+set_option maxRecDepth 32000 in
+example : Accept.checkChain 85 5183 5183 41 = true := by decide +kernel
+
+example : Accept.whole 80 2466 2466 = true := by decide +kernel
+example : Accept.whole 80 2467 2467 = false := by decide +kernel
+example : Accept.whole 77 2420 1 = true := by decide +kernel
+example : Accept.whole 77 2421 1 = false := by decide +kernel
+example : Accept.whole 86 2452 2452 = true := by decide +kernel
+example : Accept.whole 86 2453 2453 = false := by decide +kernel
+
+example : Accept.checkProgram 2 84 1 [(0,1),(0,2),(1,2),(3,4)] = true := by decide +kernel
+example : Accept.checkProgram 2 85 1 [(0,1),(0,2),(1,2),(3,4)] = false := by decide +kernel
+example : Accept.checkProgram 1 42 1 [(0,0),(1,2)] = false := by decide +kernel
 end Conventional
 
 namespace ThreeNand

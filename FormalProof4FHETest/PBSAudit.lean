@@ -13,6 +13,24 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitAccept : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.by_link,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.chain_sound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.self,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.adjacent,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.whole_sound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.consecutive_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.passes_sound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.verify,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.certified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.price_mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.cost_mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate80,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.preserved,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.twelve86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.linked_program]
+
 private def pbsAuditCircuitNarrow : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Narrow.position_exists,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Narrow.recover,
@@ -4874,6 +4892,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitAccept,
     pbsAuditCircuitNarrow,
     pbsAuditCircuitAngleCount,
     pbsAuditCircuitSieve,
