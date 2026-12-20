@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "7ec63445825898de5fb9b1ffaa255569ffa23ad922da3457f8254f93734d61ee",
+        "v13.rs": "2d3fff24437a76ea31f9bd1a3740465c11fda9affd15b28f54de9c4ceedc3549",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "e961307f6baa6a169c39ced94198161fadeb117751c9333f805af9be0a49367c",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "f741b061d01da582e6468a4de7ec242b736c26e5ec6afe4644a52b1802cbcd65",
+        "v13/rows/session.rs": "24d787b380ac876a95ee97bd7b3acdf11621e48bcf478e1b620b81a338f30476",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1182,7 +1182,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "clock.Instruction", "clock.Request", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -2366,6 +2366,24 @@ def main():
                        "V13FractionDirectCoverageChecked.lean.in",
                        "V13FractionDirectCoverageModes.lean.in", "V13FractionDirectRateSerial.lean.in",
                        "V13FractionDirectRateIndexed.lean.in", "V13FractionDirectRateAdvice.lean.in",
+                       "V13FractionRustClockDevice.lean.in", "V13FractionRustClockPath.lean.in",
+                       "V13FractionRustClockLoop.lean.in", "V13FractionRustClockReceipt.lean.in",
+                       "V13FractionRustEndpointDevice.lean.in", "V13FractionRustEndpointLower.lean.in",
+                       "V13FractionRustEndpointCommand.lean.in", "V13FractionRustEndpointBuffer.lean.in",
+                       "V13FractionRustEndpointRead.lean.in", "V13FractionRustMachineProgram.lean.in",
+                       "V13FractionRustMachineSimulate.lean.in", "V13FractionRustMachineExecute.lean.in",
+                       "V13FractionRustMachineReplay.lean.in", "V13FractionClockCostWord.lean.in",
+                       "V13FractionClockCostSum.lean.in", "V13FractionClockCostLines.lean.in",
+                       "V13FractionClockCostBillProg.lean.in", "V13FractionClockCostUnit.lean.in",
+                       "V13FractionClockCostExact.lean.in", "V13FractionClockCostReconcile.lean.in",
+                       "V13FractionClockInverseLoop.lean.in", "V13FractionClockInverseResult.lean.in",
+                       "V13FractionClockInverseProgram.lean.in", "V13FractionClockResumeAppend.lean.in",
+                       "V13FractionClockResumeShift.lean.in", "V13FractionClockResumeChain.lean.in",
+                       "V13FractionClockResumeSegments.lean.in", "V13FractionClockResumeMeasured.lean.in",
+                       "V13FractionRustHistorySegments.lean.in", "V13FractionRustHistoryReturn.lean.in",
+                       "V13FractionRustHistoryWitness.lean.in", "V13FractionRustHistoryPrefix.lean.in",
+                       "V13FractionRustHistoryCoverage.lean.in", "V13FractionRustRateSerial.lean.in",
+                       "V13FractionRustRateIndexed.lean.in", "V13FractionRustRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3780,7 +3798,22 @@ def main():
                      "OwnedCut.direct", "MeteredMachine.direct", "ServiceConfig.serialDirect",
                      "ServiceConfig.indexedDirect", "serialDirectSubset", "registeredDirectSerial",
                      "indexedDirectSubset", "registeredDirectIndexed", "serialDirectWithAdvice",
-                     "indexedDirectWithAdvice"):
+                     "indexedDirectWithAdvice", "clockIncrement", "clockDecrement", "clockAdvance",
+                     "clockStop", "clockLoopPath", "rustClock", "receivedVecExact", "receivedBytesExact",
+                     "ServiceConfig.dispatchPrepared", "ServiceConfig.dispatchCommand",
+                     "ServiceConfig.dispatchExecute", "ServiceConfig.dispatchSubmit",
+                     "sameHashDestination", "readContinuation.sameSize", "ServiceConfig.dispatchBuffer",
+                     "ServiceConfig.dispatchRead", "ServiceConfig.dispatchDirect",
+                     "ServiceConfig.simulateClock", "ServiceConfig.executeRust", "DirectReturn.rust",
+                     "tickWord", "tickOverflow", "Ticks.joinTotal", "tickSum", "tickSumOverflow",
+                     "clockProgram", "clockCountLine", "clockByteLine", "clockUnits", "clockCharge",
+                     "TimeReceipt.programCost", "unrollClock", "rustClockExact", "rustClockReturned",
+                     "ServiceConfig.runRustExact", "ServiceConfig.runRustIff", "clockAppend",
+                     "Ticks.joinAdvance", "clockShift", "resumeRust", "Segmented.nonempty",
+                     "Segmented.combined", "collectedSegments", "TimeReceipt.rustReturn",
+                     "DirectCut.rust", "DirectCoverage.rust", "RustProgram.initialExact",
+                     "serialRustSubset", "registeredRustSerial", "indexedRustSubset",
+                     "registeredRustIndexed", "serialRustWithAdvice", "indexedRustWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

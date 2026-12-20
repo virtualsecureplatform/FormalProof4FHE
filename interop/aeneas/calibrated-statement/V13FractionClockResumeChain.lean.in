@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+
+variable {A : Type} (prog : S → Instruction S A)
+    (contact : A → M → Result (Option S × M))
+    {first next : ℕ} {mid : S} {middle : M} {initial subtotal total : Ticks}
+    {left right : U128} {start finish : clock.Ticks}
+local notation "Play" => runClock key prog contact
+local notation "Rust" => clock.run (instructionSource code) (accessDevice key read issue)
+
+/-- Segment boundaries neither reset the service nor add a contact.
+The combined charge follows from the actual segment counters. -/
+theorem resumeRust
+    (width : left.val + right.val = budget.val)
+    (before : Rust device state left = ok ((some mid,start),middle))
+    (after : Rust middle mid right = ok ((answer,finish),final)) :
+    ∃! receipt, start.checked_sum finish = ok (some receipt) ∧
+      Rust device state budget = ok ((answer,receipt),final) ∧
+      receipt.toCounts.total = start.toCounts.total + finish.toCounts.total := by
+  rw [rustClockReturned] at before after
+  have tail := clockShift key _ _ start.toCounts after
+  have zero : start.toCounts.join Ticks.zero = start.toCounts := by
+    simp [Ticks.join,Ticks.add,Ticks.zero]
+  rw [zero] at tail
+  have run := clockAppend key _ _ before tail
+  rw [width] at run
+  obtain ⟨r,⟨_,_,bound,_⟩,_⟩ := rustClock key code read issue run
+  have full : TickCapacity start finish := by
+    rw [Ticks.joinTotal] at bound
+    have cap : budget.val ≤ U128.max := by scalar_tac
+    simp only [Ticks.total,clock.Ticks.toCounts,ticksOf] at bound
+    unfold TickCapacity
+    omega
+  obtain ⟨sum,added,amount,price⟩ := tickSum start finish full
+  refine ⟨sum,⟨added,?_,price⟩,fun _ h => Option.some.inj (Result.ok.inj (h.1.symm.trans added))⟩
+  rw [rustClockReturned,amount]
+  exact run
+end
+end v13_kernel

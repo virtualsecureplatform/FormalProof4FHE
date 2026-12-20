@@ -1,0 +1,17 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+set_option maxHeartbeats 45000 in
+theorem clockProgram (paid : RemoteReport w remote) :
+    resources.program_cost w r advice extra =
+      addResources ⟨0#u128,0#u128⟩ (clockLines r advice extra w remote) := by
+  rw [resources.program_cost,paid.reported]
+  simp only [clockLines,addResources,ResourceLine.add,
+    lift,bind_tc_ok,weightedTail]
+end
+end v13_kernel

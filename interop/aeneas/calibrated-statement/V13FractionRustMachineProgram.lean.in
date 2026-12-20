@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+def availableInstruction (inst : clock.Instruction S Q (clock.Request A)) : Prop :=
+  match inst with
+  | .Issue r => availableRequest r
+  | _ => True
+
+/-- A program uses the public Rust instruction and request types. Only
+registration needs a representation invariant, enforced by Pair.new. -/
+structure RustMachine (S Q A : Type) where
+  code : S → clock.Instruction S Q (clock.Request A)
+  read : Q → Trusted → S
+  resume : Resumption A S
+  valid : ∀ s, availableInstruction (code s)
+
+def RustMachine.translate (p : RustMachine S Q A) (inst : clock.Instruction S Q (clock.Request A))
+    (valid : availableInstruction inst) : DirectInstruction S :=
+  match inst with
+  | .Halt => .halt
+  | .Local t => .localStep t
+  | .PublicKey q => .publicKey (p.read q)
+  | .Issue r => .issue (issueMove p.resume r valid)
+
+def RustMachine.direct (p : RustMachine S Q A) : DirectMachine S :=
+  fun s => p.translate (p.code s) (p.valid s)
+
+structure RustProgram (S Q A : Type) where
+  publicCoins : WhirConcreteV13Key.Coins
+  machine : RustMachine S Q A
+  advice : Slice U8
+  load : Slice U8 → S
+
+def RustProgram.direct (d : RustProgram S Q A) : DirectProgram S :=
+  ⟨d.publicCoins,d.machine.direct,octets d.advice.val,
+    fun a => d.load (receivedBytes a).deref⟩
+
+def RustProgram.initial (d : RustProgram S Q A) := d.load d.advice
+
+def ServiceConfig.rustIssue (p : RustMachine S Q A) (req : clock.Request A) (d : DirectService T) :=
+  clock.dispatch p.resume.callbacks (c.endpoint ops port) d req
+end
+end v13_kernel

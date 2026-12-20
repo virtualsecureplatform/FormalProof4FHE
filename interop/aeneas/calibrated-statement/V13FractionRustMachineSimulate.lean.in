@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (p : RustMachine S Q A)
+local notation "Send" => ServiceConfig.rustIssue c ops port p
+local notation "Route" => runClock key (liftInstruction (RustMachine.code p) (RustMachine.read p)) Send
+include spec in
+theorem ServiceConfig.simulateClock (fuel : ℕ) :
+    Route fuel state ticks service =
+      c.stepMachine ops key p.direct port fuel state ticks service := by
+  unfold stepMachine
+  induction fuel generalizing state ticks service with
+  | zero => rfl
+  | succ fuel ih =>
+    rw [runClock,runClock,liftInstruction,Function.comp_apply,RustMachine.direct]
+    generalize p.valid state = valid
+    generalize p.code state = inst at valid ⊢
+    cases inst with
+    | Halt => rfl
+    | Local t => exact ih service t _
+    | PublicKey q => exact ih service (p.read q key) _
+    | Issue req =>
+      simp only [RustMachine.translate,DirectInstruction.decode,rustIssue,
+        c.dispatchDirect ops spec port service p.resume req valid]
+      refine congrArg₂ Bind.bind rfl ?_
+      funext z
+      rcases z with ⟨_|t,d⟩
+      · rfl
+      exact ih d t _
+end
+end v13_kernel

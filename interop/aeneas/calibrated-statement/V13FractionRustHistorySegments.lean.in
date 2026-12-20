@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (p : RustMachine S Q A)
+local notation "Send" => ServiceConfig.rustIssue c ops port p
+local notation "Route" => runClock key (liftInstruction (RustMachine.code p) (RustMachine.read p)) Send
+
+variable (r : clock.Ticks)
+
+open resources (WeightedCost)
+open work (ServiceWork)
+variable (input : Slice U8) (supplement : U128)
+/-- Segment reports concern the very same device, from the public constructors. -/
+def SegmentedReceipt :=
+  ∀ cache client cuts reply out,
+    Prepared.new StoredRecord width (some limit) = ok cache →
+    Client.new retained.Pair Packet entropy width balance = ok client →
+    Segmented key p.code p.read Send ⟨client,cache,prover⟩ state cuts reply out →
+    segmentFuel cuts = budget.val →
+    reply = answer ∧ out = final ∧ segmentTicks cuts = ok (some r) ∧
+      segmentSpent cuts = r.toCounts.total
+
+theorem collectedSegments
+    (run : c.runRust ops port key state limit budget prover entropy balance width p =
+      ok ((answer,r),final)) :
+    SegmentedReceipt c ops port key state limit budget prover entropy balance width answer final p r := by
+  intro cache client cuts reply out storage start trace size
+  obtain ⟨receipt,⟨sum,whole,cost⟩,_⟩ := trace.combined key p.code p.read Send size
+  simp only [ServiceConfig.runRust,storage,start,bind_tc_ok,whole] at run
+  cases Result.ok.inj run
+  exact ⟨rfl,rfl,sum,cost.symm⟩
+
+def DirectService.programCost : Result WeightedCost := do
+  let work ← final.client.work
+  resources.program_cost work r input supplement
+end
+end v13_kernel

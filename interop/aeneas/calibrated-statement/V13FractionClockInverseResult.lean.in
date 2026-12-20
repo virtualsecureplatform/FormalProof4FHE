@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+def clockReceipt (x : (Option S × clock.Ticks) × M) : Option S × Ticks × M :=
+  (x.1.1,x.1.2.toCounts,x.2)
+
+theorem rustClockExact :
+    carryResult clockReceipt
+      (clock.run (instructionSource code) (accessDevice key read issue) device state budget) =
+      Loop budget.val state Ticks.zero device := by
+  have h : carryResult loopReceipt (clock.run_loop (instructionSource code)
+      (accessDevice key read issue) device state budget 0#u128 0#u128 0#u128) =
+      Loop budget.val state Ticks.zero device :=
+    unrollClock key code read issue (budget := budget) (i := 0#u128) (j := 0#u128)
+      (k := 0#u128) rfl (by scalar_tac)
+  rw [← h,clock.run]
+  cases clock.run_loop (instructionSource code) (accessDevice key read issue)
+      device state budget 0#u128 0#u128 0#u128 with
+  | fail | div => rfl
+  | ok z => obtain ⟨_,_,_,_,_⟩ := z; rfl
+
+theorem rustClockReturned (r : clock.Ticks) :
+    clock.run (instructionSource code) (accessDevice key read issue) device state budget =
+        ok ((answer,r),final) ↔
+      Loop budget.val state Ticks.zero device = ok (answer,r.toCounts,final) := by
+  constructor
+  · intro exec
+    rw [← rustClockExact key code read issue,exec]
+    rfl
+  intro run
+  obtain ⟨u,⟨exec,ticks,_⟩,_⟩ := rustClock key code read issue run
+  have eq : u = r := by
+    obtain ⟨a,b,c⟩ := u
+    obtain ⟨x,y,z⟩ := r
+    obtain ⟨hx,hy,hz⟩ := Ticks.mk.inj ticks
+    have hx' : a = x := UScalar.eq_of_val_eq hx
+    have hy' : b = y := UScalar.eq_of_val_eq hy
+    have hz' : c = z := UScalar.eq_of_val_eq hz
+    rw [hx',hy',hz']
+  exact eq ▸ exec
+end
+end v13_kernel

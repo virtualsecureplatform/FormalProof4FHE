@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+theorem tickWord (fit : a.val + b.val ≤ U128.max) :
+    ∃ i, a.checked_add b = some i ∧ i.val = a.val + b.val := by
+  obtain ⟨i,h,same⟩ := WP.spec_imp_exists (U128.add_spec fit)
+  exact ⟨i,show Option.ofResult (a + b) = some i by rw [h];rfl,same⟩
+
+theorem tickOverflow (full : ¬ a.val + b.val ≤ U128.max) :
+    a.checked_add b = none := by
+  have h : ¬ UScalar.check_bounds .U128 (a.val + b.val) = true := by
+    change ¬decide (a.val + b.val < 2^128) = true
+    rw [decide_eq_true_eq]
+    rw [U128.max_eq] at full
+    omega
+  change Option.ofResult (UScalar.tryMk .U128 (a.val + b.val)) = none
+  rw [UScalar.tryMk,UScalar.tryMkOpt,dite_eq_right h]
+  rfl
+
+def TickCapacity :=
+  r.steps.val + s.steps.val ≤ U128.max ∧ r.keys.val + s.keys.val ≤ U128.max ∧
+  r.calls.val + s.calls.val ≤ U128.max
+end
+end v13_kernel
