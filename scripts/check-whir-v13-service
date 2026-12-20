@@ -2061,6 +2061,12 @@ def main():
                        "V13FractionSpongeRunService.lean.in", "V13FractionPrivateStageDriver.lean.in",
                        "V13FractionPrivateStageSplit.lean.in", "V13FractionPrivateStageBind.lean.in",
                        "V13FractionPrivateStageKeys.lean.in", "V13FractionPrivateStageService.lean.in",
+                       "V13FractionAttemptMeterKinds.lean.in", "V13FractionAttemptMeterAccount.lean.in",
+                       "V13FractionAttemptMeterBind.lean.in", "V13FractionAttemptMeterSteps.lean.in",
+                       "V13FractionAttemptMeterLoop.lean.in", "V13FractionAttemptMeterLoopProof.lean.in",
+                       "V13FractionAttemptMeterTrial.lean.in", "V13FractionAttemptMeterTerminal.lean.in",
+                       "V13FractionAttemptMeterRecovered.lean.in", "V13FractionAttemptMeterSpend.lean.in",
+                       "V13FractionAttemptMeterScalar.lean.in", "V13FractionAttemptMeterScalarLog.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3216,7 +3222,11 @@ def main():
                      "ServiceConfig.framedProduce", "ServiceConfig.framedKeyEq",
                      "ServiceConfig.framedSerialEq", "ServiceConfig.framedIndexedEq",
                      "ServiceConfig.serialProgram", "ServiceConfig.indexedProgram",
-                     "ServiceConfig.serialProgramReport", "ServiceConfig.indexedProgramReport"):
+                     "ServiceConfig.serialProgramReport", "ServiceConfig.indexedProgramReport",
+                     "grantedAppend", "Within.nil", "Within.one", "Within.mono", "Within.append",
+                     "Within.finish", "Within.continue", "countDownRun", "trialCallback", "trialFinish",
+                     "realizedScalarLoop", "requestScalarUsage", "chargedScalarRun",
+                     "chargedScalarHistory"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

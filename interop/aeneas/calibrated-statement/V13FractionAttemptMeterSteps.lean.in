@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def Charged.single (k : RequestClass) (val : Result A) (tag : A → RequestMark)
+    (issued : ∀ x, val = ok x → (tag x).Valid ∧ (tag x).kind = k) :
+    Charged (unitLimit k) A where
+  run := val
+  record := do
+    let x ← val
+    ok (x,[tag x])
+  valid := by
+    intro x h
+    obtain ⟨small,eq⟩ := issued x h
+    exact ⟨_,by rw [h]; rfl,by rw [← eq]; exact .one small⟩
+
+def Charged.after (val : Result A) (more : A → Charged a B) : Charged a B :=
+  reserve a ((liftRun val).step more) (by rw [zero_add])
+
+def Charged.endWith (x : Charged a A) (more : A → Result B) : Charged a B :=
+  reserve a (x.step fun v => liftRun (more v)) (by rw [add_zero])
+
+def Charged.next (x : Charged a (Option A)) (more : A → Charged b (Option B)) :
+    Charged (a + b) (Option B) :=
+  x.step fun
+  | none => liftRun (ok none) b
+  | some v => more v
+
+def Charged.tryThen (val : Result (Option A)) (more : A → Charged a (Option B)) :
+    Charged a (Option B) :=
+  after val fun
+  | none => liftRun (ok none) a
+  | some v => more v
+
+end
+end v13_kernel

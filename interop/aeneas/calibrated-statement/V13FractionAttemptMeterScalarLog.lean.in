@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+theorem chargedScalarHistory (input : Vec U8) (desc : Array U8 1158#usize)
+    (cap : fuel.val ≤ 9) (call : live_scalar ops d input desc label fuel = ok out) :
+    let n := trialUse fuel out
+    ∃ size log,
+      (chargedScalar ops d label fuel input desc cap).record =
+        ok (out,[.scalar size label.val.length n out.isSome]) ∧
+      LiveAbsorption ops d label fuel out log n (size+34+8*n) ∧
+      log.length = 1+n+(if out.isSome then 2 else 0) ∧
+      (log.map liveOutput).sum = 8*n + (if out.isSome then 64 else 0) := by
+  change (do
+    let v ← emit_block input desc
+    let p ← gold_pending v label 4#usize
+    requestScalar ops d label fuel p) = ok out at call
+  obtain ⟨v,eq,rest⟩ := (returnedBind ..).mp call
+  obtain ⟨req,pay,run⟩ := (returnedBind ..).mp rest
+  obtain ⟨_,log,charged⟩ := requestScalarUsage ops d label fuel req run
+  refine ⟨req.val.length,log,?_,charged⟩
+  simp only [chargedScalar,Charged.after,Charged.reserve,Charged.step,
+    Charged.liftRun,Charged.single,eq,pay,run,bind_tc_ok,List.nil_append]
+
+end
+end v13_kernel

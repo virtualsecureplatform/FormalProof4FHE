@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+def chargedScalar (input : Vec U8) (desc : Array U8 1158#usize)
+    (cap : fuel.val ≤ 9) : Charged (unitLimit .scalar) LiveResult :=
+  Charged.after (emit_block input desc) fun v =>
+  Charged.after (gold_pending v label 4#usize) fun request =>
+    Charged.single .scalar (requestScalar ops d label fuel request)
+      (fun o => .scalar request.val.length label.val.length (trialUse fuel o) o.isSome)
+      (fun _ run => ⟨⟨request.property,label.property,
+        (requestScalarUsage ops d label fuel request run).1.trans cap⟩,rfl⟩)
+
+theorem chargedScalarRun (input : Vec U8) (desc : Array U8 1158#usize)
+    (cap : fuel.val ≤ 9) :
+    (chargedScalar ops d label fuel input desc cap).run =
+      live_scalar ops d input desc label fuel := rfl
+
+end
+end v13_kernel

@@ -1,0 +1,26 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+theorem trialFinish {q : ControlFlow (S × Four × Usize × Usize) LiveResult}
+    (filled : ¬count < 4#usize)
+    (h : live_scalar_loop.body ops d label fuel pending s words count used = ok q) :
+    ∃ digest post, ops.digest d s = ok digest ∧ q = done (some (post,words,used)) := by
+  simp only [live_scalar_loop.body,ite_eq_right filled] at h
+  obtain ⟨digest,read,rest⟩ := (returnedBind ..).mp h
+  obtain ⟨i,_,rest⟩ := (returnedBind ..).mp rest
+  obtain ⟨bs,_,rest⟩ := (returnedBind ..).mp rest
+  obtain ⟨post,_,eq⟩ := (returnedBind ..).mp rest
+  exact ⟨digest,post,read,(Result.ok.inj eq).symm⟩
+
+end
+end v13_kernel

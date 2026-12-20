@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable (body : I → Charged a (ControlFlow I A)) (rank : I → ℕ)
+
+theorem countDownRun (policy : CountDown body rank) {u : I} {z : A}
+    (run : loop (fun i => (body i).run) u = ok z) :
+    ∃ log, Within (rank u • a) log ∧
+      ∀ xs, loop (chargedIteration body) (u,xs) = ok (z,xs++log) := by
+  induction n : rank u using Nat.strong_induction_on generalizing u with
+  | h n ih =>
+    rw [loop] at run
+    cases one : (body u).run with
+    | fail e => rw [one] at run; contradiction
+    | div => rw [one] at run; contradiction
+    | ok r =>
+      rw [one] at run
+      obtain ⟨log,eq,cost⟩ := (body u).valid one
+      cases r with
+      | done out =>
+        cases run
+        subst n
+        refine ⟨log,Within.finish body rank policy one eq cost,fun xs => ?_⟩
+        rw [loop,chargedIteration]
+        simp only [eq,bind_tc_ok]
+      | cont v =>
+        have lt := policy.less u v one
+        subst n
+        obtain ⟨ys,more,recorded⟩ := ih (rank v) lt run rfl
+        refine ⟨log++ys,cost.continue lt more,fun xs => ?_⟩
+        rw [loop,chargedIteration]
+        simp only [eq,bind_tc_ok]
+        rw [recorded,List.append_assoc]
+
+def Charged.repeatLoop (policy : CountDown body rank) (u : I) :
+    Charged (rank u • a) A where
+  run := loop (fun i => (body i).run) u
+  record := loop (chargedIteration body) (u,[])
+  valid := by
+    intro out h
+    obtain ⟨log,bound,trace⟩ := countDownRun body rank policy h
+    exact ⟨log,trace [],bound⟩
+
+end
+end v13_kernel

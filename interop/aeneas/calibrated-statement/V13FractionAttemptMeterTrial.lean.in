@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+/-- One continuing loop iteration performs one outgoing read and
+exactly one update to the receipt, including on rejection. -/
+theorem trialCallback {q : ControlFlow (S × Four × Usize × Usize) LiveResult}
+    (fill : count < 4#usize) (lt : used.val < fuel.val)
+    (h : live_scalar_loop.body ops d label fuel pending s words count used = ok q) :
+    ∃ a mid next v k j, ops.trial d s = ok (a,mid) ∧
+      ops.absorb d mid a = ok next ∧ j.val = used.val + 1 ∧ q = cont (next,v,k,j) := by
+  obtain ⟨inc,add,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := used) (y := 1#usize)
+    (show used.val + 1 ≤ Usize.max from lt.trans_le (by scalar_tac)))
+  have ne : used ≠ fuel := by rintro rfl; omega
+  simp only [live_scalar_loop.body,ite_eq_left fill,ite_eq_right ne] at h
+  obtain ⟨⟨a,mid⟩,trial,rest⟩ := (returnedBind ..).mp h
+  obtain ⟨next,feed,rest⟩ := (returnedBind ..).mp rest
+  simp only [add,bind_tc_ok] at rest
+  obtain ⟨bs,_,rest⟩ := (returnedBind ..).mp rest
+  obtain ⟨_|val,_,done⟩ := (returnedBind ..).mp rest
+  · exact ⟨a,mid,next,words,count,inc,trial,feed,eq,(Result.ok.inj done).symm⟩
+  · obtain ⟨v,_,rest⟩ := (returnedBind ..).mp done
+    obtain ⟨k,_,r⟩ := (returnedBind ..).mp rest
+    exact ⟨a,mid,next,v,k,inc,trial,feed,eq,(Result.ok.inj r).symm⟩
+
+end
+end v13_kernel

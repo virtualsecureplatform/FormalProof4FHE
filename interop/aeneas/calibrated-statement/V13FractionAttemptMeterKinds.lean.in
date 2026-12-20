@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+/-- One unit denotes a high-level request. The per-request prices
+include the subcalls such as failed scalar draws. -/
+inductive RequestClass
+  | scalar | child | coset | primary | mask | fold1 | fold2 | fold3 | search
+  deriving DecidableEq
+
+abbrev OracleLimits := RequestClass → ℕ
+
+def unitLimit (k : RequestClass) : OracleLimits := fun j => if k = j then 1 else 0
+
+/-- Field, fork and position requests keep their input lengths.
+For searches we retain the exact call and reply. -/
+inductive RequestMark where
+  | scalar (prefixBytes labelBytes : ℕ) (trials : ℕ) (sent : Bool)
+  | child (prefixBytes : ℕ)
+  | coset (prefixBytes output : ℕ)
+  | primary | mask | fold1 | fold2 | fold3
+  | search (msg : Vec U8) (ans : SearchResult)
+
+def RequestMark.kind : RequestMark → RequestClass
+  | .scalar .. => .scalar
+  | .child .. => .child
+  | .coset .. => .coset
+  | .primary => .primary
+  | .mask => .mask
+  | .fold1 => .fold1
+  | .fold2 => .fold2
+  | .fold3 => .fold3
+  | .search .. => .search
+
+def granted (log : List RequestMark) : OracleLimits :=
+  (log.map (fun x => unitLimit x.kind)).sum
+
+theorem grantedAppend (a b : List RequestMark) :
+    granted (a ++ b) = granted a + granted b := by
+  simp only [granted,List.map_append,List.sum_append]
+
+end
+end v13_kernel
