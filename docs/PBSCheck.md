@@ -1941,6 +1941,84 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting a rotation once across the entire run
+
+A deterministic blind rotation with the same key and frame always
+returns the same ciphertext. Include the intended bit in its
+[label](../FormalProof4FHE/TFHE/PBSVisitsMark.lean) along with the
+secret, ring masks, rotation row errors and frame. On a run whose
+earlier outputs are correct and within the radius, any new failure
+must be the **first** visit to its label. This holds for arbitrary
+fan-out, repeated operands and reconvergence.
+
+Fix a prefix of $m$ operations and $L$ further operations. Write $F_j$
+for the probability of at least one failure through gate $j$. For
+each label $i$, form two masses.
+
+* $A_i$ is the probability of visiting $i$ for the first time in the
+  continuation, with all earlier outputs safe, active secret and
+  passing primary inputs at that visit. Each draw contributes at most
+  once per label, even on a cycle. The switch masks and errors are
+  shared throughout the run.
+* $B_i$ adds up the [reference masses](#counting-only-the-current-rotation-frame)
+  for $i$ at all $L$ gates, multiplying each by its own factor $c$ at
+  exponent $r$. There is no first-visit restriction in this sum.
+
+The [interval](../FormalProof4FHE/TFHE/PBSVisitsLoss.lean) uses
+$\Delta=\sum_{i\text{ failing}}(A_i-B_i)_+$ and
+$V=\sum_i A_i^2/B_i$. Terms with $B_i=0$ vanish by
+[absolute continuity](../FormalProof4FHE/TFHE/PBSVisitsReference.lean).
+
+$$
+  \Delta\le F_{m+L}-F_m \le \Delta + L\,2^{-r},
+  \qquad 0\le\Delta\le \sum_i(A_i-B_i)_+ \le V/4 .
+$$
+
+The [quadratic cost](../FormalProof4FHE/TFHE/PBSVisitsCompare.lean)
+$V/4$ is at most the original sum of costs for the actual chronological
+order. The earlier options of rearranging each ancestor list and
+skipping individually certified gates remain available separately.
+
+An [equivalent count](../FormalProof4FHE/TFHE/PBSVisitsOverlap.lean)
+averages over pairs of draws of the primitive data. Sum $1/B_i$ over
+the intersection of their first-visit label sets. The two visits may
+occur at different gate numbers. Each of the two indices in this
+square of a finite sum still uses one evaluation key throughout.
+[An upper bound](../FormalProof4FHE/TFHE/PBSVisitsRaw.lean) also works
+if $A_i$ is replaced by the probability of seeing $i$ during the
+continuation but never in the prefix, ignoring all safety tests in
+the actual run. In this version omit $B_i=0$ terms.
+
+**A concrete remaining inequality.** Set $r=41$. Take
+$(d,p,q)=(42,190,193),(44,184,195)$ or $(48,148,159)$ with strict
+radius $1/d$ turn. At any cut with $F_m\le a\,2^{-40}$ and $a\le m$,
+[Cauchy–Schwarz](../FormalProof4FHE/TFHE/PBSVisitsSchwarz.lean)
+and the [prefix credit](../FormalProof4FHE/TFHE/PBSVisitsSlack.lean)
+give
+
+$$
+   L V\le (L+m-a)^2\,2^{-39}
+   \quad\Longrightarrow\quad F_{m+L}\le (m+L)2^{-40}.
+$$
+
+This applies with $m=a=0$, with a prefix
+[accepted by the checker](../FormalProof4FHE/TFHE/PBSVisitsSplice.lean)
+or with any of these [linked prefixes](../FormalProof4FHE/TFHE/PBSVisitsExamples.lean).
+
+| $m$ | Verified $a$ | Available $m-a$ |
+|---:|---:|---:|
+| 5,207 | 7 | 5,200 |
+| 5,224 | 222 | 5,002 |
+| 5,232 | 1,133 | 4,099 |
+| 5,239 | 4,715 | 524 |
+
+For example, at 5,240 gates take $m=5232$ and $L=8$. The allowed
+$V/2^{-39}$ is $4107^2/8$, over 256 times the linear allowance
+$8+2\cdot4099$ from the same prefix. This is a larger allowance for a
+count that still needs a proof. The [chain theorems](../FormalProof4FHE/TFHE/PBSVisitsStock.lean)
+are conditional beyond the certified range. No bound on the overlap
+for unrestricted adaptive histories has been established.
+
 ##### Counting magnitude-two slots first
 
 The [linked bounds](../FormalProof4FHE/TFHE/PBSPriorityTable.lean)

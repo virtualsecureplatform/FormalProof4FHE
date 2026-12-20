@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAcceptScope
+import FormalProof4FHE.TFHE.PBSVisitsStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1540,6 +1540,26 @@ example : Accept.supports 86 2048 5180 5180 = true := by decide +kernel
 
 end
 
+
+example : Visits.verified 5207 7 := Visits.bank
+example : Visits.verified 5232 1133 := Visits.near
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op)
+    (hc : Visits.rawScore t 42 bits rows (Visits.rotation bits) [] 190 193 41 os ≤
+      os.length * (1/2^39)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤ os.length * (1/2^40) :=
+  Visits.arbitrary42 t bits rows os hc
+
+example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (rows : RowLaws stock) (m : ℕ)
+    (hs : 5232 ≤ m) (hc : Visits.rawFits t 48 bits rows (chain m) 148 159 5232 1133) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure bits t 48 (chain m))) ≤ m * (1/2^40) := by
+  apply Visits.self48 t rows bits m
+  intro _
+  exact ⟨5232,1133,by simpa only [chain,List.length_replicate] using hs,Visits.near,
+    Visits.stricter _ _ _ _ _ _ _ hc⟩
+
+example : (256 * (8+2*4099):ℚ) < (8+4099)^2 / 8 := by decide +kernel
 end Conventional
 
 namespace ThreeNand
