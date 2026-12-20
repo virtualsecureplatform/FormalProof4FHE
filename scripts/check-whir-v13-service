@@ -59,7 +59,7 @@ def lane_source(source):
     service_sources = {
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
-        "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
+        "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
         "v13/rows/session.rs": "cc8df1aad559e6aa268ca34bb0b1fd24a93b731381a4e7c60f56b01dd85c93f0",
     }
@@ -1193,7 +1193,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "Command", "Reply", "control.Response", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -1860,7 +1860,8 @@ def main():
                        "V13FractionSealLayout.lean.in", "V13FractionSealContext.lean.in",
                        "V13FractionSealDispatch.lean.in", "V13FractionSealStop.lean.in",
                        "V13FractionSealBackend.lean.in", "V13FractionRegistrySource.lean.in",
-                       "V13FractionRegistryDispatch.lean.in",
+                       "V13FractionRegistryDispatch.lean.in", "V13FractionGroupPut.lean.in",
+                       "V13FractionGroupFrame.lean.in", "V13FractionGroupMember.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2740,7 +2741,8 @@ def main():
                      "sealedInstalled", "sealedTypedStop", "sealedWireStop", "claimedBinding",
                      "claimedDecision", "claimedMethods", "selectedTyped", "selectedBytes",
                      "typedBackendExact", "wireBackendExact", "ServiceConfig.installedInvokeExact",
-                     "ServiceConfig.registeredAccept", "ServiceConfig.registeredBytesAccept"):
+                     "ServiceConfig.registeredAccept", "ServiceConfig.registeredBytesAccept", "groupPut",
+                     "groupFrame", "groupHeaderBytes", "groupMember"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
