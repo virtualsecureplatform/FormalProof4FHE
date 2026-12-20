@@ -2096,6 +2096,8 @@ def main():
                        "V13FractionAttemptMeterVeilRank.lean.in", "V13FractionAttemptMeterVeil.lean.in",
                        "V13FractionAttemptMeterSample.lean.in", "V13FractionAttemptMeterKnown.lean.in",
                        "V13FractionAttemptMeterBound.lean.in", "V13FractionAttemptMeterTrees.lean.in",
+                       "V13FractionAttemptMeterCommit.lean.in", "V13FractionAttemptMeterFinish.lean.in",
+                       "V13FractionAttemptMeterSource.lean.in", "V13FractionAttemptMeterInstall.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3273,7 +3275,8 @@ def main():
                      "veilConsumes", "veilExhausted", "chargedVeilStepRun", "chargedVeilRank",
                      "chargedChainRun", "newPlanSize", "chargedVeilRun", "chargedSamplesRun",
                      "Charged.proceedRun", "comparisonPlanLimit", "installedRowBill",
-                     "allAttemptTreeCounts", "allAttemptTreeBill"):
+                     "allAttemptTreeCounts", "allAttemptTreeBill", "chargedCommitRowsRun",
+                     "chargedFinishRun", "chargedSourceRun", "chargedInstallRun", "chargedMaskRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

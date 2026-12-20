@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+def chargedBase (w : World) (alg : FFTBackend) (m : Memory) :
+    Charged (unitLimit .primary) Digest :=
+  .single .primary (ok (baseTree w alg m)) (fun _ => .primary) (fun _ _ => ⟨trivial,rfl⟩)
+
+def chargedCommitRows (w : World) :
+    Charged (unitLimit .primary + (unitLimit .primary +
+      (unitLimit .primary + unitLimit .primary))) (Option InitialRows) :=
+  (chargedBase w (fft 0) (v 0)).step fun first =>
+    .tryThen (histogramPair v (lookupReads t p built cpu) buf) fun (rot,sw) =>
+      .after (lanes.initial_gate_row V0 (bankMemory (0 : Memory) 32768#usize)) fun
+      | (false,_) => .liftRun (ok none) _
+      | (true,row) =>
+        let br := recoverHistogram rot (v 1)
+        let ks := recoverHistogram sw (v 2)
+        (chargedBase w (fft 1) br).step fun second =>
+          (chargedBase w (fft 2) ks).step fun third =>
+            (chargedBase w (fft 3) (unpackBank row)).endWith fun last =>
+              ok (some ⟨br,ks,![first,second,third,last]⟩)
+
+theorem chargedCommitRowsRun :
+    (chargedCommitRows t p v built cpu buf fft w).run =
+      commitRows t p v built cpu buf w fft := by
+  simp only [chargedCommitRows,chargedBase,Charged.single,Charged.step,Charged.tryThen,
+    Charged.after,Charged.endWith,Charged.reserve,Charged.liftRun,bind_tc_ok,commitRows]
+  apply stepEq
+  rintro (_|⟨rot,sw⟩) _
+  · rfl
+  apply stepEq
+  rintro ⟨_|_,row⟩ _ <;> rfl
+end
+end v13_kernel
