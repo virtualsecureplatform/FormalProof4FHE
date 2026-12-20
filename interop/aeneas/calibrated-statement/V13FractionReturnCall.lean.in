@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+def ActionBinding (mem : Memory) (v : Fin n → Stored) (db : Fin n → Option LocalJob)
+    (next : Option S) : HostAction S → Prop
+  | .prepare .. => True
+  | .client (.execute j cmd k) =>
+    ∀ rest acct out, c.invoke j cmd (database mem.installed) mem.client =
+      ok (some (.Decision true),rest,acct,out) →
+        BoundDecisionAt c v db j cmd ∧ next = some (k (WhirDynamicScript.bit true))
+  | .client _ => True
+
+theorem ActionBinding.stays (prior : KeepsEntries v v') (cached : KeepsEntries db db')
+    (h : ActionBinding c mem v db next op) : ActionBinding c mem v' db' next op := by
+  cases op with
+  | prepare => exact trivial
+  | client op =>
+    cases op with
+    | halt | ask => exact trivial
+    | execute =>
+      intro rest acct out issued
+      obtain ⟨bound,k⟩ := h rest acct out issued
+      exact ⟨bound.stays c prior cached,k⟩
+
+theorem CallInputs.boundStep (edge : CallInputs c maker op mem next mid steps)
+    (init : CacheAt c mem v) (safe : ∀ y ∈ attemptList steps, BoundReturn c y) :
+    ActionBinding c mem v (database mem.installed) next op ∧
+      ∃ result, CacheAt c mid result ∧ KeepsEntries v result ∧
+        KeepsEntries (Active mem.installed) (Active mid.installed) := by
+  cases edge with
+  | client call _ =>
+    obtain ⟨⟨out,eq,kept⟩,checked⟩ :=
+      init.bound.interact c init.exactSlots call
+    refine ⟨?_,out,⟨eq,init.bound.retain c kept⟩,kept,.refl _⟩
+    rename_i act _ _
+    cases act <;> exact checked
+  | prepare call edge =>
+    have cache := init.bound
+    dsimp only at cache
+    rw [databaseExact] at cache
+    have jobs := safe
+    simp only [attemptList,List.filterMap_map,Function.comp_def,Sum.getRight?_inr,
+      List.filterMap_some] at jobs
+    obtain ⟨kept,valid⟩ := edge.preserves c maker init.exactSlots cache jobs
+    refine ⟨trivial,v,⟨init.exactSlots,valid⟩,.refl _,?_⟩
+    simpa only [databaseExact] using kept
+end
+end v13_kernel

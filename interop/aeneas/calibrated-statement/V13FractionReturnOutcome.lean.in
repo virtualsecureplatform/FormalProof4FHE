@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+structure PositiveReply (v : Fin n → Stored) (db : Fin n → Option LocalJob)
+    (j : Usize) (msg : ClientRequest) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (entry : LocalJob) (request : ServiceRequest) : Prop where
+  position : j.val = i.val
+  registration : v i = some (pair,salt,packet)
+  installed : db i = some entry
+  transfer : RepresentsRequest request msg
+  canonical : BoundDecision c i pair salt entry request
+
+theorem StableRun.positive {atStep : Memory} {msg : ClientRequest}
+    {k : WhirDynamicScript.Reply → S}
+    (history : StableRun c maker host fuel state mem final v v')
+    (visit : Visited c maker host fuel state mem here atStep)
+    (chosen : host here = .client (.execute j (.Submit msg) k))
+    (answer : c.invoke j (.Submit msg) (database atStep.installed) atStep.client =
+      ok (some (.Decision true),rest,after,out)) :
+    ∃ received now i pair salt packet entry request,
+      Call (host here) atStep = ok (some (k (WhirDynamicScript.bit true)),received) ∧
+      CacheAt c atStep now ∧
+      PositiveReply c now (database atStep.installed) j msg i pair salt packet entry request ∧
+      PositiveReply c v' (database final.installed) j msg i pair salt packet entry request := by
+  obtain ⟨u,rep,after,known,prior,kept,issued,checked,_⟩ := history.checked here atStep visit
+  rw [chosen] at checked
+  obtain ⟨⟨i,p,s,d,e,r,req,eq,cell,job,same,msg,pass⟩,rfl⟩ := checked _ _ _ answer
+  cases same
+  exact ⟨after,u,i,p,s,d,e,r,issued,known,⟨eq,cell,job,msg,pass⟩,
+    eq,prior i _ cell,kept i _ job,msg,pass⟩
+end
+end v13_kernel

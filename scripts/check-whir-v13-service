@@ -2187,6 +2187,10 @@ def main():
                        "V13FractionReturnDispatch.lean.in", "V13FractionReturnCheck.lean.in",
                        "V13FractionReturnTyped.lean.in", "V13FractionReturnSlot.lean.in",
                        "V13FractionReturnInvoke.lean.in", "V13FractionReturnRun.lean.in",
+                       "V13FractionReturnKeep.lean.in", "V13FractionReturnPrepare.lean.in",
+                       "V13FractionReturnCall.lean.in", "V13FractionReturnVisited.lean.in",
+                       "V13FractionReturnStable.lean.in", "V13FractionReturnOutcome.lean.in",
+                       "V13FractionReturnPrograms.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3450,7 +3454,11 @@ def main():
                      "KeepsEntries.cell", "stepRetains", "dispatchRetains", "issueRetains",
                      "CacheBinding.retain", "acceptedEnvelope", "matchedInputs", "CacheBinding.check",
                      "serviceIndexCast", "CacheBinding.typed", "CacheBinding.encoded",
-                     "CacheBinding.invoke", "CacheBinding.interact"):
+                     "CacheBinding.invoke", "CacheBinding.interact", "KeepsEntries.trans",
+                     "BoundDecisionAt.stays", "CacheAt.initial", "CacheBinding.enter",
+                     "TryEdge.preserves", "ActionBinding.stays", "CallInputs.boundStep",
+                     "OrderedRun.stable", "StableRun.positive", "ServiceConfig.serialBoundHistory",
+                     "ServiceConfig.indexedBoundHistory"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
