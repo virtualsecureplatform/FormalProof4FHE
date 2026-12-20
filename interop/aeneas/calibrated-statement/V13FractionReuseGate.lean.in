@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+theorem returnedSome {α : Type} (a b : α) :
+    (pure (some a) : Result _) = ok (some b) ↔ a = b := by
+  change ok _ = ok _ ↔ _
+  simp
+
+theorem drawBegun {a : ActiveRows} {g : RecordedGate}
+    (h : beginRecorded w tmp a = ok (some g)) : Drawn w tmp g.claims g.linear.2.1 := by
+  simp [beginRecorded,firstClaim,returnedBind,Option.exists,Prod.exists,returnedSome] at h
+  obtain ⟨c,post,lin,trials,start,terms,_,claim,col,_,rfl⟩ := h
+  refine ⟨(post,lin,trials),?_,rfl⟩
+  have installed : c.installed = a := by
+    simp [startRecorded,returnedBind,Option.exists,Prod.exists,returnedSome] at start
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,rfl,_⟩ := start
+    rfl
+  exact installed.symm ▸ start
+
+theorem Drawn.prove {g : RecordedGate} {x : RecordedClaims × GatePackage}
+    (start : Drawn w tmp g.claims g.linear.2.1)
+    (h : proveRecorded w tmp g = ok (some x)) : Drawn w tmp x.1 x.2.linear := by
+  simp [proveRecorded,returnedBind,Option.exists,returnedSome] at h
+  obtain ⟨_,_,rfl⟩ := h
+  exact start
+
+end
+end v13_kernel

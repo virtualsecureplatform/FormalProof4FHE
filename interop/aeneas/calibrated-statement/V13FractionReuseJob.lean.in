@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+/-- Only the ledger and public angles still have to be formed when
+the draw is retained. The two short columns are already allocated. -/
+def sealDraw (c : RecordedClaims) (lin : Four) (expected : OutputWords) :
+    Result (Option FrozenJob) := do
+  let a := c.installed
+  let v := a.data
+  let angles ← ledger_angles (pack v.p)
+  let src := serviceSource v.l v.r v.pl v.pr v.rot v.sw a.gs.deref angles c.br c.ks
+    (a.words 0) a.fourth
+  let some ledger ← lanes.ledger.ledger_at lin src | ok none
+  ok (some ⟨expected,v.pre,a.finish,c.bl,c.dr,c.br,c.ks,a.gs.deref,ledger⟩)
+
+def sealStored (x : SharedColumn) :=
+  sealDraw x.job x.shared.batch.previous.earlier.linear
+
+theorem shortPairRead (a : Array Four 2#usize) :
+    a.index_usize 0#usize = ok (shortPair a 0) ∧
+      a.index_usize 1#usize = ok (shortPair a 1) := by
+  obtain ⟨_,left,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a 0#usize (by scalar_tac))
+  obtain ⟨_,right,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a 1#usize (by scalar_tac))
+  exact ⟨left,right⟩
+
+end
+end v13_kernel

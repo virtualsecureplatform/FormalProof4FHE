@@ -1836,6 +1836,9 @@ def main():
                        "V13FractionRealVerified.lean.in", "V13FractionRealReady.lean.in",
                        "V13FractionRealMaker.lean.in", "V13FractionRealProduces.lean.in",
                        "V13FractionRealStream.lean.in", "V13FractionRealRisk.lean.in",
+                       "V13FractionReuseJob.lean.in", "V13FractionReuseStart.lean.in",
+                       "V13FractionReuseGate.lean.in", "V13FractionReuseOpen.lean.in",
+                       "V13FractionReuseBatch.lean.in", "V13FractionReuseMix.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2642,7 +2645,9 @@ def main():
                      "VerifiedAt.attempt", "installedAttempt", "ServiceConfig.makeAt",
                      "ServiceConfig.nativeProductive", "ServiceConfig.nativeStream",
                      "ServiceConfig.withNative", "Interaction.driver", "nativeFailureSubset",
-                     "nativeSecurity", "nativeLifetime", "nativeEndToEnd"):
+                     "nativeSecurity", "nativeLifetime", "nativeEndToEnd", "shortPairRead", "Drawn.seal",
+                     "returnedSome", "drawBegun", "Drawn.prove", "compactDelivered", "earlierMatch",
+                     "Drawn.opened", "Drawn.batched", "Drawn.sampled", "ThroughMix.seal"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

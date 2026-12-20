@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+theorem Drawn.sampled {z : PostedBatch} {root : Digest} {s : SharedColumn}
+    (early : Drawn w tmp z.claims z.result.previous.earlier.linear)
+    (h : etaRecorded w tmp (z,root) = ok (some s)) :
+    Drawn w tmp s.job s.shared.batch.previous.earlier.linear := by
+  simp [etaRecorded,returnedBind,Option.exists,returnedSome] at h
+  obtain ⟨u,sent,rfl⟩ := h
+  have eq : u.batch = z.result := by
+    simp [sendEta,returnedBind,Option.exists,Prod.exists] at sent
+    obtain ⟨_,_,_,_,same⟩ := sent
+    split at same
+    · simp [returnedBind] at same
+      obtain ⟨_,_,rfl⟩ := same
+      rfl
+    · cases same
+  change Drawn w tmp z.claims u.batch.previous.earlier.linear
+  rw [eq]
+  exact early
+
+theorem ThroughMix.seal {src : RecordedRows} {x : SharedColumn} {q : SumState}
+    (h : ThroughMix w tmp dst src (x,q)) :
+    sealedJob w tmp x.job.installed out = sealStored x out := by
+  obtain ⟨_,_,_,_,_,_,s,_,a,b,c,d,e,f,g⟩ := h
+  cases Result.ok.inj e
+  have linear := drawBegun w tmp a
+  have proof := Drawn.prove w tmp linear b
+  have opened := Drawn.opened w tmp proof c
+  have batch := Drawn.batched w tmp opened d
+  have ready := Drawn.sampled w tmp batch f
+  simp [mixRecorded,returnedBind,Option.exists,returnedSome] at g
+  obtain ⟨_,_,rfl,rfl⟩ := g
+  exact Drawn.seal w tmp out ready
+
+end
+end v13_kernel
