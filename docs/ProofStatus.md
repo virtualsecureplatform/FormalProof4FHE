@@ -13,6 +13,14 @@ solution with probability at most 2⁻ᵏ, while the planted matrix has
 one with overwhelming probability. Security from binary LWE alone
 remains open.
 
+[Output certificates on genuine coarse samples](GSWOneCircular.md#output-certificates-on-genuine-coarse-samples)
+give a necessary condition on successful whole-secret decoding. For
+any fixed set of at least 64(k+1) output bits, more than a quarter
+must individually require linearly many high-body entries, except
+with negligible joint probability of success and a violation.
+Excluding the resulting decoder families in
+`Canon.circular_of_cost_bound` remains open.
+
 [Agreement on subsets after a paired perturbation](GSWOneCircular.md#agreement-on-subsets-after-a-paired-perturbation)
 concentrates around one half under binary LWE for at least eight
 times the amplified dimension in pairs. The bound allows a polynomial
