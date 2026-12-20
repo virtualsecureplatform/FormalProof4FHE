@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def CountedSize (run : Result Usize) (size : ℕ) :=
+  ∃ n, run = ok n ∧ n.val = size
+
+def cellTotal (xs : List (Vec A)) := (xs.map (fun v => v.val.length)).sum
+
+theorem wireSizeLoop (xs : Slice (Vec A)) (n i : Usize)
+    (room : n.val + cellTotal (xs.val.drop i.val) ≤ Usize.max) :
+    CountedSize (transport.cells_in_loop xs n i) (n.val + cellTotal (xs.val.drop i.val)) := by
+  generalize h : xs.val.length - i.val = k
+  induction k generalizing n i with
+  | zero =>
+    have stop : xs.val.length ≤ i.val := by omega
+    rw [List.drop_eq_nil_of_le stop]
+    refine ⟨n,?_,by simp [cellTotal]⟩
+    rw [transport.cells_in_loop,loop]
+    simp only [transport.cells_in_loop.body,ite_eq_right (show ¬ i < Slice.len xs from Nat.not_lt.mpr stop)]
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    obtain ⟨a,hit,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    obtain ⟨j,jv,inc⟩ := incBounded i (lt.trans_le xs.property)
+    have part : cellTotal (xs.val.drop i.val) =
+        xs.val[i.val].val.length + cellTotal (xs.val.drop j.val) := by
+      rw [List.drop_eq_getElem_cons lt,jv]
+      simp only [cellTotal,List.map_cons,List.sum_cons]
+    rw [part] at room ⊢
+    obtain ⟨z,add,zv⟩ := WP.spec_imp_exists (Usize.add_spec
+      (x := n) (y := Vec.len xs.val[i.val])
+      (show n.val + xs.val[i.val].val.length ≤ _ by omega))
+    change z.val = n.val + xs.val[i.val].val.length at zv
+    obtain ⟨r,run,rv⟩ := ih z j (by omega) (by omega)
+    refine ⟨r,?_,by omega⟩
+    rw [transport.cells_in_loop,loop]
+    simp only [transport.cells_in_loop.body,ite_eq_left (show i < Slice.len xs from lt),
+      hit,bind_tc_ok,add,inc]
+    exact run
+
+theorem wireSizeSum (xs : Slice (Vec A)) (room : cellTotal xs.val ≤ Usize.max) :
+    CountedSize (transport.cells_in xs) (cellTotal xs.val) := by
+  have h := wireSizeLoop xs 0#usize 0#usize (by
+    change 0 + cellTotal (xs.val.drop 0) ≤ _
+    rwa [Nat.zero_add,List.drop_zero])
+  change CountedSize (transport.cells_in xs) (0 + cellTotal (xs.val.drop 0)) at h
+  rwa [Nat.zero_add,List.drop_zero] at h
+
+end
+end v13_kernel
