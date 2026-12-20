@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSInspectMonotone
+import FormalProof4FHE.TFHE.PBSOccupancyCertificate
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1375,6 +1375,30 @@ example : Inspect.checkProgram 1 86 1 [(0,1)] = false := by decide +kernel
 example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g) (h : g.length ≤ 2285) :
     Inspect.checkProgram (n+1) 86 g.length g :=
   Inspect.gate86 g hv h
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+      Occupancy.total t 42 bits rows 190 193 41 os + os.length * (1/2^41) :=
+  (Occupancy.interval t 42 bits rows os 190 193 41 Hybrid.budget42 (by decide)).2
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (os : List Op) :
+    Occupancy.phaseBill t 48 bits rows os 148 159 63 ≤
+      (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) :=
+  (Occupancy.phase_interval t 48 bits rows os 148 159 63 Hybrid.budget48 (by decide)).1
+
+example :
+    Occupancy.allowance [(0,0),(0,0)] (0,1) 190 193 = (2786:ℝ)^2 * 2^110 :=
+  Occupancy.allowance_pair _ _ _ _ (by decide) (by decide)
+
+example : Occupancy.allowance [(0,0)] (0,0) 190 193 = (2786:ℝ) * 2^113 :=
+  Occupancy.allowance_one _ _ _ _ (by decide) (by decide)
+
+example : Occupancy.allowance [(0,0)] (0,1) 148 159 = (2786:ℝ) * 2^79 :=
+  Occupancy.allowance_one _ _ _ _ (by decide) (by decide)
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock) :
+    Occupancy.phaseDebt t 42 bits rows [(0,0)] (1,1) 190 193 41 = 0 :=
+  Occupancy.phase_free _ _ _ _ _ _ _ _ _ (by decide) (by decide) (by decide)
 end Conventional
 
 namespace ThreeNand

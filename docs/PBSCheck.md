@@ -1930,6 +1930,109 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting only the current rotation frame
+
+For **every** fixed NAND list with $G$ instructions, the
+[phase interval](../FormalProof4FHE/TFHE/PBSOccupancyCertificate.lean)
+bounds the probability of a wrong bit or a strict radius violation
+at any output by
+
+$$
+  0 \le D_r \le P_{\rm fail} \le D_r + G\,2^{-r}.
+$$
+
+Choose any $r\le p$ from the [local table](#one-switch-response-in-arbitrary-nand-circuits).
+This applies to the actual shared-key run even after all available
+linear pivots have been exhausted. At $1/42$ choose $r=41$ to reserve
+half of the error budget for $D_r$. Choosing $r=62$ reduces the gap to
+$G\,2^{-62}$ and makes the comparison below more demanding. **Bounding
+$D_r$ in general is open.** The interval is unconditional. The desired
+budget follows if $D_r \le G(2^{-40}-2^{-r})$, and requires
+$D_r \le G\,2^{-40}$.
+
+**The two counts.** For each gate, fix the secrets, the ring tape, all
+row errors and the primary encryptions, denoted collectively by $x$.
+The remaining table $W$ contains the switch masks.
+
+* Run the actual prefix, with the same $W$ at every gate. Select the
+  draws where all earlier outputs meet their contracts, the secret is
+  active and any primary reads at this gate pass the
+  [input test](../FormalProof4FHE/TFHE/PBSHybridGuard.lean).
+  Record the current frame, comprising the initial cell and 630 mask
+  angles including the carry bin.
+* For the [reference count](../FormalProof4FHE/TFHE/PBSOccupancyFrame.lean),
+  range over $W$ and two frame indices. A primary read uses its original
+  ciphertext. A computed read uses the corresponding frame result with
+  the original ring tape and errors. Repeated reads use the same frame.
+  Check the active secret and both operand contracts, then compute the
+  current frame.
+
+In both counts, divide by the size of the **entire** index set,
+including draws that failed the selection. There is no division by
+the probability of past success. Average the two counts over the
+primitive distribution of $x$. Record the masses $a_i,b_i$ respectively
+for each label $i$ sufficient to test the current failure. The
+[one-gate interval](../FormalProof4FHE/TFHE/PBSOccupancyCollision.lean)
+charges
+
+$$
+ \sum_{i\ \mathrm{failing}} (a_i-c b_i)_+,\qquad
+ c=\begin{cases}
+    2786^2\,2^{p-r} & \text{two distinct computed wires},\\
+    2786\,2^{q-r} & \text{otherwise}.
+ \end{cases}
+$$
+
+The omitted reference contribution and the input and secret exclusions
+together cost at most $2^{-r}$. The
+[original computation](../FormalProof4FHE/TFHE/PBSOccupancyFrame.lean)
+keeps all correlations of the prior run. The auxiliary frame indices
+are counting variables only. A gate with two primary reads has
+[zero surplus](../FormalProof4FHE/TFHE/PBSOccupancyCertificate.lean).
+
+**Reducing the information retained.** The sum defining $D_r$ uses the
+32-bit output phase for each gate. The correct bit is fixed by the list
+and the inputs. One may also retain the rotation frame, secrets, ring
+tape and blind-rotation errors. The
+[erasure proof](../FormalProof4FHE/TFHE/PBSOccupancyForget.lean)
+shows that primary inputs and switch errors can be omitted from this
+label. They still determine which frame is selected.
+[Pooling labels](../FormalProof4FHE/TFHE/PBSOccupancyForget.lean)
+can only reduce the positive excess if the failure predicate can
+still be read from the new label.
+
+**An alternative sufficient count independent of the current error test.**
+For the rotation label above, use
+
+$$
+  H=\sum_{i:b_i>0} a_i^2/b_i.
+$$
+
+[Every selected actual label has reference support](../FormalProof4FHE/TFHE/PBSOccupancySupport.lean).
+For fixed $x$ the actual mass is at most the reference mass multiplied
+by the number of frames raised to the number of distinct computed
+operands. This follows by inserting the actual operand frames in the
+reference count, leaving unused indices free. This factor alone is
+far too large for the desired estimate.
+[Two copies of the sum](../FormalProof4FHE/TFHE/PBSOccupancyCollision.lean)
+express $H$ as a weighted coincidence count, keeping all reuse within
+each copy. The [quadratic inequality](../FormalProof4FHE/TFHE/PBSOccupancyCollision.lean)
+$(a_i-cb_i)_+ \le a_i^2/(4cb_i)$ for $b_i>0$ avoids testing which
+current outputs would fail. At $r=41$ the following
+[allowances](../FormalProof4FHE/TFHE/PBSOccupancyCertificate.lean)
+suffice at each gate.
+
+| Radius | Two distinct computed wires | All other gates |
+|---:|---:|---:|
+| $1/42$ | $2786^2\,2^{110}$ | $2786\,2^{113}$ |
+| $1/44$ | $2786^2\,2^{104}$ | $2786\,2^{115}$ |
+| $1/48$ | $2786^2\,2^{68}$ | $2786\,2^{79}$ |
+
+The [pooled certificate](../FormalProof4FHE/TFHE/PBSOccupancyCertificate.lean)
+only requires $\sum_{\rm gates} H/(4c)\le G\,2^{-41}$. An excessive
+coincidence count would invalidate that sufficient test. It gives no
+lower bound on the failure probability.
+
 ##### A tighter radius for shared-key circuits
 
 [**Estimate.twelve86**](../FormalProof4FHE/TFHE/PBSEstimateTable.lean)

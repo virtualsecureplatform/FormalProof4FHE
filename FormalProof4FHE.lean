@@ -3630,6 +3630,14 @@ import FormalProof4FHE.TFHE.PBSInspectPrice
 import FormalProof4FHE.TFHE.PBSInspectCheck
 import FormalProof4FHE.TFHE.PBSInspectScopes
 import FormalProof4FHE.TFHE.PBSInspectMonotone
+import FormalProof4FHE.TFHE.PBSOccupancyCount
+import FormalProof4FHE.TFHE.PBSOccupancyFrame
+import FormalProof4FHE.TFHE.PBSOccupancyInterval
+import FormalProof4FHE.TFHE.PBSOccupancySupport
+import FormalProof4FHE.TFHE.PBSOccupancyProject
+import FormalProof4FHE.TFHE.PBSOccupancyForget
+import FormalProof4FHE.TFHE.PBSOccupancyCollision
+import FormalProof4FHE.TFHE.PBSOccupancyCertificate
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
