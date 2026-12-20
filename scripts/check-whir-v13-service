@@ -1834,7 +1834,10 @@ def main():
                        "V13FractionCoinSplice.lean.in", "V13FractionCoinVector.lean.in",
                        "V13FractionCoinLaw.lean.in", "V13FractionCoinDistribution.lean.in",
                        "V13FractionCoinLoss.lean.in", "V13FractionRngBank.lean.in",
-                       "V13FractionRngDriver.lean.in",
+                       "V13FractionRngDriver.lean.in", "V13FractionRngProver.lean.in",
+                       "V13FractionRngBridge.lean.in", "V13FractionRngState.lean.in",
+                       "V13FractionRngPrep.lean.in", "V13FractionRngRun.lean.in",
+                       "V13FractionRngExact.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2677,7 +2680,10 @@ def main():
                      "spliceEmpty", "spliceSamples", "vectorRealizes", "trialRealizes",
                      "SampledCoins.read", "privateValues", "mapElim", "privateJointLaw", "completeTrial",
                      "padSuspension", "padTiny", "bankLength", "bankPosition", "bankRead", "bankSet",
-                     "bankOutside", "bankRun"):
+                     "bankOutside", "bankRun", "AlignedCoins.asPads", "ServiceConfig.emptySample",
+                     "ServiceConfig.indexedRun", "ServiceConfig.emptyBank", "ClientCall.preserveBank",
+                     "Preparation.selected", "Preparation.advanceBank", "Preparation.indexed",
+                     "HostRun.indexed", "HostExecution.replayCounters", "HostExecution.indexed"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
