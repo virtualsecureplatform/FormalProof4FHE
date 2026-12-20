@@ -1941,6 +1941,54 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### One first-visit test for every prefix
+
+Use a fixed list of at most $2^{40}$ gates. Suppose its first $m$
+gates cost at most $a/2^{40}$ jointly, where $0\le a\le m$. To
+certify every subsequent prefix, take the labels and comparisons
+from the [first-visit calculation](#counting-a-rotation-once-across-the-entire-run)
+with $r=41$. Weight gate $j>m$ by $w_j=1/(j-a)$, numbering the
+first gate 1. All runs still use a single shared evaluation key.
+
+* Let $A_i'$ be the expected $w_j$ at the first occurrence of label
+  $i$ in the **whole** run, with a contribution of zero if there
+  is no such occurrence or if $j\le m$. The
+  [actual run](../FormalProof4FHE/TFHE/PBSLifetimeTime.lean) in this
+  definition does not check any input or output tolerances.
+* Form $B_i'$ by multiplying every contribution to $B_i$ by the same
+  $w_j$ before summing. Use the original reference screening tests.
+* Put $V'=\sum_{i:B_i'>0}(A_i')^2/B_i'$. The proof first counts
+  admitted visits. For these the zero-denominator terms have zero
+  numerator. [Removing the safety tests](../FormalProof4FHE/TFHE/PBSLifetimeRaw.lean)
+  can only increase the result.
+
+[**Lifetime.raw_prefixes**](../FormalProof4FHE/TFHE/PBSLifetimeCertificate.lean)
+gives $F_g\le g/2^{40}$ at **every** $m\le g\le G$ if
+$V'\le1/(15\cdot2^{40})$. When $m-a\ge4096$ the weaker threshold
+$1/(10\cdot2^{40})$ suffices. The proof uses the actual increments
+$F_j-F_{j-1}\ge0$. With $H=\sum_{m<j\le G}w_j$ and
+$I=2^{-630}+2\cdot2^{-512}$ it proves
+
+$$
+ \frac{F_g-F_m}{g-a}
+ \le\sum_{m<j\le G}w_j(F_j-F_{j-1})
+ \le \sqrt{V' H\,2^{-41}}+H I,\qquad g>m .
+$$
+
+The [logarithmic estimate](../FormalProof4FHE/TFHE/PBSLifetimeLog.lean)
+gives $H\le39/2$ for $m-a\ge4096$. The
+[general bound](../FormalProof4FHE/TFHE/PBSLifetimeTable.lean)
+is $H\le29$ even with $m=a=0$.
+
+For [self-NAND](../FormalProof4FHE/TFHE/PBSLifetimeChain.lean), set
+$m=5207,a=7,G=2^{40}$. One inequality on this finite list implies
+the desired bound at **all lengths** for the chosen bit and radius.
+The three instances use $1/42,1/44,1/48$. Lengths through 5,239 have
+unconditional proofs in the word model and for $g\ge2^{40}$ the target exceeds or equals
+one. For an arbitrary fixed list the same method certifies every
+prefix of that list. The weighted overlap inequality remains open.
+It is a proposed sufficient inequality on the stated primitive law.
+
 ##### Counting a rotation once across the entire run
 
 A deterministic blind rotation with the same key and frame always

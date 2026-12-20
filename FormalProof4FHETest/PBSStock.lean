@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSVisitsStock
+import FormalProof4FHE.TFHE.PBSLifetimeChain
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1560,6 +1560,21 @@ example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (rows : RowLaws stock) (
     Visits.stricter _ _ _ _ _ _ _ hc⟩
 
 example : (256 * (8+2*4099):ℚ) < (8+4099)^2 / 8 := by decide +kernel
+
+example (t : Stockham.Twiddles) (bits : Fin 1 → Bool) (rows : RowLaws stock)
+    (h : Lifetime.condition t 42 rows 190 193 bits) :
+    ∀ m, (stockLaw rows 1).real (Set.ofPred (Tilt.failure bits t 42 (chain m))) ≤
+      (m:ℝ) * (1/2^40) :=
+  Lifetime.self42 t rows bits h
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os l : List Op)
+    (h : Lifetime.overlap t 48 bits rows (Visits.rotation bits) [] 148 159 41 os 0 ≤
+      1/(15*2^40)) (hm : os.length ≤ 2^40) (hl : l <:+ os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 l)) ≤ l.length * (1/2^40) :=
+  Lifetime.all_prefixes t 48 bits rows os _ _ Hybrid.budget48 (by decide) hm h hl
+
+example : Backward.harmonic (2^40) ≤ 29 := Lifetime.harmonic_limit le_rfl
 end Conventional
 
 namespace ThreeNand

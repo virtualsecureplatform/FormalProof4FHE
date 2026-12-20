@@ -13,6 +13,50 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitLifetime : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.rate_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.cost_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.cost_mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.paid_through,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.monotone,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.log_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.log_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.dyadic,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.twenty,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.nonnegative,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.unit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.envelope,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.through,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.first_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.comparison_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.continuous,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.cauchy,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.actual_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.reference_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.harmonic_limit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.tiny,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.small_sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.big_sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.time_zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.occurs,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.capped,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.arrival_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.chance_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.arrival_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.arrive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.raw_upper,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.prefixes,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.raw_prefixes,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.all_prefixes,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.linked_prefixes,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.self_suffix,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.self,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.self42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.self44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Lifetime.self48]
+
 private def pbsAuditCircuitVisits : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Visits.valid,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Visits.prior_safe,
@@ -5112,6 +5156,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitLifetime,
     pbsAuditCircuitVisits,
     pbsAuditCircuitPriority,
     pbsAuditCircuitBands,

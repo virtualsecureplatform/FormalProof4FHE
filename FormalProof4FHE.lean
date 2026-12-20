@@ -3769,6 +3769,16 @@ import FormalProof4FHE.TFHE.PBSVisitsExamples
 import FormalProof4FHE.TFHE.PBSVisitsRaw
 import FormalProof4FHE.TFHE.PBSVisitsRawTest
 import FormalProof4FHE.TFHE.PBSVisitsStock
+import FormalProof4FHE.TFHE.PBSLifetimePrice
+import FormalProof4FHE.TFHE.PBSLifetimeLog
+import FormalProof4FHE.TFHE.PBSLifetimeIncrement
+import FormalProof4FHE.TFHE.PBSLifetimeMass
+import FormalProof4FHE.TFHE.PBSLifetimeSum
+import FormalProof4FHE.TFHE.PBSLifetimeTable
+import FormalProof4FHE.TFHE.PBSLifetimeTime
+import FormalProof4FHE.TFHE.PBSLifetimeRaw
+import FormalProof4FHE.TFHE.PBSLifetimeCertificate
+import FormalProof4FHE.TFHE.PBSLifetimeChain
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
