@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+/-- The actual typed return has the same layout and final RNG state.
+Exhaustion is a successful Rust call returning None. -/
+theorem PrivateBatch.control {xs : List PrivateChunk} {t : S} {result : Option WordBuffers}
+    (h : PrivateBatch m s proofSizes xs t result) :
+    ∃ v : Option ProofCoins, control.proof_buffers (wordSource m) s = ok (v,t) ∧
+      v.map coinLists = result := by
+  have eq := (coinOrder (wordSource m) s).trans (h.returned m s)
+  rcases run : control.proof_buffers (wordSource m) s with ⟨v,u⟩|e|_
+  · rw [run,renderOK] at eq
+    have pair : (v.map coinLists,u) = (result,t) := by injection eq
+    obtain ⟨same,rfl⟩ := Prod.mk.inj pair
+    exact ⟨v,rfl,same⟩
+  · rw [run] at eq
+    cases eq
+  · rw [run] at eq
+    cases eq
+
+def ProofCoins.asPads (v : ProofCoins) := storedPads (coinLists v)
+
+end
+end v13_kernel

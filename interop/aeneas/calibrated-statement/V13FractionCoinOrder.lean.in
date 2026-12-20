@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+def veilSizes := [32768#usize,912#usize,912#usize,5700#usize]
+
+theorem veilOrder :
+    renderSamples veilLists (control.veil_buffers source s) = sampleList source veilSizes s := by
+  rw [veilFlow,veilSizes]
+  simp only [sampleList,renderThen,renderCompose]
+  rfl
+
+theorem maskOrder :
+    renderSamples maskLists (control.masked_buffers source s) = sampleList source maskedSizes s := by
+  rw [maskFlow,show maskedSizes = veilSizes ++ [1048576#usize,1048576#usize] from rfl,
+    sampleListAppend,← veilOrder,samplesMap,renderThen]
+  apply samplesCongr
+  intro u t
+  simp only [sampleList,renderThen,renderCompose]
+  rfl
+
+theorem coinOrder :
+    renderSamples coinLists (control.proof_buffers source s) = sampleList source proofSizes s := by
+  rw [coinFlow,proofSizes]
+  simp only [sampleList,← maskOrder,renderThen,renderCompose]
+  rfl
+
+end
+end v13_kernel

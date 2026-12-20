@@ -880,19 +880,21 @@ impl RegisteredBranch {
     # Rust wiring against the bank adapters modeled in V13Bank.
     veil = compact(re.sub(r"//[^\n]*", "", (source / "pcs/src/v13/veil.rs").read_text()))
     adapters = (
-        """pub struct ProofCoins {
-            pub first: Box<Auxiliary>,
-            pub second: Box<Auxiliary>,
-            final_mask: Box<[u64; 131072]>,
-            pub stages: MaskedJob,
+        """pub use super::kernel::control::{MaskedJob, ProofCoins, VeilJob};""",
+        """struct Source<'a, R>(&'a mut R);
+    impl<R: rand::CryptoRng> super::kernel::control::CoinSource for Source<'_, R> {
+        fn take<const N: usize>(&mut self) -> Option<Box<[u64; N]>> {
+            super::rows::sample_private(self.0)
+        }
+    }""",
+        """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
+            super::kernel::control::veil_buffers(&mut Source(rng))
         }""",
         """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
-            Some(Self {
-                first: super::rows::sample_private(rng)?,
-                second: super::rows::sample_private(rng)?,
-                final_mask: super::rows::sample_private(rng)?,
-                stages: MaskedJob::sample(rng)?,
-            })
+            super::kernel::control::masked_buffers(&mut Source(rng))
+        }""",
+        """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
+            super::kernel::control::proof_buffers(&mut Source(rng))
         }""",
         """pub(in crate::v13) fn final_words(&self) -> &[u64; 131072] {
             &self.final_mask
@@ -900,37 +902,11 @@ impl RegisteredBranch {
         """pub fn final_mask(&self, index: usize) -> Option<fold::Cell> {
             fold::mask_coefficient(&self.final_mask, index)
         }""",
-        """pub struct MaskedJob {
-            pub veil: VeilJob,
-            rotation_mask: Box<fold::MaskWords>,
-            switching_mask: Box<fold::MaskWords>,
-        }""",
-        """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
-            Some(Self {
-                veil: VeilJob::sample(rng)?,
-                rotation_mask: super::rows::sample_private(rng)?,
-                switching_mask: super::rows::sample_private(rng)?,
-            })
-        }""",
         """pub fn rotation_mask(&self, index: usize) -> Option<fold::Cell> {
             fold::mask_coefficient(&self.rotation_mask, index)
         }""",
         """pub fn switching_mask(&self, index: usize) -> Option<fold::Cell> {
             fold::mask_coefficient(&self.switching_mask, index)
-        }""",
-        """pub struct VeilJob {
-            pub auxiliary: Box<Auxiliary>,
-            pub rotation: Box<[u64; 912]>,
-            pub switching: Box<[u64; 912]>,
-            pub rows: Box<[u64; 5700]>,
-        }""",
-        """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
-            Some(Self {
-                auxiliary: super::rows::sample_private(rng)?,
-                rotation: super::rows::sample_private(rng)?,
-                switching: super::rows::sample_private(rng)?,
-                rows: super::rows::sample_private(rng)?,
-            })
         }""",
         """pub fn stages(&self, trace: &StageTrace<'_>) -> (VeilPlan<Bank<'_>>, VeilPlan<Bank<'_>>) {
             let (left, right) = trace.registered_stages(&self.auxiliary);
@@ -1020,12 +996,11 @@ impl RegisteredBranch {
     # Use the same extracted Goldilocks routines as the FFT proof. Refuse
     # any other method dispatch or change in argument order.
     code = (source / "pcs/src/v13/fold.rs").read_text()
-    # The generic coefficient accessor also works on smaller arrays.
-    # Check the concrete job aliases that determine the sampler lengths.
+    # The controller's new mask and tail sizes are checked by extraction.
+    # Keep the trace adapter on the same auxiliary size as the controller.
     aliases = compact(re.sub(r"//[^\n]*", "", code))
-    for alias in ("pub type Auxiliary = [u64; 32768];", "pub(super) type MaskWords = [u64; 1048576];"):
-        if aliases.count(compact(alias)) != 1:
-            raise SystemExit(f"Review registered private buffer length in {alias}")
+    if aliases.count(compact("pub type Auxiliary = [u64; 32768];")) != 1:
+        raise SystemExit("Review the registered auxiliary buffer size")
     imports = """use algebra::modulus::GoldilocksModulus;
 use algebra::reduce::{AddReduce, MulReduce};"""
     mac = "acc.add_reduce(x.mul_reduce(y, GoldilocksModulus), GoldilocksModulus)"
@@ -1852,6 +1827,10 @@ def main():
                        "V13FractionRiskSchedule.lean.in", "V13FractionRiskStream.lean.in",
                        "V13FractionRiskBound.lean.in", "V13FractionRiskHybrid.lean.in",
                        "V13FractionRiskLevels.lean.in", "V13FractionRiskReserve.lean.in",
+                       "V13FractionCoinBatch.lean.in", "V13FractionCoinAppend.lean.in",
+                       "V13FractionCoinStages.lean.in", "V13FractionCoinOrder.lean.in",
+                       "V13FractionCoinTake.lean.in", "V13FractionCoinReturn.lean.in",
+                       "V13FractionCoinTyped.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2685,7 +2664,11 @@ def main():
                      "meteredRiskHybrid", "fullPrepaid", "meteredOne128", "meteredPair128",
                      "meteredMany80", "meteredModest80", "meteredAny65", "meteredReserved",
                      "meteredFixedOne128", "meteredFixedPair128", "meteredFixedMany80",
-                     "meteredFixedModest80"):
+                     "meteredFixedModest80", "renderThen", "renderCompose", "renderOK", "samplesCongr",
+                     "samplesAssoc", "samplesMap", "sampleListAppend", "veilFlow", "maskFlow", "coinFlow",
+                     "veilOrder", "maskOrder", "coinOrder", "takePrivate", "PrivateBatch.returned",
+                     "PrivateBatch.control", "PrivateBatch.aligned", "sampledCoins",
+                     "SampledCoins.aligned"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
