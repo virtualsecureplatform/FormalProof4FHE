@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem inputWhirBytes (small : post.val.length + 25 + L.val ≤ budget) :
+    InputSpec (chargedBytes eng n fits post label) budget
+      (fun p => p.1.val.length = post.val.length + 42 + 2*L.val + n.val) := by
+  unfold chargedBytes
+  apply InputSpec.after
+  intro i _
+  apply InputSpec.after
+  intro a _
+  apply InputSpec.after
+  intro pending absorb
+  have size := returnedAbsorbSize absorb
+  change pending.val.length = post.val.length + 17 + L.val + 8 at size
+  apply InputSpec.finish (P := fun _ => True)
+  · apply InputSpec.mark
+    intro data _
+    refine ⟨?_,trivial⟩
+    change pending.val.length ≤ budget
+    omega
+  intro data _ _ out ret
+  obtain ⟨buf,msg,ret⟩ := (returnedBind ..).mp ret
+  cases ret
+  change buf.val.length = _
+  rw [returnedAbsorbSize msg]
+  omega
+
+theorem inputQueries (small : post.val.length ≤ 68778) :
+    InputSpec (chargedQueries eng n fits post id) 80000
+      (fun p => p.1.val.length ≤ 69753) := by
+  unfold chargedQueries
+  apply InputSpec.after
+  intro encoded len
+  apply InputSpec.after
+  intro frame head
+  apply InputSpec.after
+  intro buf append
+  have le : encoded.val.length ≤ 9 := returnedStageLength len
+  have size : buf.val.length = post.val.length + (17 + 17 + encoded.val.length) := by
+    rw [returnedAppendSize append,returnedStageSize head]
+    rfl
+  refine InputSpec.weaken (inputWhirBytes eng n fits buf _ (budget := 80000) ?_) le_rfl ?_
+  · change buf.val.length + 25 + 21 ≤ 80000
+    omega
+  intro res _ eq
+  change res.1.val.length = buf.val.length + 42 + 2*21 + n.val at eq
+  omega
+
+theorem inputIndices (small : post.val.length ≤ 68778) :
+    InputSpec (chargedIndices eng n fits post id m mask) 80000
+      (OnValue (fun p => p.1.val.length ≤ 69753)) := by
+  unfold chargedIndices
+  apply InputSpec.finish (inputQueries eng n fits post id small)
+  rintro ⟨v,x⟩ _ le out ret
+  obtain ⟨_|ls,_,ret⟩ := (returnedBind ..).mp ret
+  · cases ret; exact trivial
+  cases ret
+  exact le
+end
+end v13_kernel

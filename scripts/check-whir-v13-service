@@ -2133,6 +2133,12 @@ def main():
                        "V13FractionAttemptInputLengths.lean.in",
                        "V13FractionAttemptInputScalarSizes.lean.in",
                        "V13FractionAttemptInputPost.lean.in", "V13FractionAttemptInputScalar.lean.in",
+                       "V13FractionAttemptInputWrites.lean.in", "V13FractionAttemptInputTag.lean.in",
+                       "V13FractionAttemptInputAlpha.lean.in", "V13FractionAttemptInputAfter.lean.in",
+                       "V13FractionAttemptInputChecks.lean.in", "V13FractionAttemptInputPoint.lean.in",
+                       "V13FractionAttemptInputOod.lean.in", "V13FractionAttemptInputAbsorb.lean.in",
+                       "V13FractionAttemptInputSearch.lean.in", "V13FractionAttemptInputCoset.lean.in",
+                       "V13FractionAttemptInputReply.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3349,7 +3355,12 @@ def main():
                      "InputSpec.proceed", "InputSpec.branch", "inputsIteration", "InputSpec.variable",
                      "InputSpec.iterate", "returnedExtendSize", "returnedAppendSize", "returnedFrameSize",
                      "returnedStageSize", "returnedPendingSize", "returnedFinishSize", "liveEndLength",
-                     "livePostLength", "requestPost", "inputScalar"):
+                     "livePostLength", "requestPost", "inputScalar", "Writes.lengthAt",
+                     "returnedFourSize", "returnedStageLength", "inputTagged", "InputSpec.onSome",
+                     "inputAlpha", "alphaContinues", "inputRound", "inputChecks", "inputWhirPoint",
+                     "returnedEvaluationSize", "inputOod", "inputPoint", "returnedAbsorbSize",
+                     "returnedWhirSize", "searchPost", "inputSeek", "inputWhirBytes", "inputQueries",
+                     "inputIndices", "inputNonce", "inputGamma", "inputReply"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

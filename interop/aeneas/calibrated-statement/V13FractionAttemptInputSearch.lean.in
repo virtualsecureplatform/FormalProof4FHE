@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem searchPost {buf : Vec U8} {nonce : U64} {seed : Array U8 32#usize}
+    {q left : mining.Searches}
+    (run : mining.Searches.run eng.challenge eng.fork q eng.domain post =
+      ok (some (buf,seed,nonce),left)) :
+    post.val.length ≤ 68672 ∧ buf.val.length = post.val.length + 106 := by
+  unfold mining.Searches.run at run
+  split at run
+  · cases run
+  dsimp only at run
+  split at run
+  · cases run
+  rename_i allowed
+  have small : post.val.length ≤ 68672 := by
+    unfold mining.POST at allowed
+    exact le_of_not_gt allowed
+  obtain ⟨a,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨next,s⟩,draw,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_|n,_,run⟩ := (returnedBind ..).mp run
+  · cases run
+  cases run
+  unfold whir_seed at draw
+  refine ⟨small,?_⟩
+  rw [returnedWhirSize eng draw]
+  change post.val.length + 42 + 2*16 + 32 = _
+  omega
+
+theorem inputSeek (lo hi : U8) :
+    InputSpec (chargedSeek eng lo hi post) budget
+      (OnValue (fun answer => answer.1.val.length ≤ 68778)) := by
+  unfold chargedSeek
+  apply InputSpec.finish (P := fun _ => True)
+  · apply InputSpec.mark
+    exact fun _ _ => ⟨Nat.zero_le _,trivial⟩
+  rintro ⟨ans,left⟩ query _ out ret
+  dsimp only at ret
+  split at ret
+  · cases ret
+    cases ans with
+    | none => exact trivial
+    | some a =>
+      obtain ⟨buf,s,n⟩ := a
+      obtain ⟨le,eq⟩ := searchPost eng post query
+      change buf.val.length ≤ 68778
+      omega
+  cases ret
+  exact trivial
+end
+end v13_kernel
