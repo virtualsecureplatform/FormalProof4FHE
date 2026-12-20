@@ -1974,7 +1974,8 @@ def main():
                        "V13FractionMiningJobs.lean.in", "V13FractionMiningService.lean.in",
                        "V13FractionArrayLoop.lean.in", "V13FractionArrayExact.lean.in",
                        "V13FractionArrayCells.lean.in", "V13FractionArrayBody.lean.in",
-                       "V13FractionArrayFrames.lean.in",
+                       "V13FractionArrayFrames.lean.in", "V13FractionArrayPrepared.lean.in",
+                       "V13FractionArrayEvaluations.lean.in", "V13FractionArrayCost.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2987,7 +2988,10 @@ def main():
                      "AllSearches.cost", "LocalCharges.mining", "ServiceConfig.miningCoverage",
                      "wordPrefix.filled", "wordPrefix.step", "wordLoop.exact", "wordLoop.start",
                      "ProductRows.accumulatorWord", "PbsEvaluation.arrays", "outputPassExact",
-                     "accumulatorPassExact", "PbsEvaluation.packed", "PbsEvaluation.publicEncoding"):
+                     "accumulatorPassExact", "PbsEvaluation.packed", "PbsEvaluation.publicEncoding",
+                     "ServiceConfig.PacketBuild.serialized", "ServiceConfig.serialized",
+                     "MeasuredEvaluations.serialized", "EncodedEvaluations.total", "arrayAllowanceExact",
+                     "HostExecution.publicArrays", "LocalCharges.publicArrays"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

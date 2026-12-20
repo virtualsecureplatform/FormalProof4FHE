@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+variable (d : Fin 23 → Digest)
+local notation "Expected" => packOutput (nativePBS (ServiceConfig.built c) (ServiceConfig.cpu c) Key p)
+local notation "Trusted" => ServiceConfig.trusted c
+
+theorem ServiceConfig.PacketBuild.serialized (h : c.PacketBuild fft i p trace) (ready : Loaded) :
+    ∃ out actual, PbsEvaluation p c.built c.cpu e Key out bs sw true actual ∧
+      ProductRows out ResultAt ∧ PbsTrace c.built c.cpu Key true (ResultAt,trace) actual ∧
+      PublicEncoding c p out actual := by
+  obtain ⟨v,x,run,rows,states⟩ := h.evaluated c i p trace e fft ready
+  exact ⟨v,x,run,rows,states,run.publicEncoding c p e⟩
+
+theorem ServiceConfig.serialized (ready : Loaded) (save : Bool) :
+    ∃ out actual, PbsEvaluation p c.built c.cpu e Key out bs sw save actual ∧
+      PublicEncoding c p out actual ∧ pairValue out = ResultAt ∧
+      actual.steps.val.length = (if save then 728 else 0) := by
+  obtain ⟨v,x,run,rows,len,_⟩ := c.retention p e ready save
+  exact ⟨v,x,run,run.publicEncoding c p e,rows,len⟩
+
+end
+end v13_kernel
