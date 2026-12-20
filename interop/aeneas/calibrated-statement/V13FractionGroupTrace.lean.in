@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+/-- A terminating path in the extracted loop. The counter advances only
+    on a miss. Each miss supplies both the result of the extracted member
+    function and the corresponding exact-width oracle read. -/
+inductive BindingWalk {D : Type} (ops : ForkOracle D) (domain : D)
+    (roots : groups.Roots) (part : Section) (cache : Slice AuthHash)
+    (tree : Tree → Digest) (width : ℕ) :
+    Slice AuthHash → Usize → Slice AuthHash → ℕ → Prop where
+  | stop {a : Slice AuthHash} {i : Usize} (endAt : a.val.length = i.val)
+      (step : groups.fill_loop.body ops domain groupHeaders roots part cache a i =
+        ok (done (true,a))) :
+      BindingWalk ops domain roots part cache tree width a i a 0
+  | reuse {a : Slice AuthHash} {i : Usize} {b j v out cost}
+      (hit : i.val < cache.val.length) (copy : cache.index_usize i = ok v)
+      (write : a.update i v = ok b) (move : i + 1#usize = ok j)
+      (step : groups.fill_loop.body ops domain groupHeaders roots part cache a i =
+        ok (cont (b,j)))
+      (more : BindingWalk ops domain roots part cache tree width b j out cost) :
+      BindingWalk ops domain roots part cache tree width a i out cost
+  | fresh {a : Slice AuthHash} {i : Usize} {b j v out cost} (msg : Slice U8)
+      (miss : cache.val.length ≤ i.val)
+      (shape : msg.val.length = width) (data : emit tree part i.val = some (octets msg.val))
+      (read : ops.read64 domain msg = ok v)
+      (fetch : groups.member ops domain groupHeaders roots part (UScalar.cast .U32 i) = ok (some v))
+      (write : a.update i v = ok b) (move : i + 1#usize = ok j)
+      (step : groups.fill_loop.body ops domain groupHeaders roots part cache a i =
+        ok (cont (b,j)))
+      (more : BindingWalk ops domain roots part cache tree width b j out cost) :
+      BindingWalk ops domain roots part cache tree width a i out (cost + 1)
+
+variable {roots : groups.Roots} {part : Section} {cache a out : Slice AuthHash}
+    {tree : Tree → Digest} {width cost : ℕ} {i : Usize}
+
+theorem BindingWalk.run
+    (h : BindingWalk ops domain roots part cache tree width a i out cost) :
+    groups.fill_loop ops domain groupHeaders roots part cache a i = ok (true,out) := by
+  induction h with
+  | stop _ step =>
+    rw [groups.fill_loop,loop]
+    simp only [step]
+  | reuse _ _ _ _ step _ ih | fresh _ _ _ _ _ _ _ _ step _ ih =>
+    rw [groups.fill_loop,loop]
+    simp only [step]
+    exact ih
+
+end
+end v13_kernel

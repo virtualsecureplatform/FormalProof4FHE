@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair) (roots : groups.Roots) (part : Section)
+    (width : ℕ)
+
+def groupValue (w : World) (j : ℕ) := baseArray (groupDigest t p w part j)
+
+def GroupSource (w : World) (n : ℕ) : Prop :=
+  ∀ j : Fin n, ∃ r, recipe part j.val = some r ∧
+    roots.select r.1 = ok (some (baseArray (trees t p w r.1))) ∧
+    (if r.2.1 then 183 else 179) = width
+
+theorem groupMessageSize (tree : Tree → Digest) (j : ℕ) (r : Recipe)
+    (h : recipe part j = some r) :
+    ((emit tree part j).getD []).length = (if r.2.1 then 183 else 179) := by
+  rw [emit,h]
+  unfold recipe at h
+  split at h
+  · cases h
+    simp only [Option.map_some,Option.getD_some,octets,List.length_append,
+      List.length_map,List.length_ofFn,Array.length_eq]
+    rfl
+  · cases h
+    simp only [Option.map_some,Option.getD_some,octets,List.length_append,
+      List.length_map,List.length_ofFn,Array.length_eq]
+    rfl
+  · cases h
+
+include access in
+theorem groupMemberRead {n : ℕ} (src : GroupSource t p roots part width w n)
+    (i : Usize) (hi : i.val < n) :
+    ∃ msg : Slice U8, msg.val.length = width ∧
+      emit (trees t p w) part i.val = some (octets msg.val) ∧
+      ops.read64 domain msg = ok (groupValue t p part w i.val) ∧
+      groups.member ops domain groupHeaders roots part (UScalar.cast .U32 i) =
+        ok (some (groupValue t p part w i.val)) := by
+  obtain ⟨r,spec,sel,bytes⟩ := src ⟨i.val,hi⟩
+  change recipe part i.val = some r at spec
+  let x := (emit (trees t p w) part i.val).getD []
+  have len : x.length = width := (groupMessageSize part _ _ _ spec).trans bytes
+  have fit : x.length ≤ Usize.max := by
+    rw [len,← bytes]
+    split <;> scalar_tac
+  let msg := (inspectedBytes x fit).deref
+  have data : octets msg.val = x := inspectedOctets x fit
+  refine ⟨msg,?_,?_,?_,groupMember access t p roots part i r spec sel⟩
+  · rw [← len,← data,octets,List.length_map]
+  · rw [data]
+    unfold x
+    rw [emit,spec]
+    rfl
+  · obtain ⟨out,call,eq⟩ := access.read msg
+    rw [call,groupValue]
+    apply congrArg ok
+    apply wireRecovery
+    rw [eq,data,baseArrayExact]
+    rfl
+
+end
+end v13_kernel
