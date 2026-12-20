@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSParityWalkCertificate
+import FormalProof4FHE.TFHE.PBSRotorSingle
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2185,6 +2185,30 @@ example (ha : ParityWalk.fits rows bits t g 48) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   ParityWalk.certified rows bits t 48 (by decide) (by decide) g hn ha
+end
+
+example {A B : Type} [AddCommGroup A] [Fintype B] {r D : ℕ} (W : Fin r → B → A)
+    (h : ShuffleSum.fibres W D) :
+    ShuffleSum.fibres (fun j => PhaseSum.parallel (ι := Fin 3) (W j))
+      (D ^ Fintype.card (Fin 3)) :=
+  ShuffleSum.product W h
+
+section
+set_option synthInstance.maxSize 4096
+set_option maxRecDepth 8192
+set_option exponentiation.threshold 18000
+
+example : Rotor.checker 645833859 6 12 30 := Rotor.check30
+
+example {a : Rotor.C} (h : Rotor.odd a) :
+    ShuffleSum.fibres (Letters.letter ∘ Rotor.input (Rotor.stripe 15 4 3) a) 2620000000 :=
+  Rotor.transfer _ a h (Rotor.from_check (by decide) _ (Rotor.range _ (by decide) (by decide)))
+
+example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
+    (bs : List Op) (h : Greedy.cool (Circuit.secret k.1) t k.2.2 k.2.1)
+    (hb : ∀ o ∈ bs, o = (0,0)) (q : Harmonic.Tuple bs.length) (hq : Rotor.rich q) :
+    (𝔼 u, flag (q ∈ Harmonic.residual (Harmonic.requests (Sparse.issued t k f bs u)))) ≤
+      1/2^16291 := Rotor.fixed k t f bs h hb q hq
 end
 end Conventional
 

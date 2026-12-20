@@ -4749,6 +4749,58 @@ Shorter patterns use the short-relation estimate at support 72.
 [Charging the tape jointly](../FormalProof4FHE/TFHE/PBSParityWalkTape.lean)
 with the pivot count avoids paying twice for exceptional tapes.
 
+##### Counting mixed coefficients in the actual order
+
+The [mixed-coefficient bound](../FormalProof4FHE/TFHE/PBSShuffleSumBound.lean)
+applies to additive walks with a finite state. It permits two copies
+of a selected list of coefficients **in any order**. Write $r$ for
+the list length, $M$ for the largest number of label tuples giving
+one selected sum, $s$ for the number of states and $e$ for the
+upper bound on the sum of squared label probabilities at each state.
+The probability of a particular final sum is at most $(es)^r M$.
+All intervening steps still contribute their actual increments.
+
+For the proof, translate the terminal test by the possible increments
+at one selected step and sum against a signed vector of squared
+norm at most one. These [translations commute](../FormalProof4FHE/TFHE/PBSShuffleSumMix.lean)
+and [move through a suffix](../FormalProof4FHE/TFHE/PBSShuffleSumMove.lean)
+because the additive total never controls a state transition.
+[Cauchy–Schwarz at the incoming state](../FormalProof4FHE/TFHE/PBSShuffleSumState.lean)
+costs at most $\sqrt{es}$ per selection. For a point test, fixing
+either of two label tuples leaves at most $M$ possibilities for the
+other. Thus $2xy\le x^2+y^2$ [bounds the double sum](../FormalProof4FHE/TFHE/PBSShuffleSumDouble.lean)
+by $M$. Only the translations of the test are reordered. The
+underlying state transitions run chronologically.
+
+For self-NANDs the [specialization](../FormalProof4FHE/TFHE/PBSShuffleSumFixed.lean)
+uses $s=65536$ and $e=2^{-5415}$ on the same tape event as the
+balanced parity test. Bounding the number of tuples by a product
+over 2,758 sites is a [counting inequality](../FormalProof4FHE/TFHE/PBSShuffleSumProduct.lean).
+It requires no probabilistic independence between coefficients.
+
+Use units of $1/32$ turn and let $a$ be odd. The
+[following conditions](../FormalProof4FHE/TFHE/PBSRotorFixed.lean)
+give probability at most $2^{-16291}$ for a specified relation
+at any length on that tape event. Require 31 occurrences of $a$,
+and one of the two rows below. The count includes one spare
+occurrence because the initial request is fixed.
+
+| Ratio $b$ modulo 32 | Required occurrences of $ab$ | Copies of $a,ab$ per list | One-site maximum at most |
+|---|---:|---:|---:|
+| 3 through 29 | 9 | 15, 4 | 2,620,000,000 |
+| 2 or 30 | 25 | 6, 12 | 645,833,859 |
+
+The [packed count](../FormalProof4FHE/TFHE/PBSRotorStep.lean)
+stores a square array with 40-bit entries. For a coefficient $b$,
+each new entry sums the old ones at $(x,y-b),(x-b,y),(x,y),(x+b,y)$
+modulo 32. The [kernel checks](../FormalProof4FHE/TFHE/PBSRotorChecks.lean)
+verify every proposed entry by the natural-number recurrence,
+including all boundary cases. An odd multiplicative factor
+[preserves equality of the sums](../FormalProof4FHE/TFHE/PBSRotorRotate.lean).
+For a single non-quarter-turn coefficient occurring at least 31
+times, the [same tape bound](../FormalProof4FHE/TFHE/PBSRotorSingle.lean)
+strengthens $2^{-11250}$ to $2^{-11780}$.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

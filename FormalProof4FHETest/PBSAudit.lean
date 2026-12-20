@@ -13,6 +13,68 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitRotor : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.initial,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check3,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check6,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check9,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check12,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check15,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check18,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check21,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check24,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check27,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check2,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.check30,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.next,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.layer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.from_check,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.coords,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.inject,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.undo,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.faithful,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.turn,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.range,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.transfer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.order,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.distinct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.enough,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.far,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.near,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.single,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.fixed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.once,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Rotor.batch]
+
+private def pbsAuditCircuitShuffleSum : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.commute,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.perm,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.norm_prepend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.collapse,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.group,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.cap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.side,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.doubled,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.force_pair,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.move,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.collect,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.select,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.shuffled,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.read,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.at_site,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.product,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.number,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.twice,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.tracks,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.fixed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.compress,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ShuffleSum.counts]
+
 private def pbsAuditCircuitParityWalk : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ParityWalk.zero,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ParityWalk.one,
@@ -6734,6 +6796,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitRotor,
+    pbsAuditCircuitShuffleSum,
     pbsAuditCircuitParityWalk,
     pbsAuditCircuitSixteenth,
     pbsAuditCircuitOctSum,
