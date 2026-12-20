@@ -1,0 +1,134 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (Volume ServiceWork)
+
+inductive Counter where
+  | reads | registrations | installations | submissions | encoded
+  | rawInput | rawOutput | rawBlocks | offered | eligible
+
+abbrev Meters := Counter → ℕ
+
+def observedWork (w : ServiceWork) : Meters
+  | .reads => w.reads.val
+  | .registrations => w.registrations.val
+  | .installations => w.installations.val
+  | .submissions => w.submissions.val
+  | .encoded => w.encoded.val
+  | .rawInput => volumeNat w.raw_input
+  | .rawOutput => volumeNat w.raw_output
+  | .rawBlocks => volumeNat w.raw_blocks
+  | .offered => volumeNat w.offered
+  | .eligible => w.eligible.val
+
+/-- These are public events. A duplicate registration is still paid.
+The encoded size includes invalid, oversized and empty-slot submissions. -/
+inductive PaidCall where
+  | read (input output : Usize)
+  | register (installed : Bool)
+  | submit (size : Option Usize)
+
+def PaidCall.fee : PaidCall → ℕ
+  | .read .. | .register .. => 2
+  | .submit .. => 110580000000001
+
+def PaidCall.charge : PaidCall → Meters
+  | .read x o => fun
+    | .reads => 1
+    | .rawInput => x.val
+    | .rawOutput => o.val
+    | .rawBlocks => readBlocks x o
+    | _ => 0
+  | .register first => fun
+    | .registrations => 1
+    | .installations => if first then 1 else 0
+    | _ => 0
+  | .submit none => fun
+    | .submissions => 1
+    | _ => 0
+  | .submit (some n) => fun
+    | .submissions | .encoded => 1
+    | .offered => n.val
+    | .eligible => if n.val ≤ 532009 then n.val else 0
+    | _ => 0
+
+def PaidCall.update (w : ServiceWork) : PaidCall → Result ServiceWork
+  | .read x o => ServiceWork.add_read w x o
+  | .register first => ServiceWork.add_registration w first
+  | .submit m => ServiceWork.add_submission w m
+
+def counterScale : Counter → ℕ
+  | .rawInput | .rawOutput | .rawBlocks | .offered => 2^64
+  | _ => 1
+
+def meterFits (v : Meters) := ∀ f, v f ≤ U128.max * counterScale f
+
+def chargedWork (w : ServiceWork) (e : PaidCall) :=
+  ∃ u, e.update w = ok u ∧ observedWork u = observedWork w + e.charge
+
+theorem PaidCall.chargeBound (e : PaidCall) (f : Counter) :
+    e.charge f ≤ e.fee * counterScale f := by
+  cases e with
+  | read x y =>
+    have a := workUsizeSmall x
+    have b := workUsizeSmall y
+    have c : readBlocks x y < 2^64 := by unfold readBlocks; omega
+    cases f <;> simp only [charge,fee,counterScale] <;> omega
+  | register first =>
+    cases first <;> cases f <;> decide
+  | submit m =>
+    cases m with
+    | none => cases f <;> decide
+    | some t =>
+      have a := workUsizeSmall t
+      cases f <;> simp only [charge,fee,counterScale] <;> (try split) <;> omega
+
+end
+end v13_kernel

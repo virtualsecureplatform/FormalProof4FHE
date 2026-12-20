@@ -1,0 +1,104 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (Volume ServiceWork)
+
+variable (w : ServiceWork)
+
+theorem encodedIncrement (m : Usize)
+    (fit : meterFits (observedWork w + (PaidCall.submit (some m)).charge)) :
+    chargedWork w (.submit (some m)) := by
+  obtain ⟨i,ei,vi⟩ := workSum w.submissions 1#u128 (fit.narrow .submissions rfl)
+  obtain ⟨j,ej,vj⟩ := workSum w.encoded 1#u128 (fit.narrow .encoded rfl)
+  obtain ⟨v,ev,vv⟩ := volumeIncrement w.offered m (fit .offered)
+  change i.val = w.submissions.val + 1 at vi
+  change j.val = w.encoded.val + 1 at vj
+  by_cases le : m.val ≤ 532009
+  · have lim : w.eligible.val + (if m.val ≤ 532009 then m.val else 0) ≤ U128.max :=
+      fit.narrow .eligible rfl
+    rw [ite_eq_left le] at lim
+    obtain ⟨k,ek,vk⟩ :=
+      workSum w.eligible (UScalar.cast .U128 m) (by rw [workWide];exact lim)
+    have ok : m ≤ 532009#usize := le
+    refine ⟨{w with submissions := i,encoded := j,offered := v,eligible := k},?_,?_⟩
+    · simp only [PaidCall.update,ServiceWork.add_submission,ei,ej,ev,ite_eq_left ok,
+        lift,bind_tc_ok,ek]
+    · funext f
+      cases f <;> simp only [Pi.add_apply,observedWork,PaidCall.charge,vi,vj,vv,vk,
+        workWide,ite_eq_left le,Nat.add_zero]
+  · have too : ¬ m ≤ 532009#usize := le
+    refine ⟨{w with submissions := i,encoded := j,offered := v},?_,?_⟩
+    · simp only [PaidCall.update,ServiceWork.add_submission,ei,ej,ev,ite_eq_right too,bind_tc_ok]
+    · funext f
+      cases f <;> simp only [Pi.add_apply,observedWork,PaidCall.charge,vi,vj,vv,
+        ite_eq_right le,Nat.add_zero]
+
+theorem PaidCall.exactUpdate (e : PaidCall) (fit : meterFits (observedWork w + e.charge)) :
+    chargedWork w e := by
+  cases e with
+  | read x y => exact readIncrement w x y fit
+  | register made => exact registrationIncrement w made fit
+  | submit m =>
+    cases m with
+    | none => exact typedIncrement w fit
+    | some k => exact encodedIncrement w k fit
+
+def emptyMeter : ServiceWork :=
+  let z : Volume := ⟨0#u128,0#u64⟩
+  ⟨0#u128,0#u128,0#u128,0#u128,0#u128,z,z,z,z,0#u128⟩
+
+theorem emptyMeterRun : ServiceWork.new = ok emptyMeter := rfl
+
+theorem emptyMeterExact : observedWork emptyMeter = 0 := by
+  funext f
+  cases f <;> rfl
+
+end
+end v13_kernel
