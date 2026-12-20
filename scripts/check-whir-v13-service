@@ -2105,6 +2105,9 @@ def main():
                        "V13FractionAttemptMeterGateDraws.lean.in",
                        "V13FractionAttemptMeterWhirDraws.lean.in", "V13FractionAttemptMeterApply.lean.in",
                        "V13FractionAttemptMeterFullGate.lean.in", "V13FractionAttemptMeterStart.lean.in",
+                       "V13FractionAttemptMeterEtaAlpha.lean.in", "V13FractionAttemptMeterBeta.lean.in",
+                       "V13FractionAttemptMeterPacked.lean.in", "V13FractionAttemptMeterOpen.lean.in",
+                       "V13FractionAttemptMeterEta.lean.in", "V13FractionAttemptMeterGates.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3289,7 +3292,10 @@ def main():
                      "chargedGateLinearRun", "chargedGateFoldRun", "chargedGateBetaRun",
                      "chargedWhirPointRun", "chargedWhirGammaRun", "chargedRunRoundsRun",
                      "chargedCheckedRun", "chargedInstalledRoundsRun", "proveGateExact",
-                     "chargedStartRun", "chargedBeginGateRun", "chargedProveGateRun"):
+                     "chargedStartRun", "chargedBeginGateRun", "chargedProveGateRun",
+                     "chargedInstanceEtaRun", "chargedAlphaStepRun", "chargedBetaRun", "chargedMatrixRun",
+                     "chargedPackedRun", "chargedCompactRun", "chargedOpenRun", "chargedModeRun",
+                     "chargedSendEtaRun", "chargedEtaRun", "chargedGatesRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

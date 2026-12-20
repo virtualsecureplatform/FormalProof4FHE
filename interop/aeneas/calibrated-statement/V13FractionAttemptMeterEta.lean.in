@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (x : RecordedClaims × GatePackage)
+    (z : PostedBatch × Digest) {M : Type} (m : M)
+def chargedSendEta (f : ForkFinish) (rt : Digest) (claims : Square) (res : BatchResult) :
+    Charged (unitLimit .scalar) (Option SharedResult) :=
+  (chargedInstanceEta eng.live eng.domain eng.desc 9#usize (by exact Nat.le_refl 9)
+    res.previous.post f claims (baseArray rt) res.claim).inspectLast (ok none)
+    fun (post,u,used) => do
+      if post.val.length ≠ 41668 then return none
+      let total ← res.previous.trials + used
+      ok (some ⟨res,claims,u,post,total⟩)
+
+theorem chargedSendEtaRun (f : ForkFinish) (rt : Digest) (claims : Square) (res : BatchResult) :
+    (chargedSendEta eng f rt claims res).run =
+      sendEta eng.live eng.domain eng.desc f rt claims res := by
+  simp only [chargedSendEta,Charged.inspectLast,Charged.endWith,Charged.step,Charged.reserve,
+    Charged.liftRun,chargedInstanceEtaRun eng.live eng.domain eng.desc 9#usize
+      (by exact Nat.le_refl 9),sendEta,etaInst]
+  apply stepEq
+  rintro (_|⟨post,u,used⟩) _ <;> rfl
+
+def chargedEta : Charged (unitLimit .scalar) (Option SharedColumn) :=
+  let b := z.1
+  (chargedSendEta eng b.claims.installed.finish z.2 b.values b.result).inspectLast
+    (ok none) fun u => ok (some ⟨b.claims,z.2,u⟩)
+
+theorem chargedEtaRun :
+    (chargedEta eng z).run = eng.etaWith z := by
+  simp only [chargedEta,Charged.inspectLast,Charged.endWith,Charged.step,Charged.reserve,
+    Charged.liftRun,chargedSendEtaRun,WhirDriver.etaWith]
+  apply stepEq
+  rintro (_|r) _ <;> rfl
+end
+end v13_kernel

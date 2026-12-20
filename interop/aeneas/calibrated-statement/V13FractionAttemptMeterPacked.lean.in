@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (pkg : GatePackage) (u v : PackedWords) (matrix : Result MatrixCells)
+    (rows : Fin 4 → AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+def chargedPacked (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize) :
+    Charged (unitLimit .scalar) (Option OpenResult) :=
+  .after (lanes.fold_columns aux pkg.body.root false u) fun
+    | (false,_) => .liftRun (ok none) _
+    | (true,left) =>
+      .after (lanes.fold_columns gate pkg.body.root true v) fun
+        | (false,_) => .liftRun (ok none) _
+        | (true,right) => chargedMatrix live d desc pkg left right rows br ks
+
+theorem chargedPackedRun (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize) :
+    (chargedPacked live d desc pkg u v rows br ks aux gate).run =
+      packedStage aux gate pkg.body.root u v (matrixOpen live d desc pkg rows br ks) := by
+  simp only [chargedPacked,Charged.after,Charged.step,Charged.reserve,Charged.liftRun,
+    packedStage]
+  apply stepEq
+  rintro ⟨_|_,left⟩ _
+  · rfl
+  apply stepEq
+  rintro ⟨_|_,right⟩ _
+  · rfl
+  exact chargedMatrixRun live d desc pkg left right rows br ks
+
+def chargedCompact (gs : Slice lanes.Gate) (a : SparseWords) :
+    Charged (unitLimit .scalar) (Option OpenResult) :=
+  .tryThen (lanes.factor_columns gs pkg.body.weights) fun (x,y,z) =>
+  .after (lanes.product_column pkg.body.weights) fun prod =>
+  .tryThen (lanes.sumcheck_columns 28000#usize pkg.body.trace.z) fun (val,sum) =>
+    chargedPacked live d desc pkg u v rows br ks
+      (Array.make 6#usize [a,x,y,z,val,sum]) (Array.make 2#usize [pkg.column,prod])
+
+theorem chargedCompactRun (gs : Slice lanes.Gate) (a : SparseWords) :
+    (chargedCompact live d desc pkg u v rows br ks gs a).run =
+      compactStage gs pkg.body.weights pkg.body.trace.z a pkg.column pkg.body.root u v
+        (matrixOpen live d desc pkg rows br ks) := by
+  simp only [chargedCompact,Charged.tryThen,Charged.after,Charged.step,Charged.reserve,
+    Charged.liftRun,compactStage]
+  apply stepEq
+  rintro (_|⟨x,y,z⟩) _
+  · rfl
+  apply stepEq
+  intro prod _
+  apply stepEq
+  rintro (_|⟨val,sum⟩) _
+  · rfl
+  exact chargedPackedRun live d desc pkg u v rows br ks _ _
+end
+end v13_kernel

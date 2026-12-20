@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+def gatesLimit := sourceLimit + (unitLimit .primary + (beginGateLimit + proveGateLimit))
+
+def chargedGates :
+    Charged gatesLimit (Option ((RecordedClaims × GatePackage) × OutputWords)) :=
+  (chargedSource law t p packet.1.2.2.1 packet.1.2.2.2 v built cpu packet.2 tmp history).next
+    fun (recorded,out) =>
+      (chargedInstall tmp dst w recorded).next fun installed =>
+        (chargedBeginGate tmp e installed).next fun gate =>
+          (chargedProveGate tmp e gate).inspectLast (ok none) fun proof =>
+            ok (some (proof,out))
+
+theorem chargedGatesRun :
+    (chargedGates law t p v built cpu tmp dst history packet).run =
+      control.gates (Driver) history := by
+  simp only [chargedGates,Charged.next,Charged.inspectLast,Charged.step,Charged.endWith,
+    Charged.reserve,Charged.liftRun,control.gates,WhirDriver.Refines.reusing,incrementalDriver,
+    chargedSourceRun,chargedInstallRun,chargedBeginGateRun,chargedProveGateRun]
+  apply stepEq
+  rintro (_|⟨recorded,out⟩) _
+  · rfl
+  apply stepEq
+  rintro (_|installed) _
+  · rfl
+  apply stepEq
+  rintro (_|gate) _
+  · rfl
+  apply stepEq
+  rintro (_|proof) _ <;> rfl
+end
+end v13_kernel
