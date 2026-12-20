@@ -2024,7 +2024,9 @@ def main():
                        "V13FractionSpongePrefix.lean.in", "V13FractionSpongeRequest.lean.in",
                        "V13FractionSpongeCursor.lean.in", "V13FractionSpongeBackend.lean.in",
                        "V13FractionSpongeRetain.lean.in", "V13FractionSpongeUpdate.lean.in",
-                       "V13FractionSpongeCached.lean.in",
+                       "V13FractionSpongeCached.lean.in", "V13FractionSpongeStep.lean.in",
+                       "V13FractionSpongePath.lean.in", "V13FractionSpongeTrace.lean.in",
+                       "V13FractionSpongeReport.lean.in", "V13FractionSpongeDebit.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3113,7 +3115,9 @@ def main():
                      "SpongeSpec.freshRequest", "SpongeSpec.trial", "SpongeSpec.absorb",
                      "SpongeSpec.endReceipt", "SpongeSpec.access", "SpongeSpec.answers",
                      "SpongeSpec.registered", "SpongeSpec.retain", "SpongeSpec.update",
-                     "SpongeSpec.cached"):
+                     "SpongeSpec.cached", "SpongeSpec.step", "SpongeSpec.Step.budget",
+                     "SpongeSpec.Path.budget", "SpongeSpec.trace", "SpongeSpec.report",
+                     "SpongeSpec.recordings"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
