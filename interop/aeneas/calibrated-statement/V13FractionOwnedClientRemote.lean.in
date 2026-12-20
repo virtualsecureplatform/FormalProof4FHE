@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+def ServiceConfig.ownedClient : Result (Option S × Registry) :=
+  match act with
+  | .halt => ok (none,x)
+  | .ask input amount k => do
+    let (read,after,out) ← Client.read (spongeRaw ops) x () input (blankDestination amount)
+    ok (read.map (fun _ => k (octets out.val)),after)
+  | .execute j cmd k => do
+    let (response,after) ← c.ownedCommand ops db j cmd x
+    ok (response.map (fun q => k (packetResponse q)),after)
+
+theorem ServiceConfig.ownedClientExact :
+    c.ownedClient ops db act m.owned =
+      (do let (answer,after) ← c.spongeClient ops db act m
+          ok (answer,after.owned)) := by
+  cases act with
+  | halt => rfl
+  | ask input amount k =>
+    simp only [ownedClient,Client.read,spongeClient,ClientMemory.owned,bind_assoc,bind_tc_ok]
+    apply stepEq
+    rintro ⟨_|_,acct,output⟩ _ <;> rfl
+  | execute idx op k =>
+    simp only [ownedClient,ownedCommandExact,spongeClient,bind_assoc]
+    apply stepEq
+    rintro ⟨_|reply,tail,acct,records⟩ _
+    · rfl
+    simp only [bind_assoc,bind_tc_ok]
+end
+end v13_kernel
