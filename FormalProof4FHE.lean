@@ -3758,6 +3758,15 @@ import FormalProof4FHE.TFHE.PBSPriorityTable
 import FormalProof4FHE.TFHE.PBSPriorityJoint
 import FormalProof4FHE.TFHE.PBSCascadeRoute
 import FormalProof4FHE.TFHE.PBSCascadeMissing
+import FormalProof4FHE.TFHE.PBSBundleLetters
+import FormalProof4FHE.TFHE.PBSBundleRecovery
+import FormalProof4FHE.TFHE.PBSBundleMass
+import FormalProof4FHE.TFHE.PBSBundleRange
+import FormalProof4FHE.TFHE.PBSBundleWindow
+import FormalProof4FHE.TFHE.PBSBundleVolume
+import FormalProof4FHE.TFHE.PBSBundleCover
+import FormalProof4FHE.TFHE.PBSBundleCell
+import FormalProof4FHE.TFHE.PBSBundleShift
 import FormalProof4FHE.TFHE.PBSCascadeStalls
 import FormalProof4FHE.TFHE.PBSCascadeMoment
 import FormalProof4FHE.TFHE.PBSCascadeDecay

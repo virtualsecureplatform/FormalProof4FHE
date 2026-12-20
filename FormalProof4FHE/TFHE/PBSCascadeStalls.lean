@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSCascadeMissing
+public import FormalProof4FHE.TFHE.PBSBundleShift
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -16,7 +16,7 @@ local notation "C" => fun W => prior s t input (R,W,r)
 
 /-- The number of successful pivots before request m+1 cannot
 exceed m. Use the smaller cover for these early requests. -/
-def fee (m : ℕ) (o : Op) := Priority.rate s t r (Priority.reuse o) (width (min k m)) R
+def fee (m : ℕ) (o : Op) := Priority.rate s t r (Priority.reuse o) (Bundle.price (min k m)) R
 
 def spent : List Op → ℝ
   | [] => 0
@@ -51,8 +51,8 @@ theorem bound (os : List Op) (o : Op) (hl : os.length < a ∨ readsLast o)
         omega
       simp only [flag_false (he _),mul_zero,Fintype.expect_const]
       exact mul_nonneg (Finset.expect_nonneg fun _ _ => hf _) (fee_nn _ _ _ _ _ _ _)
-    refine le_trans ?_ (Priority.weighted s t input os p o r R (menu_bound (min k (p::os).length))
-      h (width_pos _) f hf)
+    refine le_trans ?_ (Bundle.weighted s t input os p o r R (min k (p::os).length)
+      h f hf)
     refine Finset.expect_le_expect fun W _ => mul_le_mul_of_nonneg_left (monoFlag ?_) (hf _)
     intro he
     refine ⟨he.2.1,le_min he.2.2.1 ?_,he.2.2.2⟩

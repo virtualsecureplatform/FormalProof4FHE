@@ -18,7 +18,7 @@ def linked (d m : ℕ) (b : ℚ) :=
   decide (42 ≤ d ∧ d ≤ (Compensated.request d).1) &&
     (AngleCount.fits (Compensated.request d).2 m b ||
       Priority.fits (Compensated.request d).2 (threshold m) 5050 m b ||
-      Cascade.fits (Compensated.request d).2 (m-2758) 5050 m b)
+      Cascade.fits (Compensated.request d).2 (m-2735) 5050 m b)
 
 def checkChain (d g B b : ℕ) : Bool :=
   linked d g ((B:ℚ)/2^b) || Compensated.checkChain d g B b

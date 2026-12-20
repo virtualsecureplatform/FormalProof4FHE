@@ -13,6 +13,32 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitBundle : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.bit_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.letter_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.selected,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.upper_fields,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.same,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.cost_sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.breadth_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.first_digit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.within,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.anchor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.contain,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.slice_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.window_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.price_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.discount_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.volume,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.cell,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.local_rate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.nudged,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.per_table,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.weighted]
+
 private def pbsAuditCircuitReserve : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.free_mem,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.down,
@@ -5703,6 +5729,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitBundle,
     pbsAuditCircuitReserve,
     pbsAuditCircuitPanel,
     pbsAuditCircuitStair,

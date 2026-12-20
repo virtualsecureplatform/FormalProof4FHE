@@ -23,17 +23,17 @@ open Signed (mobile nudge shiftPerm)
 
 variable {l : ℕ} (v : ℚ)
 
-def reserve (k : ℕ) (v : ℚ) := v * expense (Priority.width k)
+def reserve (k : ℕ) (v : ℚ) := v * expense (Bundle.price k)
 def multiplier (k : ℕ) (v : ℚ) := Real.sqrt (3 * reserve k v)
 def cost (k : ℕ) (v : ℚ) (m : ℕ) := multiplier k v * Priority.toll k m
 
 theorem reserve_nn (hv : 0 ≤ v) : 0 ≤ reserve k v :=
-  mul_nonneg (Rat.cast_nonneg.mpr hv) (expense_nonneg (width_pos _))
+  mul_nonneg (Rat.cast_nonneg.mpr hv) (expense_nonneg (Bundle.price_pos _).le)
 
 theorem cost_nn (m : ℕ) : 0 ≤ cost k v m :=
   mul_nonneg (Real.sqrt_nonneg _) (Priority.toll_nonneg _ _)
 
-theorem applied (hc : admissible a l v) (hk : k ≤ 2607)
+theorem applied (hc : admissible a l v) (hk : k ≤ 2662)
     (hm : l ≤ M) (hl : route a N) (h : readsLast o) :
     (𝔼 R, 𝔼 W, flag (stops k s t input N o (R,W,r))) ≤ cost k v M := by
   have hb : (𝔼 R, (𝔼 W, Real.sqrt (Wgt (R,W,r)))^2) ≤ 3*reserve k v := by

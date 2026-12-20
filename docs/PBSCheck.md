@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 86 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 5292
-scripts/pbs-check stock-chain adjacent 5262 76 joint
+scripts/pbs-check stock-chain self 5323
+scripts/pbs-check stock-chain adjacent 5294 76 joint
 ```
 
 The circuit syntax takes a radius denominator (42 through 86), a
@@ -672,10 +672,10 @@ NANDs of XOR. Wire 5 is their final result.
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
   two arguments selects `84 per-gate`. The per-gate form checks
-  $G/2^{41}$ through 5,289 gates at denominators up to 83, through
-  5,288 at 84 and through 5,285 at 85. Other per-gate requests use
-  $G/2^{40}$. At $1/84$ the checker covers 5,292 gates. For
-  `76 joint`, 5,262 gates
+  $G/2^{41}$ through 5,321 gates at denominators up to 83, through
+  5,320 at 84 and through 5,317 at 85. Other per-gate requests use
+  $G/2^{40}$. At $1/84$ the checker covers 5,323 gates. For
+  `76 joint`, 5,294 gates
   fit in $2^{-40}$ for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
@@ -1999,6 +1999,44 @@ for a list of size at most $y$ is therefore at most
 $E(y)=y(867/1000)2^{-5453}$. All comparisons use the same ring
 tape. The offsets serve only to count possibilities in the proof.
 
+##### Counting adjacent lowest digits together
+
+There are 394 suffix words. Each supplies seven base-four digits
+after the stock offset and rounding. At a stalled request, the
+selected magnitude-two tags determine all remaining such tags.
+[Only the six higher digits](../FormalProof4FHE/TFHE/PBSBundleRecovery.lean)
+need to be recovered exactly. The lowest digit is either $-2$ or
+one of $-1,0,1$. These last three occupy consecutive intervals of
+width $B=262144$ in the shifted word. Enlarging that block just once
+by the counting shift of width $w=22136$ saves two overlaps.
+
+| Lowest site | Sum of interval widths for a fixed higher record | Previous number of labels |
+|---|---:|---:|
+| Selected | $(B+w)+(3B+w)=1092848$ | 4 |
+| Unselected | at most $3B+w=808568$ | 3 |
+
+Both rows cost at most 273212 per previous label. The
+[weighted product](../FormalProof4FHE/TFHE/PBSBundleMass.lean)
+sums over the recorded choices. An unselected site may use
+different blocks for different records. The proof uses its larger
+width and retains the start determined by that record.
+[Containment](../FormalProof4FHE/TFHE/PBSBundleWindow.lean) holds
+modulo $2^{32}$ for a single operand and for a doubled operand.
+The ratio of the new bound to the separate-window bound is at most
+
+$$
+ \left(\frac{273212}{284280}\right)^{394}
+ \le \rho=\frac{673}{1000\cdot2^{22}}.
+$$
+
+This saves more than 22 bits in the **squared stall rate**.
+[The weighted inequality](../FormalProof4FHE/TFHE/PBSBundleShift.lean)
+holds at fixed ring tape and fixed row errors with any nonnegative
+weight on the prior requests. It uses the original switch-mask
+permutation. No independence between the 394 actual words is
+assumed. The product is a volume in the comparison space.
+The separate bound for a lost stride-four translation is unchanged.
+
 ##### Charging the observed number of eliminations
 
 The [linked table](../FormalProof4FHE/TFHE/PBSCascadeTable.lean),
@@ -2011,21 +2049,22 @@ They require no condition on the overlap of long trajectories.
 
 | Opening gates with arbitrary wiring | Maximum total $G$ | Radius in turns | Joint failure |
 |---:|---:|---:|---:|
-| 1 | 5,292 | $1/83$ | $G/2^{40}$ |
-| 1 | 5,292 | $1/84$ | $G/2^{40}$ |
-| 1 | 5,291 | $1/85$ | $G/2^{40}$ |
-| 1 | 5,284 | $1/86$ | $G/2^{40}$ |
-| 1 | 5,289 | $1/83$ | $G/2^{41}$ |
-| 1 | 5,288 | $1/84$ | $G/2^{41}$ |
-| 1 | 5,285 | $1/85$ | $G/2^{41}$ |
-| 1 | 5,262 | $1/76$ | $2^{-40}$ |
-| 1 | 5,261 | $1/77$ | $2^{-40}$ |
-| 1 | 5,257 | $1/78$ | $2^{-40}$ |
-| 2,048 | 5,285 | $1/84$ | $G/2^{40}$ |
-| 2,048 | 5,284 | $1/85$ | $G/2^{40}$ |
-| 2,048 | 5,277 | $1/86$ | $G/2^{40}$ |
-| 1,994 | 5,255 | $1/77$ | $2^{-40}$ |
-| 1,994 | 5,250 | $1/78$ | $2^{-40}$ |
+| 1 | 5,324 | $1/83$ | $G/2^{40}$ |
+| 1 | 5,323 | $1/84$ | $G/2^{40}$ |
+| 1 | 5,322 | $1/85$ | $G/2^{40}$ |
+| 1 | 5,316 | $1/86$ | $G/2^{40}$ |
+| 1 | 5,321 | $1/83$ | $G/2^{41}$ |
+| 1 | 5,320 | $1/84$ | $G/2^{41}$ |
+| 1 | 5,317 | $1/85$ | $G/2^{41}$ |
+| 1 | 5,294 | $1/76$ | $2^{-40}$ |
+| 1 | 5,293 | $1/77$ | $2^{-40}$ |
+| 1 | 5,289 | $1/78$ | $2^{-40}$ |
+| 2,048 | 5,316 | $1/84$ | $G/2^{40}$ |
+| 2,048 | 5,315 | $1/85$ | $G/2^{40}$ |
+| 2,048 | 5,309 | $1/86$ | $G/2^{40}$ |
+| 1,994 | 5,287 | $1/76$ | $2^{-40}$ |
+| 1,994 | 5,286 | $1/77$ | $2^{-40}$ |
+| 1,994 | 5,282 | $1/78$ | $2^{-40}$ |
 
 Each operation after the opening uses the preceding result on at
 least one side. Any earlier wire can be the other operand, including
@@ -2036,15 +2075,16 @@ uses the fact that a cache hit before the linked part frees a position
 in the opening. The same theorems can be applied directly to the
 compressed graph.
 
-Use the [binary pivot construction](#counting-magnitude-two-slots-first) and
-[the coupled cell estimate](#following-the-switched-body-and-mask-together).
+Use the [binary pivot construction](#counting-magnitude-two-slots-first),
+[the coupled cell estimate](#following-the-switched-body-and-mask-together)
+and the [grouped interval bound](#counting-adjacent-lowest-digits-together).
 Let $h$ be the number of successful binary eliminations in the
 first $m$ switch requests. Call the history clear when all its
 stride-four translations exist. Write
 
 $$
  E(y)=y(867/1000)/2^{5453},\quad
- W_j=2^{5516}(3/4)^{2758-j},\quad
+ W_j=\rho\,2^{5516}(3/4)^{2758-j},\quad
  S_j(m)=2^m(3/2)^{2758-j}.
 $$
 
@@ -2057,22 +2097,22 @@ allow a factor $(7/8)^{(j-i)_+}$ on the square root of the
 stall cost. Their sum through $m\ge j$ is at most $m-j+7$.
 Consequently the [second factorial moment](../FormalProof4FHE/TFHE/PBSCascadeMoment.lean)
 is at most $(m-j+7)^2E(W_j)$, including all shared-tape correlations.
-For $m\ge L\ge2607+a+2$ and $0\le j\le2607$ this yields
+For $m\ge L\ge2662+a+2$ and $0\le j\le2662$ this yields
 
 $$
  \Pr[\text{clear},\ h\le j]\le vE(W_j)
  \quad\text{for}\quad
- v\ge\left(\frac{L-2607+7}{L-2607-a-1}\right)^2.
+ v\ge\left(\frac{L-2662+7}{L-2662-a-1}\right)^2.
 $$
 
 **Using every additional elimination.** At fixed switch and ring
-tables, put $D_j=(2/3)^{(\min(h,2607)-j)_+}$. For $j<2607$,
+tables, put $D_j=(2/3)^{(\min(h,2662)-j)_+}$. For $j<2662$,
 
 $$
  D_j=\tfrac13\mathbf1_{h\le j}+\tfrac23 D_{j+1}.
 $$
 
-Since $E(W_{j+1})=\tfrac43 E(W_j)$ and $E(W_{2607})\ge1$, a
+Since $E(W_{j+1})=\tfrac43 E(W_j)$ and $E(W_{2662})\ge1$, a
 [backward induction](../FormalProof4FHE/TFHE/PBSCascadeAverage.lean)
 gives $\mathbb E[\mathbf1_{\rm clear}D_j]\le3vE(W_j)$.
 On a clear history with $h\ge k$, the list of possible interruptions
@@ -2091,12 +2131,13 @@ $$
 
 Here $B_L$ pays for interruptions through the initial $L$ gates.
 For linked lists use the [initial cell count](#counting-the-last-unequal-gadget-row)
-with $L=5050$, $v=101/100$, $k=G-2758$ at the tabulated endpoints.
+with $L=5050$, $v=101/100$, $k=G-2735$ at the tabulated endpoints.
 For a branching opening include its [graph charge](#branching-prefixes-and-linked-continuations)
-and use $(L,v)=(5150,27)$ or $(5100,26)$ for the two opening sizes.
+and use the table values $k=G-2740$ and $(L,v)=(5150,33)$ or $(5100,31)$
+for the two opening sizes.
 The [rational comparison](../FormalProof4FHE/TFHE/PBSCascadeNumbers.lean)
 adds the primitive exclusions and the separate local error charge
-before checking the budget. Failure of this calculation at 5,293
+before checking the budget. Failure of this calculation at 5,325
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
@@ -2505,7 +2546,7 @@ is $H\le29$ even with $m=a=0$.
 For [self-NAND](../FormalProof4FHE/TFHE/PBSLifetimeChain.lean), set
 $m=5207,a=7,G=2^{40}$. One inequality on this finite list implies
 the desired bound at **all lengths** for the chosen bit and radius.
-The three instances use $1/42,1/44,1/48$. Lengths through 5,292 have
+The three instances use $1/42,1/44,1/48$. Lengths through 5,324 have
 unconditional proofs in the word model and for $g\ge2^{40}$ the target exceeds or equals
 one. For an arbitrary fixed list the same method certifies every
 prefix of that list. The weighted overlap inequality remains open.

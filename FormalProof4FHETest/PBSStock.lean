@@ -1538,21 +1538,21 @@ example : Accept.supports 78 1994 5127 1 = true := by decide +kernel
 example : Accept.supports 78 2048 5127 1 = false := by decide +kernel
 example : Accept.supports 86 2048 5180 5180 = true := by decide +kernel
 
-example : Accept.checkChain 85 5291 5291 40 = true := by decide +kernel
-example : Accept.checkChain 85 5292 5292 40 = false := by decide +kernel
-example : Accept.checkChain 83 5292 5292 40 = true := by decide +kernel
-example : Accept.checkChain 69 5293 5293 40 = false := by decide +kernel
-example : Accept.checkChain 84 5288 5288 41 = true := by decide +kernel
-example : Accept.checkChain 84 5292 5292 40 = true := by decide +kernel
-example : Accept.checkChain 85 5285 5285 41 = true := by decide +kernel
-example : Accept.checkChain 86 5284 5284 40 = true := by decide +kernel
-example : Accept.checkChain 86 5285 5285 40 = false := by decide +kernel
-example : Accept.checkChain 76 5262 1 40 = true := by decide +kernel
-example : Accept.checkChain 76 5263 1 40 = false := by decide +kernel
-example : Accept.checkChain 78 5257 1 40 = true := by decide +kernel
-example : Accept.supports 84 2048 5285 5285 = true := by decide +kernel
-example : Accept.supports 78 1994 5250 1 = true := by decide +kernel
-example : Accept.supports 86 2048 5277 5277 = true := by decide +kernel
+example : Accept.checkChain 85 5322 5322 40 = true := by decide +kernel
+example : Accept.checkChain 85 5323 5323 40 = false := by decide +kernel
+example : Accept.checkChain 83 5324 5324 40 = true := by decide +kernel
+example : Accept.checkChain 69 5325 5325 40 = false := by decide +kernel
+example : Accept.checkChain 84 5320 5320 41 = true := by decide +kernel
+example : Accept.checkChain 84 5323 5323 40 = true := by decide +kernel
+example : Accept.checkChain 85 5317 5317 41 = true := by decide +kernel
+example : Accept.checkChain 86 5316 5316 40 = true := by decide +kernel
+example : Accept.checkChain 86 5317 5317 40 = false := by decide +kernel
+example : Accept.checkChain 76 5294 1 40 = true := by decide +kernel
+example : Accept.checkChain 76 5295 1 40 = false := by decide +kernel
+example : Accept.checkChain 78 5289 1 40 = true := by decide +kernel
+example : Accept.supports 84 2048 5316 5316 = true := by decide +kernel
+example : Accept.supports 78 1994 5282 1 = true := by decide +kernel
+example : Accept.supports 86 2048 5309 5309 = true := by decide +kernel
 
 example : Cone.distinct 0 [(0,0),(1,1),(0,0)] = chain 2 := by decide +kernel
 example : Accept.recheck 0 84 1 [(0,0),(1,1),(0,0)] := by decide +kernel
@@ -1596,34 +1596,34 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
 example : Backward.harmonic (2^40) ≤ 29 := Lifetime.harmonic_limit le_rfl
 
 example (t : Stockham.Twiddles) (f : Fin 1 → Bool) (rows : RowLaws stock) :
-    (stockLaw rows 1).real (Set.ofPred (Tilt.failure f t 83 (chain 5292))) ≤
-      (5292:ℝ) * (1/2^40) := by
-  have hl := Cascade.per83 f rows t _ (Fiber.self_linked 5292)
-    (show (chain 5292).length ≤ 5292 from List.length_replicate.le)
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure f t 83 (chain 5324))) ≤
+      (5324:ℝ) * (1/2^40) := by
+  have hl := Cascade.per83 f rows t _ (Fiber.self_linked 5324)
+    (show (chain 5324).length ≤ 5324 from List.length_replicate.le)
   simpa only [chain,List.length_replicate,Nat.cast_ofNat] using hl
 
 example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
-    (rows : RowLaws stock) (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 5262) :
+    (rows : RowLaws stock) (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 5294) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 76 os)) ≤ 1/2^40 :=
   Cascade.joint76 bits rows t os h hg
 
 example : Cascade.admissible 1 5050 (101/100) := by decide +kernel
-example : Cascade.admissible 2048 5150 27 := by decide +kernel
-example : Cascade.admissible 2048 5150 26 = false := by decide +kernel
+example : Cascade.admissible 2048 5150 33 := by decide +kernel
+example : Cascade.admissible 2048 5150 32 = false := by decide +kernel
 set_option exponentiation.threshold 8192 in
 set_option maxRecDepth 24000 in
-example : Cascade.fits Compensated.at69 2535 5050 5293 (5293/2^40) = false := by decide +kernel
+example : Cascade.fits Compensated.at69 2590 5050 5325 (5325/2^40) = false := by decide +kernel
 
 example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
     (xs ys : List Op) (hs : Frontier.continues xs) (hp : ys.length ≤ 2048)
-    (hg : (Cone.distinct n (xs++ys)).length ≤ 5285) :
+    (hg : (Cone.distinct n (xs++ys)).length ≤ 5316) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 84 (xs++ys))) ≤
       (Cone.distinct n (xs++ys)).length * (1/2^40) :=
   Opening.per84 bits rows t ys xs hs hp hg
 
 example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
     (xs ys : List Op) (hs : Frontier.continues xs) (hp : ys.length ≤ 1994)
-    (hg : (Cone.distinct n (xs++ys)).length ≤ 5250) :
+    (hg : (Cone.distinct n (xs++ys)).length ≤ 5282) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 (xs++ys))) ≤ 1/2^40 :=
   Opening.joint78 bits rows t ys xs hs hp hg
 
@@ -1769,6 +1769,12 @@ example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
 example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
     (stockLaw rows 1).real (Set.ofPred (Reserve.gap t (chain 6896) bits)) = 1 :=
   Reserve.self_chain t rows bits _ (by decide)
+
+example : Bundle.discount < 1/2^22 := by norm_num [Bundle.discount]
+example : Bundle.breadth (Bundle.record ∅ 0) ⟨0,by decide⟩ = 808568 := by
+  simp [Bundle.breadth,Bundle.cost]
+example : Bundle.binary (-2) ≠ Bundle.binary (-1) ∧
+    Bundle.binary (-1) = Bundle.binary 1 := by decide +kernel
 end Conventional
 
 namespace ThreeNand

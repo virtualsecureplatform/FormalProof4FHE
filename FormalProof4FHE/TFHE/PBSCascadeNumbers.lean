@@ -16,7 +16,7 @@ set_option exponentiation.threshold 8192
 variable {n d k l m g a z : ℕ} {b c v : ℚ} (Q : Quote d)
 variable (bits : Fin (n+1) → Bool) (laws : RowLaws stock) (t : Twiddles)
 
-def small (k : ℕ) (v : ℚ) := v * Priority.stretch (2^5516 * (3/4)^(2758-k))
+def small (k : ℕ) (v : ℚ) := v * Priority.stretch (2^5516 * (3/4)^(2758-k) * (673/1000/2^22))
 def squarePrice (k m : ℕ) (v : ℚ) := 3 * small k v * Priority.lastSq k m
 
 def constantFee (k l m : ℕ) (v c : ℚ) : ℚ :=
@@ -25,10 +25,10 @@ def constantFee (k l m : ℕ) (v c : ℚ) : ℚ :=
 
 def enough (a k l m : ℕ) (v c b : ℚ) : Bool :=
   let x := b - constantFee k l m v c
-  decide (admissible a l v = true ∧ k ≤ 2607 ∧ l ≤ 5517 ∧ 0 ≤ x ∧ squarePrice k m v ≤ x^2)
+  decide (admissible a l v = true ∧ k ≤ 2662 ∧ l ≤ 5517 ∧ 0 ≤ x ∧ squarePrice k m v ≤ x^2)
 
 theorem small_cast (k : ℕ) (v : ℚ) : (small k v:ℝ) = reserve k v := by
-  unfold small reserve Priority.stretch Priority.expense Priority.width
+  unfold small reserve Priority.stretch Priority.expense Bundle.price Bundle.discount Priority.width
   push_cast
   rfl
 

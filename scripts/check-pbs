@@ -36,15 +36,15 @@ verify_nand() {
   lean "${opts[@]}" "$tmp/Check.lean"
 }
 verify_nand stock-chain self 4933
-verify_nand stock-chain adjacent 5288
-grep -Fq '5288 / 2^41' "$tmp/Check.lean"
-verify_nand stock-chain self 5292
-grep -Fq '5292 / 2^40' "$tmp/Check.lean"
-verify_nand stock-chain adjacent 5291 85 per-gate
-verify_nand stock-chain self 5292 83 per-gate
-verify_nand stock-chain self 5284 86 per-gate
+verify_nand stock-chain adjacent 5320
+grep -Fq '5320 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain self 5323
+grep -Fq '5323 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5322 85 per-gate
+verify_nand stock-chain self 5324 83 per-gate
+verify_nand stock-chain self 5316 86 per-gate
 grep -Fq '49941480' "$tmp/Check.lean"
-verify_nand stock-chain self 5262 76 joint
+verify_nand stock-chain self 5294 76 joint
 grep -Fq '1 / 2^40' "$tmp/Check.lean"
 verify_nand stock-circuit 42 joint 2 0,1 0,2 1,2 3,4
 verify_nand stock-circuit 76 joint 2 0,1 2,2
@@ -85,11 +85,11 @@ verify_nand stock-circuit 79 per-gate 2 "${wiring[@]}"
 grep -Fq 'Accept.Passed 2 79 2506' "$tmp/Check.lean"
 # The first 2,048 gates may have arbitrary wiring. Every later gate reads its predecessor.
 wiring=("${wiring[@]:0:2047}" 0,0)
-for ((i=2048; i<5285; i++)); do
+for ((i=2048; i<5316; i++)); do
   wiring+=("$((i+1)),$((i+1))")
 done
 verify_nand stock-circuit 84 per-gate 2 "${wiring[@]}"
-grep -Fq 'Accept.Passed 2 84 5285' "$tmp/Check.lean"
+grep -Fq 'Accept.Passed 2 84 5316' "$tmp/Check.lean"
 # More gates than the whole-graph test. Every output has depth twelve or less.
 wiring=()
 for ((i=0; i<210; i++)); do
