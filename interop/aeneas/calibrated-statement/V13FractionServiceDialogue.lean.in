@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (op : NextCommand S)
+
+theorem RemoteCall.step {e : SessionEvent n} {u : S} {y : Sessions n} {rem : U128}
+    (call : RemoteCall c z b op e u y rem) : SessionStep c z b e y rem := by
+  cases call with
+  | ask msg size _ _ paid => exact .prefixRead msg size.val paid
+  | execute idx k atSlot act _ _ rep ls use obs work =>
+    exact .remote k act rep ls idx atSlot unusedSalt use obs work
+
+theorem ServiceConfig.drive (known : c.consistent z) :
+    op = .halt ∨ Disconnected c z b op ∨ ∃ e u y rem, RemoteCall c z b op e u y rem := by
+  cases op with
+  | halt => exact .inl rfl
+  | ask msg size next =>
+    by_cases funds : 2 ≤ b.val
+    · obtain ⟨rem,paid,_⟩ := readReservation b funds
+      exact .inr (.inr ⟨_,_,_,rem,.ask msg size next rem paid⟩)
+    · exact .inr (.inl (.ask msg size next (readTooLow b (Nat.lt_of_not_ge funds))))
+  | execute idx act next =>
+    by_cases hit : idx.val < n
+    · let k : Fin n := ⟨idx.val,hit⟩
+      by_cases funds : (reserve act).val ≤ b.val
+      · obtain ⟨rem,pay,_⟩ := debit b (reserve act) funds
+        obtain ⟨rep,run,obs⟩ := c.funded z k idx rfl b rem unusedSalt act known pay
+        obtain ⟨ls,log⟩ := c.collect z k act rep obs
+        exact .inr (.inr ⟨_,_,_,rem,.execute idx k rfl act next rem rep ls run obs log⟩)
+      · exact .inr (.inl (.execute idx act next
+          (dispatchUnpaid c.small Slots k idx rfl Driver TrustedAt b unusedSalt act
+            (Nat.lt_of_not_ge funds))))
+    · exact .inr (.inl (.execute idx act next
+        (outOfRange c z idx b unusedSalt act (Nat.le_of_not_lt hit))))
+
+/-- A client can branch on all replies, keep arbitrary local state and
+change the slot or ciphertext pair on each command. -/
+inductive Dialogue (c : ServiceConfig n) (client : S → NextCommand S) :
+    ℕ → S → Sessions n → U128 → List (SessionEvent n) → S → Sessions n → U128 → Bool → Prop where
+  | pause (state : S) (a : Sessions n) (balance : U128) :
+      Dialogue c client 0 state a balance [] state a balance false
+  | halt {fuel state a balance} (done : client state = .halt) :
+      Dialogue c client (fuel+1) state a balance [] state a balance false
+  | close {fuel state a balance} (endRun : Disconnected c a balance (client state)) :
+      Dialogue c client (fuel+1) state a balance [] state a balance true
+  | cons {fuel state a balance event more w left l last y rem closed}
+      (call : RemoteCall c a balance (client state) event more w left)
+      (tail : Dialogue c client fuel more w left l last y rem closed) :
+      Dialogue c client (fuel+1) state a balance (event::l) last y rem closed
+
+end
+end v13_kernel

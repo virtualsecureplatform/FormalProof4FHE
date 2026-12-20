@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (op : NextCommand S)
+
+variable {e f : SessionEvent n} {u v : S} {a y : Sessions n} {r₁ r₂ : U128}
+
+theorem RemoteCall.enabled (known : c.consistent z) (h : RemoteCall c z b op e u a r₁) :
+    ¬ Disconnected c z b op := by
+  have eq := SessionStep.debit c known (RemoteCall.step c z b op h)
+  rw [Disconnected.exact c z b op known]
+  cases h with
+  | ask =>
+    change _ + 2 = _ at eq
+    change ¬ b.val < 2
+    omega
+  | execute idx k hk act =>
+    intro failed
+    change _ + (reserve act).val = _ at eq
+    rcases failed with out|low
+    · exact k.isLt.not_ge (hk ▸ out)
+    · omega
+
+theorem RemoteCall.deterministic
+    (left : RemoteCall c z b op e u a r₁) (right : RemoteCall c z b op f v y r₂) :
+    u = v ∧ a = y ∧ r₁ = r₂ := by
+  cases left with
+  | ask _ _ _ _ paid =>
+    cases right with
+    | ask _ _ _ _ paid' =>
+      rw [paid'] at paid
+      exact ⟨rfl,rfl,(Option.some.inj (Result.ok.inj paid)).symm⟩
+  | execute idx k atSlot act next rem rep ls call =>
+    cases right with
+    | execute _ k₂ other _ _ _ _ _ call₂ =>
+      have same : k = k₂ := Fin.ext (atSlot.symm.trans other)
+      subst k₂
+      rw [call₂] at call
+      cases Result.ok.inj call
+      exact ⟨rfl,rfl,rfl⟩
+
+theorem RemoteCall.notHalt (h : RemoteCall c z b op e u a r₁) : op ≠ .halt := by
+  cases h <;> simp
+
+theorem Disconnected.notHalt (h : Disconnected c z b op) : op ≠ .halt := by
+  cases h <;> simp
+
+end
+end v13_kernel

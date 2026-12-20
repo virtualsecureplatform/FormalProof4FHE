@@ -1714,6 +1714,11 @@ def main():
                        "V13FractionServiceRun.lean.in", "V13FractionServiceStateMap.lean.in",
                        "V13FractionServicePrepareSet.lean.in", "V13FractionServiceReuse.lean.in",
                        "V13FractionServicePolicy.lean.in", "V13FractionServiceAdaptive.lean.in",
+                       "V13FractionServiceRemote.lean.in", "V13FractionServiceDialogue.lean.in",
+                       "V13FractionServiceDialogueRun.lean.in", "V13FractionServiceReason.lean.in",
+                       "V13FractionServiceSame.lean.in", "V13FractionServiceDeterministic.lean.in",
+                       "V13FractionServiceResume.lean.in", "V13FractionServiceOperate.lean.in",
+                       "V13FractionServiceDeployment.lean.in", "V13FractionServiceBound.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2354,7 +2359,15 @@ def main():
                      "ServiceConfig.agreesAt", "ServiceConfig.waiting", "ServiceConfig.forPair",
                      "ServiceConfig.prepareSet", "ServiceConfig.reusableAll", "ServiceConfig.implement",
                      "modelKey", "modelImplements", "failedPrefixExact", "ServiceConfig.coverage",
-                     "modelComplete", "failedIsPaid", "preparedSecurity", "preparedLifetime"):
+                     "modelComplete", "failedIsPaid", "preparedSecurity", "preparedLifetime",
+                     "outOfRange", "readTooLow", "readReservation", "RemoteCall.step",
+                     "ServiceConfig.drive", "Dialogue.existsRun", "RemoteCall.noPreparation",
+                     "Dialogue.history", "Dialogue.secure", "ServiceConfig.noReplyLow",
+                     "Disconnected.exact", "RemoteCall.enabled", "RemoteCall.deterministic",
+                     "RemoteCall.notHalt", "Disconnected.notHalt", "Dialogue.deterministic",
+                     "Dialogue.afterClose", "Dialogue.resume", "Dialogue.replayReady",
+                     "ServiceConfig.reuseAfter", "ServiceConfig.operate", "ServiceConfig.deploy",
+                     "deploymentExact", "deploymentEvent", "deploymentSecurity", "deploymentLifetime"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

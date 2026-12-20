@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (client : S → NextCommand S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (SessionEvent n)} {closed : Bool}
+local notation "Play" => Dialogue c client fuel state a balance l last y rem closed
+
+/-- Proof records are not machine inputs. Their choice cannot affect the
+client state, final slots, balance or termination flag. -/
+theorem Dialogue.deterministic (known : c.consistent a) (first : Play)
+    {l₂ : List (SessionEvent n)} {last₂ : S} {y₂ : Sessions n} {rem₂ : U128} {closed₂ : Bool}
+    (second : Dialogue c client fuel state a balance l₂ last₂ y₂ rem₂ closed₂) :
+    last = last₂ ∧ y = y₂ ∧ rem = rem₂ ∧ closed = closed₂ := by
+  induction first generalizing l₂ last₂ y₂ rem₂ closed₂ with
+  | pause => cases second; exact ⟨rfl,rfl,rfl,rfl⟩
+  | halt h =>
+    cases second with
+    | halt => exact ⟨rfl,rfl,rfl,rfl⟩
+    | close denied => exact (Disconnected.notHalt _ _ _ _ denied h).elim
+    | cons call => exact (RemoteCall.notHalt _ _ _ _ call h).elim
+  | close denied =>
+    cases second with
+    | halt h => exact (Disconnected.notHalt _ _ _ _ denied h).elim
+    | close => exact ⟨rfl,rfl,rfl,rfl⟩
+    | cons call => exact (RemoteCall.enabled _ _ _ _ known call denied).elim
+  | cons call tail ih =>
+    cases second with
+    | halt h => exact (RemoteCall.notHalt _ _ _ _ call h).elim
+    | close denied => exact (RemoteCall.enabled _ _ _ _ known call denied).elim
+    | cons other rest =>
+      obtain ⟨h₁,h₂,h₃⟩ := RemoteCall.deterministic _ _ _ _ call other
+      cases h₁
+      cases h₂
+      cases h₃
+      exact ih (SessionStep.consistent c known (RemoteCall.step _ _ _ _ call)) rest
+
+end
+end v13_kernel

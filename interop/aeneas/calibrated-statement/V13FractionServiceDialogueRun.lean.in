@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (client : S → NextCommand S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (SessionEvent n)} {closed : Bool}
+local notation "Play" => Dialogue c client fuel state a balance l last y rem closed
+
+theorem Dialogue.existsRun (fuel : ℕ) (state : S) (known : c.consistent z) :
+    ∃ l last y rem closed, Dialogue c client fuel state z b l last y rem closed := by
+  induction fuel generalizing state z b with
+  | zero => exact ⟨_,_,_,_,_,.pause ..⟩
+  | succ fuel ih =>
+    rcases c.drive z b (client state) known with done|declined|⟨e,u,w,r,called⟩
+    · exact ⟨_,_,_,_,_,.halt done⟩
+    · exact ⟨_,_,_,_,_,.close declined⟩
+    · obtain ⟨l,last,y,rem,closed,tail⟩ := ih w r u
+        (SessionStep.consistent c known (RemoteCall.step c z b _ called))
+      exact ⟨_,_,_,_,_,.cons called tail⟩
+
+theorem RemoteCall.noPreparation {op : NextCommand S} {e : SessionEvent n}
+    (call : RemoteCall c a balance op e last y rem) : e.proofs = 0 := by
+  cases call <;> rfl
+
+theorem Dialogue.history (h : Play) :
+    ∃ k, SessionHistory c a balance l y rem k ∧ l.length ≤ fuel ∧ sessionSum SessionEvent.proofs l = 0 := by
+  induction h with
+  | pause | halt | close => exact ⟨0,.nil ..,Nat.zero_le _,rfl⟩
+  | cons call _ ih =>
+    obtain ⟨k,rest,len,localZero⟩ := ih
+    have start := RemoteCall.step _ _ _ _ call
+    refine ⟨_,.cons start rest,Nat.succ_le_succ len,?_⟩
+    rw [sessionCons,localZero,RemoteCall.noPreparation c call]
+
+/-- A reusable service responds to every finite adaptive client prefix.
+The closure flag records an unfunded or out-of-range action. -/
+theorem Dialogue.secure (h : Play) (known : c.consistent a) :
+    c.consistent y ∧ PreservesReady a y ∧ EveryAccepted c l y ∧
+    rem.val + sessionSum SessionEvent.price l = balance.val ∧
+    ∃ k, k ≤ sessionSum SessionEvent.attempts l ∧ ResponseAllowance k (l.flatMap SessionEvent.responses) := by
+  obtain ⟨k,hist,_⟩ := Dialogue.history c client h
+  obtain ⟨ok,keep,yes⟩ := SessionHistory.registry c hist known
+  exact ⟨ok,keep,yes,SessionHistory.balance c hist known,k,SessionHistory.meter c hist⟩
+
+end
+end v13_kernel
