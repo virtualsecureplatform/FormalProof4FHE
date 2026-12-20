@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+def Admission (credit : U128) (cmd : Command P Q) (size : Option Usize)
+    (v z : Fin n → Option V) (reply : Option (U128 × Reply)) : Prop :=
+  match reply with
+  | none => z = v
+  | some (r,rep) =>
+    let e := publicCharge cmd rep size
+    r.val + e.fee = credit.val ∧ Grows v z (e.charge .installations)
+
+variable {answer : Option (U128 × Reply)} {out : Option (P × Bytes32 × D)}
+
+theorem registerGrowth (pair : P)
+    (run : step be key credit idx salt (v i) (.Register pair) = ok (answer,out)) :
+    Admission credit (Command.Register (Q := Q) pair) size v (Function.update v i out) answer := by
+  cases pay : credit.checked_sub 2#u128 with
+  | none =>
+    simp only [step,lift,pay,bind_tc_ok,Result.ok.injEq] at run
+    cases run
+    exact Function.update_eq_self ..
+  | some r =>
+    have debit := paidDebit 2#u128 pay
+    cases atSlot : v i with
+    | none =>
+      simp only [step,atSlot,lift,pay,bind_tc_ok] at run
+      obtain ⟨d,_,eq⟩ := (returnedBind ..).mp run
+      cases Result.ok.inj eq
+      exact ⟨debit,Grows.insert atSlot⟩
+    | some x =>
+      simp only [step,atSlot,lift,pay,bind_tc_ok,Result.ok.injEq] at run
+      cases run
+      rw [← atSlot,Function.update_eq_self]
+      exact ⟨debit,Grows.same v⟩
+
+theorem submitGrowth (req : Q)
+    (run : step be key credit idx salt (v i) (.Submit req) = ok (answer,out)) :
+    Admission credit (Command.Submit (P := P) req) size v (Function.update v i out) answer := by
+  cases pay : credit.checked_sub 110580000000001#u128 with
+  | none =>
+    simp only [step,lift,pay,bind_tc_ok,Result.ok.injEq] at run
+    cases run
+    exact Function.update_eq_self ..
+  | some r =>
+    have debit := paidDebit 110580000000001#u128 pay
+    have cost : ∀ rep, Admission credit (Command.Submit (P := P) req) size v v (some (r,rep)) := by
+      intro rep
+      cases size <;> exact ⟨debit,Grows.same v⟩
+    cases atSlot : v i with
+    | none =>
+      simp only [step,atSlot,lift,pay,bind_tc_ok,Result.ok.injEq] at run
+      cases run
+      rw [← atSlot,Function.update_eq_self]
+      apply cost
+    | some x =>
+      obtain ⟨p,s,d⟩ := x
+      simp only [step,atSlot,lift,pay,bind_tc_ok] at run
+      obtain ⟨bit,_,eq⟩ := (returnedBind ..).mp run
+      cases bit
+      · cases Result.ok.inj eq
+        rw [← atSlot,Function.update_eq_self]
+        apply cost
+      · obtain ⟨_,_,more⟩ := (returnedBind ..).mp eq
+        cases Result.ok.inj more
+        rw [← atSlot,Function.update_eq_self]
+        apply cost
+
+end
+end v13_kernel

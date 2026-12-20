@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+variable {flags : Fin n → Bool} {ans : Option Reply}
+    {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
+local notation "Records" => verifierSlots small v
+
+theorem issueBook (rng : control.Entropy R)
+    (h : OpenBook b acct v flags)
+    (run : control.issue be rng key entropy acct Records j m size = ok (ans,spare,next,out)) :
+    ∃ y, out = verifierSlots small y ∧ OpenBook b next y flags := by
+  cases stop : acct.stopped with
+  | true =>
+    simp only [control.issue,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    exact ⟨v,rfl,h⟩
+  | false =>
+    obtain ⟨s,resp,r,dispatchOk,billed⟩ := issuedCharge be key m size j v rng stop run
+    obtain ⟨y,rows,paid⟩ := dispatchGrowth be key m size j s v dispatchOk
+    cases resp with
+    | none =>
+      obtain ⟨rfl,rfl⟩ : r = acct.balance ∧ y = v := paid
+      have eq : next = ⟨acct.balance,true,acct.work⟩ := billed
+      rw [eq]
+      exact ⟨_,rows,h.close true⟩
+    | some rep =>
+      obtain ⟨u,change,rfl⟩ : ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
+          next = ⟨r,false,u⟩ := billed
+      have done : Admission acct.balance m size v y (some (r,rep)) := paid
+      exact ⟨_,rows,h.updated _ done.1 done.2 change⟩
+
+theorem queryBook {x : Fin n → Option V} (rng : control.Oracle R)
+    {input output answer : Slice U8} {go : Bool} (h : OpenBook b acct x flags)
+    (run : control.query rng entropy acct input output = ok (go,next,answer)) :
+    OpenBook b next x flags := by
+  cases stop : acct.stopped
+  · cases pay : acct.balance.checked_sub 2#u128 with
+    | none =>
+      simp only [control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok,Result.ok.injEq] at run
+      cases run
+      exact h.close true
+    | some r =>
+      simp only [control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok] at run
+      obtain ⟨u,change,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_,_,eq⟩ := (returnedBind ..).mp run
+      cases Result.ok.inj eq
+      exact h.updated (.read input.len output.len) (paidDebit _ pay) (Grows.same x) change
+  · simp only [control.query,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    exact h
+
+end
+end v13_kernel

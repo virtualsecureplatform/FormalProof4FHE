@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+/-- Registered slots grow only on a funded first registration.
+There is no requirement on the decisions or on a prover. -/
+structure OpenBook (initial : U128) (a : Account) (rows : Fin n → Option V)
+    (flags : Fin n → Bool) : Prop where
+  paid : FundedPrefix initial a.balance a.work
+  exactCount : occupied rows = a.work.installations.val
+  seen : ∀ i, flags i = true → (rows i).isSome = true
+
+variable {flags : Fin n → Bool} {x y : Fin n → Option V}
+
+theorem OpenBook.close (h : OpenBook b acct x flags) (stop : Bool) :
+    OpenBook b {acct with stopped := stop} x flags :=
+  ⟨h.paid,h.exactCount,h.seen⟩
+
+theorem OpenBook.updated (h : OpenBook b acct x flags) (e : PaidCall)
+    (pay : rem.val + e.fee = acct.balance.val)
+    (rows : Grows x y (e.charge .installations)) (update : e.update acct.work = ok u) :
+    OpenBook b ⟨rem,false,u⟩ y flags := by
+  obtain ⟨more,eq⟩ := h.paid.step e pay update
+  refine ⟨more,?_,fun k bit => rows.kept k (h.seen k bit)⟩
+  change occupied y = observedWork u .installations
+  rw [eq,Pi.add_apply,rows.size,h.exactCount]
+  rfl
+
+theorem OpenBook.fits (cap : n ≤ 2^64) (h : OpenBook b acct x flags) : BudgetFits acct.work :=
+  h.paid.fits (by rw [← h.exactCount]; exact (activeLimit _).trans cap)
+
+theorem OpenBook.first (h : OpenBook b acct x flags) :
+    activeCount flags ≤ acct.work.installations.val := by
+  rw [← h.exactCount]
+  apply Finset.sum_le_sum
+  intro i _
+  cases eq : flags i
+  · exact Nat.zero_le _
+  · simp only [h.seen i eq,le_refl]
+
+theorem OpenBook.issue (h : OpenBook b acct x flags) (i : Fin n) (active : (x i).isSome = true) :
+    OpenBook b acct x (Function.update flags i true) := by
+  refine ⟨h.paid,h.exactCount,?_⟩
+  intro j bit
+  by_cases e : j = i
+  · exact e.symm ▸ active
+  · rw [Function.update_of_ne e] at bit
+    exact h.seen j bit
+
+end
+end v13_kernel

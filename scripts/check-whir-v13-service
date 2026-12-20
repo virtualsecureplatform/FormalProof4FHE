@@ -1880,7 +1880,12 @@ def main():
                        "V13FractionMerkleKey.lean.in", "V13FractionMerkleOrder.lean.in",
                        "V13FractionMerkleBatch.lean.in", "V13FractionMerkleLedger.lean.in",
                        "V13FractionTicketVector.lean.in", "V13FractionTicketStep.lean.in",
-                       "V13FractionTicketOutside.lean.in",
+                       "V13FractionTicketOutside.lean.in", "V13FractionTicketHost.lean.in",
+                       "V13FractionTicketExecution.lean.in", "V13FractionTicketPaid.lean.in",
+                       "V13FractionTicketFits.lean.in", "V13FractionTicketCount.lean.in",
+                       "V13FractionTicketRoute.lean.in", "V13FractionTicketDispatch.lean.in",
+                       "V13FractionTicketPublic.lean.in", "V13FractionTicketReply.lean.in",
+                       "V13FractionTicketBilled.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2782,7 +2787,12 @@ def main():
                      "ServiceConfig.PacketBuild.charged", "openingCount", "HostLedger.openings",
                      "ServiceConfig.atRegistration", "HostExecution.registrationOrder",
                      "HostExecution.registrationWork", "ticketIndex", "ticketSet", "ticketFirst",
-                     "ticketDenied", "ticketAgain", "ticketOutside"):
+                     "ticketDenied", "ticketAgain", "ticketOutside", "triedUnchanged", "HostRun.capped",
+                     "HostExecution.capped", "FundedPrefix.empty", "paidBound", "FundedPrefix.step",
+                     "paidDebit", "paidDebits", "paidReadBytes", "FundedPrefix.fits", "activeLimit",
+                     "activeAdd", "Grows.same", "Grows.insert", "registerGrowth", "submitGrowth",
+                     "dispatchGrowth", "OpenBook.close", "OpenBook.updated", "OpenBook.fits",
+                     "OpenBook.first", "OpenBook.issue", "issuedCharge", "issueBook", "queryBook"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

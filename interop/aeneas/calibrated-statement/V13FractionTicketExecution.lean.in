@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+/-- The bounded adapter is transparent on every certified execution.
+The witness includes the same replies, salts, counters, slots,
+private generator and final host state even at a zero retry limit. -/
+theorem HostExecution.capped
+    (h : HostExecution c maker host balance prv fuel state l last y rem final closed finish t count) :
+    HostExecution c (limited maker) host balance (tickets c.small (fun _ => false) retry prv)
+      fuel state l last y rem (tickets c.small (tried y) retry final) closed finish t count := by
+  have fresh := h.trace.capped c maker host retry c.initial
+  refine ⟨fresh,?_,h.exactWork,h.paired,h.history,h.limits,h.delivery,h.fresh,h.counted,
+    h.capacity,h.finalState,h.correct⟩
+  intro spare
+  rw [ServiceConfig.beginHost,serviceStart,bind_tc_ok]
+  exact HostRun.executed c (limited maker) host emptyMeter finish spare c.initial fresh
+    (HostExecution.replayCounters c host maker h)
+
+end
+end v13_kernel

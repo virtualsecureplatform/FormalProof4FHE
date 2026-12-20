@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+local notation "Records" => verifierSlots small v
+
+theorem dispatchGrowth {ans : Option Reply} {out : Slice (Option (P × Bytes32 × D))}
+    (run : dispatch be key credit Records j salt m = ok (ans,rem,out)) :
+    ∃ y, out = verifierSlots small y ∧
+      match ans with
+      | none => rem = credit ∧ y = v
+      | some r => Admission credit m size v y (some (rem,r)) := by
+  by_cases low : j.val < n
+  · let i : Fin n := ⟨j.val,low⟩
+    simp only [dispatch,ite_eq_right (cacheInside small v i j rfl),
+      lift,bind_tc_ok,Slice.index_mut_usize,cacheRead small v i j rfl] at run
+    obtain ⟨⟨reply,current⟩,done,eq⟩ := (returnedBind ..).mp run
+    have paid : Admission credit m size v (Function.update v i current) reply := by
+      cases m with
+      | Register pair => exact registerGrowth be key size i _ salt v pair done
+      | Submit req => exact submitGrowth be key size i _ salt v req done
+    cases reply with
+    | none =>
+      cases Result.ok.inj eq
+      exact ⟨_,cacheSet small v i j rfl current,rfl,paid⟩
+    | some result =>
+      cases result
+      cases Result.ok.inj eq
+      exact ⟨_,cacheSet small v i j rfl current,paid⟩
+  · have outside : j ≥ (Records).len := by
+      change (Records).len.val ≤ j.val
+      rw [cacheLength]
+      omega
+    simp only [dispatch,ite_eq_left outside,Result.ok.injEq] at run
+    cases run
+    exact ⟨v,rfl,rfl,rfl⟩
+
+end
+end v13_kernel

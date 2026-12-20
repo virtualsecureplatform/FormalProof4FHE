@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+def activeCount (bits : Fin n → Bool) : ℕ := ∑ i, (bits i).toNat
+
+def occupied (v : Fin n → Option V) := activeCount (fun i => (v i).isSome)
+
+theorem activeLimit (bits : Fin n → Bool) : activeCount bits ≤ n := by
+  calc
+    _ ≤ ∑ _ : Fin n, 1 := Finset.sum_le_sum (fun i _ => by cases h : bits i <;> decide)
+    _ = n := by simp
+
+theorem activeAdd {bits : Fin n → Bool} {i : Fin n} (fresh : bits i = false) :
+    activeCount (Function.update bits i true) = activeCount bits + 1 := by
+  unfold activeCount
+  rw [← Finset.sum_erase_add _ _ (Finset.mem_univ i),
+    ← Finset.sum_erase_add _ (fun k => (bits k).toNat) (Finset.mem_univ i),
+    Function.update_self,fresh]
+  have same : ∑ k ∈ Finset.univ.erase i, (Function.update bits i true k).toNat =
+      ∑ k ∈ Finset.univ.erase i, (bits k).toNat := by
+    apply Finset.sum_congr rfl
+    intro k h
+    rw [Function.update_of_ne (Finset.mem_erase.mp h).1]
+  rw [same]
+  rfl
+
+structure Grows (v y : Fin n → Option V) (k : ℕ) : Prop where
+  kept : ∀ i, (v i).isSome = true → (y i).isSome = true
+  size : occupied y = occupied v + k
+
+theorem Grows.same (v : Fin n → Option V) : Grows v v 0 := ⟨fun _ h => h,rfl⟩
+
+theorem Grows.insert {v : Fin n → Option V} {i : Fin n} {x : V} (empty : v i = none) :
+    Grows v (Function.update v i (some x)) 1 := by
+  constructor
+  · intro j h
+    by_cases e : j = i
+    · subst j; rw [Function.update_self]; rfl
+    · rwa [Function.update_of_ne e]
+  · have eq : (fun j => (Function.update v i (some x) j).isSome) =
+        Function.update (fun j => (v j).isSome) i true := by
+      funext j
+      by_cases e : j = i
+      · subst j; rw [Function.update_self,Function.update_self]; rfl
+      · rw [Function.update_of_ne e,Function.update_of_ne e]
+    rw [occupied,eq]
+    exact activeAdd (by rw [empty]; rfl)
+
+end
+end v13_kernel
