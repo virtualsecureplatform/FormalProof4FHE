@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSNibbleCharge
+import FormalProof4FHE.TFHE.PBSPinnedCertified
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1713,6 +1713,28 @@ example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
       F (Nibble.seen k (Hybrid.query (Hybrid.run t k f os V) o) V)) ≤
       (1 + 2048*(os.length:ℝ)) * 𝔼 v, F v :=
   Nibble.actual_mask t k f os o F hn
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) {n : ℕ}
+    (b : Fin (n+1) → Bool) (os : List Op) (h : os.length ≤ 2^40) :
+    Pinned.interval t 42 b rows os 88 (Pinned.dynamic 2) ∧
+    Pinned.interval t 44 b rows os 82 (Pinned.dynamic 2) ∧
+    Pinned.interval t 48 b rows os 46 (Pinned.dynamic 2) :=
+  ⟨Pinned.cells2_at42 t b rows os h,Pinned.cells2_at44 t b rows os h,
+    Pinned.cells2_at48 t b rows os h⟩
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) {n : ℕ}
+    (b : Fin (n+1) → Bool) (os : List Op) (h : os.length ≤ 8192) :
+    Pinned.interval t 42 b rows os 46 (Pinned.dynamic 6) ∧
+    Pinned.interval t 48 b rows os 52 (Pinned.dynamic 4) :=
+  ⟨Pinned.cells6_at42 t b rows os h,Pinned.cells4_at48 t b rows os h⟩
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) {n : ℕ}
+    (b : Fin (n+1) → Bool) (os : List Op)
+    (h : Pinned.remainder t 48 b rows os (Pinned.dynamic 2) ≤
+      os.length * (1/2^40 - 1/2^46)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤
+      os.length * (1/2^40) :=
+  Pinned.certify48 t b rows os h
 end Conventional
 
 namespace ThreeNand

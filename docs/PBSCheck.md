@@ -2100,6 +2100,68 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### First misses covered by changes to earlier low bits
+
+For a fixed NAND program of length $G$, let $B$ be the probability
+that some output misses the specified strict radius around the correct
+bit. All gates use one evaluation key. The theorems in
+[`PBSPinnedStock`](../FormalProof4FHE/TFHE/PBSPinnedStock.lean)
+give a two-sided bound
+
+$$R \le B \le R + G 2^{-r}.$$
+
+$R$ is `Pinned.remainder`, the sum of the masses of **first** misses
+where the usual input and secret guards hold but the test below fails.
+The events for different positions are disjoint. A successful gate that
+fails the test does not add to $R$. Excluded inputs and keys are charged
+in $G2^{-r}$. No conditional probability given the earlier successes
+is asserted.
+
+| Earlier cells available to the proof at each gate | Maximum $G$ | $r$ at $1/42$ | $r$ at $1/44$ | $r$ at $1/48$ |
+|---|---:|---:|---:|---:|
+| Two chosen from the realized prefix | $2^{40}$ | 88 | 82 | 46 |
+| Four chosen from the realized prefix | 8192 | 94 | 88 | 52 |
+| Six chosen from the realized prefix | 8192 | 46 | | |
+| Twelve positions specified in advance | unrestricted | 58 | 52 | |
+| Nine positions specified in advance | unrestricted | | | 49 |
+
+At each gate, `passes` checks the current request and the requests that
+generated its two operands, omitting primary inputs. For each such
+request, `ready` asks for four directions as in the discarded-bit
+comparison below, against its **own** chronological prefix. The allowed
+positions are shared by the three tests. They can coincide across
+tests. The witnesses and their assignments may depend on the actual
+log. There is no independence requirement on the remaining requests.
+In particular `one` proves that the stride-16 test below suffices
+with one adaptive position.
+
+* `condition` partitions by the finite set of realized logs and
+  register states and applies the reversible counting identity.
+  `frames` lifts this to the entire current frame. The switched
+  mask fixes the body given the request and the fixed draws.
+* `cell_point` only needs agreement of the angles, even with a
+  pinned starting cell. `pair` charges the existing factor 2786
+  once for a repeated operand, twice for two distinct computed
+  operands, and no additional factor for a primary input.
+  The ciphertext at a repeated operand is the same on both reads.
+  No row errors, ring coefficients or intermediate masks are resampled.
+* `first_cost` uses the actual prefix, including the validity of
+  every earlier result. The reference cost is multiplied by $2048^m$
+  for $m$ prescribed positions. `adaptive` allows $(l+1)^m$ lists of
+  positions for prefix length $l$, including an unused value. Summing
+  over choices is a proof step only.
+* `power` and `sum_up` combine these charges with the primitive
+  `Hybrid.Budget` estimates. The table uses the more expensive
+  two-distinct-parent exponents 190, 184 and 148. For example, with
+  two adaptive positions and $G\le2^{40}$ the loss is at most 102 bits.
+
+[`certify42`, `certify44` and `certify48`](../FormalProof4FHE/TFHE/PBSPinnedCertified.lean)
+give the requested $G/2^{40}$ conclusion if
+$R\le G(2^{-40}-2^{-r})$ for the first row. This remaining inequality
+is open for arbitrary circuits. The results apply without an added
+sampling hypothesis and do not assert that every reached prefix admits
+these directions.
+
 ##### Using the four discarded bits of earlier responses
 
 `Circuit.Nibble.actual_mask` enlarges the set of histories for which
