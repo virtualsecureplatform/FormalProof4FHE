@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open batch_client (BatchState)
+open ledger (Ledger RunStatus)
+open journal
+open resources (CappedResources ResourceWeights)
+noncomputable section
+
+variable {S : Type} (advice : Slice U8) (book : Ledger S)
+    (amount : U128) (snapshot : CappedResources) (rates : ResourceWeights)
+
+/-- The serial constructor checks alignment. The indexed constructor
+also requires exactly one stream for each input record. -/
+def BatchWidthOK (bank : Option Usize) (width : Usize) :=
+  advice.val.length = 11664 * width.val ∧ (bank = none ∨ bank = some width)
+
+def firstBatchJournal := liveJournal advice (initialLedger (batchBegin advice))
+
+theorem journalBatch (bank : Option Usize) (width : Usize) (j : Journal BatchState) :
+    JournalABatchState.batch advice bank = ok (some (width,j)) ↔
+    BatchWidthOK advice bank width ∧ j = firstBatchJournal advice := by
+  rw [JournalABatchState.batch,BatchWidthOK,← batchWidthSome, batchWidthExact]
+  cases h : batchWidth advice with
+  | none =>
+    simp only [bind_tc_ok,Result.ok.injEq,reduceCtorEq,false_and]
+  | some k =>
+    cases bank with
+    | none =>
+      simp only [bind_tc_ok,batchStart,journalStart,Result.ok.injEq,Option.some.injEq,
+        Prod.mk.injEq,true_or,and_true,firstBatchJournal]
+      exact and_congr_right fun _ => eq_comm
+    | some b =>
+      simp only [bind_tc_ok,Result.ok.injEq,Option.some.injEq,reduceCtorEq,false_or]
+      split
+      · rename_i ne
+        simp only [Result.ok.injEq,reduceCtorEq,false_iff]
+        rintro ⟨⟨rfl,rfl⟩,_⟩
+        simp at ne
+      · rename_i same
+        have eq : b = k := by apply UScalar.eq_of_val_eq; simpa using same
+        subst b
+        simp only [batchStart,journalStart,bind_tc_ok,Result.ok.injEq,Option.some.injEq,
+          Prod.mk.injEq,and_self,firstBatchJournal]
+        exact and_congr_right fun _ => eq_comm
+end
+end v13_kernel

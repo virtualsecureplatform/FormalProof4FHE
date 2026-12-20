@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open batch_client (BatchState)
+open ledger (Ledger RunStatus)
+open journal
+open resources (CappedResources ResourceWeights)
+noncomputable section
+
+variable {S : Type} (advice : Slice U8) (book : Ledger S)
+    (amount : U128) (snapshot : CappedResources) (rates : ResourceWeights)
+
+variable {C R O Q T Packet Salt Key Back Job : Type}
+    (storage : device.Storage C Packet Salt Key Back Job) (source : device.Source R C)
+    (oracle : control.Oracle O) (code : clock.Machine S Q (clock.Request T))
+    (inspect : device.Inspect Q Key S) (resume : clock.Resume T S Packet)
+    (store : C) (stream : R) (fresh : O) (ask : U128)
+    {out : device.Port C R O} {next : Ledger S}
+local notation "Port" => device.Port.mk store (some stream) fresh
+
+/-- An absent entry cannot run a step, even with new fuel. -/
+theorem journalInterrupted :
+    Journal.advance storage source oracle code inspect resume ⟨advice,none⟩ store stream fresh ask =
+      ok ((.Interrupted,Port),⟨advice,none⟩) := rfl
+
+theorem journalDropped
+    (ran : Ledger.advance storage source oracle code inspect resume book Port ask = ok (none,out)) :
+    Journal.advance storage source oracle code inspect resume (liveJournal advice book)
+      store stream fresh ask = ok ((.Interrupted,out),⟨advice,none⟩) := by
+  simp only [Journal.advance,device.Port.new,liveJournal,core.option.Option.take,
+    bind_tc_ok,ran,Journal.status]
+
+/-- The next status, state and measurement are all taken from the
+unique returned ledger. Rewrapping the port keeps the same owners. -/
+theorem journalAdvanced
+    (ran : Ledger.advance storage source oracle code inspect resume book Port ask =
+      ok (some next,out))
+    (fit : next.receipt.ticks.toCounts.total ≤ next.fuel.val) :
+    Journal.advance storage source oracle code inspect resume (liveJournal advice book)
+      store stream fresh ask = ok ((ledgerStatus next,out),liveJournal advice next) := by
+  simp only [Journal.advance,device.Port.new,liveJournal,core.option.Option.take,
+    bind_tc_ok,ran,Journal.status,ledgerStatusExact next fit]
+end
+end v13_kernel

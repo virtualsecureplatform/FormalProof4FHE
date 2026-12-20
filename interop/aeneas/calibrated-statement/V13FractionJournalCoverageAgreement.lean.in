@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+open journal (Journal)
+open ledger (Ledger)
+variable (feed : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+    (wire : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → ArrayPort T)
+    (sources : ∀ {A B : Type} (f : xof.Sponge A B) (spec : SpongeSpec f c.x.2),
+      CorrespondingSource (feed f spec) (wire f spec))
+    {coins : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (width : Usize) (size : width.val = n) (encoded : batch_client.width input = ok (some width))
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (extra : List Bytes32)
+local notation "Coverage" => BatchCoverage key Q inspect c maker seq tmp dst m which first embed
+  input feed b prv
+local notation "Entropy" => saltStream seq ++ extra
+local notation "Initial" => freshDevice 0#u64 prv (Entropy) b width
+/-- Joint result for a particular list of grants. There is exactly one
+paired port and ledger with the same advice, status and receipt. -/
+def JournalAgreement (b : U128) (prv : T) (width : Usize) (extra : List Bytes32)
+    (bank : Option Usize) (asks : List U128) : Prop :=
+  let seed := saltStream seq ++ extra
+  ∃! next : Ledger BatchState, ∃! out,
+    c.batchSession input Q inspect ops prv seed b width source (Ntt) fft scratch asks
+      blind switch = ok (.Ready (some next,out)) ∧
+    c.batchJournal ops prv seed b source input (Ntt) fft scratch asks blind switch inspect bank =
+      ok (some (.Ready (some (liveJournal input next,out)))) ∧
+    AtHorizon (requestedFuel asks) next ∧ JournalViews input next (liveJournal input next)
+
+include sources built valid size in
+theorem BatchCoverage.agreement
+    (run : Coverage) (bank : Option Usize) (fit : BatchWidthOK input bank width)
+    (asks : List U128) :
+    JournalAgreement Q inspect c seq ops input (feed ops spec) blind switch fft scratch b prv
+      width extra bank asks := by
+  have widthEq := (batchWidthSome input width).mpr fit.1
+  have all := run.total key Q inspect c maker seq tmp dst m which first embed ops spec input
+    blind switch fft scratch feed width size widthEq valid extra
+  obtain ⟨book,out,measured,ledger,known⟩ := c.journalCoupled ops spec Start 0#u64 prv (Entropy)
+    b width (wire ops spec) _ (sources ops spec) P input (Ntt) fft scratch asks built blind
+    switch valid all
+  rw [← ServiceConfig.batchSessionExact] at ledger
+  refine ⟨book,⟨out,⟨ledger,?_,known.1,known.1.journalViews input⟩,?_⟩,?_⟩
+  · rw [c.batchJournalExact ops prv (Entropy) b width _ input (Ntt) fft scratch asks blind
+      switch inspect bank fit,measured]
+    rfl
+  · intro _ h
+    exact (Prod.mk.inj (key_setup.Admission.Ready.inj (Result.ok.inj
+      (h.1.symm.trans ledger)))).2
+  rintro _ ⟨_,h,_⟩
+  exact Option.some.inj (Prod.mk.inj (key_setup.Admission.Ready.inj (Result.ok.inj
+    (h.1.symm.trans ledger)))).1
+end
+end v13_kernel

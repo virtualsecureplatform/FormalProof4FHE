@@ -63,7 +63,7 @@ def lane_source(source):
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
         "v13/rows.rs": "98943ba8513685716b84d55240b18ca7d8a94b8f654f2619fc4425d5b807dada",
         "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
-        "v13/rows/metered.rs": "def4f13cde2226b77827acbfa21f85397cea231a4616701606afc7c960e0c127",
+        "v13/rows/metered.rs": "fd897d78af936b442ffbc9215983a8456a64741f89b108956e5c8fd66903520d",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2611,7 +2611,21 @@ def main():
                        "V13FractionBatchLedgerCut.lean.in", "V13FractionBatchLedgerCoverage.lean.in",
                        "V13FractionBatchRatePrograms.lean.in", "V13FractionBatchRateTests.lean.in",
                        "V13FractionBatchRateSerialHistory.lean.in", "V13FractionBatchRateSerial.lean.in",
-                       "V13FractionBatchRateIndexedHistory.lean.in", "V13FractionBatchRateIndexed.lean.in",
+                       "V13FractionBatchRateIndexedHistory.lean.in",
+                       "V13FractionBatchRateIndexed.lean.in", "V13FractionJournalOwnerRead.lean.in",
+                       "V13FractionJournalOwnerWidth.lean.in", "V13FractionJournalOwnerReject.lean.in",
+                       "V13FractionJournalOwnerStep.lean.in", "V13FractionJournalRunSource.lean.in",
+                       "V13FractionJournalRunDrive.lean.in", "V13FractionJournalRunSeries.lean.in",
+                       "V13FractionJournalRunOpen.lean.in", "V13FractionJournalRunBatch.lean.in",
+                       "V13FractionJournalRunReturn.lean.in", "V13FractionJournalCoverageTotal.lean.in",
+                       "V13FractionJournalCoverageViews.lean.in",
+                       "V13FractionJournalCoverageAgreement.lean.in",
+                       "V13FractionJournalCoverageAll.lean.in",
+                       "V13FractionJournalCoverageOutcome.lean.in",
+                       "V13FractionJournalCoverageLift.lean.in",
+                       "V13FractionJournalCoverageExecute.lean.in",
+                       "V13FractionJournalRateSerial.lean.in", "V13FractionJournalRateIndexed.lean.in",
+                       "V13FractionJournalRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4266,7 +4280,18 @@ def main():
                      "ServiceConfig.PortReport.prices", "BatchSessionPrice.tight", "DispatchUsage.batch",
                      "LedgerReturn.batch", "LedgerCut.batch", "LedgerCoverage.batch",
                      "SerialBatchTests.rates", "IndexedBatchTests.rates", "serialBatchEvent",
-                     "registeredBatchSerial", "indexedBatchEvent", "registeredBatchIndexed"):
+                     "registeredBatchSerial", "indexedBatchEvent", "registeredBatchIndexed",
+                     "journalStart", "journalStatus", "journalRead", "journalReadBatch", "journalBatch",
+                     "journalBatchNone", "journalClosed", "journalClosedBatch", "journalInterrupted",
+                     "journalDropped", "journalAdvanced", "ServiceConfig.journalOwners",
+                     "ServiceConfig.journalPair", "ServiceConfig.journalSteps",
+                     "ServiceConfig.journalCoupled", "ServiceConfig.batchJournalRejected",
+                     "ServiceConfig.batchJournalExact", "ServiceConfig.batchJournalReturns",
+                     "BatchCut.measured", "BatchCoverage.total", "AtHorizon.journalViews",
+                     "JournalViews.prices", "BatchCoverage.agreement", "BatchCoverage.journal",
+                     "JournalAgreement.replay", "BatchOutcome.journal", "JournalCoverage.execution",
+                     "serialJournalEvent", "registeredJournalSerial", "indexedJournalEvent",
+                     "registeredJournalIndexed", "serialJournalWithAdvice", "indexedJournalWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))
