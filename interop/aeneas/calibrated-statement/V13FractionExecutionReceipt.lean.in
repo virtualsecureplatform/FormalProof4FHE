@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -32,10 +32,10 @@ structure ExecutionReceipt (n granted calls : ℕ) (input : Slice U8) (b rem : U
   batch : OwnedReceipt n granted input b rem last closed book payload q tracked.inner
   count : tracked.grants = grantField calls
   quote : ∀ rates fee extra, calls ≤ U128.max →
-    ∃! bill, execution.AccountedBatch.quote tracked rates fee extra = ok (some bill) ∧
+    ∃! bill, execution.AccountedSessionAKJRDPBatchState.quote tracked rates fee extra = ok (some bill) ∧
       ExecutionInvoice n granted calls input b book payload q tracked.inner rates fee extra bill
   overflow : ∀ rates fee extra, U128.max < calls →
-    execution.AccountedBatch.quote tracked rates fee extra = ok none
+    execution.AccountedSessionAKJRDPBatchState.quote tracked rates fee extra = ok none
 
 theorem OwnedReceipt.execution
     (receipt : OwnedReceipt n granted input b rem last closed book payload q live) (calls : ℕ) :
@@ -49,11 +49,11 @@ theorem OwnedReceipt.execution
     obtain ⟨bill,⟨paid,sums⟩,_⟩ :=
       executionSums (sessionHorizon calls) fee extra base service program price.total bound
     rw [count] at sums
-    simp only [execution.AccountedBatch.quote,afterGrants,available,charged,issued,bind_tc_ok,paid]
+    simp only [execution.AccountedSessionAKJRDPBatchState.quote,afterGrants,available,charged,issued,bind_tc_ok,paid]
     refine ⟨bill,⟨rfl,sums.invoice charged cost issued price done⟩,fun other h => ?_⟩
     exact (Option.some.inj (Result.ok.inj h.1)).symm
   · intro rates fee extra full
     have missing : grantField calls = none := ite_eq_right (Nat.not_le.mpr full)
-    simp only [execution.AccountedBatch.quote,afterGrants,missing]
+    simp only [execution.AccountedSessionAKJRDPBatchState.quote,afterGrants,missing]
 end
 end v13_kernel

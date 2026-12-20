@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -35,7 +35,7 @@ theorem ServiceConfig.batchStatus (handle next : OwnedBatch P) (ask : U128) (cod
     obtain ⟨owner,stream⟩ := pair
     cases stream with
     | Serial seed =>
-      simp only [batchCall,Batch.advance,core.option.Option.take] at run
+      simp only [batchCall,runner.Session.advance,core.option.Option.take] at run
       apply restoredStatus Streams.Serial (API) (Straight) (spongeRaw ops)
         (InspectFn) j owner seed ask
       cases paid : Journal.advance (API) (Straight) (spongeRaw ops)
@@ -48,7 +48,7 @@ theorem ServiceConfig.batchStatus (handle next : OwnedBatch P) (ask : U128) (cod
         obtain ⟨store,nextStream,reader⟩ := port
         cases nextStream <;> exact run
     | Indexed bank =>
-      simp only [batchCall,Batch.advance,core.option.Option.take] at run
+      simp only [batchCall,runner.Session.advance,core.option.Option.take] at run
       apply restoredStatus (fun s : Slice P => Streams.Indexed s) (API) (Separate)
         (spongeRaw ops) (InspectFn) j owner bank ask
       cases paid : Journal.advance (API) (Separate) (spongeRaw ops)

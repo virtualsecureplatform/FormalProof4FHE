@@ -5,13 +5,13 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
 
 abbrev OwnedBatch (P : Type) :=
-  Batch Trusted StoredRecord (List Bytes32) PacketWords P
+  runner.Session Trusted StoredRecord (List Bytes32) PacketWords P BatchState
 
 def mountedBatch (j : Journal BatchState) (owner : RegistryOwner) (streams : Streams P) :
     OwnedBatch P := ⟨j,some (owner,streams)⟩

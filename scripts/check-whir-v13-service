@@ -63,7 +63,7 @@ def lane_source(source):
         "v13/native.rs": "e19a25b938364040e66df0d6743c79fcc5192b24a4ae01b28691abb071433ffe",
         "v13/rows.rs": "e35b13d1bf58fd943778b48c4c5baef59bc74f6bed8267999a9bfa4c4ace1963",
         "v13/rows/session.rs": "ebcd51d38fec06a3f85701de9170fb64549707e02c2bbc61d9895fca572f1a8c",
-        "v13/rows/metered.rs": "2d4e9b412b641d8d6d9f171365f69f8e8f8967fccaf1c2914f1d6655f9c9f98e",
+        "v13/rows/metered.rs": "97fc6e167417be3a097ccd504fa90e5c652927cf604065d9a117ddccf0811f5e",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2707,6 +2707,16 @@ def main():
                        "V13FractionExecutionFinished.lean.in", "V13FractionExecutionInvoice.lean.in",
                        "V13FractionExecutionReceipt.lean.in", "V13FractionExecutionReturn.lean.in",
                        "V13FractionExecutionRun.lean.in", "V13FractionExecutionCoverage.lean.in",
+                       "V13FractionProgramDrive.lean.in", "V13FractionProgramModes.lean.in",
+                       "V13FractionProgramLaunch.lean.in", "V13FractionProgramExact.lean.in",
+                       "V13FractionProgramViews.lean.in", "V13FractionProgramClosed.lean.in",
+                       "V13FractionProgramInvoice.lean.in", "V13FractionProgramQuote.lean.in",
+                       "V13FractionProgramAvailability.lean.in", "V13FractionProgramReceipt.lean.in",
+                       "V13FractionProgramReturn.lean.in", "V13FractionProgramDispatch.lean.in",
+                       "V13FractionProgramTotal.lean.in", "V13FractionProgramLayout.lean.in",
+                       "V13FractionProgramCut.lean.in", "V13FractionProgramCoverage.lean.in",
+                       "V13FractionProgramRateSerial.lean.in", "V13FractionProgramRateIndexed.lean.in",
+                       "V13FractionProgramRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4428,7 +4438,16 @@ def main():
                      "ServiceConfig.chargedStatus", "closedExecution", "executionOverhead",
                      "executionSums", "HostSurcharge.finished", "HostSurcharge.invoice",
                      "OwnedReceipt.execution", "OwnedBatchResult.execution", "OwnedRun.execution",
-                     "OwnedCoverage.execution"):
+                     "OwnedCoverage.execution", "driveProgramExact",
+                     "ServiceConfig.serialProgramRestores", "ServiceConfig.indexedProgramRestores",
+                     "ServiceConfig.driveOwnedProgram", "ServiceConfig.programExact",
+                     "returnedProgramViews", "closedProgramViews", "ServiceConfig.closedProgram",
+                     "HostSurcharge.programInvoice", "ProgramViews.price", "ProgramViews.unavailable",
+                     "ProgramInvoice.boundedUse", "ProgramViews.asReceipt", "LedgerReturn.program",
+                     "LedgerCut.totalProgram", "ServiceConfig.layoutSerial",
+                     "ServiceConfig.layoutIndexed", "LedgerCut.program", "LedgerCoverage.program",
+                     "serialProgramEvent", "registeredProgramSerial", "indexedProgramEvent",
+                     "registeredProgramIndexed", "serialProgramWithAdvice", "indexedProgramWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

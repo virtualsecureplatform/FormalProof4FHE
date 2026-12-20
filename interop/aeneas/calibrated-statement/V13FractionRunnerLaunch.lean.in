@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -28,7 +28,7 @@ def ServiceConfig.runOwned := do
   let admitted ← c.withKey engine blind switch fun x y => do
     let some live ← installRegistry ops 0#u64 entropy b count x y fft scratch | .fail .panic
     let store ← owner.install c.trusted live
-    let handle ← Batch.begin entry store streams
+    let handle ← runner.Session.begin entry store streams
     driveBatch (c.batchCall ops x y engine fft scratch inspect factory) asks handle
   ok (some admitted)
 

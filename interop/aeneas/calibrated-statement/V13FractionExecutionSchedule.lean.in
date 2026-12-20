@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -27,7 +27,8 @@ abbrev AccountedCall (P : Type) :=
   AccountedBatch P → U128 → Result (RunStatus × AccountedBatch P)
 
 def ServiceConfig.chargedCall : AccountedCall P := fun live fuel =>
-  execution.AccountedBatch.advance (spongeRaw ops) (InspectFn) saltSupply
+  execution.AccountedSession.advance (spongeRaw ops) (InspectFn) (MachineFn Q)
+    (ResumeFn PacketWords) saltSupply
     (c.ownerRegistry ops l r engine fft scratch) (attachedKey factory) live () fuel
 
 local notation "Paid" => ServiceConfig.chargedCall c ops l r engine fft scratch inspect factory
@@ -38,7 +39,7 @@ variable (calls : ℕ) (handle : OwnedBatch P) (ask : U128) (asks : List U128)
 theorem ServiceConfig.grantEveryCall :
     (Paid) (afterGrants calls handle) ask =
       carryResult (fun r => (r.1,afterGrants (calls+1) r.2)) ((Live) handle ask) := by
-  simp only [chargedCall,execution.AccountedBatch.advance,grantNext,batchCall]
+  simp only [chargedCall,execution.AccountedSession.advance,grantNext,batchCall]
   simp only [afterGrants,carryResult]
   rfl
 

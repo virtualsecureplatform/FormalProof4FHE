@@ -1,0 +1,50 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+open work (ServiceWork RemoteWork)
+variable {key : Trusted} {streams : Streams P} {out : Device T} {input : Slice U8}
+    {offered calls base : ℕ} {book : Ledger S} {q : CappedResources}
+    {w : ServiceWork} {remote : RemoteWork} {events : List PayloadStep} {receipt : Measurement}
+    {rates : ResourceWeights} {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {live : ProgramHandle S P}
+
+structure ProgramViews (calls : ℕ) (input : Slice U8) (book : Ledger S)
+    (remaining : U128) (q : CappedResources) (live : ProgramHandle S P) : Prop where
+  counter : live.grants = grantField calls
+  status : live.inner.status = ok (ledgerStatus book)
+  state : live.inner.into_state = ok book.state
+  balance : live.inner.remaining = ok remaining
+  measurement : live.inner.measurement = ok (some book.receipt)
+  resources : live.inner.resources = ok (some q)
+  program : ∀ extra, live.inner.program_cost extra = book.receipt.program_cost input extra
+  session : ∀ rates extra, live.inner.session_cost rates extra =
+    book.receipt.session_cost q rates input extra
+
+theorem returnedProgramViews (calls : ℕ) (input : Slice U8) (key : Trusted)
+    (out : Device T) (streams : Streams P) (bound : AtHorizon offered book)
+    (snapshot : deviceSnapshot out = ok (some q)) :
+    ProgramViews calls input book (deviceCredit out) q
+      (returnedProgram calls input book key out streams) := by
+  let start := returnedProgram calls input book key out streams
+  have resources : start.inner.resources = ok (some q) := by
+    simp only [start,returnedProgram,installedProgram,afterGrants,runner.Session.resources,
+      liveJournal,Journal.measurement,bind_tc_ok]
+    exact snapshot
+  refine ⟨rfl,journalStatus input book bound.fit,rfl,rfl,rfl,resources,fun _ => rfl,?_⟩
+  intro rates additional
+  change start.inner.session_cost rates additional = _
+  rw [runner.Session.session_cost,resources,bind_tc_ok]
+  rfl
+end
+end v13_kernel

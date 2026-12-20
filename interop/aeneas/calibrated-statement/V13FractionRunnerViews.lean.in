@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -27,13 +27,13 @@ structure OwnedReceipt (n granted : ℕ) (input : Slice U8) (b rem : U128)
   remaining : live.remaining = ok rem
   measurement : live.measurement = ok (some book.receipt)
   resources : live.resources = ok (some q)
-  reserve : ∃! extra, live.reserve = ok (some extra) ∧
+  reserve : ∃! extra, runner.SessionAKJRDPBatchState.reserve live = ok (some extra) ∧
     extra.units = batchAllowance book.receipt.decoded.val (receivedBytesCount payload) ∧
     extra.units < 2^195
-  program : ∃! charge, live.program = ok (some charge) ∧
+  program : ∃! charge, runner.SessionAKJRDPBatchState.program live = ok (some charge) ∧
     charge.units = batchControllerCost input book.receipt payload + book.receipt.prepaid.val ∧
     charge.units < 2^197
-  session : ∀ rates : ResourceWeights, ∃! quote, live.session rates = ok (some quote) ∧
+  session : ∀ rates : ResourceWeights, ∃! quote, runner.SessionAKJRDPBatchState.session live rates = ok (some quote) ∧
     BatchSessionPrice input book.receipt payload q rates quote ∧ quote.total.units < 2^230 ∧
     (CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
       ∃! bytes, FinishedPrice n granted bytes book live.book q rates quote)
@@ -44,18 +44,18 @@ theorem RegistryReceipt.readBatch
     OwnedReceipt n granted input b rem last closed book payload q
       (mountedBatch j out.store (pack final)) := by
   have snap : (mountedBatch j out.store (pack final)).resources = ok (some q) := by
-    simp only [mountedBatch,Batch.resources,receipt.measurement,bind_tc_ok,receipt.resources]
+    simp only [mountedBatch,runner.Session.resources,receipt.measurement,bind_tc_ok,receipt.resources]
   let zero : ResourceWeights := by constructor <;> exact 0#u32
   have costs := (receipt.priced zero).1.available receipt.transfers.available
   refine ⟨receipt.views.status,receipt.state,receipt.balance,receipt.measurement,snap,?_,?_,?_⟩
-  · simp only [mountedBatch,Batch.reserve,receipt.views.reserve]
+  · simp only [mountedBatch,runner.SessionAKJRDPBatchState.reserve,receipt.views.reserve]
     exact costs.1
-  · simp only [mountedBatch,Batch.program,receipt.views.program]
+  · simp only [mountedBatch,runner.SessionAKJRDPBatchState.program,receipt.views.program]
     exact costs.2.1
   · intro rates
     obtain ⟨billing,quote,⟨issued,price,finished⟩,_⟩ := receipt.priced rates
-    have paid : (mountedBatch j out.store (pack final)).session rates = ok (some quote) := by
-      rw [Batch.session,snap,bind_tc_ok]
+    have paid : runner.SessionAKJRDPBatchState.session (mountedBatch j out.store (pack final)) rates = ok (some quote) := by
+      rw [runner.SessionAKJRDPBatchState.session,snap,bind_tc_ok]
       exact issued
     refine ⟨quote,⟨paid,price,?_,finished⟩,fun other h => ?_⟩
     · exact BatchSessionPrice.tight q billing receipt.transfers.available price

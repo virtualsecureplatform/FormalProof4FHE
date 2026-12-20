@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open resources (ResourceWeights)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+    (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {state last : S} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n S)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (retry : U64)
+    (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+variable {P : Type} {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (linked : CorrespondingSource source arr)
+
+variable (factory : Trusted → ArrayKey P) (pack : T → runner.Streams P)
+
+/-- The selected storage instance and the actual private stream
+owner realize the device used for this particular program. -/
+def ProgramLayout : Prop :=
+  CorrespondingSource source arr ∧
+  ∀ (fft : FFTDispatch) (scratch : TreeScratch),
+    ∃ sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner,
+      (∀ x y, BoundSource c.trusted source (sources x y)) ∧
+      c.packsProgram ops p (Ntt) fft scratch factory pack sources
+
+theorem ServiceConfig.layoutSerial {port : ArrayPort P}
+    (law : CorrespondingSource (c.serialSource ops factory) port) :
+    ProgramLayout p c ops port (c.serialSource ops factory) factory runner.Streams.Serial := by
+  refine ⟨law,?_⟩
+  intro fft scratch
+  refine ⟨fun l r => c.ownerSerial ops l r (Ntt) fft scratch factory,?_,?_⟩
+  · intro l r
+    exact c.ownerSerialExact ops l r (Ntt) fft scratch factory
+  intro l r
+  exact c.serialProgramRestores ops p l r (Ntt) fft scratch factory
+
+theorem ServiceConfig.layoutIndexed {port : ArrayPort (Slice P)}
+    (law : CorrespondingSource (c.indexedSource ops factory) port) :
+    ProgramLayout p c ops port (c.indexedSource ops factory) factory
+      (fun s : Slice P => runner.Streams.Indexed s) := by
+  refine ⟨law,?_⟩
+  intro fft scratch
+  refine ⟨fun l r => c.ownerIndexed ops l r (Ntt) fft scratch factory,?_,?_⟩
+  · intro l r
+    exact c.ownerIndexedExact ops l r (Ntt) fft scratch factory
+  intro l r
+  exact c.indexedProgramRestores ops p l r (Ntt) fft scratch factory
+end
+end v13_kernel

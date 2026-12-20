@@ -1,0 +1,48 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : ArrayMachine S Q A) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (factory : Trusted → ArrayKey P)
+local notation "Storage" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "Raw" => spongeRaw ops
+local notation "Code" => instructionSource (ArrayMachine.code p)
+local notation "Old" => fun src => Journal.advance (Storage) src (Raw)
+  (Code) (ArrayMachine.inspector p) p.resume.callbacks
+local notation "Straight" => ServiceConfig.ownerSerial c ops l r engine fft scratch factory
+local notation "Separate" => ServiceConfig.ownerIndexed c ops l r engine fft scratch factory
+
+/-- Views from an interrupted handle cannot recover the old
+continuation, owner or measurement. This models the missing owner
+directly. The native unwind mechanism is outside the proof. -/
+theorem closedProgramViews (P : Type) (j : Journal S) (calls : ℕ)
+    (rates : ResourceWeights) (fee : U32) (extra : U128) :
+    let lost : ProgramOwner S P := ⟨j,none⟩
+    lost.status = ok .Interrupted ∧ lost.into_state = ok none ∧ lost.remaining = ok 0#u128 ∧
+      lost.measurement = ok none ∧ lost.resources = ok none ∧
+      lost.program_cost extra = ok none ∧ lost.session_cost rates extra = ok none ∧
+      execution.AccountedSession.program_quote (afterGrants calls lost) rates fee extra = ok none := by
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
+  simp only [execution.AccountedSession.program_quote,afterGrants]
+  cases grantField calls <;> rfl
+
+theorem ServiceConfig.closedProgram (j : Journal S) (calls : ℕ) (fuel : U128) :
+    let lost : ProgramOwner S P := ⟨j,none⟩
+    c.programStep ops p l r engine fft scratch factory (afterGrants calls lost) fuel =
+      ok (.Interrupted,afterGrants (calls+1) lost) := by
+  simp only [programStep,execution.AccountedSession.advance,grantNext,bind_tc_ok]
+  rfl
+end
+end v13_kernel

@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -46,14 +46,14 @@ structure ExecutionInvoice (n granted calls : ℕ) (input : Slice U8) (b : U128)
       batchControllerCost input book.receipt payload + outside + actual.price rates ≤
         bill.session.total.units
   finished : CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
-    ∃ service, live.session rates = ok (some service) ∧
+    ∃ service, runner.SessionAKJRDPBatchState.session live rates = ok (some service) ∧
       ∃! bytes, FinishedExecution n granted bytes book live q rates service bill
 
 theorem HostSurcharge.invoice
     (paid : HostSurcharge calls fee extra base service bill)
-    (charged : live.program = ok (some base))
+    (charged : runner.SessionAKJRDPBatchState.program live = ok (some base))
     (cost : base.units = batchControllerCost input book.receipt payload + book.receipt.prepaid.val)
-    (issued : live.session rates = ok (some service))
+    (issued : runner.SessionAKJRDPBatchState.session live rates = ok (some service))
     (price : BatchSessionPrice input book.receipt payload q rates service)
     (done : CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
       ∃! bytes, FinishedPrice n granted bytes book live.book q rates service) :

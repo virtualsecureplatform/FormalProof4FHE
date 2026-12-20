@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open resources (ResourceWeights)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+    (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {state last : S} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n S)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (retry : U64)
+    (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+variable {P : Type} {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (linked : CorrespondingSource source arr)
+    (factory : Trusted → ArrayKey P) (pack : T → runner.Streams P)
+    (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+    (restore : c.packsProgram ops p (dispatchedEngine c.built c.cpu) fft scratch factory pack sources)
+open resources (CappedResources)
+open journal (Journal)
+open ledger (Ledger)
+
+variable (width : Usize) (size : width.val = n) (extra : List Bytes32)
+    (asks : List U128) (requested : sessionHorizon (requestedFuel asks) = budget)
+    (all : TotalDevice p c seq ops source b prv state)
+
+section
+variable (w state last y b rem prv final closed report history ending i j)
+
+/-- A unique returned programmable handle fixes the continuation,
+charged traffic, private source and service computation before the
+caller chooses a price. -/
+def ProgramReturn : Prop :=
+  let entropy := saltStream seq ++ extra
+  let mem := (D).liveMemory y (tickets c.small (tried y) retry final) (rest ++ extra)
+    ⟨rem,closed,w⟩
+  let initial := freshDevice retry prv entropy b width
+  let out := (savedMemory retry mem).owners.direct.arrays.device
+  let reply := resumeAt closed ending
+  let work := machineCharge Bytes history i j
+  ∃! live, c.startProgram ops state retry entropy b width p input (Ntt) fft scratch asks
+      blind switch factory (pack prv) = ok (.Ready live) ∧
+    ∃ book : Ledger S, live = returnedProgram asks.length input book c.trusted out (pack final) ∧
+      book.state = reply ∧ AtHorizon (requestedFuel asks) book ∧
+      book.receipt.ticks.toCounts = billTicks Ticks.zero history i j ∧
+      ∃ q : CappedResources, deviceSnapshot out = ok (some q) ∧ q.slots = width ∧ q.remote = report ∧
+        ∃ payload, c.PortReport ops state budget reply source p initial out book.receipt payload ∧
+          CalibratedMeasurement input work w report book.receipt payload ∧
+          ProgramReceipt asks.length work input rem book payload q w live ∧
+          ∃ events finish checks, embed finish = final ∧
+            c.auditHost maker (clockedSchedule key Impl budget.val) history.length state
+              (c.liveMemory Fresh (tickets c.small (fun _ => false) retry prv) entropy
+                ⟨b,false,emptyMeter⟩) = ok ((last,mem),checks) ∧
+            ReachedUsage c tmp dst m which ops spec checks first finish events
+              (savedMemory retry mem).owners.view q ∧
+            ∀ rates outside, LengthsAvailable payload →
+              ∃! quote, live.inner.session_cost rates outside = ok (some quote) ∧
+                PricedSession input outside q rates work w book.receipt payload quote ∧
+                DispatchUsage c tmp dst m which ops spec checks first finish events
+                  (savedMemory retry mem).owners.view q rates quote
+
+end
+end
+end v13_kernel

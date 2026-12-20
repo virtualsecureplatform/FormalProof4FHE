@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -26,8 +26,8 @@ about how a particular runtime unwinds panics. -/
 theorem closedBatchViews (P : Type) (j : Journal BatchState) (rates : ResourceWeights) :
     let lost : OwnedBatch P := ⟨j,none⟩
     lost.status = ok .Interrupted ∧ lost.state = ok none ∧ lost.remaining = ok 0#u128 ∧
-      lost.measurement = ok none ∧ lost.resources = ok none ∧ lost.reserve = ok none ∧
-      lost.program = ok none ∧ lost.session rates = ok none := by
+      lost.measurement = ok none ∧ lost.resources = ok none ∧ runner.SessionAKJRDPBatchState.reserve lost = ok none ∧
+      runner.SessionAKJRDPBatchState.program lost = ok none ∧ runner.SessionAKJRDPBatchState.session lost rates = ok none := by
   exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem ServiceConfig.closedBatchAdvance (j : Journal BatchState) (fuel : U128) :

@@ -1,0 +1,57 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : ArrayMachine S Q A) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (factory : Trusted → ArrayKey P)
+local notation "Storage" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "Raw" => spongeRaw ops
+local notation "Code" => instructionSource (ArrayMachine.code p)
+local notation "Old" => fun src => Journal.advance (Storage) src (Raw)
+  (Code) (ArrayMachine.inspector p) p.resume.callbacks
+local notation "Straight" => ServiceConfig.ownerSerial c ops l r engine fft scratch factory
+local notation "Separate" => ServiceConfig.ownerIndexed c ops l r engine fft scratch factory
+
+def ServiceConfig.programStep : ProgramStep S P := fun live fuel =>
+  execution.AccountedSession.advance (Raw) p.inspector (Code) p.resume.callbacks
+    saltSupply (c.ownerRegistry ops l r engine fft scratch) (attachedKey factory) live () fuel
+
+local notation "Run" => ServiceConfig.programStep c ops p l r engine fft scratch factory
+
+theorem ServiceConfig.serialProgramRestores :
+    ProgramRestores Streams.Serial (Run) ((Old) (Straight)) := by
+  rintro calls j owner stream fuel status ⟨store,t,reader⟩ next after paid last
+  change t = some after at last
+  subst t
+  refine ⟨?_,journalReturnsStatus (Storage) (Straight) (Raw) (Code) p.inspector p.resume.callbacks
+    owner stream () fuel j next status paid⟩
+  simp only [programStep,execution.AccountedSession.advance,installedProgram,grantNext,bind_tc_ok]
+  simp only [afterGrants,runner.Session.advance,core.option.Option.take]
+  simp only [ownerSerial,ownerStorage] at paid
+  erw [paid,bind_tc_ok]
+
+theorem ServiceConfig.indexedProgramRestores :
+    ProgramRestores (fun s : Slice P => Streams.Indexed s) (Run) ((Old) (Separate)) := by
+  rintro calls j owner stream fuel status ⟨store,t,reader⟩ next after paid last
+  change t = some after at last
+  subst t
+  refine ⟨?_,journalReturnsStatus (Storage) (Separate) (Raw) (Code) p.inspector p.resume.callbacks
+    owner stream () fuel j next status paid⟩
+  simp only [programStep,execution.AccountedSession.advance,installedProgram,grantNext,bind_tc_ok]
+  simp only [afterGrants,runner.Session.advance,core.option.Option.take]
+  simp only [ownerIndexed,ownerStorage] at paid
+  erw [paid,bind_tc_ok]
+end
+end v13_kernel

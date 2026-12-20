@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -55,7 +55,7 @@ theorem ServiceConfig.driveOwned
     cases setup with
     | none => contradiction
     | some state =>
-      simp only [owner.install,device.Port.new,Batch.begin,bind_tc_ok] at run ⊢
+      simp only [owner.install,device.Port.new,runner.Session.begin,bind_tc_ok] at run ⊢
       exact driveBatchExact pack _ _ (restore l r) asks _ p _ run last
 end
 end v13_kernel

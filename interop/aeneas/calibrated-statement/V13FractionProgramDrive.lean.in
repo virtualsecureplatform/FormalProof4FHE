@@ -1,0 +1,82 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+abbrev ProgramOwner (S P : Type) :=
+  runner.Session Trusted StoredRecord (List Bytes32) PacketWords P S
+abbrev ProgramHandle (S P : Type) := Accounted (ProgramOwner S P)
+abbrev ProgramStep (S P : Type) :=
+  ProgramHandle S P → U128 → Result (RunStatus × ProgramHandle S P)
+abbrev ProgramAction (S T : Type) :=
+  Journal S → RegistryOwner → T → Unit → U128 →
+    Result ((RunStatus × OwnerPort T) × Journal S)
+
+def installedProgram (calls : ℕ) (j : Journal S) (owner : RegistryOwner) (streams : Streams P) :
+    ProgramHandle S P := afterGrants calls ⟨j,some (owner,streams)⟩
+
+/-- A grant restores the successor storage and the successor source
+together. The caller can read the immediate status on that handle. -/
+def ProgramRestores (pack : T → Streams P) (step : ProgramStep S P)
+    (act : ProgramAction S T) : Prop :=
+  ∀ calls j owner stream fuel status port next after,
+    act j owner stream () fuel = ok ((status,port),next) →
+    port.«private» = some after →
+    step (installedProgram calls j owner (pack stream)) fuel =
+      ok (status,installedProgram (calls+1) next port.store (pack after)) ∧
+    (installedProgram (calls+1) next port.store (pack after)).inner.status = ok status
+
+def driveProgram (step : ProgramStep S P) : List U128 → ProgramHandle S P →
+    Result (ProgramHandle S P)
+  | [],live => ok live
+  | fuel::rest,live => do
+    let (_,next) ← step live fuel
+    driveProgram step rest next
+
+variable (pack : T → Streams P) (step : ProgramStep S P) (act : ProgramAction S T)
+    (restore : ProgramRestores pack step act) (asks : List U128) (calls : ℕ)
+    (owner : RegistryOwner) (stream : T) (j : Journal S)
+    {out : OwnerPort T} {next : Journal S} {final : T}
+
+include restore in
+theorem driveProgramExact
+    (history : ownerRequests act asks ⟨owner,some stream,()⟩ j = ok (some (next,out)))
+    (last : out.«private» = some final) :
+    driveProgram step asks (installedProgram calls j owner (pack stream)) =
+      ok (installedProgram (calls+asks.length) next out.store (pack final)) := by
+  induction asks generalizing calls owner stream j with
+  | nil =>
+    simp only [ownerRequests,Result.ok.injEq,Option.some.injEq,Prod.mk.injEq] at history
+    obtain ⟨rfl,rfl⟩ := history
+    cases Option.some.inj last
+    rfl
+  | cons grant rest ih =>
+    simp only [ownerRequests] at history
+    cases paid : act j owner stream () grant with
+    | fail | div => rw [paid] at history; contradiction
+    | ok value =>
+      obtain ⟨⟨code,⟨store,privateNext,reader⟩⟩,returned⟩ := value
+      cases reader
+      rw [paid,bind_tc_ok] at history
+      cases privateNext with
+      | none =>
+        cases rest with
+        | nil =>
+          obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (Result.ok.inj history))
+          contradiction
+        | cons => simp only [ownerRequests,Result.ok.injEq,reduceCtorEq] at history
+      | some source =>
+        rw [driveProgram,(restore calls j owner stream grant code _ returned source paid rfl).1,
+          bind_tc_ok,List.length_cons,show calls+(rest.length+1) = calls+1+rest.length by omega]
+        exact ih (calls+1) store source returned history
+end
+end v13_kernel

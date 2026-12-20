@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -42,8 +42,8 @@ theorem ServiceConfig.chargedStatus (calls : ℕ) (handle : OwnedBatch P)
 theorem closedExecution (P : Type) (j : Journal BatchState) (calls : ℕ)
     (rates : ResourceWeights) (fee : U32) (extra : U128) :
     let lost : OwnedBatch P := ⟨j,none⟩
-    execution.AccountedBatch.quote (afterGrants calls lost) rates fee extra = ok none := by
-  simp only [execution.AccountedBatch.quote,afterGrants]
+    execution.AccountedSessionAKJRDPBatchState.quote (afterGrants calls lost) rates fee extra = ok none := by
+  simp only [execution.AccountedSessionAKJRDPBatchState.quote,afterGrants]
   cases grantField calls <;> rfl
 end
 end v13_kernel

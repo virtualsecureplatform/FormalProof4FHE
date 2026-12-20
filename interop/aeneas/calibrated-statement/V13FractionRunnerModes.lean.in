@@ -5,7 +5,7 @@ open WhirHonestNativePublic (Trusted)
 open journal (Journal)
 open ledger (RunStatus Ledger)
 open batch_client (BatchState)
-open runner (Batch Streams)
+open runner (Streams)
 noncomputable section
 
 variable {T P Q H L : Type} {n : ℕ}
@@ -19,7 +19,8 @@ local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key)
 local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
 
 def ServiceConfig.batchCall : BatchCall P := fun live fuel =>
-  Batch.advance (spongeRaw ops) (InspectFn) saltSupply (c.ownerRegistry ops l r engine fft scratch)
+  runner.Session.advance (spongeRaw ops) (InspectFn) (MachineFn Q)
+    (ResumeFn PacketWords) saltSupply (c.ownerRegistry ops l r engine fft scratch)
     (attachedKey factory) live () fuel
 
 local notation "Live" => ServiceConfig.batchCall c ops l r engine fft scratch inspect factory
@@ -34,7 +35,7 @@ theorem ServiceConfig.serialRestores :
   change t = some after at last
   subst t
   unfold batchCall
-  simp only [Batch.advance,mountedBatch,core.option.Option.take]
+  simp only [runner.Session.advance,mountedBatch,core.option.Option.take]
   simp only [ownerSerial,ownerStorage] at paid
   erw [paid,bind_tc_ok]
   rfl
@@ -45,7 +46,7 @@ theorem ServiceConfig.indexedRestores :
   change t = some after at last
   subst t
   unfold batchCall
-  simp only [Batch.advance,mountedBatch,core.option.Option.take]
+  simp only [runner.Session.advance,mountedBatch,core.option.Option.take]
   simp only [ownerIndexed,ownerStorage] at paid
   erw [paid,bind_tc_ok]
   rfl
