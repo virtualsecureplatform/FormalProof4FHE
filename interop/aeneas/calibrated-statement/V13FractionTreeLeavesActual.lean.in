@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {worker : RowWorker} {batch : RowBatch} {kind : Tree}
+    {l : row_access.Layout} {k : ℕ} {leaves : Layer}
+    {matrix : Vec (Vec Goldilocks)} {root ctx : Digest}
+    {seed : merkle.Prefix D} (held : ℕ → Slice U8 → Slice U8)
+    (lengths : ∀ i x, (held i x).val.length = x.val.length)
+local notation "Pass" => MatrixPass ops seed domain ctx (Vec.deref matrix)
+    (row_access.Layout.depth l) (row_access.Layout.rows l) (row_access.Layout.width l)
+    (row_access.Layout.tag l) leaves root k
+
+
+variable (raw : ℕ → Usize → Slice U64)
+    (ready : ∀ i m, (raw i m).val.length = m.val)
+    (dispatch : FFTDispatch)
+    {small : (dimensions kind).2.1 ≤ Usize.max}
+    {encoded : Fin (dimensions kind).2.1 → Fin (2^treeBits kind) → Goldilocks}
+
+theorem RowWorker.ordered {v : WhirJointSource.Values (dimensions kind).2.1}
+    (g : worker.matchesTree kind v)
+    (input : ∀ j, batch.input kind j.val = v j)
+    (run : ChargedTree ops seed domain batch kind ctx root) :
+    OrderedTree ops seed domain worker batch kind ctx root := by
+  obtain ⟨which,l,layout,shape,_,read⟩ := g
+  refine run.runWorkers which ⟨l,layout,shape,?_⟩
+  intro j
+  obtain ⟨i,out,eq,words⟩ := read j
+  rw [← input j] at words
+  refine ⟨i,out,eq,words,?_⟩
+  rw [shape.2.2.2.1] at words
+  exact words.transform _ _ _ _ _ _ _ _
+end
+end v13_kernel

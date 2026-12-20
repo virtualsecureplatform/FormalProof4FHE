@@ -60,9 +60,9 @@ def lane_source(source):
         "v13.rs": "d5676793365177c28644c6ff923f495e78c3a2b6a26bc0eaa1e1de7472a10783",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
-        "v13/native.rs": "2f81b3c6e0f74a19362d4678a8a999050e3288c5d71fbac996131e1cf840423a",
-        "v13/rows.rs": "8f24ee1ed5a5a65ecd333c95cc9892aa4b98ca01aab25f6552357e4f9ed4c228",
-        "v13/rows/session.rs": "895fe2f49b87bcf4bd0e7eabe1cfd3e8fe5cb8c4cf7e1e580fd13f2d322de033",
+        "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
+        "v13/rows.rs": "34b0bff5811771144dc1168e3097f33ef1781cbda1f0e7420f255145fa45f636",
+        "v13/rows/session.rs": "c8b3652f3d733b34e2ce5495002850fab1a3531f4c3adc4812e166cb580b74e9",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -75,7 +75,7 @@ def lane_source(source):
         raise SystemExit("Update the WHG1 test vector from the registered profile")
     rows = (source / "pcs/src/v13/rows.rs").read_text()
     helper = rows[rows.index("fn encode(mut row:"):rows.index("fn tree(")]
-    if hashlib.sha256(helper.encode()).hexdigest() != "f0531fea671901b48f0d731f92d2046f79b672494481bb2d168823ee4c995ae3":
+    if hashlib.sha256(helper.encode()).hexdigest() != "3c68ca40e1f855209a8f381bc3fc20a55975876c00d63c209f9b1adde5687e11":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
     # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix, WhirWeights and WhirMatrix dictionaries.
@@ -2455,7 +2455,22 @@ def main():
                        "V13FractionMeterChargeReturn.lean.in", "V13FractionMeterChargeProof.lean.in",
                        "V13FractionMeterChargeCut.lean.in", "V13FractionMeterChargeCoverage.lean.in",
                        "V13FractionMeterRateSerial.lean.in", "V13FractionMeterRateIndexed.lean.in",
-                       "V13FractionMeterRateAdvice.lean.in",
+                       "V13FractionMeterRateAdvice.lean.in", "V13FractionTreeParallelOrder.lean.in",
+                       "V13FractionTreeParallelParent.lean.in", "V13FractionTreeParallelNext.lean.in",
+                       "V13FractionTreeParallelStep.lean.in", "V13FractionTreeParallelRoot.lean.in",
+                       "V13FractionTreeLeavesAt.lean.in", "V13FractionTreeLeavesRow.lean.in",
+                       "V13FractionTreeLeavesPool.lean.in", "V13FractionTreeLeavesFull.lean.in",
+                       "V13FractionTreeLeavesActual.lean.in", "V13FractionTreeOracleTransform.lean.in",
+                       "V13FractionTreeOracleSession.lean.in", "V13FractionTreeOracleKey.lean.in",
+                       "V13FractionTreeOracleSetup.lean.in", "V13FractionTreeBindingKey.lean.in",
+                       "V13FractionTreeBindingSession.lean.in", "V13FractionTreeBindingPacket.lean.in",
+                       "V13FractionTreeRegistryInit.lean.in", "V13FractionTreeRegistrySlot.lean.in",
+                       "V13FractionTreeRegistryRoots.lean.in", "V13FractionTreeRegistryIssued.lean.in",
+                       "V13FractionTreeClientTables.lean.in", "V13FractionTreeClientStep.lean.in",
+                       "V13FractionTreeClientCalls.lean.in", "V13FractionTreeClientPort.lean.in",
+                       "V13FractionTreeClientEndpoints.lean.in", "V13FractionTreeClockLoop.lean.in",
+                       "V13FractionTreeClockAccess.lean.in", "V13FractionTreeClockRun.lean.in",
+                       "V13FractionTreeClockPort.lean.in", "V13FractionTreeClockSegments.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3973,7 +3988,29 @@ def main():
                      "TimeReceipt.calibrated", "MeasuredCalls.same", "TimeReceipt.meteredReplay",
                      "DeviceReturn.measured", "DeviceCut.measured", "DeviceCoverage.measured",
                      "serialMeasuredSubset", "registeredMeasuredSerial", "indexedMeasuredSubset",
-                     "registeredMeasuredIndexed", "serialMeasuredWithAdvice", "indexedMeasuredWithAdvice"):
+                     "registeredMeasuredIndexed", "serialMeasuredWithAdvice", "indexedMeasuredWithAdvice",
+                     "orderedMap", "orderedCollect", "workerIndexExact", "HasLayer.length",
+                     "HasLayer.atIndex", "orderedDigests", "layerHead", "nextTreeLevel",
+                     "MerklePass.reduced", "MerklePass.rootExact", "workerOrdinal", "MatrixPass.seeded",
+                     "GatheredRows.ordered", "workerDeref", "workerRoots", "ChargedTree.runWorkers",
+                     "FilledTree.extracted", "RowWorker.ordered", "PbsEvaluation.transformWith",
+                     "PbsEvaluation.spongeTrees", "ServiceConfig.orderedKey", "PbsEvaluation.scheduled",
+                     "ServiceConfig.ScheduledKey.bind", "ServiceConfig.ScheduledRegistration.roots",
+                     "ServiceConfig.registeredDigests", "ServiceConfig.ScheduledRegistration.published",
+                     "PbsEvaluation.commitments", "ServiceConfig.initializeRegistryExact",
+                     "PbsEvaluation.registerPacket", "ServiceConfig.loadedPacket",
+                     "PbsEvaluation.slotRoots", "ServiceConfig.packetForDomain",
+                     "ServiceConfig.packetFromTables", "ServiceConfig.packetFromPair",
+                     "ServiceConfig.bindAndRegister", "ServiceConfig.loadedCallback",
+                     "ServiceConfig.loadedStep", "ServiceConfig.loadedRegister",
+                     "ServiceConfig.loadedTyped", "ServiceConfig.loadedRaw", "ServiceConfig.loadedIssue",
+                     "ServiceConfig.loadedExecute", "ServiceConfig.loadedBytes",
+                     "ServiceConfig.loadedCommand", "ServiceConfig.loadedSubmit",
+                     "ServiceConfig.loadedRequest", "ServiceConfig.loadedPayload", "ArrayMachine.issues",
+                     "ArrayMachine.runIssues", "recordedInjective", "ServiceConfig.loadedMeasured",
+                     "ServiceConfig.loadedRun", "ServiceConfig.loadedMetered",
+                     "ServiceConfig.loadedRemaining", "ServiceConfig.loadedPortExact", "receiptChainIff",
+                     "ServiceConfig.loadedCallsIff"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

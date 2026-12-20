@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {worker : RowWorker} {batch : RowBatch} {kind : Tree}
+    {l : row_access.Layout} {k : ℕ} {leaves : Layer}
+    {matrix : Vec (Vec Goldilocks)} {root ctx : Digest}
+    {seed : merkle.Prefix D} (held : ℕ → Slice U8 → Slice U8)
+    (lengths : ∀ i x, (held i x).val.length = x.val.length)
+local notation "Pass" => MatrixPass ops seed domain ctx (Vec.deref matrix)
+    (row_access.Layout.depth l) (row_access.Layout.rows l) (row_access.Layout.width l)
+    (row_access.Layout.tag l) leaves root k
+
+
+variable (raw : ℕ → Usize → Slice U64)
+    (ready : ∀ i m, (raw i m).val.length = m.val)
+    (dispatch : FFTDispatch)
+    {small : (dimensions kind).2.1 ≤ Usize.max}
+    {encoded : Fin (dimensions kind).2.1 → Fin (2^treeBits kind) → Goldilocks}
+
+def encodeWorker (source : row_access.Rows A U64) (src : A)
+    (shape : row_access.Layout) (i : ℕ) : Result (Vec Goldilocks) := do
+  let k ← source.kind src
+  let row ← row_access.gather source src (workerIndex .Usize i) (raw i shape.cells)
+  let (x,_) ← runRow (dispatch k i) (treeBits k - 2) (treeBits k)
+    (Nat.sub_le _ _) (treeBitsFit k) (gatheredValue row)
+  ok (encodedRow (fftCapacity (treeBitsFit k)) x)
+
+def encodeWorkers (source : row_access.Rows A U64) (src : A)
+    (shape : row_access.Layout) :=
+  orderedResults shape.rows.val (encodeWorker raw dispatch source src shape)
+
+def GatheredRows (r : RowWorker) (b : RowBatch) (k : Tree) (shape : row_access.Layout)
+    (symbols : Fin (dimensions k).2.1 → Fin (2^treeBits k) → Goldilocks) :=
+  ∀ j : Fin (dimensions k).2.1, ∃ idx row, idx.val = j.val ∧
+    Gathered r.engine r.src idx (b.input k j.val) shape.cells.val row ∧
+    runRow (b.dispatch k j.val) (treeBits k - 2) (treeBits k)
+      (Nat.sub_le _ _) (treeBitsFit k) (gatheredValue row) = ok (symbols j,rowCharge b k j.val)
+
+include ready in
+theorem GatheredRows.ordered (which : worker.engine.kind worker.src = ok kind)
+    (fit : LayoutFits kind l) (g : GatheredRows worker batch kind l encoded) :
+    encodeWorkers raw batch.dispatch worker.engine worker.src l =
+      ok (fracVector (fun j => encodedRow (fftCapacity (treeBitsFit kind)) (encoded j)) small) := by
+  have size : l.rows.val = (dimensions kind).2.1 := congrArg (fun x => x.2.1) fit.1
+  refine orderedCollect size small _ ?_
+  intro j
+  obtain ⟨idx,row,eq,call,actual⟩ := g j
+  have run := (call.fill (raw j.val l.cells) (ready _ _)).1
+  simp only [encodeWorker,which,workerIndexExact eq,run,actual,bind_tc_ok]
+end
+end v13_kernel

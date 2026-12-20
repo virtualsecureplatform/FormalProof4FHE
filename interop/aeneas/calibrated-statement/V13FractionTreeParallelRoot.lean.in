@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {R Z P : Type} (api : tree_fold.Parallel P D R Z) (pool : P)
+    (pairs : ∀ (level : U8) (nodes : Vec AuthHash),
+      api.parents pool domain level nodes = orderedParents ops domain level nodes)
+    {h l k : ℕ} {f : Layer} {out : AuthHash} {layer : Vec AuthHash}
+    {height depth : U32}
+local notation "Step" => (fun (v : Vec AuthHash × U32) =>
+  tree_fold.reduce_loop.body api pool domain depth (Prod.fst v) (Prod.snd v))
+def ReduceStep (domain : D) (depth : U32) :=
+  fun (row,level) => tree_fold.reduce_loop.body api pool domain depth row level
+
+include pairs in
+theorem MerklePass.rootExact
+    (path : MerklePass ops domain depth.val 0 f out k)
+    (nodes : HasLayer depth.val f layer) :
+    tree_fold.reduce api pool domain depth layer = ok out ∧
+      (∃ top, WriterLoop (ReduceStep api pool domain depth) (layer,0#u32) top depth.val) ∧
+      k = 2^depth.val - 1 := by
+  obtain ⟨top,steps,done⟩ := path.reduced api pool pairs nodes (height := 0#u32) rfl
+    (depth := depth) (Nat.zero_add _).symm
+  have eq : Step = ReduceStep api pool domain depth := by
+    funext v
+    cases v
+    rfl
+  rw [eq] at steps
+  have run : tree_fold.reduce_loop api pool domain depth layer 0#u32 = ok top := steps.run
+  exact ⟨by rw [tree_fold.reduce,run,bind_tc_ok,done],⟨top,steps⟩,path.count⟩
+end
+end v13_kernel

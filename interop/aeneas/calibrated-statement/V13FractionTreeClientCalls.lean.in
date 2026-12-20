@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+variable (entry : Option (retained.Pair × Bytes32 × PacketWords))
+    (entries : Slice (Option (retained.Pair × Bytes32 × PacketWords)))
+    (id : U64) (salt : Bytes32) (acct : control.Account) (size : Option Usize)
+    (q : RegisteredSubmission) (wire : Submitted)
+local notation "Live" => ServiceConfig.loadedRegistry c ops bs sw engine fft scratch binding
+local notation "Ideal" => ServiceConfig.deviceRegistry c ops
+local notation "Here" => (ServiceConfig.trusted c,cache)
+local notation "Send" => Backend.Blanket submissionView Live
+local notation "Receive" => Backend.Blanket submissionView Ideal
+local notation "Table" => ServiceConfig.loadedStorage c ops bs sw engine fft scratch binding
+
+include spec loaded tied in
+theorem ServiceConfig.loadedIssue (pair : retained.Pair.new msg = ok (some msg)) :
+    control.issue Send saltSupply Here entropy acct entries slot (.Register msg) size =
+      control.issue Receive saltSupply Here entropy acct entries slot (.Register msg) size := by
+  simp only [control.issue,c.loadedRegister ops spec slot _ cache bs sw engine fft scratch binding
+    msg loaded tied _ _ pair]
+
+include spec loaded tied in
+theorem ServiceConfig.loadedExecute (valid : (PublicCall.typed cmd).available) :
+    client.execute saltSupply Send Here slot cmd =
+      client.execute saltSupply Receive Here slot cmd := by
+  cases cmd with
+  | Register pair =>
+    have ok : retained.Pair.new pair = Result.ok (some pair) := valid
+    simp only [Client.execute,control.execute,c.loadedIssue ops spec slot _ cache bs sw engine fft
+      scratch binding pair loaded tied _ _ _ ok]
+  | Submit q => rfl
+
+theorem ServiceConfig.loadedBytes :
+    client.submit saltSupply (BackendTPDSubmitted.Blanket Live) Here slot wire =
+      client.submit saltSupply (BackendTPDSubmitted.Blanket Ideal) Here slot wire := rfl
+end
+end v13_kernel

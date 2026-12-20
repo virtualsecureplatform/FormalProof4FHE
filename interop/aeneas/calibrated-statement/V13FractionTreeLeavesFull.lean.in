@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {worker : RowWorker} {batch : RowBatch} {kind : Tree}
+    {l : row_access.Layout} {k : ℕ} {leaves : Layer}
+    {matrix : Vec (Vec Goldilocks)} {root ctx : Digest}
+    {seed : merkle.Prefix D} (held : ℕ → Slice U8 → Slice U8)
+    (lengths : ∀ i x, (held i x).val.length = x.val.length)
+local notation "Pass" => MatrixPass ops seed domain ctx (Vec.deref matrix)
+    (row_access.Layout.depth l) (row_access.Layout.rows l) (row_access.Layout.width l)
+    (row_access.Layout.tag l) leaves root k
+
+
+variable (raw : ℕ → Usize → Slice U64)
+    (ready : ∀ i m, (raw i m).val.length = m.val)
+    (dispatch : FFTDispatch)
+    {small : (dimensions kind).2.1 ≤ Usize.max}
+    {encoded : Fin (dimensions kind).2.1 → Fin (2^treeBits kind) → Goldilocks}
+
+/-- Execution and the charge for the same layout and output. -/
+structure OrderedTree (ops : ForkOracle D) (seed : merkle.Prefix D) (domain : D)
+    (worker : RowWorker) (batch : RowBatch) (kind : Tree) (ctx root : Digest) : Prop where
+  charged : ChargedTree ops seed domain batch kind ctx root
+  layout : ∃ shape, row_access.layout worker.engine worker.src = ok shape ∧
+    LayoutFits kind shape ∧
+    ∀ (price : ℕ → ℕ) (domainBytes : ℕ),
+      shape.leaves.val * price (domainBytes + 68 + (16 + 8 * (shape.rows.val*shape.width.val))) +
+        (shape.leaves.val-1) * price (domainBytes + 134) = treeCost price domainBytes kind
+  execute : ∀ scratch, tree_fold.root seed worker.engine
+    (orderedWorkers batch.dispatch ops worker.engine) scratch domain (baseArray ctx) worker.src =
+      ok (baseArray root)
+
+theorem ChargedTree.runWorkers
+    (cert : ChargedTree ops seed domain batch kind ctx root)
+    (which : worker.engine.kind worker.src = ok kind)
+    (results : ∃ shape, row_access.layout worker.engine worker.src = ok shape ∧
+      LayoutFits kind shape ∧ ∀ i, FeedsRow worker batch kind i shape) :
+    OrderedTree ops seed domain worker batch kind ctx root := by
+  obtain ⟨small,f,encode,h,r,s,tag,layer,joins,geo,path,fee⟩ := cert
+  obtain ⟨shape,layout,valid,rows⟩ := results
+  have align := layout
+  rw [gatherShapeExact _ _ which] at align
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := gatherGeometry kind align geo
+  have g : GatheredRows worker batch kind shape f := by
+    intro i
+    obtain ⟨idx,out,ei,read,same⟩ := rows i
+    exact ⟨idx,out,ei,read,same.trans (encode i)⟩
+  refine ⟨⟨small,f,encode,_,_,_,_,layer,joins,geo,path,fee⟩,⟨shape,layout,valid,?_⟩,
+    fun scratch => workerRoots scratch layout which valid g path⟩
+  intro price n
+  rw [valid.2.1,← path.layers.count]
+  exact fee price n
+
+theorem FilledTree.extracted {w : World}
+    (run : FilledTree worker batch kind w ctx root) :
+    OrderedTree gameFork gamePrefix w worker batch kind ctx root :=
+  run.charged.runWorkers run.kind run.workerRows
+end
+end v13_kernel
