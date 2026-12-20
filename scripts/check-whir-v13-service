@@ -1926,6 +1926,9 @@ def main():
                        "V13FractionReadoutInput.lean.in", "V13FractionReadoutLookup.lean.in",
                        "V13FractionReadoutCells.lean.in", "V13FractionReadoutRoles.lean.in",
                        "V13FractionReadoutWitness.lean.in", "V13FractionReadoutPrivate.lean.in",
+                       "V13FractionReadoutKeys.lean.in", "V13FractionReadoutReaders.lean.in",
+                       "V13FractionReadoutTrees.lean.in", "V13FractionReadoutKeyBatch.lean.in",
+                       "V13FractionReadoutOrdered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2884,7 +2887,11 @@ def main():
                      "PbsEvaluation.switchingRows", "rowResultSmall", "rowResultBool",
                      "MatchesStep.readDigit", "MatchesStep.difference", "MatchesStep.flag",
                      "MatchesStep.accumulator", "sourceReady", "MatchesStep.read", "KeptSteps.witness",
-                     "KeptSteps.physical", "PbsEvaluation.witnessRows", "PbsEvaluation.flags"):
+                     "KeptSteps.physical", "PbsEvaluation.witnessRows", "PbsEvaluation.flags",
+                     "ServiceConfig.readBlind", "ServiceConfig.readSwitch", "ServiceConfig.keyReaders",
+                     "PbsEvaluation.sessionReaders", "PbsEvaluation.transform", "PbsEvaluation.charged",
+                     "ServiceConfig.readSetup", "ServiceConfig.readOpening", "ServiceConfig.buildBatch",
+                     "HostExecution.readout"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
