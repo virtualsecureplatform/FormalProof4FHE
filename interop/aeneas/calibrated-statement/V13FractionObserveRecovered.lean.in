@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+
+open MiningEvent (tests commands absorbed squeezed spongeRate)
+open mining (MiningWork)
+variable {calls : SearchCalls} {left : Searches} {log : List MiningEvent}
+
+theorem SearchHistory.measured
+    (h : SearchHistory e.challenge e.fork e.domain w q₀ calls q₁ log)
+    (room : calls.length ≤ q₀.remaining.val) :
+    log.map MiningEvent.measure = calls.filterMap visibleSearch := by
+  induction calls generalizing q₀ log with
+  | nil =>
+    obtain ⟨_,rfl⟩ := h
+    rfl
+  | cons p tail ih =>
+    obtain ⟨v,res⟩ := p
+    obtain ⟨s,ls,t,first,rest,rfl⟩ := h
+    rw [List.length_cons] at room
+    obtain ⟨one,paid⟩ := first.measured e w (by omega)
+    rw [List.map_append,one,ih rest (by omega),List.filterMap_cons]
+    cases visibleSearch (v,res) <;> rfl
+
+theorem ObservedAttempt.measured {out : Option B}
+    (h : ObservedAttempt w tmp dst initial publish a out calls left log) :
+    log.map MiningEvent.measure = calls.filterMap visibleSearch :=
+  h.history.measured Engine w h.capacity.2
+
+theorem ObservedAttempt.recovered {out out' : Option B}
+    {calls' : SearchCalls} {left' : Searches} {log' : List MiningEvent}
+    (one : ObservedAttempt w tmp dst initial publish a out calls left log)
+    (two : ObservedAttempt w tmp dst initial publish a out' calls' left' log') :
+    log.map MiningEvent.measure = log'.map MiningEvent.measure := by
+  rw [one.measured w tmp dst initial publish a,two.measured w tmp dst initial publish a,
+    (one.unique w tmp dst initial publish a two).2.1]
+
+end
+end v13_kernel

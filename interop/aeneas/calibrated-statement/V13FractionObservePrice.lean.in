@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+
+open MiningEvent (tests commands absorbed squeezed spongeRate)
+open mining (MiningWork)
+variable {calls : SearchCalls} {left : Searches} {log : List MiningEvent}
+
+/-- Exact amounts computable from transcript lengths and nonce
+replies, compared componentwise to the six Rust reservations. -/
+structure VisibleLimits (sizes : List (ℕ × ℕ)) (bill : MiningWork) : Prop where
+  searches : sizes.length ≤ bill.searches.val
+  nonces : visibleTests sizes ≤ bill.nonce_tests.val
+  calls : 2 * sizes.length + visibleTests sizes ≤ bill.commands.val
+  input : visibleInput sizes ≤ bill.input_bytes.val
+  output : 32 * sizes.length + 64 * visibleTests sizes ≤ bill.output_bytes.val
+  blocks : visibleBlocks sizes ≤ bill.rate_blocks.val
+
+theorem SearchAmounts.fits {sizes : List (ℕ × ℕ)} {bill : MiningWork}
+    (paid : SearchAmounts sizes log) :
+    VisibleLimits sizes bill ↔ SearchWithin log bill := by
+  constructor
+  · intro cost
+    obtain ⟨a,b,c,d,e,f⟩ := cost
+    exact ⟨paid.searches.trans_le a,paid.nonces.trans_le b,paid.calls.trans_le c,
+      paid.input.trans_le d,paid.output.trans_le e,paid.blocks.trans_le f⟩
+  · rintro ⟨a,b,c,d,e,f⟩
+    rw [paid.searches] at a
+    rw [paid.nonces] at b
+    rw [paid.calls] at c
+    rw [paid.input] at d
+    rw [paid.output] at e
+    rw [paid.blocks] at f
+    exact ⟨a,b,c,d,e,f⟩
+
+theorem ObservedAttempt.amounts {out : Option B}
+    (h : ObservedAttempt w tmp dst initial publish a out calls left log) :
+    SearchAmounts (calls.filterMap visibleSearch) log :=
+  observedAmounts (h.measured w tmp dst initial publish a) h.allowed
+
+end
+end v13_kernel

@@ -2069,6 +2069,8 @@ def main():
                        "V13FractionObserveMiddle.lean.in", "V13FractionObserveEnd.lean.in",
                        "V13FractionObserveBind.lean.in", "V13FractionObserveRounds.lean.in",
                        "V13FractionObserveHistory.lean.in", "V13FractionObserveExact.lean.in",
+                       "V13FractionObserveVisible.lean.in", "V13FractionObserveRecovered.lean.in",
+                       "V13FractionObservePrices.lean.in", "V13FractionObservePrice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3143,7 +3145,9 @@ def main():
                      "WithSearches.mapRun", "WithSearches.simpleRun", "inspectMiddleRun",
                      "inspectRemainingRun", "inspectTerminalRun", "inspectFinishRun", "inspectRoundsRun",
                      "inspectAttemptRun", "SearchHistory.recorded", "observeAttempt",
-                     "ObservedAttempt.unique"):
+                     "ObservedAttempt.unique", "ObservedSearch.measured", "SearchHistory.measured",
+                     "ObservedAttempt.measured", "ObservedAttempt.recovered", "observedAmounts",
+                     "SearchAmounts.fits", "ObservedAttempt.amounts"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
