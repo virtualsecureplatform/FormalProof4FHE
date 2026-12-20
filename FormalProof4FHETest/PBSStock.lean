@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSRipplePhase
+import FormalProof4FHE.TFHE.PBSTritPoint
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1858,6 +1858,25 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 42 (chain (n+1)))) ≤
       (n+1:ℕ)*(1/2^40) :=
   Ripple.via42 rows t b hc n
+
+example (s : Setup stock) (t : Stockham.Twiddles) (r : Gates.RowWords) (R : RingTape)
+    (i : Fin 2048) {u v : Vector} (h : Seam.bins u = Seam.bins v) :
+    Layer.output s t r u i R = Layer.output s t r v i R := Seam.output s t r R i h
+
+example (s : Setup stock) (p : Z) (y : Fin 2048 × Merge.Off) :
+    (𝔼 u, flag (Seam.frame s p u = y)) ≤ (229:ℝ) / 2048 / Fintype.card Merge.Off :=
+  Seam.point s p y
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (k : Triple.Secret) (t : Stockham.Twiddles)
+    (e : Fin (n+1) → Word) (r : Gates.RowWords) (os : List Op) (j : ℕ) (hj : j < n+1+os.length) :
+    Seam.ready (Chronology.trace b k t e r os) j :=
+  Seam.available b k t e r os j hj
+
+example (loop : Bool) (y : Smooth.Space) (m : Rectangle.Marks) :
+    (𝔼 z, flag (Trit.possible loop y m z)) ≤ 1/2^2711 :=
+  Trit.uniform loop y m
+
+example : Fintype.card Trit.Ticket = 2^7 * 284416 := Trit.ticket_card
 end Conventional
 
 namespace ThreeNand

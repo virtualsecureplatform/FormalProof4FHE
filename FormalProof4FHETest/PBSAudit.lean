@@ -13,6 +13,50 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitTrit : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.symbol_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.tag_parity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.bottom,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.solve,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.lower,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.restore,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.joint,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.plain,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.doubled,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.read,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.ticket_card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.collection,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.uniform,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Trit.neighbor]
+
+private def pbsAuditCircuitSeam : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.idle,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.reduced,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.state,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.output,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.congruent,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.inject,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.relation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.close,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.peak,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.uniform,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.atom,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.finite,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.bins_pick,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.shifted,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.expose,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.primary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.inherited,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.gate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Seam.available]
+
 private def pbsAuditCircuitRipple : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.second,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.probability,
@@ -5928,6 +5972,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitTrit,
+    pbsAuditCircuitSeam,
     pbsAuditCircuitRipple,
     pbsAuditCircuitScalar,
     pbsAuditCircuitAperture,

@@ -2906,6 +2906,49 @@ The table uses $m=9$, $e=46$ for the first four rows and
 $e=56,58,61$ respectively for the last three. The counts concern
 the proof order. No ciphertext is generated a second time.
 
+##### Counting cyclic rotations and signed digit records
+
+For a switched word $u$ use the cyclic bin
+$\lfloor(u+16)/32\rfloor\bmod 2048$. The implementation skips bin zero
+before reduction and can execute bin 2,048. The latter rotates by a
+full period. [The zero-product proof](../FormalProof4FHE/TFHE/PBSSeamZero.lean)
+checks the idle step through the implemented transform and rounding.
+Thus the [full output](../FormalProof4FHE/TFHE/PBSSeamTrace.lean)
+depends on the cyclic bins, including at that boundary.
+
+Fix the secret, the 16-bit phase $p$, the ring masks and every row
+error. For a uniform vector of switched mask words, the probability
+of **any specified** starting cell and cyclic bin vector is at most
+$229/2048^{631}$. Indeed the signed representatives
+$((u+16)\bmod 65536)-16$ are consecutive even in the wrapping bin.
+For a given frame the rank of the 630 five-bit residues lies in a
+[window of at most 65 values](../FormalProof4FHE/TFHE/PBSSeamCell.lean).
+The proved largest coefficient sum for that window gives 229.
+The bin vector alone is uniform. Consequently
+[the comparison](../FormalProof4FHE/TFHE/PBSSeamOutput.lean)
+charges at most $1/8$ times the **sum** of the 2,048 fixed-cell
+probabilities, by $229/2048\le 1/8$.
+[The trace version](../FormalProof4FHE/TFHE/PBSSeamExpose.lean)
+uses the existing variation of the switch tape on the valid prefix
+and keeps earlier outputs fixed. There is no independence premise
+between the cell and the vector.
+
+For one older neighbor $y$ and a variable suffix word $x$, put
+$a=-x-y$. If the repeated pair is present then $b=-2x=2a+2y$.
+The [carry calculation](../FormalProof4FHE/TFHE/PBSTritCarry.lean)
+and [sign recovery](../FormalProof4FHE/TFHE/PBSTritSigns.lean)
+allow the mixed tag to be decoded with a three-valued record for
+digit 1 and the five signs at positions 2 through 6. This costs
+$96\cdot328960$ choices including the offset and carry. In the
+absence of the repeated pair all seven signs suffice with the
+shorter offset range, costing $128\cdot284416$ choices.
+[The larger count](../FormalProof4FHE/TFHE/PBSTritUniform.lean)
+gives a uniform volume at most
+$(128\cdot284416/2^{32})^{394}\le 2^{-2711}$ per fixed target.
+This is a count on the comparison space. The
+[one-neighbor bound](../FormalProof4FHE/TFHE/PBSTritPoint.lean)
+then applies the proved second moment to the actual common ring tape.
+
 ##### Charging rare histories at each cutoff
 
 The [arbitrary wiring bounds](../FormalProof4FHE/TFHE/PBSStrataTable.lean)
