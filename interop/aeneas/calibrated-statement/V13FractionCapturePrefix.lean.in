@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log)
+open WhirHonestFourRoots (Roots)
+open WhirHonestPhaseReplay (exec)
+open WhirHonestAdaptivePlan (value)
+noncomputable section
+
+def recordPhases (saved : SeedLog × SeedLog) (prior : Vec U8) (roots : Roots) :
+    Result (Option (Vec U8)) := do
+  let some c ← storePhase saved.1 | ok none
+  let some s ← storePhase saved.2 | ok none
+  append_record prior (recordArray roots) (Vec.deref c.bytes) (Vec.deref s.bytes)
+
+variable {program : OracleProgram.Program (SeedLog × SeedLog)} {w : World}
+    {obs steps : SeedLog} {c s : ReplyTape} {i j : ℕ} {roots : Roots}
+    {prior z : Vec U8}
+
+theorem recordPhasesExact (debit : RecordDebit program w obs steps c s)
+    (cmp : FracRecording obs i c) (stg : StageRecording steps j s)
+    (sent : RecordOpen roots prior c s z) :
+    recordPhases (exec program w).1 prior roots = ok (some z) := by
+  simp only [recordPhases,debit.phases,storePhaseExact cmp.capture,storePhaseExact stg.capture,
+    bind_tc_ok,sent.append]
+
+theorem RecordIssued.same {pay : OracleProgram.Program Input} {g : OracleProgram.Program Roots}
+    {u : Vec U8} {c' s' : ReplyTape}
+    (left : RecordIssued pay g roots w prior z c s)
+    (right : RecordIssued pay g roots w prior u c' s') : z = u :=
+  Subtype.ext (octetsInj (left.encoded.trans right.encoded.symm))
+
+end
+end v13_kernel
