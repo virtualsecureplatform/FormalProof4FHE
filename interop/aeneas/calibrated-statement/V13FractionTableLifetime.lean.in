@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {r : TransformWork} {blind switch : Slice ProductPair}
+
+open work (NativeNttWork)
+variable {bill : NativeNttWork} {bs sw : Slice ProductPair} {pairs : List Pair}
+    {a : List (Fin 11648)} {b : List (Fin 13)} {start body log : List TableCall}
+    {js : List (LocalTry n)} {mem : HostMemory (Capped T)}
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Native" => dispatchedEngine Built Cpu
+
+/-- A single preparation schedule and both stored key matrices
+remain fixed across all batches and retry reservations. -/
+def NativeSchedule (blind switch bs sw : Slice ProductPair) (r : TransformWork) (bill : NativeNttWork) :=
+  ∀ (a : List (Fin 11648)) (b : List (Fin 13)), a.Perm (List.finRange 11648) →
+    b.Perm (List.finRange 13) →
+    ∃ start, SetupVisits Built Cpu Key blind switch bs sw a b start ∧
+      NativeLog Built Cpu start 23323 0 ∧
+      ∀ pairs, DispatchAllowance c Native bs sw r pairs →
+      ∃ log, BatchVisits c bs sw pairs log ∧
+        NativeAllowance c bill (start++log) pairs.length r.evaluations.val
+
+theorem PreparedKey.schedule (reported : TransformReport finish retry r)
+    (charge : NativeReport r bill) (ready : PreparedKey Built Cpu Native Key blind switch bs sw) :
+    NativeSchedule c blind switch bs sw r bill := by
+  intro a b left right
+  obtain ⟨start,calls,setup⟩ := ready.visits Built Cpu left right
+  exact ⟨_,calls,setup,fun _ jobs => jobs.visits c finish retry reported charge setup⟩
+
+section
+variable (t r bill blind switch)
+
+def NativeService :=
+  TransformReport finish retry r ∧ NativeReport r bill ∧
+  ∃ bs sw, PreparedKey Built Cpu Native Key blind switch bs sw ∧
+    NativeSchedule c blind switch bs sw r bill ∧
+    ∀ fft runs jobs, ∃ batch, BuiltBatch c t bs sw Native fft runs jobs batch ∧
+      ∀ extra ≤ retry.val,
+        batch.total (Seq).length (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val ∧
+        ∀ tail : List Pair, tail.length ≤ extra →
+          DispatchAllowance c Native bs sw r (calculations t ++ tail)
+end
+
+end
+end v13_kernel
