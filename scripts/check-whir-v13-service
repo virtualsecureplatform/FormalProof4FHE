@@ -2138,7 +2138,9 @@ def main():
                        "V13FractionAttemptInputChecks.lean.in", "V13FractionAttemptInputPoint.lean.in",
                        "V13FractionAttemptInputOod.lean.in", "V13FractionAttemptInputAbsorb.lean.in",
                        "V13FractionAttemptInputSearch.lean.in", "V13FractionAttemptInputCoset.lean.in",
-                       "V13FractionAttemptInputReply.lean.in",
+                       "V13FractionAttemptInputReply.lean.in", "V13FractionAttemptInputShift.lean.in",
+                       "V13FractionAttemptInputMiddle.lean.in", "V13FractionAttemptInputFinish.lean.in",
+                       "V13FractionAttemptInputFirst.lean.in", "V13FractionAttemptInputStart.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3360,7 +3362,10 @@ def main():
                      "inputAlpha", "alphaContinues", "inputRound", "inputChecks", "inputWhirPoint",
                      "returnedEvaluationSize", "inputOod", "inputPoint", "returnedAbsorbSize",
                      "returnedWhirSize", "searchPost", "inputSeek", "inputWhirBytes", "inputQueries",
-                     "inputIndices", "inputNonce", "inputGamma", "inputReply"):
+                     "inputIndices", "inputNonce", "inputGamma", "inputReply", "inputRoot", "afterShift",
+                     "afterReply", "inputMiddle", "inputRemaining", "inputTerminal", "inputLast",
+                     "InputSpec.carry", "inputFirstRoot", "inputFirstShift", "inputRounds",
+                     "inputFirstFold", "InputSpec.widen"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
