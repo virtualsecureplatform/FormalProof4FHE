@@ -1755,6 +1755,9 @@ def main():
                        "V13FractionClientVolume.lean.in", "V13FractionClientBlocks.lean.in",
                        "V13FractionClientCounters.lean.in", "V13FractionClientRead.lean.in",
                        "V13FractionClientOrdinary.lean.in", "V13FractionClientEncoded.lean.in",
+                       "V13FractionClientCharges.lean.in", "V13FractionClientApply.lean.in",
+                       "V13FractionClientPayment.lean.in", "V13FractionClientLimits.lean.in",
+                       "V13FractionClientCommitments.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2452,7 +2455,12 @@ def main():
                      "workSum", "volumeIncrement", "readBlocksBound", "workDivide", "workExtra",
                      "workBlocks", "PaidCall.chargeBound", "meterFits.narrow", "readIncrement",
                      "registrationIncrement", "typedIncrement", "encodedIncrement",
-                     "PaidCall.exactUpdate", "emptyMeterRun", "emptyMeterExact"):
+                     "PaidCall.exactUpdate", "emptyMeterRun", "emptyMeterExact", "clientPriceCons",
+                     "clientCountersCons", "clientAppended", "clientCountsBound", "clientCountersFit",
+                     "applyCountersExact", "applyCountersAppend", "clientMeter", "paidCorrespondence",
+                     "Paired.totals", "ClientRun.debit", "ClientRun.measured", "clientCounterOrder",
+                     "SessionHistory.limits", "ClientRun.resources", "issuedCorrespondence",
+                     "Paired.installations", "ClientRun.occupancy", "ServiceLimits.total"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
