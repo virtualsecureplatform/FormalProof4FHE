@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+open WhirNativeFractionExposureExact (risk)
+
+theorem fullPrepaid : b.val < 2^128 :=
+  Nat.lt_succ_of_le (U128.le_max b)
+
+theorem meteredOne128 (single : n ≤ 1) :
+    ideal μ n (meteredFailure b fit small f) ≤ 1 / 2^128 :=
+  (meteredRisk b fit small μ f).trans
+    (WhirNativeFractionExposureLevels.one b.val single (fullPrepaid b))
+
+theorem meteredPair128 (pair : n ≤ 2) (cap : b.val ≤ 2^119 + 5) :
+    ideal μ n (meteredFailure b fit small f) ≤ 1 / 2^128 :=
+  (meteredRisk b fit small μ f).trans
+    (WhirNativeFractionExposureLevels.two b.val pair cap)
+
+theorem meteredMany80 (slots : n ≤ 563500246630911) :
+    ideal μ n (meteredFailure b fit small f) ≤ 1 / 2^80 :=
+  (meteredRisk b fit small μ f).trans
+    (WhirNativeFractionExposureLevels.many b.val slots (fullPrepaid b))
+
+theorem meteredModest80 (cap : b.val ≤ 2^50) :
+    ideal μ n (meteredFailure b fit small f) ≤ 1 / 2^80 :=
+  (meteredRisk b fit small μ f).trans
+    (WhirNativeFractionExposureLevels.modest b.val cap)
+
+theorem meteredAny65 :
+    ideal μ n (meteredFailure b fit small f) ≤ 1 / 2^65 :=
+  (meteredRisk b fit small μ f).trans
+    (WhirNativeFractionExposureLevels.any b.val fit (fullPrepaid b))
+
+end
+end v13_kernel

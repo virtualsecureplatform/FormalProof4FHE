@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirNativeFractionSaltPublic (sequential preserved ordered)
+open WhirConcreteV13ClassicalRandom (ideal mix)
+variable (g : Interaction n S)
+
+
+variable (tmp : ServiceScratch) (dst : AuxWords) (seq : Fin n → Salt) (fuel : ℕ)
+    (host : S → HostAction S) (state : S)
+
+open WhirNativeFractionExposureFirst (within)
+open WhirNativeFractionExposureRegistration (slotRate)
+open WhirNativeFractionExposureExact (risk)
+
+variable (d : PolicyData n) (a : Roster n) (cmd : Cmd ServiceRequest)
+
+theorem remoteWithin (k : PeerReply → Roster n → MonitorTree n)
+    (h : ∀ v b, within slotRate (k v b)) : within slotRate (remotePlan i d a cmd k) := by
+  unfold remotePlan
+  split
+  · exact WhirNativeFractionExposureRegistration.register i _ _ _ _ (fun _ => h _ _)
+  · exact h _ _
+  · exact h _ _
+  · exact h _ _
+  · exact h _ _
+  · exact fun _ => h _ _
+
+theorem localWithin (k : Option ServiceRequest → Roster n → MonitorTree n)
+    (h : ∀ v b, within slotRate (k v b)) : within slotRate (localPlan i d a k) := by
+  unfold localPlan
+  split
+  · exact h _ _
+  · exact h _ _
+  · exact fun _ => h _ _
+
+theorem observeWithin (op : HostAction S) (next : S → Roster n → MonitorTree n)
+    (h : ∀ s a, within slotRate (next s a)) : within slotRate (observeAction d a op next) := by
+  cases op with
+  | client act =>
+    cases act with
+    | halt => exact trivial
+    | ask msg size k =>
+      exact WhirNativeFractionExposureRegistration.read d.fit _ _ _ _ (fun _ => h _ _)
+    | execute idx act k =>
+      simp only [observeAction]
+      split
+      · exact remoteWithin _ _ _ _ _ (fun _ _ => h _ _)
+      · exact trivial
+  | prepare idx k =>
+    simp only [observeAction]
+    split
+    · exact localWithin _ _ _ _ (fun _ _ => h _ _)
+    · exact h _ _
+
+theorem monitorWithin : within slotRate (monitor d host fuel state a) := by
+  induction fuel generalizing state a with
+  | zero => exact trivial
+  | succ _ ih => exact observeWithin _ _ _ _ (fun s b => ih s b)
+
+end
+end v13_kernel

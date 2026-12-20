@@ -1849,6 +1849,9 @@ def main():
                        "V13FractionBudgetReport.lean.in", "V13FractionBudgetHost.lean.in",
                        "V13FractionBudgetRuns.lean.in", "V13FractionBudgetSemantic.lean.in",
                        "V13FractionBudgetOptimized.lean.in", "V13FractionBudgetRisk.lean.in",
+                       "V13FractionRiskSchedule.lean.in", "V13FractionRiskStream.lean.in",
+                       "V13FractionRiskBound.lean.in", "V13FractionRiskHybrid.lean.in",
+                       "V13FractionRiskLevels.lean.in", "V13FractionRiskReserve.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2675,7 +2678,14 @@ def main():
                      "paidProduct", "volumeIncreased", "BudgetFits.allowance", "BudgetFits.amount",
                      "BudgetFits.fixed", "domainAllowance", "BudgetFits.report", "HostExecution.reported",
                      "ServiceConfig.accountFor", "ServiceConfig.meteredExact", "Interaction.meteredExact",
-                     "meteredFailureExact", "meteredSecurity", "meteredLifetime", "meteredEndToEnd"):
+                     "meteredFailureExact", "meteredSecurity", "meteredLifetime", "meteredEndToEnd",
+                     "remoteWithin", "localWithin", "observeWithin", "monitorWithin",
+                     "Interaction.activated", "Interaction.streamRisk", "Interaction.allRisk",
+                     "exposureRisk", "streamRisk", "meteredSubset", "meteredRisk", "streamRiskHybrid",
+                     "meteredRiskHybrid", "fullPrepaid", "meteredOne128", "meteredPair128",
+                     "meteredMany80", "meteredModest80", "meteredAny65", "meteredReserved",
+                     "meteredFixedOne128", "meteredFixedPair128", "meteredFixedMany80",
+                     "meteredFixedModest80"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
