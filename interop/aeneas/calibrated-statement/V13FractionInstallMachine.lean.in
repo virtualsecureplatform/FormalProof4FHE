@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirConcreteV13Protocol (prove)
+open WhirHonestChain (Nonces)
+
+open control (Account Installer)
+variable {n : ℕ} {V : Type} (small : n ≤ Usize.max) (db : Fin n → Option V)
+    (i : Fin n) (j : Usize) (hj : j.val = i.val)
+
+local notation "Entries" => verifierSlots small db
+
+variable {T P D Q : Type} (f : Installer T P D Q V) (state after : T) (acct : Account)
+    (slots : Slice (Option (P × Bytes32 × D)))
+local notation "Call" => control.prepare f acct slots Entries j state
+
+theorem installStopped (closed : acct.stopped = true) : Call = ok (none,Entries,state) := by
+  simp only [control.prepare,closed,↓reduceIte]
+
+theorem installOutside (outside : n ≤ j.val) : Call = ok (none,Entries,state) := by
+  have high : j ≥ (Entries).len := by
+    change (Entries).len.val ≤ j.val
+    rw [cacheLength]
+    exact outside
+  simp [control.prepare,high]
+
+include hj in
+theorem installOccupied (item : V) (taken : db i = some item) :
+    Call = ok (none,Entries,state) := by
+  cases h : acct.stopped
+  · simp only [control.prepare,h,cacheInside small db i j hj,Slice.index_mut_usize,
+      cacheRead small db i j hj,taken,bind_tc_ok,core.option.Option.is_some,↓reduceIte,
+      cacheUnchanged small db i j hj _ taken]
+    rfl
+  · exact installStopped small db j f state acct slots h
+
+include hj in
+theorem installEmpty (vacant : db i = none) (empty : installed slots j = ok none) :
+    Call = ok (none,Entries,state) := by
+  cases h : acct.stopped
+  · simp only [control.prepare,h,cacheInside small db i j hj,Slice.index_mut_usize,
+      cacheRead small db i j hj,vacant,bind_tc_ok,core.option.Option.is_some,↓reduceIte,
+      empty,cacheUnchanged small db i j hj _ vacant]
+    rfl
+  · exact installStopped small db j f state acct slots h
+
+end
+end v13_kernel

@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirConcreteV13Protocol (prove)
+open WhirHonestChain (Nonces)
+
+open control (Account Installer)
+variable {n : ℕ} {V : Type} (small : n ≤ Usize.max) (db : Fin n → Option V)
+    (i : Fin n) (j : Usize) (hj : j.val = i.val)
+
+local notation "Entries" => verifierSlots small db
+
+theorem cacheLength : (Entries).len.val = n := by
+  rw [Slice.len_val]
+  exact List.length_ofFn
+
+include hj in
+theorem cacheInside : ¬ (j ≥ (Entries).len) := by
+  change ¬ j.val ≥ (Entries).len.val
+  rw [cacheLength,hj]
+  exact Nat.not_le.mpr i.isLt
+
+include hj in
+theorem cacheRead : Slice.index_usize Entries j = ok (db i) := by
+  have lt : j.val < (List.ofFn db).length := by rw [List.length_ofFn,hj]; exact i.isLt
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem (show j.val < (Entries).val.length from lt)]
+  change ok ((List.ofFn db)[j.val]'lt) = _
+  rw [List.getElem_ofFn]
+  exact congrArg (fun k => ok (db k)) (Fin.ext hj)
+
+include hj in
+theorem cacheSet (item : Option V) :
+    (Entries).set j item = verifierSlots small (Function.update db i item) := by
+  apply Subtype.ext
+  change (List.ofFn db).set j.val item = List.ofFn (Function.update db i item)
+  rw [hj]
+  apply List.ext_getElem
+  · simp
+  · intro z hz hz'
+    rw [List.getElem_set,List.getElem_ofFn,List.getElem_ofFn]
+    split
+    next eq => subst z; rw [Function.update_self]
+    next ne => rw [Function.update_of_ne (by intro eq; exact ne (congrArg Fin.val eq.symm))]
+
+include hj in
+theorem cacheUnchanged (item : Option V) (stored : db i = item) :
+    (Entries).set j item = Entries := by
+  rw [cacheSet small db i j hj,← stored,Function.update_eq_self]
+
+end
+end v13_kernel

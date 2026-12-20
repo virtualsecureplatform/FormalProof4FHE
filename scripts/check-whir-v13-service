@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "eeb8f5c4fd602924bf0c99bbabb47edf8ad910568c6eb44b9b889a365c7d8d8b"
+    registered_digest = "ab6ab073338a9504752a13f5b74bc291a3d661b6627d1c6cf145b5b2402840ed"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
-        "v13/rows/session.rs": "32d0e024c776b4e95e250df51f9339f4e55df84ef047e38a6f92353173e508b8",
+        "v13/rows/session.rs": "f694456a2e9a59fdb1f1307da0b8f83a31516e6faa7465245cbfea0d9e84cfcb",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1768,7 +1768,9 @@ def main():
                        "V13FractionControlContract.lean.in", "V13FractionControlDeploy.lean.in",
                        "V13FractionControlHybrid.lean.in", "V13FractionViewLayout.lean.in",
                        "V13FractionViewRead.lean.in", "V13FractionViewDecision.lean.in",
-                       "V13FractionViewPass.lean.in",
+                       "V13FractionViewPass.lean.in", "V13FractionInstallIndex.lean.in",
+                       "V13FractionInstallMachine.lean.in", "V13FractionInstallWrite.lean.in",
+                       "V13FractionInstallRun.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2508,7 +2510,11 @@ def main():
                      "paidClientExact", "clientSecurity", "clientLifetime", "fixedClientExact",
                      "clientEndToEnd", "relativeLayoutIff", "LocalSpec.layout", "LocalSpec.decoded",
                      "LocalSpec.recognized", "LocalSpec.spelling", "LocalSpec.delivered",
-                     "LocalSpec.verdict", "ServiceConfig.checkedReply", "ServiceConfig.readyView"):
+                     "LocalSpec.verdict", "ServiceConfig.checkedReply", "ServiceConfig.readyView",
+                     "cacheLength", "cacheInside", "cacheRead", "cacheSet", "cacheUnchanged",
+                     "installStopped", "installOutside", "installOccupied", "installEmpty",
+                     "installFailed", "installOnce", "prepareOutside", "prepareVacant", "prepareTaken",
+                     "Preparation.written"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
