@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+include access in
+theorem merkleJoin (level : U8) (idx : U32) (x y : AuthHash)
+    (tag : Array U8 2#usize) (offset : Array U8 4#usize)
+    (make : parent level idx = ok (tag,offset)) :
+    merkle.join ops domain level idx x y =
+      ok (baseArray (digest w
+        (octets tag.val ++ octets offset.val ++ (octets x.val ++ octets y.val)))) := by
+  have z : (0#usize).val = 0 := rfl
+  have n : (134#usize).val = 134 := rfl
+  have l : tag.to_slice.val.length = 2 := Array.length_eq tag
+  have c : offset.to_slice.val.length = 4 := Array.length_eq offset
+  have r : x.to_slice.val.length = 64 := Array.length_eq x
+  have s : y.to_slice.val.length = 64 := Array.length_eq y
+  let a := Array.repeat 134#usize 0#u8
+  obtain ⟨i,b,put1,j1,h1⟩ := groupPut a 0#usize tag.to_slice [] rfl (by omega)
+  obtain ⟨i2,b2,put2,j2,h2⟩ := groupPut _ _ offset.to_slice _ h1 (by omega)
+  obtain ⟨i3,b3,put3,j3,h3⟩ := groupPut _ _ x.to_slice _ h2 (by omega)
+  obtain ⟨i4,b4,put4,j4,h4⟩ := groupPut _ _ y.to_slice _ h3 (by omega)
+  rw [List.take_of_length_le (by rw [Array.length_eq]; omega),List.nil_append,
+    List.append_assoc (_ ++ _)] at h4
+  simp only [merkle.join,make,Array.to_slice_mut,lift,bind_tc_ok,a] at *
+  simp only [put1,put2,put3,put4,bind_tc_ok]
+  obtain ⟨out,call,data⟩ := access.read
+    (((((a.from_slice b).from_slice b2).from_slice b3).from_slice b4).to_slice)
+  rw [call]
+  apply congrArg ok
+  apply wireRecovery
+  rw [data,baseArrayExact,Array.to_slice,h4]
+  rfl
+
+end
+end v13_kernel

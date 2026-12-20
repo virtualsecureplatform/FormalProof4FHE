@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirHonestSiblings (Layer)
+
+include access in
+theorem parentDigest (l : U8) (i : U32) (a b : Digest) :
+    merkle.join ops domain l i (baseArray a) (baseArray b) =
+      ok (baseArray (digest w (joinFrame l i a b))) := by
+  obtain ⟨tag,offset,call,_⟩ := parentExact l i a b
+  rw [merkleJoin access l i _ _ tag offset call,baseArrayExact,baseArrayExact]
+  simp only [joinFrame,call]
+
+/-- Each parallel pass evaluates one node at every position of the
+    smaller layer. These operations can run in any order. -/
+inductive MerklePass {D : Type} (ops : ForkOracle D) (domain : D) :
+    ℕ → ℕ → Layer → AuthHash → ℕ → Prop where
+  | root (l : ℕ) (f : Layer) :
+      MerklePass ops domain 0 l f (baseArray (f 0)) 0
+  | parents {h l k : ℕ} {f next : Layer} {out : AuthHash}
+      (level : U8) (height : level.val = l+1)
+      (step : ∀ i : Fin (2^h), ∃ j : U32, j.val = i.val ∧
+        merkle.join ops domain level j (baseArray (f (2*i.val)))
+          (baseArray (f (2*i.val+1))) = ok (baseArray (next i.val)))
+      (tail : MerklePass ops domain h (l+1) next out k) :
+      MerklePass ops domain (h+1) l f out (2^h + k)
+
+theorem MerklePass.count {h l k : ℕ} {f : Layer} {out : AuthHash}
+    (path : MerklePass ops domain h l f out k) :
+    k = 2^h - 1 := by
+  induction path with
+  | root => rfl
+  | @parents h l k _ _ _ _ _ _ _ ih =>
+    have pos : 0 < 2^h := by positivity
+    rw [pow_succ]
+    omega
+
+include access in
+theorem parentLayers (h l : ℕ) (f : Layer) (depth : l+h ≤ 19) :
+    MerklePass ops domain h l f (baseArray (reduceLayers w h l f)) (2^h - 1) := by
+  induction h generalizing l f with
+  | zero => exact .root _ _
+  | succ h ih =>
+    have pos : 0 < 2^h := by positivity
+    have count : 2^(h+1) - 1 = 2^h + (2^h - 1) := by rw [pow_succ]; omega
+    let lev := U8.ofNatCore ((l+1) % 256) (Nat.mod_lt _ (by decide))
+    have bound : lev.val = l+1 := by
+      dsimp only [lev]
+      rw [U8.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+    rw [count,reduceLayers]
+    refine .parents lev bound ?_ (ih (l+1) (nextLayer w (l+1) f) (by omega))
+    intro i
+    have fit : i.val < 2^32 := i.isLt.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
+    let idx := U32.ofNatCore (i.val % 2^32) (Nat.mod_lt _ (by decide))
+    refine ⟨idx,?_,parentDigest access lev idx _ _⟩
+    dsimp only [idx]
+    rw [U32.ofNatCore_val_eq,Nat.mod_eq_of_lt fit]
+
+end
+end v13_kernel

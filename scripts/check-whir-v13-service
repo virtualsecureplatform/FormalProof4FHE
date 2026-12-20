@@ -41,7 +41,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "1bc27b014428865e4323e8e2f092bd90729a5aaa118f1f42a4dd19d659bf076e"
+    base_digest = "941855e0022e4ab815931d299bf135d8906624d0113d44a40ae160f44ad2d854"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
+        "v13/rows.rs": "3fe7db584c03317e0f4783c8b208b709a49832c2a97f0e2b073d5c365c74c3d7",
         "v13/rows/session.rs": "cc8df1aad559e6aa268ca34bb0b1fd24a93b731381a4e7c60f56b01dd85c93f0",
     }
     for name, digest in service_sources.items():
@@ -1541,6 +1541,7 @@ def main():
                        "V13FractionAuthState.lean.in", "V13FractionAuthSolo.lean.in",
                        "V13FractionAuthOne.lean.in", "V13FractionAuthPair.lean.in",
                        "V13FractionAuthStep.lean.in", "V13FractionAuthGroup.lean.in",
+                       "V13FractionGroupPut.lean.in", "V13FractionMerkleJoin.lean.in",
                        "V13FractionAuthParent.lean.in", "V13FractionAuthLevel.lean.in",
                        "V13FractionAuthRoot.lean.in", "V13FractionAuthEnd.lean.in",
                        "V13FractionAuthWork.lean.in", "V13FractionAuthAdvance.lean.in",
@@ -1860,15 +1861,15 @@ def main():
                        "V13FractionSealLayout.lean.in", "V13FractionSealContext.lean.in",
                        "V13FractionSealDispatch.lean.in", "V13FractionSealStop.lean.in",
                        "V13FractionSealBackend.lean.in", "V13FractionRegistrySource.lean.in",
-                       "V13FractionRegistryDispatch.lean.in", "V13FractionGroupPut.lean.in",
-                       "V13FractionGroupFrame.lean.in", "V13FractionGroupMember.lean.in",
-                       "V13FractionGroupTrace.lean.in", "V13FractionGroupCount.lean.in",
-                       "V13FractionGroupData.lean.in", "V13FractionGroupWalk.lean.in",
-                       "V13FractionGroupRun.lean.in", "V13FractionGroupSources.lean.in",
-                       "V13FractionGroupPlan.lean.in", "V13FractionGroupInstall.lean.in",
-                       "V13FractionGroupPacket.lean.in", "V13FractionGroupSetup.lean.in",
-                       "V13FractionGroupRegistry.lean.in", "V13FractionGroupRates.lean.in",
-                       "V13FractionGroupService.lean.in",
+                       "V13FractionRegistryDispatch.lean.in", "V13FractionGroupFrame.lean.in",
+                       "V13FractionGroupMember.lean.in", "V13FractionGroupTrace.lean.in",
+                       "V13FractionGroupCount.lean.in", "V13FractionGroupData.lean.in",
+                       "V13FractionGroupWalk.lean.in", "V13FractionGroupRun.lean.in",
+                       "V13FractionGroupSources.lean.in", "V13FractionGroupPlan.lean.in",
+                       "V13FractionGroupInstall.lean.in", "V13FractionGroupPacket.lean.in",
+                       "V13FractionGroupSetup.lean.in", "V13FractionGroupRegistry.lean.in",
+                       "V13FractionGroupRates.lean.in", "V13FractionGroupService.lean.in",
+                       "V13FractionMerkleLayers.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2409,10 +2410,10 @@ def main():
                      "provedOutput", "provedChecked", "issueFields", "sendFields", "proverReadyBound",
                      "proverReady", "proveFields", "provedFields", "registeredProver", "nextGroup",
                      "groupSolo", "groupAdjacent", "groupOne", "groupTwo", "groupAdvance",
-                     "verifyGroupLoop", "verifyGroup", "hashEncoding", "knownHash", "hashCall",
-                     "authParent", "authLevelLoop", "authLevel", "hashEqual", "lastNode", "noMore",
-                     "treeDone", "AuthWork.extracted", "authShape", "groupReady", "authAdvance",
-                     "authRun", "checkTree", "readMapping", "wordSeries", "quarticSeries",
+                     "verifyGroupLoop", "verifyGroup", "groupPut", "merkleJoin", "hashEncoding",
+                     "knownHash", "hashCall", "authParent", "authLevelLoop", "authLevel", "hashEqual",
+                     "lastNode", "noMore", "treeDone", "AuthWork.extracted", "authShape", "groupReady",
+                     "authAdvance", "authRun", "checkTree", "readMapping", "wordSeries", "quarticSeries",
                      "extensionSeries", "authBaseBytes", "authMaskBytes", "authExtensionBytes",
                      "leafLoop", "authLeaves", "authPathRun", "orderedLeaf", "checkOpening",
                      "extLeafRead", "ordinalBlock", "extReads", "extCheckProgram", "checkExtension",
@@ -2748,7 +2749,7 @@ def main():
                      "sealedInstalled", "sealedTypedStop", "sealedWireStop", "claimedBinding",
                      "claimedDecision", "claimedMethods", "selectedTyped", "selectedBytes",
                      "typedBackendExact", "wireBackendExact", "ServiceConfig.installedInvokeExact",
-                     "ServiceConfig.registeredAccept", "ServiceConfig.registeredBytesAccept", "groupPut",
+                     "ServiceConfig.registeredAccept", "ServiceConfig.registeredBytesAccept",
                      "groupFrame", "groupHeaderBytes", "groupMember", "BindingWalk.run", "groupNext",
                      "BindingWalk.counters", "groupMessageSize", "groupMemberRead", "groupWrite",
                      "bindingSteps", "groupStored", "groupRun", "GroupRun.fill", "groupRestore",
@@ -2758,7 +2759,8 @@ def main():
                      "publishedGroupsBound", "publishedUnique", "bindKeyExact", "bindPacketExact",
                      "boundRegistryExact", "boundTypedExact", "boundBytesExact", "KeyWork.charge",
                      "JobWork.charge", "KeyWork.totals", "JobWork.totals", "ServiceConfig.groupKey",
-                     "ServiceConfig.groupPacket", "ServiceConfig.boundInvokeExact"):
+                     "ServiceConfig.groupPacket", "ServiceConfig.boundInvokeExact", "parentDigest",
+                     "MerklePass.count", "parentLayers"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

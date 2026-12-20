@@ -56,17 +56,10 @@ theorem authParent (x y : AuthHash) (small : i.val < 2^32) :
   have width : (UScalar.cast .U32 i).val = i.val := by
     rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show i.val < 2^UScalarTy.U32.numBits from small)]
   erw [width,← hashEncoding x,← hashEncoding y] at msg
-  have plan := ((emitBlockExact tag).seq (emitBlockExact offset)).seq
-    ((emitBlockExact x).seq (emitBlockExact y))
-  obtain ⟨out,go,content⟩ := plan.2 (Vec.new U8) (by change 134 ≤ Usize.max; scalar_tac)
-  have ready := hashCall w access out _ (content.trans msg)
-  have pass := congrArg (fun v : Result (Vec U8) => do
-    let buf ← v
-    ops.read64 domain (Vec.deref buf)) go
-  simp only [bind_tc_ok,bind_assoc] at pass
-  have finish := pass.trans ready
-  simp only [whir_parent,lift,bind_tc_ok,call]
-  exact finish
+  have ready := merkleJoin access h (UScalar.cast .U32 i) x y tag offset call
+  rw [msg] at ready
+  simp only [whir_parent,lift,bind_tc_ok]
+  exact ready
 
 end
 end v13_kernel
