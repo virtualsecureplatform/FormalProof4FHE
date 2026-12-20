@@ -13,6 +13,29 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitOrderMix : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.side,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.pair,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.force_pair,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.fixed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.counts,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.bounded,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.shift,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.block,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.parity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.smaller,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.distinct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.separate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.cross,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.extend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.select,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.witness,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.number,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMix.layers]
+
 private def pbsAuditCircuitLevelSix : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.bound,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.major,
@@ -7068,6 +7091,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitOrderMix,
     pbsAuditCircuitLevelSix,
     pbsAuditCircuitTwoWeights,
     pbsAuditCircuitMixedCount,

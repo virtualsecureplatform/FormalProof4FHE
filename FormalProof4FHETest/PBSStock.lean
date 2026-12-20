@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLevelSixRefine
+import FormalProof4FHE.TFHE.PBSOrderMixPoint
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2324,6 +2324,10 @@ example (ha : LevelSix.fits rows bits t g 48) :
       g * (1/2^40) :=
   LevelSix.certified rows bits t 48 (by decide) (by decide) g hn ha
 end
+
+set_option exponentiation.threshold 100000 in
+example : PhaseSum.cost (1/2^5415) (Fintype.card Z) (5*16) ((272^16)^2758) ≤
+    1/2^(4689*16) := OrderMix.number 16
 end Conventional
 
 namespace ThreeNand

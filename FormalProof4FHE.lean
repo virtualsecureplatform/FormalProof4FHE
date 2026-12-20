@@ -4394,6 +4394,14 @@ import FormalProof4FHE.TFHE.PBSLevelSixRisk
 import FormalProof4FHE.TFHE.PBSLevelSixStock
 import FormalProof4FHE.TFHE.PBSLevelSixCertificate
 import FormalProof4FHE.TFHE.PBSLevelSixRefine
+import FormalProof4FHE.TFHE.PBSOrderMixPair
+import FormalProof4FHE.TFHE.PBSOrderMixBound
+import FormalProof4FHE.TFHE.PBSOrderMixFixed
+import FormalProof4FHE.TFHE.PBSOrderMixPaths
+import FormalProof4FHE.TFHE.PBSOrderMixBlock
+import FormalProof4FHE.TFHE.PBSOrderMixOrder
+import FormalProof4FHE.TFHE.PBSOrderMixSelect
+import FormalProof4FHE.TFHE.PBSOrderMixPoint
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal
