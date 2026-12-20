@@ -2263,7 +2263,8 @@ def main():
                        "V13FractionOwnedClientImage.lean.in", "V13FractionOwnedClientCommand.lean.in",
                        "V13FractionOwnedClientRemote.lean.in", "V13FractionOwnedVerifierStorage.lean.in",
                        "V13FractionOwnedVerifierCharges.lean.in",
-                       "V13FractionOwnedVerifierPrepare.lean.in",
+                       "V13FractionOwnedVerifierPrepare.lean.in", "V13FractionOwnedSessionCall.lean.in",
+                       "V13FractionOwnedSessionStep.lean.in", "V13FractionOwnedSessionStart.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3594,7 +3595,8 @@ def main():
                      "clientPublic", "ServiceConfig.ownedCommandExact", "ServiceConfig.ownedClientExact",
                      "HostMemory.view_owners", "OwnedService.owners_view", "HostMemory.ownersInjective",
                      "preparedAmounts", "preparedSnapshot", "preparedEntries", "preparedInvoke",
-                     "preparedUnchanged"):
+                     "preparedUnchanged", "ServiceConfig.ownedCallExact", "ServiceConfig.ownedHostExact",
+                     "ServiceConfig.ownedBeginExact", "ServiceConfig.ownedResult"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

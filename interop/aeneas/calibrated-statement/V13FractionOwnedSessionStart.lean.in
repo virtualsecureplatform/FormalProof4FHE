@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+
+open control (Client Prepared)
+open resources (CappedResources)
+open work (TransformWork PrivateWork NativeNttWork OracleWork WorkBound)
+open mining (MiningWork)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+
+
+variable (s : OwnedService T)
+
+theorem ServiceConfig.ownedBeginExact :
+    c.ownedBegin ops maker host fuel state initial entropy balance width policy bank =
+      (do let (last,after) ← c.streamBegin ops maker host fuel state initial entropy balance
+            width policy bank
+          ok (last,after.owners)) := by
+  simp only [ownedBegin,streamBegin,registeredStart,Prepared.new,Client.new,
+    bind_assoc,bind_tc_ok]
+  apply stepEq
+  rintro ⟨entries,limit⟩ _
+  apply stepEq
+  rintro ⟨rows,acct⟩ _
+  exact c.ownedHostExact ops maker host fuel state bank
+    ⟨⟨acct,rows.deref,entropy⟩,entries.deref,(initial,limit)⟩
+
+theorem ServiceConfig.ownedResult {last : S} :
+    c.ownedBegin ops maker host fuel state initial entropy balance width policy bank = ok (last,s) ↔
+      c.streamBegin ops maker host fuel state initial entropy balance width policy bank =
+        ok (last,s.view) := by
+  rw [c.ownedBeginExact ops maker host fuel state initial entropy balance width policy bank]
+  constructor
+  · intro h
+    obtain ⟨⟨a,t⟩,run,eq⟩ := (returnedBind ..).mp h
+    cases Result.ok.inj eq
+    exact run
+  intro run
+  rw [run,bind_tc_ok]
+  rfl
+end
+end v13_kernel
