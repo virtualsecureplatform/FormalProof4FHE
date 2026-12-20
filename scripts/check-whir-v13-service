@@ -2273,7 +2273,9 @@ def main():
                        "V13FractionOwnedRateAdvice.lean.in", "V13FractionKeyAdapterLift.lean.in",
                        "V13FractionKeyAdapterCapped.lean.in", "V13FractionKeyAdapterPrepare.lean.in",
                        "V13FractionKeyAdapterInvoke.lean.in", "V13FractionKeyAdapterBridge.lean.in",
-                       "V13FractionKeyAdapterEntry.lean.in",
+                       "V13FractionKeyAdapterEntry.lean.in", "V13FractionKeyedServicePort.lean.in",
+                       "V13FractionKeyedServiceExact.lean.in", "V13FractionKeyedServiceRoutes.lean.in",
+                       "V13FractionKeyedServiceInvoices.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3613,7 +3615,10 @@ def main():
                      "registeredOwnerIndexed", "serialOwnerWithAdvice", "indexedOwnerWithAdvice",
                      "wrapAssoc", "InstallerWrap.capped", "InstallerWrap.prepare",
                      "InstallerWrap.install", "InstallerWrap.invoke", "InstallerWrap.cached",
-                     "singleWrap", "bankWrap", "serialEntry", "bankEntry"):
+                     "singleWrap", "bankWrap", "serialEntry", "bankEntry", "ServiceConfig.portCallExact",
+                     "ServiceConfig.portHostExact", "ServiceConfig.portBeginExact",
+                     "ServiceConfig.serialRoute", "ServiceConfig.indexedRoute", "ServiceConfig.serialAPI",
+                     "ServiceConfig.indexedAPI", "ServiceConfig.serialKeyed", "ServiceConfig.indexedKeyed"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

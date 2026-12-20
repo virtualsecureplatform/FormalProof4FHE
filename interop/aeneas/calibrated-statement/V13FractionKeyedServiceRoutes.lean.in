@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Active" => ServiceConfig.framedKey tmp dst m c ops spec
+
+theorem ServiceConfig.serialRoute :
+    serialPort Active =
+      installerPort (c.framedSerial tmp dst m ops spec) (fun _ => none) := by
+  funext cache client index rng
+  exact serialEntry index cache client Active () rng
+
+theorem ServiceConfig.indexedRoute :
+    indexedPort Active =
+      installerPort (c.framedIndexed tmp dst m ops spec) streamCount := by
+  funext cache client index bank
+  exact bankEntry index cache client Active () bank
+
+theorem ServiceConfig.serialAPI (rng : R) :
+    c.portBegin ops host fuel state rng entropy balance width policy (serialPort Active) =
+      c.ownedBegin ops (c.framedSerial tmp dst m ops spec) host fuel state rng entropy
+        balance width policy (fun _ => none) :=
+  c.portBeginExact _ _ _ _ _ _ _ _ _ _ _ (c.serialRoute ops tmp dst m spec)
+
+theorem ServiceConfig.indexedAPI (bank : Slice R) :
+    c.portBegin ops host fuel state bank entropy balance width policy (indexedPort Active) =
+      c.ownedBegin ops (c.framedIndexed tmp dst m ops spec) host fuel state bank entropy
+        balance width policy streamCount :=
+  c.portBeginExact _ _ _ _ _ _ _ _ _ _ _ (c.indexedRoute ops tmp dst m spec)
+end
+end v13_kernel
