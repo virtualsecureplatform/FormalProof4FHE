@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+theorem hostLifetime (cap : b.val ≤ 2^48) :
+    ideal μ n (hostFailure b fit small f) ≤ 1 / 2^80 := by
+  refine (hostSecurity b fit small μ f).trans ((ENNReal.div_le_div_right
+    (Nat.cast_le.mpr cap) _).trans (le_of_eq ?_))
+  rw [Nat.cast_pow,Nat.cast_ofNat,ENNReal.div_eq_div_iff
+    (by positivity) (by finiteness) (by positivity) (by finiteness),mul_one,← pow_add]
+
+def activationFault (fuel : ℕ) := {x : Ω × Raw n |
+  x.2 ∈ fault fit (f x.1).key ((f x.1).tree fit fuel) b.val}
+
+theorem activationRisk (fuel : ℕ) :
+    ideal μ n (activationFault b fit f fuel) ≤ (b.val : ENNReal) / 2^128 :=
+  mix μ (fun o => fault fit (f o).key ((f o).tree fit fuel) b.val) _
+    (fun o => WhirNativeFractionActivationPublic.security fit _ _ _)
+
+def fixedAttempt (fuel : ℕ) :=
+  {x : Seed Ω n | (plug H x).2 ∈ failedInteraction b fit small (f x.1) fuel}
+
+def fixedHostFailure := plug H ⁻¹' hostFailure b fit small f
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem fixedAttemptLe (fuel : ℕ) :
+    fixedAttempt b fit small f H fuel ⊆ plug H ⁻¹' activationFault b fit f fuel := by
+  intro x bad mask good
+  exact bad ((f x.1).covered b fit small _ fuel mask good)
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem fixedAttemptMono : Monotone (fixedAttempt b fit small f H) := by
+  intro i j le x bad
+  exact failureMono b fit small (f x.1) le bad
+
+end
+end v13_kernel
