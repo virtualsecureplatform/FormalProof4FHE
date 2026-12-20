@@ -1826,6 +1826,9 @@ def main():
                        "V13FractionBranchPaired.lean.in", "V13FractionBranchExecuted.lean.in",
                        "V13FractionBranchSamples.lean.in", "V13FractionCaptureCalls.lean.in",
                        "V13FractionCaptureRun.lean.in", "V13FractionCapturePrefix.lean.in",
+                       "V13FractionCaptureRow.lean.in", "V13FractionCaptureHistogram.lean.in",
+                       "V13FractionCaptureBalanced.lean.in", "V13FractionCaptureCommit.lean.in",
+                       "V13FractionCapturePublic.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2624,7 +2627,9 @@ def main():
                      "FracFront.rhoSize", "comparisonReturned", "FracProduction.returned",
                      "terminalRotationRun", "terminalSwitchingRun", "FracComparisons.executed",
                      "RetainedStages.sampled", "putStart", "putOutput", "FracTapePath.executes",
-                     "storePhaseExact", "recordPhasesExact", "RecordIssued.same"):
+                     "storePhaseExact", "recordPhasesExact", "RecordIssued.same", "recoverOutside",
+                     "preserveTail", "BaseRowPath.counted", "recoverRotation", "recoverSwitching",
+                     "BasePaths.counted", "commitRowsExact", "capturedOutputExact", "capturedFramesExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
