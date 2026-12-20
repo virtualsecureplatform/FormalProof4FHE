@@ -2216,7 +2216,9 @@ def main():
                        "V13FractionEntryRecorded.lean.in", "V13FractionEntryBill.lean.in",
                        "V13FractionAuditAsk.lean.in", "V13FractionAuditCall.lean.in",
                        "V13FractionAuditRun.lean.in", "V13FractionAuditOrdered.lean.in",
-                       "V13FractionAuditTotal.lean.in",
+                       "V13FractionAuditTotal.lean.in", "V13FractionInvoiceOrder.lean.in",
+                       "V13FractionInvoiceUse.lean.in", "V13FractionInvoiceHistory.lean.in",
+                       "V13FractionInvoiceFrom.lean.in", "V13FractionInvoicePrograms.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3504,7 +3506,10 @@ def main():
                      "selectedTicketExact", "projectedDebit", "TicketReady.dispatched",
                      "TicketReady.played", "ServiceConfig.invokeChecks", "queryDebit", "CheckStep.empty",
                      "CheckStep.join", "CallInputs.checks", "ServiceConfig.auditProjection",
-                     "OrderedRun.checkPrices", "ticketsBelow", "CheckStep.traffic"):
+                     "OrderedRun.checkPrices", "ticketsBelow", "CheckStep.traffic", "PaidCall.admitted",
+                     "FundedPrefix.admitted", "PublishedTraffic.audited",
+                     "PublishedTraffic.issuedOutputs", "OrderedRun.invoice",
+                     "ServiceConfig.serialInvoice", "ServiceConfig.indexedInvoice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
