@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+/-- Zero extend a buffer past the range written by the machine. -/
+def unpackBank {n : Usize} (a : Array U64 n) : Memory := fun i =>
+  if h : i < n.val then
+    ((a.val[i]'(by rw [a.property]; exact h)).val : NativeFields.Goldilocks)
+  else 0
+
+set_option maxHeartbeats 50000 in
+theorem unpackWithin (a : Memory) (n : Usize) (i : ℕ) (hi : i < n.val) :
+    unpackBank (bankMemory a n) i = a i := by
+  unfold unpackBank
+  rw [dite_eq_left hi]
+  simp only [bankMemory,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq]
+  exact ZMod.natCast_zmod_val (a i)
+
+set_option maxHeartbeats 50000 in
+theorem unpackSource (c : WhirGateLayout.Circuit equations gates 11) (a : Memory) :
+    unpackBank (bankMemory (balanced c a) 32768#usize) = balanced c a := by
+  funext i
+  by_cases hi : i < (32768#usize).val
+  · exact unpackWithin _ _ i hi
+  unfold unpackBank
+  rw [dite_eq_right hi]
+  change ¬i < 32768 at hi
+  have lim : WhirStageWeights.blind 3 + 4 ≤ 32768 := by decide
+  have outside : ¬ (WhirStageWeights.blind 3 ≤ i ∧ i < WhirStageWeights.blind 3 + 4) := by omega
+  have bound : gates + 1 ≤ 8192 := by decide
+  have large : ¬ i / 4 < gates + 1 := by omega
+  rw [balanced,dite_eq_right outside,WhirPbsWord.memory,dite_eq_right large]
+
+end
+end v13_kernel

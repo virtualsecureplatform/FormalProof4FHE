@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+/-- A gate job keeps the linear transcript and the exact sparse
+column. The prover can return early before allocating its large table. -/
+structure RecordedGate where
+  claims : RecordedClaims
+  linear : LinearWords
+  first : Four
+  column : SparseWords
+
+def firstClaim (x : RecordedClaims × LinearWords) : Result (Option RecordedGate) := do
+  let a := x.1.installed
+  let l := a.data.l
+  let r := a.data.r
+  let some terms ← lanes.ledger.column x.2.2.1 l.fst l.layers.deref r.fst r.layers.deref | ok none
+  let some (claim,col) ← lanes.ledger.claim (a.words 3) terms | ok none
+  return some ⟨x.1,x.2,claim,col⟩
+
+def beginRecorded (a : ActiveRows) : Result (Option RecordedGate) := do
+  let some x ← startRecorded w tmp a | ok none
+  firstClaim x
+
+def proveRecorded (v : RecordedGate) : Result (Option (RecordedClaims × GatePackage)) := do
+  let a := v.claims.installed
+  let some out ← installedRounds (E).live (E).domain (E).desc (a.words 0) a.gs.deref
+    (a.words 3) v.linear.1 v.first v.linear.2.2 tmp.equality tmp.core | ok none
+  return some (v.claims,⟨v.linear.2.1,v.column,out⟩)
+
+set_option maxRecDepth 4096 in
+theorem gateSplit (a : RecordedClaims) (r : LinearWords) (g : GatePackage)
+    (h : gateRecorded w tmp (a,r) = ok (some (a,g))) :
+    ∃ mid, firstClaim (a,r) = ok (some mid) ∧ proveRecorded w tmp mid = ok (some (a,g)) := by
+  rcases r with ⟨post,z,trials⟩
+  simp only [gateRecorded,installedGate,returnedBind,Option.exists,Prod.exists,
+    Result.ok.injEq,Option.some.injEq,reduceCtorEq,and_false,false_or] at h
+  obtain ⟨_,⟨terms,path,claim,col,got,out,run,rfl⟩,same⟩ := h
+  change ok _ = ok _ at same
+  cases (Prod.mk.inj (Option.some.inj (Result.ok.inj same))).2
+  refine ⟨⟨a,(post,z,trials),claim,col⟩,?_,?_⟩
+  · simp only [firstClaim,path,got,bind_tc_ok]
+    rfl
+  · simp only [proveRecorded,run,bind_tc_ok]
+    rfl
+
+end
+end v13_kernel

@@ -1794,6 +1794,11 @@ def main():
                        "V13FractionAttemptGate.lean.in", "V13FractionAttemptFold.lean.in",
                        "V13FractionAttemptRounds.lean.in", "V13FractionAttemptRun.lean.in",
                        "V13FractionAttemptStops.lean.in", "V13FractionAttemptAbort.lean.in",
+                       "V13FractionNativeDecode.lean.in", "V13FractionNativeInstall.lean.in",
+                       "V13FractionNativeLinear.lean.in", "V13FractionNativeShare.lean.in",
+                       "V13FractionNativeInitExact.lean.in", "V13FractionNativeStart.lean.in",
+                       "V13FractionNativeReady.lean.in", "V13FractionNativeBridge.lean.in",
+                       "V13FractionNativeMixed.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2570,7 +2575,9 @@ def main():
                      "streamAttemptMono", "streamAttemptLe", "streamLifetime", "streamCoupling",
                      "streamEndToEnd", "returnedBind", "gateStepsExact", "foldStepsExact",
                      "roundStepsExact", "proofStepsExact", "gateStopExact", "foldStopExact",
-                     "roundStopExact", "proofStopExact", "ProofSteps.unique"):
+                     "roundStopExact", "proofStopExact", "ProofSteps.unique", "unpackWithin",
+                     "unpackSource", "activeWords", "installExact", "startRecordedExact", "gateSplit",
+                     "gateBridge", "sharedBridge"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
