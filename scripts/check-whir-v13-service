@@ -2151,6 +2151,9 @@ def main():
                        "V13FractionAttemptInputRecorded.lean.in", "V13FractionAttemptInputChild.lean.in",
                        "V13FractionAttemptInputFork.lean.in", "V13FractionAttemptInputGateStart.lean.in",
                        "V13FractionAttemptInputInstall.lean.in", "V13FractionAttemptInputSuffix.lean.in",
+                       "V13FractionAttemptPeakShift.lean.in", "V13FractionAttemptPeakTable.lean.in",
+                       "V13FractionAttemptPeakTables.lean.in", "V13FractionAttemptPeakWhen.lean.in",
+                       "V13FractionAttemptPeakRead.lean.in", "V13FractionAttemptPeakChild.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3384,7 +3387,9 @@ def main():
                      "inputInstalledGate", "inputGateLinear", "recordUpper", "sourceUpper",
                      "childOutputSize", "inputChild", "returnedForkSize", "inputGateChild", "inputStart",
                      "inputBeginGate", "inputProveGate", "inputBase", "inputCommit", "inputInstall",
-                     "inputGates", "inputAttempt"):
+                     "inputGates", "inputAttempt", "retryInduct", "inputShift", "inputTable",
+                     "inputTableStep", "inputTables", "InputSpec.afterSome", "inputRead",
+                     "lookupParentSize", "inputLookupChild"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
