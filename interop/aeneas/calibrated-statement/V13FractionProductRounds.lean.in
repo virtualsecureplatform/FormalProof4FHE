@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+def productDelta (pair : Pair) (acc : Acc) (i : Fin 728) : Acc :=
+  fun h j => readSigned (acc h) j (angle (pair.1.mask i + pair.2.mask i)) - acc h j
+
+abbrev SavedState := Acc × List SavedRound
+abbrev ProductRoundState := Acc × List SavedRound × ProductScratch
+
+def productCapture (state : ProductRoundState) (i : Fin 728) : Result ProductRoundState := do
+  let delta := productDelta pair state.1 i
+  let (value,scratch) ← runProduct built cpu e (blindLayout (key.blind i) delta) state.2.2
+  ok (state.1 + value, state.2.1 ++ [⟨state.1,delta,value⟩], scratch)
+
+def productRounds : RotationRound (Key × Pair) ProductRoundState where
+  advance env k state :=
+    if h : k.val < 728 then productCapture built cpu e env.1 env.2 state ⟨k.val,h⟩
+    else ok state
+
+def pairedState (x : SavedState) (s : ProductScratch) : ProductRoundState := (x.1,x.2,s)
+
+def blindCalled (acc : Acc) (i : Fin 728) (buf next : ProductScratch) :=
+  let delta := productDelta pair acc i
+  ProductRun built cpu e (blindLayout (key.blind i) delta) buf next
+    (blindProduct built cpu (key.blind i) delta)
+
+theorem productCaptureExact (x : SavedState) (i : Fin 728) :
+    ∃ next, productCapture built cpu e key pair (pairedState x buf) i =
+      ok (pairedState (capture built cpu key pair x i) next) ∧
+      blindCalled built cpu e key pair x.1 i buf next := by
+  let delta := productDelta pair x.1 i
+  obtain ⟨next,go,work⟩ := productRunExact built cpu e (blindLayout (key.blind i) delta) buf
+  rw [blindSum] at go work
+  refine ⟨next,?_,work⟩
+  unfold delta at go
+  simp only [productCapture,pairedState,go,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

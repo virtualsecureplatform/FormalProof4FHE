@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+theorem blindFactor (table : BlindKey) (delta : Acc) (half src : Bool)
+    (t : Fin 8) (k : Fin 16) (eq : k.val = 8 * src.toNat + t.val) :
+    let l := blindLayout table delta
+    planForward built cpu.digit (laneDigit (l.column k.val) l.bits (l.index k.val)) *
+      planForward built cpu.key (l.rows k.val half) =
+    planForward built cpu.digit (laneDigit (delta src) 8#usize (wordIndex t.val (by omega))) *
+      planForward built cpu.key (table src t half) := by
+  intro l
+  have rem : k.val % 8 = t.val := by cases src <;> simp only [Bool.toNat_false,Bool.toNat_true] at eq <;> omega
+  have branch : decide (8 ≤ k.val) = src := by
+    cases src <;> simp only [Bool.toNat_false,Bool.toNat_true] at eq
+    · exact decide_eq_false (by omega)
+    · exact decide_eq_true (by omega)
+  have input : decide (k.val / 8 = 1) = src := by
+    cases src <;> simp only [Bool.toNat_false,Bool.toNat_true] at eq
+    · exact decide_eq_false (by omega)
+    · exact decide_eq_true (by omega)
+  have row : l.rows k.val = table src t := by
+    change table (decide (8 ≤ k.val)) _ = _
+    rw [branch]
+    exact congrArg (table src) (Fin.ext rem)
+  have arg : l.column k.val = delta src := congrArg delta input
+  have col : l.index k.val = wordIndex t.val (by omega) := by
+    apply UScalar.eq_of_val_eq
+    rw [ProductLayout.index,indexVal,indexVal]
+    exact rem
+  rw [row,arg,col]
+  rfl
+
+theorem flatBlindSum {M : Type} [AddCommMonoid M] (f : ℕ → M) (g : Bool → Fin 8 → M)
+    (agree : ∀ (src : Bool) (t : Fin 8) (k : Fin 16), k.val = 8 * src.toNat + t.val → f k.val = g src t) :
+    ∑ i ∈ Finset.range 16, f i = ∑ b, ∑ i, g b i := by
+  rw [← Fin.sum_univ_eq_sum_range,Fintype.sum_bool,
+    Fin.sum_univ_add (a := 8) (b := 8),add_comm]
+  apply congrArg₂ (· + ·)
+  · apply Finset.sum_congr rfl
+    intro j _
+    exact agree true j (Fin.natAdd 8 j) rfl
+  · apply Finset.sum_congr rfl
+    intro j _
+    exact agree false j (Fin.castAdd 8 j) (by simp)
+
+theorem blindSum (table : BlindKey) (delta : Acc) :
+    (blindLayout table delta).output built cpu = blindProduct built cpu table delta := by
+  funext half
+  rw [ProductLayout.output,blindProduct,ProductLayout.accumulated,blindWidth]
+  apply congrArg (planInverse built cpu.inverse)
+  exact flatBlindSum _ _ (blindFactor built cpu table delta half)
+
+end
+end v13_kernel

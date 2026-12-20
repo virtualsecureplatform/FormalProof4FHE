@@ -1899,7 +1899,10 @@ def main():
                        "V13FractionProductPlan.lean.in", "V13FractionProductLayout.lean.in",
                        "V13FractionProductStored.lean.in", "V13FractionProductOne.lean.in",
                        "V13FractionProductStep.lean.in", "V13FractionProductWalk.lean.in",
-                       "V13FractionProductComplete.lean.in",
+                       "V13FractionProductComplete.lean.in", "V13FractionProductProfile.lean.in",
+                       "V13FractionProductBlind.lean.in", "V13FractionProductExecution.lean.in",
+                       "V13FractionProductRounds.lean.in", "V13FractionProductChain.lean.in",
+                       "V13FractionProductRecorded.lean.in", "V13FractionProductEnd.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2822,7 +2825,11 @@ def main():
                      "productOfFn", "packedProduct", "ProductLayout.lengths", "ProductLayout.digits",
                      "packedPair", "productLookup", "ProductLayout.loaded", "ProductLayout.succ",
                      "ProductData.address", "ProductData.advance", "ProductWalk.checked",
-                     "ProductData.walk", "ProductData.complete"):
+                     "ProductData.walk", "ProductData.complete", "blindWidth", "switchingWidth",
+                     "switchingSum", "blindFactor", "flatBlindSum", "blindSum", "ProductRows.value",
+                     "productRunExact", "productCaptureExact", "controlsRemaining", "productSweep",
+                     "sweepRecorded", "capturedAccumulator", "originalTrace", "productFinishExact",
+                     "productOutput", "productPBSExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

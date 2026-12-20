@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+abbrev ProductScratch := {a : Slice U64 // a.val.length = 1024}
+
+def zeroDigit : ProductScratch := ⟨packProduct 0,(packedProduct 0).length⟩
+
+def pairValue (y : ProductPair) : Acc := fun b =>
+  rowValue (Vec.deref (y.val[b.toNat]?.getD (productVec (packProduct 0))))
+
+theorem ProductRows.value {v : Acc} (h : ProductRows result v) : pairValue result = v := by
+  obtain ⟨a,b,rfl,one,two⟩ := h
+  funext t
+  cases t
+  · change rowValue (Vec.deref (productVec a)) = v false
+    rw [(productVector _).1,one.value]
+  · change rowValue (Vec.deref (productVec b)) = v true
+    rw [(productVector _).1,two.value]
+
+def runProduct (buf : ProductScratch) : Result (Acc × ProductScratch) := do
+  let (out,scratch) ← product.multiply productWord e.plan () (l.stored built cpu) l.source
+    l.bits l.levels (packPair 0) buf.val
+  if room : scratch.val.length = 1024 then ok (pairValue out,⟨scratch,room⟩)
+  else fail .panic
+
+def ProductRun (buf next : ProductScratch) (value : Acc) :=
+  ∃ out, product.multiply productWord e.plan () (l.stored built cpu) l.source l.bits l.levels
+    (packPair 0) buf.val = ok (out,next.val) ∧ ProductRows out value ∧
+    ProductReceipt built cpu e l (l.stored built cpu) l.source (packPair 0) buf.val out next.val
+
+theorem productRunExact (buf : ProductScratch) :
+    ∃ next, runProduct built cpu e l buf = ok (l.output built cpu,next) ∧
+      ProductRun built cpu e l buf next (l.output built cpu) := by
+  obtain ⟨out,scratch,run,work,value,len⟩ :=
+    (l.loaded built cpu).complete built cpu e l (packedPair 0) buf.property
+  exact ⟨⟨scratch,len⟩,by simp only [runProduct,run,bind_tc_ok,dite_eq_left len,value.value],
+    out,run,value,work⟩
+
+end
+end v13_kernel

@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+def blindLayout (table : BlindKey) (delta : Acc) : ProductLayout where
+  bits := 8#usize
+  levels := 8#usize
+  width := 2
+  profile := .inl ⟨rfl,rfl,rfl⟩
+  input := fun j => delta (decide (j = 1))
+  rows := fun j => table (decide (8 ≤ j)) ⟨j%8,by omega⟩
+
+def switchingLayout (table : SwitchKey) (mask : Polynomial) : ProductLayout where
+  bits := 5#usize
+  levels := 13#usize
+  width := 1
+  profile := .inr ⟨rfl,rfl,rfl⟩
+  input := fun _ => -mask
+  rows := fun j => table ⟨j%13,by omega⟩
+
+theorem blindWidth (table : BlindKey) (delta : Acc) : (blindLayout table delta).size = 16 := rfl
+theorem switchingWidth (table : SwitchKey) (mask : Polynomial) :
+    (switchingLayout table mask).size = 13 := rfl
+
+theorem switchingSum (table : SwitchKey) (mask : Polynomial) :
+    (switchingLayout table mask).output built cpu = switchProduct built cpu table mask := by
+  funext half
+  rw [ProductLayout.output,switchProduct,ProductLayout.accumulated,switchingWidth,
+    ← Fin.sum_univ_eq_sum_range]
+  apply congrArg (planInverse built cpu.inverse)
+  apply Finset.sum_congr rfl
+  intro t _
+  have level : (switchingLayout table mask).index t.val = wordIndex t.val (by omega) := by
+    apply UScalar.eq_of_val_eq
+    rw [ProductLayout.index,indexVal,indexVal]
+    exact Nat.mod_eq_of_lt t.isLt
+  have row : (switchingLayout table mask).rows t.val = table t := by
+    apply congrArg table
+    exact Fin.ext (Nat.mod_eq_of_lt t.isLt)
+  rw [level,row]
+  rfl
+
+end
+end v13_kernel

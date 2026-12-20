@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+/-- Each transition consumes the exact scratch returned by the
+preceding call. The saved rounds carry the same accumulator,
+difference and product as the commitment source. -/
+inductive ProductChain (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key) (pair : Pair) :
+    List (Fin 728) → SavedState → ProductScratch → ProductScratch → Prop where
+  | nil (x d) : ProductChain built cpu e key pair [] x d d
+  | step {i is} {x : SavedState} {d mid last} (run : blindCalled built cpu e key pair x.1 i d mid)
+      (tail : ProductChain built cpu e key pair is (capture built cpu key pair x i) mid last) :
+      ProductChain built cpu e key pair (i::is) x d last
+
+theorem controlsRemaining (n : ℕ) (i j : Usize) (h : i.val + (n+1) = 728)
+    (hi : i.val < 728) (hj : j.val = i.val + 1) (hn : j.val + n = 728) :
+    remaining i (n+1) h = ⟨i.val,hi⟩ :: remaining j n hn := by
+  unfold remaining
+  rw [List.ofFn_succ]
+  apply congrArg (List.cons (⟨i.val,hi⟩ : Fin 728))
+  apply congrArg List.ofFn
+  funext k
+  apply Fin.ext
+  dsimp only [Fin.val_succ]
+  omega
+
+theorem productSweep (x : SavedState) (n : ℕ) (i : Usize) (h : i.val + n = 728) :
+    ∃ d, blind_rounds_loop (productRounds built cpu e) (key,pair) (pairedState x buf) i =
+        ok (pairedState ((remaining i n h).foldl (capture built cpu key pair) x) d) ∧
+      ProductChain built cpu e key pair (remaining i n h) x buf d := by
+  induction n generalizing i x buf with
+  | zero =>
+    have stop : ¬i < 728#usize := by change ¬i.val < 728; omega
+    have done : remaining i 0 h = [] := List.ofFn_zero
+    rw [done,List.foldl_nil]
+    refine ⟨buf,?_,.nil ..⟩
+    unfold blind_rounds_loop
+    rw [loop]
+    simp only [blind_rounds_loop.body,ite_eq_right stop]
+  | succ n ih =>
+    have hi : i.val < 728 := by omega
+    obtain ⟨j,go,inc⟩ := productNext (i := i) (k := ⟨i.val,by omega⟩) rfl
+    rw [controlsRemaining n i j h hi inc (by omega),List.foldl_cons]
+    let k : Fin 728 := ⟨i.val,hi⟩
+    obtain ⟨mid,run,step⟩ := productCaptureExact built cpu e key pair buf x k
+    obtain ⟨d,rest,chain⟩ := ih mid (capture built cpu key pair x k) j (by omega)
+    refine ⟨d,?_,.step step chain⟩
+    unfold blind_rounds_loop
+    rw [loop]
+    unfold k at run
+    simp only [blind_rounds_loop.body,ite_eq_left (show i < 728#usize from hi),productRounds,
+      dite_eq_left hi,run,bind_tc_ok,go]
+    exact rest
+
+end
+end v13_kernel
