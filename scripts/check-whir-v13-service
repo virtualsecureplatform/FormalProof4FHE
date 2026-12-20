@@ -1808,6 +1808,9 @@ def main():
                        "V13FractionPassFinal.lean.in", "V13FractionPassLife.lean.in",
                        "V13FractionPassDriver.lean.in", "V13FractionPassStages.lean.in",
                        "V13FractionPassExtract.lean.in", "V13FractionPassExact.lean.in",
+                       "V13FractionOutputPath.lean.in", "V13FractionOutputBase.lean.in",
+                       "V13FractionOutputExt.lean.in", "V13FractionOutputEmit.lean.in",
+                       "V13FractionOutputStep.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2593,7 +2596,9 @@ def main():
                      "RoundNonce.nonceRun", "RoundReply.replyRun", "RoundResult.stored",
                      "RoundResult.shiftRun", "RoundResult.middleRun", "FinalReply.finalRun",
                      "carryPackedRun", "stageDriver", "rustPure", "carryPackedExact", "openWithExact",
-                     "stageDriverExact"):
+                     "stageDriverExact", "OpeningOrder.executed", "TreeOpening.executed", "baseFour",
+                     "BaseTreeReads.executed", "extRead", "extReadPacked", "RoundResult.row",
+                     "RoundResult.opening", "StageWritten.emits"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

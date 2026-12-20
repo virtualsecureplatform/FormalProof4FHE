@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (fft : Row → FFTBackend) (a : Rows) (mf : MaskFFT) (m : Memory)
+
+def rowOpeningAt (j : Row) (ids : Ids) (plan : NodePlan) :=
+  readStored w (depth := 15#usize) le_rfl copyBase (baseWords ∘ baseCells (fft j) (a j))
+    (baseLeaves w (fft j) (a j)) ids plan
+
+def maskBlocks (ids : Ids) (plan : NodePlan) :=
+  readStored w (depth := 15#usize) le_rfl copyMask (maskWords ∘ maskCells mf m)
+    (maskLeaves w mf m) ids plan
+
+def emitBasePaths (draws : Array Usize T) : Result body.Base := do
+  let (v,p) ← makePlan 15#usize draws
+  let (r0,a0) ← rowOpeningAt w fft a 0 v p
+  let (r1,a1) ← rowOpeningAt w fft a 1 v p
+  let (r2,a2) ← rowOpeningAt w fft a 2 v p
+  let (r3,a3) ← rowOpeningAt w fft a 3 v p
+  let (mask,tail) ← maskBlocks w mf m v p
+  return openingBase ![r0,r1,r2,r3] mask ![a0,a1,a2,a3] tail
+
+theorem baseFour {A : Type} (f : Row → A) : ![f 0,f 1,f 2,f 3] = f := by
+  funext j
+  fin_cases j <;> rfl
+
+theorem BaseTreeReads.executed {tab : WhirGroupSlots.Table} {out : body.Base}
+    (make : OpeningOrder 15#usize draws query ids plan)
+    (h : BaseTreeReads (q := query) (v := ids) (p := plan) w a mf m fft tab out) :
+    emitBasePaths w fft a mf m draws = ok out := by
+  obtain ⟨r,mask,nodes,tail,rfl,success,final⟩ := h.issued
+  have row (j : Row) : rowOpeningAt w fft a j ids plan = ok (r j,nodes j) :=
+    TreeOpening.executed w (success j)
+  have endAt : maskBlocks w mf m ids plan = ok (mask,tail) := TreeOpening.executed w final
+  simp only [emitBasePaths,OpeningOrder.executed make,bind_tc_ok,row,endAt,baseFour]
+  rfl
+
+end
+end v13_kernel
