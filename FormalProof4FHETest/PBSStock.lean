@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTritPoint
+import FormalProof4FHE.TFHE.PBSFringeRange
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1877,6 +1877,21 @@ example (loop : Bool) (y : Smooth.Space) (m : Rectangle.Marks) :
   Trit.uniform loop y m
 
 example : Fintype.card Trit.Ticket = 2^7 * 284416 := Trit.ticket_card
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2539) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Fringe.arbitrary bits t 42 rows os (by decide) (by decide) h
+
+example : Fringe.whole 84 2539 2539 := by decide +kernel
+example : Fringe.whole 84 2540 2540 = false := by decide +kernel
+example : Fringe.whole 85 2538 2538 := by decide +kernel
+example : Fringe.whole 86 2530 2530 := by decide +kernel
+example : Fringe.whole 86 2531 2531 = false := by decide +kernel
+example : Fringe.whole 77 2505 1 := by decide +kernel
+example : Fringe.whole 77 2506 1 = false := by decide +kernel
+example : Fringe.whole 78 2503 1 := by decide +kernel
 end Conventional
 
 namespace ThreeNand

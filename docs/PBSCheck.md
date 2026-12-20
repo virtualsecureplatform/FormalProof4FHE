@@ -686,13 +686,13 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Accept.verify**](../FormalProof4FHE/TFHE/PBSAcceptCheck.lean)
+* [**Fringe.verify**](../FormalProof4FHE/TFHE/PBSFringeCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
   wire list, the rational estimate and the integer probability charge.
-  The [whole-program check](../FormalProof4FHE/TFHE/PBSAcceptBound.lean)
+  The [whole-program check](../FormalProof4FHE/TFHE/PBSFringeBound.lean)
   accepts every valid list of up to
-  [2,506 gates](#charging-rare-histories-at-each-cutoff) at `79 per-gate`,
-  2,505 at `84 per-gate` or 2,496 at `86 per-gate`.
+  [2,539 gates](#summing-the-charges-for-groups-of-requests) at `84 per-gate`,
+  2,538 at `85 per-gate` or 2,530 at `86 per-gate`.
   It tries the raw count first. A
   [linked list](#charging-the-observed-number-of-eliminations) also gets the
   chain estimate, including in the numbered format. The
@@ -703,7 +703,7 @@ NANDs of XOR. Wire 5 is their final result.
   gates followed by 3,237 linked gates fit at `84 per-gate`. If
   the initial checks fail, Lean also looks for linked gates after
   caching equal operand pairs in either order. The
-  [preservation proof](../FormalProof4FHE/TFHE/PBSAcceptScope.lean)
+  [preservation proof](../FormalProof4FHE/TFHE/PBSFringeBound.lean)
   keeps every previous positive verdict, including the depth-twelve
   test at `86 per-gate`, duplicate removal and compact ancestor tests.
   The numerical limits in the sections below describe individual
@@ -2948,6 +2948,74 @@ $(128\cdot284416/2^{32})^{394}\le 2^{-2711}$ per fixed target.
 This is a count on the comparison space. The
 [one-neighbor bound](../FormalProof4FHE/TFHE/PBSTritPoint.lean)
 then applies the proved second moment to the actual common ring tape.
+
+##### Summing the charges for groups of requests
+
+Let $G$ be the number of distinct NAND requests after sharing equal
+operand pairs. The event includes every wrong decoded output and every
+failure of the strict radius, across **all** outputs. All requests use
+one evaluation key. Wiring, fan-out and repeated ciphertexts are
+unrestricted within these size bounds.
+
+| Maximum $G$ | Strict output radius | Joint failure |
+|---:|---:|---:|
+| 2,539 | $1/84$ turn | $G/2^{40}$ |
+| 2,538 | $1/85$ turn | $G/2^{40}$ |
+| 2,530 | $1/86$ turn | $G/2^{40}$ |
+| 2,505 | $1/77$ turn | $2^{-40}$ |
+| 2,503 | $1/78$ turn | $2^{-40}$ |
+
+[The endpoint proofs](../FormalProof4FHE/TFHE/PBSFringeTable.lean)
+use exact rational comparisons. [The range theorem](../FormalProof4FHE/TFHE/PBSFringeRange.lean)
+includes all three targets $1/42$, $1/44$ and $1/48$ in the first
+and fourth rows. The $G/2^{40}$ guarantee is a bound on a union under
+the original key law. It does not require a $2^{-40}$ estimate after
+conditioning on any particular observed prefix.
+
+The [cyclic comparison](#counting-cyclic-rotations-and-signed-digit-records)
+costs $2^8$ at the newest endpoint. On each of the two older neighbors,
+raise the density cutoff by three bits. This cancels the factor $1/8$
+in the comparison for regular histories and saves six bits on the
+exceptional histories. [The second moment](../FormalProof4FHE/TFHE/PBSFringeSecond.lean)
+keeps both neighbors on the same ring tape. [The resulting sum](../FormalProof4FHE/TFHE/PBSFringeBands.lean)
+also accounts for histories first admitted at each cutoff.
+When the guard has failed, [averaging over cells](../FormalProof4FHE/TFHE/PBSFringeFill.lean)
+only completes the counting space. Every observed prefix agrees
+with the original computation.
+
+For a single output, write $b$ for the size of its dependency graph
+plus one. In a remaining set of $s$ requests, take the $a$ requests
+with the latest common endpoint. The ancestor count gives $a\le x=b-s$.
+[Removing the group](../FormalProof4FHE/TFHE/PBSFringePeel.lean) costs at most
+$$
+  a\,2^{21-i}+2^{-k}
+  \qquad (i\ge41,\quad s+a+i+2k\le2677).
+$$
+Fix $e\ge35$ with $b+3e\le2653$. For some $0\le j\le4$ use
+$i=e+22+2j$ and $k=e+1+\lfloor(x-a)/2\rfloor-j$.
+[The integer inequalities](../FormalProof4FHE/TFHE/PBSFringeSpend.lean)
+and [the probability calculation](../FormalProof4FHE/TFHE/PBSFringeSplit.lean)
+bound the charge by $a\,T(x+a)/(512\cdot 2^e)$ for the decreasing
+[table $T$](../FormalProof4FHE/TFHE/PBSFringeTariff.lean).
+The next group starts at $x+a$. Each charge therefore fits into the
+sum of $T$ on its own interval $(x,x+a]$. Since $b\le2548$,
+[the full sum](../FormalProof4FHE/TFHE/PBSFringeBalance.lean) from
+2 to 2,548 is at most $68\cdot512$.
+[Telescoping](../FormalProof4FHE/TFHE/PBSFringeTotal.lean) gives the
+factor 68 even if the graph has many more requests. The separate
+unit charge per request is still available for smaller graphs.
+
+With $G\le2547$, put $e=\lfloor(2652-G)/3\rfloor$ and
+$r=(2652-G)\bmod 3$. For the primitive one-gate charge $c$ at the
+chosen radius, [the checker uses](../FormalProof4FHE/TFHE/PBSFringeQuote.lean)
+$$
+ G c+\min(G,68)(6-r)2^{-e}.
+$$
+The geometric sum accounts for the different exponents available
+at earlier outputs. The proof covers the literal count and the
+count after caching. [The checker](../FormalProof4FHE/TFHE/PBSFringeCheck.lean)
+also retains the previous shape-specific tests. The size limits
+above are sufficient conditions. A larger circuit can still pass.
 
 ##### Charging rare histories at each cutoff
 

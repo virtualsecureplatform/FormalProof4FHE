@@ -519,9 +519,9 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
       let b := if joint then 1 else os.length
       let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
       let setup := "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
-        s!"theorem accepted : Accept.Passed {n} {d} {b} network := ⟨by decide +kernel⟩\n"
+        s!"theorem accepted : Fringe.Passed {n} {d} {b} network := ⟨by decide +kernel⟩\n"
       (n,d,b,40,setup,s!"Program.failure bits {t} {d} network",
-        s!"Accept.certified (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
+        s!"Fringe.certified (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted")
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
@@ -534,7 +534,9 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
         s!"Accept.{method} rows {t} (d := {d}) (g := {g}) (B := {b}) (b := {e}) bits accepted")
   let inputs := if n == 1 then "1 input" else s!"{n} inputs"
   let radius := (2^32-1)/d
-  let header := stockHeader "import FormalProof4FHE.TFHE.PBSAcceptScope\n"
+  let header := stockHeader (match p with
+    | .explicit .. => "import FormalProof4FHE.TFHE.PBSFringeRange\n"
+    | .chain .. => "import FormalProof4FHE.TFHE.PBSAcceptScope\n")
   let instanceProof := fun name rows =>
     s!"theorem {name}{arg} (bits : Fin {n} → Bool) :\n" ++
     s!"    (stockLaw {rows} {n}).real (Set.ofPred ({event})) ≤ {bound} / 2^{exponent} :=\n" ++
