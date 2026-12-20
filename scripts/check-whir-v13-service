@@ -1850,7 +1850,9 @@ def main():
                        "V13FractionSingleTrack.lean.in", "V13FractionSingleSchedule.lean.in",
                        "V13FractionSingleTrace.lean.in", "V13FractionSeriesOutput.lean.in",
                        "V13FractionSeriesPlan.lean.in", "V13FractionSeriesAdvance.lean.in",
-                       "V13FractionSeriesBound.lean.in",
+                       "V13FractionSeriesBound.lean.in", "V13FractionSerialQueue.lean.in",
+                       "V13FractionSerialWords.lean.in", "V13FractionSerialJobs.lean.in",
+                       "V13FractionSerialReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2714,7 +2716,10 @@ def main():
                      "recordJobs", "sameJobs", "ServiceConfig.schedule", "ServiceConfig.recover",
                      "noPadsCall", "noPadsRun", "noPadsStart", "noPadsNeeded", "jobListExact",
                      "ServicePlan.exactOrder", "privatePathOk", "privatePathJobs", "orderedJobs",
-                     "orderedRisk"):
+                     "orderedRisk", "ServiceConfig.straightSample", "ServiceConfig.straightFollows",
+                     "PrivateDraws.join", "JobDraws.used", "ServiceConfig.straightDraw",
+                     "HostRun.jobDraws", "HostExecution.serialLedger", "ServiceConfig.serialReportFor",
+                     "ServiceConfig.serialBefore", "ServiceConfig.serialSupply"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
