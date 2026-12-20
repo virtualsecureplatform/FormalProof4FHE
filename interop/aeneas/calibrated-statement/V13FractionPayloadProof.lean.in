@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+
+open WhirNativeFractionSentShape (BaseCount ExtCount)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirOtp (Memory)
+variable {be : Row → FFTBackend} {banks : Rows} {mf : MaskFFT} {m : Memory}
+    {W : Usize} {k h d : ℕ} {tag : U8} {fit : d ≤ h+k} {bits : h+k ≤ 20}
+    {slot : W.val = 2^k} {a : ℕ → WhirGoldFour.K} {raw : body.Proof}
+
+theorem returnedProofSize {packed : RetainedFinal}
+    (call : emitProof w be banks mf m packed = ok raw) :
+    variableBytes (proofRep.read raw) ≤ 409184 := by
+  unfold emitProof at call
+  obtain ⟨base,p1,call⟩ := (returnedBind ..).mp call
+  obtain ⟨second,p2,call⟩ := (returnedBind ..).mp call
+  obtain ⟨third,p3,call⟩ := (returnedBind ..).mp call
+  obtain ⟨last,p4,call⟩ := (returnedBind ..).mp call
+  obtain ⟨one,_,call⟩ := (returnedBind ..).mp call
+  obtain ⟨two,_,call⟩ := (returnedBind ..).mp call
+  obtain ⟨three,_,call⟩ := (returnedBind ..).mp call
+  cases call
+  unfold openedAfter at p2 p3 p4
+  obtain ⟨as,ha,v⟩ := returnedBase (by decide) (by decide) p1
+  obtain ⟨bs,hb,r⟩ := returnedExt (by decide) (by decide) p2
+  obtain ⟨cs,hc,x⟩ := returnedExt (by decide) (by decide) p3
+  obtain ⟨ds,hd,y⟩ := returnedExt (by decide) (by decide) p4
+  rw [payloadExact _ (a := as) (b := bs) (c := cs) (d := ds) v r x y]
+  exact WhirNativeFractionSentShape.room ha hb hc hd
+end
+end v13_kernel

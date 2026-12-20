@@ -2190,7 +2190,12 @@ def main():
                        "V13FractionReturnKeep.lean.in", "V13FractionReturnPrepare.lean.in",
                        "V13FractionReturnCall.lean.in", "V13FractionReturnVisited.lean.in",
                        "V13FractionReturnStable.lean.in", "V13FractionReturnOutcome.lean.in",
-                       "V13FractionReturnPrograms.lean.in",
+                       "V13FractionReturnPrograms.lean.in", "V13FractionPayloadRange.lean.in",
+                       "V13FractionPayloadOrder.lean.in", "V13FractionPayloadCells.lean.in",
+                       "V13FractionPayloadBase.lean.in", "V13FractionPayloadRows.lean.in",
+                       "V13FractionPayloadExt.lean.in", "V13FractionPayloadProof.lean.in",
+                       "V13FractionPayloadIssued.lean.in", "V13FractionPayloadBytes.lean.in",
+                       "V13FractionPayloadAll.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3458,7 +3463,12 @@ def main():
                      "BoundDecisionAt.stays", "CacheAt.initial", "CacheBinding.enter",
                      "TryEdge.preserves", "ActionBinding.stays", "CallInputs.boundStep",
                      "OrderedRun.stable", "StableRun.positive", "ServiceConfig.serialBoundHistory",
-                     "ServiceConfig.indexedBoundHistory"):
+                     "ServiceConfig.indexedBoundHistory", "inVec", "gatherRange", "returnedPlan",
+                     "returnedRead", "returnedBaseCount", "returnedBase", "returnedExt",
+                     "returnedProofSize", "returnedPublicationSize", "guardedSize",
+                     "AttemptOutcome.smallReturn", "AttemptWords.smallReturn", "BilledJob.smallReturn",
+                     "BilledPath.smallReturns", "CappedTraffic.smallReturns",
+                     "DeliveredTraffic.smallReturns"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

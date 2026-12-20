@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+
+open WhirNativeFractionSentShape (BaseCount ExtCount)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirOtp (Memory)
+variable {be : Row → FFTBackend} {banks : Rows} {mf : MaskFFT} {m : Memory}
+    {W : Usize} {k h d : ℕ} {tag : U8} {fit : d ≤ h+k} {bits : h+k ≤ 20}
+    {slot : W.val = 2^k} {a : ℕ → WhirGoldFour.K} {raw : body.Proof}
+
+theorem returnedExt {out : body.Opening W} (many : 0 < T.val) (few : T.val ≤ 106)
+    (run : emitExtension w mf h k tag fit bits slot short a draws = ok out) :
+    ∃ js, Usable depth.val T.val js ∧
+      ExtCount ((openingRep k W slot).read out) depth.val js := by
+  unfold emitExtension at run
+  obtain ⟨⟨ids,ps⟩,setup,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨data,nodes⟩,call,run⟩ := (returnedBind ..).mp run
+  cases run
+  obtain ⟨valid,blocks,paths⟩ := returnedRead many few setup call
+  exact ⟨_,valid,(List.length_map ..).trans blocks,(List.length_map ..).trans paths⟩
+end
+end v13_kernel
