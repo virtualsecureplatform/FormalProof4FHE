@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+/-- The simulation can recover the candidate fields from public data alone.
+No installed prefix, verifier result or private state is used here. -/
+def inspectedBytes (a : Input) (h : a.length ≤ Usize.max) : Vec U8 :=
+  ⟨a.map replayByte,by rw [List.length_map];exact h⟩
+
+theorem inspectedOctets (a : Input) (h : a.length ≤ Usize.max) :
+    octets (inspectedBytes a h).val = a := by
+  change (a.map replayByte).map _ = a
+  rw [List.map_map]
+  exact List.map_id _
+
+def wireReadBody (a : Input) : Option body.Body :=
+  if h : a.length ≤ Usize.max then
+    match transport.complete boundedStore (Vec.deref (inspectedBytes a h)) with
+    | ok b => b
+    | _ => none
+  else none
+
+theorem wireReadBodyExact (a : Input) (b : body.Body) :
+    wireReadBody a = some b ↔ a.length ≤ Usize.max ∧ a = bodyBytes (bodyRep.read b) := by
+  unfold wireReadBody
+  split
+  · rename_i h
+    have spec := (wireComplete boundedStoreEmpty (Vec.deref (inspectedBytes a h))).some b
+    change _ ↔ octets (inspectedBytes a h).val = _ at spec
+    rw [inspectedOctets] at spec
+    rw [and_iff_right h,← spec]
+    cases transport.complete boundedStore (Vec.deref (inspectedBytes a h)) <;> simp
+  · rename_i h
+    simp [h]
+
+def wireInspect (s : Slice U8) : Option body.Fields := do
+  if s.val.length > 532009 then none else
+    let (pre,suf) ← readSized (octets s.val)
+    if hp : pre.length ≤ Usize.max then
+      (wireReadBody suf).map (body.Fields.mk (inspectedBytes pre hp))
+    else none
+
+end
+end v13_kernel

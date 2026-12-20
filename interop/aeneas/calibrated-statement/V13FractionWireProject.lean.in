@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob) (idx : U64)
+    (salt : Bytes32)
+local notation "RawV" => wireVerifier w ha hg
+local notation "TypedV" => localVerifier w ha hg
+local notation "MsgAt" => ServiceRequest.mk (Submitted.inputs req) (Submitted.output req) v
+local notation "Entries" => verifierSlots small db
+local notation "Online" => Domain.Online idx salt
+
+/-- A proof-only field value for the negative branch. This branch always
+fails at the input comparison in the typed model. No such proof is built in Rust. -/
+def rejectedFields : body.Fields :=
+  let z := Array.repeat 4#usize 0#u64
+  let digest := Array.repeat 64#usize 0#u8
+  let q := Array.repeat 3#usize z
+  let four := Array.repeat 4#usize z
+  let stage (n : Usize) : body.Stage n := ⟨Array.repeat n q,digest,z,0#u64⟩
+  let path (n : Usize) : body.Opening n := ⟨Vec.new _,Vec.new _⟩
+  let base : body.Base := ⟨Array.repeat 4#usize (Vec.new _),Vec.new _,Vec.new _,Vec.new _⟩
+  ⟨Vec.new _,⟨⟨z,Array.repeat 11#usize four,four⟩,Array.repeat 12#usize z,
+    Array.repeat 4#usize ⟨digest,0#u32,0#u32⟩,0#u16,digest,z,
+    ⟨stage _,stage _,stage _,q,base,path _,path _,
+      ⟨Array.repeat 64#usize z,0#u64,path _⟩⟩⟩⟩
+
+def rejectedWords : Inputs := Array.repeat 1458#usize 18446744073709551615#u64
+
+theorem rejectedMismatch (p : Pair) : pack p ≠ rejectedWords := by
+  intro same
+  have eq := packedWord p 0
+  rw [same] at eq
+  have val := congrArg UScalar.val eq
+  rw [encodeWord,U64.ofNatCore_val_eq] at val
+  have high : NativeFields.goldilocksModulus ≤ (cell rejectedWords 0).val := by decide
+  exact Nat.not_le.mpr (ZMod.val_lt _) (val ▸ high)
+
+def Submitted.project : ServiceRequest :=
+  match wireInspect req.fields with
+  | none => ⟨rejectedWords,req.output,rejectedFields⟩
+  | some a => ⟨req.inputs,req.output,a⟩
+
+theorem Submitted.projectProper (wire : ProperTransfer req.fields v) :
+    req.project = MsgAt := by rw [Submitted.project,(wireInspectExact _ _).mpr wire]
+
+theorem Submitted.projectBad (bad : ¬ ∃ a, ProperTransfer req.fields a) :
+    req.project = ⟨rejectedWords,req.output,rejectedFields⟩ := by
+  unfold Submitted.project
+  cases h : wireInspect req.fields with
+  | none => rfl
+  | some a => exact (bad ⟨a,(wireInspectExact _ _).mp h⟩).elim
+
+theorem Submitted.projectMatch (p : Pair) (eq : req.project.inputs = pack p) :
+    ∃ a, ProperTransfer req.fields a ∧ req.project = ⟨req.inputs,req.output,a⟩ := by
+  by_cases good : ∃ a, ProperTransfer req.fields a
+  · obtain ⟨a,proper⟩ := good
+    exact ⟨a,proper,req.projectProper a proper⟩
+  · rw [req.projectBad good] at eq
+    exact (rejectedMismatch p eq.symm).elim
+
+end
+end v13_kernel

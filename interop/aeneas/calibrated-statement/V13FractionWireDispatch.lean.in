@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob) (idx : U64)
+    (salt : Bytes32)
+local notation "RawV" => wireVerifier w ha hg
+local notation "TypedV" => localVerifier w ha hg
+local notation "MsgAt" => ServiceRequest.mk (Submitted.inputs req) (Submitted.output req) v
+local notation "Entries" => verifierSlots small db
+local notation "Online" => Domain.Online idx salt
+
+variable (key : Trusted) (b : U128) (z : Stored) (cmd : Cmd Submitted)
+    (j : Usize) (tab : Slice Stored)
+local notation "Wire" => wireBackend w ha hg small db
+local notation "Typed" => preparedBackend w ha hg small db
+
+def wireCommand : Cmd ServiceRequest :=
+  match cmd with
+  | .Register p => .Register p
+  | .Submit m => .Submit m.project
+
+theorem wireReserve : reserve (wireCommand cmd) = reserve cmd := by cases cmd <;> rfl
+
+theorem wireStepProper (wire : ProperTransfer req.fields v) :
+    step Wire key b idx salt z (.Submit req) =
+      step Typed key b idx salt z (.Submit MsgAt) := by
+  simp only [step,wireBackend,preparedBackend,matches_submitted,
+    wireInstalled w ha hg req v small db idx _ wire]
+
+theorem wireStepBad (bad : ¬ ∃ a, ProperTransfer req.fields a) :
+    step Wire key b idx salt z (.Submit req) =
+      step Typed key b idx salt z (.Submit req.project) := by
+  rw [req.projectBad bad]
+  cases z with
+  | none => rfl
+  | some cell =>
+    obtain ⟨p,t,packet⟩ := cell
+    simp only [step,wireBackend,preparedBackend,matches_submitted,
+      wireInstalledMalformed w ha hg req small db idx t bad,matchesExact,
+      flagNo (rejectedMismatch p),Bool.false_eq_true,↓reduceIte,bind_tc_ok,ite_self]
+
+theorem wireStep :
+    step Wire key b idx salt z cmd =
+      step Typed key b idx salt z (wireCommand cmd) := by
+  cases cmd with
+  | Register p => rfl
+  | Submit m =>
+    change step _ _ _ _ _ _ (.Submit m) = step _ _ _ _ _ _ (.Submit m.project)
+    by_cases h : ∃ a, ProperTransfer m.fields a
+    · obtain ⟨a,wire⟩ := h
+      rw [m.projectProper a wire]
+      exact wireStepProper w ha hg m a small db idx salt key b z wire
+    · exact wireStepBad w ha hg m small db idx salt key b z h
+
+/-- Equality of the entire return value and the updated slice, with no
+preconditions on the registry contents, index or available credit. -/
+theorem wireDispatch :
+    dispatch Wire key b tab j salt cmd =
+      dispatch Typed key b tab j salt (wireCommand cmd) := by
+  simp only [dispatch,wireStep]
+
+end
+end v13_kernel

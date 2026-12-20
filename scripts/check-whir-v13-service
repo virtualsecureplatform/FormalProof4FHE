@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "7a5299877aa97ac78281dc6627b0cd675a1b16915cf1f042520e95c6ef50b28d"
+    linear_digest = "14215835f57da9f8859541cdee9a63969f3ebeb5fb6425a5d4d10277bf715391"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
-        "v13/rows/session.rs": "6b0f94f78c2a4e1436c041c41c90f0fb8322f49c5fdd2d061368549e7082ba40",
+        "v13/rows/session.rs": "17d4353de92a5b342e206b82c08dab8943a42506df4f847afd4a569341068aef",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1743,6 +1743,10 @@ def main():
                        "V13FractionWireIssued.lean.in", "V13FractionWireSizeSum.lean.in",
                        "V13FractionWireSizeModel.lean.in", "V13FractionWireSizeParts.lean.in",
                        "V13FractionWireSize.lean.in", "V13FractionWireEncode.lean.in",
+                       "V13FractionWireVerifier.lean.in", "V13FractionWireInstalled.lean.in",
+                       "V13FractionWireInspect.lean.in", "V13FractionWireInspection.lean.in",
+                       "V13FractionWireProject.lean.in", "V13FractionWireDispatch.lean.in",
+                       "V13FractionWireAccepted.lean.in", "V13FractionWireReplay.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2422,7 +2426,14 @@ def main():
                      "wireVecTotal", "totalPaths", "totalRows", "baseShapeBytes", "openingShapeBytes",
                      "wireCountedBody", "wirePlus", "wireTimes", "wireBaseSize", "wireOpeningSize",
                      "wireBodySize", "wireFieldsSize", "wireEncodeBody", "wireEncodeFields",
-                     "PayloadCost.send"):
+                     "PayloadCost.send", "wireVerifyResponse", "wireVerifyBytes", "wireVerifyNone",
+                     "wireAccepts", "wireAcceptsTyped", "wireAcceptsMalformed", "wireChoose",
+                     "wireChooseMalformed", "wireInstalled", "wireInstalledMalformed", "inspectedOctets",
+                     "wireReadBodyExact", "wireInspectExact", "rejectedMismatch",
+                     "Submitted.projectProper", "Submitted.projectBad", "Submitted.projectMatch",
+                     "wireReserve", "wireStepProper", "wireStepBad", "wireStep", "wireDispatch",
+                     "ServiceConfig.wireCall", "ServiceConfig.wireAccepted", "ServiceConfig.wireSubmit",
+                     "ServiceConfig.wireReplay", "Preparation.submitBytes"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
