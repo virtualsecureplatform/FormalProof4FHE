@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSEighthStock
+import FormalProof4FHE.TFHE.PBSRelationBandsStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2104,6 +2104,37 @@ example (h : Eighth.fits rows bits t g) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   Eighth.certified rows bits t 48 (by decide) (by decide) g hn h
+end
+
+open scoped Classical in
+example {n : ℕ} (cs : Fin n → Native.Cipher) (d : ℕ) :
+    ((Harmonic.residual (Harmonic.requests cs)).filter (Quarter.grid d)).card ≤
+      2^(d * Greedy.gaps cs) := Greedy.grid cs d
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (os : List Op) (hl : Fiber.linked os) (hg : 5325 ≤ os.length)
+include hl hg
+
+example : Greedy.loss rows bits t os ≤ 230/2^40 := Greedy.rank rows bits t os hl hg
+end
+
+example : RelationBands.pad 5517 = 999 := by decide
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (os : List Op)
+
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+    os.length * (1/2^190) + RelationBands.risk rows bits t os + 1/2^47 :=
+  RelationBands.arbitrary rows bits t os 42 Hybrid.budget42
+
+example (hl : Fiber.linked os) (hn : os.length ≤ 5517) (h : RelationBands.fits rows bits t os 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+      os.length * (1/2^40) :=
+  RelationBands.certified rows bits t os 48 (by decide) (by decide) hl hn h
 end
 end Conventional
 

@@ -4586,6 +4586,88 @@ is at most $2^{-69}+2^{-131}$, within the displayed budget.
 The comparison vectors occur only in the proof. The actual circuit
 still uses one evaluation key and no refresh masks.
 
+##### Continuing after a dependent request
+
+A [greedy list](../FormalProof4FHE/TFHE/PBSGreedyPick.lean) scans all
+switch requests on the comparison record. It keeps request $j$ if
+some direction is zero on the preceding **kept** requests and one
+on $j$. The full circuit still uses every request. Write $b$ for the
+number kept and $m=G-b$. These are counts on a record, with no
+assumption that the program admits unit shifts at every step.
+[Two relations agreeing on the omitted positions agree everywhere](../FormalProof4FHE/TFHE/PBSGreedyPivots.lean).
+In particular, for each grid $d$ the [number of relations](../FormalProof4FHE/TFHE/PBSGreedyCount.lean)
+is at most $2^{dm}$. This is a bound using a particular list of
+directions. The list need not have maximal possible length.
+
+**Probability of a short list.** For *each* linked program with
+$G\ge5325$, with no upper limit on $G$, the comparison probability of
+$b<5268$ is [at most $230/2^{40}$](../FormalProof4FHE/TFHE/PBSGreedyStock.lean).
+This is a single charge for the whole list. The same bound controls
+failure of any of the grid counts with $m$ replaced by $G-5268$,
+simultaneously over all grids. For example at $G=5517$ the exponent
+for 16-bit words drops from $16\cdot372$ to $16\cdot249$.
+
+The proof fixes the ring tape, secret and evaluation errors.
+Sum the signed energy bounds over both choices of operand reuse
+and all low phases, multiplying by $2^{5413}$. The common ring tape
+makes this sum greater than $(3/8)^2$ with probability at most
+[$228/2^{40}$](../FormalProof4FHE/TFHE/PBSGreedyTape.lean). On the
+other tapes, at zero-based index $j>0$, the chance of missing a
+shift while below 5,268 kept requests is at most
+$$
+  \tfrac38(7/8)^{\max(0,5267-j)} .
+$$
+Indeed, the signed menu with $h<5268$ kept requests has size at
+most $2^{5516}(3/4)^{5516-h}$. Apply Cauchy–Schwarz and use $h\le j$.
+[Only the previous comparison vector varies](../FormalProof4FHE/TFHE/PBSGreedyFed.lean)
+at this step. The proof keeps the dependence of the list and the
+other operand on the entire earlier history.
+
+Multiply a running product by five on each such miss. Its expectation
+is bounded by
+[$\exp(12)(5/2)^{G-5268}$](../FormalProof4FHE/TFHE/PBSGreedyMoment.lean).
+If $b<5268$ the product is at least $5^{G-5268}$, allowing even the
+first request to be missed. Hence the remaining cost is at most
+$2^{18-(G-5268)}\le2^{-39}$. This argument uses no independence
+between misses.
+
+**A test for arbitrary programs.** Let
+$L=\lceil17G/100\rceil+61$. Use the gain product $D(k)$ of the
+quarter-turn calculation. Remove a nonzero relation if on some grid
+$d\in\{0,\ldots,16\}$ it has $D(k)\ge2^{dm+L}$.
+Let $r_{\rm all}$ be the probability on comparison records that the
+sum of $D(k)^{-1}$ over the remaining relations exceeds $2^{-L}$.
+Each of the 17 grids contributes at most $2^{-L}$ before the column
+changes. For the records passing the test, the
+[total cost](../FormalProof4FHE/TFHE/PBSRelationBandsCompare.lean)
+is at most $630\cdot18\cdot2^{-L}(9/8)^G\le2^{-47}$.
+For any fixed NAND wiring and any length the
+[shared-key estimate](../FormalProof4FHE/TFHE/PBSRelationBandsArbitrary.lean)
+is
+$$
+ P_G \le G 2^{-p}+r_{\rm all}+2^{-47}.
+$$
+For denominators $42,44,48,69,72$ the respective values of $p$ are
+$190,184,148,49,42$. The test concerns the same requests at all these
+radii. It also applies after caching equal operand pairs, with $G$
+the number of distinct requests.
+
+**Linked programs.** For $5325\le G\le5517$ define $r_{\rm link}$
+by including only records with $b\ge5268$ and no relation on at most
+922 coordinates. Then
+[the estimate becomes](../FormalProof4FHE/TFHE/PBSRelationBandsLinked.lean)
+$$
+ P_G \le r_{\rm link}+G(2^{-p}+2^{-44})+231/2^{40}.
+$$
+On those records, $L\le999$, and a remaining relation on grid $d$
+must have $D(k)<2^{249d+999}$. No quarter-turn relation survives.
+In particular [it suffices](../FormalProof4FHE/TFHE/PBSRelationBandsStock.lean)
+that $r_{\rm link}\le7G/2^{43}$ for denominators 42 through 69,
+or $5G/2^{43}$ for denominators 70 through 72.
+At shorter lengths the unconditional linked certificate applies.
+Neither probability test is proved for all programs. A large absolute
+sum in such a test need not imply any actual decryption failure.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

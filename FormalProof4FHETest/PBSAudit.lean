@@ -13,6 +13,64 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitRelationBands : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.small_pad,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.ceiling,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.numeric,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.bands,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.paid_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.remaining,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.narrow,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.selection,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.arbitrary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.compact,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.higher,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.active,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.losses,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.linked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.RelationBands.certified]
+
+private def pbsAuditCircuitGreedy : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.entry,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.succ,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.past,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.len,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.same,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.outside,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.grid,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.picked_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.positive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.stable,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.lower,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.detects,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.listed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.capacity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.bad,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.hit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.earlier,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.fresh,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.rate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.advance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.growth,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.late,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.moment,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.rate_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.rank,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Greedy.simultaneous]
+
 private def pbsAuditCircuitEighth : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Eighth.pair,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Eighth.small,
@@ -6580,6 +6638,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitRelationBands,
+    pbsAuditCircuitGreedy,
     pbsAuditCircuitEighth,
     pbsAuditCircuitLetters,
     pbsAuditCircuitPhaseSum,
