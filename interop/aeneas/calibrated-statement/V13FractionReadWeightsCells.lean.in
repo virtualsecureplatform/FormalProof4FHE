@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirInstanceFrame (weights weighted)
+open WhirBatchBridge (Data)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (col : Array Four N) (off : Usize)
+    (beta : Four) (a : PackedWords) (br : Array Four 1534#usize)
+    (ks : Array Four 255#usize) (g : PackedWords)
+    (sent : Fin 4 → Fin 4 → K)
+    (i : Usize)
+
+def rawWeightWord (j : ℕ) : Four :=
+  if lt : j < N.val then getArray id col ⟨j,lt⟩ else bankCell 0
+
+theorem rawWeightWordExact (lt : i.val < N.val) :
+    Array.index_usize col i = ok (rawWeightWord col i.val) := by
+  rw [rawWeightWord,dite_eq_left lt,verifyAccess i col lt]
+
+def rawWeightShort (j : ℕ) : K :=
+  if j < N.val then fromColumn (rawWeightWord col j)
+  else if hi : j < N.val + 4 then basis ⟨j-N.val,by omega⟩
+  else if off.val ≤ j then
+    if hi : j < off.val + 4 then basis ⟨j-off.val,by omega⟩ else 0
+  else 0
+end
+end v13_kernel

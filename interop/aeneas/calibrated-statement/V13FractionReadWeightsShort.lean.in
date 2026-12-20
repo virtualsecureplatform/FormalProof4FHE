@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirInstanceFrame (weights weighted)
+open WhirBatchBridge (Data)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (col : Array Four N) (off : Usize)
+    (beta : Four) (a : PackedWords) (br : Array Four 1534#usize)
+    (ks : Array Four 255#usize) (g : PackedWords)
+    (sent : Fin 4 → Fin 4 → K)
+    (i : Usize)
+
+theorem rawWeightShortExact (acc : K)
+    (fit : N.val + 4 ≤ 32768) (span : off.val + 4 ≤ 32768) :
+    lanes.opening.add_short (bankCell acc) beta col off i =
+      ok (bankCell (fromColumn beta * rawWeightShort col off i.val + acc)) := by
+  unfold lanes.opening.add_short rawWeightShort
+  by_cases first : i < N
+  · rw [ite_eq_left first,ite_eq_left (show i.val < N.val from first),
+      rawWeightWordExact col i first,bind_tc_ok,gateProductExact,decodeGateWord]
+  obtain ⟨a,ha,va⟩ := fracOffset N 4#usize fit
+  change a.val = N.val + 4 at va
+  have le : N.val ≤ i.val := Nat.le_of_not_gt first
+  rw [ite_eq_right first,ite_eq_right (Nat.not_lt.mpr le),ha,bind_tc_ok]
+  by_cases second : i < a
+  · have lt : i.val < N.val + 4 := va ▸ (show i.val < a.val from second)
+    obtain ⟨j,sub,unit⟩ := openingUnit i N le lt
+    simp only [ite_eq_left second,dite_eq_left lt,sub,bind_tc_ok,unit,gateProductExact,
+      decodeGateWord]
+  have gap : ¬ i.val < N.val + 4 := by rw [← va]; exact second
+  rw [ite_eq_right second,dite_eq_right gap]
+  by_cases start : off ≤ i
+  · obtain ⟨z,add,hz⟩ := fracOffset off 4#usize span
+    change z.val = off.val + 4 at hz
+    have lo : off.val ≤ i.val := start
+    rw [ite_eq_left start,ite_eq_left lo,add,bind_tc_ok]
+    by_cases last : i < z
+    · have lt : i.val < off.val + 4 := hz ▸ (show i.val < z.val from last)
+      obtain ⟨j,sub,unit⟩ := openingUnit i off lo lt
+      simp only [ite_eq_left last,dite_eq_left lt,sub,bind_tc_ok,unit,gateProductExact,
+        decodeGateWord]
+    have above : ¬ i.val < off.val + 4 := by rw [← hz]; exact last
+    rw [ite_eq_right last,dite_eq_right above,mul_zero,zero_add]
+  rw [ite_eq_right start,ite_eq_right (show ¬ off.val ≤ i.val from start),mul_zero,zero_add]
+end
+end v13_kernel
