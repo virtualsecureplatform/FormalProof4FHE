@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+theorem ObservedJob.bounds (h : ObservedJob c tmp dst m a job xs b calls log) :
+    log.map MiningEvent.measure = calls.filterMap visibleSearch ∧
+    4 * job.done.toNat ≤ log.length ∧ log.length ≤ calls.length ∧ calls.length ≤ 4 ∧
+    ∀ e ∈ log, MiningEvent.Valid e := by
+  obtain ⟨sample,draw,run⟩ := h
+  cases sample with
+  | none =>
+    obtain ⟨failed,rfl,rfl⟩ := run
+    simp [LocalTry.done,failed]
+  | some v =>
+    obtain ⟨left,path⟩ := run
+    unfold JobSearches at path
+    refine ⟨path.measured ..,?_,path.capacity.1,path.capacity.2,path.allowed⟩
+    cases done : job.done with
+    | false => exact Nat.zero_le _
+    | true => exact (path.complete done).1.ge
+
+theorem ObservedJob.determined
+    {xs' : List PrivateChunk} {b' : R} {calls' : SearchCalls} {log' : List MiningEvent}
+    (one : ObservedJob c tmp dst m a job xs b calls log)
+    (two : ObservedJob c tmp dst m a job xs' b' calls' log') :
+    b = b' ∧ calls = calls' ∧ log.map MiningEvent.measure = log'.map MiningEvent.measure := by
+  obtain ⟨s,draw,h⟩ := one
+  obtain ⟨t,other,k⟩ := two
+  cases Result.ok.inj (draw.extracted.symm.trans other.extracted)
+  cases s with
+  | none =>
+    obtain ⟨_,rfl,rfl⟩ := h
+    obtain ⟨_,rfl,rfl⟩ := k
+    exact ⟨rfl,rfl,rfl⟩
+  | some v =>
+    obtain ⟨_,a⟩ := h
+    obtain ⟨_,b⟩ := k
+    unfold JobSearches at a b
+    exact ⟨rfl,(a.unique _ _ _ _ _ _ b).2.1,a.recovered _ _ _ _ _ _ b⟩
+
+end
+end v13_kernel

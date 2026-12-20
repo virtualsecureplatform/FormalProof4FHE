@@ -2071,6 +2071,10 @@ def main():
                        "V13FractionObserveHistory.lean.in", "V13FractionObserveExact.lean.in",
                        "V13FractionObserveVisible.lean.in", "V13FractionObserveRecovered.lean.in",
                        "V13FractionObservePrices.lean.in", "V13FractionObservePrice.lean.in",
+                       "V13FractionObserveAttempt.lean.in", "V13FractionObserveJob.lean.in",
+                       "V13FractionObserveSession.lean.in", "V13FractionObserveTotals.lean.in",
+                       "V13FractionObserveDetermined.lean.in", "V13FractionObserveAccount.lean.in",
+                       "V13FractionObserveSeries.lean.in", "V13FractionObserveService.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3147,7 +3151,11 @@ def main():
                      "inspectAttemptRun", "SearchHistory.recorded", "observeAttempt",
                      "ObservedAttempt.unique", "ObservedSearch.measured", "SearchHistory.measured",
                      "ObservedAttempt.measured", "ObservedAttempt.recovered", "observedAmounts",
-                     "SearchAmounts.fits", "ObservedAttempt.amounts"):
+                     "SearchAmounts.fits", "ObservedAttempt.amounts", "jobSearchesExact",
+                     "attemptObserved", "ObservedJob.bounds", "ObservedJob.determined",
+                     "attemptPathObserved", "SearchPath.bounds", "SearchPath.determined",
+                     "SearchPath.charge", "ExecutedDraws.measured", "ServiceConfig.serialMeasured",
+                     "ServiceConfig.indexedMeasured"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
