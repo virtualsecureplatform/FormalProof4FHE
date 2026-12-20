@@ -1927,6 +1927,139 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Charging only the requested outputs
+
+Fix arbitrary bits and wiring before sampling. The failure event includes
+**every** gate, including gates whose output is never read again. Let $G$
+count distinct NANDs after the same-operand and swapped-operand cache.
+[**Rooted.per72**, **joint55** and the other numerical results](../FormalProof4FHE/TFHE/PBSRootedStock.lean)
+give the following bounds using the primitive law and stock arithmetic.
+
+| Strict radius | Maximum $G$ | Joint upper bound |
+|---|---:|---:|
+| $1/72$ | 1,989 | $G/2^{40}$ |
+| $1/55$ | 1,957 | $2^{-40}$ |
+| $1/55$ | 1,906 | $2^{-57}$ |
+| $1/42$ | 1,540 | $G/2^{189}$ |
+| $1/44$ | 1,558 | $G/2^{183}$ |
+| $1/46$ | 1,615 | $G/2^{164}$ |
+| $1/48$ | 1,666 | $G/2^{147}$ |
+| $1/55$ | 1,804 | $G/2^{101}$ |
+| $1/69$ | 1,963 | $G/2^{48}$ |
+| $1/72$ | 1,984 | $G/2^{41}$ |
+
+There is also a test with **no bound on total length** $L$.
+[**Rooted.fits**](../FormalProof4FHE/TFHE/PBSRootedCost.lean)
+checks the size of each gate's ancestor program, including the gate
+itself. Sizes up to 1,962 give $L/2^{40}$ at $1/72$, up to 1,965 give
+$L/2^{40}$ at $1/69$, and up to 1,641 give $L/2^{147}$ at $1/48$.
+These bounds permit arbitrary fan-out, shared ancestors and repeated
+operands. A path of unbounded length still needs a separate argument.
+
+**One local charge per gate.** Write $B$ and $A$ for the events
+of some failure before and through a particular gate. Keeping just
+its two inputs and their ancestors gives the event $C$ of any earlier
+failure there. Including the gate gives $D$. These are events on the
+*same* sampled key and primary inputs. A cached duplicate need not
+add a gate to $D$. The [two directions of the slice comparison](../FormalProof4FHE/TFHE/PBSRootedOrigin.lean)
+give $A\subseteq B\cup D$ and $C\subseteq B\cap D$. Hence
+
+$$
+ \Pr(A)-\Pr(B)\le\Pr(D)-\Pr(C)
+     \le 2^{-p}+\Pr(\text{pivot loss in the slice}).
+$$
+
+The second inequality follows from the [increment of the paid part](../FormalProof4FHE/TFHE/PBSRootedStep.lean)
+of the earlier [first-failure decomposition](#bounding-the-first-failure-on-the-whole-graph).
+In particular the local cost $2^{-p}$ is incurred once even when
+the same ancestors occur in many slices. This calculation never
+conditions on the success of the earlier gates.
+
+**How the graph bound improves.** Give each gate its two operand
+numbers, larger first. For a slice with $g$ gates and $m$ requested
+outputs, fix a number $a$. Let $d$ count pairs with first number $a$
+and $r$ those whose first number exceeds $a$. The $d+r$ results must
+be produced after $a$. Every result after $a$ is requested or is an
+input to one of the $r$ gates. Thus $d+r\le m+2r$, including when $a$
+is a primary wire. The [slice invariant](../FormalProof4FHE/TFHE/PBSRootedSlice.lean)
+and [two cardinality bounds](../FormalProof4FHE/TFHE/PBSRootedRanges.lean)
+give $(g-r)+d\le g+m$. When $m=1$, the [group estimate](#counting-overlapping-digit-intervals)
+therefore applies at every vertex if $g+3e\le2118$. It pays at most
+$g2^{-e}$ for a pivot loss anywhere in the slice.
+
+**Summing over all prefixes.** If $G+i+3e\le2118$ with $0\le i<3$,
+use the extra room at shorter prefixes to increase $e$ by one for
+every three gates removed. [**Rooted.geometric**](../FormalProof4FHE/TFHE/PBSRootedGeometric.lean)
+proves the joint bound $G(2^{-p}+(6-i)2^{-e})$. At $G=1989$ take
+$p=42,e=43,i=0$. The resulting rate is exactly $2^{-40}$.
+
+##### Counting overlapping digit intervals
+
+For the seven signed base-four switch digits, write $H_n(j)$ for the
+height bound on a difference $j$ at $n+1$ digits. Adjacent heights are
+equal or differ by a factor of two. If $M_n$ sums the heights and
+$E_n$ sums just those matching the next height cyclically, the
+[exact recurrence](../FormalProof4FHE/TFHE/PBSTentSeries.lean) is
+
+$$
+ 3M_{n+1}+E_n=28M_n,\qquad 3E_{n+1}+4E_n=4M_n .
+$$
+
+Starting at $(10,4)$ gives $(6378880,800512)$ at $n=6$.
+For two probes of the last vertex, all values at the selected older
+neighbor satisfying one fixed label difference have the same digit
+difference $j$ per coordinate. Let $B=262144$, $W=22272$, and
+$T_l(z)=\max(l-|z|,0)$. At offset $z$ from $jB$ the
+[smoothed interval count](../FormalProof4FHE/TFHE/PBSTentRegion.lean)
+is at most $H_6(j)T_{B+W}(z)$.
+
+To account for the overlap of adjacent intervals and smoothing of
+both probes, use
+
+$$
+ f(z)=4T_{182187}(z)-2T_{79957}(z)+T_W(z).
+$$
+
+Summing $H_6(j)f(z)$ over shifts $jB$, with offsets centered modulo
+$2^{32}$, [covers twice the interval count](../FormalProof4FHE/TFHE/PBSTentPrice.lean)
+with an extra $H_6(j)T_W(z)$ near the center. The
+[averaging inequality](../FormalProof4FHE/TFHE/PBSTentAverage.lean)
+uses this extra amount to pay for the difference of the two counting
+offsets. All offsets are auxiliary sums in the proof. No new mask,
+error or encryption enters the implementation.
+
+The [total fee](../FormalProof4FHE/TFHE/PBSTentFee.lean) per period
+is 120478210162. Both row and column means of the resulting
+nonnegative kernel on 394 words are at most
+
+$$
+ \left(\frac{6378880\cdot120478210162}{2(2^{32})^2}\right)^{394}
+ \le 2^{-2200}.
+$$
+
+[**Tent.area_bound**](../FormalProof4FHE/TFHE/PBSTentNorm.lean)
+uses the squared density estimate $2^{16}$ for a bound of $2^{-2184}$.
+This calculation retains the common ring tape. Only the counting
+measure factors over the 394 coordinates.
+
+For a latest group of size $d$ among $g$ remaining edges,
+[**Tent.peel**](../FormalProof4FHE/TFHE/PBSTentPeel.lean) gives a
+charge $d2^{39-i}+2^{-k}$ if $g+d+i+2k\le2161$.
+After moving $j$ vertices to the front, take $i=40+e+11j$ and
+$k=e+11j+1$. This permits removal when $g+d+33j+3e\le2119$.
+Moving a vertex instead costs a factor of 2,048. The
+[whole-graph test](../FormalProof4FHE/TFHE/PBSFanInEstimate.lean)
+excludes $m$ moves from an initial graph of size at most $G$ when
+$3e\le2119$ and
+
+$$
+ 2(m+1)G+34m^2<m(2(2120-3e)+34).
+$$
+
+For example [**FanIn.per72**](../FormalProof4FHE/TFHE/PBSFanInTable.lean)
+uses $G=1676,e=41,m=10$. The larger limits in the preceding section
+follow by bounding each new error on a slice, avoiding these moves.
+
 ##### Bounding the first failure on the whole graph
 
 The bits and all connections are fixed before sampling one shared key

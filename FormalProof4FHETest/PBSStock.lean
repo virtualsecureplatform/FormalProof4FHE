@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSCountdownStock
+import FormalProof4FHE.TFHE.PBSRootedStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1235,6 +1235,44 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool) (g :
     (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
       (g+1:ℕ)*(1/2^40) :=
   Countdown.all48 rows t b h g
+
+open Gates.Renew.Direct.History.Circuit
+
+example : Slope.area 6 = 6378880 ∧ Tent.ties 6 = 800512 := Tent.exact_count
+
+set_option synthInstance.maxSize 4096 in
+example {α : Type} [Fintype α] (f : RingTape → α → Smooth.Space) (h : Rectangle.Light f) :
+    (𝔼 R, 𝔼 u, 𝔼 v, Tent.allowance (f R u) (f R v)) ≤ 1/2^2184 :=
+  Tent.area_bound f h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1676) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FanIn.per72 t b rows os h
+
+example : FanIn.fits 1676 41 10 = true := by decide +kernel
+example : FanIn.fits 1677 41 10 = false := by decide +kernel
+
+example : Rooted.fits 1 3 [(0,1),(0,2),(0,1)] := by decide +kernel
+example : ¬Rooted.fits 1 2 [(0,1),(0,2),(0,1)] := by decide +kernel
+example : Rooted.fits 1 1 [(2,1),(0,1)] := by decide +kernel
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1989) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Rooted.per72 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 1957) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 55 os)) ≤ 1/2^40 :=
+  Rooted.joint55 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Rooted.fits n 1641 os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 48 os)) ≤ os.length * (1/2^147) :=
+  Rooted.eachStrong48 b t rows os h
 end Conventional
 
 namespace ThreeNand
