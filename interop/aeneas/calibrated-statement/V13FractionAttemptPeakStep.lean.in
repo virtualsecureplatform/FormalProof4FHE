@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+
+open WhirGateWire (ordinal scalar)
+open WhirConcreteV13Protocol (Pads)
+
+def SuppliedSuffix : StagePlan → Prop
+  | .Rows _ v k => k = 0#usize → v.val.length = 7663
+  | _ => True
+
+theorem returnedStageMsg (given : SuppliedSuffix stage)
+    (h : StagePlan.Insts.V13_kernelDrawPlan.next stage words = ok (some (after,extra,lab))) :
+    stageRemaining after + extra.val.length = stageRemaining stage ∧
+      lab.val.length ≤ 33 := by
+  unfold StagePlan.Insts.V13_kernelDrawPlan.next at h
+  cases stage with
+  | Done => cases h
+  | Gamma | Beta | Second =>
+    obtain ⟨_,w,eq⟩ := (returnedBind ..).mp h
+    cases eq
+    constructor
+    · first
+      | rfl
+      | simp only [stageRemaining]
+        omega
+    · rw [returnedEmitSize w]
+      decide
+  | Rows x suffix n =>
+    dsimp only at h
+    split at h
+    · rename_i zero
+      obtain ⟨_,append,h⟩ := (returnedBind ..).mp h
+      obtain ⟨_,w,eq⟩ := (returnedBind ..).mp h
+      cases eq
+      constructor
+      · rw [returnedAppendSize append,show suffix.val.length = 7663 from given zero]
+        simp [stageRemaining]
+      · rw [returnedEmitSize w]
+        decide
+    · obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+      obtain ⟨_,w,eq⟩ := (returnedBind ..).mp h
+      cases eq
+      constructor
+      · simp [stageRemaining,Nat.add_comm]
+      · rw [returnedEmitSize w]
+        decide
+end
+end v13_kernel

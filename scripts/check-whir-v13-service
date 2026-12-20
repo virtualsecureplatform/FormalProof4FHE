@@ -2163,7 +2163,11 @@ def main():
                        "V13FractionAttemptPeakColumns.lean.in", "V13FractionAttemptPeakEnd.lean.in",
                        "V13FractionAttemptPeakReserve.lean.in", "V13FractionAttemptPeakRoute.lean.in",
                        "V13FractionAttemptPeakComparison.lean.in",
-                       "V13FractionAttemptPeakBranches.lean.in",
+                       "V13FractionAttemptPeakBranches.lean.in", "V13FractionAttemptPeakSuffix.lean.in",
+                       "V13FractionAttemptPeakStep.lean.in", "V13FractionAttemptPeakConsume.lean.in",
+                       "V13FractionAttemptPeakInvariant.lean.in", "V13FractionAttemptPeakChain.lean.in",
+                       "V13FractionAttemptPeakSamples.lean.in", "V13FractionAttemptPeakSource.lean.in",
+                       "V13FractionAttemptPeakFinal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3406,7 +3410,10 @@ def main():
                      "inputCollection", "inputCollected", "inputTop", "bankVectorLength",
                      "sourceVectorLength", "bankVectorSmall", "terminalSmall", "inputComparisonEnd",
                      "nativeReserve", "rotationReserve", "switchingReserve", "terminalReserve",
-                     "inputComparison", "inputBranches"):
+                     "inputComparison", "inputBranches", "bankTailBound", "returnedVeilSuffix",
+                     "returnedStageMsg", "veilStageLength", "inputVeilStep", "inputVeil",
+                     "rotationTailBound", "switchingTailBound", "inputSamples", "inputSource",
+                     "attemptedPeak", "measuredReceipt", "registeredAllowance"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
