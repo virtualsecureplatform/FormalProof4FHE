@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Key (Key)
+open work (ServiceWork)
+noncomputable section
+
+open work (TransformWork)
+variable (w : ServiceWork) (retry : U64) (report : TransformWork)
+
+set_option maxRecDepth 4096 in
+theorem BudgetFits.transforms (h : BudgetFits w) :
+    ∃ result, TransformReport w retry result := by
+  have cap : U128.max = 2^128 - 1 := by scalar_tac
+  obtain ⟨p,okp⟩ := BudgetFits.privateReport w retry h
+  have slots := h.fresh
+  have limit := U64.le_max retry
+  have jobs : p.attempts.val < 2^65 := by rw [okp.attempts]; omega
+  have height : p.attempts.val = allowedAttempts w retry := okp.attempts
+  obtain ⟨x,rx,vx⟩ := workSum w.installations p.attempts (by omega)
+  have count : x.val ≤ 2^66 := by omega
+  obtain ⟨k,rk,vk⟩ := workSum 1#u128 23322#u128 (by rw [cap]; decide)
+  obtain ⟨f,rf,vf,_⟩ := transformProduct 11661#u128 x (by decide) count
+  obtain ⟨g,rg,vg,_⟩ := transformProduct 1458#u128 x (by decide) count
+  obtain ⟨m,rm,vm,_⟩ := transformProduct 23881728#u128 x (by decide) count
+  obtain ⟨_,_,_,a,ra₁,ra₂,ra₃,ra₄,va,_⟩ := transformRowTotal w.installations p.attempts
+    25192448#u128 23648256#u128 332288#u128 slots jobs (by decide)
+  obtain ⟨_,_,_,b,rb₁,rb₂,rb₃,rb₄,vb,_⟩ := transformRowTotal w.installations p.attempts
+    100769792#u128 94593024#u128 1638400#u128 slots jobs (by decide)
+  obtain ⟨_,_,_,d,rd₁,rd₂,rd₃,rd₄,vd,_⟩ := transformRowTotal w.installations p.attempts
+    226638848#u128 212640768#u128 2447104#u128 slots jobs (by decide)
+  obtain ⟨_,_,_,t,rt₁,rt₂,rt₃,rt₄,vt,size⟩ := transformRowTotal w.installations p.attempts
+    1007325184#u128 945156096#u128 13565952#u128 slots jobs (by decide)
+  rw [height] at vx va vb vd vt
+  refine ⟨⟨k,x,f,g,m,a,b,d,t⟩,?_,vk,vx,vf,vg,vm,va,vb,vd,vt,size⟩
+  simp only [ServiceWork.transform_bound,okp.run,bind_tc_ok,rx,rk,rf,rg,rm,
+    ra₁,ra₂,ra₃,ra₄,rb₁,rb₂,rb₃,rb₄,rd₁,rd₂,rd₃,rd₄,rt₁,rt₂,rt₃,rt₄]
+
+end
+end v13_kernel

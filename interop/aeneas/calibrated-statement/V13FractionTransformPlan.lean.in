@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Key (Key)
+open work (ServiceWork)
+noncomputable section
+
+
+/-- Geometry of the proof's five base commitments, four mask
+lanes, and three groups of four base-field extension lanes.
+The extension commitments use different expansion factors. -/
+inductive ProofLayer where
+  | base | mask | first | second | third
+
+def ProofLayer.rows : ProofLayer → ℕ
+  | .base => 5
+  | _ => 4
+
+def ProofLayer.domain : ProofLayer → ℕ
+  | .base | .mask => 15
+  | .first => 15 - 2
+  | .second => 15 - 2 - 3
+  | .third => 15 - 2 - 3 - 3
+
+def ProofLayer.bits : ProofLayer → ℕ
+  | .base | .mask => 15 + 2
+  | .first => 13 + 3
+  | .second => 12 + 3
+  | .third => 13 + 1
+
+theorem ProofLayer.fit (k : ProofLayer) : k.domain ≤ k.bits := by cases k <;> decide
+
+theorem ProofLayer.small (k : ProofLayer) : k.bits ≤ 20 := by cases k <;> decide
+
+def ProofLayer.raw (k : ProofLayer) := k.rows * 2^k.domain
+def ProofLayer.encoded (k : ProofLayer) := k.rows * 2^k.bits
+def ProofLayer.subtractions (k : ProofLayer) := k.rows * differences (2^k.domain) k.domain 1
+def ProofLayer.limit (k : ProofLayer) := k.rows * denseSlots k.bits
+
+def proofAggregate (f : ProofLayer → ℕ) :=
+  f .base + f .mask + f .first + f .second + f .third
+
+theorem proofGeometry :
+    proofAggregate ProofLayer.rows = 21 ∧ proofAggregate ProofLayer.raw = 332288 ∧
+    proofAggregate ProofLayer.encoded = 1638400 ∧
+    proofAggregate ProofLayer.subtractions = 2447104 ∧
+    proofAggregate ProofLayer.limit = 13565952 := by decide +kernel
+
+end
+end v13_kernel
