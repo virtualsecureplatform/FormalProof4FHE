@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+abbrev LayerResult (s : Setup) := FracOnline s × Four × Vec Four
+
+def runCollected (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize) :
+    Result (Option (LayerResult s)) := do
+  let (some first,next) ← fracDraw e cur .First | ok none
+  let (some mask,after) ← fracDraw e next (.Mask base) | ok none
+  let (some (),start) ← (fracWriter fit).start writer first mask | ok none
+  let (some (mu,rho),state) ← lanes.collect_layers (onlineSource (fracCursor e) (fracWriter fit))
+    ⟨after,start,size,none⟩ depth first | ok none
+  return some (state,mu,rho)
+
+variable {c a p aux e fit} {f : FracForest s} {base rounds depth size : Usize}
+  {cur : FracCursor} {z : FracOnline s} {mu : Four} {rho : Vec Four} {post : Input} {log : SeedLog}
+
+theorem FracSession.collected
+    (h : FracSession c a p aux f e fit base rounds depth size cur z mu rho post log) :
+    ∃ hdr writer, lanes.fractions.header_base base rounds depth = ok hdr ∧
+      hdr.val = WhirTopFraction.start s ∧
+      lanes.chain.Writer.new aux (fracReadyPool f) depth size base hdr = ok writer ∧
+      runCollected e fit writer cur depth size base = ok (some (z,mu,rho)) := by
+  obtain ⟨hdr,w,x,b,y,ops,work,head,offset,init,first,mask,start,layers⟩ := h.init
+  refine ⟨hdr,w,head,offset,init,?_⟩
+  have execute := layers.exec
+  simp only [fracWriter] at start execute
+  simp only [runCollected,fracWriter,first,mask,start,execute,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel
