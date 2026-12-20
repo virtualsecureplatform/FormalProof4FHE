@@ -1,0 +1,120 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (w : World) (tmp : ServiceScratch)
+local notation "A0" => baseTree w (ServiceScratch.transforms tmp 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+local notation "IL" => install BlL (recRotation t (Prod.fst p) (Prod.snd p) a b bd)
+local notation "IR" => install BlR (recSwitching t (Prod.fst p) (Prod.snd p) a b bd)
+variable (bs : Input × Input)
+variable (prior : Vec U8) (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+open WhirHonestNativeMaskStage (Init)
+open WhirTableInput (Side)
+open WhirHonestNativeMaskRequest (configured)
+open WhirHonestCompleteCollect (chosen)
+open WhirHonestCompleteInstalled (target)
+open WhirHonestRegistryReplay renaming key → installedKey
+open WhirNativeFractionEmptyGates (compiledGates publicEmpty)
+open WhirHonestCompleteResponse (rows)
+variable (iL iR : Init) (sideL : Side 41) (sideR : Side 25)
+local notation "Cfg" => configured config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2) bs iL iR sideL sideR
+local notation "Req" => setup t (Prod.fst p) (Prod.snd p) Cfg
+local notation "okR" => ready t (Prod.fst p) (Prod.snd p) Cfg
+local notation "FX" => fixed (base Req okR)
+local notation "J" => chosen Req okR w
+local notation "Ref" => rows (WhirHonestNativeSeed.Recipe.c Cfg)
+local notation "A" => WhirHonestCompleteResponse.config (WhirFixedAssignment.Fixed.base FX) Ref
+local notation "TI" => target A standalone FX w J
+local notation "CaseI" => compiled TI
+local notation "Active" => template CaseI A0
+variable (rs : WhirHonestNativeResult.Roots)
+local notation "RowAt" => balanced Active (v 0)
+local notation "RowsAt" => (![v 0,BR A0,KS A0,RowAt] : Rows)
+open WhirForkVerifier (Wire Output)
+open WhirHonestChain (Nonces)
+variable (wireSeed : Wire 11) (o : OpenPacket)
+    (res : BatchResult) (pkg : SharedPacket) (u : SharedResult)
+    (ff : Wire 11) (out : Output 11) (q : SumState) (ns : Nonces)
+    (packet : WhirHonestStreamDesign.Request) (raw : body.Proof)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Driver" => gameBackend w (ServiceScratch.mask tmp)
+local notation "OnTape" => SentReceipt t p a b bd v roots built cpu w (ServiceScratch.transforms tmp)
+  (WhirDriver.Refines.stream Driver) (WhirDriver.Refines.layout Driver)
+  (fork := WhirDriver.fork Engine) (f := gameLookup profile) lc rc x y obs bs prior
+  iL iR sideL sideR rs (gameFrames profile) (ServiceScratch.equality tmp) (ServiceScratch.core tmp)
+  (ServiceScratch.a tmp) (ServiceScratch.b tmp) wireSeed o (ServiceScratch.mask tmp)
+  res pkg u ff out q Engine ns packet raw
+
+local notation "SourceRows" => recordedInputs t p a b bd v roots w tmp o
+local notation "Current" => activeFrom w tmp SourceRows (OpenPacket.gs o) RowAt
+local notation "Details" => columnsAt Current x y (OpenPacket.bl o) (OpenPacket.dr o)
+local notation "Destination" => SharedColumn.mk Details (maskTree w (ServiceScratch.mask tmp) (v 8)) u
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 240000 in
+theorem SentReceipt.through (h : OnTape) (dst : AuxWords) :
+    ThroughMix w tmp dst SourceRows (Destination,q) := by
+  have base := h.prepared.base
+  have init := installExact w tmp SourceRows o.gs RowAt dst _ base.prepared
+  have words : (Details).installed.words = (openingRows RowsAt) :=
+    activeWords w tmp SourceRows o.gs RowAt
+  have start := fun (r : LinearWords) (used : o.linear = some r) =>
+    startRecordedExact w tmp Current x y o.bl o.dr r o.child _ base.child.extracted
+      base.claims (base.linear.trans (congrArg Result.ok used))
+  obtain ⟨mid,proof,beginAt,proved,opened⟩ := gateBridge w tmp Details
+    o.linear o.gate res.previous start base.gate (by
+      rw [words]
+      exact base.opened.trans (congrArg Result.ok h.prepared.success))
+  have next := sharedBridge w tmp Details res pkg.values u q h.eta.compute
+    (by have step := h.prepared.step
+        rw [h.prepared.success] at step
+        exact step)
+    (h.eta.execution.trans (congrArg Result.ok h.success))
+    (by rw [words,base.prepared.row]; exact h.combined.path.mix.run)
+  exact ⟨_,_,_,_,_,_,_,init,beginAt,proved,opened,next⟩
+
+end
+end v13_kernel

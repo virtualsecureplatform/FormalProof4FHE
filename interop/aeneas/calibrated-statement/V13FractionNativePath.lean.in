@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+/-- All values between recording and the initial fold. No verifier
+result, schedule or proof plan is an argument to these operations. -/
+def ThroughMix (dst : AuxWords) (src : RecordedRows) (z : SharedColumn × SumState) :=
+  ∃ fresh mid proof opened batch committed shared,
+    installRecorded w tmp dst src = ok (some fresh) ∧
+    beginRecorded w tmp fresh = ok (some mid) ∧
+    proveRecorded w tmp mid = ok (some proof) ∧
+    openRecorded w tmp proof = ok (some opened) ∧
+    batchRecorded opened = ok (some batch) ∧
+    maskRecorded w tmp batch = ok committed ∧
+    etaRecorded w tmp committed = ok (some shared) ∧
+    mixRecorded shared = ok (some z)
+
+def throughMix (dst : AuxWords) (src : RecordedRows) :
+    Result (Option (SharedColumn × SumState)) := do
+  let some fresh ← installRecorded w tmp dst src | ok none
+  let some mid ← beginRecorded w tmp fresh | ok none
+  let some proof ← proveRecorded w tmp mid | ok none
+  let some opened ← openRecorded w tmp proof | ok none
+  let some batch ← batchRecorded opened | ok none
+  let committed ← maskRecorded w tmp batch
+  let some shared ← etaRecorded w tmp committed | ok none
+  mixRecorded shared
+
+theorem throughMixExact (dst : AuxWords) (src : RecordedRows) (z : SharedColumn × SumState) :
+    throughMix w tmp dst src = ok (some z) ↔ ThroughMix w tmp dst src z := by
+  simp [throughMix,ThroughMix,returnedBind,Option.exists]
+
+end
+end v13_kernel
