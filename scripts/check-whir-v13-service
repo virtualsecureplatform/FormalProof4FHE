@@ -1873,7 +1873,10 @@ def main():
                        "V13FractionMerkleBlock.lean.in", "V13FractionMerkleRows.lean.in",
                        "V13FractionMerkleColumn.lean.in", "V13FractionMerkleScratch.lean.in",
                        "V13FractionMerkleSeed.lean.in", "V13FractionMerkleHeader.lean.in",
-                       "V13FractionMerkleFull.lean.in",
+                       "V13FractionMerkleFull.lean.in", "V13FractionMerkleMatrix.lean.in",
+                       "V13FractionMerklePass.lean.in", "V13FractionMerkleEncoding.lean.in",
+                       "V13FractionMerkleStaged.lean.in", "V13FractionMerkleSix.lean.in",
+                       "V13FractionMerkleSlot.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2767,7 +2770,10 @@ def main():
                      "MerklePass.count", "parentLayers", "leafWriteLoop", "leafBlockStep", "blockWritten",
                      "LeafColumn.read", "leafBodyStep", "leafColumnWritten", "leafScratch",
                      "leafAllBytes", "leafCast", "gamePrefixExact", "seedDigest", "leafSeed", "leafStart",
-                     "leafFinal", "leafWriteAll", "leafExtracted"):
+                     "leafFinal", "leafWriteAll", "leafExtracted", "columnRoom", "columnAlignment",
+                     "TreeBuild.charged", "matrixBuilt", "encodeForLeaves", "buildLiftTree",
+                     "buildPlainTree", "sixTreeBuilds", "ServiceConfig.packetBuilt",
+                     "ServiceConfig.commitments", "modelCommitments"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

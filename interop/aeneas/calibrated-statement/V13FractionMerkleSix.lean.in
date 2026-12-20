@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open WhirJointSource (Values)
+open WhirHonestNativeResult (accumulator)
+variable {seed : merkle.Prefix D} (expand : PrefixSpec ops seed domain w)
+    {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
+    (fft : FFTDispatch) (t : Trusted) (p : Pair)
+
+
+def treeContext : Tree → Digest
+  | .Blind | .Witness | .Flags => config.lc
+  | .Switch | .Coefficients | .Borrows => config.rc
+
+def treeValues (a : Acc) (buf : List SavedRound) : (k : Tree) → Values (dimensions k).2.1
+  | .Blind => materialize (n := 96) fun i => readBlindKey built cpu t (wordIndex i.val (by omega))
+  | .Switch => materialize (readSwitchKey built cpu t)
+  | .Witness => materialize (n := 84) fun i => readWitness buf (wordIndex i.val (by omega))
+  | .Flags => materialize (n := 6) fun i => readWitness buf (wordIndex (180+i.val) (by omega))
+  | .Coefficients => materialize (n := 15) fun i =>
+      readCoefficient (switchBuffers built cpu t a) (wordIndex i.val (by omega))
+  | .Borrows => materialize (n := 12) fun i =>
+      readBorrow (switchBuffers built cpu t a) (wordIndex i.val (by omega))
+
+include access expand in
+theorem sixTreeBuilds (a : Acc) (buf : List SavedRound) (k : Tree) :
+    TransformedTree fft k (treeValues built cpu t a buf k) ops seed domain
+      (treeContext k) (fromBuffers built cpu fft t a buf w k) := by
+  cases k
+  · exact buildLiftTree access expand fft .Blind config.lc
+      (treeValues built cpu t a buf .Blind) 96#usize rfl rfl (by decide +kernel)
+  · exact buildPlainTree access expand fft .Switch config.rc
+      (treeValues built cpu t a buf .Switch) 13#usize rfl rfl (by decide +kernel)
+  · exact buildLiftTree access expand fft .Witness config.lc
+      (treeValues built cpu t a buf .Witness) 84#usize rfl rfl (by decide +kernel)
+  · exact buildLiftTree access expand fft .Flags config.lc
+      (treeValues built cpu t a buf .Flags) 6#usize rfl rfl (by decide +kernel)
+  · exact buildPlainTree access expand fft .Coefficients config.rc
+      (treeValues built cpu t a buf .Coefficients) 15#usize rfl rfl (by decide +kernel)
+  · exact buildPlainTree access expand fft .Borrows config.rc
+      (treeValues built cpu t a buf .Borrows) 12#usize rfl rfl (by decide +kernel)
+
+end
+end v13_kernel

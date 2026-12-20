@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open NativeFields (Goldilocks)
+
+/-- One callback per position of each indexed parallel pass. The scratch
+    may have come from any previous callback for the same tree. -/
+structure MatrixPass {D : Type} (ops : ForkOracle D) (seed : merkle.Prefix D)
+    (domain : D) (ctx : Digest) (matrix : Slice (Vec Goldilocks)) (h : U32) (r s : Usize)
+    (tag : Array U8 4#usize) (leaves : Layer) (root : Digest) (parents : ℕ) : Prop where
+  depth : 2^h.val ≤ Usize.max
+  size : matrix.val.length = r.val
+  init : ∃ v, merkle.scratch r s = ok v ∧ v.val.length = 16 + 8 * (r.val*s.val)
+  columns : ∃ child, merkle.seed seed domain tag (baseArray ctx) = ok child ∧
+    ∀ (i : Usize), i.val < 2^h.val →
+    ∀ (buf : Slice U8), buf.val.length = 16 + 8 * (r.val*s.val) →
+      ∃ out, merkle.leaf ops fieldWord child matrix s i buf = ok (baseArray (leaves i.val),out) ∧
+        out.val.length = buf.val.length
+  layers : MerklePass ops domain h.val 0 leaves (baseArray root) parents
+
+def TreeBuild {D : Type} (ops : ForkOracle D) (seed : merkle.Prefix D)
+    (domain : D) (ctx : Digest) (kind : Tree) (matrix : Slice (Vec Goldilocks)) (root : Digest) :=
+  ∃ h r s tag leaves joins, geometry kind = ok (h,r,s,tag) ∧
+    MatrixPass ops seed domain ctx matrix h r s tag leaves root joins
+
+theorem TreeBuild.charged {seed : merkle.Prefix D} {ctx : Digest} {kind : Tree}
+    {matrix : Slice (Vec Goldilocks)} {root : Digest}
+    (build : TreeBuild ops seed domain ctx kind matrix root) :
+    ∃ h r s tag leaves joins, geometry kind = ok (h,r,s,tag) ∧
+      MatrixPass ops seed domain ctx matrix h r s tag leaves root joins ∧
+      ∀ (price : ℕ → ℕ) (domainBytes : ℕ),
+        2^h.val * price (domainBytes + 68 + (16 + 8 * (r.val*s.val))) +
+          joins * price (domainBytes + 134) = treeCost price domainBytes kind := by
+  obtain ⟨h,r,s,tag,leaves,joins,shape,pass⟩ := build
+  refine ⟨h,r,s,tag,leaves,joins,shape,pass,?_⟩
+  intro price domainBytes
+  simp only [treeCost,dimensions,shape,pass.layers.count]
+  rw [show domainBytes + 68 + (16 + 8*(r.val*s.val)) = domainBytes + 84 + 8*r.val*s.val by ring]
+
+variable {seed : merkle.Prefix D}
+
+include access in
+theorem matrixBuilt (expand : PrefixSpec ops seed domain w) (ctx : Digest)
+    {h k : ℕ} (kind : Tree) (depth : U32) (r s : Usize) (tag : Array U8 4#usize)
+    (shape : geometry kind = ok (depth,r,s,tag))
+    (height : depth.val = h) (count : r.val = rows) (stride : s.val = 2^k)
+    (small : rows ≤ Usize.max) (bits : h+k ≤ 20) (levels : h ≤ 19)
+    (fit : 16 + 8*(rows*2^k) ≤ Usize.max) (f : Fin rows → Fin (2^(h+k)) → Goldilocks) :
+    TreeBuild ops seed domain ctx kind (encodedMatrix small (fftCapacity bits) f)
+      (matrixRoot w ctx (octets tag.val) h (columnData (h := h) (k := k) f)) := by
+  let leaves : Layer := fun i => digest w (leafFrame (octets tag.val) ctx (trunc64 i)
+    (trunc64 (rows*2^k)) (leafPayload (columnData (h := h) (k := k) f i)))
+  refine ⟨depth,r,s,tag,leaves,2^h-1,shape,?_,?_,leafScratch r s (by rwa [count,stride]),?_,?_⟩
+  · rw [height]
+    exact fftCapacity (by omega)
+  · exact List.length_ofFn.trans count.symm
+  · obtain ⟨child,call,read⟩ := leafSeed expand tag ctx
+    refine ⟨child,call,?_⟩
+    intro i lt buf len
+    rw [height] at lt
+    rw [count,stride] at len
+    have room := (columnRoom (k := k) lt).trans (fftCapacity bits)
+    obtain ⟨out,run,eq,_⟩ := leafExtracted read i s stride _
+      (columnAlignment (h := h) (k := k) small bits f i.val lt) room buf len
+    exact ⟨out,run,eq⟩
+  · rw [height]
+    exact parentLayers access h 0 leaves (by omega)
+
+end
+end v13_kernel
