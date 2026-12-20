@@ -1962,7 +1962,8 @@ def main():
                        "V13FractionMiningTry.lean.in", "V13FractionMiningOp.lean.in",
                        "V13FractionMiningCharge.lean.in", "V13FractionMiningTrace.lean.in",
                        "V13FractionMiningBase.lean.in", "V13FractionMiningMeasured.lean.in",
-                       "V13FractionMiningUsage.lean.in",
+                       "V13FractionMiningUsage.lean.in", "V13FractionMiningDriver.lean.in",
+                       "V13FractionMiningJobs.lean.in", "V13FractionMiningService.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2963,7 +2964,9 @@ def main():
                      "searchNext", "PowRun.limited", "observeSearch", "ObservedSearch.exact",
                      "searchTraceExact", "searchExhausted", "searchConserved", "searchSequence",
                      "miningConstants", "miningCounts", "miningCommand", "miningVolume",
-                     "BudgetFits.mining", "searchCharges", "MiningReport.within"):
+                     "BudgetFits.mining", "searchCharges", "MiningReport.within", "miningAtSlot",
+                     "trySearchTotal", "everySearch", "AllSearches.cost", "LocalCharges.mining",
+                     "ServiceConfig.miningCoverage"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

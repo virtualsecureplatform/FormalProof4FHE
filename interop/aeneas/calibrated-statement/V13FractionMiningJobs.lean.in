@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Installer Capped)
+variable {n : ℕ} {S T A : Type}
+    (c : ServiceConfig n) (job : LocalTry n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) (host : S → HostAction S)
+    {fuel : ℕ} {state last : S} {b : U128} {first : T} {mem : HostMemory (Capped T)}
+    {jobs : List (LocalTry n)}
+local notation "Public" => control.Account.work (ClientMemory.account (HostMemory.client mem))
+
+
+variable (step : SearchDriver n A) (time : LocalTry n → A → ℕ)
+
+def SearchVisit (s t : A) (events : List MiningEvent) :=
+  ∃ start left calls, Searches.new = ok start ∧
+    trySearch c job step (time job s) s start = ok (t,left,calls) ∧
+    SearchHistory gameChallenge gameFork (shared (miningTape c job)) (miningTape c job)
+      start calls left events
+
+def AllSearches : List (LocalTry n) → A → A → List MiningEvent → Prop
+  | [],s,t,log => s = t ∧ log = []
+  | j :: rest,s,t,log => ∃ u one more,
+      SearchVisit c j step time s u one ∧ AllSearches rest u t more ∧ log = one ++ more
+
+theorem everySearch (s : A) (jobs : List (LocalTry n)) :
+    ∃ t log, AllSearches c step time jobs s t log := by
+  induction jobs generalizing s with
+  | nil => exact ⟨s,[],rfl,rfl⟩
+  | cons j l ih =>
+    obtain ⟨u,left,calls,exec,trace⟩ := trySearchTotal c j step (time j s) s ⟨4#u8⟩
+    obtain ⟨one,price⟩ := (searchSequence (w := miningTape c j) (gameForkExact _)
+      (gameChallengeExact _) _ calls).mp trace
+    obtain ⟨t,more,done⟩ := ih u
+    exact ⟨t,one++more,u,one,more,⟨_,left,calls,miningFresh,exec,price⟩,done,rfl⟩
+
+theorem AllSearches.cost {s t : A} {log : List MiningEvent}
+    (h : AllSearches c step time jobs s t log) :
+    log.length ≤ 4 * jobs.length ∧ ∀ e ∈ log, MiningEvent.Valid e := by
+  induction jobs generalizing s log with
+  | nil =>
+    obtain ⟨_,rfl⟩ := h
+    exact ⟨le_refl 0,by simp⟩
+  | cons j l ih =>
+    obtain ⟨u,one,more,⟨start,left,_,init,_,path⟩,rest,rfl⟩ := h
+    rw [miningFresh] at init
+    cases init
+    obtain ⟨_,spent,bounded⟩ := searchConserved _ path
+    change left.remaining.val + one.length = 4 at spent
+    obtain ⟨len,well⟩ := ih rest
+    refine ⟨?_,?_⟩
+    · rw [List.length_append,List.length_cons]
+      omega
+    · intro x hx
+      exact (List.mem_append.mp hx).elim (bounded x) (well x)
+
+end
+end v13_kernel
