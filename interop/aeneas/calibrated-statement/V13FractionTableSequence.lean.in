@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+variable {l : ProductLayout} {keys : Slice ProductPair} {src : Slice (Vec U64)}
+    {buf z : ProductPair} {tmp scratch : Slice U64} {clock : Usize}
+local notation "Body" => productBody built cpu Engine l keys src
+
+/-- An external product writes the next digit scratch. Each following
+product starts in that state. The final product may drop the scratch. -/
+inductive ProductSequence (built : newTable 10 = .created tab) (cpu : PBSBackend) :
+    Slice U64 → List ℕ → List TableCall → Prop where
+  | last {l keys src d y d' log}
+      (one : ProductVisits built cpu l keys src (packPair 0) d y d' log) :
+      ProductSequence built cpu d [l.size] log
+  | next {l keys src d y d' log ns calls}
+      (one : ProductVisits built cpu l keys src (packPair 0) d y d' log)
+      (more : ProductSequence built cpu d' ns calls) :
+      ProductSequence built cpu d (l.size :: ns) (log++calls)
+
+theorem ChargedProducts.visits {ns : List ℕ}
+    (h : ChargedProducts built cpu Engine tmp ns) :
+    ∃ log, ProductSequence built cpu tmp ns log ∧ NativeLog built cpu log ns.sum (2*ns.length) := by
+  induction h with
+  | final product =>
+    obtain ⟨log,path,cost⟩ := product.visits built cpu
+    exact ⟨log,.last path,by simpa using cost⟩
+  | next product _ ih =>
+    obtain ⟨log,path,cost⟩ := product.visits built cpu
+    obtain ⟨rest,more,totals⟩ := ih
+    refine ⟨log++rest,.next path more,?_⟩
+    rw [List.sum_cons,List.length_cons,Nat.mul_add,Nat.mul_one,add_comm _ 2]
+    exact cost.append built cpu totals
+
+end
+end v13_kernel

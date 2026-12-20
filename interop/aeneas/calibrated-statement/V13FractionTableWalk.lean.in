@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+variable {l : ProductLayout} {keys : Slice ProductPair} {src : Slice (Vec U64)}
+    {buf z : ProductPair} {tmp scratch : Slice U64} {clock : Usize}
+local notation "Body" => productBody built cpu Engine l keys src
+
+inductive WalkVisits (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (l : ProductLayout) (keys : Slice ProductPair) (src : Slice (Vec U64)) :
+    ProductState → (ProductPair × Slice U64) → List TableCall → Prop where
+  | done {x d t}
+      (stop : productBody built cpu (dispatchedEngine built cpu) l keys src (x,d,t) =
+        ok (.done (x,d))) :
+      WalkVisits built cpu l keys src (x,d,t) (x,d) []
+  | step {x d t y r u last v log}
+      (move : productBody built cpu (dispatchedEngine built cpu) l keys src (x,d,t) =
+        ok (.cont (y,r,u)))
+      (work : DigitVisit built cpu l keys src t x d y r v)
+      (rest : WalkVisits built cpu l keys src (y,r,u) last log) :
+      WalkVisits built cpu l keys src (x,d,t) last (.forward v r :: log)
+
+theorem ProductWalk.visits {start finish n}
+    (h : ProductWalk built cpu Engine l keys src start finish n) :
+    ∃ log, WalkVisits built cpu l keys src start finish log ∧ NativeLog built cpu log n 0 := by
+  induction h with
+  | done stop => exact ⟨[],.done stop,NativeLog.empty built cpu⟩
+  | next move work _ ih =>
+    obtain ⟨l,rest,charge⟩ := ih
+    obtain ⟨v,run,fw⟩ := work.digitVisit built cpu
+    exact ⟨_,.step move run rest,fw.consForward built cpu charge⟩
+
+def ProductVisits (l : ProductLayout) (keys : Slice ProductPair) (src : Slice (Vec U64))
+    (start : ProductPair) (tmp : Slice U64) (out : ProductPair) (scratch : Slice U64)
+    (log : List TableCall) :=
+  ∃ a b c d calls,
+    WalkVisits built cpu l keys src (start,tmp,0#usize) (productPair a b,scratch) calls ∧
+    out = productPair c d ∧ NativeVisit built cpu (.inverse a c) ∧
+    NativeVisit built cpu (.inverse b d) ∧ log = calls ++ [.inverse a c,.inverse b d]
+
+theorem ProductReceipt.visits
+    (h : ProductReceipt built cpu Engine l keys src buf tmp z scratch) :
+    ∃ log, ProductVisits built cpu l keys src buf tmp z scratch log ∧
+      NativeLog built cpu log l.size 2 := by
+  obtain ⟨_,walk,finish⟩ := h
+  obtain ⟨a,b,c,d,rfl,out,left,right⟩ := finish.native built cpu
+  obtain ⟨calls,path,cost⟩ := walk.visits built cpu
+  have back := left.consInverse built cpu (right.consInverse built cpu (NativeLog.empty built cpu))
+  exact ⟨_,⟨a,b,c,d,calls,path,out,left,right,rfl⟩,cost.append built cpu back⟩
+
+end
+end v13_kernel

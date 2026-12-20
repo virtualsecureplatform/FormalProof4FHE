@@ -2050,7 +2050,10 @@ def main():
                        "V13FractionTableCost.lean.in", "V13FractionTableCalc.lean.in",
                        "V13FractionTableSafe.lean.in", "V13FractionTableVisit.lean.in",
                        "V13FractionTableVisitCount.lean.in", "V13FractionTableVisitKey.lean.in",
-                       "V13FractionTableVisitSetup.lean.in",
+                       "V13FractionTableVisitSetup.lean.in", "V13FractionTableDigits.lean.in",
+                       "V13FractionTableWalk.lean.in", "V13FractionTableSequence.lean.in",
+                       "V13FractionTableRotate.lean.in", "V13FractionTableRotations.lean.in",
+                       "V13FractionTableEvaluation.lean.in", "V13FractionTableBatch.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3105,7 +3108,10 @@ def main():
                      "nativeReportExact", "TransformReport.native", "NativeReport.bounds", "forwardVisit",
                      "inverseVisit", "NativeLog.empty", "NativeLog.append", "NativeVisit.consForward",
                      "NativeVisit.consInverse", "twoPolynomials", "RowPreparation.visits",
-                     "PrepareRun.visits", "PreparedKey.visits"):
+                     "PrepareRun.visits", "PreparedKey.visits", "ProductPass.digitVisit",
+                     "InverseCalls.native", "ProductWalk.visits", "ProductReceipt.visits",
+                     "ChargedProducts.visits", "PbsTransition.visits", "PbsChain.visits",
+                     "PbsEvaluation.visits", "MeasuredEvaluations.visits"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

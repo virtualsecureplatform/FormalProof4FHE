@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+variable {l : ProductLayout} {keys : Slice ProductPair} {src : Slice (Vec U64)}
+    {buf z : ProductPair} {tmp scratch : Slice U64} {clock : Usize}
+local notation "Body" => productBody built cpu Engine l keys src
+
+/-- The row selected by this iteration supplies the very buffer
+transformed by the native plan and consumed by the two multiply-adds. -/
+def DigitVisit (l : ProductLayout) (keys : Slice ProductPair) (src : Slice (Vec U64))
+    (t : Usize) (acc : ProductPair) (tmp : Slice U64) (out : ProductPair)
+    (scratch digit : Slice U64) :=
+  ∃ pos col a row,
+    t / l.levels = ok pos ∧ t % l.levels = ok col ∧
+    Slice.index_usize src pos = ok a ∧ Slice.index_usize keys t = ok row ∧
+    product.decompose productWord (Vec.deref a) l.bits col tmp = ok digit ∧
+    WriterLoop (digitBody (Vec.deref a) l.bits col) (tmp,0#usize) digit 1024 ∧
+    NativeVisit built cpu (.forward digit scratch) ∧
+    product.add_row productWord acc scratch row = ok out ∧ MacLoops acc scratch row out
+
+theorem ProductPass.digitVisit
+    (h : ProductPass built cpu Engine l keys src clock buf tmp z scratch) :
+    ∃ digit, DigitVisit built cpu l keys src clock buf tmp z scratch digit ∧
+      NativeVisit built cpu (.forward digit scratch) := by
+  obtain ⟨pos,col,a,v,row,div,mod,read,slot,run,path,len,fw,add,mac⟩ := h
+  have witness := forwardVisit built cpu len fw
+  exact ⟨v,⟨pos,col,a,row,div,mod,read,slot,run,path,witness,add,mac⟩,witness⟩
+
+theorem InverseCalls.native
+    (h : InverseCalls built cpu Engine buf z) :
+    ∃ a b c d, buf = productPair a b ∧ z = productPair c d ∧
+      NativeVisit built cpu (.inverse a c) ∧ NativeVisit built cpu (.inverse b d) := by
+  obtain ⟨a,b,c,d,x,y,la,lb,left,right⟩ := h
+  exact ⟨a,b,c,d,x,y,inverseVisit built cpu la left,inverseVisit built cpu lb right⟩
+
+end
+end v13_kernel

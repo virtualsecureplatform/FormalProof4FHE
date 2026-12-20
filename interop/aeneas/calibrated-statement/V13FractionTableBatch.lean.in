@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+
+open WhirConcreteV13Protocol (Pair)
+open work (TransformWork NativeNttWork ServiceWork)
+variable {n : ℕ} (c : ServiceConfig n) {bs sw : Slice ProductPair} {pairs : List Pair}
+    {ns : List ℕ} {log : List TableCall} {r : TransformWork}
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Native" => dispatchedEngine Built Cpu
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+
+inductive BatchVisits (c : ServiceConfig n) (bs sw : Slice ProductPair) :
+    List Pair → List TableCall → Prop where
+  | nil : BatchVisits c bs sw [] []
+  | cons {p result raw pairs job more}
+      (eval : PbsEvaluation p c.built c.cpu (dispatchedEngine c.built c.cpu) c.trusted.key
+        result bs sw true raw)
+      (calls : PbsVisits p c.built c.cpu c.trusted.key result bs sw true raw job)
+      (rest : BatchVisits c bs sw pairs more) :
+      BatchVisits c bs sw (p::pairs) (job++more)
+
+theorem MeasuredEvaluations.visits (h : MeasuredEvaluations c Native bs sw pairs ns) :
+    ∃ log, BatchVisits c bs sw pairs log ∧
+      NativeLog Built Cpu log (11661*pairs.length) (1458*pairs.length) := by
+  induction h with
+  | nil => exact ⟨[],.nil,by simpa using NativeLog.empty Built Cpu⟩
+  | cons eval obs _ ih =>
+    obtain ⟨job,path,cost⟩ := eval.visits _ Built Cpu Key
+    obtain ⟨more,rest,totals⟩ := ih
+    have amount := cost.append Built Cpu totals
+    refine ⟨job++more,.cons eval path rest,?_⟩
+    rw [List.length_cons,Nat.mul_succ,Nat.mul_succ,Nat.add_comm _ 11661,Nat.add_comm _ 1458]
+    exact amount
+
+end
+end v13_kernel
