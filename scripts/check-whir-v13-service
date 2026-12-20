@@ -1980,7 +1980,10 @@ def main():
                        "V13FractionGatherWritten.lean.in", "V13FractionGatherLoop.lean.in",
                        "V13FractionGatherLayout.lean.in", "V13FractionGatherReader.lean.in",
                        "V13FractionGatherKinds.lean.in", "V13FractionGatherSix.lean.in",
-                       "V13FractionGatherPick.lean.in",
+                       "V13FractionGatherPick.lean.in", "V13FractionGatherFeed.lean.in",
+                       "V13FractionGatherCommit.lean.in", "V13FractionGatherMatrix.lean.in",
+                       "V13FractionGatherKey.lean.in", "V13FractionGatherBatch.lean.in",
+                       "V13FractionGatherBill.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3001,7 +3004,10 @@ def main():
                      "gatherRow", "gatherShapeExact", "gatherDimensions", "gatherConstants",
                      "layoutShape", "rowLayout", "engineCell", "engineRows", "coeffWorker",
                      "borrowWorker", "ServiceConfig.gatherKey", "PbsEvaluation.gather",
-                     "PbsEvaluation.worker"):
+                     "PbsEvaluation.worker", "Gathered.input", "Gathered.transform", "RowWorker.commit",
+                     "gatherGeometry", "FilledTree.matrix", "ServiceConfig.fillSetup",
+                     "PbsEvaluation.filled", "OpeningBuilt.gathered", "BuiltBatch.gathered",
+                     "gatherTotals", "FilledTree.reads", "TransformReceipt.gathered"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
