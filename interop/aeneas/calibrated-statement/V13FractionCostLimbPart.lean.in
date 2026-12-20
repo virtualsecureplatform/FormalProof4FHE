@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+theorem priceBase :
+    ∃ product bottom, UScalar.cast .U128 v.low * UScalar.cast .U128 price = ok product ∧
+      product + lowPart cost.low = ok bottom ∧
+      bottom.val = v.low.val * price.val + cost.low.val % 2^64 := by
+  obtain ⟨p,mul,eq,le⟩ := pricedWord price (UScalar.cast .U128 v.low)
+    (by rw [workLow]; exact v.low.bv.isLt)
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  have := lowBound cost.low
+  obtain ⟨b,add,eb⟩ := workSum p (lowPart cost.low) (by omega)
+  exact ⟨p,b,mul,add,by rw [eb,eq,workLow,lowValue]⟩
+
+theorem priceMiddle (bottom : U128) :
+    ∃ p a t b center, lowPart v.high * UScalar.cast .U128 price = ok p ∧
+      cost.low >>> 64#i32 = ok a ∧ p + a = ok t ∧ bottom >>> 64#i32 = ok b ∧
+      t + b = ok center ∧ center.val =
+        v.high.val % 2^64 * price.val + cost.low.val / 2^64 + bottom.val / 2^64 := by
+  obtain ⟨p,mul,ep,le⟩ := pricedWord price (lowPart v.high) (lowBound _)
+  obtain ⟨a,get,ea⟩ := upperWord cost.low
+  obtain ⟨b,shift,eb⟩ := upperWord bottom
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  have : cost.low.val < 2^128 := cost.low.bv.isLt
+  have : bottom.val < 2^128 := bottom.bv.isLt
+  obtain ⟨t,add,et⟩ := workSum p a (by omega)
+  obtain ⟨center,plus,eq⟩ := workSum t b (by omega)
+  exact ⟨p,a,t,b,center,mul,get,add,shift,plus,by rw [eq,et,ep,lowValue,ea,eb]⟩
+end
+end v13_kernel

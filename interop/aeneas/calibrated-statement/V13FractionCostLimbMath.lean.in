@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+def resources.WeightedCost.units (s : WeightedCost) := s.high.val * 2^128 + s.low.val
+
+theorem weightedDigits (s h v w p b m hi lo : ℕ)
+    (bottom : b = w * p + s % 2^64)
+    (center : m = v % 2^64 * p + s / 2^64 + b / 2^64)
+    (top : hi = h + (v / 2^64 * p + m / 2^64))
+    (last : lo = m % 2^64 * 2^64 + b % 2^64) :
+    hi * 2^128 + lo = h * 2^128 + s + (v * 2^64 + w) * p := by
+  have split : v % 2^64 * p + 2^64 * (v / 2^64 * p) = v * p := by
+    rw [← Nat.mul_assoc,← Nat.add_mul,Nat.mod_add_div]
+  rw [show (v * 2^64 + w) * p = (v * p) * 2^64 + w*p by ring]
+  have := Nat.mod_add_div s (2^64)
+  have := Nat.mod_add_div m (2^64)
+  have := Nat.mod_add_div b (2^64)
+  omega
+
+theorem priceWide : (UScalar.cast .U128 price).val = price.val := by
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt ((show price.val < 2^32 from price.bv.isLt).trans (by decide))
+
+theorem pricedWord (small : x.val < 2^64) :
+    ∃ t, x * UScalar.cast .U128 price = ok t ∧ t.val = x.val * price.val ∧ t.val < 2^96 := by
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  have bound : x.val * price.val < 2^96 :=
+    show _ < 2^64 * 2^32 from
+      Nat.mul_lt_mul_of_lt_of_lt small (show price.val < 2^32 from price.bv.isLt)
+  obtain ⟨t,call,eq⟩ := workTimes x (UScalar.cast .U128 price) (by rw [priceWide];omega)
+  rw [priceWide] at eq
+  exact ⟨t,call,eq,eq.symm ▸ bound⟩
+end
+end v13_kernel
