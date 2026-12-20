@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+variable (req : ServiceRequest)
+local notation "Canon" => CanonicalPBS.evaluate 8 5 1 (by decide : 728 ≤ 1024)
+  (WhirHonestNativePublic.Trusted.key TrustedAt)
+local notation "Send" => Command.Submit (P := Pair) req
+local notation "Dispatch" => dispatch Driver TrustedAt b Image j s Send
+
+def ServiceConfig.canonicalAt :=
+  ∃ p f plan code, z i = .ready p f plan code ∧
+    req.inputs = pack p ∧ req.output = packOutput (Canon p) ∧
+    unpack req.inputs = p ∧ unpackOutput req.output = Canon p ∧
+    ∃ q, reattach plan req.fields = some q ∧
+      WhirConcreteV13Protocol.verify c.trusted Coins p (c.slot i) q = bit true ∧
+      ExactRequest TrustedAt p Coins (c.slot i) c.built c.cpu q req.fields
+
+theorem ServiceConfig.accepted (h : c.observation z i Send (.Decision true)) :
+    c.canonicalAt z i req := by
+  unfold ServiceConfig.observation at h
+  cases hz : z i with
+  | bound _ | vacant => simp [hz] at h
+  | ready p f plan code =>
+    simp only [hz] at h
+    obtain ⟨d,eq,spec⟩ := h
+    have yes := (Reply.Decision.inj eq).symm
+    exact ⟨p,f,plan,code,hz,DecisionSpec.correct c.fit c.x c.trusted Coins c.built c.cpu
+      c.ha c.hg i p req f plan code spec yes⟩
+
+theorem submitSalt : c.usedSalt z i s Send = s := by
+  cases h : z i <;> simp only [ServiceConfig.usedSalt,h]
+
+theorem submitPreserves : remoteUpdate z i Send = z := by
+  cases h : z i <;> simp only [remoteUpdate,h]
+
+theorem imageLength : (Image).len.val = n := by
+  rw [Slice.len_val]
+  exact List.length_ofFn
+
+/-- Here the caller chooses the machine index, salt argument, request and
+initial credit. A positive response forces a funded lookup in the same registry. -/
+theorem ServiceConfig.acceptedDispatch (known : c.consistent z) (out : Slice Stored)
+    (call : Dispatch = ok (some (.Decision true),r,out)) :
+    (∃ k : Fin n, j.val = k.val ∧ c.canonicalAt z k req) ∧
+      r.val + 110580000000001 = b.val ∧ out = Image := by
+  by_cases lt : j.val < n
+  · let k : Fin n := ⟨j.val,lt⟩
+    by_cases le : (reserve Send).val ≤ b.val
+    · obtain ⟨rem,fund,eq⟩ := debit b (reserve Send) le
+      obtain ⟨rep,stepEq,ans⟩ := c.funded z k j rfl b rem s Send known fund
+      rw [submitSalt,submitPreserves] at stepEq
+      rw [stepEq] at call
+      cases Result.ok.inj call
+      exact ⟨⟨k,rfl,c.accepted z k req ans⟩,eq,rfl⟩
+    · rw [dispatchUnpaid c.small Slots k j rfl Driver TrustedAt b s Send (Nat.lt_of_not_ge le)] at call
+      cases congrArg Prod.fst (Result.ok.inj call)
+  · have outside : j ≥ (Image).len := by
+      change (Image).len.val ≤ j.val
+      rw [imageLength]
+      exact Nat.le_of_not_lt lt
+    rw [outOfBounds j Driver TrustedAt Image s b Send outside] at call
+    cases congrArg Prod.fst (Result.ok.inj call)
+
+end
+end v13_kernel

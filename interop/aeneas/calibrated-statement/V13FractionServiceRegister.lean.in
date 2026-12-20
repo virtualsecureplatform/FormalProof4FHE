@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (x : Raw n)
+  (t : Trusted) (v : Pads)
+  {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+  (cpu : PBSBackend) (ha hg : PackedWords) (db : Fin n → Option LocalJob)
+  (i : Fin n) (idx : U64) (hi : idx.val = i.val) (s : Bytes32)
+  (p : Pair) (req : ServiceRequest) (b r : U128)
+local notation "SlotAt" => session fit x i
+local notation "Online" => Prod.snd (Prod.snd SlotAt (Prod.fst SlotAt))
+local notation "SaltAt" => saltBytes (Prod.fst SlotAt)
+local notation "Svc" => preparedBackend (Prod.snd x) ha hg small db
+local notation "Issued" => some (p,Prod.fst SlotAt,register t v p SlotAt)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "SubmitCall" => step Svc t b idx s (store Issued) (Command.Submit req)
+
+include hi in
+theorem preparedRegister
+    (paid : U128.checked_sub b 2#u128 = some r) :
+    step Svc t b idx SaltAt none (.Register p) = ok (some (r,.Install),store Issued) := by
+  simp only [step,paid,lift,store,preparedBackend,setupTape fit x i idx hi,bind_tc_ok,cachedExact _ _ _ v]
+  rfl
+
+theorem preparedDuplicate (p₂ : Pair) (packet : Packet) (salt : Salt)
+    (paid : U128.checked_sub b 2#u128 = some r) :
+    step Svc t b idx s (store (some (p,salt,packet))) (.Register p₂) =
+      ok (some (r,.Invalid),store (some (p,salt,packet))) := by
+  simp only [step,paid,lift,store]
+  rfl
+
+theorem preparedAbsent (paid : U128.checked_sub b 110580000000001#u128 = some r) :
+    step Svc t b idx s none (.Submit req) = ok (some (r,.Invalid),none) := by
+  simp only [step,paid,lift]
+  rfl
+
+end
+end v13_kernel

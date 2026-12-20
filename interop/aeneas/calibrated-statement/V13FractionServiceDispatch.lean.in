@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+variable {n : ℕ} (small : n ≤ Usize.max) (slots : Fin n → Cell)
+    (i : Fin n) (j : Usize) (hj : j.val = i.val)
+    {B Q : Type} (be : Backend B Pair Packet Q) (k : B) (b : U128) (s : Bytes32) (cmd : Cmd Q)
+
+include hj in
+theorem dispatchPaid (r : U128) (rep : Reply) (c : Cell)
+    (done : step be k b (UScalar.cast .U64 j) s (store (slots i)) cmd =
+      ok (some (r,rep),store c)) :
+    dispatch be k b (image small slots) j s cmd =
+      ok (some rep,r,image small (Function.update slots i c)) := by
+  simp only [dispatch,inBounds i small slots j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small slots j hj,bind_tc_ok]
+  rw [← write i small slots j hj]
+  simp only [bind_tc_ok,done]
+
+include hj in
+theorem dispatchUnpaid (low : b.val < (reserve cmd).val) :
+    dispatch be k b (image small slots) j s cmd = ok (none,b,image small slots) := by
+  have h := unpaid be k (UScalar.cast .U64 j) s (store (slots i)) b cmd (by cases cmd <;> exact low)
+  simp only [dispatch,inBounds i small slots j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small slots j hj,bind_tc_ok]
+  simp only [bind_tc_ok,h,write i small slots j hj,Function.update_eq_self]
+
+include hj in
+theorem dispatchSame (r : U128) (rep : Reply)
+    (done : step be k b (UScalar.cast .U64 j) s (store (slots i)) cmd =
+      ok (some (r,rep),store (slots i))) :
+    dispatch be k b (image small slots) j s cmd = ok (some rep,r,image small slots) := by
+  have paid := dispatchPaid small slots i j hj be k b s cmd r rep (slots i) done
+  rw [Function.update_eq_self] at paid
+  exact paid
+
+end
+end v13_kernel

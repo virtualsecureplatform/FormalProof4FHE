@@ -1691,6 +1691,11 @@ def main():
                        "V13FractionServiceLocated.lean.in", "V13FractionServiceCertifiedAt.lean.in",
                        "V13FractionServiceResponseRun.lean.in", "V13FractionServiceBackend.lean.in",
                        "V13FractionServiceSpec.lean.in", "V13FractionServiceReady.lean.in",
+                       "V13FractionServiceDecision.lean.in", "V13FractionServiceSubmit.lean.in",
+                       "V13FractionServiceRegister.lean.in", "V13FractionServiceDispatch.lean.in",
+                       "V13FractionServiceCorrect.lean.in", "V13FractionServiceState.lean.in",
+                       "V13FractionServiceChange.lean.in", "V13FractionServiceFunded.lean.in",
+                       "V13FractionServiceAccepted.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2306,7 +2311,13 @@ def main():
                      "verifierSelect", "verifierPresent", "verifierEmpty", "certifiedCache",
                      "certifiedLocated", "VerifiedAt.certified", "reportBit", "responseRun",
                      "installedCall", "noInstalledCall", "LocalSpec.test", "installedSpec",
-                     "installedSpecBound"):
+                     "installedSpecBound", "preparedDecision", "preparedMissing", "preparedSubmit",
+                     "preparedRegister", "preparedDuplicate", "preparedAbsent", "dispatchPaid",
+                     "dispatchUnpaid", "dispatchSame", "DecisionSpec.correct", "DecisionSpec.replay",
+                     "ServiceConfig.idVal", "ServiceConfig.initial", "ServiceConfig.preserve",
+                     "ServiceConfig.registerAt", "ServiceConfig.advance", "ServiceConfig.idCast",
+                     "ServiceConfig.funded", "ServiceConfig.accepted", "submitSalt", "submitPreserves",
+                     "imageLength", "ServiceConfig.acceptedDispatch"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
