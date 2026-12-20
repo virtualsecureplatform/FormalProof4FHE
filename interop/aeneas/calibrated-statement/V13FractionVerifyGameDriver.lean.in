@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirNativeFractionVerifyDescriptors
+open WhirRegisteredFork
+open WhirConcreteV13Profile (profile)
+
+def gameDescriptor := octetArray 1158#usize scalarPrefix WhirNativeFractionVerifyDescriptors.scalarSize
+
+theorem gameDescriptorExact : octets gameDescriptor.val = scalarPrefix :=
+  octetArrayExact 1158#usize scalarPrefix WhirNativeFractionVerifyDescriptors.scalarSize
+
+def gameDriver (w : World) (fft : MaskFFT) : WhirDriver World GameStream :=
+  ⟨gameXof,gameFork,gameChallenge,shared w,gameDescriptor,fft⟩
+
+def gameBackend (w : World) (fft : MaskFFT) : (gameDriver w fft).Refines w where
+  stream := gameStreamSpec (shared w)
+  access := gameForkExact (shared w)
+  bytes := gameChallengeExact (shared w)
+  layout := gameDescriptorExact
+
+/-- The oracle and frame interfaces can be inhabited simultaneously
+for every world, with no hash or tape assumptions at this layer. -/
+theorem gameInterfaces (w : World) (fft : MaskFFT) :
+    Nonempty ((gameDriver w fft).Refines w) ∧
+      FrameMatch (gameFrames profile) profile ∧ LookupFrameMatch (gameLookup profile) profile :=
+  ⟨⟨gameBackend w fft⟩,gameFramesExact profile,gameLookupExact profile⟩
+
+end
+end v13_kernel
