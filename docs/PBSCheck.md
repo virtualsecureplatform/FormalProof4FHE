@@ -4324,6 +4324,67 @@ is at most $630/16^{13}\le2^{-42}$ at **every** fixed setup and
 error table. This example is about response distributions. Reachability
 of these requests in a NAND circuit is not asserted.
 
+##### Removing short relations from the comparison
+
+For a **linked** list use its literal length $G$. Each request
+after the first reads the latest output at least once. The other
+socket may read it again or use an older wire. The same test can be
+applied to a reduced list if that list itself is linked.
+In the comparison experiment let $S_b$ be the event that some
+$k\in\mathcal R(L)$ has at most $b$ nonzero coefficients.
+This includes all orders of coefficients over the 16-bit ring.
+
+| Maximum $G$ | $b$ | Proved upper bound on $\Pr[S_b]$ |
+|---:|---:|---:|
+| 5,517 | 550 | $G(2^{-190}+2^{-55})$ |
+| 8,019 | 470 | $G(2^{-190}+2^{-55})$ |
+| $2^{40}$ | 72 | $G(2^{-190}+2^{-88})$ |
+
+The [general bound](../FormalProof4FHE/TFHE/PBSSparseLaw.lean)
+uses the true shared ring masks, row errors and primary draws with
+the comparison switch responses. It makes no independence claim
+about the resulting requests.
+
+* [Double the coefficients](../FormalProof4FHE/TFHE/PBSSparseReduce.lean)
+  until the last nonzero multiple. Its support is a nonempty subset
+  of the original support and every remaining coefficient is 32768.
+  Hence the parity row of the [last participating request](../FormalProof4FHE/TFHE/PBSSparseSupport.lean)
+  is a sum of fewer than $b$ earlier parity rows.
+* For that request at index $j>0$, [vary only the comparison vector
+  at $j-1$](../FormalProof4FHE/TFHE/PBSSparseLinked.lean). All earlier
+  requests stay fixed. A menu of at most $2^m$ possible parity sums
+  lifts to at most $2^{m+2758}$ signed records. The
+  [window calculation](../FormalProof4FHE/TFHE/PBSSparseWindow.lean)
+  includes the actual starting cell as a function of that vector.
+  Squaring the chance at a fixed ring tape, taking the sum over
+  65,536 phase words and two operand choices, and then averaging
+  the tape costs [at most $2^{m-2690}$](../FormalProof4FHE/TFHE/PBSSparseRate.lean).
+  For $m+2h\le2690$ this gives a charge of $2^{-h}$.
+  Index zero requires an inactive first request, already covered
+  by the comparison loss at $1/42$.
+* For $0<x\le1$ the [count of earlier sets](../FormalProof4FHE/TFHE/PBSSparseCount.lean)
+  is at most $(1+x)^G/x^{b-1}$. The [first two rows](../FormalProof4FHE/TFHE/PBSSparseTable.lean)
+  take $x=1/9,1/15$ and $m=2580$. The
+  [last row](../FormalProof4FHE/TFHE/PBSSparseHorizon.lean) takes
+  $x=2^{-34}$ and $m=2514$ by grouping $2^{40}$ terms in 512 blocks.
+
+Let $H_{>b}(L)$ use the same factors as $H(L)$ above but sum only
+over supports larger than $b$. Let $r_{>b}$ be the comparison
+probability that $H_{>b}(L)>G/2^{G+52}$.
+[**Sparse.bound**](../FormalProof4FHE/TFHE/PBSSparseRange.lean)
+bounds actual shared-key failure at $1/72$ by
+$r_{>b}+G2^{-41}$, using the first applicable row.
+This [includes](../FormalProof4FHE/TFHE/PBSSparseCharge.lean)
+the primitive comparison loss $G2^{-42}$, the column tolerance
+$630G/2^{52}$ and the short-relation charge.
+Thus $r_{>b}\le G2^{-41}$ [suffices](../FormalProof4FHE/TFHE/PBSSparseStock.lean)
+for $G2^{-40}$ at all $42\le d\le72$. The larger-support
+probability remains unbounded in general. For $8020\le G<2^{40}$
+[**Sparse.incompatible**](../FormalProof4FHE/TFHE/PBSSparseLimit.lean)
+proves that even this reduced test cannot pass. The obstruction
+concerns matching whole records. It leaves the signed first-failure
+identity and the actual NAND guarantee open.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The
