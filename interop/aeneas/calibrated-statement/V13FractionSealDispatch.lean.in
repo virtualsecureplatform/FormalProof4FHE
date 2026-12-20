@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+/-- The complete extracted method dictionary agrees on every stored
+job, including bodies that the online check subsequently rejects. -/
+theorem storedMethods : recordBody w ha hg true true = storedVerifier w ha hg := by
+  apply congrArg (fun check => StoredBody.mk
+    (fun j : LocalJob => ok (j.idx,j.salt)) (fun j => ok j.frozen.output)
+    (fun j => ok (Vec.deref j.frozen.prior)) check)
+    (show (recordBody w ha hg true true).check = (storedVerifier w ha hg).check from
+      funext fun j => funext fun b => storedCheck w ha hg j b)
+
+theorem sealedTyped :
+    verify_response (recordBody w ha hg true true) job out v = RunAt out v := by
+  rw [storedMethods,wireVerifyResponse]
+
+theorem sealedWire (wire : ProperTransfer s v) :
+    verify_bytes (recordBody w ha hg true true) job out s = RunAt out v := by
+  rw [storedMethods,wireVerifyBytes _ _ _ _ _ _ _ wire]
+
+theorem sealedMalformed (bad : ¬ ∃ a, ProperTransfer s a) :
+    verify_bytes (recordBody w ha hg true true) job out s = ok none := by
+  rw [storedMethods,wireVerifyNone _ _ _ _ _ _ bad]
+
+theorem sealedInstalled :
+    Box.Insts.V13_kernelInstalledVerifierSubmitted (recordBody w ha hg true true) =
+      wireVerifier w ha hg := by
+  rw [storedMethods]
+  rfl
+
+end
+end v13_kernel

@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "b57760fab0b3415c3c615b1e8fd671dd64e3d5b0559743100d53a6ca8e94b5c7"
+    linear_digest = "5df21b921f748e1ff62b529abb06d48b5fe37724946dc8b14c235e861d7156a4"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
-        "v13/rows/session.rs": "09504093f3a5d5282f34bdd37fb4b2bad0acd284f3fbb253a9551b803f8d9219",
+        "v13/rows/session.rs": "f2169af7767ff8a53fedaee4b093fb239370011775f2a8ff00440d5c2885083a",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -78,7 +78,7 @@ def lane_source(source):
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
     # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix, WhirWeights and WhirMatrix dictionaries.
-    arithmetic = """pub(super) struct Arithmetic;
+    arithmetic = """pub(crate) struct Arithmetic;
 
 impl kernel::WhirField for Arithmetic {
     #[inline]
@@ -229,7 +229,7 @@ impl kernel::WhirColumns for fold::ledger::RetainedCircuit<'_> {
     }
 }
 
-pub(super) struct CachedColumns {
+pub(crate) struct CachedColumns {
     gates: Vec<fold::Gate>,
     ledger: fold::ledger::LedgerAt,
 }
@@ -1857,6 +1857,9 @@ def main():
                        "V13FractionTransformPlan.lean.in", "V13FractionTransformBatch.lean.in",
                        "V13FractionTransformSafe.lean.in", "V13FractionTransformExtract.lean.in",
                        "V13FractionTransformTraffic.lean.in", "V13FractionTransformLedger.lean.in",
+                       "V13FractionSealLayout.lean.in", "V13FractionSealContext.lean.in",
+                       "V13FractionSealDispatch.lean.in", "V13FractionSealStop.lean.in",
+                       "V13FractionSealBackend.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2730,7 +2733,11 @@ def main():
                      "ProofLayer.small", "proofGeometry", "ProofBatch.correct", "ProofBatch.layerBound",
                      "ProofBatch.bounded", "transformProduct", "transformRowTotal",
                      "BudgetFits.transforms", "EncodingBatch.totalBound", "TransformReport.covers",
-                     "HostExecution.transformLedger", "HostExecution.workReports"):
+                     "HostExecution.transformLedger", "HostExecution.workReports", "restoredExact",
+                     "restoredClaims", "storedExact", "storedBinding", "recordPrefix", "storedCheck",
+                     "storedStop", "storedMethods", "sealedTyped", "sealedWire", "sealedMalformed",
+                     "sealedInstalled", "sealedTypedStop", "sealedWireStop", "claimedBinding",
+                     "claimedDecision", "claimedMethods", "selectedTyped", "selectedBytes"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
