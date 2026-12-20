@@ -1907,7 +1907,9 @@ def main():
                        "V13FractionProductService.lean.in", "V13FractionProductSchedule.lean.in",
                        "V13FractionProductBook.lean.in", "V13FractionAccumulatorWord.lean.in",
                        "V13FractionAccumulatorAngle.lean.in", "V13FractionAccumulatorFill.lean.in",
-                       "V13FractionAccumulatorSeed.lean.in",
+                       "V13FractionAccumulatorSeed.lean.in", "V13FractionAccumulatorDiff.lean.in",
+                       "V13FractionAccumulatorAdd.lean.in", "V13FractionAccumulatorEdges.lean.in",
+                       "V13FractionAccumulatorOutput.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2842,7 +2844,10 @@ def main():
                      "LocalCharges.products", "accSum", "accSub", "accNeg", "accSign", "accWordCanonical",
                      "laneOfEncoded", "accPackedAngle", "accBodyAngle", "accMaskAngle", "accAngleBound",
                      "CoefficientWriter.scan", "CoefficientWriter.writes", "shiftAt", "seedCell",
-                     "seedWriter", "seedWritten"):
+                     "seedWriter", "seedWritten", "differenceWriter", "differenceWritten",
+                     "combineWriter", "combineWritten", "nonceWriter", "nonceWritten",
+                     "ProductRow.vectorAt", "accOutputFirst", "accOutputLast", "accOutputInner",
+                     "accOutputAt", "accOutputWords"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
