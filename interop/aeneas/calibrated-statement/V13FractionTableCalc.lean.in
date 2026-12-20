@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork TransformWork NativeNttWork)
+noncomputable section
+
+variable {w : ServiceWork} {retry : U64} (r : TransformWork) (bill : NativeNttWork)
+
+theorem nttCountUnit : (10#u128 * 512#u128) = ok 5120#u128 := by
+  obtain ⟨x,go,eq⟩ := paidProduct 10#u128 512#u128 (by scalar_tac)
+  rw [go]
+  exact congrArg ok (UScalar.eq_of_val_eq eq)
+
+theorem nativeReport (fits : 5120 * transformCount r ≤ U128.max) :
+    ∃ bill, NativeReport r bill := by
+  have direct := fits
+  unfold transformCount at direct
+  obtain ⟨f,ff,hf⟩ := nttCounterSum (x:=r.key_forwards) (y:=r.digit_forwards) (by omega)
+  obtain ⟨t,ft,ht⟩ := nttCounterSum (x:=f) (y:=r.inverses) (by omega)
+  have count : t.val = transformCount r := by rw [ht,hf,transformCount]
+  obtain ⟨b,fb,hb⟩ := nttCounterProduct (x:=t) (y:=5120#u128) (by rw [count,Nat.mul_comm]; exact fits)
+  obtain ⟨a,fa,ha⟩ := paidProduct 1024#u128 t (by change 1024*t.val ≤ _; omega)
+  obtain ⟨s,fs,hs⟩ := paidProduct 1024#u128 r.inverses (by change 1024*r.inverses.val ≤ _; omega)
+  rw [count] at ha
+  rw [count,Nat.mul_comm] at hb
+  refine ⟨⟨a,b,s⟩,?_,ha,hb,hs⟩
+  simp only [TransformWork.native_ntt_work,ff,ft,nttCountUnit,fb,fa,fs,lift,bind_tc_ok]
+
+theorem nativeReportOverflow (large : U128.max < 5120 * transformCount r) :
+    r.native_ntt_work = ok none := by
+  unfold transformCount at large
+  by_cases a : r.key_forwards.val + r.digit_forwards.val ≤ U128.max
+  · obtain ⟨f,ff,hf⟩ := nttCounterSum a
+    by_cases b : f.val + r.inverses.val ≤ U128.max
+    · obtain ⟨t,ft,ht⟩ := nttCounterSum b
+      have no : U128.checked_mul t 5120#u128 = none :=
+        checked128_full (n:=t.val * 5120) (by omega)
+      simp only [TransformWork.native_ntt_work,ff,ft,nttCountUnit,no,lift,bind_tc_ok]
+    have no : U128.checked_add f r.inverses = none := checked128_full (by omega)
+    simp only [TransformWork.native_ntt_work,ff,no,lift,bind_tc_ok]
+  have no : U128.checked_add r.key_forwards r.digit_forwards = none :=
+    checked128_full (by omega)
+  simp only [TransformWork.native_ntt_work,no,lift,bind_tc_ok]
+
+end
+end v13_kernel

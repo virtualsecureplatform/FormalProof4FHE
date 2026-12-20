@@ -57,7 +57,7 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "91ae40185feb59fde27e2e8076ca63b0ef824ab9635de08478d3081aa838c3df",
+        "v13.rs": "a3c764153c62e55726e2beaf50c925017e0ff5cfa6af473959e29b908fe51067",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1ca14058803b3cf372abf37aed6c6bafb3af948d53180799985081b3703073cd",
@@ -2047,6 +2047,8 @@ def main():
                        "V13FractionTablePair.lean.in", "V13FractionTablePass.lean.in",
                        "V13FractionTablePassExact.lean.in", "V13FractionTableLayers.lean.in",
                        "V13FractionTableDispatch.lean.in", "V13FractionTableReceipt.lean.in",
+                       "V13FractionTableCost.lean.in", "V13FractionTableCalc.lean.in",
+                       "V13FractionTableSafe.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3096,7 +3098,9 @@ def main():
                      "tablePair_at", "pairBuffer_length", "tablePass_exact", "forwardLevels_exact",
                      "inverseLevels_exact", "tableForward_run", "tableInverse_run", "tablePair_bounded",
                      "ProductRow.tableInput", "ProductRow.dispatchedForward",
-                     "ProductRow.dispatchedInverse"):
+                     "ProductRow.dispatchedInverse", "checked128_full", "nttCounterSum",
+                     "nttCounterProduct", "nttCountUnit", "nativeReport", "nativeReportOverflow",
+                     "nativeReportExact", "TransformReport.native", "NativeReport.bounds"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
