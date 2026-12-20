@@ -3,7 +3,7 @@ import Lean.Util.FoldConsts
 open Lean
 unsafe def main : IO Unit := do
   initSearchPath (← findSysroot)
-  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSBeyondPrices}] {} fun env => do
+  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSPolarPrices}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
       if [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History].any (·.isPrefixOf n) then
@@ -22,10 +22,11 @@ unsafe def main : IO Unit := do
     IO.println s!"{roots.size} roots, {out.size} declarations"
     (← IO.getStdout).flush
     let checked ← (← mkEmptyEnvironment).toKernelEnv.replay out
-    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.medium,
-            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.every,
-            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.through4873,
-            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per84] do
+    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.numeric,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.every,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.density,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.through5001,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.medium] do
       unless (checked.find? n).isSome do throw <| IO.userError s!"unchecked {n}"
     IO.println "Fresh kernel replay of the certificate dependency closure passed"
     (← IO.getStdout).flush

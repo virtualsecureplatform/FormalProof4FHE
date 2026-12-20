@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSBeyondPrices
+import FormalProof4FHE.TFHE.PBSPolarPrices
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1800,6 +1800,23 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
 
 set_option maxRecDepth 24000 in
 example : Beyond.fitsPrice 4873 81 = true ∧ Beyond.fitsPrice 4874 81 = false := by
+  decide +kernel
+
+example : Peak.peak * 2786 ≤ 311 * 32^630 := Peak.numeric
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (g : ℕ) (hg : g ≤ 5001) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 55 (chain g))) ≤ 1/2^60 :=
+  Polar.through5001 rows t b (by decide) (by decide) hg
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Beyond.rest rows t 42 5000 ≤ 1/(311*2^40) - 29/2^68) (g : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Polar.every rows t b (by decide) (by decide) hc g
+
+set_option maxRecDepth 24000 in
+example : Polar.fitsPrice 5001 60 = true ∧ Polar.fitsPrice 5002 60 = false := by
   decide +kernel
 end Conventional
 

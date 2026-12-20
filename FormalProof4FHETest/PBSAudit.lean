@@ -13,6 +13,58 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitPolar : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.scalar,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.relation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.truncation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.scalar_cell,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.window,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.mask_move,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.body_move,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.dot_cast,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.difference,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.close,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.inject,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.vec_size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.off_size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.scaling,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.ratio,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.fraction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.density,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.section_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.source,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.actual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.every,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.prefix_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.certificate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.through4876,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.through4982,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.through5001,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.through5097]
+
+private def pbsAuditCircuitPeak : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.symmetry,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.centered_of_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.reflect,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.smooth,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.recur,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.mode,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.packed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.geom,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.generating,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.window_count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.compute,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.largest,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.numeric,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Peak.interval]
+
 private def pbsAuditCircuitBeyond : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.nested,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.shifted,
@@ -5783,6 +5835,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitPolar,
+    pbsAuditCircuitPeak,
     pbsAuditCircuitBeyond,
     pbsAuditCircuitRevisit,
     pbsAuditCircuitBundle,

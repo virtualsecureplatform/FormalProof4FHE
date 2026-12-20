@@ -2141,6 +2141,61 @@ before checking the budget. Failure of this calculation at 5,325
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Counting first frames with the switched body
+
+For a single encrypted input read twice, fix the bit, stock evaluation
+key and twiddles. For **each** frame $z$, the
+[primary probability](../FormalProof4FHE/TFHE/PBSPolarDensity.lean)
+of $z$ is at most $311/N$, where $N=2048\cdot2049^{630}$. The
+earlier $2786/N$ estimate used only the angles.
+
+A [permutation of the primary mask](../FormalProof4FHE/TFHE/PBSPolarShift.lean)
+by $-32768v_i$ at each prefix position translates the switched mask
+by $v$ and changes the body by $\langle s,v\rangle$ modulo 65536.
+Fix the rounded angles. For a 16-bit mask word $u_i$ put
+$l_i=(u_i+16)\bmod 32$. Use $l_i$ when the secret bit is one and
+$31-l_i$ when it is zero. These digits together with the angles
+recover the whole switched mask, including at the two endpoint bins.
+
+The difference between two such digit sums is twice the difference
+of the secret dot products minus the change of the correction sum.
+Equal initial cells allow the corrected bodies to differ by at most
+31 modulo 65536. Truncation toward zero of each half correction
+costs at most one after doubling. The [two sums therefore differ
+by at most 64](../FormalProof4FHE/TFHE/PBSPolarCell.lean) since the
+sums range only from 0 to 19530. So every fiber fits in a single
+interval of 65 consecutive sums.
+
+The [exact largest count](../FormalProof4FHE/TFHE/PBSPeakInterval.lean)
+is the coefficient of $X^{9797}$ in
+
+$$
+ (1+X+\cdots+X^{64})(1+X+\cdots+X^{31})^{630}.
+$$
+
+Lean proves unimodality under each convolution. Evaluation at
+$2^{3157}$ packs all the coefficients without carries because the
+total count is $65\cdot32^{630}$. Kernel reduction verifies that
+the largest count times 2786 is at most $311\cdot32^{630}$.
+Only a comparison count uses the full box of digits. No assumption
+on the distribution of their sum is needed.
+
+For $42\le d\le55$ the [joint bound](../FormalProof4FHE/TFHE/PBSPolarPrices.lean)
+for $G\ge1$ self-NAND gates is now $2^{-630}+2^{-114}+311P(G-1)$,
+using the backward estimate $P$ below. This gives $2^{-84}$ through
+4,876 gates, $2^{-64}$ through 4,982, $2^{-60}$ through 5,001
+and $2^{-40}$ through 5,097. The [linked bounds](#charging-the-observed-number-of-eliminations)
+already cover longer prefixes. The benefit here is that
+[Polar.every](../FormalProof4FHE/TFHE/PBSPolarBudget.lean) gives
+$G/2^{40}$ at **every** length if the signed late contribution obeys
+
+$$
+ R_{5000}\le \frac{1}{311\cdot2^{40}}-\frac{29}{2^{68}}.
+$$
+
+The admissible upper bound is almost nine times larger than the one
+below. Bounding $R_{5000}$ itself remains open.
+
 ##### Starting the backward search from the shared ring table
 
 For every $42\le d\le55$, the new estimates apply to
