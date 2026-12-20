@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSScreenPrefix
+import FormalProof4FHE.TFHE.PBSHalfWaveTest
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1938,6 +1938,28 @@ example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : Ro
 example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
     (h : Screen.condition t 42 bits rows 190) :
     Hybrid.goal t 42 bits rows := Screen.stock42 t bits rows h
+
+example (a : Z) : Harmonic.chi a = 1 ↔ a = 0 := Harmonic.primitive a
+
+example {m : ℕ} (cs : Fin m → Native.Cipher) (s : Setup stock) (x : Errors stock)
+    (i : RoundIdx) (u : Fin m → Vector) (y : Fin m → ColumnLaw.Cell)
+    (h : Function.Surjective (Harmonic.requests cs)) :
+    Offset.contrast s x i cs u y = 0 := Harmonic.exact_of_free s x i cs u y h
+
+set_option synthInstance.maxSize 4096 in
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Chord.fits t bits rows os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) := Chord.stock48 t bits rows os h
+
+example : ¬Function.Surjective (Harmonic.requests HalfWave.tape) := HalfWave.singular
+example : Chord.ready HalfWave.tape 41 := HalfWave.passes
+
+set_option synthInstance.maxSize 4096 in
+example (s : Setup stock) (x : Errors stock) (P : (Fin 13 → ColumnLaw.Cell) → Prop) :
+    |(𝔼 W, flag (P (ColumnLaw.rotation s x (fun _ => HalfWave.tape) W))) -
+      (𝔼 z, flag (P (Transcript.fresh (fun _ => HalfWave.tape) (ColumnLaw.observe s x) z)))|
+       ≤ 1/2^42 := HalfWave.rounded s x P
 end Conventional
 
 namespace ThreeNand

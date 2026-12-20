@@ -4250,6 +4250,80 @@ an exact criterion via the full signed sum and $B_G$. Proving the
 inequality on every remaining graph is open. The counting obstruction
 at 8,020 concerns a stronger whole-record test.
 
+##### How rounding suppresses exact linear dependencies
+
+Let $Q=65536$, $Z=\mathbb Z/Q\mathbb Z$ and
+$\chi(a)=\exp(2\pi i a/Q)$. For a candidate record with $G$ requests
+set $Lw=(q_{c_j}(w))_j$. The nonzero relations are
+$$
+ \mathcal R(L)=\{k\in Z^G\setminus\{0\}\mid
+       \forall w,\ \textstyle\sum_j k_j (Lw)_j=0\}.
+$$
+All equalities are in $Z$. In particular, coefficients need not be
+invertible. [Finite Fourier inversion](../FormalProof4FHE/TFHE/PBSHarmonicInvert.lean)
+and [character cancellation](../FormalProof4FHE/TFHE/PBSHarmonicAffine.lean)
+give an [exact formula](../FormalProof4FHE/TFHE/PBSHarmonicSwitch.lean)
+for the signed difference at column $i$,
+$$
+ D_i(y)=\sum_{k\in\mathcal R(L)}
+       \prod_{j=1}^G \frac{1}{Q}\sum_{a\in I_j}
+              \chi\big(k_j(a_i(c_j)-a)\big).
+$$
+The interval $I_j$ specifies the starting cell as well as the cyclic
+mask bin. Its [variation in cyclic order](../FormalProof4FHE/TFHE/PBSHarmonicBoundary.lean)
+is at most two. Multiplying the inner sum by $\chi(k_j)-1$ and
+shifting by one word therefore bounds its magnitude by
+$2/|\chi(k_j)-1|$ for $k_j\ne0$. Counting words also bounds it by
+$|I_j|\le32$.
+
+There are two useful bounds. In the formulas below the value of a
+factor at zero is one.
+
+* If all selected records have relations drawn from a **common**
+  set $A$, [**Harmonic.compare**](../FormalProof4FHE/TFHE/PBSHarmonicPool.lean)
+  bounds the absolute difference of the two event probabilities by
+  $630\sum_{k\in A}\prod_j\min(1,1/(8|\chi(k_j)-1|))$.
+  This uses the at most 4,096 observations per word and
+  [sums recursively](../FormalProof4FHE/TFHE/PBSHarmonicTree.lean) over
+  adaptive records. It can be used on a first-failure event alone.
+* For a **record-specific** test, put
+  $H(L)=\sum_{k\in\mathcal R(L)}\prod_j\min(1,1/(16|\chi(k_j)-1|))$.
+  The [single-record bound](../FormalProof4FHE/TFHE/PBSChordPrice.lean)
+  is $|D_i(y)|\le2048^{-G}H(L)$, uniformly in the other mask columns.
+  Test $H(L)\le G/2^{G+52}$. One sufficient condition for $G>0$
+  is [at most $2^b$ relations](../FormalProof4FHE/TFHE/PBSChordDense.lean)
+  with each having at least $h$ entries satisfying $|\chi(k_j)-1|\ge1$,
+  where $4h\ge G+52+b$.
+
+For the second test take $G$ after caching. Let $r$ be the probability
+of failing the test under the **comparison** law, including the
+original secret, primary, ring and error draws. This probability uses
+only the signed requests, without an accuracy or activity filter.
+[**Chord.certified**](../FormalProof4FHE/TFHE/PBSChordStock.lean)
+shows that $r\le G2^{-41}$ suffices for joint failure at most
+$G2^{-40}$ at all $42\le d\le48$. This follows from a comparison
+loss of at most $G2^{-41}$, including the primitive error costs.
+The condition on $r$ remains open in general. For
+$8020\le G<2^{40}$ the same file proves it **cannot** hold, by the
+whole-record obstruction. The exact signed formula has no such
+restriction.
+
+**A singular example using the actual switch digits.** Take thirteen
+[requests with 32-bit ciphertext words](../FormalProof4FHE/TFHE/PBSHalfWaveRows.lean)
+as follows. In request zero set suffix words 0 through 11 to $2^{18}$.
+For requests $j=1,\ldots,12$ set suffix word $j-1$ to $2^{18}$.
+In requests 1 and 2 also set suffix word 12 to $2^{18}$. All other
+words are zero. Each selected word supplies digit $+1$ in row zero.
+[The signed system](../FormalProof4FHE/TFHE/PBSHalfWaveSystem.lean)
+has $k_0+k_j=0$ for all $j>0$, and $k_1+k_2=0$.
+[Its unique nonzero relation](../FormalProof4FHE/TFHE/PBSHalfWaveOnly.lean)
+is the constant $32768$. Arbitrary raw responses are impossible.
+Nevertheless $H(L)=32^{-13}$ passes the second test, and the
+[absolute difference on every rounded event](../FormalProof4FHE/TFHE/PBSHalfWaveTest.lean)
+is at most $630/16^{13}\le2^{-42}$ at **every** fixed setup and
+error table. This example is about response distributions. Reachability
+of these requests in a NAND circuit is not asserted.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The
