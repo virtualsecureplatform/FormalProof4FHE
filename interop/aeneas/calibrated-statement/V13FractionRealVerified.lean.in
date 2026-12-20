@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+
+open WhirDynamicLocal (Packet)
+open scoped Classical
+variable (tmp : ServiceScratch) (dst : AuxWords) (idx : U64) (salt : Bytes32)
+    (ha hg : PackedWords) (frozen : FrozenJob) (fields : body.Fields)
+    (packet : WhirHonestStreamDesign.Request) (bill : SenderBill) (ids : Nonces) (used : ℕ)
+local notation "Eff" => gameBackend SlotW (ServiceScratch.mask tmp)
+local notation "Driver" => gameDriver SlotW (ServiceScratch.mask tmp)
+local notation "Registered" => VerifiedAt t p v built cpu (ServiceScratch.transforms tmp)
+  slot Driver Eff (f := gameLookup profile) (gameFrames profile)
+  (ServiceScratch.equality tmp) (ServiceScratch.core tmp) (ServiceScratch.a tmp)
+  (ServiceScratch.b tmp) packet ha hg (ServiceScratch.blind tmp) (ServiceScratch.switch tmp)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "ResultAt" => (ServiceRequest.mk (pack p) Expected fields,LocalJob.mk idx salt frozen)
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 137000 in
+theorem VerifiedAt.attempt (h : Bind) (fixedKey : FixedPublic t)
+    (proof : Registered h frozen fields bill ids used) :
+    packetAttempt t p v built cpu SlotW tmp dst idx salt Reg = ok (some ResultAt) := by
+  obtain ⟨roots,lc,rc,x,y,obs,paths⟩ := proof.source
+  obtain ⟨issued,hit,accepted,li,ri,ls,rt,pre,wire,cursor,res,pkg,u,ff,out,q,raw,
+      initial,stored⟩ := paths
+  rw [packetAttemptAt t p v built cpu slot tmp dst idx salt h]
+  exact SourceCache.whole t p A B h v roots built cpu SlotW tmp
+    (value (selectedHeaders t p A B h v) SlotW) pre lc rc x y obs
+    li ri ls rt RootsAt wire cursor res pkg u ff out q ids packet raw idx salt frozen fields
+    ha hg bill used frozen.finish _ DataAt dst stored fixedKey initial issued hit accepted rfl
+
+end
+end v13_kernel

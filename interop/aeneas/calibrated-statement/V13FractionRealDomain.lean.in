@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+
+open WhirDynamicLocal (Packet)
+open scoped Classical
+variable (tmp : ServiceScratch) (dst : AuxWords) (idx : U64) (salt : Bytes32)
+    (ha hg : PackedWords) (frozen : FrozenJob) (fields : body.Fields)
+    (packet : WhirHonestStreamDesign.Request) (bill : SenderBill) (ids : Nonces) (used : ℕ)
+local notation "Eff" => gameBackend SlotW (ServiceScratch.mask tmp)
+local notation "Driver" => gameDriver SlotW (ServiceScratch.mask tmp)
+local notation "Registered" => VerifiedAt t p v built cpu (ServiceScratch.transforms tmp)
+  slot Driver Eff (f := gameLookup profile) (gameFrames profile)
+  (ServiceScratch.equality tmp) (ServiceScratch.core tmp) (ServiceScratch.a tmp)
+  (ServiceScratch.b tmp) packet ha hg (ServiceScratch.blind tmp) (ServiceScratch.switch tmp)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "ResultAt" => (ServiceRequest.mk (pack p) Expected fields,LocalJob.mk idx salt frozen)
+
+/-- Only the observation model uses the consistency proof. Calls on
+unregistered packets need no such history. There is no extra test in
+the prover or in the network verifier. -/
+def packetEvents (registration : Packet) : RecordedOracle :=
+  if h : Bound t p.1 p.2 registration.1.2.2.1 registration.1.2.2.2 then
+    observedReplies t p registration.1.2.2.1 registration.1.2.2.2 h v w
+  else fun _ => ([],[])
+
+def packetAttempt (registration : Packet) :=
+  nativeAttempt t p registration.1.2.2.1 registration.1.2.2.2 v built cpu w registration.2
+    tmp dst idx salt (packetEvents t p v w registration)
+
+theorem packetAttemptAt (h : Bind) :
+    packetAttempt t p v built cpu SlotW tmp dst idx salt Reg =
+      nativeAttempt t p A B v built cpu SlotW DataAt tmp dst idx salt
+        (observedReplies t p A B h v SlotW) := by
+  have good : Bound t p.1 p.2 A B := h
+  simp only [packetAttempt,packetEvents,dite_eq_left good]
+
+end
+end v13_kernel

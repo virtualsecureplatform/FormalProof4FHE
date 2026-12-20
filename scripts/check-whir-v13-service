@@ -1831,6 +1831,9 @@ def main():
                        "V13FractionCapturePublic.lean.in", "V13FractionDeriveFrame.lean.in",
                        "V13FractionDeriveLink.lean.in", "V13FractionDeriveFinish.lean.in",
                        "V13FractionDeriveComplete.lean.in", "V13FractionDeriveNative.lean.in",
+                       "V13FractionDeriveGlue.lean.in", "V13FractionDeriveRecord.lean.in",
+                       "V13FractionDeriveFrom.lean.in", "V13FractionRealDomain.lean.in",
+                       "V13FractionRealVerified.lean.in", "V13FractionRealReady.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2632,7 +2635,9 @@ def main():
                      "storePhaseExact", "recordPhasesExact", "RecordIssued.same", "recoverOutside",
                      "preserveTail", "BaseRowPath.counted", "recoverRotation", "recoverSwitching",
                      "BasePaths.counted", "commitRowsExact", "capturedOutputExact", "capturedFramesExact",
-                     "recordStart", "recordFinish", "recordReady", "attemptRecord", "nativeExhausted"):
+                     "recordStart", "recordFinish", "recordReady", "attemptRecord", "nativeExhausted",
+                     "attemptWith", "SentReceipt.rawRecord", "SourceCache.whole", "packetAttemptAt",
+                     "VerifiedAt.attempt", "installedAttempt"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
