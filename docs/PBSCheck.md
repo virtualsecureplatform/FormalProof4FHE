@@ -4183,6 +4183,71 @@ This positive-part test is stronger than necessary. A large absolute
 change of a particular trajectory need not produce a positive signed
 correction.
 
+##### Removing a block of 5,272 continuations
+
+For the [backward sets](#working-backward-from-the-first-failure)
+the following bounds hold at **every** denominator $42\le d\le55$.
+
+| Maximum transitions $g$ | $\rho(U_g)$ at most |
+|---:|---:|
+| 5,188 | $2^{-84}$ |
+| 5,227 | $2^{-68}$ |
+| 5,246 | $2^{-60}$ |
+| 5,256 | $2^{-56}$ |
+| 5,272 | $2^{-49}$ |
+| 5,294 | $2^{-40}$ |
+| 5,323 | $2^{-28}$ |
+
+Each entry is a uniform count over starting frames averaged over
+stock keys. This table alone gives no such probability for a frame
+selected by a prior shared-key evaluation.
+
+[At fixed ring tape](../FormalProof4FHE/TFHE/PBSRippleTape.lean)
+the factorial moment bound works with any starting ciphertext
+computed from that same tape. Its upper bound depends only on the
+table and the fixed program. The [averaged loss](../FormalProof4FHE/TFHE/PBSRippleRisk.lean)
+therefore applies to a starting ciphertext reconstructed from the
+counted frame, including the actual error words. Through 4,800
+transitions we use the [first part of the backward calculation](#starting-the-backward-search-from-the-shared-ring-table).
+Afterward we [track binary eliminations](../FormalProof4FHE/TFHE/PBSRippleTrack.lean)
+and charge the first loss of a stride-four shift with $v=101/100$.
+The [rational comparison](../FormalProof4FHE/TFHE/PBSRippleBudget.lean)
+uses one squared inequality with a nonnegative right side.
+[Shorter](../FormalProof4FHE/TFHE/PBSRippleLow.lean) and
+[longer](../FormalProof4FHE/TFHE/PBSRippleHigh.lean) endpoints
+are checked by kernel reduction.
+
+**Two applications to unbounded length.** First,
+[Ripple.every](../FormalProof4FHE/TFHE/PBSRippleSigned.lean) gives
+the joint $G/2^{40}$ theorem if
+
+$$
+ R_{5226}\le\frac{1}{311\cdot2^{40}}-\frac{29}{2^{68}}.
+$$
+
+This is the same allowance as the earlier signed test, now omitting
+226 more layers.
+
+Second, start a block of $m$ shared transitions after **any** number
+of [comparison steps](#reducing-the-comparison-to-a-phase-word-and-a-bit).
+The whole signed contribution of the block is its first-failure
+probability with the comparison weights, less nonnegative local
+charges. It is therefore [at most](../FormalProof4FHE/TFHE/PBSRippleCharge.lean)
+$311\rho(U_m)$. This spends the density factor only once. The block
+of 5,272 transitions costs at most $311/2^{49}$, including all
+cancellations between terms. Thus an alternative
+[sufficient test](../FormalProof4FHE/TFHE/PBSRippleBlock.lean) is
+
+$$
+ \sum_{5272\le j<m} A_j \le
+ m(2^{-41}-2^{-52}) - 311/2^{49},
+ \qquad m=2^{13},2^{14},\ldots,2^{40}.
+$$
+
+The [stock specializations](../FormalProof4FHE/TFHE/PBSRipplePhase.lean)
+cover $d=42,44,46,48,55$. The late signed count and the late phase
+bounds are both open. Either would suffice for self-NAND chains.
+
 ##### Reducing the comparison to a phase word and a bit
 
 Fix $K$ as in the [one-response calculation](#conditioning-on-one-switch-response),

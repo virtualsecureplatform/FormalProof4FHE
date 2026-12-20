@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSScalarStock
+import FormalProof4FHE.TFHE.PBSRipplePhase
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1841,6 +1841,23 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
     (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (n+1)))) ≤
       (n+1:ℕ)*(1/2^40) :=
   Scalar.via48 rows t b hc n
+
+set_option synthInstance.maxSize 4096 in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (g : ℕ) (hg : g ≤ 5294) :
+    Backward.mass (Merge.keys rows) (Backward.danger t 55 g) ≤ 1/2^40 :=
+  Ripple.through5294 rows t (by decide) (by decide) hg
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Beyond.rest rows t 44 5226 ≤ 1/(311*2^40) - 29/2^68) (g : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 44 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Ripple.every rows t b (by decide) (by decide) hc g
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Ripple.tests (Scalar.cost rows t 42)) (n : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 42 (chain (n+1)))) ≤
+      (n+1:ℕ)*(1/2^40) :=
+  Ripple.via42 rows t b hc n
 end Conventional
 
 namespace ThreeNand

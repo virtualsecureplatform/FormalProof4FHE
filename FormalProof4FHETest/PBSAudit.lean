@@ -13,6 +13,42 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitRipple : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.second,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.applied,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.parameters,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.low_count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.late_count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.continues,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.long,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.lost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.fixed_cast,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.certificate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5188,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5227,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5246,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5256,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5272,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5294,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.through5323,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.trimmed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.every,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.budget,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.corrections,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.block,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.paid,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.criteria,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.phase,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Ripple.via55]
+
 private def pbsAuditCircuitScalar : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.address,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.target_sample,
@@ -5892,6 +5928,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitRipple,
     pbsAuditCircuitScalar,
     pbsAuditCircuitAperture,
     pbsAuditCircuitPolar,
