@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+theorem SpongeSpec.extend (h : spec.holds state pre) (msg : Slice U8) :
+    ∃ t, xof.extend ops state msg = ok t ∧ spec.holds t (pre ++ octets msg.val) := by
+  obtain ⟨c,copied,hc⟩ := spec.copy h
+  obtain ⟨t,added,ht⟩ := spec.append hc msg
+  exact ⟨t, by rw [xof.extend,copied,bind_tc_ok,added],ht⟩
+
+theorem SpongeSpec.digest (h : spec.holds state pre) (n : Usize) (msg : Slice U8) :
+    xof.digest n ops state msg = ok (oracleArray n (leafDomain w pre) (octets msg.val) 0) := by
+  obtain ⟨c,add,hc⟩ := spec.append h msg
+  obtain ⟨r,start,hr⟩ := spec.finish hc
+  obtain ⟨t,out,_⟩ := spec.take ops hr n
+  rw [xof.digest,add,bind_tc_ok,start,bind_tc_ok,out,bind_tc_ok]
+  rfl
+
+theorem SpongeSpec.bytes (h : spec.holds state pre) (n : Usize) (msg : Slice U8) :
+    (Ask).bytes n state msg = gameChallenge.bytes n (leafDomain w pre) msg := by
+  obtain ⟨c,copied,hc⟩ := spec.copy h
+  simp only [ChallengeOracle.Blanket.bytes,copied,bind_tc_ok]
+  exact spec.digest ops hc n msg
+
+theorem SpongeSpec.challenge (h : spec.holds state pre) :
+    ChallengeSpec Ask state (leafDomain w pre) where
+  read n msg := ⟨_,spec.bytes ops h n msg,oracleArrayExact ..⟩
+
+theorem SpongeSpec.fork (h : spec.holds state pre) :
+    ForkSpec Fork state (leafDomain w pre) where
+  read msg := ⟨_,spec.bytes ops h 64#usize msg,oracleArrayExact ..⟩
+  start msg := by
+    obtain ⟨c,copied,hc⟩ := spec.extend ops h msg
+    obtain ⟨_,start,_⟩ := spec.finish hc
+    simp only [ForkOracle.Blanket.start,copied,start,bind_tc_ok]
+
+end
+end v13_kernel

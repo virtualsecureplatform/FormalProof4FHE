@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+theorem nestedLeafDomain (w : World) (x y : Input) :
+    leafDomain (leafDomain w x) y = leafDomain w (x ++ y) := by
+  funext k
+  rcases k with ⟨z,j⟩|⟨z,j⟩ <;> simp only [leafDomain,List.append_assoc]
+
+theorem SpongeSpec.merklePrefix (h : spec.holds state pre) :
+    PrefixSpec Fork Extend state (leafDomain w pre) where
+  extend msg := by
+    obtain ⟨s,run,next⟩ := spec.extend ops h msg
+    rw [nestedLeafDomain]
+    exact ⟨s,run,spec.fork ops next⟩
+
+theorem receiptAddition (a b : Usize) :
+    (core.num.Usize.saturating_add a b).val = min Usize.max (a.val + b.val) := by
+  change (BitVec.ofNat _ (min (UScalar.max .Usize) (a.val + b.val))).toNat = _
+  have top : UScalar.max .Usize = Usize.max := by simp [UScalar.max,Usize.max,Usize.numBits]
+  have wide : Usize.max < 2^UScalarTy.Usize.numBits := by
+    simp [Usize.max,Usize.numBits]
+  rw [BitVec.toNat_ofNat,top,Nat.mod_eq_of_lt (lt_of_le_of_lt (min_le_left ..) wide)]
+
+end
+end v13_kernel

@@ -2020,7 +2020,9 @@ def main():
                        "V13FractionObserveDetermined.lean.in", "V13FractionObserveAccount.lean.in",
                        "V13FractionObserveSeries.lean.in", "V13FractionObserveService.lean.in",
                        "V13FractionSpongeSpec.lean.in", "V13FractionSpongeBuffer.lean.in",
-                       "V13FractionSpongeFrame.lean.in",
+                       "V13FractionSpongeFrame.lean.in", "V13FractionSpongeRead.lean.in",
+                       "V13FractionSpongePrefix.lean.in", "V13FractionSpongeRequest.lean.in",
+                       "V13FractionSpongeCursor.lean.in", "V13FractionSpongeBackend.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3103,7 +3105,12 @@ def main():
                      "SearchPath.charge", "ExecutedDraws.measured", "ServiceConfig.serialMeasured",
                      "ServiceConfig.indexedMeasured", "squeezedBytes", "squeezedInto", "SpongeSpec.take",
                      "SpongeSpec.raw", "framedAppend", "tapeAsPrefix", "domainInputSize",
-                     "SpongeSpec.framed"):
+                     "SpongeSpec.framed", "SpongeSpec.extend", "SpongeSpec.digest", "SpongeSpec.bytes",
+                     "SpongeSpec.challenge", "SpongeSpec.fork", "nestedLeafDomain",
+                     "SpongeSpec.merklePrefix", "receiptAddition", "SpongeSpec.fromRequest",
+                     "SpongeSpec.freshRequest", "SpongeSpec.trial", "SpongeSpec.absorb",
+                     "SpongeSpec.endReceipt", "SpongeSpec.access", "SpongeSpec.answers",
+                     "SpongeSpec.registered"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
