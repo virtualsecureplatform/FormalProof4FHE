@@ -38,8 +38,10 @@ def adaptive (d k m B : ℕ) : Bool :=
   let l := if B ≤ 100 then 5100 else 5150
   let num := (l-2662+7)^2
   let den := (l-2662-k-1)^2
-  Opening.fits (Compensated.request d).2 k (cutoff k) (exponent k) 9
-    (m-2735-Nat.log2 (3*num/(2*den))) l m ((num:ℚ)/den) (Verifier.charge B)
+  let j := m-2735-Nat.log2 (3*num/(2*den))
+  Opening.fits (Compensated.request d).2 k (cutoff k) (exponent k) 9 j l m
+      ((num:ℚ)/den) (Verifier.charge B) ||
+    Ramp.fits (Compensated.request d).2 k (cutoff k) (exponent k) 9 j l m (Verifier.charge B)
 
 def supports (d k m B : ℕ) : Bool :=
   let v := Compensated.request d
@@ -57,10 +59,12 @@ theorem prefix_ok (os : List Op) (hg : (Cone.distinct n os).length ≤ m)
   obtain ⟨⟨⟨hl,hr,h₀,hi,hm⟩,hc⟩,hb⟩ := h
   rcases hb with hb|hb
   case inr =>
-    unfold adaptive at hb
-    exact (measureReal_mono (Margin.shrink bits t hl hr _)).trans
-      (Opening.certified bits rows t (Compensated.request d).2 hb _
-        (Cascade.extend (max 1 ys.length) ys xs (le_max_right _ _) ht) hg)
+    have hroute := Cascade.extend (max 1 ys.length) ys xs (le_max_right _ _) ht
+    refine (measureReal_mono (Margin.shrink bits t hl hr _)).trans ?_
+    simp only [adaptive,Bool.or_eq_true] at hb
+    rcases hb with hb|hb
+    · exact Opening.certified bits rows t (Compensated.request d).2 hb _ hroute hg
+    exact Ramp.certified bits rows t (Compensated.request d).2 hb _ hroute hg
   have he := Bands.bound bits t rows _ (Compensated.request d).2 h₀ hi (Chronology.distinct n (xs++ys))
     (Bands.cache n ys xs ht (le_max_right 1 _)) hc (hg.trans hm)
   refine (measureReal_mono (Margin.shrink bits t hl hr _)).trans

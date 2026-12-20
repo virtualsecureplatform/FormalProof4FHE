@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.TFHE.PBSOffsetChain
+public import FormalProof4FHE.TFHE.PBSRampTable
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -18,7 +19,8 @@ local notation "F" => fun b => Measure.real (stockLaw rows (n+1)) (Set.ofPred (T
 /-- A *joint* budget of one failure unit, for use even when the
 surrounding circuit has many more gates. -/
 def single (os : List Op) :=
-  decide (os.length ≤ 2505) || (decide (os.length ≤ 5294) && Accept.consecutive os)
+  decide (os.length ≤ 2505) || (decide (os.length ≤ 5297) && Accept.consecutive os) ||
+    decide (os.length ≤ 5290 ∧ Accept.branches os ≤ 1994)
 
 def covers (n : ℕ) (os : List Op) := single os || single (Cone.distinct n os)
 
@@ -29,10 +31,13 @@ theorem one (hd : 42 ≤ d) (hu : d ≤ 76) (h : single os) :
     (F) os ≤ 1/2^40 := by
   simp only [single,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq,
     Accept.consecutive_iff] at h
-  rcases h with he|⟨hg,hl⟩
+  rcases h with (he|⟨hg,hl⟩)|⟨hg,ha⟩
   · exact Fringe.joint bits t d rows os hd (by omega) ((Chronology.size n os).trans he)
-  exact (measureReal_mono (Margin.shrink bits t hd hu os)).trans
-    (Cascade.joint76 bits rows t os hl hg)
+  · exact (measureReal_mono (Margin.shrink bits t hd hu os)).trans
+      (Taper.joint76 bits rows t os hl hg)
+  refine (measureReal_mono (Margin.shrink bits t hd hu os)).trans ?_
+  obtain ⟨xs,ys,rfl,ht,hy⟩ := Accept.decompose os
+  exact Ramp.joint76 bits rows t ys xs ht (hy.trans_le ha) ((Chronology.size _ _).trans hg)
 
 theorem covered (hd : 42 ≤ d) (hu : d ≤ 76) (h : covers n os) :
     (F) os ≤ 1/2^40 := by

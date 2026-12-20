@@ -21,12 +21,18 @@ theorem short (n : ℕ) (os : List Op) (o : Op) (hg : os.length < 2505) :
   simp only [paid,covers,single,decide_eq_true he,Bool.true_or]
 
 theorem linked (n : ℕ) (os : List Op) (o : Op)
-    (hl : Fiber.linked (o::os)) (hg : os.length < 5294) :
+    (hl : Fiber.linked (o::os)) (hg : os.length < 5297) :
     paid n os o := by
-  have he : (o::os).length ≤ 5294 := hg
+  have he : (o::os).length ≤ 5297 := hg
   have hc := (Accept.consecutive_iff _).mpr hl
   simp only [paid,covers,single,decide_eq_true he,hc,Bool.true_and,Bool.or_true,
     Bool.true_or]
+
+theorem mixed (n : ℕ) (os : List Op) (o : Op)
+    (ha : Accept.branches (o::os) ≤ 1994) (hg : os.length < 5290) :
+    paid n os o := by
+  have he : (o::os).length ≤ 5290 := hg
+  simp only [paid,covers,single,decide_eq_true (And.intro he ha),Bool.or_true,Bool.true_or]
 
 theorem countStep {k l a : ℕ} (h : a ≤ l-k) (hg : ¬l < k) :
     a+1 ≤ l+1-k := by omega
@@ -41,7 +47,7 @@ theorem start (n : ℕ) (os : List Op) : count n os ≤ os.length - 2505 := by
     next h => exact countStep ih (mt (short n b a) h)
 
 theorem serial (n : ℕ) (os : List Op) (hl : Fiber.linked os) :
-    count n os ≤ os.length - 5294 := by
+    count n os ≤ os.length - 5297 := by
   induction os with
   | nil => simp [count]
   | cons a b ih =>

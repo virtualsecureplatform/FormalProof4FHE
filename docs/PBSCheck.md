@@ -655,7 +655,7 @@ Run these commands in the Lean project directory.
 scripts/pbs-check stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 86 per-gate 1 0,0 1,1 1,0 2,3
 scripts/pbs-check stock-chain self 5323
-scripts/pbs-check stock-chain adjacent 5294 76 joint
+scripts/pbs-check stock-chain adjacent 5297 76 joint
 ```
 
 The circuit syntax takes a radius denominator (42 through 86), a
@@ -672,10 +672,10 @@ NANDs of XOR. Wire 5 is their final result.
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
   two arguments selects `84 per-gate`. The per-gate form checks
-  $G/2^{41}$ through 5,321 gates at denominators up to 83, through
-  5,320 at 84 and through 5,317 at 85. Other per-gate requests use
-  $G/2^{40}$. At $1/84$ the checker covers 5,323 gates. For
-  `76 joint`, 5,294 gates
+  $G/2^{41}$ through 5,324 gates at denominators up to 83, through
+  5,323 at 84 and through 5,320 at 85. Other per-gate requests use
+  $G/2^{40}$. At $1/84$ the checker covers [5,326 gates](#a-single-weighted-count-of-stalls). For
+  `76 joint`, 5,297 gates
   fit in $2^{-40}$ for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
@@ -700,7 +700,7 @@ NANDs of XOR. Wire 5 is their final result.
   identifies the last instruction that does not read the
   preceding result. This gives the [prefix length](#branching-prefixes-and-linked-continuations)
   without an extra command argument. For example, 2,048 arbitrary
-  gates followed by 3,237 linked gates fit at `84 per-gate`. If
+  gates followed by 3,271 linked gates fit at `84 per-gate`. If
   the initial checks fail, Lean also looks for linked gates after
   caching equal operand pairs in either order. The
   [preservation proof](../FormalProof4FHE/TFHE/PBSFringeBound.lean)
@@ -2141,6 +2141,73 @@ before checking the budget. Failure of this calculation at 5,325
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### A single weighted count of stalls
+
+The [linked bounds](../FormalProof4FHE/TFHE/PBSTaperTable.lean),
+[smaller budgets](../FormalProof4FHE/TFHE/PBSTaperJoint.lean) and
+[branching bounds](../FormalProof4FHE/TFHE/PBSRampTable.lean)
+use the same opening and caching conventions as above. Every row
+bounds failure anywhere in the indicated sequence, under one
+stock evaluation key. The radius is strict.
+
+| Arbitrary opening | Maximum total $G$ | Radius in turns | Joint failure |
+|---:|---:|---:|---:|
+| 1 | 5,327 | $1/82$ | $G/2^{40}$ |
+| 1 | 5,326 | $1/84$ | $G/2^{40}$ |
+| 1 | 5,325 | $1/85$ | $G/2^{40}$ |
+| 1 | 5,319 | $1/86$ | $G/2^{40}$ |
+| 1 | 5,324 | $1/83$ | $G/2^{41}$ |
+| 1 | 5,323 | $1/84$ | $G/2^{41}$ |
+| 1 | 5,320 | $1/85$ | $G/2^{41}$ |
+| 1 | 5,297 | $1/76$ | $2^{-40}$ |
+| 1 | 5,296 | $1/77$ | $2^{-40}$ |
+| 1 | 5,292 | $1/78$ | $2^{-40}$ |
+| 2,048 | 5,319 | $1/84$ | $G/2^{40}$ |
+| 2,048 | 5,318 | $1/85$ | $G/2^{40}$ |
+| 2,048 | 5,311 | $1/86$ | $G/2^{40}$ |
+| 1,994 | 5,290 | $1/76$ | $2^{-40}$ |
+| 1,994 | 5,289 | $1/77$ | $2^{-40}$ |
+| 1,994 | 5,284 | $1/78$ | $2^{-40}$ |
+
+Keep $E,W,S$ from the preceding argument. Weight a stall at height
+$h\le2662$ after the opening by $\sqrt{w(h)}$ with
+$w(h)=(3/4)^{(h-k)_+}$. The [normalization](../FormalProof4FHE/TFHE/PBSTaperScale.lean)
+$w(h)W_h\le W_{\min(k,m)}$ holds after $m$ requests.
+The [weighted second factorial moment](../FormalProof4FHE/TFHE/PBSTaperMoment.lean)
+through $L$ requests is at most $(L-k+7)^2 E(W_k)$. This counts
+ordered pairs of different stalls. It uses the same permutation of the
+switch table at fixed ring masks and errors, with the sum of all
+earlier weights preserved. On a clear history ending at height
+$h\le2662$, at least $N=L-2662-a$ stalls contribute. Monotonicity
+makes [each pair worth at least $w(h)$](../FormalProof4FHE/TFHE/PBSTaperLower.lean).
+This gives one bound for the expected weight over all such heights.
+
+For the continuation set $D(h)=(2/3)^{(\min(h,2662)-k-1)_+}$.
+[Assign cost one](../FormalProof4FHE/TFHE/PBSTaperPotential.lean)
+after any interruption or at $h\le k$. Above $k$ on a clear
+history the cost is $(1-b)(3/4)D(h)$. Take $b=1$ at the end and
+replace $b$ by $29b/41$ at each step backward. For an interruption
+rate bounded by $\sqrt{D(h)}\,x$ after translation, use
+[the square inequality](../FormalProof4FHE/TFHE/PBSTaperDebit.lean)
+$$
+ \sqrt{D(h)}\,x\le (9b/41)D(h)+41x^2/(36b).
+$$
+The first term is the change in cost. The second uses
+$\mathbb E_R x^2\le E(S_{k+1}(m))$. Since $S$ doubles at each step,
+[the remaining charges sum](../FormalProof4FHE/TFHE/PBSTaperExpectation.lean)
+with ratio $41/58$ backward. Including the through-$L$ charge $B_L$,
+the [whole interruption bound](../FormalProof4FHE/TFHE/PBSTaperStock.lean) is
+$$
+ B_L+\frac{(L-k+7)^2 E(W_k)}{N(N-1)}
+ +\frac34 (2/3)^{2662-k-1}+\frac{1189}{306} E(S_{k+1}(G-1)).
+$$
+The [rational checker](../FormalProof4FHE/TFHE/PBSTaperCode.lean)
+adds the primitive exclusions and local error costs separately.
+It uses $k=G-2735,L=5050$ at the linked endpoints and
+$k=G-2740,L=5150$ or $5100$ for the two opening lengths.
+This improves the unconditional range. It still charges loss of a
+translation even when every later NAND is accurate.
+
 ##### Counting first frames with the switched body
 
 For a single encrypted input read twice, fix the bit, stock evaluation
@@ -2681,7 +2748,7 @@ is $H\le29$ even with $m=a=0$.
 For [self-NAND](../FormalProof4FHE/TFHE/PBSLifetimeChain.lean), set
 $m=5207,a=7,G=2^{40}$. One inequality on this finite list implies
 the desired bound at **all lengths** for the chosen bit and radius.
-The three instances use $1/42,1/44,1/48$. Lengths through 5,324 have
+The three instances use $1/42,1/44,1/48$. Lengths through 5,327 have
 unconditional proofs in the word model and for $g\ge2^{40}$ the target exceeds or equals
 one. For an arbitrary fixed list the same method certifies every
 prefix of that list. The weighted overlap inequality remains open.
@@ -4228,7 +4295,9 @@ for the signed sum.
 inspect either the whole prefix ending at a gate or its own dependency
 cone, with or without caching. Call a gate covered when any of these
 lists has size at most 2,505 or is [linked](#branching-prefixes-and-linked-continuations)
-with size at most 5,294. The [cone equality and charge](../FormalProof4FHE/TFHE/PBSScreenCover.lean)
+with size at most 5,297. Also include lists with an arbitrary opening
+of at most 1,994 gates and a linked continuation through 5,290 gates
+in total. The [cone equality and charge](../FormalProof4FHE/TFHE/PBSScreenCover.lean)
 give $P_j-P_{j-1}\le2^{-40}$ for such a gate, so $C_j\le2^{-40}$
 as well. This uses the *joint* estimates for the selected list.
 Entirely covered circuits have $P_G\le G2^{-40}$ without any width
@@ -4243,9 +4312,11 @@ $$
 $$
 [**Screen.stock42**, **stock44** and **stock48**](../FormalProof4FHE/TFHE/PBSScreenProgram.lean)
 require it only after caching, for the remaining graphs with
-$2539<G<2^{40}$, or $5324<G<2^{40}$ for linked graphs.
-The [first 2,505 or 5,294 terms](../FormalProof4FHE/TFHE/PBSScreenPrefix.lean)
-respectively are always covered. The same file of stock results gives
+$2539<G<2^{40}$. For linked graphs the lower cutoff is 5,327.
+For graphs linked after an opening of at most 2,048 gates it is
+5,319. The [first 2,505 or 5,297 terms](../FormalProof4FHE/TFHE/PBSScreenPrefix.lean)
+are always covered for general or linked graphs respectively.
+The same file of stock results gives
 an exact criterion via the full signed sum and $B_G$. Proving the
 inequality on every remaining graph is open. The counting obstruction
 at 8,020 concerns a stronger whole-record test.
@@ -4515,7 +4586,7 @@ Either [the probability test](../FormalProof4FHE/TFHE/PBSQuarterCheck.lean)
 or [the signed test](../FormalProof4FHE/TFHE/PBSQuarterStock.lean)
 with remaining term at most $G2^{-41}$ suffices at
 $42\le d_{\rm radius}\le72$. The tests are unproved in general.
-They do not increase the unconditional 5,324-gate linked limit.
+They do not increase the unconditional 5,327-gate linked limit.
 
 ##### Self-NAND chains and eighth-turn relations
 
@@ -4816,7 +4887,9 @@ Lean [proves monotonicity](../FormalProof4FHE/TFHE/PBSArcRefine.lean)
 against $r_{\rm bal}$. The [sufficient allowances](../FormalProof4FHE/TFHE/PBSArcCertificate.lean)
 for radii $1/42$ through $1/72$ still apply. In particular,
 $p=190$ and $61G/2^{46}$ suffices at $1/42$. This last inequality
-for $r_{32}$ remains open in general.
+for $r_{32}$ is needed only from 5,328 through 5,517 gates
+and remains open there. Shorter lengths use the
+[weighted stall estimate](#a-single-weighted-count-of-stalls) directly.
 
 Outside the parity and pivot exceptions, multiply a relation on the
 32-point grid by 16. If it vanishes, the sixteenth-turn argument

@@ -22,7 +22,8 @@ local notation "C" => Offset.correction t d bits rows
 unpaid gate, after the existing cache and short-circuit checks. -/
 def needed (n : ℕ) (os : List Op) :=
   Hybrid.pending n os ∧ 2539 < os.length ∧
-    (Fiber.linked os → 5324 < os.length) ∧ 0 < count n os
+    (Fiber.linked os → 5327 < os.length) ∧
+    (Accept.branches os ≤ 2048 → 5319 < os.length) ∧ 0 < count n os
 
 def condition (p : ℕ) :=
   ∀ os, needed n os → residual t d bits rows os ≤
@@ -37,12 +38,19 @@ theorem reduce (hd : 42 ≤ d) (hu : d ≤ 76)
   · have hc := Chronology.size n b
     exact (Fringe.arbitrary bits t d rows b hd (by omega) (hc.trans hs)).trans
       (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hc) (by positivity))
-  by_cases hl : Fiber.linked b ∧ b.length ≤ 5324
-  · exact (measureReal_mono (Margin.shrink bits t hd (by omega : d ≤ 83) b)).trans
-      (Cascade.per83 bits rows t b hl.1 hl.2)
+  by_cases hl : Fiber.linked b ∧ b.length ≤ 5327
+  · exact (measureReal_mono (Margin.shrink bits t hd (by omega : d ≤ 82) b)).trans
+      (Taper.per82 bits rows t b hl.1 hl.2)
+  by_cases hs' : Accept.branches b ≤ 2048 ∧ b.length ≤ 5319
+  · refine (measureReal_mono (Margin.shrink bits t hd (by omega : d ≤ 84) b)).trans ?_
+    obtain ⟨xs,ys,rfl,ht,hy⟩ := Accept.decompose b
+    have hh := Chronology.size n (xs++ys)
+    exact (Ramp.per84 bits rows t ys xs ht (hy.trans_le hs'.1) (hh.trans hs'.2)).trans
+      (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hh) (by positivity))
   by_cases hc : count n b = 0
   · exact known t d bits rows b hd hu hc
-  exact h b ⟨hb,by omega,fun h' => lt_of_not_ge fun e => hl ⟨h',e⟩,by omega⟩
+  exact h b ⟨hb,by omega,fun h' => lt_of_not_ge fun e => hl ⟨h',e⟩,
+    fun h' => lt_of_not_ge fun e => hs' ⟨h',e⟩,by omega⟩
 
 theorem certify {p q : ℕ} (H : Hybrid.Budget d p q) (hu : d ≤ 76)
     (h : condition t d bits rows p) :

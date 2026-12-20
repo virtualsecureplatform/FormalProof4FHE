@@ -1539,16 +1539,16 @@ example : Accept.supports 78 2048 5127 1 = false := by decide +kernel
 example : Accept.supports 86 2048 5180 5180 = true := by decide +kernel
 
 example : Accept.checkChain 85 5322 5322 40 = true := by decide +kernel
-example : Accept.checkChain 85 5323 5323 40 = false := by decide +kernel
+example : Accept.checkChain 85 5323 5323 40 = true := by decide +kernel
 example : Accept.checkChain 83 5324 5324 40 = true := by decide +kernel
-example : Accept.checkChain 69 5325 5325 40 = false := by decide +kernel
+example : Accept.checkChain 69 5325 5325 40 = true := by decide +kernel
 example : Accept.checkChain 84 5320 5320 41 = true := by decide +kernel
 example : Accept.checkChain 84 5323 5323 40 = true := by decide +kernel
 example : Accept.checkChain 85 5317 5317 41 = true := by decide +kernel
 example : Accept.checkChain 86 5316 5316 40 = true := by decide +kernel
-example : Accept.checkChain 86 5317 5317 40 = false := by decide +kernel
+example : Accept.checkChain 86 5317 5317 40 = true := by decide +kernel
 example : Accept.checkChain 76 5294 1 40 = true := by decide +kernel
-example : Accept.checkChain 76 5295 1 40 = false := by decide +kernel
+example : Accept.checkChain 76 5295 1 40 = true := by decide +kernel
 example : Accept.checkChain 78 5289 1 40 = true := by decide +kernel
 example : Accept.supports 84 2048 5316 5316 = true := by decide +kernel
 example : Accept.supports 78 1994 5282 1 = true := by decide +kernel
@@ -1927,7 +1927,7 @@ example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : Ro
   Offset.exact_risk t 42 bits rows os (by decide)
 
 example (n : ℕ) (os : List Op) (h : Fiber.linked os) :
-    Screen.count n os ≤ os.length - 5294 := Screen.serial n os h
+    Screen.count n os ≤ os.length - 5297 := Screen.serial n os h
 
 set_option synthInstance.maxSize 4096 in
 example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
@@ -2239,6 +2239,42 @@ example (ha : Arc.fits rows bits t g 48) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   Arc.certified rows bits t 48 (by decide) (by decide) g hn ha
+end
+
+section
+set_option synthInstance.maxSize 4096
+set_option maxRecDepth 24000
+set_option exponentiation.threshold 8192
+example : Accept.checkChain 82 5327 5327 40 = true := by decide +kernel
+example : Accept.checkChain 82 5328 5328 40 = false := by decide +kernel
+example : Accept.checkChain 84 5323 5323 41 = true := by decide +kernel
+example : Accept.checkChain 84 5324 5324 41 = false := by decide +kernel
+example : Accept.checkChain 84 5326 5326 40 = true := by decide +kernel
+example : Accept.checkChain 85 5325 5325 40 = true := by decide +kernel
+example : Accept.checkChain 85 5326 5326 40 = false := by decide +kernel
+example : Accept.checkChain 86 5319 5319 40 = true := by decide +kernel
+example : Accept.checkChain 86 5320 5320 40 = false := by decide +kernel
+example : Accept.checkChain 76 5297 1 40 = true := by decide +kernel
+example : Accept.checkChain 76 5298 1 40 = false := by decide +kernel
+example : Accept.checkChain 78 5292 1 40 = true := by decide +kernel
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : Fiber.linked os) (hg : os.length ≤ 5327) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 82 os)) ≤
+      os.length * (1/2^40) := Taper.per82 bits rows t os h hg
+end
+
+section
+set_option synthInstance.maxSize 4096
+set_option maxRecDepth 24000
+set_option exponentiation.threshold 8192
+example : Accept.supports 84 2048 5319 5319 = true := by decide +kernel
+example : Accept.supports 86 2048 5311 5311 = true := by decide +kernel
+example : Accept.supports 78 1994 5284 1 = true := by decide +kernel
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (ys xs : List Op) (ht : Frontier.continues xs) (hy : ys.length ≤ 2048)
+    (hg : (Cone.distinct n (xs++ys)).length ≤ 5319) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 84 (xs++ys))) ≤
+      (Cone.distinct n (xs++ys)).length * (1/2^40) := Ramp.per84 bits rows t ys xs ht hy hg
 end
 end Conventional
 

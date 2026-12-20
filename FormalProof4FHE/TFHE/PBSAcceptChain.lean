@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSOpeningTable
+public import FormalProof4FHE.TFHE.PBSRampTable
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -18,7 +18,8 @@ def linked (d m : ℕ) (b : ℚ) :=
   decide (42 ≤ d ∧ d ≤ (Compensated.request d).1) &&
     (AngleCount.fits (Compensated.request d).2 m b ||
       Priority.fits (Compensated.request d).2 (threshold m) 5050 m b ||
-      Cascade.fits (Compensated.request d).2 (m-2735) 5050 m b)
+      Cascade.fits (Compensated.request d).2 (m-2735) 5050 m b ||
+      Taper.fits (Compensated.request d).2 (m-2735) 5050 m b)
 
 def checkChain (d g B b : ℕ) : Bool :=
   linked d g ((B:ℚ)/2^b) || Compensated.checkChain d g B b
@@ -30,10 +31,11 @@ theorem by_link {n : ℕ} (bits : Fin (n+1) → Bool) (os : List Op)
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ (q:ℝ) := by
   simp only [linked,Bool.and_eq_true,decide_eq_true_eq,Bool.or_eq_true] at hc
   refine (measureReal_mono (Margin.shrink bits t hc.1.1 hc.1.2 os)).trans ?_
-  rcases hc.2 with (h|h)|h
+  rcases hc.2 with ((h|h)|h)|h
   · exact AngleCount.enough_link _ bits rows t h os hl le_rfl
   · exact Priority.certified _ bits rows t h os hl le_rfl
-  exact Cascade.certified _ bits rows t h os hl le_rfl
+  · exact Cascade.certified _ bits rows t h os hl le_rfl
+  exact Taper.certified _ bits rows t h os hl le_rfl
 
 theorem chain_sound {n : ℕ} (bits : Fin (n+1) → Bool) (os : List Op)
     (h : Fiber.linked os) (hg : os.length = g) (hc : checkChain d g B b) :
