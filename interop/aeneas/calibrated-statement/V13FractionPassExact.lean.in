@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable {A M B : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+  (a : A) (m : M) (v : RecordedRows) (x : SharedColumn)
+  (f : RetainedFinal) (out : B)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Methods" => packedDriver w tmp dst initial publish
+
+set_option maxRecDepth 4096 in
+theorem stageDriverExact :
+    control.attempt Methods a = ok (some out) ↔ StagesIssued w tmp dst initial publish a out := by
+  constructor
+  · intro success
+    obtain ⟨proof,work,⟨x,ch⟩,mode,⟨z,t⟩,gate,fold,rounds,sent⟩ :=
+      (proofStepsExact Methods a out).mp success
+    obtain ⟨entryRows,job,mid,entry,i,j,k⟩ := gate
+    obtain ⟨o,b,c,u,⟨sx,src⟩,h,batch,mask,eta,mix,checked⟩ := fold
+    obtain ⟨rfl,opened⟩ := (openWithExact w tmp work proof o mode).mp h
+    obtain ⟨rfl,first⟩ := (carryPackedExact (fun q => checkPacked Engine q shape1)
+      sx x src ch).mp checked
+    obtain ⟨⟨x1,r⟩,⟨x2,o1⟩,⟨x3,n⟩,⟨x4,d⟩,⟨x5,s⟩,⟨x6,l⟩,
+      root,point,get,draw,shift,more,last⟩ := rounds
+    change ok (sx,PackedRoot.mk ch (commitChecked Engine w shape1 ch)) = ok (x1,r) at root
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj root)
+    obtain ⟨rfl,ood⟩ := (carryPackedExact (pointPacked Engine shape1) sx x2 _ o1).mp point
+    obtain ⟨rfl,nonce⟩ := (carryPackedExact (noncePacked Engine) sx x3 o1 n).mp get
+    obtain ⟨rfl,reply⟩ := (carryPackedExact (replyPacked Engine shape1) sx x4 n d).mp draw
+    obtain ⟨rfl,move⟩ := (carryPackedExact (shiftPacked Engine shape1) sx x5 d s).mp shift
+    obtain ⟨rfl,next⟩ := (carryPackedExact (remainingPacked Engine w) sx x6 s l).mp more
+    obtain ⟨rfl,done⟩ := (carryPackedExact (finishPacked Engine) sx z l t).mp last
+    exact ⟨entryRows,work,sx,src,t,entry,
+      ⟨_,_,_,_,_,_,_,i,j,k,opened,batch,mask,eta,mix⟩,
+      ⟨_,_,_,_,_,_,_,first,rfl,ood,nonce,reply,move,next,done⟩,sent⟩
+  · rintro ⟨v,m,x,s,y,r,h,k,j⟩
+    exact stageDriver w s tmp dst initial publish a m v x y out r h k j
+
+end
+end v13_kernel
