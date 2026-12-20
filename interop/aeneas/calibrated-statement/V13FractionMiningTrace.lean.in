@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+
+open mining (Searches MiningWork)
+open work (ServiceWork)
+variable (tr : Transcript) (v : Vec U8) (q : Searches)
+local notation "InputFor" => octets (Subtype.val v)
+
+variable {answer : SearchResult} {left : Searches} {history : List MiningEvent}
+local notation "Observed" => ObservedSearch ops fork domain w
+
+abbrev SearchCalls := List (Vec U8 × SearchResult)
+
+def SearchReplay (ops : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) : Searches → SearchCalls → Searches → Prop
+  | z, [], last => z = last
+  | z, (msg,res)::more, last => ∃ t, Searches.run ops fork z domain msg = ok (res,t) ∧
+      SearchReplay ops fork domain t more last
+
+def SearchHistory (ops : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (w : World) : Searches → SearchCalls → Searches → List MiningEvent → Prop
+  | z, [], last, batch => z = last ∧ batch = []
+  | z, (msg,res)::more, last, batch => ∃ t a b,
+      ObservedSearch ops fork domain w z msg res t a ∧
+      SearchHistory ops fork domain w t more last b ∧ batch = a ++ b
+
+theorem searchConserved {l : SearchCalls}
+    (ok : SearchHistory ops fork domain w q l left history) :
+    SearchReplay ops fork domain q l left ∧
+    left.remaining.val + history.length = q.remaining.val ∧ ∀ e ∈ history, MiningEvent.Valid e := by
+  induction l generalizing q history with
+  | nil =>
+    obtain ⟨same,rfl⟩ := ok
+    exact ⟨same,by rw [same];rfl,by simp⟩
+  | cons pair l ih =>
+    obtain ⟨msg,res⟩ := pair
+    obtain ⟨tmp,a,b,h,rest,rfl⟩ := ok
+    obtain ⟨one,price,first⟩ := ObservedSearch.exact msg q h
+    obtain ⟨tail,cost,all⟩ := ih tmp rest
+    refine ⟨⟨tmp,one,tail⟩,?_,?_⟩
+    · rw [List.length_append]
+      omega
+    · intro x hx
+      exact (List.mem_append.mp hx).elim (first x) (all x)
+
+include access spec in
+theorem searchSequence (l : SearchCalls) :
+    SearchReplay ops fork domain q l left ↔
+      ∃ log, SearchHistory ops fork domain w q l left log := by
+  constructor
+  · intro h
+    induction l generalizing q with
+    | nil => exact ⟨[],h,rfl⟩
+    | cons pair l ih =>
+      obtain ⟨msg,res⟩ := pair
+      obtain ⟨t,run,tail⟩ := h
+      obtain ⟨a,u⟩ := (searchTraceExact access spec msg q).mp run
+      obtain ⟨b,k⟩ := ih t tail
+      exact ⟨a++b,t,a,b,u,k,rfl⟩
+  · rintro ⟨_,h⟩
+    exact (searchConserved q h).1
+
+end
+end v13_kernel

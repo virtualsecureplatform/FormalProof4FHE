@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "5df21b921f748e1ff62b529abb06d48b5fe37724946dc8b14c235e861d7156a4"
+    linear_digest = "05e8d5af8c7ba4096d6ee909ab283a6d695a8fcbee33fc18f348f27ecc4917f9"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "e3f2d7265f3ce7e0b41b3c0acc76a5d1c592030ff37d720dc6a9ad453856939a",
+        "v13.rs": "91ae40185feb59fde27e2e8076ca63b0ef824ab9635de08478d3081aa838c3df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "bba485a6ce7e3c00c9010be26879520628d12f51e396977bc7f0b019a13de9c6",
-        "v13/rows/session.rs": "fb6944816a28a6d780cdca84f690af90ebad3ff6a548b69e1d634ac9ea4e1fb7",
+        "v13/rows/session.rs": "3c6762c8f1e07af0a8ac31d516544d74a1cf07d2abdffba4105aac5ca4c3ac8f",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1958,7 +1958,11 @@ def main():
                        "V13FractionOffsetSimulation.lean.in", "V13FractionOffsetGame.lean.in",
                        "V13FractionOffsetIdeal.lean.in", "V13FractionOffsetHybrid.lean.in",
                        "V13FractionOffsetCoupling.lean.in", "V13FractionOffsetCompose.lean.in",
-                       "V13FractionOffsetPhases.lean.in",
+                       "V13FractionOffsetPhases.lean.in", "V13FractionMiningLimits.lean.in",
+                       "V13FractionMiningTry.lean.in", "V13FractionMiningOp.lean.in",
+                       "V13FractionMiningCharge.lean.in", "V13FractionMiningTrace.lean.in",
+                       "V13FractionMiningBase.lean.in", "V13FractionMiningMeasured.lean.in",
+                       "V13FractionMiningUsage.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2955,7 +2959,11 @@ def main():
                      "simulateResources", "familyReport", "familyFeasible", "measuredViolationExact",
                      "measuredSecurity", "measuredAdvice", "measuredAlarm", "meteredFinite",
                      "meteredAnytime", "measuredCoupling", "replayCompose", "remoteIncrement",
-                     "familyPhases", "familyCharges"):
+                     "familyPhases", "familyCharges", "nonceLimit", "miningFresh", "miningDeclined",
+                     "searchNext", "PowRun.limited", "observeSearch", "ObservedSearch.exact",
+                     "searchTraceExact", "searchExhausted", "searchConserved", "searchSequence",
+                     "miningConstants", "miningCounts", "miningCommand", "miningVolume",
+                     "BudgetFits.mining", "searchCharges", "MiningReport.within"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

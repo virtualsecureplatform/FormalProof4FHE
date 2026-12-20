@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+/-- The bounds are for SHAKE invocations. Each seed is one invocation
+and contributes two logical oracle commands. -/
+structure MiningReport : Prop where
+  returned : mining.ServiceWork.mining_bound counter retry = ok m
+  searches : m.searches.val = 4 * allowedAttempts counter retry
+  tests : m.nonce_tests.val = 69992448 * m.searches.val
+  calls : m.commands.val = 2 * m.searches.val + m.nonce_tests.val
+  input : m.input_bytes.val = 68755 * m.searches.val + 93 * m.nonce_tests.val
+  output : m.output_bytes.val = 32 * m.searches.val + 64 * m.nonce_tests.val
+  blocks : m.rate_blocks.val = 506 * m.searches.val + m.nonce_tests.val
+
+theorem miningConstants :
+    UScalar.cast .U128 mining.ROUNDS = 4#u128 ∧
+    UScalar.cast .U128 (69992448#u64) = 69992448#u128 ∧
+    UScalar.cast .U128 mining.POST = 68672#u128 ∧
+    (68672#u128 + 41#u128) = ok 68713#u128 ∧ (68713#u128 + 42#u128) = ok 68755#u128 ∧
+    (68755#u128 / 136#u128) = ok 505#u128 ∧ (1#u128 + 505#u128) = ok 506#u128 := by
+  rw [mining.ROUNDS,mining.POST]
+  refine ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl⟩
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (by scalar_tac)]
+  rfl
+
+theorem miningCounts (h : BudgetFits counter) :
+    ∃ a s t, counter.installations + UScalar.cast .U128 retry = ok a ∧
+      4#u128 * a = ok s ∧ 69992448#u128 * s = ok t ∧
+      s.val = 4 * allowedAttempts counter retry ∧ t.val = 69992448 * s.val ∧
+      s.val < 2^67 ∧ t.val < 2^94 := by
+  have slots := h.fresh
+  have cap := U128.max_eq
+  have upper : retry.val < 2^64 := by scalar_tac
+  have cast : (UScalar.cast .U128 retry).val = retry.val := by
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  obtain ⟨a,add,na⟩ := workSum counter.installations (UScalar.cast .U128 retry) (by omega)
+  rw [cast] at na
+  have four : (4#u128).val = 4 := rfl
+  have tests : (69992448#u128).val = 69992448 := rfl
+  obtain ⟨s,mac,ns⟩ := paidProduct 4#u128 a (by rw [four];omega)
+  rw [four,na] at ns
+  obtain ⟨t,run,nt⟩ := paidProduct 69992448#u128 s (by rw [tests];omega)
+  rw [tests] at nt
+  exact ⟨a,s,t,add,mac,run,ns,nt,by omega,by omega⟩
+
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+
+open mining (Searches MiningWork)
+open work (ServiceWork)
+variable (tr : Transcript) (v : Vec U8) (q : Searches)
+local notation "InputFor" => octets (Subtype.val v)
+
+abbrev SearchResult := Option (Vec U8 × Array U8 32#usize × U64)
+def searchValue (next : Vec U8) (seed : Array U8 32#usize) (out : Option U64) : SearchResult :=
+  out.map (fun nonce => (next,seed,nonce))
+
+/-- This includes an unsuccessful scan through the entire search space. -/
+theorem PowRun.limited {next : Vec U8} {seed : Array U8 32#usize} {out : Option U64}
+    {ls : SeedLog} (can : CanSearch q v)
+    (result : PowRun (ops := ops) (fork := fork) (domain := domain) (w := w) tr v next seed out ls) :
+    ∃ left, Searches.run ops fork q domain v = ok (searchValue next seed out,left) ∧
+      left.remaining.val + 1 = q.remaining.val := by
+  obtain ⟨i,sub,value,fit,_⟩ := searchNext v q can
+  refine ⟨⟨i⟩,?_,value⟩
+  simp only [Searches.run,ite_eq_right can.1,ite_eq_right fit,sub,bind_tc_ok,
+    result.start.draw,nonceLimit,result.execute]
+  cases out <;> rfl
+
+end
+end v13_kernel

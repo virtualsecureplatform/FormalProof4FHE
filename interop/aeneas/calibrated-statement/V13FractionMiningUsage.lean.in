@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+def miningTotal (f : MiningEvent → ℕ) (batch : List MiningEvent) := (batch.map f).sum
+
+def MiningEvent.tests (e : MiningEvent) := e.nonces.length
+def MiningEvent.commands (e : MiningEvent) := e.fee.calls
+def MiningEvent.absorbed (e : MiningEvent) := e.fee.sent + 42 * (1 + e.tests)
+def MiningEvent.squeezed (e : MiningEvent) := e.fee.received
+def MiningEvent.spongeRate (e : MiningEvent) := e.fee.padded
+
+open MiningEvent (tests commands absorbed squeezed spongeRate)
+
+structure SearchCharges (log : List MiningEvent) : Prop where
+  tried : miningTotal tests log ≤ 69992448 * log.length
+  calls : miningTotal commands log = 2 * log.length + miningTotal tests log
+  sent : miningTotal absorbed log ≤ 68755 * log.length + 93 * miningTotal tests log
+  output : miningTotal squeezed log = 32 * log.length + 64 * miningTotal tests log
+  rates : miningTotal spongeRate log ≤ 506 * log.length + miningTotal tests log
+
+theorem searchCharges (log : List MiningEvent) (bounded : ∀ e ∈ log, MiningEvent.Valid e) :
+    SearchCharges log := by
+  induction log with
+  | nil => constructor <;> simp [miningTotal]
+  | cons x xs ih =>
+    obtain ⟨size,cap,eq⟩ := bounded x (by simp)
+    obtain ⟨a,b,c,d,e⟩ := ih (fun y h => bounded y (List.mem_cons_of_mem x h))
+    have add (f : MiningEvent → ℕ) :
+        miningTotal f (x :: xs) = f x + miningTotal f xs := by simp [miningTotal]
+    have rate : 1 + (x.input.input.length+83)/136 ≤ 506 := by omega
+    constructor <;> simp only [add,List.length_cons] <;>
+      simp only [commands,absorbed,squeezed,spongeRate,tests,eq] at * <;> omega
+
+structure SearchWithin (log : List MiningEvent) (m : MiningWork) : Prop where
+  searched : log.length ≤ m.searches.val
+  tested : miningTotal tests log ≤ m.nonce_tests.val
+  calls : miningTotal commands log ≤ m.commands.val
+  sent : miningTotal absorbed log ≤ m.input_bytes.val
+  output : miningTotal squeezed log ≤ m.output_bytes.val
+  blocksPaid : miningTotal spongeRate log ≤ m.rate_blocks.val
+
+theorem MiningReport.within (info : MiningReport counter retry m)
+    (log : List MiningEvent) (valid : ∀ e ∈ log, MiningEvent.Valid e)
+    (limit : log.length ≤ 4 * allowedAttempts counter retry) : SearchWithin log m := by
+  obtain ⟨a,b,c,d,e⟩ := searchCharges log valid
+  obtain ⟨_,s,t,calls,ins,outs,rate⟩ := info
+  constructor <;> omega
+
+end
+end v13_kernel
