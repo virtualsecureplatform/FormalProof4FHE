@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Slot" => ServiceConfig.id c (LocalTry.index job)
+local notation "Salt" => LocalTry.salt job
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+local notation "PairAt" => LocalTry.pair job
+local notation "Registered" => LocalTry.packet job
+local notation "World" => miningTape c job
+local notation "Driver" => reuseDriver Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Oracles" => packetEvents Trusted PairAt v World Registered
+local notation "Run" => reusePacket Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Begin" => recordSource Trusted PairAt
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst Registered))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst Registered)))) v Built Cpu World (Prod.snd Registered) tmp
+local notation "Emit" => publishStored World tmp Slot Salt
+
+inductive AttemptPath (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (start : K → R) :
+    List (LocalTry n) → List (K × List PrivateChunk) → (K → R) → Prop where
+  | empty : AttemptPath c tmp dst m which start [] [] start
+  | next {prior log mid} {item : LocalTry n} {ys t}
+      (past : AttemptPath c tmp dst m which start prior log mid)
+      (step : AttemptWords c tmp dst m (mid (which item.index)) item ys t) :
+      AttemptPath c tmp dst m which start (prior ++ [item])
+        (log ++ [(which item.index,ys)]) (Function.update mid (which item.index) t)
+
+theorem AttemptPath.draws (h : AttemptPath c tmp dst m which start jobs chunks finish) :
+    StreamReads m which start jobs chunks finish := by
+  induction h with
+  | empty => exact .empty
+  | next _ step ih => exact .next ih (step.took c tmp dst m)
+
+include total in
+theorem Invocations.serialPath (h : Invocations c Serial a jobs b) :
+    ∃ tape, AttemptPath c tmp dst m (fun _ => ()) (fun _ => a) jobs tape (fun _ => b) := by
+  induction h with
+  | empty => exact ⟨[],.empty⟩
+  | @add js u v item past call ih =>
+    obtain ⟨tape,path⟩ := ih
+    obtain ⟨ys,step⟩ := (c.attemptWords tmp dst m (job := item) total).mp call
+    have update : Function.update (fun _ : Unit => u) () v = fun _ => v := by
+      funext z; cases z; rw [Function.update_self]
+    have next := AttemptPath.next (item := item) path step
+    rw [update] at next
+    exact ⟨_,next⟩
+
+include total in
+theorem Invocations.indexedPath (h : Invocations c Indexed Streams jobs bank) :
+    ∃ tape after, bank = rngBank c.small after ∧ AttemptPath c tmp dst m id seed jobs tape after := by
+  induction h with
+  | empty => exact ⟨[],seed,rfl,.empty⟩
+  | @add js u v item past call ih =>
+    obtain ⟨tape,mid,rfl,path⟩ := ih
+    obtain ⟨t,made,bank⟩ := c.indexedStep tmp dst m (job := item) call
+    obtain ⟨ys,step⟩ := (c.attemptWords tmp dst m (job := item) total).mp made
+    exact ⟨_,_,bank,.next path step⟩
+
+end
+end v13_kernel

@@ -2061,7 +2061,9 @@ def main():
                        "V13FractionChronologyReconstruct.lean.in", "V13FractionChronologyReplay.lean.in",
                        "V13FractionChronologyDeterministic.lean.in",
                        "V13FractionChronologyBundle.lean.in", "V13FractionChronologyBill.lean.in",
-                       "V13FractionChronologyReport.lean.in",
+                       "V13FractionChronologyReport.lean.in", "V13FractionChronologyOutcome.lean.in",
+                       "V13FractionChronologyDraw.lean.in", "V13FractionChronologyConsumed.lean.in",
+                       "V13FractionChronologyPrivate.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3127,7 +3129,10 @@ def main():
                      "OrderedRun.run", "CallPrefix.charges", "ServiceConfig.orderedInputs",
                      "TryEdge.read", "CallInputs.read", "CallInputs.unique", "OrderedRun.unique",
                      "ServiceConfig.orderedIff", "BatchVisits.entries", "LocalCharges.inOrder",
-                     "OrderedRun.report", "ServiceConfig.orderedReport"):
+                     "OrderedRun.report", "ServiceConfig.orderedReport", "attemptOutcomeExact",
+                     "AttemptWords.took", "AttemptWords.execute", "ServiceConfig.attemptWords",
+                     "AttemptPath.draws", "Invocations.serialPath", "Invocations.indexedPath",
+                     "AttemptPath.charged", "ServiceConfig.serialOrdered", "ServiceConfig.indexedOrdered"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
