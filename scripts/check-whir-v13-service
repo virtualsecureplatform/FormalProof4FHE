@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "ab6ab073338a9504752a13f5b74bc291a3d661b6627d1c6cf145b5b2402840ed"
+    registered_digest = "cd7d70cbc32b8f59db461caad5c710ac1ceda95c45e8d90a62241735e58229b3"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -1791,6 +1791,9 @@ def main():
                        "V13FractionStreamRunPrefix.lean.in", "V13FractionStreamWindow.lean.in",
                        "V13FractionStreamSecurity.lean.in", "V13FractionStreamPool.lean.in",
                        "V13FractionStreamFixed.lean.in", "V13FractionStreamHybrid.lean.in",
+                       "V13FractionAttemptGate.lean.in", "V13FractionAttemptFold.lean.in",
+                       "V13FractionAttemptRounds.lean.in", "V13FractionAttemptRun.lean.in",
+                       "V13FractionAttemptStops.lean.in", "V13FractionAttemptAbort.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2565,7 +2568,9 @@ def main():
                      "ServiceConfig.orderedRun", "Interaction.drivenBy", "streamWindow",
                      "streamFailureMono", "allStreamPrefixes", "streamSecurity", "poolPreserved",
                      "streamAttemptMono", "streamAttemptLe", "streamLifetime", "streamCoupling",
-                     "streamEndToEnd"):
+                     "streamEndToEnd", "returnedBind", "gateStepsExact", "foldStepsExact",
+                     "roundStepsExact", "proofStepsExact", "gateStopExact", "foldStopExact",
+                     "roundStopExact", "proofStopExact", "ProofSteps.unique"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

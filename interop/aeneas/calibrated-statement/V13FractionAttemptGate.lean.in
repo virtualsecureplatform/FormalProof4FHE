@@ -1,0 +1,26 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (ProofStages)
+noncomputable section
+
+variable {Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+  Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output : Type}
+  (f : ProofStages Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+    Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output)
+  (start : Start) (g : Gates) (buffer : Work) (folded : Fold) (mode : Mode) (ending : Round)
+  (out : Output)
+
+theorem returnedBind {A B : Type} (r : Result A) (k : A → Result B) (b : B) :
+    (do let x ← r; k x) = ok b ↔ ∃ x, r = ok x ∧ k x = ok b := by
+  cases r <;> simp
+
+def GateSteps :=
+  ∃ a i t, f.record start = ok (some (a,buffer)) ∧
+    f.install a = ok (some i) ∧ f.begin_gate i = ok (some t) ∧ f.prove t = ok (some g)
+
+theorem gateStepsExact :
+    control.gates f start = ok (some (g,buffer)) ↔ GateSteps f start g buffer := by
+  simp [control.gates,returnedBind,Option.exists,Prod.exists,GateSteps]
+
+end
+end v13_kernel

@@ -1,0 +1,23 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (ProofStages)
+noncomputable section
+
+variable {Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+  Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output : Type}
+  (f : ProofStages Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+    Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output)
+  (start : Start) (g : Gates) (buffer : Work) (folded : Fold) (mode : Mode) (ending : Round)
+  (out : Output)
+
+def ProofSteps :=
+  ∃ g b x m r, GateSteps f start g b ∧ FoldSteps f g b x m ∧ RoundSteps f x r ∧
+    f.emit r m = ok (some out)
+
+theorem proofStepsExact :
+    control.attempt f start = ok (some out) ↔ ProofSteps f start out := by
+  simp [control.attempt,returnedBind,Option.exists,Prod.exists,ProofSteps,
+    gateStepsExact,foldStepsExact,roundStepsExact]
+
+end
+end v13_kernel
