@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include readLaw in
+theorem oracleWhirBytes {L : Usize} (N : Usize) :
+    whir_bytes (L := L) N sha d =
+      whir_bytes (L := L) N gameChallenge w := by
+  funext
+  simp only [whir_bytes, readLaw.readGame]
+
+include readLaw in
+theorem oracleWhirSeed :
+    whir_seed sha d =
+      whir_seed gameChallenge w := by
+  funext
+  simp only [whir_seed, oracleWhirBytes readLaw]
+
+include forkLaw in
+theorem oraclePowValid :
+    pow_valid fork d =
+      pow_valid gameFork w := by
+  funext
+  simp only [pow_valid, forkLaw.readGame]
+
+include readLaw in
+theorem oracleWhirQueries (N : Usize) :
+    whir_queries N sha d =
+      whir_queries N gameChallenge w := by
+  funext
+  simp only [whir_queries, oracleWhirBytes readLaw]
+
+include readLaw forkLaw in
+theorem oracleWhirDraw (N : Usize) (T : Usize) :
+    whir_draw N T sha fork d =
+      whir_draw N T gameChallenge gameFork w := by
+  funext
+  simp only [whir_draw, oracleWhirSeed readLaw, oraclePowValid forkLaw,
+    oracleWhirQueries readLaw]
+
+include streamLaw in
+theorem oracleWhirGamma :
+    whir_gamma live d =
+      whir_gamma gameXof w := by
+  funext
+  simp only [whir_gamma, streamLaw.scalarGame]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirExchange {K : Usize} (N : Usize) (T : Usize) :
+    whir_exchange (K := K) N T live sha fork d =
+      whir_exchange (K := K) N T gameXof gameChallenge gameFork w := by
+  funext
+  simp only [whir_exchange, oracleWhirPoint streamLaw, oracleWhirDraw readLaw forkLaw,
+    oracleWhirGamma streamLaw]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirPhase {M : Type} {K : Usize} (N : Usize) (T : Usize)
+    (WhirFieldInst : WhirField M) :
+    whir_phase (K := K) N T live sha fork WhirFieldInst d =
+      whir_phase (K := K) N T gameXof gameChallenge gameFork WhirFieldInst w := by
+  funext
+  simp only [whir_phase, oracleWhirChecks streamLaw,
+    oracleWhirExchange streamLaw readLaw forkLaw]
+
+end
+end v13_kernel

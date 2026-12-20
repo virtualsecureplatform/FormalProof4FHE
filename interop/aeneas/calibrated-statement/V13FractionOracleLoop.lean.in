@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (forkLaw : ForkSpec fork d w)
+    (readLaw : ChallengeSpec sha d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+/-- Exact equality of the two partial computations, including
+rejection, exhaustion and arithmetic failure. -/
+theorem StreamSpec.loopGame (track : streamLaw.tracks s key off data)
+    (label : Slice U8) (fuel : Usize) (pending : Vec U8)
+    (words : Array U64 4#usize) (count used : Usize) (le : used.val ≤ fuel.val) :
+    live_scalar_loop live d label fuel pending s words count used =
+      live_scalar_loop gameXof w label fuel pending ⟨key,off,data⟩ words count used := by
+  generalize remaining : fuel.val - used.val = left
+  induction left using Nat.strong_induction_on generalizing s off data words count used with
+  | h left ih =>
+    unfold live_scalar_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    by_cases filling : count < 4#usize
+    · by_cases exhausted : used = fuel
+      · simp only [live_scalar_loop.body,ite_eq_left filling,ite_eq_left exhausted]
+      have lt : used.val < fuel.val :=
+        Nat.lt_of_le_of_ne le (fun eq => exhausted (UScalar.eq_of_val_eq eq))
+      obtain ⟨v,inc,hv⟩ := WP.spec_imp_exists (Usize.add_spec (x := used) (y := 1#usize)
+        (show used.val + 1 ≤ Usize.max from lt.trans_le (by scalar_tac)))
+      change v.val = used.val + 1 at hv
+      let word := oracleArray 8#usize w key off
+      obtain ⟨t,trial,ht⟩ := streamLaw.nextGame track
+      obtain ⟨u,append,hu⟩ := streamLaw.append ht word
+      unfold word at append
+      have recurse := ih (fuel.val-v.val) (by omega) hu
+      simp only [live_scalar_loop.body,ite_eq_left filling,ite_eq_right exhausted,
+        gameXof,trial,append,inc,lift,bind_tc_ok]
+      cases gold_word word.to_slice with
+      | fail | div => rfl
+      | ok a =>
+        cases a with
+        | none => exact recurse words count v (by omega) rfl
+        | some x =>
+          simp only [bind_tc_ok]
+          cases Array.update words count x with
+          | fail | div => rfl
+          | ok ws =>
+            simp only [bind_tc_ok]
+            cases count + 1#usize with
+            | fail | div => rfl
+            | ok k => exact recurse ws k v (by omega) rfl
+    · simp only [live_scalar_loop.body,ite_eq_right filling,gameXof,
+        streamLaw.receiptGame track,bind_tc_ok]
+      cases 8#usize * used with
+      | fail | div => rfl
+      | ok n =>
+        simp only [bind_tc_ok,lift]
+        cases gold_finish pending label n (oracleArray 64#usize w data 0).to_slice <;> rfl
+
+end
+end v13_kernel

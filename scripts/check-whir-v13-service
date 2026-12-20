@@ -2027,6 +2027,12 @@ def main():
                        "V13FractionSpongeCached.lean.in", "V13FractionSpongeStep.lean.in",
                        "V13FractionSpongePath.lean.in", "V13FractionSpongeTrace.lean.in",
                        "V13FractionSpongeReport.lean.in", "V13FractionSpongeDebit.lean.in",
+                       "V13FractionOracleCalls.lean.in", "V13FractionOracleLoop.lean.in",
+                       "V13FractionOracleScalar.lean.in", "V13FractionOracleBranch.lean.in",
+                       "V13FractionOracleGate.lean.in", "V13FractionOracleInstance.lean.in",
+                       "V13FractionOracleQuery.lean.in", "V13FractionOracleLeaves.lean.in",
+                       "V13FractionOracleTree.lean.in", "V13FractionOracleOpen.lean.in",
+                       "V13FractionOracleFinal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3117,7 +3123,26 @@ def main():
                      "SpongeSpec.registered", "SpongeSpec.retain", "SpongeSpec.update",
                      "SpongeSpec.cached", "SpongeSpec.step", "SpongeSpec.Step.budget",
                      "SpongeSpec.Path.budget", "SpongeSpec.trace", "SpongeSpec.report",
-                     "SpongeSpec.recordings"):
+                     "SpongeSpec.recordings", "ForkSpec.readGame", "ForkSpec.startGame",
+                     "ChallengeSpec.readGame", "StreamSpec.nextGame", "StreamSpec.receiptGame",
+                     "StreamSpec.loopGame", "StreamSpec.scalarGame", "oracleDetachedChild",
+                     "oracleForkChild", "oracleGateLinear", "oracleGatePointLoopBody",
+                     "oracleGatePointLoop", "oracleGatePoint", "oracleGateSeeds", "oracleWhirCubicDraw",
+                     "oracleWhirCubicsLoopBody", "oracleWhirCubicsLoop", "oracleWhirCubics",
+                     "oracleWhirGate", "oracleGateFold", "oracleGateBeta", "oracleWhirBatch",
+                     "oracleInstanceEta", "oracleWhirInstance", "oracleQuadraticAlpha",
+                     "oracleWhirChecksLoopBody", "oracleWhirChecksLoop", "oracleWhirChecks",
+                     "oracleWhirPoint", "oracleWhirBytes", "oracleWhirSeed", "oraclePowValid",
+                     "oracleWhirQueries", "oracleWhirDraw", "oracleWhirGamma", "oracleWhirExchange",
+                     "oracleWhirPhase", "oracleWhirLeavesLoopBody", "oracleWhirLeavesLoop",
+                     "oracleWhirLeaves", "oracleMerkleJoin", "oracleWhirParent",
+                     "oracleWhirHashLevelLoopBody", "oracleWhirHashLevelLoop", "oracleWhirHashLevel",
+                     "oracleWhirTreeLoopBody", "oracleWhirTreeLoop", "oracleWhirTree",
+                     "oracleWhirAuthenticate", "oracleWhirBaseLoopBody", "oracleWhirBaseLoop",
+                     "oracleWhirBase", "oracleWhirFirst", "oracleWhirStart", "oracleWhirLater",
+                     "oracleWhirAdvance", "oracleWhirSecond", "oracleWhirThird", "oracleWhirLast",
+                     "oracleWhirOpenLast", "oracleWhirFinish", "oracleWhirClose", "oracleWhirVerify",
+                     "oracleWhirTail", "oracleWhirBody", "oracleWhirRespond"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

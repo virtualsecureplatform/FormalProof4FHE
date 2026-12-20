@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include readLaw forkLaw in
+theorem oracleWhirOpenLast :
+    whir_open_last sha fork d =
+      whir_open_last gameChallenge gameFork w := by
+  funext
+  simp only [whir_open_last, oracleWhirDraw readLaw forkLaw, oracleWhirAuthenticate forkLaw]
+
+include readLaw forkLaw in
+theorem oracleWhirFinish {M : Type} (WhirFieldInst : WhirField M) (WhirScaleInst : WhirScale M)
+    (WhirDomainInst : WhirDomain M) :
+    whir_finish sha fork WhirFieldInst WhirScaleInst WhirDomainInst d =
+      whir_finish gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst w := by
+  funext
+  simp only [whir_finish, oracleWhirOpenLast readLaw forkLaw]
+
+include readLaw forkLaw in
+theorem oracleWhirClose {M : Type} (WhirFieldInst : WhirField M) (WhirScaleInst : WhirScale M)
+    (WhirDomainInst : WhirDomain M) (WhirWeightsInst : WhirWeights M) :
+    whir_close sha fork WhirFieldInst WhirScaleInst WhirDomainInst WhirWeightsInst d =
+      whir_close gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst WhirWeightsInst
+        w := by
+  funext
+  simp only [whir_close, oracleWhirFinish readLaw forkLaw]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirVerify {M : Type} (WhirFieldInst : WhirField M) (WhirScaleInst : WhirScale M)
+    (WhirDomainInst : WhirDomain M) (WhirMixInst : WhirMix M) (WhirWeightsInst : WhirWeights M) :
+    whir_verify live sha fork WhirFieldInst WhirScaleInst WhirDomainInst WhirMixInst
+      WhirWeightsInst d =
+      whir_verify gameXof gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst
+        WhirMixInst WhirWeightsInst w := by
+  funext
+  simp only [whir_verify, oracleWhirStart streamLaw readLaw forkLaw,
+    oracleWhirSecond streamLaw readLaw forkLaw, oracleWhirThird streamLaw readLaw forkLaw,
+    oracleWhirLast streamLaw, oracleWhirClose readLaw forkLaw]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirTail {M : Type} (WhirFieldInst : WhirField M) (WhirScaleInst : WhirScale M)
+    (WhirDomainInst : WhirDomain M) (WhirMixInst : WhirMix M) (WhirWeightsInst : WhirWeights M)
+    (WhirMatrixInst : WhirMatrix M) :
+    whir_tail live sha fork WhirFieldInst WhirScaleInst WhirDomainInst WhirMixInst WhirWeightsInst
+      WhirMatrixInst d =
+      whir_tail gameXof gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst
+        WhirMixInst WhirWeightsInst WhirMatrixInst w := by
+  funext
+  simp only [whir_tail, oracleWhirVerify streamLaw readLaw forkLaw]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirBody {M : Type} {L : Type} (WhirFieldInst : WhirField M)
+    (WhirScaleInst : WhirScale M) (WhirDomainInst : WhirDomain M) (WhirMixInst : WhirMix M)
+    (WhirWeightsInst : WhirWeights M) (WhirMatrixInst : WhirMatrix M)
+    (WhirColumnsInst : WhirColumns L) :
+    whir_body live sha fork WhirFieldInst WhirScaleInst WhirDomainInst WhirMixInst WhirWeightsInst
+      WhirMatrixInst WhirColumnsInst d =
+      whir_body gameXof gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst
+        WhirMixInst WhirWeightsInst WhirMatrixInst WhirColumnsInst w := by
+  funext
+  simp only [whir_body, oracleWhirInstance streamLaw, oracleWhirTail streamLaw readLaw forkLaw]
+
+include streamLaw readLaw forkLaw in
+theorem oracleWhirRespond {M : Type} {L : Type} (WhirFieldInst : WhirField M)
+    (WhirScaleInst : WhirScale M) (WhirDomainInst : WhirDomain M) (WhirMixInst : WhirMix M)
+    (WhirWeightsInst : WhirWeights M) (WhirMatrixInst : WhirMatrix M)
+    (WhirColumnsInst : WhirColumns L) :
+    whir_respond live sha fork WhirFieldInst WhirScaleInst WhirDomainInst WhirMixInst
+      WhirWeightsInst WhirMatrixInst WhirColumnsInst d =
+      whir_respond gameXof gameChallenge gameFork WhirFieldInst WhirScaleInst WhirDomainInst
+        WhirMixInst WhirWeightsInst WhirMatrixInst WhirColumnsInst w := by
+  funext
+  simp only [whir_respond, oracleWhirBatch streamLaw forkLaw,
+    oracleWhirBody streamLaw readLaw forkLaw]
+
+end
+end v13_kernel

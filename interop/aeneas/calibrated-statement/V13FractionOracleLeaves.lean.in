@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include forkLaw in
+theorem oracleWhirLeavesLoopBody {T : Type} (WhirLeafInst : WhirLeaf T) :
+    whir_leaves_loop.body fork WhirLeafInst d =
+      whir_leaves_loop.body gameFork WhirLeafInst w := by
+  funext
+  simp only [whir_leaves_loop.body, forkLaw.readGame]
+
+include forkLaw in
+theorem oracleWhirLeavesLoop {T : Type} (WhirLeafInst : WhirLeaf T) :
+    whir_leaves_loop fork WhirLeafInst d =
+      whir_leaves_loop gameFork WhirLeafInst w := by
+  funext
+  simp only [whir_leaves_loop, oracleWhirLeavesLoopBody forkLaw]
+
+include forkLaw in
+theorem oracleWhirLeaves {T : Type} (WhirLeafInst : WhirLeaf T) :
+    whir_leaves fork WhirLeafInst d =
+      whir_leaves gameFork WhirLeafInst w := by
+  funext
+  simp only [whir_leaves, oracleWhirLeavesLoop forkLaw]
+
+include forkLaw in
+theorem oracleMerkleJoin :
+    merkle.join fork d =
+      merkle.join gameFork w := by
+  funext
+  simp only [merkle.join, forkLaw.readGame]
+
+include forkLaw in
+theorem oracleWhirParent :
+    whir_parent fork d =
+      whir_parent gameFork w := by
+  funext
+  simp only [whir_parent, oracleMerkleJoin forkLaw]
+
+include forkLaw in
+theorem oracleWhirHashLevelLoopBody :
+    whir_hash_level_loop.body fork d =
+      whir_hash_level_loop.body gameFork w := by
+  funext
+  simp only [whir_hash_level_loop.body, oracleWhirParent forkLaw]
+
+include forkLaw in
+theorem oracleWhirHashLevelLoop :
+    whir_hash_level_loop fork d =
+      whir_hash_level_loop gameFork w := by
+  funext
+  simp only [whir_hash_level_loop, oracleWhirHashLevelLoopBody forkLaw]
+
+include forkLaw in
+theorem oracleWhirHashLevel :
+    whir_hash_level fork d =
+      whir_hash_level gameFork w := by
+  funext
+  simp only [whir_hash_level, oracleWhirHashLevelLoop forkLaw]
+
+end
+end v13_kernel
