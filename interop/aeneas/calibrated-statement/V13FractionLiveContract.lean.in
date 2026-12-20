@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "Funds" => control.Account.mk b false w
+local notation "Start" => ServiceConfig.liveMemory c z st tail Funds
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+local notation "Running" => HostRun c maker host fuel state a balance prv l last y rem final closed
+local notation "BeginAt" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c l ++ tail) (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+variable {t : List (SessionEvent n)} {count : ℕ}
+local notation "Counts" => clientCounters l
+local notation "Reports" => List.flatMap SessionEvent.responses t
+
+def ServiceConfig.beginHost (fuel : ℕ) (state : S) := do
+  let initial ← control.open b
+  c.runHost maker host fuel state (c.liveMemory (fun _ => .vacant) st tail initial)
+
+/-- The same finite execution yields verifier correctness, honest
+delivery, cache isolation and the two distinct work accounts. -/
+structure HostExecution (balance : U128) (start : T) (fuel : ℕ) (state : S)
+    (l : List (ClientEvent n)) (last : S) (y : Sessions n) (rem : U128) (final : T)
+    (closed : Bool) (finish : ServiceWork) (t : List (SessionEvent n)) (count : ℕ) : Prop where
+  trace : HostRun c maker host fuel state (fun _ => .vacant) balance start l last y rem final closed
+  execution : ∀ tail : List Bytes32,
+    c.beginHost balance maker host start (c.consumedSalts l ++ tail) fuel state =
+      ok (last,c.liveMemory y final tail ⟨rem,closed,finish⟩)
+  exactWork : observedWork finish = clientCounters l
+  paired : HostLedger l t
+  history : SessionHistory c (fun _ => .vacant) balance t y rem count
+  limits : ServiceLimits balance.val rem.val (observedWork finish) count
+    (t.flatMap SessionEvent.responses)
+  delivery : DeliveryTotals t
+  fresh : (activationOrder l).Nodup
+  counted : (c.consumedSalts l).length = (observedWork finish) .installations
+  capacity : sessionSum SessionEvent.proofs t ≤ (observedWork finish) .installations ∧
+    (observedWork finish) .installations ≤ n
+  finalState : c.consistent y
+  correct : AllClientAccepts c l y
+
+theorem HostRun.certified
+    (h : HostRun c maker host fuel state (fun _ => .vacant) b st l last y rem final closed) :
+    ∃ u t count, HostExecution c maker host b st fuel state l last y rem final closed u t count := by
+  obtain ⟨events,k,u,pair,hist,run,eq,limits,delivery⟩ := HostRun.charged c maker host c.initial h
+  obtain ⟨valid,_,yes⟩ := SessionHistory.registry c hist c.initial
+  obtain ⟨once,_,length⟩ := HostRun.firstUse c maker host c.initial h
+  refine ⟨u,events,k,h,?_,eq,pair,hist,limits,delivery,once,?_,?_,valid,
+    HostLedger.accepted c pair yes⟩
+  · intro rest
+    rw [ServiceConfig.beginHost,serviceStart,bind_tc_ok]
+    exact HostRun.executed c maker host emptyMeter u rest c.initial h run
+  · rw [c.drawOrder,List.length_map,eq,length]
+  · rw [eq,pair.issued]
+    exact SessionHistory.capacity c hist
+
+end
+end v13_kernel
