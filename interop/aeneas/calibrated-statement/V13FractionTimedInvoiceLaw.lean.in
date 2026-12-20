@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key prog k
+
+def ServiceInvoicing (S : Type) (prv : T) :=
+  ∀ (host : S → HostAction S) (w : ServiceWork) (fuel : ℕ) (state last : S) (y : Sessions n)
+    (b rem : U128) (final : T) (l : List (ClientEvent n)) (closed : Bool)
+    (t : List (SessionEvent n)) (count : ℕ) (retry : U64) (rest : List Bytes32)
+    (bill : WorkBound),
+    CappedPrefix c maker host w fuel state last y b rem prv final l closed t count
+        retry slots seq rest bill →
+      InvoicedPrefix c maker slots seq rest bill tmp dst m which widthOf first embed
+        host w fuel state last y b rem prv final l closed t count retry
+
+include total in
+theorem sharedInvoicing (S : Type) (u : R) :
+    ServiceInvoicing c (c.straight tmp dst m) slots seq tmp dst m
+      (fun _ => ()) (fun _ => none) (fun _ => u) (fun f => f ()) S u := by
+  intro host w fuel state last y b rem final l closed t count retry rest bill
+  exact serialInvoiced c slots seq rest bill tmp dst m total host retry
+
+include total in
+theorem bankInvoicing (S : Type) (start : Fin n → R) :
+    ServiceInvoicing c (c.indexedMaker tmp dst m) slots seq tmp dst m
+      (fun i => i) streamCount start (rngBank c.small) S (rngBank c.small start) := by
+  intro host w fuel state last y b rem final l closed t count retry rest bill
+  exact indexedInvoiced c slots seq rest bill tmp dst m total host retry
+end
+end v13_kernel

@@ -2241,7 +2241,9 @@ def main():
                        "V13FractionMeteredExecutionSerial.lean.in",
                        "V13FractionMeteredExecutionIndexed.lean.in",
                        "V13FractionMeteredRateSerial.lean.in", "V13FractionMeteredRateIndexed.lean.in",
-                       "V13FractionMeteredRateAdvice.lean.in",
+                       "V13FractionMeteredRateAdvice.lean.in", "V13FractionTimedInvoiceLaw.lean.in",
+                       "V13FractionTimedInvoiceCut.lean.in", "V13FractionTimedInvoiceTimes.lean.in",
+                       "V13FractionTimedInvoiceAny.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3556,7 +3558,9 @@ def main():
                      "MachineCoverage.metered", "MeteredMachine.coverage", "serialInvoiced",
                      "indexedInvoiced", "ServiceConfig.pricedSerialIff", "ServiceConfig.pricedIndexedIff",
                      "serialServiceFailureEq", "registeredServiceSerial", "indexedServiceFailureEq",
-                     "registeredServiceIndexed", "serialServiceWithAdvice", "indexedServiceWithAdvice"):
+                     "registeredServiceIndexed", "serialServiceWithAdvice", "indexedServiceWithAdvice",
+                     "sharedInvoicing", "bankInvoicing", "ScheduledRun.timedInvoice",
+                     "MeteredMachine.everyCut"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
