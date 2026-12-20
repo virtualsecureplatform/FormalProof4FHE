@@ -2144,7 +2144,13 @@ def main():
                        "V13FractionAttemptInputInstance.lean.in",
                        "V13FractionAttemptInputInstanceDraw.lean.in",
                        "V13FractionAttemptInputMatrix.lean.in", "V13FractionAttemptInputBatch.lean.in",
-                       "V13FractionAttemptInputBridge.lean.in",
+                       "V13FractionAttemptInputBridge.lean.in", "V13FractionAttemptInputSizes.lean.in",
+                       "V13FractionAttemptInputGatePoint.lean.in", "V13FractionAttemptInputSeeds.lean.in",
+                       "V13FractionAttemptInputRound.lean.in", "V13FractionAttemptInputComplete.lean.in",
+                       "V13FractionAttemptInputInstalled.lean.in",
+                       "V13FractionAttemptInputRecorded.lean.in", "V13FractionAttemptInputChild.lean.in",
+                       "V13FractionAttemptInputFork.lean.in", "V13FractionAttemptInputGateStart.lean.in",
+                       "V13FractionAttemptInputInstall.lean.in", "V13FractionAttemptInputSuffix.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3372,7 +3378,13 @@ def main():
                      "inputFirstFold", "InputSpec.widen", "instanceRootsSize", "instancePayloadSize",
                      "inputMaskDraw", "inputBetaDraw", "inputBeta", "inputMatrix", "inputPacked",
                      "inputCompact", "inputOpen", "inputMode", "inputSendEta", "inputEta",
-                     "batchPreserves", "mixPreserves", "inputCombine"):
+                     "batchPreserves", "mixPreserves", "inputCombine", "gateYSize", "gatePolySize",
+                     "gateEndSize", "shortScalar", "labelSize", "pointInduct", "inputGatePoint",
+                     "inputSeeds", "gateInduct", "inputGateRounds", "inputRunRounds", "inputGateChecked",
+                     "inputInstalledGate", "inputGateLinear", "recordUpper", "sourceUpper",
+                     "childOutputSize", "inputChild", "returnedForkSize", "inputGateChild", "inputStart",
+                     "inputBeginGate", "inputProveGate", "inputBase", "inputCommit", "inputInstall",
+                     "inputGates", "inputAttempt"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

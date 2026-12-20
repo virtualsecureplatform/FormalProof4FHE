@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+theorem recordUpper {before after : Vec U8}
+    (eq : recordPhases logs before init.roots = ok (some after)) :
+    after.val.length ≤ 117143 := by
+  unfold recordPhases at eq
+  obtain ⟨_|c,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  obtain ⟨_|s,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  change append_record before (recordArray init.roots) c.bytes.deref s.bytes.deref =
+    ok (some after) at eq
+  have valid := eq
+  simp only [append_record] at valid
+  split at valid
+  · cases valid
+  rename_i prior
+  have size : before.val.length = 39437 := by simpa using prior
+  split at valid
+  · cases valid
+  rename_i cmp
+  split at valid
+  · cases valid
+  rename_i stg
+  have hc : c.bytes.val.length ≤ 47576 := le_of_not_gt cmp
+  have hs : s.bytes.val.length ≤ 29784 := le_of_not_gt stg
+  obtain ⟨out,h⟩ := openRecordExact init.roots _ c s size hc hs
+  rw [h.append] at eq
+  cases eq
+  rw [h.width,recordExtent,recordSize]
+  split <;> omega
+
+theorem sourceUpper {out : AttemptRecord}
+    (h : (chargedSource law t p a b v built cpu d tmp history).run = ok (some out)) :
+    out.1.pre.val.length ≤ 117143 := by
+  rw [chargedSourceRun,WhirDriver.Refines.source] at h
+  obtain ⟨⟨acc,trace⟩,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|init,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|branches,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  dsimp only at h
+  unfold WhirDriver.finishIncremental at h
+  obtain ⟨prior,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|⟨l,r⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|post,eq,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  cases h
+  exact recordUpper init _ eq
+end
+end v13_kernel

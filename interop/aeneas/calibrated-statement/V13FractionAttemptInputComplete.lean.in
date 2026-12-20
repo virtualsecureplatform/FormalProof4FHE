@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (aux : AuxWords) (gs : Slice lanes.Gate) (gm : Usize) (row : AuxWords)
+    (weights : EqWords) (table : CoreTable) (seed : GateSeeds)
+theorem inputGateRounds (small : input.val.length ≤ 23000) :
+    InputSpec (chargedGateRounds live d desc fuel cap y input spent eng engine) 80000 gateSmall := by
+  unfold chargedGateRounds
+  exact InputSpec.iterate _ _ _ (gateInduct live d desc fuel cap eng) ⟨Nat.zero_le _,small⟩
+
+theorem inputRunRounds (small : seed.input.val.length ≤ 23000) :
+    InputSpec (chargedRunRounds live d desc fuel cap aux gs gm row weights table seed)
+      80000 gateSmall := by
+  unfold chargedRunRounds
+  apply InputSpec.after
+  rintro (_|claim) _
+  · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+  dsimp only [Charged.optionAt]
+  apply InputSpec.after
+  intro ws _
+  apply InputSpec.after
+  rintro ⟨success,t⟩ _
+  apply InputSpec.branch
+  · exact fun _ => inputGateRounds live d desc fuel cap claim _ _ _ _ small
+  intro _
+  apply InputSpec.free
+  intro _ eq
+  cases eq
+  exact trivial
+
+theorem inputGateChecked (small : input.val.length ≤ 5000) :
+    InputSpec (chargedChecked live d desc fuel cap y input aux gs gm row weights table)
+      80000 (OnValue (fun out => out.2.1.post.val.length ≤ 41000)) := by
+  unfold chargedChecked
+  apply InputSpec.optionStep (inputSeeds live d desc fuel cap y input small)
+  intro s _ size
+  apply InputSpec.finish (inputRunRounds live d desc fuel cap aux gs gm row weights table s size)
+  rintro ⟨_|trace,last⟩ _ short out eq <;> cases eq
+  · exact trivial
+  exact short
+end
+end v13_kernel
