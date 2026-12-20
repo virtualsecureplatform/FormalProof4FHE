@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+theorem BatchPass.join (left : BatchPass data first mid xs)
+    (right : BatchPass data mid last ys) : BatchPass data first last (xs++ys) := by
+  have append : acceptedWires (xs++ys) = acceptedWires xs ++ acceptedWires ys :=
+    List.filterMap_append
+  refine ⟨right.suffix,?_,?_,?_⟩
+  · rw [append,List.length_append,← Nat.add_assoc,left.count,right.count]
+  · rw [append,List.map_append,left.order,right.order,List.length_append,
+      ← left.count,List.range'_append_1]
+  intro x mem
+  rw [append,List.mem_append] at mem
+  exact mem.elim (left.input x) (right.input x)
+
+theorem BatchPass.unchanged (suffix : BatchSuffix data first) (same : last = first)
+    (empty : acceptedWires xs = []) : BatchPass data first last xs := by
+  subst last
+  refine ⟨suffix,?_,?_,?_⟩ <;> rw [empty]
+  · rfl
+  · rfl
+  · exact fun _ no => (List.not_mem_nil no).elim
+
+theorem BatchPass.yes (suffix : BatchSuffix data pos) {words : Inputs} {tail : Slice U8}
+    (read : batchRecord pos.rest = some (words,tail)) (msg : WireRequest) (proof : Vec U8)
+    (same : pos.slot.val = i.val) :
+    BatchPass data pos (batchAdvance pos).«at»
+      [.remote i (.Submit (.encoded (batchSubmitted words msg proof))) (.Decision true)] := by
+  obtain ⟨size,exactInput⟩ := suffix.input read
+  obtain ⟨new,count,_⟩ := suffix.advance data pos size
+  refine ⟨new,count.symm,?_,?_⟩
+  · change [i.val] = [pos.slot.val]
+    rw [same]
+  intro p mem
+  change p ∈ [(i,batchSubmitted words msg proof)] at mem
+  obtain rfl := List.mem_singleton.mp mem
+  rw [same] at exactInput
+  exact exactInput
+end
+end v13_kernel

@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState) {key : Trusted}
+    {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob} {fuel : ℕ}
+    {s : BatchState} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)}
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+/-- The client's counter is an exact ordered projection of the same
+decision history used by the service proof. This includes denial and
+every fuel boundary. -/
+theorem ScheduledRun.batchPass
+    (run : ScheduledRun key (BCode) c maker fuel s a credit prv log t z rem final closed)
+    (suffix : BatchSuffix data s.«at») :
+    BatchPass data s.«at» t.«at» (machineEvents log) := by
+  induction run with
+  | pause | quiet | close => exact .unchanged suffix rfl rfl
+  | paid first pick call _ ih =>
+    have shape := (batchFirst Q inspect first).2.2
+    have left := shape.client suffix pick call
+    exact left.join (ih left.suffix)
+  | skip first pick _ _ ih | prepare first pick _ _ _ _ ih =>
+    have shape := (batchFirst Q inspect first).2.2
+    simp only [shape.localStep pick] at ih
+    exact ih suffix
+end
+end v13_kernel

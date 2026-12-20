@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+theorem BatchMove.client (shape : BatchMove pos phase move)
+    (atInput : BatchSuffix data pos) (pick : move.invoke = .client op)
+    (call : ClientCall c a credit op e t y rem) :
+    BatchPass data pos t.«at» [e] := by
+  cases shape with
+  | prepare => cases pick
+  | register words rest read valid =>
+    cases pick
+    cases call with
+    | execute _ j same _ _ _ rep returned =>
+      rw [c.clientExact] at returned
+      have neg := registerNoDecision _ _ _ _ _ _ _ returned
+      exact BatchPass.unchanged atInput (batchResponse pos rep _ neg) rfl
+  | submit words rest msg proof read emit =>
+    cases pick
+    cases call with
+    | execute _ j same _ _ _ rep returned =>
+      by_cases yes : rep = .Decision true
+      · subst rep
+        exact BatchPass.yes atInput read msg proof same
+      refine BatchPass.unchanged atInput (batchResponse pos rep _ yes) ?_
+      cases rep with
+      | Invalid | Install => rfl
+      | Decision bit => cases bit <;> first | rfl | contradiction
+
+theorem BatchMove.localStep (shape : BatchMove pos phase move)
+    (pick : move.invoke = .prepare k f) (proof : Option ServiceRequest) :
+    (f proof).«at» = pos := by
+  cases shape <;> cases pick
+  exact batchPrepare pos proof
+end
+end v13_kernel

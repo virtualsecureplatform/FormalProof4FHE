@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState) {key : Trusted}
+    {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob} {fuel : ℕ}
+    {s : BatchState} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)}
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+theorem batchStop {i j : ℕ} (stopped : MachineStop key (BCode) fuel log s closed t i j) :
+    s = t ∧ i = 0 ∧ j = 0 := by
+  unfold MachineStop at stopped
+  split at stopped
+  · exact stopped
+  generalize fuel - instructionCount log = remaining at stopped
+  cases stopped with
+  | expire | halt => exact ⟨rfl,rfl,rfl⟩
+  | step move _ | lookup move _ =>
+    obtain halt|⟨cmd,issued,_⟩ := batchMoveOrHalt Q inspect s
+    · rw [halt] at move; contradiction
+    rw [issued] at move; contradiction
+end
+end v13_kernel

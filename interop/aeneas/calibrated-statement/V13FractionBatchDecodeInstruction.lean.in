@@ -1,0 +1,112 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open transport.Bounded.Insts (V13_kernelTransportStorage)
+local notation "ReadAt" => ArrayU64N.Insts.V13_kernelTransportDecode.take
+    1458#usize V13_kernelTransportStorage
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (fields : body.Fields) (Q : Type)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+def batchRegister : Instruction :=
+  if pos.rest.val.length < 11664 then .Halt
+  else
+    match batchRecord pos.rest with
+    | none => .Halt
+    | some (words,_) =>
+      if flag (validWords words) then .Issue (.Execute pos pos.slot (.Register words))
+      else .Halt
+
+def batchSubmit (msg : WireRequest) : Instruction :=
+  match batchRecord pos.rest with
+  | none => .Halt
+  | some (words,_) =>
+    match batchEncode msg.proof with
+    | none => .Halt
+    | some v => .Issue (.Submit pos pos.slot words msg.output v)
+
+def batchDecode (s : BatchState) : Instruction :=
+  match s.phase with
+  | .Register => batchRegister s.«at» Q
+  | .Prepare => .Issue (.Prepare s.«at» s.«at».slot)
+  | .Submit msg => batchSubmit s.«at» Q msg
+  | .Failed => .Halt
+
+theorem batchRegisterValid : availableInstruction (batchRegister pos Q) := by
+  unfold batchRegister
+  split
+  · trivial
+  cases batchRecord pos.rest with
+  | none => trivial
+  | some v =>
+    obtain ⟨words,tail⟩ := v
+    simp only
+    split
+    next valid =>
+      change retained.Pair.new words = ok (some words)
+      rw [pairConstructor,ite_eq_left valid]
+    trivial
+
+theorem batchCodeValid (s : BatchState) : availableInstruction (batchDecode Q s) := by
+  unfold batchDecode
+  cases s.phase with
+  | Register => exact batchRegisterValid _ Q
+  | Prepare | Failed => trivial
+  | Submit msg =>
+    simp only [batchSubmit]
+    cases batchRecord s.«at».rest with
+    | none => trivial
+    | some v =>
+      obtain ⟨words,tail⟩ := v
+      cases batchEncode msg.proof <;> trivial
+
+theorem batchDecodeExact (s : BatchState) :
+    (MachineFn Q).decode s = ok (batchDecode Q s) := by
+  change batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition.decode Q s = _
+  obtain ⟨atPos,phase⟩ := s
+  cases phase with
+  | Prepare | Failed => rfl
+  | Register =>
+    simp only [batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition.decode,
+      batchRecordSize,bind_tc_ok,batchDecode,batchRegister]
+    change (if atPos.rest.val.length < 11664 then _ else _) = _
+    split
+    · rfl
+    rw [(batchRecordExact atPos.rest).1,bind_tc_ok]
+    cases batchRecord atPos.rest with
+    | none => rfl
+    | some item =>
+      obtain ⟨words,tail⟩ := item
+      simp only [pairConstructor,bind_tc_ok]
+      split_ifs <;> rfl
+  | Submit msg =>
+    simp only [batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition.decode,
+      (batchRecordExact atPos.rest).1,bind_tc_ok,batchDecode,batchSubmit]
+    cases batchRecord atPos.rest with
+    | none => rfl
+    | some item =>
+      obtain ⟨words,tail⟩ := item
+      simp only [payloadSizeExact,bind_tc_ok,batchEncode]
+      cases h : sizeOption (fieldsBytes msg.proof).length with
+      | none => rfl
+      | some n =>
+        simp only [lift,bind_tc_ok,batchArrayLimit]
+        by_cases large : n > IScalar.hcast .Usize core.num.Isize.MAX
+        · simp only [large,ite_true]
+        simp only [large,ite_false]
+        rw [(batchPutExact msg.proof n ((sizeOptionEq _ _).mp h)).1,bind_tc_ok]
+        cases batchPut msg.proof n <;> rfl
+end
+end v13_kernel

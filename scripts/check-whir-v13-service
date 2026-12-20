@@ -61,9 +61,9 @@ def lane_source(source):
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
-        "v13/rows.rs": "30e7578e154e591d680e3be44532656fae04fe99dced329b6ec0a4c9eca8ab97",
+        "v13/rows.rs": "98943ba8513685716b84d55240b18ca7d8a94b8f654f2619fc4425d5b807dada",
         "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
-        "v13/rows/metered.rs": "0a9ebb46359407ff1566b81c88e18cc40819493dc1ff0028e7839e2a62edfcf7",
+        "v13/rows/metered.rs": "127f5a90f934da33e7eecac09d1d3edd3cef9e13385ec9d98a9698d6db23c31e",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1216,7 +1216,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "ledger.RunStatus", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "ledger.RunStatus", "batch_client.Phase", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -2593,7 +2593,15 @@ def main():
                        "V13FractionShapeSlotsCharge.lean.in", "V13FractionReplayedRowsSlot.lean.in",
                        "V13FractionReplayedRowsBatch.lean.in", "V13FractionReplayedRowsLog.lean.in",
                        "V13FractionDispatchPricesUsage.lean.in", "V13FractionDispatchPricesCover.lean.in",
-                       "V13FractionDispatchPricesLedger.lean.in",
+                       "V13FractionDispatchPricesLedger.lean.in", "V13FractionBatchCursorSize.lean.in",
+                       "V13FractionBatchCursorMove.lean.in", "V13FractionBatchCursorOutcome.lean.in",
+                       "V13FractionBatchDecodeInput.lean.in", "V13FractionBatchDecodeInstruction.lean.in",
+                       "V13FractionBatchMachineResume.lean.in", "V13FractionBatchMachinePlay.lean.in",
+                       "V13FractionBatchContactShape.lean.in", "V13FractionBatchContactFirst.lean.in",
+                       "V13FractionBatchContactReply.lean.in", "V13FractionBatchPrefixRange.lean.in",
+                       "V13FractionBatchPrefixJoin.lean.in", "V13FractionBatchPrefixCalls.lean.in",
+                       "V13FractionBatchPrefixHistory.lean.in", "V13FractionBatchPrefixReceipt.lean.in",
+                       "V13FractionBatchPrefixStop.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4227,7 +4235,18 @@ def main():
                      "ServiceScratch.primaryCharge", "FourExecutions.usage", "ServiceScratch.maskCharge",
                      "ServiceScratch.foldCharges", "ServiceScratch.occupiedBound",
                      "ServiceScratch.occupiedResume", "RowBudget.occupied", "dispatchOperationsExact",
-                     "ReachedOperations.dispatch", "ReachedUsage.dispatch", "LedgerReturn.dispatch"):
+                     "ReachedOperations.dispatch", "ReachedUsage.dispatch", "LedgerReturn.dispatch",
+                     "batchRecordSize", "batchWidthExact", "batchWidthSome", "batchStart",
+                     "batchAdvanceExact", "batchInitialSuffix", "BatchSuffix.length",
+                     "BatchSuffix.advance", "BatchSuffix.complete", "batchRecordExact", "batchPutExact",
+                     "batchEncodeSome", "batchEncodeExact", "batchRegisterValid", "batchCodeValid",
+                     "batchDecodeExact", "batchReplyExact", "batchPreparationExact", "batchCallbacks",
+                     "batchMachineCode", "batchProgramStart", "ServiceConfig.batchSessionExact",
+                     "batchMoveOrHalt", "batchFirst", "batchQuiet", "registerNoDecision", "batchResponse",
+                     "batchPrepare", "batchInputSize", "BatchSuffix.input", "acceptedMember",
+                     "BatchPass.join", "BatchPass.unchanged", "BatchPass.yes", "BatchMove.client",
+                     "BatchMove.localStep", "ScheduledRun.batchPass", "ClientBatchReceipt.counter",
+                     "ClientBatchReceipt.slot", "ClientBatchReceipt.all", "batchStop"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

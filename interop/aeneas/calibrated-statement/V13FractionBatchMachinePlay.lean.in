@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open WhirHonestNativePublic (Trusted)
+open control (Response)
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+open ledger (Ledger)
+variable {T H L : Type} {n : ℕ} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (source : device.Source T DeviceOwner) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch) (asks : List U128)
+    (blind switch : Slice ProductPair)
+
+/-- Execute a list of advances using the extracted instruction and
+continuation implementations. There are no additional retry tickets. -/
+def ServiceConfig.batchSession :=
+  c.withKey engine blind switch fun bs sw => do
+    let (groups,owner) ← openRegistry ops 0#u64 prover entropy balance width bs sw fft scratch
+    let state ← BatchState.begin data
+    let initial ← Ledger.new state
+    runLedger (fun d l k => Ledger.advance (c.loadedStorage ops bs sw engine fft scratch groups)
+      source (spongeRaw ops) (MachineFn Q)
+      (device.Inspect.mk (fun q key => ok (inspect q key))) (ResumeFn PacketWords) l d k)
+      asks owner (some initial)
+
+theorem ServiceConfig.batchSessionExact :
+    c.batchSession data Q inspect ops prover entropy balance width source engine fft scratch asks
+      blind switch =
+    c.coefficientSession ops (batchBegin data) 0#u64 prover entropy balance width source
+      (batchMachine Q inspect) engine fft scratch asks blind switch := by
+  unfold ServiceConfig.batchSession
+  rw [batchStart,batchMachineCode Q inspect,batchCallbacks]
+  rfl
+end
+end v13_kernel
