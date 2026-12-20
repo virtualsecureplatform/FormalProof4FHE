@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+variable (q : CappedResources) (rates : ResourceWeights)
+
+def resourceLines : List ResourceLine :=
+  [.count (UScalar.cast .U128 q.slots) rates.slot,
+   .count q.private.attempts rates.attempt,
+   .count q.private.words rates.private_word,
+   .count q.transforms.evaluations rates.evaluation,
+   .count q.transforms.multiply_adds rates.multiply_add,
+   .count q.native.canonicalizations rates.canonicalization,
+   .count q.native.butterflies rates.ntt_butterfly,
+   .count q.native.scalings rates.scaling,
+   .count q.transforms.raw_elements rates.raw_element,
+   .count q.transforms.encoded_elements rates.encoded_element,
+   .count q.transforms.differences rates.difference,
+   .count q.transforms.butterflies rates.fft_butterfly,
+   .count q.total.commands rates.command,
+   .bytes q.total.input_bytes rates.input_byte,
+   .bytes q.total.output_bytes rates.output_byte,
+   .bytes q.total.rate_blocks rates.rate_block,
+   .count q.total.nonce_tests rates.nonce_test,
+   .count q.total.scalar_trials rates.scalar_trial,
+   .count q.total.proof_bytes rates.proof_byte,
+   .count q.total.salt_bytes rates.salt_byte]
+
+theorem weightedTail (operation : Result WeightedCost) :
+    (do let result ← operation
+        ok result) = operation := by
+  cases operation <;> rfl
+
+theorem weightedProgram :
+    q.weighted_cost rates = addResources ⟨0#u128,0#u128⟩ (resourceLines q rates) := by
+  simp only [resources.CappedResources.weighted_cost,resourceLines,addResources,ResourceLine.add,
+    lift,bind_tc_ok,weightedTail]
+
+theorem weightedCostExact :
+    ∃ out, q.weighted_cost rates = ok out ∧
+      out.units = ((resourceLines q rates).map ResourceLine.amount).sum ∧ out.units < 2^229 := by
+  have n : (resourceLines q rates).length = 20 := rfl
+  obtain ⟨out,sum,price,small⟩ := addedResources ⟨0#u128,0#u128⟩ (resourceLines q rates)
+    (by rw [n]; decide)
+  rw [weightedProgram]
+  exact ⟨out,sum,price.trans (Nat.zero_add _),small⟩
+end
+end v13_kernel

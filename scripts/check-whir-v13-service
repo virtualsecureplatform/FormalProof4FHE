@@ -2247,6 +2247,8 @@ def main():
                        "V13FractionResourcesBill.lean.in", "V13FractionResourcesRun.lean.in",
                        "V13FractionCostLimbMath.lean.in", "V13FractionCostLimbPart.lean.in",
                        "V13FractionCostLimbHigh.lean.in", "V13FractionCostLimbRun.lean.in",
+                       "V13FractionWeightedCostLine.lean.in", "V13FractionWeightedCostTotal.lean.in",
+                       "V13FractionWeightedCostZero.lean.in", "V13FractionWeightedCostReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3566,7 +3568,9 @@ def main():
                      "MeteredMachine.everyCut", "ResourceReport.unique", "noCapResources",
                      "resourcesPublic", "resourcesReported", "StoredUsage.collected",
                      "SavedInvoice.collected", "weightedDigits", "priceWide", "pricedWord", "priceBase",
-                     "priceMiddle", "priceHigh", "addVolumeExact", "addPriceExact"):
+                     "priceMiddle", "priceHigh", "addVolumeExact", "addPriceExact", "ResourceLine.space",
+                     "ResourceLine.exact", "addedResources", "zeroPriceDefault", "weightedTail",
+                     "weightedProgram", "weightedCostExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

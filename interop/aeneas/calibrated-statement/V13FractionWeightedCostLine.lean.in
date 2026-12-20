@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+variable (q : CappedResources) (rates : ResourceWeights)
+
+inductive ResourceLine where
+  | count (amount : U128) (price : U32)
+  | bytes (amount : Volume) (price : U32)
+
+def ResourceLine.add (s : WeightedCost) : ResourceLine → Result WeightedCost
+  | .count v p => s.add v p
+  | .bytes v p => s.add_volume v p
+
+def ResourceLine.amount : ResourceLine → ℕ
+  | .count x p => x.val * p.val
+  | .bytes v p => volumeNat v * p.val
+
+theorem ResourceLine.space (line : ResourceLine) : line.amount < 2^224 := by
+  change line.amount < 2^192 * 2^32
+  cases line with
+  | count x p =>
+    exact Nat.mul_lt_mul_of_lt_of_lt
+      ((show x.val < 2^128 from x.bv.isLt).trans (by decide)) p.bv.isLt
+  | bytes v p =>
+    have : v.high.val < 2^128 := v.high.bv.isLt
+    have : v.low.val < 2^64 := v.low.bv.isLt
+    exact Nat.mul_lt_mul_of_lt_of_lt
+      (show volumeNat v < 2^192 by unfold volumeNat; omega) p.bv.isLt
+
+theorem ResourceLine.exact (line : ResourceLine) (room : cost.units < 2^255) :
+    ∃ out, line.add cost = ok out ∧ out.units = cost.units + line.amount := by
+  cases line with
+  | count x p => exact addPriceExact cost p x room
+  | bytes v p => exact addVolumeExact cost v p room
+end
+end v13_kernel
