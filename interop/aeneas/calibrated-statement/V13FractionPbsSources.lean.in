@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+def onePolynomial (row : Slice U64) : Array (Vec U64) 1#usize :=
+  Array.make 1#usize [productVec row]
+
+theorem ProductRows.asSource (ready : ProductRows delta acc) :
+    (Array.to_slice delta).len.val = 2 ∧ ∀ j : Usize, j.val < 2 →
+      ∃ v, Slice.index_usize (Array.to_slice delta) j = ok v ∧
+        ProductRow (Vec.deref v) (acc (decide (j.val = 1))) := by
+  obtain ⟨a,b,rfl,l,r⟩ := ready
+  refine ⟨rfl,?_⟩
+  intro j lt
+  by_cases eq : j.val = 0
+  · have index : j = 0#usize := UScalar.eq_of_val_eq eq
+    subst j
+    exact ⟨productVec a,sliceAtCell rfl,l⟩
+  · have index : j = 1#usize := UScalar.eq_of_val_eq (by scalar_tac)
+    subst j
+    exact ⟨productVec b,sliceAtCell rfl,r⟩
+
+theorem ProductRow.asSource (ready : ProductRow input p) :
+    (Array.to_slice (onePolynomial input)).len.val = 1 ∧
+      ∀ j : Usize, j.val < 1 →
+        ∃ v, Slice.index_usize (Array.to_slice (onePolynomial input)) j = ok v ∧
+          ProductRow (Vec.deref v) p := by
+  refine ⟨rfl,?_⟩
+  intro j lt
+  have eq : j = 0#usize := UScalar.eq_of_val_eq (by scalar_tac)
+  subst j
+  exact ⟨productVec input,sliceAtCell rfl,ready⟩
+
+end
+end v13_kernel

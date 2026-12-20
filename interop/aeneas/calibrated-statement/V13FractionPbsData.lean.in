@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+theorem PbsKey.blindData (h : PbsKey built cpu key bs sw) (pos : i.val = t.val)
+    (ready : ProductRows delta acc) :
+    ∃ block, Selected i = ok block ∧
+      ProductData built cpu (Layout acc) block (Array.to_slice delta) := by
+  obtain ⟨block,sel,size,atRow⟩ := pbsSelected h.blind.length pos
+  obtain ⟨len,cells⟩ := ready.asSource
+  refine ⟨block,sel,?_,len,?_,cells⟩
+  · exact size
+  intro j lt
+  have inside : j.val < 16 := lt
+  obtain ⟨z,cell,rep⟩ := h.blind.row ⟨16 * t.val + j.val,by omega⟩
+  rw [controlRowExact key t j inside acc] at rep
+  refine ⟨z,atRow j inside z cell,?_⟩
+  exact rep
+
+theorem PbsKey.switchData (h : PbsKey built cpu key bs sw)
+    (ready : ProductRow input (-p)) :
+    ProductData built cpu (switchingLayout key.switching p) sw (Array.to_slice (onePolynomial input)) := by
+  obtain ⟨len,cells⟩ := ready.asSource
+  refine ⟨?_,len,?_,cells⟩
+  · exact h.switching.length
+  intro j lt
+  have inside : j.val < 13 := lt
+  obtain ⟨z,cell,rep⟩ := h.switching.row ⟨j.val,inside⟩
+  refine ⟨z,sliceAtCell (i := j) (s := sw) cell,?_⟩
+  have eq : flatSwitch key ⟨j.val,inside⟩ = (switchingLayout key.switching p).rows j.val := by
+    apply congrArg key.switching
+    exact Fin.ext (Nat.mod_eq_of_lt inside).symm
+  rw [eq] at rep
+  exact rep
+
+end
+end v13_kernel

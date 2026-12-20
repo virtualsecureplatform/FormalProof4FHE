@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+def preparedRow (x : Acc) : Acc := fun b => planForward built cpu.key (x b)
+
+def flatControl (j : Fin 11648) : Acc :=
+  key.blind ⟨j.val / 16,by omega⟩ (decide (8 ≤ j.val % 16)) ⟨j.val % 8,by omega⟩
+
+def flatSwitch (j : Fin 13) : Acc := key.switching j
+
+/-- No uniqueness of the 64-bit representatives is required. -/
+structure PreparedRows {n : ℕ} (original : Fin n → Acc) (rows : Slice ProductPair) : Prop where
+  length : rows.val.length = n
+  row : ∀ j, ∃ x, rows.val[j.val]? = some x ∧ ProductRows x (preparedRow built cpu (original j))
+
+structure PbsKey (bs sw : Slice ProductPair) : Prop where
+  blind : PreparedRows built cpu (flatControl key) bs
+  switching : PreparedRows built cpu (flatSwitch key) sw
+
+section
+variable {n : ℕ} (small : n ≤ Usize.max) (original : Fin n → Acc)
+
+def preparedStorage :=
+  rngBank small (fun i => packPair (preparedRow built cpu (original i)))
+
+theorem preparedStorageReady :
+    PreparedRows built cpu original (preparedStorage built cpu small original) := by
+  constructor
+  · exact bankLength small _
+  intro j
+  refine ⟨_,?_,packedPair _⟩
+  simp only [preparedStorage,rngBank,List.getElem?_ofFn,dite_eq_left j.isLt]
+
+end
+
+def blindStorage := preparedStorage built cpu (by scalar_tac) (flatControl key)
+def switchStorage := preparedStorage built cpu (by scalar_tac) (flatSwitch key)
+
+theorem pbsKeyReady :
+    PbsKey built cpu key (blindStorage built cpu key) (switchStorage built cpu key) :=
+  ⟨preparedStorageReady ..,preparedStorageReady ..⟩
+
+theorem controlRowExact (t : Fin 728) (j : Usize) (bound : j.val < 16) (v : Acc) :
+    flatControl key ⟨16 * t.val + j.val,by omega⟩ = (blindLayout (key.blind t) v).rows j.val := by
+  have address : (⟨(16 * t.val + j.val) / 16,by omega⟩ : Fin 728) = t :=
+    Fin.ext (by dsimp; omega)
+  have digit : (⟨(16 * t.val + j.val) % 8,by omega⟩ : Fin 8) = ⟨j.val%8,by omega⟩ :=
+    Fin.ext (by dsimp; omega)
+  simp only [flatControl,blindLayout,address,digit,show (16 * t.val + j.val) % 16 = j.val by omega]
+
+end
+end v13_kernel

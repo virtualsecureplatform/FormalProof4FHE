@@ -1911,6 +1911,9 @@ def main():
                        "V13FractionAccumulatorAdd.lean.in", "V13FractionAccumulatorEdges.lean.in",
                        "V13FractionAccumulatorOutput.lean.in", "V13FractionPbsInitial.lean.in",
                        "V13FractionPbsDouble.lean.in", "V13FractionPbsSelect.lean.in",
+                       "V13FractionPbsBank.lean.in", "V13FractionPbsSources.lean.in",
+                       "V13FractionPbsData.lean.in", "V13FractionPbsState.lean.in",
+                       "V13FractionPbsSpace.lean.in", "V13FractionPbsRecord.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2850,7 +2853,10 @@ def main():
                      "ProductRow.vectorAt", "accOutputFirst", "accOutputLast", "accOutputInner",
                      "accOutputAt", "accOutputWords", "pbsZero", "pbsZeroRow", "pbsScale", "pbsInitial",
                      "Initialized.rows", "halfLeft", "halfRight", "ProductRows.half", "pbsDifferences",
-                     "pbsCombine", "sliceAtCell", "pbsSelected"):
+                     "pbsCombine", "sliceAtCell", "pbsSelected", "preparedStorageReady", "pbsKeyReady",
+                     "controlRowExact", "ProductRows.asSource", "ProductRow.asSource", "PbsKey.blindData",
+                     "PbsKey.switchData", "KeptSteps.empty", "KeptSteps.preserves", "KeptSteps.record",
+                     "SpareReady.storage", "PbsState.initial", "PbsState.shrink", "PbsState.extend"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
