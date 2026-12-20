@@ -2032,7 +2032,10 @@ def main():
                        "V13FractionOracleGate.lean.in", "V13FractionOracleInstance.lean.in",
                        "V13FractionOracleQuery.lean.in", "V13FractionOracleLeaves.lean.in",
                        "V13FractionOracleTree.lean.in", "V13FractionOracleOpen.lean.in",
-                       "V13FractionOracleFinal.lean.in",
+                       "V13FractionOracleFinal.lean.in", "V13FractionOracleContext.lean.in",
+                       "V13FractionOracleStored.lean.in", "V13FractionOracleRegistry.lean.in",
+                       "V13FractionOracleInvoke.lean.in", "V13FractionOracleHost.lean.in",
+                       "V13FractionOracleRuns.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3142,7 +3145,12 @@ def main():
                      "oracleWhirBase", "oracleWhirFirst", "oracleWhirStart", "oracleWhirLater",
                      "oracleWhirAdvance", "oracleWhirSecond", "oracleWhirThird", "oracleWhirLast",
                      "oracleWhirOpenLast", "oracleWhirFinish", "oracleWhirClose", "oracleWhirVerify",
-                     "oracleWhirTail", "oracleWhirBody", "oracleWhirRespond"):
+                     "oracleWhirTail", "oracleWhirBody", "oracleWhirRespond", "SpongeSpec.online",
+                     "SpongeSpec.check", "SpongeSpec.stored", "SpongeSpec.registry", "SpongeSpec.typed",
+                     "SpongeSpec.encoded", "SpongeSpec.publicRead", "ServiceConfig.spongeInvokeExact",
+                     "ServiceConfig.spongeClientExact", "ServiceConfig.spongeCallExact",
+                     "ServiceConfig.spongeHostExact", "ServiceConfig.spongeBeginExact",
+                     "HostExecution.sponge"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
