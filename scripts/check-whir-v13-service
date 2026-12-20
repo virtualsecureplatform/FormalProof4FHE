@@ -1951,6 +1951,9 @@ def main():
                        "V13FractionOffsetDebit.lean.in", "V13FractionOffsetAsk.lean.in",
                        "V13FractionOffsetDispatch.lean.in", "V13FractionOffsetCommand.lean.in",
                        "V13FractionOffsetStep.lean.in", "V13FractionOffsetReplay.lean.in",
+                       "V13FractionOffsetInvert.lean.in", "V13FractionOffsetNorm.lean.in",
+                       "V13FractionOffsetExtract.lean.in", "V13FractionOffsetPaid.lean.in",
+                       "V13FractionOffsetRecovered.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2938,7 +2941,9 @@ def main():
                      "callProjection", "RemoteReport.classical", "HostExecution.classical", "prefixPart",
                      "offsetLength", "FundedPrefix.canPay", "MeterChange.paid", "offsetRead",
                      "classicalSlot", "classicalDispatch", "billedCommand", "MeterChange.same",
-                     "replayStep", "MeterChange.append", "replayMeasured"):
+                     "replayStep", "MeterChange.append", "replayMeasured", "readRecovered",
+                     "chargeEquation", "lowCommand", "requestRecovered", "commandPaid", "recoverStep",
+                     "recoverReplay", "measuredIff"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

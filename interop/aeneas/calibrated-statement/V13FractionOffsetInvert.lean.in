@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+/-- Recover the original logical query from any completed controller read. -/
+theorem readRecovered (call : OffsetRead x b r w u msg off len data) :
+    read b = ok (some r) ∧ data = bytes x msg off len ∧ bufferFits (n := n) (.read msg off len data) ∧
+    ∃ m k, w.add_read m k = ok u ∧ m.val = msg.length ∧ k.val = skipBytes off len + len := by
+  obtain ⟨src,input,⟨buf,sz⟩,out⟩ := call
+  obtain ⟨dst,hit,_,ans⟩ := out buf sz
+  have sl : src.len.val = msg.length := by
+    rw [←input,Slice.len_val,octets,List.length_map]
+  have fits : bufferFits (n := n) (.read msg off len data) := by
+    change msg.length ≤ Usize.max ∧ skipBytes off len + len ≤ Usize.max
+    rw [←sl,←sz]
+    constructor <;> scalar_tac
+  cases hr : b.checked_sub 2#u128 with
+  | none =>
+    rw [controlFailedQuery b w src buf x (show read b = ok none from congrArg ok hr)] at hit
+    cases hit
+  | some left =>
+    have paid : read b = ok (some left) := congrArg ok hr
+    cases hm : w.add_read src.len buf.len with
+    | fail | div =>
+      simp only [control.query,Bool.false_eq_true,↓reduceIte,paid,bind_tc_ok,hm,
+        bind_tc_fail,bind_tc_div] at hit
+      cases hit
+    | ok next =>
+      rw [controlPaidQuery b left w src buf x paid next hm] at hit
+      cases hit
+      refine ⟨paid,?_,fits,src.len,buf.len,hm,sl,sz⟩
+      rw [←ans,destinationBytes,input,← prefixPart x msg off len]
+      exact congrArg (fun k => (bytes x msg 0 k).drop off) sz
+
+end
+end v13_kernel
