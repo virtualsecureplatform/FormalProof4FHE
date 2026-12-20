@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+theorem keySuffixCheck (len : rows.val.length = count.val)
+    (n : ℕ) (room : i.val + n = count.val) :
+    ∃ answer steps, WriterLoop (key_setup.fits_loop.body rows count) i answer steps ∧
+      steps ≤ n ∧ (answer = true ↔ KeySuffix rows i.val) ∧ (answer = true → steps = n) := by
+  induction n generalizing i with
+  | zero =>
+    refine ⟨true,0,.stop ?_,le_rfl,iff_of_true rfl ?_,fun _ => rfl⟩
+    · rw [key_setup.fits_loop.body,ite_eq_right (show ¬i < count by scalar_tac)]
+    intro j ge x known
+    have := List.getElem?_eq_none (l := rows.val) (show rows.val.length ≤ j by omega)
+    rw [this] at known
+    contradiction
+  | succ n ih =>
+    obtain ⟨x,u,atI,pos,good,bad⟩ := keyRowCheck (i := i) len (by omega)
+    by_cases h : KeyShape x
+    · obtain ⟨out,k,steps,le,eq,all⟩ := ih (i := u) (by omega)
+      refine ⟨out,k+1,.more (good h) steps,by omega,?_,fun yes => by rw [all yes]⟩
+      rw [suffixRow atI,and_iff_right h,← pos,eq]
+    refine ⟨false,0,.stop (bad h),Nat.zero_le _,?_,by simp⟩
+    simp [suffixRow atI,h]
+
+theorem keyFitsCheck (rows : Slice ProductPair) (count : Usize) :
+    ∃ answer, key_setup.fits rows count = ok answer ∧
+      (answer = true ↔ KeyMatrix rows count.val) ∧
+      (answer = true →
+        WriterLoop (key_setup.fits_loop.body rows count) 0#usize true count.val) := by
+  by_cases len : rows.len = count
+  · have size : rows.val.length = count.val := congrArg (fun z : Usize => z.val) len
+    obtain ⟨b,k,path,_,eq,all⟩ := keySuffixCheck (i := 0#usize) size count.val (by simp)
+    refine ⟨b,?_,?_,fun yes => ?_⟩
+    · rw [key_setup.fits,ite_eq_right (by simpa using size)]
+      exact path.run
+    · rw [KeyMatrix,and_iff_right size]
+      exact eq
+    rw [all yes,yes] at path
+    exact path
+  have ne : rows.val.length ≠ count.val := fun h => len (UScalar.eq_of_val_eq h)
+  refine ⟨false,?_,by simp [KeyMatrix,ne],by simp⟩
+  rw [key_setup.fits,ite_eq_left (bne_iff_ne.mpr len)]
+
+end
+end v13_kernel

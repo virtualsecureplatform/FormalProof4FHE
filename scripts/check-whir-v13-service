@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "a62fc6318741cd8e0b25a06837f4c1d62ad20c67d7c4c905ea1dcb4c2bf45f52",
+        "v13/rows.rs": "c24126b7ddc1fe59413df78f7e8080c43e7735aa2561c728ca14d1687b60cdf0",
         "v13/rows/session.rs": "fb6944816a28a6d780cdca84f690af90ebad3ff6a548b69e1d634ac9ea4e1fb7",
     }
     for name, digest in service_sources.items():
@@ -1932,6 +1932,10 @@ def main():
                        "V13FractionAuditPrefix.lean.in", "V13FractionAuditSerial.lean.in",
                        "V13FractionAuditIndexed.lean.in", "V13FractionAuditRates.lean.in",
                        "V13FractionAuditChronological.lean.in", "V13FractionAuditBank.lean.in",
+                       "V13FractionKeySetupShape.lean.in", "V13FractionKeySetupAt.lean.in",
+                       "V13FractionKeySetupFits.lean.in", "V13FractionKeySetupDimensions.lean.in",
+                       "V13FractionKeySetupNormalize.lean.in", "V13FractionKeySetupFull.lean.in",
+                       "V13FractionKeySetupWorker.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2896,7 +2900,10 @@ def main():
                      "ServiceConfig.readSetup", "ServiceConfig.readOpening", "ServiceConfig.buildBatch",
                      "HostExecution.readout", "HostExecution.price", "HostExecution.prefixReport",
                      "ServiceConfig.checkSerial", "ServiceConfig.checkIndexed", "ServiceRates.certify",
-                     "serialAuditSubset", "registeredSerial", "indexedAuditSubset", "registeredIndexed"):
+                     "serialAuditSubset", "registeredSerial", "indexedAuditSubset", "registeredIndexed",
+                     "productSplit", "shapePair", "suffixRow", "keyRowCheck", "keySuffixCheck",
+                     "keyFitsCheck", "keyDimensions", "Normalizing.write", "Normalizing.packed",
+                     "Normalizing.finish", "keyNormalized", "keyPolynomial", "prepareRow"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

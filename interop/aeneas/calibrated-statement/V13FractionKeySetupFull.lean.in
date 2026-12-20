@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+def normalizeWorker : ProductBody :=
+  fun (x,i) => key_setup.polynomial_loop.body productWord x i
+
+theorem Normalizing.packed (done : Normalizing input p 1024) : input = packProduct p := by
+  apply Subtype.ext
+  apply List.ext_getElem?
+  intro j
+  by_cases lt : j < 1024
+  · exact (done.done ⟨j,lt⟩ lt).trans
+      (((productOfFn (n := 1024) (by scalar_tac)
+        (fun k => encodeWord (p k))).2 ⟨j,lt⟩).symm)
+  rw [List.getElem?_eq_none (by rw [done.read.length]; omega),
+    List.getElem?_eq_none (by rw [(packedProduct p).length];omega)]
+
+theorem Normalizing.finish (n : ℕ) (h : Normalizing input p i.val) (room : i.val + n = 1024) :
+    WriterLoop normalizeWorker (input,i) (packProduct p) n := by
+  induction n generalizing i input with
+  | zero =>
+    have eq : i.val = 1024 := by omega
+    have same := Normalizing.packed (eq ▸ h : Normalizing input p 1024)
+    subst input
+    apply WriterLoop.stop
+    simp only [normalizeWorker,key_setup.polynomial_loop.body,
+      ite_eq_right (show ¬i < 1024#usize by scalar_tac)]
+  | succ n ih =>
+    obtain ⟨v,u,step,eq,next⟩ := h.write (k := ⟨i.val,by omega⟩) rfl
+    exact .more (u := (v,u)) step (ih next (by omega))
+
+theorem keyNormalized (read : ProductRow input p) :
+    key_setup.polynomial_loop productWord input 0#usize = ok (packProduct p) ∧
+    WriterLoop normalizeWorker (input,0#usize) (packProduct p) 1024 := by
+  have start : Normalizing input p (0#usize).val := ⟨read,fun _ h => False.elim (Nat.not_lt_zero _ h)⟩
+  have path := start.finish 1024 rfl
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

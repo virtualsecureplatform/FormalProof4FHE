@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+theorem keyRowCheck (len : rows.val.length = count.val) (lt : i.val < count.val) :
+    ∃ x, ∃ j : Usize, rows.val[i.val]? = some x ∧ j.val = i.val + 1 ∧
+      (KeyShape x → key_setup.fits_loop.body rows count i = ok (.cont (j : Usize))) ∧
+      (¬KeyShape x → key_setup.fits_loop.body rows count i = ok (.done false)) := by
+  have bound : i.val < rows.val.length := lt.trans_eq len.symm
+  obtain ⟨x,get⟩ : ∃ x, rows.val[i.val]? = some x := ⟨_,List.getElem?_eq_getElem bound⟩
+  obtain ⟨a,b,rfl⟩ := productSplit x
+  have atI : Slice.index_usize rows i = ok (productPair a b) := by
+    rw [Slice.index_usize,Slice.getElem?_Usize_eq,get]
+  obtain ⟨u,next,pos⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+  refine ⟨_,u,get,pos,?_⟩
+  have left : (productVec a).len = 1024#usize ↔ a.val.length = 1024 :=
+    ⟨fun h => congrArg (fun z : Usize => z.val) h,fun h => UScalar.eq_of_val_eq h⟩
+  have right : (productVec b).len = 1024#usize ↔ b.val.length = 1024 :=
+    ⟨fun h => congrArg (fun z : Usize => z.val) h,fun h => UScalar.eq_of_val_eq h⟩
+  simp only [key_setup.fits_loop.body,ite_eq_left (show i < count from lt),
+    atI,(productLeft a b).1,(productRight a b).1,next,bind_tc_ok,bne_iff_ne,
+    shapePair,← left,← right]
+  by_cases ha : (productVec a).len = 1024#usize
+  · by_cases hb : (productVec b).len = 1024#usize <;> simp [ha,hb]
+  simp [ha]
+
+end
+end v13_kernel

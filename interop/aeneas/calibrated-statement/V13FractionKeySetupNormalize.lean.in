@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+structure Normalizing (a : Slice U64) (p : Polynomial) (n : ℕ) : Prop where
+  read : ProductRow a p
+  done : ∀ j : Fin 1024, j.val < n → a.val[j.val]? = some (encodeWord (p j))
+
+theorem Normalizing.write (old : Normalizing input p i.val) (atK : i.val = k.val) :
+    ∃ b, ∃ u : Usize, key_setup.polynomial_loop.body productWord input i = ok (.cont (b,u)) ∧
+      u.val = i.val + 1 ∧ Normalizing b p u.val := by
+  have fixed (n : ℕ) : rowPass p p n = p := by funext t; simp [rowPass]
+  have same : ProductRow input (rowPass p p i.val) := by rw [fixed]; exact old.read
+  obtain ⟨x,atI,id,val⟩ := old.read.read atK
+  have word : laneField (encodeWord (p k)) = p k := by
+    rw [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  obtain ⟨written,ready⟩ := same.write atK word
+  obtain ⟨u,next,pos⟩ := productNext atK
+  rw [fixed] at ready
+  refine ⟨_,u,?_,pos,ready,?_⟩
+  · simp only [key_setup.polynomial_loop.body,productWord,ite_eq_left
+      (show i < 1024#usize by scalar_tac),atI,canonicalLane,val,
+      Slice.index_mut_usize,id,written,next,bind_tc_ok]
+  intro j lt
+  rw [Slice.set_val_eq]
+  by_cases eq : k = j
+  · subst j
+    rw [← atK,List.getElem?_set_self (by rw [old.read.length,atK]; exact k.isLt)]
+  rw [List.getElem?_set_ne (by rw [atK]; exact fun e => eq (Fin.ext e))]
+  exact old.done j (by have diff : k.val ≠ j.val := fun e => eq (Fin.ext e); omega)
+
+end
+end v13_kernel

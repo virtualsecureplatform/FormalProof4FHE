@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+def KeyShape (x : ProductPair) :=
+  ∃ a b, x = productPair a b ∧ a.val.length = 1024 ∧ b.val.length = 1024
+
+def KeySuffix (v : Slice ProductPair) (i : ℕ) :=
+  ∀ j, i ≤ j → ∀ x, v.val[j]? = some x → KeyShape x
+
+def KeyMatrix (v : Slice ProductPair) (n : ℕ) := v.val.length = n ∧ KeySuffix v 0
+
+theorem productSplit (x : ProductPair) : ∃ a b, x = productPair a b := by
+  obtain ⟨l,len⟩ := x
+  change l.length = 2 at len
+  obtain ⟨a,t,rfl,lt⟩ := List.length_eq_succ_iff.mp len
+  obtain ⟨b,tail,rfl,done⟩ := List.length_eq_succ_iff.mp lt
+  obtain rfl := List.length_eq_zero_iff.mp done
+  exact ⟨Vec.deref a,Vec.deref b,rfl⟩
+
+theorem shapePair (a b : Slice U64) :
+    KeyShape (productPair a b) ↔ a.val.length = 1024 ∧ b.val.length = 1024 := by
+  refine ⟨?_,fun h => ⟨a,b,rfl,h⟩⟩
+  rintro ⟨x,y,eq,l,r⟩
+  have left := congrArg (fun z => Array.index_usize z 0#usize) eq
+  have right := congrArg (fun z => Array.index_usize z 1#usize) eq
+  rw [(productLeft ..).1,(productLeft ..).1] at left
+  rw [(productRight ..).1,(productRight ..).1] at right
+  have ex : a = x := congrArg Vec.deref (Result.ok.inj left)
+  have ey : b = y := congrArg Vec.deref (Result.ok.inj right)
+  exact ⟨ex.symm ▸ l,ey.symm ▸ r⟩
+
+theorem suffixRow {n : ℕ} (get : rows.val[n]? = some pair) :
+    KeySuffix rows n ↔ KeyShape pair ∧ KeySuffix rows (n+1) := by
+  refine ⟨fun h => ⟨h n le_rfl pair get,fun j le => h j (by omega)⟩,?_⟩
+  rintro ⟨good,rest⟩ j le x atX
+  by_cases eq : n = j
+  · subst j
+    rwa [Option.some.inj (atX.symm.trans get)]
+  exact rest j (by omega) x atX
+
+end
+end v13_kernel
