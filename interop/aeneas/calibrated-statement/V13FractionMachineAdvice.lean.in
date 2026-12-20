@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+
+variable {n K : ℕ} {b : U128} {δH δR : ENNReal}
+    {X : Type} [MeasurableSpace X] (μ : Measure X) (bad : Fin K → Set X)
+
+/-- Arbitrary auxiliary information may select a strategy after the
+world is sampled. We pay for the whole menu, including both provider
+comparisons for each strategy. -/
+structure SelectionRates (K n : ℕ) (b : U128) (δH δR failure : ENNReal) : Prop where
+  allChoices : failure ≤ (K : ENNReal) * (sampledRisk n b.val + δH + δR)
+  reserved : ∀ k p : ℕ, δH + δR ≤ 1 / 2^p →
+    K * (sampledNumerator n b.val * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p →
+    failure ≤ 1 / 2^k
+
+theorem selectedLevels (k p : ℕ) (loss : δH + δR ≤ 1 / 2^p)
+    (enough : K * (sampledNumerator n b.val * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p) :
+    (K : ENNReal) * (sampledRisk n b.val + δH + δR) ≤ 1 / 2^k := by
+  rw [add_assoc]
+  refine (mul_le_mul_right (add_le_add (le_refl _) loss) (K : ENNReal)).trans ?_
+  rw [sampledFraction, ← ENNReal.toReal_le_toReal (by finiteness) (by finiteness),
+    ENNReal.toReal_mul, ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_div,ENNReal.toReal_pow,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,
+    ENNReal.toReal_one]
+  rw [div_add_div _ _ (by positivity) (by positivity),mul_one,← mul_div_assoc,
+    div_le_div_iff₀ (by positivity) (by positivity),one_mul]
+  exact_mod_cast enough
+
+theorem ServiceRates.selection (select : X → Fin K)
+    (bounds : ∀ i, ServiceRates n b δH δR (μ (bad i))) :
+    SelectionRates K n b δH δR (μ {x | x ∈ bad (select x)}) := by
+  have sub : {x | x ∈ bad (select x)} ⊆ ⋃ i, bad i :=
+    fun x h => Set.mem_iUnion.mpr ⟨select x,h⟩
+  have total : μ {x | x ∈ bad (select x)} ≤ (K : ENNReal) *
+      (sampledRisk n b.val + δH + δR) := by
+    refine (measure_mono sub).trans ((measure_iUnion_fintype_le _ _).trans ?_)
+    simpa only [Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul] using
+      Finset.sum_le_sum (s := Finset.univ) (fun i _ => (bounds i).pooled)
+  exact ⟨total,fun k p loss bits => total.trans (selectedLevels k p loss bits)⟩
+
+end
+end v13_kernel
