@@ -2280,6 +2280,13 @@ def main():
                        "V13FractionReachedCommandPrefix.lean.in",
                        "V13FractionReachedCommandReach.lean.in",
                        "V13FractionReachedCommandResponse.lean.in",
+                       "V13FractionVisibleAcceptanceReader.lean.in",
+                       "V13FractionVisibleAcceptanceDebit.lean.in",
+                       "V13FractionVisibleAcceptanceReply.lean.in",
+                       "V13FractionVisibleAcceptanceStable.lean.in",
+                       "V13FractionVisibleAcceptanceReturn.lean.in",
+                       "V13FractionVisibleAcceptanceFrom.lean.in",
+                       "V13FractionVisibleAcceptanceModes.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3625,7 +3632,10 @@ def main():
                      "ServiceConfig.indexedAPI", "ServiceConfig.serialKeyed",
                      "ServiceConfig.indexedKeyed", "ServiceConfig.portAdvanced", "PortVisit.transport",
                      "ServiceConfig.portInitial", "APIReach.transport", "decisionFromResponse",
-                     "ServiceConfig.decisionFromOwner"):
+                     "ServiceConfig.decisionFromOwner", "ServiceConfig.openAtDecision",
+                     "CacheAt.publicSlot", "issuedDebit", "CacheAt.debit", "PositiveReply.atOwners",
+                     "StableRun.visible", "VisibleDecision.continues", "OwnedInvoice.decisions",
+                     "ServiceConfig.serialDecisions", "ServiceConfig.indexedDecisions"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
