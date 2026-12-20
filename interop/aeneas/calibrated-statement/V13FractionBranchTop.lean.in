@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+abbrev HeaderTuple := Square × Four × Four × Four
+
+def vectorOf {A : Type} {k : ℕ} (bound : k ≤ Usize.max) (g : Fin k → A) : Vec A :=
+  ⟨List.ofFn g,by rw [List.length_ofFn]; exact bound⟩
+
+theorem topVectorBack {A : Type} {k : ℕ} (bound : k ≤ Usize.max)
+    (v : Vec A) (size : v.val.length = k) : vectorOf bound (topVector id v size) = v := by
+  subst k
+  apply Subtype.ext
+  exact List.ofFn_get v.val
+
+def bundleTop {k : ℕ} (bound : k ≤ Usize.max) (q : Fin k → HeaderTuple) : LookupTop :=
+  ⟨vectorOf bound fun i => (q i).1, vectorOf bound fun i => (q i).2.1,
+    vectorOf bound fun i => (q i).2.2.1, vectorOf bound fun i => (q i).2.2.2⟩
+
+theorem bundleTopExact (top : LookupTop) (shape : TopShape top (slots s.keys)) :
+    bundleTop fit (fracTopRow (s := s) top shape) = top := by
+  change LookupTop.mk (vectorOf fit (topVector id top.evals shape.evals))
+    (vectorOf fit (topVector id top.sums shape.sums))
+    (vectorOf fit (topVector id top.dens shape.dens))
+    (vectorOf fit (topVector id top.invs shape.invs)) = top
+  rw [topVectorBack,topVectorBack,topVectorBack,topVectorBack]
+
+def headerAt (trees : FracPool s) (hdr : Usize) (i : Row s) :
+    Result (Option HeaderTuple) := do
+  let off ← lanes.fractions.row_offset hdr (counter i.val)
+  let some root ← (trees i).root | ok none
+  lanes.fractions.header aux off root
+
+def buildTop (trees : FracPool s) (hdr : Usize) : Result (Option LookupTop) := do
+  let some values ← collectChoices (slots s.keys) (headerAt aux trees hdr) | ok none
+  return some (bundleTop fit values)
+
+end
+end v13_kernel
