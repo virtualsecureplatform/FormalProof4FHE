@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+variable {P : Type} (api : retained_tree.Parents P D) (pool : P)
+    (pairs : ∀ (level : U8) (nodes : AuthLayer),
+      api.parents pool domain level nodes = orderedParents ops domain level nodes)
+    (access : ForkSpec ops domain w) {depth i : Usize}
+theorem heldAt {tree : AuthTree} {xs ys : List AuthLayer} {layer : AuthLayer}
+    (layers : tree.val = xs ++ layer :: ys) (atIndex : i.val = xs.length) :
+    Vec.index (core.slice.index.SliceIndexUsizeSlice AuthLayer) tree i = ok layer := by
+  change Vec.index_usize tree i = _
+  obtain ⟨x,run,eq⟩ := WP.spec_imp_exists (Vec.index_usize_spec tree i
+    (by change i.val < tree.val.length; rw [layers,List.length_append,List.length_cons]; omega))
+  rw [run,eq]
+  congr 1
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem,layers,atIndex,
+    List.getElem?_append_right (Nat.le_refl _),Nat.sub_self]
+  rfl
+
+def heldStep (domain : D) (depth : Usize) :=
+  fun (v : AuthTree × Usize) =>
+    retained_tree.assemble_loop.body api pool domain depth v.1 v.2
+
+theorem nextHeld (bound : i.val ≤ 15) :
+    ∃ m, (i + 1#usize : Result Usize) = ok m ∧ m.val = i.val + 1 ∧
+      (UScalar.cast .U8 m).val = i.val + 1 := by
+  have big : 16 ≤ Usize.max := by scalar_tac
+  have cap : i.val + (1#usize).val ≤ Usize.max := by change i.val + 1 ≤ _; omega
+  obtain ⟨m,incr,eq⟩ := WP.spec_imp_exists (Usize.add_spec cap)
+  change m.val = i.val + 1 at eq
+  exact ⟨m,incr,eq,by rw [UScalar.cast_val_eq,eq]; exact Nat.mod_eq_of_lt (by change i.val + 1 < 256; omega)⟩
+end
+end v13_kernel

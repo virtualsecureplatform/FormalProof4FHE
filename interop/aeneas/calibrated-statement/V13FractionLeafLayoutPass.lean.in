@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+theorem SpongeSpec.packedBasePass (ready : spec.holds state pre)
+    (backend : FFTBackend) (a : Memory) :
+    PairedLeaves (h := 15) (leaf_hash.base_seed Extend state)
+      (fun s => leaf_pack.base Fork fieldWord s (baseSymbols backend a))
+      (fun i => baseWords (baseCells backend a i))
+      (v13_kernel.baseLeaves (leafDomain w pre) backend a) (by decide) := by
+  apply (spec.basePass ops ready backend a).paired ops
+  intro s j lt law
+  exact packedBase (packedRow backend a lt) law
+
+theorem SpongeSpec.packedMaskPass (ready : spec.holds state pre)
+    (fft : MaskFFT) (a : Memory) :
+    PairedLeaves (h := 15) (leaf_hash.mask_seed Extend state)
+      (fun s => leaf_pack.mask Fork fieldWord s (maskSymbols fft a))
+      (fun i => maskWords (maskCells fft a i))
+      (v13_kernel.maskLeaves (leafDomain w pre) fft a) (by decide) := by
+  apply (spec.maskPass ops ready fft a).paired ops
+  intro s j lt law
+  exact packedMask (packedLanes fft a lt) law
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+
+variable {W : Usize} {data : Fin n → Quartic} {j : Usize}
+def fillLeaf (words : merkle.Word T) (lanes : Slice (Vec T)) (base : Usize) :=
+  fun (a,j) => leaf_pack.extension_loop.body (W := W) words lanes base a j
+
+theorem packLeafLoop {a : LeafBlock W} (slots : W.val = n)
+    (input : LeafColumn words lanes base.val (fun l k => data k l))
+    (prior : LeafPrefix data a j.val) (left : ℕ) (len : j.val + left = n) :
+    WriterLoop (fillLeaf words lanes base) (a,j) (packQuartic slots data) left := by
+  have cap := input.capacity
+  induction left generalizing j a with
+  | zero =>
+    have done : ¬j < W := by change ¬j.val < W.val; omega
+    change j.val = n at len
+    rw [len] at prior
+    have eq : a = packQuartic slots data := prior.full slots
+    refine WriterLoop.stop ?_
+    simp only [fillLeaf,leaf_pack.extension_loop.body,ite_eq_right done,eq]
+  | succ left ih =>
+    have active : j < W := by change j.val < W.val; omega
+    let k : Fin n := ⟨j.val,by omega⟩
+    obtain ⟨i,offset,atIndex⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := base) (y := j) (by omega))
+    have q : leaf_pack.quartic words lanes i = ok (baseWords (data k)) := input.quartic k atIndex
+    obtain ⟨b,write,next⟩ := prior.push slots k rfl
+    obtain ⟨m,incr,eq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change m.val = j.val + 1 at eq
+    refine WriterLoop.more ?_ (ih (a := b) (j := m) (by rwa [eq]) (by omega))
+    simp only [fillLeaf,leaf_pack.extension_loop.body,ite_eq_left active,
+      offset,q,write,incr,bind_tc_ok]
+end
+end v13_kernel

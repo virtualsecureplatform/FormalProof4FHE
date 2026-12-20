@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+/-- Exact ordered unzipping of each submitted cell and its leaf digest. -/
+def PairedLeaves (init : Result H) (work : H → Usize → Result (T × AuthHash))
+    (cell : ℕ → T) (f : Layer) (small : h ≤ 15) :=
+  ∃ seed, init = ok seed ∧
+    (∀ j : Usize, j.val < 2^h → work seed j = ok (cell j.val,baseArray (f j.val))) ∧
+    orderedSplit (2^h) (work seed) =
+      ok (storedVector (2^h) cell (layerFits h small),authLayer h f small)
+
+theorem StandaloneTree.paired {init : Result H} {run : H → ℕ → Result AuthHash}
+    {frame : ℕ → InputIndexedOracle.Input} {root : Digest} {size : ℕ}
+    (tree : StandaloneTree ops state w h size init run frame f root)
+    {work : H → Usize → Result (T × AuthHash)} {cell : ℕ → T} {small : h ≤ 15}
+    (step : ∀ s (j : Usize), j.val < 2^h → run s j.val = ok (baseArray (f j.val)) →
+      work s j = ok (cell j.val,baseArray (f j.val))) :
+    PairedLeaves init work cell f small := by
+  obtain ⟨seed,get,each⟩ := tree.seeded
+  have all := fun j lt => step seed j lt (each ⟨j.val,lt⟩)
+  exact ⟨seed,get,all,orderedSplitExact (layerFits h small) (work seed) cell
+    (baseArray ∘ f) rfl all⟩
+end
+end v13_kernel

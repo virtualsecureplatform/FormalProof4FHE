@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+theorem LeafColumn.lane {data : Fin 4 → Fin 4 → Raw} (input : LeafColumn words lanes base.val data)
+    (i : Usize) (j : Fin 4) (eq : i.val = j.val) :
+    ∃ r, lanes.index_usize i = ok r ∧
+      leaf_pack.quad words (Vec.deref r) base = ok (baseWords (data j)) := by
+  obtain ⟨v,get,read⟩ := input.segment i (by omega)
+  obtain ⟨k,lt⟩ := j
+  change i.val = k at eq
+  subst k
+  exact ⟨v,get,read.quad⟩
+
+theorem LeafColumn.laneMajor {data : Fin 4 → Fin 4 → Raw}
+    (input : LeafColumn words lanes base.val data) :
+    leaf_pack.lane_major words lanes base = ok (maskWords data) := by
+  obtain ⟨a0,r0,c0⟩ := input.lane 0#usize 0 rfl
+  obtain ⟨a1,r1,c1⟩ := input.lane 1#usize 1 rfl
+  obtain ⟨a2,r2,c2⟩ := input.lane 2#usize 2 rfl
+  obtain ⟨a3,r3,c3⟩ := input.lane 3#usize 3 rfl
+  simp only [leaf_pack.lane_major,r0,c0,r1,c1,r2,c2,r3,c3,bind_tc_ok]
+  rfl
+end
+end v13_kernel

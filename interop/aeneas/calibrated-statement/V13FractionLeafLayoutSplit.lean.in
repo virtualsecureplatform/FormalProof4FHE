@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+def projected (side : T → A) (entries : Vec T) : Vec A :=
+  ⟨entries.val.map side,by rw [List.length_map]; exact entries.property⟩
+
+/-- Indexed parallel map followed by unzip. Both vectors inherit the same
+index order, independent of the scheduler. -/
+def orderedSplit (count : ℕ) (work : Usize → Result (T × A)) : Result (Vec T × Vec A) := do
+  let entries ← orderedResults count (fun j => work (workerIndex .Usize j))
+  ok (projected Prod.fst entries,projected Prod.snd entries)
+
+theorem projectedVector {values : Fin n → T} (cap : n ≤ Usize.max)
+    (side : T → A) (f : ℕ → A) (eq : ∀ j : Fin n, side (values j) = f j.val) :
+    projected side (fracVector values cap) = storedVector n f cap := by
+  apply Subtype.ext
+  change (List.ofFn values).map side = (List.range n).map f
+  apply List.ext_getElem
+  · rw [List.length_map,List.length_ofFn,List.length_map,List.length_range]
+  intro j _ _
+  rw [List.getElem_map,List.getElem_ofFn,List.getElem_map,List.getElem_range]
+  exact eq _
+
+theorem workerLocation (fit : i < Usize.max) : (workerIndex .Usize i).val = i := by
+  have lt : i < 2^UScalarTy.Usize.numBits := by
+    exact fit.trans core.num.Usize.MAX.bv.toFin.isLt
+  rw [workerIndexExact (Usize.ofNatCore_val_eq lt),Usize.ofNatCore_val_eq]
+
+theorem orderedSplitExact {count : ℕ} (cap : n ≤ Usize.max)
+    (work : Usize → Result (T × A)) (f : ℕ → T) (g : ℕ → A)
+    (size : count = n)
+    (all : ∀ j : Usize, j.val < n → work j = ok (f j.val,g j.val)) :
+    orderedSplit count work = ok (storedVector n f cap,storedVector n g cap) := by
+  let values := fun j : Fin n => (f j.val,g j.val)
+  have run := orderedCollect (work := fun j => work (workerIndex .Usize j))
+    size cap values (by
+      intro j
+      have eq := workerLocation (j.isLt.trans_le cap)
+      rw [all _ (by rw [eq]; exact j.isLt),eq])
+  rw [orderedSplit,run,bind_tc_ok,projectedVector cap Prod.fst f (fun _ => rfl),
+    projectedVector cap Prod.snd g (fun _ => rfl)]
+end
+end v13_kernel

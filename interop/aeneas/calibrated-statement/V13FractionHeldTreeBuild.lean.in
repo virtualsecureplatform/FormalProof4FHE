@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+variable {P : Type} (api : retained_tree.Parents P D) (pool : P)
+    (pairs : ∀ (level : U8) (nodes : AuthLayer),
+      api.parents pool domain level nodes = orderedParents ops domain level nodes)
+    (access : ForkSpec ops domain w) {depth i : Usize}
+def heldTree (cells : Vec T) (w : World) (h : ℕ) (f : Layer) (small : h ≤ 15) :
+    retained_tree.Tree T :=
+  ⟨cells,retainedTree w h f small⟩
+
+include pairs access in
+theorem assembleExact (cells : Vec T) (small : h ≤ 15) (size : depth.val = h)
+    {leaves : AuthLayer} (leaf : HasLayer h f leaves) :
+    retained_tree.assemble api pool domain depth cells leaves =
+      ok (heldTree cells w h f small) ∧
+      ∃ first : AuthTree, first.val = [leaves] ∧
+        WriterLoop (heldStep api pool domain depth) (first,0#usize)
+          (retainedTree w h f small) h ∧
+        MerklePass ops domain h 0 f (baseArray (reduceLayers w h 0 f)) (2^h - 1) := by
+  rw [(hasAuthLayerIff small).mp leaf]
+  obtain ⟨m,incr,_,_⟩ := nextHeld (i := depth) (by omega)
+  obtain ⟨start,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec
+    (Vec.with_capacity AuthLayer m) (authLayer h f small)
+    (by change 0 < Usize.max; scalar_tac))
+  obtain ⟨out,steps,layers⟩ := holdLayers api pool pairs access (h := h) (f := f) small
+    (tree := start) (xs := []) (i := 0#usize) (l := 0) (depth := depth) eq rfl rfl (by omega)
+    (by omega)
+  have exactTree : out = retainedTree w h f small := Subtype.ext layers
+  subst out
+  have run : retained_tree.assemble_loop api pool domain depth start 0#usize =
+      ok (retainedTree w h f small) := steps.run
+  refine ⟨?_,start,eq,steps,parentLayers access h 0 f (by omega)⟩
+  simp only [retained_tree.assemble,incr,bind_tc_ok,push,run]
+  rfl
+end
+end v13_kernel

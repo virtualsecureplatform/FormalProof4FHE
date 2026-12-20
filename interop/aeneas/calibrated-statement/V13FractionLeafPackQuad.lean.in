@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+theorem PackedSegment.quad {data : Fin 4 → Raw} (input : PackedSegment words row base.val data) :
+    leaf_pack.quad words row base = ok (baseWords data) := by
+  have cap : base.val + 4 ≤ Usize.max := (Exists.choose input).trans row.property
+  obtain ⟨a,ra,ca⟩ := input.read (ix := base) 0 rfl
+  obtain ⟨u1,add1,eq1⟩ := WP.spec_imp_exists (Usize.add_spec (x := base) (y := 1#usize)
+    (by change base.val + 1 ≤ _; omega))
+  obtain ⟨b,rb,cb⟩ := input.read (ix := u1) 1 eq1
+  obtain ⟨u2,add2,eq2⟩ := WP.spec_imp_exists (Usize.add_spec (x := base) (y := 2#usize)
+    (by change base.val + 2 ≤ _; omega))
+  obtain ⟨c,rc,cc⟩ := input.read (ix := u2) 2 eq2
+  obtain ⟨u3,add3,eq3⟩ := WP.spec_imp_exists (Usize.add_spec (x := base) (y := 3#usize)
+    (by change base.val + 3 ≤ _; omega))
+  obtain ⟨d,rd,cd⟩ := input.read (ix := u3) 3 eq3
+  rw [leaf_pack.quad,ra,bind_tc_ok,ca,bind_tc_ok,add1,bind_tc_ok,rb,bind_tc_ok,cb,bind_tc_ok,
+    add2,bind_tc_ok,rc,bind_tc_ok,cc,bind_tc_ok,add3,bind_tc_ok,rd,bind_tc_ok,cd,bind_tc_ok]
+  rfl
+end
+end v13_kernel

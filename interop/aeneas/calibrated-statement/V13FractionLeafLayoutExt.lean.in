@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+variable {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+
+def extensionRowsOut (fft : MaskFFT) (a : ℕ → K) (l : Fin 4) :=
+  rowOutput (fft l) d (b+k) fit bits (WhirNativeFractionExtension.lane a l)
+
+def extensionSymbols (fft : MaskFFT) (a : ℕ → K) :=
+  encodedMatrix fourRowsFit (fftCapacity bits) (extensionRowsOut fit bits fft a)
+
+theorem packedQuartics (fft : MaskFFT) (a : ℕ → K) (lt : i < 2^b) :
+    LeafColumn fieldWord (extensionSymbols fit bits fft a) (i*2^k)
+      (fun l j => extensionCells fft b k d fit bits a i j l) := by
+  have eq : (fun (l : Fin 4) j => extensionCells fft b k d fit bits a i j l) =
+      columnData (h := b) (k := k) (extensionRowsOut fit bits fft a) i := by
+    funext l j
+    rw [extensionCells,dite_eq_left lt,columnData,address]
+    have same : Fin.ofNat (2^b) i = ⟨i,lt⟩ :=
+      Fin.ext (by rw [Fin.val_ofNat,Nat.mod_eq_of_lt lt])
+    rw [same]
+    rfl
+  rw [eq]
+  exact columnAlignment (h := b) (k := k) fourRowsFit bits (extensionRowsOut fit bits fft a) i lt
+end
+end v13_kernel

@@ -41,7 +41,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "8a925e3688e71934956f704118c5e6dc9f69cb4988c0adbe39aea837f91e4e3b"
+    base_digest = "b2cd6d954889f7295f40d6b24f4ed7685e08f2f30695bcd6267a0220f843907d"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
-        "v13/rows.rs": "c496b29ca95ed2be9c4d6aa03ee8427250d7231d57794d308f3375b10c4c75a3",
+        "v13/rows.rs": "30e7578e154e591d680e3be44532656fae04fe99dced329b6ec0a4c9eca8ab97",
         "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
         "v13/rows/metered.rs": "0a9ebb46359407ff1566b81c88e18cc40819493dc1ff0028e7839e2a62edfcf7",
     }
@@ -2501,7 +2501,20 @@ def main():
                        "V13FractionLedgerReturnResult.lean.in", "V13FractionLedgerReturnProof.lean.in",
                        "V13FractionLedgerReturnCut.lean.in", "V13FractionLedgerReturnCoverage.lean.in",
                        "V13FractionLedgerRateSerial.lean.in", "V13FractionLedgerRateIndexed.lean.in",
-                       "V13FractionLedgerRateAdvice.lean.in",
+                       "V13FractionLedgerRateAdvice.lean.in", "V13FractionHeldTreeLayer.lean.in",
+                       "V13FractionHeldTreeIndex.lean.in", "V13FractionHeldTreeLoop.lean.in",
+                       "V13FractionHeldTreeBuild.lean.in", "V13FractionHeldTreeRoot.lean.in",
+                       "V13FractionHeldTreeOpen.lean.in", "V13FractionLeafPackRead.lean.in",
+                       "V13FractionLeafPackQuad.lean.in", "V13FractionLeafPackMask.lean.in",
+                       "V13FractionLeafPackQuartic.lean.in", "V13FractionLeafPackPrefix.lean.in",
+                       "V13FractionLeafPackLoop.lean.in", "V13FractionLeafPackExact.lean.in",
+                       "V13FractionLeafPackExtension.lean.in", "V13FractionLeafLayoutBase.lean.in",
+                       "V13FractionLeafLayoutMask.lean.in", "V13FractionLeafLayoutExt.lean.in",
+                       "V13FractionLeafLayoutSplit.lean.in", "V13FractionLeafLayoutPaired.lean.in",
+                       "V13FractionLeafLayoutPass.lean.in", "V13FractionLeafLayoutFold.lean.in",
+                       "V13FractionTreeCollectShape.lean.in", "V13FractionTreeCollectRun.lean.in",
+                       "V13FractionTreeCollectSources.lean.in", "V13FractionTreeCollectPaths.lean.in",
+                       "V13FractionTreeCollectReads.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4074,7 +4087,18 @@ def main():
                      "MeasuredCut.totalDevice", "LaunchReturn.ledger", "MeasuredCut.ledger",
                      "MeasuredCoverage.ledger", "serialLedgerSubset", "registeredLedgerSerial",
                      "indexedLedgerSubset", "registeredLedgerIndexed", "serialLedgerWithAdvice",
-                     "indexedLedgerWithAdvice"):
+                     "indexedLedgerWithAdvice", "hasAuthLayer", "hasAuthLayerIff", "orderedLayerExact",
+                     "heldAt", "nextHeld", "holdLayers", "assembleExact", "heldLast", "heldRoot",
+                     "heldOpening", "LeafColumn.segment", "PackedSegment.read", "PackedSegment.quad",
+                     "LeafColumn.lane", "LeafColumn.laneMajor", "LeafColumn.laneWord",
+                     "LeafColumn.quartic", "LeafPrefix.push", "LeafPrefix.full", "LeafColumn.capacity",
+                     "packLeafLoop", "packedBase", "packedMask", "packedExtension", "encodedSegment",
+                     "packedRow", "fourRowsFit", "packedLanes", "packedQuartics", "projectedVector",
+                     "workerLocation", "orderedSplitExact", "StandaloneTree.paired",
+                     "SpongeSpec.packedBasePass", "SpongeSpec.packedMaskPass",
+                     "SpongeSpec.packedFoldPass", "treeWidth", "pairedCommit", "SpongeSpec.baseCommit",
+                     "SpongeSpec.maskCommit", "SpongeSpec.foldCommit", "HeldCommit.root",
+                     "HeldCommit.opening"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

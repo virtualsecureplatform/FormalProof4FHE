@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {S : Type} {depth : Usize} {cell : ℕ → T}
+def heldParents (ops : ForkOracle D) : retained_tree.Parents Unit D where
+  parents := fun _ => orderedParents ops
+
+theorem treeWidth (size : depth.val = h) (small : h ≤ 15) :
+    ∃ count : Usize, 1#usize <<< depth = ok count ∧ count.val = 2^h := by
+  rw [← size]
+  have lt : depth.val < System.Platform.numBits := by
+    rcases System.Platform.numBits_eq with a|a <;> omega
+  obtain ⟨count,run,eq,_⟩ := WP.spec_imp_exists (Usize.ShiftLeft_spec 1#usize depth lt)
+  have bound : 2^depth.val < Usize.size := by
+    rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    exact Nat.pow_lt_pow_right (by decide) lt
+  exact ⟨count,run,by rw [eq,Nat.shiftLeft_eq,show (1#usize).val = 1 by rfl,
+    one_mul,Nat.mod_eq_of_lt bound]⟩
+
+def cellTree (w : World) (h : ℕ) (cell : ℕ → T) (f : Layer) (small : h ≤ 15) :=
+  heldTree (storedVector (2^h) cell (layerFits h small)) w h f small
+end
+end v13_kernel
