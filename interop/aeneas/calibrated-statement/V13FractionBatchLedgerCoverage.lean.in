@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+variable
+    (front : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → DirectPort T)
+    (wire : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → ArrayPort T)
+    (feed : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+
+/-- A single history witnesses all choices of fuel, and each cut
+covers every partition of that fuel, including the saturated case. -/
+def BatchCoverage (b : U128) (prv : T) : Prop :=
+  ∃ slots rest log last y rem final closed w remote,
+    ScheduledRun key Impl (c.forSalts slots) maker U128.max Start Fresh b prv log
+      last y rem final closed ∧
+    saltStream seq = (c.forSalts slots).consumedSalts (machineEvents log) ++ rest ∧
+    MachineInvoice log b rem w remote ∧
+    ∀ {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2),
+    ∀ budget : U128,
+      BatchCut key Q inspect c maker slots seq rest tmp dst m which first embed ops spec
+        budget input (feed ops spec) b rem prv log w remote
+
+theorem LedgerCoverage.batch
+    (run : LedgerCoverage key P c maker seq tmp dst m which first embed input front wire feed
+      b prv Start) :
+    BatchCoverage key Q inspect c maker seq tmp dst m which first embed input feed b prv := by
+  obtain ⟨slots,tail,log,last,y,rem,final,closed,w,remote,whole,rest,invoiced,all⟩ := run
+  refine ⟨slots,tail,log,last,y,rem,final,closed,w,remote,whole,rest,invoiced,?_⟩
+  intro H L ops spec budget
+  exact (all ops spec budget).batch key Q inspect c maker slots seq tail tmp dst m which first
+    embed ops spec (front ops spec) budget input (wire ops spec) (feed ops spec)
+end
+end v13_kernel

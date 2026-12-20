@@ -63,7 +63,7 @@ def lane_source(source):
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
         "v13/rows.rs": "98943ba8513685716b84d55240b18ca7d8a94b8f654f2619fc4425d5b807dada",
         "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
-        "v13/rows/metered.rs": "127f5a90f934da33e7eecac09d1d3edd3cef9e13385ec9d98a9698d6db23c31e",
+        "v13/rows/metered.rs": "def4f13cde2226b77827acbfa21f85397cea231a4616701606afc7c960e0c127",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2601,7 +2601,17 @@ def main():
                        "V13FractionBatchContactReply.lean.in", "V13FractionBatchPrefixRange.lean.in",
                        "V13FractionBatchPrefixJoin.lean.in", "V13FractionBatchPrefixCalls.lean.in",
                        "V13FractionBatchPrefixHistory.lean.in", "V13FractionBatchPrefixReceipt.lean.in",
-                       "V13FractionBatchPrefixStop.lean.in",
+                       "V13FractionBatchPrefixStop.lean.in", "V13FractionBatchPriceFixed.lean.in",
+                       "V13FractionBatchPriceProgram.lean.in", "V13FractionBatchPriceSession.lean.in",
+                       "V13FractionBatchPriceReport.lean.in", "V13FractionBatchWorkPotential.lean.in",
+                       "V13FractionBatchWorkContact.lean.in", "V13FractionBatchWorkDemand.lean.in",
+                       "V13FractionBatchWorkBound.lean.in", "V13FractionBatchWorkSegment.lean.in",
+                       "V13FractionBatchWorkPrice.lean.in", "V13FractionBatchLedgerCharges.lean.in",
+                       "V13FractionBatchLedgerOutcome.lean.in", "V13FractionBatchLedgerReturn.lean.in",
+                       "V13FractionBatchLedgerCut.lean.in", "V13FractionBatchLedgerCoverage.lean.in",
+                       "V13FractionBatchRatePrograms.lean.in", "V13FractionBatchRateTests.lean.in",
+                       "V13FractionBatchRateSerialHistory.lean.in", "V13FractionBatchRateSerial.lean.in",
+                       "V13FractionBatchRateIndexedHistory.lean.in", "V13FractionBatchRateIndexed.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4246,7 +4256,17 @@ def main():
                      "batchPrepare", "batchInputSize", "BatchSuffix.input", "acceptedMember",
                      "BatchPass.join", "BatchPass.unchanged", "BatchPass.yes", "BatchMove.client",
                      "BatchMove.localStep", "ScheduledRun.batchPass", "ClientBatchReceipt.counter",
-                     "ClientBatchReceipt.slot", "ClientBatchReceipt.all", "batchStop"):
+                     "ClientBatchReceipt.slot", "ClientBatchReceipt.all", "batchStop",
+                     "batchAllowanceResume", "batchAllowanceBound", "batchReserveExact",
+                     "SegmentTraffic.batchProgram", "SegmentTraffic.batchUnavailable",
+                     "PricedSession.batch", "BilledTrace.batch", "batchInspectLe", "batchAdvancePending",
+                     "batchPreparedPending", "batchResponsePending", "batchObserved", "batchContact",
+                     "batchCommand", "batchLift", "batchCarrySucc", "PayloadTrace.batchDemandLe",
+                     "ServiceConfig.PortReport.inspection", "ServiceConfig.PortReport.controller",
+                     "ServiceConfig.PortReport.prices", "BatchSessionPrice.tight", "DispatchUsage.batch",
+                     "LedgerReturn.batch", "LedgerCut.batch", "LedgerCoverage.batch",
+                     "SerialBatchTests.rates", "IndexedBatchTests.rates", "serialBatchEvent",
+                     "registeredBatchSerial", "indexedBatchEvent", "registeredBatchIndexed"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

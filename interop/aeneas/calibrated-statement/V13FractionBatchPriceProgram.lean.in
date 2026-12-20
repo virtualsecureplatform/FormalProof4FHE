@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement Transfers SessionCost)
+open work (ServiceWork RemoteWork)
+open lift_budget
+noncomputable section
+
+variable {receipt : Measurement} {payload : Transfers} (advice : Slice U8)
+    {snapshot : CappedResources} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {events : List PayloadStep}
+    {T : Type} {start finish : Device T}
+def batchControllerCost (receipt : Measurement) (events : List PayloadStep) :=
+  advice.val.length + receipt.decoded.val + sentBytes events + receivedBytesCount events +
+    batchAllowance receipt.decoded.val (receivedBytesCount events)
+
+theorem SegmentTraffic.batchProgram
+    (run : SegmentTraffic start finish events receipt.payload)
+    (available : LengthsAvailable events) :
+    ∃! amount, batch_price.program receipt advice = ok (some amount) ∧
+      amount.units = batchControllerCost advice receipt events + receipt.prepaid.val ∧
+      amount.units < 2^197 := by
+  obtain ⟨bytes,yes,tx,rx⟩ := (payloadReport _ _ run.units).2 available
+  have sent := tx.trans_lt run.sent
+  have received := rx.trans_lt run.received
+  obtain ⟨fixed,⟨reserve,eq,small⟩,_⟩ := batchReserveExact yes received
+  obtain ⟨cost,⟨basic,price⟩,_⟩ := controllerWorkEquation advice 0#u128 receipt bytes yes sent received
+  have cap := controllerWorkFits advice 0#u128 receipt bytes sent received
+  have wide : receipt.prepaid.val < 2^128 := receipt.prepaid.hmax
+  obtain ⟨total,add,combined⟩ := wideCheckedSum cost fixed (by omega)
+  have issued : batch_price.program receipt advice = ok (some total) := by
+    simp only [batch_price.program,basic,bind_tc_ok,reserve,add]
+  refine ⟨total,⟨issued,?_,by omega⟩,fun _ h => Option.some.inj (Result.ok.inj (h.1.symm.trans issued))⟩
+  rw [rx] at eq
+  rw [batchControllerCost,combined,price,controllerWork,controllerUnits,tx,rx,eq]
+  have zero : (0#u128).val = 0 := rfl
+  omega
+
+theorem SegmentTraffic.batchUnavailable
+    (run : SegmentTraffic start finish events receipt.payload)
+    (no : ¬ LengthsAvailable events) :
+    batch_price.reserve receipt = ok none ∧ batch_price.program receipt advice = ok none ∧
+    batch_price.session receipt snapshot rates advice = ok none := by
+  have missing := (payloadReport _ _ run.units).1.mpr no
+  simp only [batch_price.reserve,traffic.Measurement.impl.payload,missing,bind_tc_ok,
+    batch_price.program,traffic.Measurement.program_cost,batch_price.session,
+    traffic.Measurement.session_cost]
+  split <;> simp only [bind_tc_ok,true_and]
+end
+end v13_kernel

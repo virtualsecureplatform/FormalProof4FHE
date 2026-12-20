@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+theorem batchResponsePending (p : BatchPosition) (reply : control.Response PacketWords) :
+    batchPending (batchResume.response p reply) = 0 := by
+  cases reply with
+  | Issued | Invalid => rfl
+  | Decision bit =>
+    cases bit
+    · rfl
+    exact batchAdvancePending p
+
+theorem batchObserved {amount : Option ℕ}
+    (done : clock.dispatch batchResume.observing endpoint d req = ok (some (t,amount),next))
+    (counted : amount ≠ none) :
+    batchPending t ≤ 3 * amount.getD 0 := by
+  cases req with
+  | Read p x y =>
+    simp only [clock.dispatch,lift,bind_tc_ok] at done
+    cases e : endpoint.read d x.deref y.deref_mut.1 with
+    | fail | div => rw [e] at done; contradiction
+    | ok z =>
+      rw [e] at done
+      rcases z with ⟨_|_,_,buf⟩
+      · cases Result.ok.inj done
+      cases Result.ok.inj done
+      exact Nat.zero_le _
+  | Prepare p i =>
+    simp only [clock.dispatch] at done
+    obtain ⟨⟨q,_⟩,_,h⟩ := (returnedBind _ _ _).mp done
+    cases Result.ok.inj h
+    exact batchPreparedPending counted
+  | Execute p i command | Submit p i _ _ _ =>
+    simp only [clock.dispatch] at done
+    obtain ⟨⟨_|r,_⟩,_,h⟩ := (returnedBind _ _ _).mp done
+    · cases Result.ok.inj h
+    cases Result.ok.inj h
+    rw [batchResponsePending]
+    exact Nat.zero_le _
+
+theorem batchContact
+    (run : payloadContact batchResume endpoint req d = ok ((some t,next),u))
+    (counted : u.available) :
+    batchPending t ≤ 3 * u.received.getD 0 := by
+  obtain ⟨⟨_|⟨st,amount⟩,final⟩,step,h⟩ := (returnedBind _ _ _).mp run
+  · cases Result.ok.inj h
+  cases Result.ok.inj h
+  exact batchObserved step counted.2
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open device.Port.Insts (V13_kernelClockEndpoint)
+open traffic (Measurement)
+open resources (CappedResources ResourceWeights)
+open work (ServiceWork)
+variable {T H L : Type} {n : ℕ} {c : ServiceConfig n} {ops : xof.Sponge H L}
+    {budget : U128} {receipt : Measurement} {source : device.Source T DeviceOwner}
+    {start finish : Device T} {advice : Slice U8}
+    {snapshot : CappedResources} {base : ℕ} {w : ServiceWork}
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+theorem ServiceConfig.PortReport.inspection
+    (run : c.PortReport ops s budget reply source (batchMachine Q inspect)
+      start finish receipt events)
+    (present : LengthsAvailable events) :
+    batchDemand Q inspect (Bound) budget.val s start +
+      batchCarry budget.val receipt.ticks.toCounts.total reply ≤
+        batchPending s + batchAllowance receipt.decoded.val (receivedBytesCount events) := by
+  have paid := (PayloadTrace.batchDemandLe Q inspect run.path present).2
+  have zero : Ticks.zero.total = 0 := rfl
+  rw [zero,Nat.sub_zero] at paid
+  rw [run.paid.decoded]
+  exact paid
+
+/-- The cumulative bill from a fresh session starts with no saved
+proof. A pending submission remains fully covered at every horizon. -/
+def batchControllerUsed (advice : Slice U8) (receipt : Measurement) (events : List PayloadStep)
+    (ep : clock.Endpoint E PacketWords) (k : ℕ) (initial : E) (result : Option BatchState) :=
+  advice.val.length + receipt.decoded.val + sentBytes events + receivedBytesCount events +
+    batchDemand Q inspect ep k (batchBegin advice) initial +
+    batchCarry k receipt.ticks.toCounts.total result
+
+theorem ServiceConfig.PortReport.controller
+    (run : c.PortReport ops (batchBegin advice) budget reply source (batchMachine Q inspect)
+      start finish receipt events)
+    (present : LengthsAvailable events) :
+    batchControllerUsed Q inspect advice receipt events (Bound) budget.val start reply ≤
+      batchControllerCost advice receipt events := by
+  have le := run.inspection Q inspect present
+  have zero : batchPending (batchBegin advice) = 0 := rfl
+  rw [zero] at le
+  unfold batchControllerUsed batchControllerCost
+  omega
+end
+end v13_kernel

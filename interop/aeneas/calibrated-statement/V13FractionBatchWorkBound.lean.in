@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+/-- A successful payload measurement pays for every actual decode,
+including a stopped client. If the fuel runs out, it also funds the
+pending proof carried to the next segment. -/
+theorem PayloadTrace.batchDemandLe
+    (path : PayloadTrace batchResume endpoint key (client) fuel s r d reply used next events)
+    (present : LengthsAvailable events) :
+    r.total ≤ used.total ∧
+    batchDemand Q inspect endpoint fuel s d +
+        batchCarry fuel (used.total - r.total) reply ≤
+      batchPending s + batchAllowance
+        (decodeCharge fuel reply.isSome (used.total - r.total)) (receivedBytesCount events) := by
+  induction path with
+  | exhausted =>
+    exact ⟨le_rfl,by simp [batchDemand,batchCarry,batchAllowance,decodeCharge,receivedBytesCount]⟩
+  | @halt st k _ _ halt =>
+    refine ⟨le_rfl,?_⟩
+    have le := batchInspectLe st
+    simp [batchDemand,halt,batchCarry,batchAllowance,decodeCharge,receivedBytesCount]
+    omega
+  | @step st _ _ _ _ _ _ _ _ move _ _ | @lookup st _ _ _ _ _ _ _ _ move _ _ =>
+    obtain done|⟨q,sent⟩ := batchLift Q inspect st
+    · rw [done] at move; contradiction
+    rw [sent] at move; contradiction
+  | @denied st q _ _ _ k ticks move run =>
+    have diff : (ticks.add 0 0 1).total = ticks.total + 1 := by
+      simp only [Ticks.add,Ticks.total,Nat.add_zero,Nat.add_assoc]
+    refine ⟨by omega,?_⟩
+    have le := batchInspectLe st
+    rw [batchDemand,move]
+    simp only [run,diff,Nat.add_sub_cancel_left,batchCarry,Option.map_none,
+      Option.getD_none,ite_self,Nat.add_zero]
+    simp [decodeCharge,batchAllowance]
+    omega
+  | @contact st q _ t _ u k _ rFinal _ _ ticks move run tail ih =>
+    have keep := batchContact run (present u (by simp))
+    obtain ⟨lo,paid⟩ := ih (fun v hv => present v (List.mem_cons_of_mem _ hv))
+    have diff : (ticks.add 0 0 1).total = ticks.total + 1 := by
+      simp only [Ticks.add,Ticks.total,Nat.add_zero,Nat.add_assoc]
+    have le := batchInspectLe st
+    refine ⟨by omega,?_⟩
+    rw [batchDemand,move]
+    simp only [run]
+    have shift : rFinal.total - ticks.total =
+        rFinal.total - (ticks.add 0 0 1).total + 1 := by omega
+    rw [shift,batchCarrySucc,decodeChargeSucc]
+    simp only [batchAllowance,receivedBytesCount,List.map_cons,List.sum_cons] at paid ⊢
+    omega
+end
+end v13_kernel
