@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def ProperTransfer (s : Slice U8) (v : body.Fields) :=
+  s.val.length ≤ 532009 ∧ octets s.val = fieldsBytes v
+
+theorem ProperTransfer.unique {s : Slice U8} {v w : body.Fields}
+    (h : ProperTransfer s v) (k : ProperTransfer s w) : v = w := by
+  apply fieldsSpelling (h.2.symm.trans k.2)
+  rw [← h.2,octets,List.length_map]
+  exact s.property
+
+theorem wireTyped (expected : OutputWords) (pre : Vec U8)
+    (out : OutputWords) (s : Slice U8) (v : body.Fields) (wire : ProperTransfer s v) :
+    transport.response expected (Vec.deref pre) out s =
+      if flag (ExactEnvelope expected (Vec.deref pre) out v) then ok (some v.body) else ok none := by
+  have law := wireResponse expected (Vec.deref pre) out s
+  by_cases eq : ExactEnvelope expected (Vec.deref pre) out v
+  · rw [flagYes eq,ite_eq_left rfl]
+    refine (law.some _).mpr ⟨wire.1,eq.1,?_⟩
+    have same : v.prefix = pre := Subtype.ext eq.2
+    rw [wire.2,registeredFields,same]
+  · rw [flagNo eq,ite_eq_right Bool.false_ne_true]
+    apply law.miss.mpr
+    rintro b ⟨len,same,code⟩
+    have proper : ProperTransfer s ⟨pre,b⟩ :=
+      ⟨len,by rw [registeredFields];exact code⟩
+    have ev := wire.unique proper
+    exact eq ⟨same,by rw [ev];rfl⟩
+
+theorem wireMalformed (expected : OutputWords) (pre : Vec U8)
+    (out : OutputWords) (s : Slice U8) (bad : ¬ ∃ v, ProperTransfer s v) :
+    transport.response expected (Vec.deref pre) out s = ok none := by
+  apply (wireResponse _ _ _ _).miss.mpr
+  rintro b ⟨len,_,code⟩
+  exact bad ⟨⟨pre,b⟩,len,by rw [registeredFields];exact code⟩
+
+end
+end v13_kernel

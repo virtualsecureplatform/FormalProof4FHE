@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+/-- Eliminate a field directly in the extracted Rust bind. The continuation
+must propagate absence and retain each decoded field in the result. -/
+theorem ReadsAt.member {r : WireReader A} {s : Slice U8}
+    {k : Option (A × Slice U8) → Result (Option (B × Slice U8))}
+    {p : B → Prop} {f : A → Input} {g : B → Input}
+    (h : ReadsWire r f) (get : B → A) (miss : k none = ok none)
+    (rest : ∀ a u, ReadsAt u (k (some (a,u))) (fun b => p b ∧ get b = a) g) :
+    ReadsAt s (r s >>= k) p (fun b => f (get b) ++ g b) := by
+  have chain : (r s >>= k) = wireThen r (fun a t => k (some (a,t))) s := by
+    unfold wireThen
+    congr 1
+    funext z
+    rcases z with _|⟨a,t⟩
+    · exact miss
+    · rfl
+  rw [chain]
+  exact ReadsAt.field h get rest
+
+theorem ReadsAt.last {r : WireReader A} {s : Slice U8}
+    {k : Option (A × Slice U8) → Result (Option (B × Slice U8))}
+    {p : B → Prop} {f : A → Input}
+    (h : ReadsWire r f) (get : B → A) (miss : k none = ok none)
+    (rest : ∀ a u, ReadsAt u (k (some (a,u))) (fun b => p b ∧ get b = a) (fun _ => [])) :
+    ReadsAt s (r s >>= k) p (fun b => f (get b)) := by
+  simpa only [List.append_nil] using
+    (ReadsAt.member (s := s) (p := p) (k := k) (g := fun _ => []) h get miss rest)
+
+end
+end v13_kernel

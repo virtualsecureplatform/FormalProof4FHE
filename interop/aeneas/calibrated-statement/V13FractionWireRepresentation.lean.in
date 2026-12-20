@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem ReadsWire.encoding {r : WireReader A} {f g : A → Input} (h : ReadsWire r f)
+    (same : ∀ x, f x = g x) : ReadsWire r g := by
+  rw [← funext same]
+  exact h
+
+theorem wireReadArray (rep : Representation A B) {n : Usize} (f : A → Input)
+    (x : Array B n) :
+    x.val.flatMap (fun b => f (rep.read b)) = array f ((arrayRep n rep).read x) := by
+  have eq : List.ofFn ((arrayRep n rep).read x) = x.val.map rep.read := by
+    apply List.ext_getElem
+    · rw [List.length_ofFn,List.length_map,Array.length_eq]
+    intro i h h'
+    rw [List.getElem_ofFn,List.getElem_map]
+    rfl
+  rw [array,eq,List.flatMap_map]
+
+theorem wireReadVector (rep : Representation A B) (f : A → Input) (x : Vec B) :
+    wireVecBytes (fun b => f (rep.read b)) x = wireList f ((vectorRep rep).read x) := by
+  simp only [wireVecBytes,wireList,vectorRep,List.length_map,List.flatMap_map]
+
+theorem wireFixedRep (rep : Representation A B) (f : A → Input)
+    (r : transport.Decode B) (one : ReadsWire (r.take store) (fun b => f (rep.read b)))
+    {n : Usize} (v : Array B n) :
+    ReadsWire (fun s => transport.fixed store r s v)
+      (fun x => array f ((arrayRep n rep).read x)) :=
+  (wireFixed one v).encoding (wireReadArray rep f)
+
+theorem wireVectorRep (storage : WireStorage store) (rep : Representation A B) (f : A → Input)
+    (r : transport.Decode B) (one : ReadsWire (r.take store) (fun b => f (rep.read b)))
+    (width : Usize) (nz : 0 < width.val) (size : ∀ a, width.val ≤ (f a).length) :
+    ReadsWire (fun s => transport.vector store r s width)
+      (fun x => wireList f ((vectorRep rep).read x)) :=
+  (wireVector one storage width nz (fun b => size (rep.read b))).encoding (wireReadVector rep f)
+
+end
+end v13_kernel

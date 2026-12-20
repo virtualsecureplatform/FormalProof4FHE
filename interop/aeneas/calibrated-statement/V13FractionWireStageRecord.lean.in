@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem wireGetStage2 (store : transport.Storage S) :
+    ReadsWire (body.Stage2.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireStage ((stageRep 2#usize).read x)) := by
+  intro s
+  simp only [wireStage,stageRep,List.append_assoc,
+    body.Stage2.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wirePolys store 2#usize) (fun b : body.Stage 2#usize => b.checks) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireDigest store) (fun b : body.Stage 2#usize => b.next_root) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.member (wireWords store 4#usize) (fun b : body.Stage 2#usize => b.ood) rfl ?_
+  intro v₃ s₃
+  refine ReadsAt.last (wireU64 store) (fun b : body.Stage 2#usize => b.nonce) rfl ?_
+  intro v₄ s₄
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Stage.mk.injEq,eq_comm]
+
+theorem wireGetStage3 (store : transport.Storage S) :
+    ReadsWire (body.Stage3.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireStage ((stageRep 3#usize).read x)) := by
+  intro s
+  simp only [wireStage,stageRep,List.append_assoc,
+    body.Stage3.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wirePolys store 3#usize) (fun b : body.Stage 3#usize => b.checks) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireDigest store) (fun b : body.Stage 3#usize => b.next_root) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.member (wireWords store 4#usize) (fun b : body.Stage 3#usize => b.ood) rfl ?_
+  intro v₃ s₃
+  refine ReadsAt.last (wireU64 store) (fun b : body.Stage 3#usize => b.nonce) rfl ?_
+  intro v₄ s₄
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Stage.mk.injEq,eq_comm]
+
+theorem wireGetGate (store : transport.Storage S) :
+    ReadsWire (body.Gate.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireGate (gateRep.read x)) := by
+  intro s
+  simp only [wireGate,gateRep,List.append_assoc,
+    body.Gate.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireWords store 4#usize) (fun b : body.Gate => b.y) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireCubics store 11#usize) (fun b : body.Gate => b.polys) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.last (wireScalars store 4#usize) (fun b : body.Gate => b.sent) rfl ?_
+  intro v₃ s₃
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Gate.mk.injEq,eq_comm]
+
+end
+end v13_kernel

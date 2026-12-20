@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+variable (storage : WireStorage store)
+
+include storage in
+theorem wireBaseRows :
+    ReadsWire (ArrayVecArrayU6444.Insts.V13_kernelTransportDecode.take store)
+      (fun x =>
+        let xs : Fin 4 → List WhirMultiProof.Quartic := (arrayRep 4#usize (vectorRep scalarRep)).read x
+        wireList wireScalar (xs 0) ++ (wireList wireScalar (xs 1) ++
+          (wireList wireScalar (xs 2) ++ wireList wireScalar (xs 3)))) :=
+  wireFour (reader := alloc.vec.VecArrayU644.Insts.V13_kernelTransportDecode)
+    (store := store) (f := fun b => wireList wireScalar ((vectorRep scalarRep).read b)) (wireRows storage)
+
+def wireBaseParts (p : WhirProofProgram.Base) :=
+  (wireList wireScalar (p.rows 0) ++ (wireList wireScalar (p.rows 1) ++
+    (wireList wireScalar (p.rows 2) ++ wireList wireScalar (p.rows 3)))) ++
+    (wireList (array raw) p.masks ++ (wireList (wireList wireHash) p.paths ++
+    wireList wireHash p.maskPath))
+
+theorem wireBasePartsEq (p : WhirProofProgram.Base) : wireBase p = wireBaseParts p := by
+  simp only [wireBase,wireBaseParts,List.append_assoc]
+
+include storage in
+theorem wireGetBase :
+    ReadsWire (body.Base.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireBase (baseRep.read x)) := by
+  intro s
+  simp only [wireBasePartsEq,wireBaseParts,baseRep,
+    body.Base.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireBaseRows storage) (fun b : body.Base => b.rows) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireMasks storage) (fun b : body.Base => b.masks) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.member (wirePaths storage) (fun b : body.Base => b.paths) rfl ?_
+  intro v₃ s₃
+  refine ReadsAt.last (wireNodes storage) (fun b : body.Base => b.mask_path) rfl ?_
+  intro v₄ s₄
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Base.mk.injEq,eq_comm]
+
+include storage in
+theorem wireGetOpening8 :
+    ReadsWire (body.Opening8.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireOpening ((openingRep 3 8#usize rfl).read x)) := by
+  intro s
+  simp only [wireOpening,openingRep,
+    body.Opening8.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireBlocks8 storage) (fun b : body.Opening 8#usize => b.blocks) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.last (wireNodes storage) (fun b : body.Opening 8#usize => b.path) rfl ?_
+  intro v₂ s₂
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,body.Opening.mk.injEq,eq_comm]
+
+include storage in
+theorem wireGetOpening2 :
+    ReadsWire (body.Opening2.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireOpening ((openingRep 1 2#usize rfl).read x)) := by
+  intro s
+  simp only [wireOpening,openingRep,
+    body.Opening2.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireBlocks2 storage) (fun b : body.Opening 2#usize => b.blocks) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.last (wireNodes storage) (fun b : body.Opening 2#usize => b.path) rfl ?_
+  intro v₂ s₂
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,body.Opening.mk.injEq,eq_comm]
+
+end
+end v13_kernel

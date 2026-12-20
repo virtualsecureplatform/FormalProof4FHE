@@ -1726,6 +1726,14 @@ def main():
                        "V13FractionWirePut.lean.in", "V13FractionWireFixed.lean.in",
                        "V13FractionWireFill.lean.in", "V13FractionWireBounds.lean.in",
                        "V13FractionWireGuard.lean.in", "V13FractionWireVector.lean.in",
+                       "V13FractionWireRepresentation.lean.in", "V13FractionWireCells.lean.in",
+                       "V13FractionWireVectors.lean.in", "V13FractionWireRecord.lean.in",
+                       "V13FractionWireDescriptor.lean.in", "V13FractionWireFour.lean.in",
+                       "V13FractionWireStageRecord.lean.in", "V13FractionWirePaths.lean.in",
+                       "V13FractionWireProofRecord.lean.in", "V13FractionWireBodyRecord.lean.in",
+                       "V13FractionWireComplete.lean.in", "V13FractionWireSpelling.lean.in",
+                       "V13FractionWireRemainder.lean.in", "V13FractionWireFramed.lean.in",
+                       "V13FractionWireChecked.lean.in", "V13FractionWireTyped.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2380,7 +2388,17 @@ def main():
                      "wireU64", "wireHashRead", "ReadsSeries.step", "wirePut", "ReadsSeries.finished",
                      "wireFixedLoop", "wireFixed", "wireFillLoop", "wireFill", "boundedStoreEmpty",
                      "wireSizeCast", "wireVecCast", "wireListMin", "wireVectorRoom", "wireCountVal",
-                     "wireAllocation", "wireVector"):
+                     "wireAllocation", "wireVector", "ReadsWire.encoding", "wireReadArray",
+                     "wireReadVector", "wireFixedRep", "wireVectorRep", "wireDigest", "wireWords",
+                     "wireScalars", "wirePolys", "wireCubics", "wireNodes", "wirePaths", "wireRows",
+                     "wireMasks", "wireBlocks2", "wireBlocks8", "ReadsAt.member", "ReadsAt.last",
+                     "wireDescriptor", "wireFourItems", "wireFour", "wireGroups", "wireGetStage2",
+                     "wireGetStage3", "wireGetGate", "wireBaseRows", "wireBasePartsEq", "wireGetBase",
+                     "wireGetOpening8", "wireGetOpening2", "wireGetFinal", "wireGetProof", "wireGetBody",
+                     "Recognizes.some", "Recognizes.miss", "Recognizes.no", "Recognizes.congr",
+                     "wireComplete", "registeredFields", "wireLimit", "firstString", "bodySpelling",
+                     "fieldsSpelling", "wirePartition", "wireRemainder", "wireFramed", "wireResponse",
+                     "ProperTransfer.unique", "wireTyped", "wireMalformed"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

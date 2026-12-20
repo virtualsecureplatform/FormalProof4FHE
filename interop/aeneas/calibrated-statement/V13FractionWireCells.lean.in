@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type}
+
+variable (store : transport.Storage S)
+
+theorem wireDigest :
+    ReadsWire (ArrayU864.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireHash (hashRep.read x)) :=
+  (wireHashRead store).encoding hashEncoding
+
+theorem wireWords (n : Usize) :
+    ReadsWire (ArrayU64N.Insts.V13_kernelTransportDecode.take n store)
+      (fun x => array raw ((arrayRep n rawRep).read x)) :=
+  wireFixedRep rawRep raw U64.Insts.V13_kernelTransportDecode
+    (wireU64 store) (Array.repeat n 0#u64)
+
+theorem wireScalars (n : Usize) :
+    ReadsWire (ArrayArrayU644N.Insts.V13_kernelTransportDecode.take n store)
+      (fun x => array wireScalar ((arrayRep n scalarRep).read x)) :=
+  wireFixedRep scalarRep wireScalar (ArrayU64N.Insts.V13_kernelTransportDecode 4#usize)
+    (wireWords store 4#usize) (Array.repeat n (Array.repeat 4#usize 0#u64))
+
+theorem wirePolys (n : Usize) :
+    ReadsWire (ArrayArrayArrayU6443N.Insts.V13_kernelTransportDecode.take n store)
+      (fun x => array wirePoly ((arrayRep n polyRep).read x)) :=
+  wireFixedRep polyRep wirePoly (ArrayArrayU644N.Insts.V13_kernelTransportDecode 3#usize)
+    (wireScalars store 3#usize)
+    (Array.repeat n (Array.repeat 3#usize (Array.repeat 4#usize 0#u64)))
+
+theorem wireCubics (n : Usize) :
+    ReadsWire (ArrayArrayArrayU6444N.Insts.V13_kernelTransportDecode.take n store)
+      (fun x => array (array wireScalar) ((arrayRep n fourRep).read x)) :=
+  wireFixedRep fourRep (array wireScalar) (ArrayArrayU644N.Insts.V13_kernelTransportDecode 4#usize)
+    (wireScalars store 4#usize)
+    (Array.repeat n (Array.repeat 4#usize (Array.repeat 4#usize 0#u64)))
+
+end
+end v13_kernel
