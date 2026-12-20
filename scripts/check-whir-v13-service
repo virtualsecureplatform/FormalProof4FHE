@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "fea382483779d954a42184fd3205ae18e878948033d076f630efc40f54c7a2eb",
+        "v13/rows/session.rs": "ccc2ceef76a6ea6568d32cbb2d6c75b5555196cd950d5d21b766e192ed03e10c",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2261,7 +2261,9 @@ def main():
                        "V13FractionPricedMachineReturn.lean.in", "V13FractionPricedMachineExact.lean.in",
                        "V13FractionPricedMachineClock.lean.in", "V13FractionPricedMachineAll.lean.in",
                        "V13FractionOwnedClientImage.lean.in", "V13FractionOwnedClientCommand.lean.in",
-                       "V13FractionOwnedClientRemote.lean.in",
+                       "V13FractionOwnedClientRemote.lean.in", "V13FractionOwnedVerifierStorage.lean.in",
+                       "V13FractionOwnedVerifierCharges.lean.in",
+                       "V13FractionOwnedVerifierPrepare.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3589,7 +3591,10 @@ def main():
                      "ResourcePath.weighted", "SavedInvoice.weighted", "InvoicedPrefix.priced",
                      "TimedInvoice.priced", "MeteredMachine.priced", "ClientMemory.view_owned",
                      "control.Client.owned_view", "ClientMemory.ownedInjective", "clientStart",
-                     "clientPublic", "ServiceConfig.ownedCommandExact", "ServiceConfig.ownedClientExact"):
+                     "clientPublic", "ServiceConfig.ownedCommandExact", "ServiceConfig.ownedClientExact",
+                     "HostMemory.view_owners", "OwnedService.owners_view", "HostMemory.ownersInjective",
+                     "preparedAmounts", "preparedSnapshot", "preparedEntries", "preparedInvoke",
+                     "preparedUnchanged"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

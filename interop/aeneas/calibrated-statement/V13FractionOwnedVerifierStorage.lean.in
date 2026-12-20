@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+
+open control (Client Prepared)
+open resources (CappedResources)
+open work (TransformWork PrivateWork NativeNttWork OracleWork WorkBound)
+open mining (MiningWork)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+
+structure OwnedService (T : Type) where
+  client : Registry
+  cache : Prepared LocalJob
+  prover : T
+
+def HostMemory.owners : OwnedService T :=
+  ⟨m.client.owned,⟨ownedVector m.installed,m.prover.2⟩,m.prover.1⟩
+
+def OwnedService.view (x : OwnedService T) : Storage :=
+  ⟨x.client.view,x.cache.entries.deref,(x.prover,x.cache.limit)⟩
+
+theorem HostMemory.view_owners : m.owners.view = m := rfl
+
+theorem OwnedService.owners_view (x : OwnedService T) : x.view.owners = x := rfl
+
+theorem HostMemory.ownersInjective :
+    Function.Injective (HostMemory.owners (T := T)) := by
+  intro a b h
+  exact congrArg OwnedService.view h
+end
+end v13_kernel
