@@ -2084,6 +2084,13 @@ def main():
                        "V13FractionAttemptMeterCollect.lean.in", "V13FractionAttemptMeterWhen.lean.in",
                        "V13FractionAttemptMeterRead.lean.in", "V13FractionAttemptMeterTop.lean.in",
                        "V13FractionAttemptMeterTail.lean.in", "V13FractionAttemptMeterComparison.lean.in",
+                       "V13FractionAttemptMeterBlock.lean.in", "V13FractionAttemptMeterFork.lean.in",
+                       "V13FractionAttemptMeterChild.lean.in", "V13FractionAttemptMeterPair.lean.in",
+                       "V13FractionAttemptMeterRhoStep.lean.in", "V13FractionAttemptMeterRhoSize.lean.in",
+                       "V13FractionAttemptMeterWidth.lean.in", "V13FractionAttemptMeterLengths.lean.in",
+                       "V13FractionAttemptMeterCarry.lean.in", "V13FractionAttemptMeterStage.lean.in",
+                       "V13FractionAttemptMeterStages.lean.in", "V13FractionAttemptMeterFolds.lean.in",
+                       "V13FractionAttemptMeterBoth.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3252,7 +3259,12 @@ def main():
                      "layerEnough", "chargeLayerStepRun", "levelPlan", "chargedCollectionRun",
                      "chargedCollectedRun", "Charged.afterSomeRun", "loadedCount", "chargedReadRun",
                      "chargedTopRun", "chargedComparisonEndRun", "branchDrawsCount",
-                     "chargedComparisonRun"):
+                     "chargedComparisonRun", "returnedEmitSize", "childCallbacks", "chargedChildRecord",
+                     "chargedLookupChildRun", "chargedGateChildRun", "comparisonsLimitExact",
+                     "chargedBranchesRun", "rhoReturnedNext", "rhoReturnedDone", "rhoReturnedLoop",
+                     "rhoReturnedWidth", "layerReturnedLoop", "layerReturnedWidth", "collectedWidth",
+                     "startedWidth", "nativeFoldCount", "rotationFoldCount", "switchingFoldCount",
+                     "terminalFoldCount", "comparisonFoldCount", "comparisonStageCounts"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : lanes.LayerSource T) (depth : Usize)
+    (last : Bool) {current ending : T} {pre out : Vec Four}
+    {i : Usize} {mu x : Four}
+
+theorem layerReturnedLoop (le : i.val ≤ depth.val)
+    (size : pre.val.length = if i = depth then depth.val else 0)
+    (run : lanes.collect_layers_loop steps current depth pre mu i = ok (some (x,out),ending)) :
+    out.val.length = depth.val := by
+  generalize eq : depth.val - i.val = left
+  induction left using Nat.strong_induction_on generalizing current pre mu i with
+  | h n ih =>
+    unfold lanes.collect_layers_loop at run
+    rw [loop] at run
+    dsimp only at run
+    cases one : lanes.collect_layers_loop.body steps depth current pre mu i with
+    | div => rw [one] at run; cases run
+    | fail e => rw [one] at run; cases run
+    | ok q =>
+      rw [one] at run
+      rw [lanes.collect_layers_loop.body] at one
+      split at one
+      · rename_i lt
+        have less : i.val < depth.val := lt
+        obtain ⟨inc,hk⟩ := meterDepthExact depth i lt
+        rw [inc,bind_tc_ok] at one
+        obtain ⟨⟨_|v,st⟩,_,rest⟩ := (returnedBind ..).mp one
+        · cases rest; cases run
+        obtain ⟨⟨_|ys,t⟩,collected,rest⟩ := (returnedBind ..).mp rest
+        · cases rest; cases run
+        obtain ⟨⟨_|z,f⟩,_,last⟩ := (returnedBind ..).mp rest
+        · cases last; cases run
+        cases last
+        have next := rhoReturnedWidth steps _ _ collected
+        rw [ite_eq_right (ne_of_lt lt)] at size
+        refine ih (depth.val - (meterDepth depth i).val) (by omega) (by omega) ?_ run rfl
+        by_cases h : meterDepth depth i = depth <;> simpa [h,size] using next
+      · rename_i no
+        cases one
+        cases run
+        exact size.trans (ite_eq_left (UScalar.eq_of_val_eq (le.antisymm (Nat.le_of_not_lt no))))
+
+end
+end v13_kernel

@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+theorem collectedWidth
+    (h : runCollected e fit writer cur depth size base = ok (some y)) :
+    y.2.2.val.length = depth.val := by
+  unfold runCollected at h
+  obtain ⟨⟨_|first,c⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨⟨_|m,a⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨⟨_|⟨⟩,w⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨⟨_|⟨u,r⟩,f⟩,call,h⟩ := (returnedBind ..).mp h
+  · cases h
+  cases h
+  exact layerReturnedWidth _ _ call
+
+theorem startedWidth
+    (h : runTop aux e fit readers tr rot groups cur = ok (some z)) :
+    z.layers.2.2.val.length = (fracLimit rot).val := by
+  unfold runTop at h
+  obtain ⟨_|⟨w,t⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|head,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|y,call,h⟩ := (returnedBind ..).mp h
+  · cases h
+  cases h
+  exact collectedWidth e fit w _ _ _ _ call
+
+end
+end v13_kernel

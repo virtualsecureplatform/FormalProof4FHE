@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+/-- Both the discarded checkpoint and the stream with no subsequent
+field reads are charged. The input sizes exclude the domain header. -/
+structure ChildCallbacks (n : ℕ) : Prop where
+  actual : ∃ key seed check saved pending receipt,
+    fork.read64 domain (Vec.deref key) = ok seed ∧
+    fork.read64 domain (Vec.deref check) = ok saved ∧
+    fork.start domain (Vec.deref pending) = ok () ∧
+    fork.read64 domain receiptTag.to_slice = ok receipt ∧
+    key.val.length = n + A.val ∧ check.val.length = n + A.val + 135 ∧
+    pending.val.length = C.val + 1246
+
+theorem childCallbacks (h : detached_child fork domain parent frames = ok out) :
+    ChildCallbacks (A := A) (C := C) fork domain parent.val.length := by
+  unfold detached_child at h
+  obtain ⟨key,b1,h⟩ := (returnedBind ..).mp h
+  obtain ⟨seed,h1,h⟩ := (returnedBind ..).mp h
+  obtain ⟨v,b2,h⟩ := (returnedBind ..).mp h
+  obtain ⟨answer,b3,h⟩ := (returnedBind ..).mp h
+  obtain ⟨check,b4,h⟩ := (returnedBind ..).mp h
+  obtain ⟨saved,h2,h⟩ := (returnedBind ..).mp h
+  obtain ⟨x,b5,h⟩ := (returnedBind ..).mp h
+  obtain ⟨child,b6,h⟩ := (returnedBind ..).mp h
+  obtain ⟨pending,b7,h⟩ := (returnedBind ..).mp h
+  obtain ⟨⟨⟩,h3,h⟩ := (returnedBind ..).mp h
+  change (do
+    let lab ← lift receiptTag.to_slice
+    let response ← fork.read64 domain lab
+    let v ← emit_block pending frames.receipt
+    emit_block v response) = _ at h
+  simp only [lift,bind_tc_ok] at h
+  obtain ⟨receipt,h4,_⟩ := (returnedBind ..).mp h
+  refine ⟨key,seed,check,saved,pending,receipt,h1,h2,h3,h4,returnedEmitSize b1,?_,?_⟩
+  · rw [returnedEmitSize b4,returnedEmitSize b3,returnedEmitSize b2,returnedEmitSize b1]
+    scalar_tac
+  · rw [returnedEmitSize b7,returnedEmitSize b6,returnedEmitSize b5]
+    change 0 + C.val + 64 + 1182 = _
+    omega
+
+end
+end v13_kernel
