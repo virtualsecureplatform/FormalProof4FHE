@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open NativeFields (goldilocksModulus)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionMeter (absorbed Valid Allowed blockBound)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks short)
+noncomputable section
+
+variable {D S : Type} {domain : D} {ops : ForkOracle D} {w : World}
+    (access : ForkSpec ops domain (shared w))
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+theorem rawFinishTotal (room : v.val.length ≤ 117143) :
+    ∃ q, fork_finish v f = ok q := by
+  obtain ⟨out,run,_,sz⟩ := forkFinishExact profile (finishParent f) (Vec.new U8) f
+    rfl (finishParentMatch f) (by change 0+331 ≤ _; scalar_tac)
+  unfold fork_finish at run
+  obtain ⟨y1,h1,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y2,h2,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y3,h3,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y4,h4,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y5,h5,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y6,h6,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y7,h7,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y8,h8,run⟩ := (returnedBind ..).mp run
+  rw [returnedAppendSize run] at sz
+  have cap : 117474 ≤ Usize.max := by scalar_tac
+  obtain ⟨q,done,_⟩ := appendCursor v (Vec.deref y8) (by change v.val.length + y8.val.length ≤ _; omega)
+  refine ⟨q,?_⟩
+  simp only [fork_finish,h1,h2,h3,h4,h5,h6,h7,h8,bind_tc_ok,done]
+end
+end v13_kernel

@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open NativeFields (goldilocksModulus)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionMeter (absorbed Valid Allowed blockBound)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks short)
+noncomputable section
+
+variable {D S : Type} {domain : D} {ops : ForkOracle D} {w : World}
+    (access : ForkSpec ops domain (shared w))
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+def rawChild (pre : Input) : WhirForkExecution.Check Transcript :=
+  OracleProgram.bind (TypedTranscriptChild.forkCore goldilocksModulus 4 7
+    ⟨pre,profile⟩ WhirAuxFork.label WhirAuxFork.context) fun result => .pure result.2.bytes
+
+theorem rawChildRun (pre : Input) :
+    WhirHonestLoop.Run w (rawChild pre)
+      ⟨detachedInput w pre ask (lead profile),profile⟩
+      (detachedLog w pre ask (lead profile)) := by
+  rw [WhirHonestLoop.Run,rawChild,OracleProgram.run_bind,
+    ObservationReplay.run_bind,TypedTranscriptChild.run_forkCore]
+  simp only [TypedTranscriptChild.forkCoreExecute,TypedTranscriptChild.identityExecute,
+    NativeTranscript.forkChild,NativeTranscript.challengeBytes,NativeTranscript.checkpoint,
+    NativeTranscript.query,NativeTranscript.beginField,NativeTranscript.finishField,
+    NativeTranscript.receipt,ObservationReplay.run_bind,WriterT.run_mk,
+    OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+    detachedInput,detachedLog,forkLog,lead,ask,reply,checkpoint,
+    WhirRegisteredFork.identity,receipt,identityLabel,
+    NativeExtensionRequest.prepare_input,NativeTranscript.appendBytes,
+    NativeTranscript.absorb,TranscriptFrame.encode,TranscriptFrame.sized,
+    InputIndexedOracle.bytes_length,List.append_assoc,List.nil_append,List.append_nil,
+    List.cons_append,List.length_nil,List.length_append]
+  rfl
+end
+end v13_kernel

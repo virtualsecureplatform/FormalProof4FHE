@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+local notation "CheckAll" => whir_batch ops fork whirField domain () desc frames v f bl dr b
+local notation "FirstCall" => (fun u => gate_linear ops domain u desc 9#usize bl dr)
+local notation "GateCall" => (fun u => whir_gate ops whirField domain () desc u Gates)
+local notation "FoldCall" => (fun u => gate_fold ops domain u desc 9#usize)
+local notation "BetaCall" => (fun u => gate_beta ops domain u desc 9#usize (matrixVec Matrix))
+
+def rawBatch (q : Vec U8) : Check BatchedFork :=
+  next (rawChild (octets q.val)) fun u =>
+  next (scalar profile 9 linTag (u.input ++ multFrame Multi)) fun l =>
+  next (WhirForkExecution.gate profile 9 (gateRep.read Gates) l.1) fun x =>
+  next (scalar profile 9 WhirAuxBatch.foldTag x.1) fun r =>
+  next (scalar profile 9 betaTag (r.1 ++ WhirAuxWire.crossFrame Cross)) fun t =>
+  .pure (some ⟨t.1,l.2,r.2,t.2,x.2⟩)
+
+include access spec layout in
+set_option maxHeartbeats 235000 in
+theorem rawBatchAligned (q : Vec U8) (ready : fork_finish v f = ok q)
+    (shape : FrameMatch frames profile)
+    (room : v.val.length ≤ 117143) :
+    Aligned w (rawBatch bl dr b q) CheckAll (BatchRead b) beforeInstanceCap := by
+  rw [batchSteps,rawBatch,beforeInstanceCap]
+  have fit : 50000 ≤ Usize.max := by scalar_tac
+  refine Aligned.more (rawChildAligned access v f frames q ready shape room) ?_
+  intro u child receipt
+  rw [receipt.equal]
+  have size := receipt.len
+  have first := alignedLinear spec layout u bl dr (by omega)
+  rw [size] at first
+  refine Aligned.more first ?_
+  intro l lin hl
+  have n : l.1.val.length = 3183 := hl.len
+  have gate := alignedGate spec layout l.1 Gates (by omega)
+  rw [hl.post,n] at gate
+  refine Aligned.more gate ?_
+  intro x q hx
+  have m : x.checked.post.val.length = 36269 := by rw [hx.size,n]
+  have middle := alignedRoot spec layout x.checked.post (by omega)
+  rw [hx.post,m] at middle
+  refine Aligned.more middle ?_
+  intro r root hr
+  have k : r.1.val.length = 37623 := hr.len
+  have last := alignedBeta spec layout r.1 b (by omega)
+  rw [hr.post,k] at last
+  rw [← VerifyCap.free (scalarCap (37623+463))]
+  refine Aligned.more last ?_
+  intro t beta ht
+  obtain ⟨y,done,good⟩ := readBatch b hl hx hr ht
+  rw [done]
+  exact Aligned.pure good
+end
+end v13_kernel

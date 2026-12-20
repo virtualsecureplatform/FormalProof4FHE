@@ -2198,6 +2198,9 @@ def main():
                        "V13FractionPayloadAll.lean.in", "V13FractionPublishedCount.lean.in",
                        "V13FractionPublishedLimit.lean.in", "V13FractionPublishedSum.lean.in",
                        "V13FractionPublishedTraffic.lean.in", "V13FractionPublishedPrograms.lean.in",
+                       "V13FractionReplyProgram.lean.in", "V13FractionReplyParent.lean.in",
+                       "V13FractionReplyChild.lean.in", "V13FractionReplyFinish.lean.in",
+                       "V13FractionReplyBatch.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3472,7 +3475,9 @@ def main():
                      "BilledPath.smallReturns", "CappedTraffic.smallReturns",
                      "DeliveredTraffic.smallReturns", "CacheBinding.occupied", "CacheAt.limit",
                      "OrderedRun.publications", "smallHistory", "CappedTraffic.published",
-                     "ServiceConfig.serialPublished", "ServiceConfig.indexedPublished"):
+                     "ServiceConfig.serialPublished", "ServiceConfig.indexedPublished", "rawChildRun",
+                     "finishParentMatch", "rawChildBlocks", "rawChildAligned", "rawFinishTotal",
+                     "rawBatchAligned"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
