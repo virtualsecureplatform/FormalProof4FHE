@@ -13,6 +13,51 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitParallel : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.unclean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.same_result,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.tracks,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.per_cell,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.link,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.comparison,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.include_match,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.cover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.shown,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.sum_bins,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.all_choices,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.price_limit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.ordered_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.order_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.symm_multiple,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.symm_diff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.reverse,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.either,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.parity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.lost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.tie,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.across,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.row_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.row_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.from_rows,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.missed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.moment,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.transfer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.third,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.level42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.level44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.level48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.first_three,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.decompose,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.risk,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.chain42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.chain44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Parallel.chain48]
+
 private def pbsAuditCircuitTwoStep : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.iterate,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.by_angle,
@@ -5433,6 +5478,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitParallel,
     pbsAuditCircuitTwoStep,
     pbsAuditCircuitMinor,
     pbsAuditCircuitMosaic,

@@ -2100,6 +2100,70 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Two-step counting with equal, opposite and inactive requests
+
+For an ordered pair of uniform starting frames, use **one** secret,
+one ring tape, one switch table and one set of row errors throughout
+both trajectories. Write $T$ for the self-NAND transition.
+[**Parallel.moment**](../FormalProof4FHE/TFHE/PBSParallelLaw.lean)
+and **Parallel.missed** prove
+
+$$
+ \Pr[\neg H(K,z)]\le 2^{-1238},\qquad
+ N\Pr[H(K,z)\land H(K,z')\land T_K^2 z=T_K^2 z']\le 2^{45}.
+$$
+
+Here $N=2048\cdot2049^{630}$ and $H$ requires a nonzero initial
+switch request and a [clean starting frame](../FormalProof4FHE/TFHE/PBSParallelClean.lean).
+The clean test excludes a periodic state or a pair with differing
+gadget digits entering the narrow difference box. Its cost uses a
+union over **all** possible second frames. The proof charges every
+excluded start to failure before applying the moment bound. There is
+no hypothesis that either start passes.
+
+Equal or opposite signed requests share their linear response up to
+sign. Condition on the exact first switched mask $u$. For a prescribed
+second angle vector $v$ the [multiplicity bound](../FormalProof4FHE/TFHE/PBSParallelTarget.lean)
+uses the fact that any two admissible second frames can realize $v$
+at the **same** table giving $u$. Their signed digits agree. The
+clean test forces identical gadget histories. The resulting bound is
+the product of 630 factors, $2/2049$ for either endpoint of a
+coordinate and $1/2049$ otherwise. Count pairs in the order where
+this product on the second frame is at most the first frame's, then
+exchange the two roles. Its mean over the first frame is at most
+$3/2^{6931}$. This [ordering](../FormalProof4FHE/TFHE/PBSParallelOrder.lean)
+keeps every endpoint pattern, including repeated starting frames.
+
+The five coefficient choices now give translated comparisons on
+a uniform mask and an angle vector. Including the cases where the
+later responses can still move, the [joint contribution](../FormalProof4FHE/TFHE/PBSParallelTie.lean)
+of retained equal or opposite starts and matching final angles
+is at most $2^{-6900}$. Add the nonproportional bound of $2^{-6897}$
+and multiply by $N$ to get the result above.
+
+For the [first-hit layers](#working-backward-from-the-first-failure)
+this yields an unconditional [two-step inequality](../FormalProof4FHE/TFHE/PBSParallelLayer.lean)
+for any $a>0$,
+
+$$
+ \rho(L_{n+2})\le 2^{-1238}+\frac{2^{45}+a^2\rho(L_n)}{2a}.
+$$
+
+| Strict radius | $\rho(L_2)$ at most |
+|---|---:|
+| $1/42$ | $2^{-82}$ |
+| $1/44$ | $2^{-74}$ |
+| $1/48$ | $2^{-57}$ |
+
+[**Parallel.chain42, chain44 and chain48**](../FormalProof4FHE/TFHE/PBSParallelChains.lean)
+suffice for all lengths if
+$\sum_{3\le i<2^{40}}\rho(L_i)/(i+1)\le11/2^{55}$ at the requested
+radius. This last inequality remains open. The two-step moment
+controls arbitrary target sets, including sets depending on all the
+key material. Repeated use of the inequality loses a square root
+each time. For short prefixes the [separate uniform-frame estimates](#removing-the-first-5000-steps-from-the-long-chain-tests)
+already cover more layers.
+
 ##### Two successive rotations from nonproportional requests
 
 Fix the secret and the row words. Pick any two starting switch

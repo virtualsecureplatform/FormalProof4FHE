@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTwoStepDistinct
+import FormalProof4FHE.TFHE.PBSParallelChains
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1679,6 +1679,28 @@ example (t : Stockham.Twiddles) (k : Triple.Secret) (r : Gates.RowWords)
     (𝔼 A, 𝔼 V, flag (TwoStep.rankTwo (X A) (Y A) ∧
       TwoStep.equalAngles t k r A (X A) (Y A) V)) ≤ 1/2^6897 :=
   TwoStep.distinct t k r X Y
+
+set_option synthInstance.maxSize 4096 in
+set_option exponentiation.threshold 2048 in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Backward.mass (Merge.keys rows) (fun q a => ¬Parallel.admitted t q a) ≤ 1/2^1238 :=
+  Parallel.missed rows t
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Merge.moment (Merge.keys rows) (uniform Merge.Frame) (Parallel.admitted t)
+      (Parallel.double t) ≤ 2^45 :=
+  Parallel.moment rows t
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Backward.level rows t 42 2 ≤ 1/2^82 ∧ Backward.level rows t 44 2 ≤ 1/2^74 ∧
+      Backward.level rows t 48 2 ≤ 1/2^57 :=
+  ⟨Parallel.level42 rows t,Parallel.level44 rows t,Parallel.level48 rows t⟩
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (h : Parallel.later rows t 48 ≤ 11/2^55) (g : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Parallel.chain48 rows t b h g
 end Conventional
 
 namespace ThreeNand
