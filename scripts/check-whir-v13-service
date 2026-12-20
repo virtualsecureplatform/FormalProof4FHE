@@ -2127,7 +2127,12 @@ def main():
                        "V13FractionAttemptMeterProve.lean.in", "V13FractionAttemptMeterAggregate.lean.in",
                        "V13FractionAttemptMeterMax.lean.in", "V13FractionAttemptMeterAllowance.lean.in",
                        "V13FractionAttemptMeterCombined.lean.in", "V13FractionAttemptMeterExact.lean.in",
-                       "V13FractionAttemptMeterHard.lean.in",
+                       "V13FractionAttemptMeterHard.lean.in", "V13FractionAttemptInputSpec.lean.in",
+                       "V13FractionAttemptInputSteps.lean.in", "V13FractionAttemptInputOptional.lean.in",
+                       "V13FractionAttemptInputIteration.lean.in", "V13FractionAttemptInputLoops.lean.in",
+                       "V13FractionAttemptInputLengths.lean.in",
+                       "V13FractionAttemptInputScalarSizes.lean.in",
+                       "V13FractionAttemptInputPost.lean.in", "V13FractionAttemptInputScalar.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3337,7 +3342,14 @@ def main():
                      "RequestMark.Valid.widthBound", "Within.tariffs", "peakInputBound",
                      "pendingWeighted", "Within.peakBound", "Within.pendingBound",
                      "Within.nonMiningLimits", "NonMiningLimits.combine", "attemptReceipt",
-                     "AttemptBillBound.maximum", "AttemptBillBound.unconditional"):
+                     "AttemptBillBound.maximum", "AttemptBillBound.unconditional", "peakJoin",
+                     "InputSpec.weaken", "InputSpec.free", "InputSpec.reserve", "InputSpec.mark",
+                     "InputSpec.step", "InputSpec.after", "InputSpec.finish", "InputSpec.exit",
+                     "InputSpec.next", "InputSpec.tryThen", "InputSpec.optionStep", "InputSpec.last",
+                     "InputSpec.proceed", "InputSpec.branch", "inputsIteration", "InputSpec.variable",
+                     "InputSpec.iterate", "returnedExtendSize", "returnedAppendSize", "returnedFrameSize",
+                     "returnedStageSize", "returnedPendingSize", "returnedFinishSize", "liveEndLength",
+                     "livePostLength", "requestPost", "inputScalar"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

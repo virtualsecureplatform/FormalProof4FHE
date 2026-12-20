@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+theorem requestPost (h : requestScalar ops d label fuel pending = ok out) :
+    OnValue (fun o => o.1.val.length = pending.val.length + label.val.length + 97) out := by
+  obtain ⟨st,_,run⟩ := (returnedBind ..).mp h
+  obtain ⟨ls,n,path⟩ := realizedScalarLoop ops d label fuel pending (octets receiptTag.val)
+    (by simp : (0#usize).val ≤ fuel.val) run
+  exact livePostLength ops d label fuel pending path
+
+theorem inputScalar (input : Vec U8) (desc : Array U8 1158#usize)
+    (cap : fuel.val ≤ 9) {limit : ℕ}
+    (small : input.val.length + label.val.length + 1199 ≤ limit) :
+    InputSpec (chargedScalar ops d label fuel input desc cap) limit
+      (OnValue (fun o => o.1.val.length = input.val.length + 2*label.val.length + 1296)) := by
+  unfold chargedScalar
+  apply InputSpec.after
+  intro buf emit
+  apply InputSpec.after
+  intro req eq
+  have size : req.val.length = input.val.length + label.val.length + 1199 := by
+    rw [returnedPendingSize eq,returnedEmitSize emit]
+    change input.val.length + 1158 + label.val.length + 41 = _
+    omega
+  apply InputSpec.mark
+  intro ans run
+  refine ⟨size.le.trans small,?_⟩
+  have post := requestPost ops d label fuel req run
+  cases ans with
+  | none => exact trivial
+  | some ans =>
+    change ans.1.val.length = req.val.length + label.val.length + 97 at post
+    change ans.1.val.length = _
+    omega
+end
+end v13_kernel
