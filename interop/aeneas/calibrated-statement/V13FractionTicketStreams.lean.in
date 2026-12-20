@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+local notation "Index" => LocalTry.index job
+local notation "Pos" => UScalar.cast UScalarTy.Usize (ServiceConfig.id c Index)
+local notation "Key" => ServiceConfig.id c Index
+
+include total in
+theorem Invocations.continuous (h : Invocations c Serial a jobs b) :
+    ∃ tape, StreamReads m (fun _ => ()) (fun _ => a) jobs tape (fun _ => b) := by
+  induction h with
+  | empty => exact ⟨[],.empty⟩
+  | @add js u v item past call ih =>
+    obtain ⟨tape,path⟩ := ih
+    obtain ⟨ys,step⟩ := c.took tmp dst m (job := item) total call
+    have update : Function.update (fun _ : Unit => u) () v = fun _ => v := by
+      funext z; cases z; rw [Function.update_self]
+    have next := StreamReads.next (item := item) path step
+    rw [update] at next
+    exact ⟨_,next⟩
+
+theorem ServiceConfig.indexedStep
+    (h : (Indexed).make Streams Key job.pair job.salt job.packet = ok (job.result,bank)) :
+    ∃ t, (Serial).make (seed Index) Key job.pair job.salt job.packet = ok (job.result,t) ∧
+      bank = rngBank c.small (Function.update seed Index t) := by
+  have pos := bankPosition c.small Index Key (c.idVal Index)
+  have same : UScalar.cast UScalarTy.U64 Pos = Key := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq,pos,← c.idVal Index]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  have low : ¬Pos ≥ (Streams).len := by
+    change ¬ (Pos).val ≥ (Streams).len.val
+    rw [bankLength,pos]
+    exact Nat.not_le.mpr (Index).isLt
+  simp only [indexedMaker,control.indexed,lift,bind_tc_ok,same,bne_self_eq_false,Bool.false_eq_true,
+    ite_false,ite_eq_right low,Slice.index_mut_usize,bankRead c.small seed Index Key (c.idVal Index)] at h
+  obtain ⟨⟨res,t⟩,made,eq⟩ := (returnedBind ..).mp h
+  obtain ⟨hres,hbank⟩ := Prod.mk.inj (Result.ok.inj eq)
+  exact ⟨t,by rw [← hres]; exact made,
+    hbank.symm.trans (bankSet c.small seed Index Key (c.idVal Index) t)⟩
+
+include total in
+theorem Invocations.byIndex (h : Invocations c Indexed Streams jobs bank) :
+    ∃ tape after, bank = rngBank c.small after ∧ StreamReads m id seed jobs tape after := by
+  induction h with
+  | empty => exact ⟨[],seed,rfl,.empty⟩
+  | @add js u v item past call ih =>
+    obtain ⟨tape,mid,rfl,path⟩ := ih
+    obtain ⟨t,made,ends⟩ := c.indexedStep tmp dst m (job := item) call
+    obtain ⟨ys,step⟩ := c.took tmp dst m (job := item) total made
+    exact ⟨_,_,ends,.next path step⟩
+
+end
+end v13_kernel
