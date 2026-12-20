@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSixteenthStock
+import FormalProof4FHE.TFHE.PBSParityWalkCertificate
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2157,6 +2157,34 @@ example (h : Sixteenth.fits rows bits t g 48) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   Sixteenth.certified rows bits t 48 (by decide) (by decide) g hn h
+end
+
+example : (ParityWalk.menu 5517 1490).card ≤ 2^4644 := ParityWalk.card (by decide : 5517 ≤ 2^40)
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (h : ¬ParityWalk.lost cs)
+    (q : Harmonic.Tuple n) (hq : q ∈ Harmonic.residual (Harmonic.requests cs))
+    (hn : n ≤ 5517) : 1490 < (Sparse.supp q).card := by
+  have hd := ParityWalk.distance cs q _ (not_or.mp h).2 hq
+  rwa [show ParityWalk.cutoff n = 1490 by simp [ParityWalk.cutoff,hn]] at hd
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
+
+example : ParityWalk.risk rows bits t (chain (2^40)) ≤ 231/2^40 :=
+  ParityWalk.chain_bound rows bits t _ (by decide) le_rfl
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+    ParityWalk.fine rows bits t (chain g) + g * (1/2^190) + 232/2^40 :=
+  ParityWalk.probability rows bits t 42 Hybrid.budget42 g hg hn
+
+include hn in
+example (ha : ParityWalk.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  ParityWalk.certified rows bits t 48 (by decide) (by decide) g hn ha
 end
 end Conventional
 

@@ -4706,6 +4706,49 @@ $\sum_{a}g(a)^{-3}\le15/8$ over all 16 letters. This leaves
 Their total probability is [at most $2^{-69}+2^{-260}$](../FormalProof4FHE/TFHE/PBSSixteenthRisk.lean)
 including the common tape charge.
 
+##### Balanced parity relations for self-NANDs
+
+The [comparison estimate](../FormalProof4FHE/TFHE/PBSParityWalkStock.lean)
+for a chain with $5325\le G\le 2^{40}$ charges at most $231/2^{40}$
+**once for the chain** for either fewer than 5,268 usable requests
+or any nonempty parity relation supported on at most $b$ or at
+least $G-b$ positions. The [cutoffs](../FormalProof4FHE/TFHE/PBSParityWalkNumbers.lean)
+are $b=1490$ through 5,517 gates, 1,105 through 8,019 and 135
+thereafter. Outside that event every nonzero scalar multiple
+of every relation has more than $b$ nonzero coefficients.
+[Repeated doubling](../FormalProof4FHE/TFHE/PBSParityWalkEdges.lean)
+gives a nonempty parity support contained in its support. When the
+multiple itself has order two its complement also has more than $b$
+positions.
+
+For $5325\le G\le5517$ let $r_{\rm bal}$ be the part of $r_{16}$
+outside the charged event. The [result](../FormalProof4FHE/TFHE/PBSParityWalkRemove.lean)
+for the original shared key is
+$$
+ P_G\le r_{\rm bal}+G2^{-p}+232/2^{40}.
+$$
+At $1/42$ turn $p=190$. The earlier $G2^{-44}$ cost is gone.
+Every relation still considered has at least 1,491 coordinates
+outside the quarter-turn grid. It
+[suffices](../FormalProof4FHE/TFHE/PBSParityWalkCertificate.lean)
+to show $r_{\rm bal}\le61G/2^{46}$ for radii from $1/42$ through
+$1/69$ or $45G/2^{46}$ through $1/72$. This remains open.
+For longer chains the [general estimate](../FormalProof4FHE/TFHE/PBSParityWalkHeavy.lean)
+keeps the same balance and pivot conditions but includes the coarser
+grids in the residual test.
+
+The tape test used to count successful pivots already implies
+[label energy at most $2^{-5415}$](../FormalProof4FHE/TFHE/PBSParityWalkEnergy.lean)
+at every incoming phase. For a fixed parity pattern with at least
+11 positions, at least ten follow the first request. The five-letter
+count modulo two is at most 272 per site. This gives a
+[point probability](../FormalProof4FHE/TFHE/PBSParityWalkFixed.lean)
+at most $(2^{-5415}2^{16})^5 272^{2758}\le 2^{-4689}$.
+There are at most $2^{4644}$ extreme patterns including complements.
+Shorter patterns use the short-relation estimate at support 72.
+[Charging the tape jointly](../FormalProof4FHE/TFHE/PBSParityWalkTape.lean)
+with the pivot count avoids paying twice for exceptional tapes.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The
