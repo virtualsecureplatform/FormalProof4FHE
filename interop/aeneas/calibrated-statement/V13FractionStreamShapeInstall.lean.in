@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+variable {R K : Type}
+
+theorem BankInvariant.installed (h : BankInvariant maker bank)
+    (run : retry.install maker acct slots db j policy first = ok ((issued,next),final,later)) :
+    final.len = db.len ∧ bank next = bank first ∧
+      retry.allowance later = retry.allowance policy := by
+  rcases policy with _ | ⟨b,r,t⟩
+  · rw [unlimitedInstall] at run
+    obtain ⟨⟨q,rows,inner⟩,applyCall,run⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj run
+    obtain ⟨size,kept⟩ := h.prepared maker acct slots db j first bank applyCall
+    exact ⟨size,kept,rfl⟩
+  change retry.install _ _ _ _ _ (storedLimit b (Capped.mk t r first))
+    (Capped.mk t r first).inner = _ at run
+  rw [retryInstallExact] at run
+  obtain ⟨⟨q,rows,after⟩,ready,run⟩ := (returnedBind ..).mp run
+  cases Result.ok.inj run
+  obtain ⟨size,kept⟩ := (h.capped maker bank).prepared _ _ _ _ _ _ _ ready
+  exact ⟨size,kept,rfl⟩
+
+theorem BankInvariant.invoked (h : BankInvariant maker bank)
+    (run : retry.invoke maker acct slots db j policy available first =
+      ok ((issued,next),final,later)) :
+    final.len = db.len ∧ bank next = bank first ∧
+      retry.allowance later = retry.allowance policy := by
+  rw [invokeIndex _ _ _ _ _ _ _ _ db.len rfl] at run
+  exact h.installed maker acct slots db _ first policy bank run
+end
+end v13_kernel
