@@ -1845,7 +1845,10 @@ def main():
                        "V13FractionSourceRngSignal.lean.in", "V13FractionSourceRngEvents.lean.in",
                        "V13FractionSourceRngHybrid.lean.in", "V13FractionSourceRngCoupling.lean.in",
                        "V13FractionSourceRngPrice.lean.in", "V13FractionSourceRngLeveling.lean.in",
-                       "V13FractionSourceRngFixed.lean.in",
+                       "V13FractionSourceRngFixed.lean.in", "V13FractionSingleStep.lean.in",
+                       "V13FractionSinglePath.lean.in", "V13FractionSingleReplay.lean.in",
+                       "V13FractionSingleTrack.lean.in", "V13FractionSingleSchedule.lean.in",
+                       "V13FractionSingleTrace.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2702,7 +2705,10 @@ def main():
                      "chargeReplacements", "sampledIdealTest", "sampledOne128", "sampledPair128",
                      "sampledMany80", "sampledModest80", "sampledAny65", "sampledReserved",
                      "sampledFixedOne128", "sampledFixedPair128", "sampledFixedMany80",
-                     "sampledFixedModest80", "sampledFixedAny65"):
+                     "sampledFixedModest80", "sampledFixedAny65", "provedFromJob", "unchangedJobs",
+                     "HostRun.route", "HostExecution.route", "ServiceConfig.madeFromPad", "recordOne",
+                     "recordJobs", "sameJobs", "ServiceConfig.schedule", "ServiceConfig.recover",
+                     "noPadsCall", "noPadsRun", "noPadsStart", "noPadsNeeded"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

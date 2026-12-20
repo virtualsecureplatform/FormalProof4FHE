@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+variable (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+local notation "Tracker" => ServiceConfig.tracked c tmp dst
+
+/-- A possible order of actual local preparations. The same order
+supports every driver which supplies the jobs along this path. -/
+def ServiceConfig.scheduled :=
+  order.Nodup ∧
+  ∀ {U : Type} (d : Installer U Pair Packet ServiceRequest LocalJob) {first after : U},
+    Follows c tmp dst d order first after →
+    ∃ slots l last y rem closed meter t count rest report,
+      HostExecution (c.forSalts slots) d host b first fuel state l last y rem after
+        closed meter t count ∧
+      order.length = sessionSum SessionEvent.proofs t ∧
+      AccountedRun meter t report ∧
+      report.salt_bytes.val = 32 * ((c.forSalts slots).consumedSalts l).length ∧
+      saltStream seq = (c.forSalts slots).consumedSalts l ++ rest ∧
+      ∀ spare : List Bytes32,
+        c.runWithBudget b d host first seq fuel state spare =
+          ok (last,(c.forSalts slots).liveMemory y after (rest ++ spare)
+            ⟨rem,closed,meter⟩,report)
+
+theorem sameJobs (slots : Fin n → Salt) {first after : T}
+    (h : Follows c tmp dst prod order first after) :
+    Follows (c.forSalts slots) tmp dst prod order first after := by
+  induction h with
+  | nil => exact .nil _
+  | step job _ ih => exact .step job ih
+
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.schedule (ready : c.streamed b host seq fuel state) :
+    ∃ js, c.scheduled tmp dst host js b seq fuel state := by
+  have run := c.accountFor b Maker host () seq fuel state (ready Unit Maker (c.reuseStream tmp dst) ())
+  obtain ⟨slots,l,last,y,rem,after,closed,w,t,k,rest,bill,h,paid,salts,supply,_⟩ := run
+  cases after
+  obtain ⟨js,once,len,replay⟩ := HostExecution.route (c.forSalts slots) tmp dst host h
+  refine ⟨js,once,?_⟩
+  intro U d first final path
+  have check := replay d (sameJobs c tmp dst d js slots path)
+  refine ⟨slots,l,last,y,rem,closed,w,t,k,rest,bill,check,len,paid,salts,supply,?_⟩
+  intro spare
+  rw [runWithBudget,← independentStart _ _ _ _ _ slots,supply,List.append_assoc,
+    check.execution,bind_tc_ok]
+  change (do let report ← w.bound
+             ok (last,_,report)) = _
+  rw [paid.reported]
+  rfl
+
+end
+end v13_kernel
