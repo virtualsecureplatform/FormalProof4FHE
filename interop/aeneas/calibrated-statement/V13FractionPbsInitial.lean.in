@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+def pbsPlan : pbs.Plan Unit U64 where
+  productPlanInst := e.plan
+  zero_row _ := ok (productVec (packProduct 0))
+
+local notation "Engine" => pbsPlan built cpu e
+
+theorem pbsZero : pbs.zero Engine () = ok (packPair 0) := rfl
+
+theorem pbsZeroRow : (Engine).zero_row () = ok (productVec (packProduct 0)) := rfl
+
+theorem pbsScale :
+    (do let x ← 18446744069414584321#u64 / 8#u64
+        accWord.from_word x) = ok (encodeWord biasWord) := by
+  rfl
+
+def Initialized (x : Goldilocks) (out : ProductPair) :=
+  ∃ shift row, inverse_rotation (angle x) = ok shift ∧
+    WriterLoop (seedPass (encodeWord biasWord) shift) (packProduct 0,0#usize) row 1024 ∧
+    out = productPair (packProduct 0) row ∧ ProductRows out (startAcc x)
+
+theorem pbsInitial :
+    ∃ out, pbs.initial accWord Engine () (pack pair) (encodeWord biasWord) = ok out ∧
+      Initialized (pair.1.body + pair.2.body) out := by
+  obtain ⟨s,row,inv,run,path,rep⟩ := seedWritten pair (laneOfEncoded biasWord) (packedProduct 0).length
+  refine ⟨productPair (packProduct 0) row,?_,s,row,inv,path,rfl,_,_,rfl,packedProduct 0,rep⟩
+  have zero : packPair (0 : Acc) = productPair (packProduct 0) (packProduct 0) := rfl
+  simp only [pbs.initial,accBodyAngle,inv,pbsZero,zero,(productRight ..).2,(productVector _).2,
+    lift,bind_tc_ok,run,productSetRight]
+
+theorem Initialized.rows {v : Goldilocks} (h : Initialized v old) :
+    ProductRows old (startAcc v) := by
+  obtain ⟨_,_,_,_,_,rep⟩ := h
+  exact rep
+
+end
+end v13_kernel
