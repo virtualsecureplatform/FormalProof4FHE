@@ -2119,7 +2119,10 @@ def main():
                        "V13FractionAttemptMeterTransport.lean.in",
                        "V13FractionAttemptMeterProject.lean.in", "V13FractionAttemptMeterAttempt.lean.in",
                        "V13FractionAttemptMeterTogether.lean.in",
-                       "V13FractionAttemptMeterCeilings.lean.in",
+                       "V13FractionAttemptMeterCeilings.lean.in", "V13FractionAttemptMeterQuota.lean.in",
+                       "V13FractionAttemptMeterRules.lean.in", "V13FractionAttemptMeterWidths.lean.in",
+                       "V13FractionAttemptMeterSkip.lean.in", "V13FractionAttemptMeterRoute.lean.in",
+                       "V13FractionAttemptMeterTotal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3318,7 +3321,13 @@ def main():
                      "chargedRootRun", "middleProjects", "remainingProjects", "terminalProjects",
                      "finishProjects", "SearchProjection.erase", "pointProjects", "shiftsProject",
                      "lastProjects", "roundsProject", "gatesNoSearch", "combineNoSearch",
-                     "attemptProjects", "chargedAttemptRun", "attemptLimitExact", "chargedReceipt"):
+                     "attemptProjects", "chargedAttemptRun", "attemptLimitExact", "chargedReceipt",
+                     "positionAppend", "Within.noPosition", "PositionBudget.free", "PositionBudget.step",
+                     "PositionBudget.liftRun", "PositionBudget.after", "PositionBudget.next",
+                     "PositionBudget.map", "PositionBudget.last", "PositionBudget.carry", "positionPaid",
+                     "queryPaid", "indicesPaid", "replyPaid", "PositionBudget.skip",
+                     "PositionBudget.skipValue", "FoldStage.noCoset", "middlePaid", "remainingPaid",
+                     "terminalPaid", "roundsPaid", "attemptPaid"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+theorem positionPaid :
+    PositionBudget (chargedBytes eng n fits post label) n.val := by
+  unfold chargedBytes
+  apply PositionBudget.after
+  intro i
+  apply PositionBudget.after
+  intro a
+  apply PositionBudget.after
+  intro pending
+  apply PositionBudget.map
+  intro out h
+  refine ⟨[.coset pending.val.length n.val],?_,?_⟩
+  · simp only [Charged.single] at h ⊢
+    rw [h]; rfl
+  exact Nat.le_refl n.val
+
+theorem queryPaid :
+    PositionBudget (chargedQueries eng n fits post id) n.val := by
+  unfold chargedQueries
+  apply PositionBudget.after
+  intro encoded
+  apply PositionBudget.after
+  intro v
+  apply PositionBudget.after
+  intro buf
+  exact positionPaid eng n fits buf _
+
+theorem indicesPaid :
+    PositionBudget (chargedIndices eng n fits post id m mask) n.val := by
+  unfold chargedIndices
+  apply PositionBudget.map
+  exact queryPaid eng n fits post id
+
+theorem replyPaid (bound : shape.N.val ≤ 848) (nonce : PackedNonce k) :
+    PositionBudget (chargedReply shape eng bound nonce) shape.N.val := by
+  unfold chargedReply
+  refine PositionBudget.next (n := shape.N.val) (m := 0) (indicesPaid eng shape.N bound nonce.after nonce.id shape.T shape.mask) ?_
+  exact fun _ => PositionBudget.free rfl
+end
+end v13_kernel

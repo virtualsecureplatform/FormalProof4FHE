@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+theorem PositionBudget.skip (empty : a .coset = 0)
+    (later : ∀ val, PositionBudget (q val) n) :
+    PositionBudget (v.next q) n := by
+  intro out h
+  obtain ⟨log,eq,le⟩ := next (n := 0) (v := v) (free empty) later h
+  exact ⟨log,eq,by simpa using le⟩
+
+theorem PositionBudget.skipValue (empty : a .coset = 0)
+    (later : ∀ val, PositionBudget (p val) n) :
+    PositionBudget (u.step p) n := by
+  intro out h
+  obtain ⟨log,eq,le⟩ := step (n := 0) (u := u) (free empty) later h
+  exact ⟨log,eq,by simpa using le⟩
+
+theorem FoldStage.noCoset {j k d t : ℕ} {shape : RoundShape j k d t} {tag : RequestMark}
+    (stage : FoldStage shape tag) : unitLimit tag.kind .coset = 0 := by
+  cases stage <;> rfl
+end
+end v13_kernel
