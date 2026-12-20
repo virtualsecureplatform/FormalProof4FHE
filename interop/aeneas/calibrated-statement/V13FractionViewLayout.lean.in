@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirConcreteV13Protocol (prove)
+open WhirHonestChain (Nonces)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (ha hg : PackedWords) (job : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "WorldAt" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "Check" => responseAt WorldAt ha hg job
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+
+local notation "Fixed" => LocalSpec t p v slot built cpu ha hg job plan code
+
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionObserveVisible (observation)
+
+/-- An externally checkable layout relation. The submitting client does
+not have to know the finish record of the installed verifier. -/
+def RelativeLayout (stored candidate : body.Body) : Prop :=
+  ∀ roots, RegisteredLayout stored roots → RegisteredLayout candidate roots
+
+theorem relativeLayoutIff (stored candidate : body.Body) (roots : RootArray)
+    (ok : RegisteredLayout stored roots) :
+    RelativeLayout stored candidate ↔ RegisteredLayout candidate roots := by
+  constructor
+  · exact fun rel => rel roots ok
+  · intro other target valid
+    exact ⟨other.1,other.2.trans (ok.2.symm.trans valid.2)⟩
+
+def headersMatch (expected : OutputWords) (stored : body.Fields) (req : ServiceRequest) :=
+  expected = req.output ∧ req.fields.prefix.val = stored.prefix.val ∧
+    RelativeLayout stored.body req.fields.body
+
+variable {t p v slot built cpu ha hg job plan code}
+
+theorem LocalSpec.layout (known : Fixed) (req : ServiceRequest) :
+    headersMatch Expected code req ↔ Envelope code job.finish Expected req.output req.fields := by
+  have registered := ((known.agrees Expected code).mp known.report).1.2.2
+  exact and_congr_right fun _ =>
+    and_congr_right fun _ => relativeLayoutIff code.body req.fields.body _ registered
+
+theorem LocalSpec.decoded (known : Fixed) : DecodedAt code plan := by
+  obtain ⟨_,_,_,h⟩ := known.paid
+  exact h.read
+
+theorem LocalSpec.recognized (known : Fixed) (req : ServiceRequest)
+    (headers : headersMatch Expected code req) {q : PlanMessage}
+    (spelling : reattach plan req.fields = some q)
+    (ok : WhirConcreteV13Protocol.verify t v p slot q = bit true) :
+    ExactRequest t p v slot built cpu q req.fields := by
+  have hit := (known.agrees req.output req.fields).mpr
+    ⟨(known.layout req).mp headers,q,spelling,ok⟩
+  obtain ⟨_,z,eq,_,answer⟩ := (exactOnSuccess t p v built cpu slot plan code req.fields
+    job.finish req.output Check known.sent known.agrees hit).2
+  cases Option.some.inj (eq.symm.trans spelling)
+  exact answer
+
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirConcreteV13Protocol (prove)
+open WhirHonestChain (Nonces)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (ha hg : PackedWords) (job : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "WorldAt" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "Check" => responseAt WorldAt ha hg job
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+
+local notation "Fixed" => LocalSpec t p v slot built cpu ha hg job plan code
+
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionObserveVisible (observation)
+
+/-- The byte string is pinned by the plan. No choice of a decoder
+witness can change it. The empty branch is never used by a local job. -/
+def spelling (r : Option PlanMessage) : Input :=
+  if h : ∃ m q, r = some q ∧ DecodedAt m q then fieldsBytes (Classical.choose h) else []
+
+def deliveryView : View Slot :=
+  observation t v p (fun _ => none) (fun _ _ r _ => WhirDynamicScript.bytes (spelling r))
+
+variable {t p v slot built cpu ha hg job plan code}
+
+theorem LocalSpec.spelling (known : Fixed) :
+    v13_kernel.spelling (prove t v p slot) = fieldsBytes code := by
+  have h : ∃ m q, prove t v p slot = some q ∧ DecodedAt m q := ⟨code,plan,known.sent,known.decoded⟩
+  obtain ⟨q,eq,read⟩ := Classical.choose_spec h
+  cases Option.some.inj (eq.symm.trans known.sent)
+  rw [v13_kernel.spelling,dite_eq_left h,uniqueDecoded _ _ _ read known.decoded]
+
+theorem LocalSpec.delivered (known : Fixed) :
+    (deliveryView t p v).read slot = WhirDynamicScript.bytes (fieldsBytes code) :=
+  congrArg WhirDynamicScript.bytes known.spelling
+
+end
+end v13_kernel
