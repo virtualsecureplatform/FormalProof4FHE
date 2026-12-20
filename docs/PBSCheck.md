@@ -1930,6 +1930,68 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Counting the difference of two probes
+
+[The arbitrary wiring theorem](../FormalProof4FHE/TFHE/PBSNarrowPrefix.lean)
+and [its other radii](../FormalProof4FHE/TFHE/PBSNarrowTable.lean)
+use $G$ distinct NAND pairs after caching. The graph may contain
+fan-out, reconvergence and repeated operands. A single bound covers
+all decoded results and their strict phase radii.
+
+| Maximum $G$ | Strict radius | Joint failure |
+|---:|---:|---:|
+| 2,466 | $1/80$ | $G/2^{40}$ |
+| 2,465 | $1/83$ | $G/2^{40}$ |
+| 2,464 | $1/84$ | $G/2^{40}$ |
+| 2,463 | $1/85$ | $G/2^{40}$ |
+| 2,452 | $1/86$ | $G/2^{40}$ |
+| 2,420 | $1/77$ | $2^{-40}$ |
+| 2,418 | $1/78$ | $2^{-40}$ |
+
+In the [two-neighbor calculation](../FormalProof4FHE/TFHE/PBSNarrowPair.lean),
+let $x,x'$ be two probes at the latest wire and $y,y'$ two
+comparison masks for an earlier neighbor. Both probes use the same
+ring tape. The four signed switching fingerprints in the rectangle
+must have zero alternating sum. Translate the two smoothed neighbors
+by $x$. Now only the difference $x'-x$ of the probes matters.
+Apply the [last unequal row count](#counting-the-last-unequal-gadget-row)
+to this difference with the translated neighbors held fixed.
+
+The [permutation argument](../FormalProof4FHE/TFHE/PBSNarrowScatter.lean)
+rounds a uniform target word to the nearest multiple of 128 and
+uses the simultaneous mask translations on an unequal row. The
+result differs from the target plus a fixed shift by at most
+$64+34=98$ word units. The discrepancy occurs twice with opposite
+signs in the rectangle. The [four low residuals](../FormalProof4FHE/TFHE/PBSNarrowCover.lean)
+still balance, so the width needed for the count is
+$w=262144+22272+2\cdot98=284612$. The finite [count](../FormalProof4FHE/TFHE/PBSNarrowUniform.lean)
+for the three uniform quantities is at most
+
+$$
+  \left(\frac{32^6\cdot40}{2^{96}}
+   \frac{w(w+1)(2w+1)}{3}\right)^{394}\le 7/2^{2724}.
+$$
+
+Including coincidences of entire rows gives at most $2^{-2721}$
+for the [averaged rectangle](../FormalProof4FHE/TFHE/PBSNarrowBoot.lean).
+The two auxiliary neighbors use the same ring tape throughout.
+No averaging step adds a draw to the ciphertext algorithm.
+
+For $g$ remaining pairs of which $d$ use the latest wire, the
+[bound for that group](../FormalProof4FHE/TFHE/PBSNarrowPeel.lean)
+is $d\,2^{27-i}+2^{-k}$ for $i\ge54$ and
+$g+d+2i+2k\le2697$. The first term bounds the mass above the density
+cutoff using the [second moment](../FormalProof4FHE/TFHE/PBSNarrowMoment.lean).
+For $e\ge26$, take $i=e+28$ and $k=e+1$. A rooted ancestor list
+of length $m$ has $g+d\le m+1$, so the full list costs at most
+$m/2^e$ for $m+4e\le2638$. Summing over prefixes with
+$e=\lfloor(2638-G)/4\rfloor$ and $j=(2638-G)\bmod4$ gives the
+[total bound](../FormalProof4FHE/TFHE/PBSNarrowQuote.lean)
+$G(c+(8-j)/2^e)$ where $c$ is the local charge at the stated
+radius. For 2,466 gates the proof sums the final eight prefixes
+separately. The same calculation at 2,467 exceeds the budget.
+This only limits the estimate.
+
 ##### Counting the last unequal gadget row
 
 [AngleCount](../FormalProof4FHE/TFHE/PBSAngleCountTable.lean)

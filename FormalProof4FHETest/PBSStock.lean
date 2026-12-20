@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSAngleCountSelf
+import FormalProof4FHE.TFHE.PBSNarrowPrefix
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1443,6 +1443,22 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
     (hc : AngleCount.cuts (Sieve.best (Sieve.collision bits t 48 rows 148 159 41) n) os) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤ os.length * (1/2^40) :=
   AngleCount.collision_test bits t 48 rows os Hybrid.budget48 (by decide) (by decide) h hc
+
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (h : (Cone.distinct n os).length ≤ 2466) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 80 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Narrow.per80 bits t rows os h
+
+example : Narrow.cost Compensated.at77 2420 ≤ 1/2^40 := by decide +kernel
+example : 1/2^40 < Narrow.cost Compensated.at77 2421 := by decide +kernel
+example : Narrow.each Compensated.at86 2452 ≤ 1/2^40 := by decide +kernel
+example : 1/2^40 < Narrow.each Compensated.at86 2453 := by decide +kernel
+example : Narrow.exactTail (Charge.rate Compensated.at80) 2458 8 ≤ (2466:ℚ)/2^40 :=
+  by decide +kernel
+example : (2467:ℚ)/2^40 < Narrow.exactTail (Charge.rate Compensated.at80) 2459 8 :=
+  by decide +kernel
 
 end Conventional
 
