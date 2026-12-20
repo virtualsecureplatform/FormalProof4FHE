@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+variable {V Q : Type} (check : InstalledVerifier V Q) (salt saved : Bytes32)
+  (request : Q) (job : V)
+local notation "Inspect" => verify_installed_loop.body check salt request job saved
+local notation "Accept" => InstalledVerifier.accepts check job request
+
+
+variable {n : ℕ} (small : n ≤ Usize.max) (slots : Fin n → Option V) (idx : U64)
+    (i : Fin n) (hi : idx.val = i.val)
+local notation "Entries" => verifierSlots small slots
+local notation "Which" => UScalar.cast UScalarTy.Usize idx
+local notation "Length" => UScalar.cast UScalarTy.U64 (Slice.len Entries)
+
+
+local notation "Called" => verify_installed check (Domain.Online idx salt) Entries request
+
+def chooseEntry (idx : U64) (salt : Bytes32) (job : V) : Result Bool := do
+  let (bound,recorded) ← check.binding job
+  if idx != bound then ok false
+  else if flag (salt = recorded) then check.accepts job request else ok false
+
+include hi in
+theorem verifierSelect : Called = match slots i with
+    | none => ok false
+    | some job => chooseEntry check request idx salt job := by
+  have inside : ¬ idx >= Length := by
+    change ¬ (Length).val ≤ idx.val
+    rw [verifierLength,hi]
+    exact Nat.not_le.mpr i.isLt
+  simp only [verify_installed,lift,bind_tc_ok,ite_eq_right inside,
+    verifierRead small slots idx i hi]
+  cases slots i with
+  | none => rfl
+  | some job =>
+    simp only [chooseEntry,installedSalt]
+
+include hi in
+theorem verifierPresent (stored : slots i = some job)
+    (identified : check.binding job = ok (idx,salt)) :
+    Called = Accept := by
+  rw [verifierSelect check salt request small slots idx i hi,stored]
+  simp only [chooseEntry,identified,bind_tc_ok,bne_self_eq_false,Bool.false_eq_true,
+    flagYes True.intro,↓reduceIte]
+
+include hi in
+theorem verifierEmpty (empty : slots i = none) : Called = ok false := by
+  rw [verifierSelect check salt request small slots idx i hi,empty]
+
+end
+end v13_kernel

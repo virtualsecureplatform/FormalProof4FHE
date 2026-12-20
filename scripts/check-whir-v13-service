@@ -46,6 +46,18 @@ def lane_source(source):
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
     if compact(tables) not in compact((source / "pcs/src/v13/native.rs").read_text()):
         raise SystemExit("Review public key selection for the registered prover")
+    # The service wrapper owns the prepaid registry and the optional
+    # per-slot verifier. Check the public type adapters and the installation
+    # path separately from the extracted kernel and verification steps.
+    service_sources = {
+        "v13.rs": "544d7ea9879cdf1be1b436ede47917c4caa431a625ef914735f6eaf85b6e1ec4",
+        "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
+        "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
+        "v13/rows/session.rs": "2a556526dc39604c4289cf9f9ef0d96ad1fc110b48f9b8b2c355010d84da6ea6",
+    }
+    for name, digest in service_sources.items():
+        if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Review the registered service wrapper in {name}")
     vector = runpy.run_path(str(Path(__file__).with_name("v13-base-vector.py")))["vector"]
     tests = (base_path.parent / "base/tests.rs").read_text()
     if f'let expected = "{vector().hex()}";' not in tests:
@@ -1674,6 +1686,11 @@ def main():
                        "V13FractionVerifyGameReads.lean.in", "V13FractionVerifyGameStream.lean.in",
                        "V13FractionVerifyGameFrames.lean.in", "V13FractionVerifyGameDriver.lean.in",
                        "V13FractionVerifyGameIssued.lean.in", "V13FractionVerifyJointGame.lean.in",
+                       "V13FractionServiceSalt.lean.in", "V13FractionServiceIndex.lean.in",
+                       "V13FractionServiceSelect.lean.in", "V13FractionServiceCertified.lean.in",
+                       "V13FractionServiceLocated.lean.in", "V13FractionServiceCertifiedAt.lean.in",
+                       "V13FractionServiceResponseRun.lean.in", "V13FractionServiceBackend.lean.in",
+                       "V13FractionServiceSpec.lean.in", "V13FractionServiceReady.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2284,7 +2301,12 @@ def main():
                      "VerifiedAt.planWork", "octetArrayExact", "oracleArrayExact", "gameForkExact",
                      "gameChallengeExact", "gamePartsExact", "gameFramesExact", "gameLookupExact",
                      "gameDescriptorExact", "gameInterfaces", "gameIssued", "gameIssuedBound",
-                     "tapesAtActual", "togetherImplies", "issuedTogetherBound"):
+                     "tapesAtActual", "togetherImplies", "issuedTogetherBound", "suffixAll", "saltRead",
+                     "installedSalt", "verifierLength", "verifierRead", "verifierOutside",
+                     "verifierSelect", "verifierPresent", "verifierEmpty", "certifiedCache",
+                     "certifiedLocated", "VerifiedAt.certified", "reportBit", "responseRun",
+                     "installedCall", "noInstalledCall", "LocalSpec.test", "installedSpec",
+                     "installedSpecBound"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+variable {V Q : Type} (check : InstalledVerifier V Q) (salt saved : Bytes32)
+  (request : Q) (job : V)
+local notation "Inspect" => verify_installed_loop.body check salt request job saved
+local notation "Accept" => InstalledVerifier.accepts check job request
+
+
+def suffixAgrees (salt saved : Bytes32) (n : ℕ) :=
+  ∀ j : Fin 32, n ≤ j.val → getArray id salt j = getArray id saved j
+
+theorem suffixAll : suffixAgrees salt saved 0 ↔ salt = saved := by
+  constructor
+  · intro h
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    · intro j hj _
+      rw [Array.length_eq] at hj
+      exact h ⟨j,hj⟩ (Nat.zero_le _)
+  · rintro rfl j _; rfl
+
+theorem saltRead (i : Usize) :
+    loop Inspect i = if flag (suffixAgrees salt saved i.val) then Accept else ok false := by
+  generalize h : 32 - i.val = n
+  induction n generalizing i with
+  | zero =>
+    have lt : ¬ i < 32#usize := by scalar_tac
+    have yes : suffixAgrees salt saved i.val := by intro j _; omega
+    rw [loop]
+    simp only [verify_installed_loop.body,ite_eq_right lt,flagYes yes,↓reduceIte]
+    cases check.accepts job request <;> rfl
+  | succ n ih =>
+    have lt : i.val < 32 := by omega
+    rw [loop]
+    simp only [verify_installed_loop.body,ite_eq_left (show i < 32#usize from lt),
+      verifyAccess i salt lt,verifyAccess i saved lt,bind_tc_ok]
+    by_cases hp : getArray id salt ⟨i.val,lt⟩ = getArray id saved ⟨i.val,lt⟩
+    · obtain ⟨z,hz,add⟩ := inc i (lt.trans_le (by decide))
+      have eq : suffixAgrees salt saved i.val ↔ suffixAgrees salt saved z.val := by
+        constructor
+        · intro f j le; exact f j (by omega)
+        · intro f j le
+          by_cases e : j.val = i.val
+          · rwa [show j = ⟨i.val,lt⟩ from Fin.ext e]
+          · exact f j (by omega)
+      simp only [hp,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,add,bind_tc_ok,eq]
+      exact ih z (by omega)
+    · have no : ¬ suffixAgrees salt saved i.val := fun f => hp (f _ le_rfl)
+      have ne := bne_iff_ne.mpr hp
+      simp only [ne,↓reduceIte,flagNo no,Bool.false_eq_true]
+
+theorem installedSalt :
+    verify_installed_loop check salt request job saved 0#usize =
+      if flag (salt = saved) then Accept else ok false := by
+  rw [verify_installed_loop,saltRead,← suffixAll salt saved]
+  rfl
+
+end
+end v13_kernel

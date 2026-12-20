@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+structure ServiceRequest where
+  inputs : Inputs
+  output : OutputWords
+  fields : body.Fields
+
+structure LocalJob where
+  idx : U64
+  salt : Bytes32
+  frozen : FrozenJob
+
+def responseAt (w : World) (ha hg : PackedWords) (job : FrozenJob) :=
+  checkVerifier gameXof gameChallenge gameFork (shared w) gameDescriptor
+    (gameFrames profile) ha hg job
+
+def localVerifier (w : World) (ha hg : PackedWords) : InstalledVerifier LocalJob ServiceRequest where
+  binding job := ok (job.idx,job.salt)
+  accepts job req := responseBit (responseAt (tape w (.Online job.idx job.salt)) ha hg job.frozen
+    req.output req.fields)
+
+variable {n : ℕ} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (x : Raw n)
+  (db : Fin n → Option LocalJob) (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+  (req : ServiceRequest) (ha hg : PackedWords) (frozen : FrozenJob)
+local notation "SlotAt" => session fit x i
+local notation "Online" => Prod.snd (Prod.snd SlotAt (Prod.fst SlotAt))
+local notation "SaltAt" => saltBytes (Prod.fst SlotAt)
+local notation "Use" => verify_installed (localVerifier (Prod.snd x) ha hg)
+  (Domain.Online idx SaltAt) (verifierSlots small db) req
+
+include hi in
+theorem installedCall (taken : db i = some ⟨idx,SaltAt,frozen⟩) :
+    Use = responseBit (responseAt Online ha hg frozen req.output req.fields) := by
+  rw [verifierPresent _ _ _ _ small db idx i hi taken rfl]
+  simp only [localVerifier,onlineTape fit x i idx hi]
+
+include hi in
+theorem noInstalledCall (empty : db i = none) : Use = ok false :=
+  verifierEmpty _ _ _ small db idx i hi empty
+
+def preparedBackend (w : World) (ha hg : PackedWords) (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) : Backend Trusted Pair Packet ServiceRequest where
+  packet key d p := ok (cachedPacket key p (tape w d))
+  matches_pair _ p req := same_inputs (pack p) req.inputs
+  verify _ d _ _ req := verify_installed (localVerifier w ha hg) d (verifierSlots small db) req
+
+end
+end v13_kernel

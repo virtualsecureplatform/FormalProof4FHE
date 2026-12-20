@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirConcreteV13Protocol (prove)
+open WhirHonestChain (Nonces)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (ha hg : PackedWords) (job : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "WorldAt" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "Check" => responseAt WorldAt ha hg job
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+
+/-- Evidence kept locally at a successful installation. The plan is fixed
+before receiving any of the candidate replacements. -/
+structure LocalSpec : Prop where
+  sent : prove t v p slot = some plan
+  paid : ∃ price ids trials, PayloadCost code plan price ids trials
+  output : job.output = Expected
+  report : ∃ r, Check Expected code = ok (some r)
+  agrees : Validates plan code job.finish Expected Check Pass
+  measured : CertifiedCheck WorldAt job code Check
+
+local notation "Fixed" => LocalSpec t p v slot built cpu ha hg job plan code
+
+theorem LocalSpec.test (known : Fixed) (req : ServiceRequest) :
+    ∃ decision, responseBit (Check req.output req.fields) = ok decision ∧
+      ResponseRun WorldAt job code Check req.output req.fields decision ∧
+      (decision = true ↔ Envelope code job.finish Expected req.output req.fields ∧
+        ∃ q, reattach plan req.fields = some q ∧ WhirConcreteV13Protocol.verify t v p slot q = bit true ∧
+        ExactRequest t p v slot built cpu q req.fields) := by
+  obtain ⟨decision,call,accepts,work⟩ := responseRun WorldAt job code Check req.output req.fields
+    known.measured
+  refine ⟨decision,call,work,accepts.trans ?_⟩
+  constructor
+  · intro hit
+    exact (exactOnSuccess t p v built cpu slot plan code req.fields job.finish req.output
+      Check known.sent known.agrees hit).2
+  · rintro ⟨env,q,actual,pass,_⟩
+    exact (known.agrees req.output req.fields).mpr ⟨env,q,actual,pass⟩
+
+end
+end v13_kernel
