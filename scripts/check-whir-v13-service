@@ -1843,6 +1843,7 @@ def main():
                        "V13FractionReuseDispatch.lean.in", "V13FractionReusePublished.lean.in",
                        "V13FractionReusePacket.lean.in", "V13FractionReuseMaker.lean.in",
                        "V13FractionReuseStream.lean.in", "V13FractionReuseRisk.lean.in",
+                       "V13FractionBudgetMeasure.lean.in", "V13FractionBudgetRates.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2656,7 +2657,8 @@ def main():
                      "publishStoredExact", "reuseAttempt", "reusePacketExact", "reuseExhausted",
                      "ServiceConfig.reuseMakerExact", "ServiceConfig.reuseProductive",
                      "ServiceConfig.reuseStream", "ServiceConfig.reuseExact", "Interaction.reusedExact",
-                     "reuseFailureExact", "reuseSecurity", "reuseLifetime", "reuseEndToEnd"):
+                     "reuseFailureExact", "reuseSecurity", "reuseLifetime", "reuseEndToEnd",
+                     "commitmentTraffic", "HostExecution.budget"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
