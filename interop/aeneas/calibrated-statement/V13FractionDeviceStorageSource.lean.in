@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+variable {R : Type} (factory : Trusted → ArrayKey R)
+    (seed : R) (bank : Slice R)
+/-- The private source must return the exact post-attempt random stream and
+write its optional verifier into the same owner. The client is unchanged. -/
+def CorrespondingSource (src : device.Source T DeviceOwner) (api : ArrayPort T) : Prop :=
+  ∀ t cl ca i, src.prepare t (cl,ca) i =
+    carryResult (fun z => (z.1,cl,z.2)) (api ca cl i t)
+
+theorem ServiceConfig.serialSourceExact :
+    CorrespondingSource (c.serialSource ops factory) (serialArrays (factory c.trusted)) := by
+  intro r cl ca i
+  simp only [serialSource,device.Serial.Insts.V13_kernelDeviceSource,
+    device.Serial.Insts.V13_kernelDeviceSource.prepare,deviceStorage,
+    bind_tc_ok]
+  exact congrArg₂ Bind.bind (c.serialSelection i cl ca factory r) rfl
+
+theorem ServiceConfig.indexedSourceExact :
+    CorrespondingSource (c.indexedSource ops factory) (indexedArrays (factory c.trusted)) := by
+  intro r cl ca i
+  simp only [indexedSource,device.Indexed.Insts.V13_kernelDeviceSource,
+    device.Indexed.Insts.V13_kernelDeviceSource.prepare,deviceStorage,
+    bind_tc_ok]
+  exact congrArg₂ Bind.bind (c.indexedSelection i cl ca factory r) rfl
+end
+end v13_kernel

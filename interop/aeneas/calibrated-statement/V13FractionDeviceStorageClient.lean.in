@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+set_option maxHeartbeats 65000 in
+theorem ServiceConfig.deviceExecute
+    (cmd : Command retained.Pair retained.RegisteredSubmission) :
+    Client.execute saltSupply (Backend.Blanket submissionView (c.deviceRegistry ops))
+      client (c.trusted,cache) slot cmd =
+    Client.execute saltSupply (Backend.Blanket submissionView
+      (c.packetRegistry ops cache.entries.deref)) client c.trusted slot cmd := by
+  rfl
+
+set_option maxHeartbeats 65000 in
+theorem ServiceConfig.deviceSubmit (msg : Submitted) :
+    Client.submit saltSupply (BackendTPDSubmitted.Blanket (c.deviceRegistry ops))
+      client (c.trusted,cache) slot msg =
+    Client.submit saltSupply (BackendTPDSubmitted.Blanket (c.packetRegistry ops cache.entries.deref))
+      client c.trusted slot msg := by
+  rfl
+end
+end v13_kernel

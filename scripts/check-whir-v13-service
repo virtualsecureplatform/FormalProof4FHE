@@ -62,7 +62,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "2f81b3c6e0f74a19362d4678a8a999050e3288c5d71fbac996131e1cf840423a",
         "v13/rows.rs": "8f24ee1ed5a5a65ecd333c95cc9892aa4b98ca01aab25f6552357e4f9ed4c228",
-        "v13/rows/session.rs": "24d787b380ac876a95ee97bd7b3acdf11621e48bcf478e1b620b81a338f30476",
+        "v13/rows/session.rs": "eecd1cdbde351801c10a1f0852dff3c45881b76953f9c0621c0b3811584f14c9",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2404,6 +2404,16 @@ def main():
                        "V13FractionPacketHistoryPrefix.lean.in",
                        "V13FractionPacketHistoryCoverage.lean.in", "V13FractionPacketRateSerial.lean.in",
                        "V13FractionPacketRateIndexed.lean.in", "V13FractionPacketRateAdvice.lean.in",
+                       "V13FractionDeviceStorageOwner.lean.in", "V13FractionDeviceStorageClient.lean.in",
+                       "V13FractionDeviceStorageKey.lean.in", "V13FractionDeviceStorageSource.lean.in",
+                       "V13FractionDeviceClockCalls.lean.in", "V13FractionDeviceClockIssue.lean.in",
+                       "V13FractionDeviceClockRun.lean.in", "V13FractionDeviceClockReturn.lean.in",
+                       "V13FractionDeviceHistorySegments.lean.in",
+                       "V13FractionDeviceHistoryReturn.lean.in",
+                       "V13FractionDeviceHistoryWitness.lean.in",
+                       "V13FractionDeviceHistoryPrefix.lean.in",
+                       "V13FractionDeviceHistoryCoverage.lean.in", "V13FractionDeviceRateSerial.lean.in",
+                       "V13FractionDeviceRateIndexed.lean.in", "V13FractionDeviceRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3858,7 +3868,18 @@ def main():
                      "arraysReturned", "ServiceConfig.runArraysIff", "arraySegmentsExact",
                      "RustReturn.arrays", "RustCut.arrays", "RustCoverage.arrays", "serialArraySubset",
                      "registeredArraySerial", "indexedArraySubset", "registeredArrayIndexed",
-                     "serialArrayWithAdvice", "indexedArrayWithAdvice"):
+                     "serialArrayWithAdvice", "indexedArrayWithAdvice", "ArrayService.portNew",
+                     "ServiceConfig.deviceExecute", "ServiceConfig.deviceSubmit",
+                     "ServiceConfig.serialSelection", "ServiceConfig.indexedSelection",
+                     "ServiceConfig.serialSourceExact", "ServiceConfig.indexedSourceExact",
+                     "ServiceConfig.deviceRead", "ServiceConfig.deviceCommand",
+                     "ServiceConfig.deviceBytes", "ServiceConfig.devicePrepare",
+                     "ServiceConfig.deviceIssueExact", "ServiceConfig.activePortExact",
+                     "ServiceConfig.resumeDevice", "ServiceConfig.runDeviceExact", "deviceReturned",
+                     "ServiceConfig.runDeviceIff", "deviceSegmentsExact", "ArrayReturn.onDevice",
+                     "ArrayCut.onDevice", "ArrayCoverage.onDevice", "serialDeviceSubset",
+                     "registeredDeviceSerial", "indexedDeviceSubset", "registeredDeviceIndexed",
+                     "serialDeviceWithAdvice", "indexedDeviceWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

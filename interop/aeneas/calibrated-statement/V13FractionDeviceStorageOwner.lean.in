@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+abbrev DeviceOwner := ArrayClient × Prepared StoredRecord
+abbrev DeviceTables := Trusted × Prepared StoredRecord
+abbrev Device (P : Type) := device.Port DeviceOwner P Unit
+
+/-- The backend receives the immutable key and the verifier owner. Neither
+the packet generator nor verification can write to this state. -/
+def ServiceConfig.deviceRegistry :
+    retained.Registry DeviceTables retained.Pair PacketWords StoredRecord where
+  StoredBodyInst := directBody ops c.ha c.hg true true
+  packet_for tables dom pair := c.packetWords ops dom pair tables.1
+  pair_words := retained.Pair.words
+  entries tables := Prepared.impl.entries tables.2
+
+/-- The native projection interface. A remote borrow writes back only the
+client while a local borrow writes back only the private verifier cache. -/
+def ServiceConfig.deviceStorage :
+    device.Storage DeviceOwner PacketWords (List Bytes32) Trusted DeviceTables StoredRecord where
+  controlEntropyInst := saltSupply
+  retainedRegistrySelf_BackendPairSelf_PacketSelf_Clause1_JobInst := c.deviceRegistry ops
+  key _ := ok c.trusted
+  remote o := ok ((o.1,c.trusted,o.2),fun v => (v,o.2))
+  «local» o := ok ((o.1,c.trusted,o.2),fun v => (o.1,v))
+
+def ArrayService.device (s : ArrayService T) : Device T :=
+  ⟨(s.client,s.cache),some s.prover,()⟩
+
+theorem ArrayService.portNew :
+    device.Port.new (client,cache) prover () =
+      ok (ArrayService.mk client cache prover).device := rfl
+end
+end v13_kernel
