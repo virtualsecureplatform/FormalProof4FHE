@@ -2223,6 +2223,8 @@ def main():
                        "V13FractionRetryStateKeep.lean.in", "V13FractionSavedServiceCall.lean.in",
                        "V13FractionSavedServiceStep.lean.in", "V13FractionSavedServiceBegin.lean.in",
                        "V13FractionStoredReportInit.lean.in", "V13FractionStoredReportPublic.lean.in",
+                       "V13FractionSavedInvoiceReport.lean.in", "V13FractionSavedInvoiceFull.lean.in",
+                       "V13FractionSavedInvoicePrograms.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3518,7 +3520,8 @@ def main():
                      "unlimitedInstall", "retryInstallReturned", "ServiceConfig.savedCallExact",
                      "ServiceConfig.savedHostExact", "ServiceConfig.savedBeginExact",
                      "savedMemoryInjective", "ServiceConfig.savedReturn", "recordedReports",
-                     "noCapReports", "samePublicReports"):
+                     "noCapReports", "samePublicReports", "AuditedTraffic.stored", "ServiceInvoice.saved",
+                     "ServiceConfig.serialSaved", "ServiceConfig.indexedSaved"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
