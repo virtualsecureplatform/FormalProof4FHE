@@ -2141,6 +2141,86 @@ before checking the budget. Failure of this calculation at 5,325
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Starting the backward search from the shared ring table
+
+For every $42\le d\le55$, the new estimates apply to
+[the backward first-hit sets](#working-backward-from-the-first-failure).
+Here $U_g$ tests the next $g$ transitions of one self-NAND chain.
+The frame count uses an independent **index** for the first frame in
+the finite sum. It introduces no randomness into an encryption or
+an evaluation.
+
+| Maximum $g$ | Bound for $\rho(U_g)$ |
+|---:|---:|
+| 4,800 | $2^{-92}$ |
+| 5,000 | $2^{-68}$ |
+| 5,100 | $2^{-47}$ |
+
+[The starting ciphertext](../FormalProof4FHE/TFHE/PBSRevisitPath.lean)
+is reconstructed on the same ring table and with the same row errors
+used by every later call. A replay lemma identifies the full ciphertext
+at each step, including the mask. A switch input in
+[the list comparison](../FormalProof4FHE/TFHE/PBSRevisitShift.lean)
+can now be a function of that ring tape. The entry cost for a zero
+switch request is at most $2^{-2075}$ by the uniform frame count.
+
+Starting within $1/d$ turn implies starting within $1/42$ turn.
+The first transition asks for $1/55$ turn. The
+[diagonal comparison](../FormalProof4FHE/TFHE/PBSRevisitStart.lean)
+costs at most $2^{-124}$ including both bit choices. Every subsequent
+successful step maintains this stricter margin. In the
+[address calculation](../FormalProof4FHE/TFHE/PBSRevisitAddress.lean)
+the operand is a computed tree, so the comparison ciphertext can be
+reconstructed using the parent frame without access to the subtrees.
+The [rotation calculation](../FormalProof4FHE/TFHE/PBSRevisitRotation.lean)
+retains the ring and row dependence of the actual tree.
+A local miss on a covered transition costs at most $2^{-105}$ jointly
+with the tests that admit it. This is an unconditional event bound.
+
+[Revisit.bound](../FormalProof4FHE/TFHE/PBSRevisitDanger.lean) gives,
+for $g\le5517$ and $m=\max(0,g-1)$,
+
+$$
+ \rho(U_g)\le P(g)=2^{-2075}+
+ \frac{63}{1000}\frac{209}{28}\,2^{40}
+ (181/209)^{5516-m}+2^{-124}+2^{-896}+g2^{-105}.
+$$
+
+**Actual encrypted input.** The one-gate hybrid correction is zero
+because the suffix is empty. [Beyond.head](../FormalProof4FHE/TFHE/PBSBeyondEntry.lean)
+bounds its contribution by $2^{-114}$ through $1/55$ turn.
+The initial density comparison gives $2^{-630}+2^{-114}+2786P(G-1)$
+for a nonempty chain of $G$ gates. The
+[checked endpoints](../FormalProof4FHE/TFHE/PBSBeyondPrices.lean)
+are $2^{-81}$ jointly through 4,873 gates, $2^{-64}$ through 4,966
+and $2^{-56}$ through 5,005.
+
+**The remaining signed count.** For an arbitrary cutoff $m$, set
+$V_{m,i}=U_i\setminus U_m$. Whenever $i\ge m$,
+[the layer identity](../FormalProof4FHE/TFHE/PBSBeyondDrift.lean) is
+
+$$
+ \rho(L_i)=\rho(L_m)+
+ \mathbb E_k\frac1N\sum_{z\in V_{m,i}}(D_k(z)-1).
+$$
+
+Write $R_m$ for the sum of the signed terms with weights $1/(i+1)$
+over $0\le i<2^{40}$. Since $V_{m,i}$ is empty for $i\le m$ and
+each of the first $m+1$ layers has mass at most $\rho(U_{m+1})$,
+the [discounted cost](../FormalProof4FHE/TFHE/PBSBeyondTail.lean)
+is at most $29\rho(U_{m+1})+R_m$. At $m=5000$ the **5,001**-transition
+bound is still $2^{-68}$. Thus [Beyond.every](../FormalProof4FHE/TFHE/PBSBeyondStock.lean)
+requires only
+
+$$
+ R_{5000}\le \frac{1}{2786\cdot 2^{40}}-\frac{29}{2^{68}}
+$$
+
+for the actual joint guarantee $G/2^{40}$ at all lengths.
+This inequality is open. The omitted states have already been paid
+for under the primitive law. No distribution on the later states
+is assumed.
+
 ##### A ceiling for four discarded-bit shifts
 
 [`Reserve.limit`](../FormalProof4FHE/TFHE/PBSReserveBound.lean)

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSReserveObstruction
+import FormalProof4FHE.TFHE.PBSBeyondPrices
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1775,6 +1775,32 @@ example : Bundle.breadth (Bundle.record ∅ 0) ⟨0,by decide⟩ = 808568 := by
   simp [Bundle.breadth,Bundle.cost]
 example : Bundle.binary (-2) ≠ Bundle.binary (-1) ∧
     Bundle.binary (-1) = Bundle.binary 1 := by decide +kernel
+
+set_option synthInstance.maxSize 4096 in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) {d : ℕ}
+    (hd : 42 ≤ d) (hu : d ≤ 55) :
+    Backward.mass (Merge.keys rows) (Backward.danger t d 5000) ≤ 1/2^68 :=
+  Revisit.medium rows t hd hu le_rfl
+
+set_option synthInstance.maxSize 4096 in
+example (rows : RowLaws stock) (t : Stockham.Twiddles) :
+    Backward.mass (Merge.keys rows) (Backward.danger t 48 4800) ≤ 1/2^92 :=
+  Revisit.short rows t (by decide) (by decide) le_rfl
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (g : ℕ) (hg : g ≤ 4873) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 55 (chain g))) ≤ 1/2^81 :=
+  Beyond.through4873 rows t b (by decide) (by decide) hg
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Beyond.rest rows t 42 5000 ≤ 1/(2786*2^40) - 29/2^68) (g : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 42 (chain (g+1)))) ≤
+      (g+1:ℕ)*(1/2^40) :=
+  Beyond.every rows t b (by decide) (by decide) hc g
+
+set_option maxRecDepth 24000 in
+example : Beyond.fitsPrice 4873 81 = true ∧ Beyond.fitsPrice 4874 81 = false := by
+  decide +kernel
 end Conventional
 
 namespace ThreeNand

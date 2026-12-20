@@ -13,6 +13,60 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitBeyond : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.nested,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.shifted,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.remove,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.trimmed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.five_thousand,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.scaled,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.every,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.one_gate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.head,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.actual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.prefix_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.certificate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.through4873,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.through4966,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Beyond.through5005]
+
+private def pbsAuditCircuitRevisit : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.seed_blend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.root_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.last,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.replay,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.entry,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.blocked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.add,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.grows,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.shifts,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.conditional,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.address,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.rotation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.gate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.priced,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.small,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.heavy_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.either_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.earlier,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.advance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.excess_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.initial_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.heavy_mass,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.later,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.descend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.classify,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.early_cast,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.through,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.medium,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Revisit.long]
+
 private def pbsAuditCircuitBundle : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.bit_iff,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Bundle.letter_bound,
@@ -5729,6 +5783,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitBeyond,
+    pbsAuditCircuitRevisit,
     pbsAuditCircuitBundle,
     pbsAuditCircuitReserve,
     pbsAuditCircuitPanel,
