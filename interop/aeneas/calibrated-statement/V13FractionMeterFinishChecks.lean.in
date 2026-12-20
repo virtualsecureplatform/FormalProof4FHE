@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+
+open scoped Classical
+include trace in
+theorem PayloadTrace.decodes :
+    ∃ count, decoderCount f endpoint key code fuel state d = ok count ∧
+      count = decodeCharge fuel reply.isSome (used.total - ticks.total) ∧
+      ticks.total ≤ used.total := by
+  induction trace with
+  | exhausted =>
+    rw [Nat.sub_self]
+    exact ⟨0,rfl,rfl,le_rfl⟩
+  | halt h =>
+    rw [Nat.sub_self,decoderCount,h]
+    exact ⟨1,rfl,by simp [decodeCharge],le_rfl⟩
+  | denied h e =>
+    refine ⟨1,?_,?_,?_⟩
+    · simp only [decoderCount,h,e,bind_tc_ok]
+    · simp only [decodeCharge,Option.isSome_none,Bool.false_eq_true,false_and,ite_false,
+        Ticks.total,Ticks.add]
+      omega
+    · simp only [Ticks.total,Ticks.add]
+      omega
+  | step h _ ih | lookup h _ ih =>
+    obtain ⟨n,run,exactCount,mono⟩ := ih
+    refine ⟨n.succ,?_,?_,?_⟩
+    · simp only [decoderCount,h,run,carryOk]
+    · rw [exactCount,← decodeChargeSucc]
+      congr 1
+      simp only [Ticks.total,Ticks.add] at mono ⊢
+      omega
+    · simp only [Ticks.total,Ticks.add] at mono ⊢
+      omega
+  | contact h e _ ih =>
+    obtain ⟨n,run,exactCount,mono⟩ := ih
+    refine ⟨n.succ,?_,?_,?_⟩
+    · simp only [decoderCount,h,e,bind_tc_ok,run,carryOk]
+    · rw [exactCount,← decodeChargeSucc]
+      congr 1
+      simp only [Ticks.total,Ticks.add] at mono ⊢
+      omega
+    · simp only [Ticks.total,Ticks.add] at mono ⊢
+      omega
+end
+end v13_kernel

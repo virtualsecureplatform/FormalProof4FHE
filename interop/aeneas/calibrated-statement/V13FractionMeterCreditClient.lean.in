@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork Volume)
+open control (Client Account)
+noncomputable section
+
+variable {P D Q B R : Type}
+    {w u : ServiceWork} {acct next : Account}
+    {input output : Usize}
+    (be : Backend B P D Q) (key : B) (rng : control.Entropy R)
+    (m : Command P Q) (size : Option Usize) (j : Usize)
+    {slots out : Slice (Option (P × Bytes32 × D))}
+    {entropy spare : R} {ans : Option Reply}
+
+variable {a b : Client R P D} {answer : Option (control.Response D)}
+    (wire : Backend B P D Submitted) (req : Submitted)
+    {O : Type} (oracle : control.Oracle O) (hash : O)
+    (msg dst : Slice U8) {response : Slice U8} {did : Option Unit}
+
+theorem clientChanges
+    (run : a.execute rng be key j m = ok (answer,b)) :
+    AccountChange a.account b.account 0 := by
+  simp only [Client.execute,lift,bind_tc_ok,control.execute] at run
+  obtain ⟨⟨reply,_,_,_⟩,h,run⟩ := (returnedBind ..).mp run
+  have debit := issueChanges be key rng m none j h
+  cases reply with
+  | none => cases Result.ok.inj run; exact debit
+  | some r =>
+    obtain ⟨_,_,done⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj done
+    exact debit
+
+theorem submittedChanges
+    (run : a.submit rng wire key j req = ok (answer,b)) :
+    AccountChange a.account b.account req.fields.val.length := by
+  simp only [Client.submit,lift,bind_tc_ok,control.submit] at run
+  obtain ⟨⟨reply,_,_,_⟩,h,run⟩ := (returnedBind ..).mp run
+  have debit := issueChanges wire key rng (.Submit req) (some req.fields.len) j h
+  cases reply with
+  | none => cases Result.ok.inj run; exact debit
+  | some r =>
+    obtain ⟨_,_,done⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj done
+    exact debit
+end
+end v13_kernel

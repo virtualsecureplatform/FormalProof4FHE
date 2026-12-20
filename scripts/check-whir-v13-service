@@ -57,12 +57,12 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "b170899e991233d0c157cabe023fbb06db447471b740fa934ffe7ddfee33f0d5",
+        "v13.rs": "d5676793365177c28644c6ff923f495e78c3a2b6a26bc0eaa1e1de7472a10783",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "2f81b3c6e0f74a19362d4678a8a999050e3288c5d71fbac996131e1cf840423a",
         "v13/rows.rs": "8f24ee1ed5a5a65ecd333c95cc9892aa4b98ca01aab25f6552357e4f9ed4c228",
-        "v13/rows/session.rs": "f81f77175faa3dd7145ad8a7ef45fa453bbee35da7e5ee4ffb65e33620a1ebe6",
+        "v13/rows/session.rs": "895fe2f49b87bcf4bd0e7eabe1cfd3e8fe5cb8c4cf7e1e580fd13f2d322de033",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2432,7 +2432,30 @@ def main():
                        "V13FractionPayloadSplitList.lean.in", "V13FractionPayloadSplitContinue.lean.in",
                        "V13FractionPayloadSplitAppend.lean.in", "V13FractionPayloadSplitSingle.lean.in",
                        "V13FractionPayloadSplitSeries.lean.in", "V13FractionPayloadSplitReport.lean.in",
-                       "V13FractionPayloadSplitFinish.lean.in",
+                       "V13FractionPayloadSplitFinish.lean.in", "V13FractionMeterFinishDecode.lean.in",
+                       "V13FractionMeterFinishChecks.lean.in", "V13FractionMeterFinishBudget.lean.in",
+                       "V13FractionMeterFinishClose.lean.in", "V13FractionMeterFinishAdapter.lean.in",
+                       "V13FractionMeasuredBillLines.lean.in", "V13FractionMeasuredBillCharge.lean.in",
+                       "V13FractionMeasuredBillPrice.lean.in", "V13FractionMeasuredBillJoin.lean.in",
+                       "V13FractionMeasuredBillOverflow.lean.in", "V13FractionMeterCreditVolume.lean.in",
+                       "V13FractionMeterCreditRead.lean.in", "V13FractionMeterCreditIssue.lean.in",
+                       "V13FractionMeterCreditClient.lean.in", "V13FractionMeterCreditQuery.lean.in",
+                       "V13FractionMeterEndpointCredit.lean.in", "V13FractionMeterEndpointRead.lean.in",
+                       "V13FractionMeterEndpointContact.lean.in", "V13FractionMeterEndpointPath.lean.in",
+                       "V13FractionMeterEndpointBill.lean.in", "V13FractionMeterReturnRun.lean.in",
+                       "V13FractionMeterReturnReport.lean.in", "V13FractionMeterReturnCost.lean.in",
+                       "V13FractionMeterReturnNew.lean.in", "V13FractionMeterReturnIff.lean.in",
+                       "V13FractionMeterSequenceBounds.lean.in", "V13FractionMeterSequenceCalls.lean.in",
+                       "V13FractionMeterSequenceProject.lean.in", "V13FractionMeterSequenceSum.lean.in",
+                       "V13FractionMeterSequenceCapacity.lean.in",
+                       "V13FractionMeterSequenceCombine.lean.in",
+                       "V13FractionMeterSequenceDecode.lean.in", "V13FractionMeterSequenceFinish.lean.in",
+                       "V13FractionMeterChargeCost.lean.in", "V13FractionMeterChargeRefine.lean.in",
+                       "V13FractionMeterChargeSame.lean.in", "V13FractionMeterChargeReplay.lean.in",
+                       "V13FractionMeterChargeReturn.lean.in", "V13FractionMeterChargeProof.lean.in",
+                       "V13FractionMeterChargeCut.lean.in", "V13FractionMeterChargeCoverage.lean.in",
+                       "V13FractionMeterRateSerial.lean.in", "V13FractionMeterRateIndexed.lean.in",
+                       "V13FractionMeterRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3922,7 +3945,35 @@ def main():
                      "stayingHalted", "PayloadTrace.continuing", "PayloadTrace.unique", "amountsAppend",
                      "joinPayloads", "observeSegment", "addNoTraffic", "MeterSegments.plain",
                      "MeterSegments.report", "transferUnitsUnique", "observePlain",
-                     "MeterSegments.combined"):
+                     "MeterSegments.combined", "decodeChargeSucc", "decodeChargeBounds",
+                     "PayloadTrace.decodes", "decoderSteps", "extraDecode", "issuedMeasurement",
+                     "recordedDecodes", "finishMeasurement", "ServiceConfig.deviceRemaining",
+                     "ServiceConfig.measurePortExact", "ServiceConfig.issuedReport",
+                     "controllerUnitsExact", "controllerLimit", "controllerProgram", "controllerCharge",
+                     "measuredPrice", "absentPrice", "measuredJoin", "measuredJoinOverflow",
+                     "returnedPlus", "returnedVolume", "returnedReadBytes", "returnedRegistrationBytes",
+                     "returnedSubmissionBytes", "slotsAsMap", "AccountChange.same", "updatedBytes",
+                     "issueChanges", "clientChanges", "submittedChanges", "queriedChanges",
+                     "ServiceConfig.typedDebit", "ServiceConfig.offeredDebit", "ServiceConfig.rawDebit",
+                     "ServiceConfig.preparePreserves", "AccountChange.weaken",
+                     "ServiceConfig.contactDebit", "AccountChange.compose", "ServiceConfig.pathDebit",
+                     "ServiceConfig.measuredDebit", "ServiceConfig.measuredPlain",
+                     "ServiceConfig.billedSegment", "ServiceConfig.portReturned",
+                     "ServiceConfig.PortReport.plain", "ServiceConfig.measurePortIff",
+                     "ServiceConfig.PortReport.trace", "BilledTrace.priced", "BilledTrace.missing",
+                     "freshDeviceAccount", "ServiceConfig.freshMeasured", "ServiceConfig.freshRun",
+                     "ServiceConfig.measuredDeviceIff", "ServiceConfig.measuredProgramIff",
+                     "ServiceConfig.measuredDeviceReport", "BilledTrace.directional",
+                     "BilledTrace.mergeable", "receiptFuelCons", "receiptFuelOne", "receiptDecodesCons",
+                     "MeasuredCalls.nonempty", "MeasuredCalls.observed", "MeasuredCalls.project",
+                     "ServiceConfig.recoverCalls", "countWordInjective", "singleReceipt",
+                     "ReceiptTotal.cons", "joinedTotal", "receiptTail", "MeasuredCalls.traffic",
+                     "BilledTrace.merge", "MeasuredCalls.sum", "decodeSplit", "decodeSurplus",
+                     "MeasuredCalls.decodeBounds", "MeasuredCalls.combined", "TimeReceipt.basePrice",
+                     "TimeReceipt.calibrated", "MeasuredCalls.same", "TimeReceipt.meteredReplay",
+                     "DeviceReturn.measured", "DeviceCut.measured", "DeviceCoverage.measured",
+                     "serialMeasuredSubset", "registeredMeasuredSerial", "indexedMeasuredSubset",
+                     "registeredMeasuredIndexed", "serialMeasuredWithAdvice", "indexedMeasuredWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

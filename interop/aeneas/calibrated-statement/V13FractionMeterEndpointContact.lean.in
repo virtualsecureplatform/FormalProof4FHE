@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (req : clock.Request A) (f : ArrayResume A S) (item : PayloadStep)
+    {result : Option (Response PacketWords)} {proof : Option WireRequest}
+    {did : Option Unit} {reply : Slice U8}
+
+theorem AccountChange.weaken {x y : control.Account} {m n : ℕ}
+    (h : AccountChange x y m) (le : m ≤ n) : AccountChange x y n :=
+  ⟨h.debit,h.volume.trans (Nat.add_le_add_left le _)⟩
+
+include spec linked in
+theorem ServiceConfig.contactDebit
+    (run : payloadContact f (Bound) req start = ok ((answer,finish),item)) :
+    AccountChange (deviceAccount start) (deviceAccount finish)
+      (item.sent.getD 0 + item.received.getD 0) := by
+  cases req with
+  | Read tag x y =>
+    simp only [payloadContact,clock.dispatch,lift,bind_tc_ok] at run
+    obtain ⟨⟨_,_⟩,go,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨did,curr,reply⟩,step,done⟩ := (returnedBind ..).mp go
+    have h := c.rawDebit ops spec source start curr _ _ step
+    cases did <;> simp only [ArrayResume.observing,bind_tc_ok] at done <;>
+      cases Result.ok.inj done <;> cases Result.ok.inj eq <;> exact h
+  | Execute tag i cmd =>
+    simp only [payloadContact,clock.dispatch] at run
+    obtain ⟨⟨_,_⟩,go,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨r,curr⟩,step,done⟩ := (returnedBind ..).mp go
+    have h := c.typedDebit ops i source start curr cmd step
+    cases r <;> simp only [ArrayResume.observing,bind_tc_ok] at done <;>
+      cases Result.ok.inj done <;> cases Result.ok.inj eq <;> exact h.weaken (Nat.zero_le _)
+  | Submit tag i x y v =>
+    simp only [payloadContact,clock.dispatch] at run
+    obtain ⟨⟨_,_⟩,go,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨r,curr⟩,step,done⟩ := (returnedBind ..).mp go
+    have h := c.offeredDebit ops i source start curr ⟨x,y,v.deref⟩ step
+    have le : v.deref.val.length ≤ offeredBytes v.len := Nat.le_add_left _ _
+    cases r <;> simp only [ArrayResume.observing,bind_tc_ok] at done <;>
+      cases Result.ok.inj done <;> cases Result.ok.inj eq <;>
+      exact h.weaken (le.trans (Nat.le_add_right _ _))
+  | Prepare tag i =>
+    simp only [payloadContact,clock.dispatch] at run
+    obtain ⟨⟨_,_⟩,go,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨r,curr⟩,step,done⟩ := (returnedBind ..).mp go
+    have h := c.preparePreserves ops i arr source linked start curr step
+    simp only [ArrayResume.observing,bind_tc_ok] at done
+    cases Result.ok.inj done
+    cases Result.ok.inj eq
+    rw [h]
+    exact .same _ _
+end
+end v13_kernel

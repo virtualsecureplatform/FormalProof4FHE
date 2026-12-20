@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork Volume)
+open control (Client Account)
+noncomputable section
+
+variable {P D Q B R : Type}
+    {w u : ServiceWork} {acct next : Account}
+    {input output : Usize}
+    (be : Backend B P D Q) (key : B) (rng : control.Entropy R)
+    (m : Command P Q) (size : Option Usize) (j : Usize)
+    {slots out : Slice (Option (P × Bytes32 × D))}
+    {entropy spare : R} {ans : Option Reply}
+theorem returnedReadBytes (run : w.add_read input output = ok u) :
+    serviceBytes u = serviceBytes w + input.val + output.val := by
+  unfold ServiceWork.add_read at run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨a,ha,run⟩ := (returnedBind ..).mp run
+  obtain ⟨b,hb,run⟩ := (returnedBind ..).mp run
+  have lenA := returnedVolume ha
+  have lenB := returnedVolume hb
+  split at run <;>
+    repeat' obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  all_goals
+    cases Result.ok.inj run
+    change volumeNat a + volumeNat b + volumeNat w.offered = _
+    unfold serviceBytes
+    omega
+
+theorem returnedRegistrationBytes {installed : Bool} (run : w.add_registration installed = ok u) :
+    serviceBytes u = serviceBytes w := by
+  unfold ServiceWork.add_registration at run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj run
+    rfl
+  cases Result.ok.inj run
+  rfl
+
+def offeredSize (size : Option Usize) : ℕ := (size.map UScalar.val).getD 0
+
+theorem returnedSubmissionBytes (run : w.add_submission size = ok u) :
+    serviceBytes u = serviceBytes w + offeredSize size := by
+  unfold ServiceWork.add_submission at run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  cases size with
+  | none =>
+    cases Result.ok.inj run
+    rw [show offeredSize none = 0 by rfl,Nat.add_zero]
+    rfl
+  | some k =>
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨v,hv,run⟩ := (returnedBind ..).mp run
+    have len := returnedVolume hv
+    split at run
+    · obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+      cases Result.ok.inj run
+      simp only [serviceBytes,len,offeredSize,Option.map_some,Option.getD_some,Nat.add_assoc]
+    · cases Result.ok.inj run
+      simp only [serviceBytes,len,offeredSize,Option.map_some,Option.getD_some,Nat.add_assoc]
+end
+end v13_kernel

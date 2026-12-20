@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+theorem BilledTrace.directional (bill : BilledTrace budget start finish receipt events)
+    {z : Transfers} (ok : receipt.payload = some z) :
+    z.sent.units < 2^193 ∧ z.received.units < 2^193 := by
+  have eq := bill.traffic.units
+  rw [ok] at eq
+  have valid : LengthsAvailable events := by
+    by_contra no
+    cases (payloadReport _ _ eq).1.mpr no
+  obtain ⟨u,same,tx,rx⟩ := (payloadReport _ _ eq).2 valid
+  cases same
+  exact ⟨tx.trans_lt bill.traffic.sent,rx.trans_lt bill.traffic.received⟩
+
+theorem BilledTrace.mergeable
+    (l : BilledTrace before start mid lhs front) (r : BilledTrace after mid finish rhs back)
+    (cap : before.val + after.val ≤ U128.max) : MeasurementFits lhs rhs := by
+  have x := l.bounded
+  have y := r.bounded
+  have z := l.prepaid
+  have w := r.prepaid
+  have high : (deviceCredit start).val ≤ U128.max := by scalar_tac
+  refine ⟨?_,by omega,by omega,?_⟩
+  · have a := l.spent
+    have b := r.spent
+    unfold TickCapacity
+    simp only [clock.Ticks.toCounts,ticksOf,Ticks.total] at a b
+    omega
+  · intro a b ha hb
+    obtain ⟨tx,rx⟩ := l.directional _ _ _ _ _ ha
+    obtain ⟨toB,fromB⟩ := r.directional _ _ _ _ _ hb
+    omega
+end
+end v13_kernel

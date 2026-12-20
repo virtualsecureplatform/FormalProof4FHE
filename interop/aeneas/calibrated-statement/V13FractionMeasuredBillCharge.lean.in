@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+set_option maxHeartbeats 45000 in
+theorem controllerProgram :
+    resources.controller_cost decoded paid advice extra =
+      addResources ⟨0#u128,0#u128⟩ (controllerLines advice extra decoded paid) := by
+  simp only [resources.controller_cost,controllerLines,addResources,ResourceLine.add,
+    lift,bind_tc_ok,weightedTail]
+
+set_option maxHeartbeats 70000 in
+theorem controllerCharge :
+    ∃ out, resources.controller_cost decoded paid advice extra = ok out ∧
+      out.units = controllerUnits advice extra decoded paid := by
+  have n : (controllerLines advice extra decoded paid).length = 4 := rfl
+  obtain ⟨out,run,amount,_⟩ := addedResources ⟨0#u128,0#u128⟩
+    (controllerLines advice extra decoded paid) (by rw [n]; decide)
+  rw [controllerProgram]
+  exact ⟨out,run,amount.trans ((Nat.zero_add _).trans (controllerUnitsExact advice extra decoded paid))⟩
+end
+end v13_kernel

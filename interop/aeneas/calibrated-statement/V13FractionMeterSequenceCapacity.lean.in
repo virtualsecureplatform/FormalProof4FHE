@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable {s : S} {d z : Device T} {x : Option S} {rs : Receipts}
+    (runs : MeasuredCalls c ops source p d s rs x z)
+local notation "Chain" => MeterSegments (ArrayMachine.resume p) (Bound) (ServiceConfig.trusted c)
+    (ArrayMachine.code p) (ArrayMachine.read p)
+local notation "ProgramSteps" => Segmented (ServiceConfig.trusted c) (ArrayMachine.code p)
+    (ArrayMachine.read p) (ServiceConfig.deviceIssue c ops source p)
+
+theorem joinedTotal (someRest : rs ≠ []) (prior : ReceiptTotal rs rhs)
+    (cap : MeasurementFits lhs rhs) :
+    ∃ total, ReceiptTotal ((budget,lhs)::rs) total ∧ JoinedReceipt lhs rhs total := by
+  obtain ⟨bill,returned,all⟩ := measuredJoin lhs rhs cap
+  refine ⟨bill,prior.cons budget lhs rhs someRest ?_ cap all,all⟩
+  have ok := prior.combined
+  cases rs with
+  | nil => contradiction
+  | cons h t =>
+    rw [sumReceipts,ok,bind_tc_ok]
+    exact returned
+
+theorem receiptTail (fits : receiptFuel ((before,receipt)::rs) = budget.val) :
+    ∃ tail : U128, receiptFuel rs = tail.val ∧ before.val + tail.val = budget.val := by
+  rw [receiptFuelCons] at fits
+  have full : budget.val < 2^128 := budget.bv.isLt
+  have small : receiptFuel rs < 2^UScalarTy.U128.numBits := by
+    change receiptFuel rs < 2^128
+    omega
+  refine ⟨UScalar.ofNatCore _ small,(UScalar.ofNatCore_val_eq small).symm,?_⟩
+  rw [UScalar.ofNatCore_val_eq]
+  exact fits
+
+include spec linked runs in
+theorem MeasuredCalls.traffic (fits : receiptFuel rs = budget.val)
+    (total : ReceiptTotal rs receipt) :
+    MeasuredSegment c ops s budget x source p receipt.payload receipt.ticks d z ∧
+    ∃ rows, SegmentTraffic d z rows receipt.payload := by
+  have observed := runs.observed c ops spec arr source linked p
+  obtain ⟨r,b,t,v,run,_⟩ := observed.combined _ _ _ _ _ (budget := budget) fits
+  have ticks := Option.some.inj (Result.ok.inj (t.symm.trans total.recorded))
+  have log := Result.ok.inj (v.symm.trans total.payload)
+  rw [ticks,log] at run
+  obtain ⟨_,_,rows,_,rep⟩ := c.measuredDebit ops spec _ _ _ arr source linked p _ _ _ _ run
+  exact ⟨run,rows,rep⟩
+end
+end v13_kernel

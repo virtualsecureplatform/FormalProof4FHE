@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+def receivedCost (prepaid decodes : ℕ) :=
+  decodes + prepaid + advice.val.length + extra.val + sentBytes events + receivedBytesCount events
+
+structure BilledTrace : Prop where
+  prepaid : receipt.prepaid.val + (deviceCredit finish).val = (deviceCredit start).val
+  spent : receipt.ticks.toCounts.total ≤ receipt.decoded.val
+  bounded : receipt.decoded.val ≤ budget.val
+  traffic : SegmentTraffic start finish events receipt.payload
+
+theorem ServiceConfig.PortReport.trace
+    (delivered : c.PortReport ops state budget answer source p start finish receipt events) :
+    BilledTrace budget start finish receipt events :=
+  ⟨delivered.paid.charged,delivered.paid.counts,delivered.paid.bounded,delivered.report⟩
+
+theorem BilledTrace.priced (bill : BilledTrace budget start finish receipt events)
+    (fits : LengthsAvailable events) :
+    ∃ price, receipt.program_cost advice extra = ok (some price) ∧
+      price.units = receivedCost events advice extra
+        ((deviceCredit start).val - (deviceCredit finish).val) receipt.decoded.val ∧
+      receipt.ticks.toCounts.total + receipt.prepaid.val + advice.val.length + extra.val +
+        deviceVolume finish ≤ price.units + deviceVolume start := by
+  obtain ⟨counts,yes,tx,rx⟩ := (payloadReport _ _ bill.traffic.units).2 fits
+  obtain ⟨price,run,eq⟩ := measuredPrice advice extra receipt counts yes
+    (tx.trans_lt bill.traffic.sent) (rx.trans_lt bill.traffic.received)
+  rw [tx,rx,controllerUnits] at eq
+  have p := bill.prepaid
+  have t := bill.spent
+  have v := bill.traffic.volume
+  exact ⟨price,run,by unfold receivedCost; omega,by omega⟩
+
+theorem BilledTrace.missing (bill : BilledTrace budget start finish receipt events) :
+    receipt.program_cost advice extra = ok none ↔ ¬ LengthsAvailable events := by
+  constructor
+  · intro no valid
+    obtain ⟨_,yes,_⟩ := bill.priced budget start finish receipt events advice extra valid
+    rw [no] at yes
+    cases yes
+  · intro no
+    exact absentPrice advice extra receipt ((payloadReport _ _ bill.traffic.units).1.mpr no)
+end
+end v13_kernel

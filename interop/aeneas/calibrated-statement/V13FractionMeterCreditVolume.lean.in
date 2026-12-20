@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork Volume)
+open control (Client Account)
+noncomputable section
+
+variable {P D Q B R : Type}
+    {w u : ServiceWork} {acct next : Account}
+    {input output : Usize}
+    (be : Backend B P D Q) (key : B) (rng : control.Entropy R)
+    (m : Command P Q) (size : Option Usize) (j : Usize)
+    {slots out : Slice (Option (P × Bytes32 × D))}
+    {entropy spare : R} {ans : Option Reply}
+theorem returnedPlus {x y z : U128} (h : x + y = ok z) :
+    z.val = x.val + y.val := by
+  have eq : x.checked_add y = some z := by
+    change Option.ofResult (x + y) = _
+    rw [h]
+    rfl
+  by_cases valid : x.val + y.val ≤ U128.max
+  · obtain ⟨i,v,e⟩ := tickWord _ _ valid
+    rw [eq] at v
+    exact (congrArg UScalar.val (Option.some.inj v)).trans e
+  rw [tickOverflow _ _ valid] at eq
+  cases eq
+
+theorem returnedVolume {v z : Volume} {m : Usize} (h : v.add m = ok z) :
+    volumeNat z = volumeNat v + m.val := by
+  simp only [Volume.add,lift,bind_tc_ok] at h
+  obtain ⟨total,plus,h⟩ := (returnedBind ..).mp h
+  have sum := returnedPlus plus
+  rw [workLow,workWide] at sum
+  obtain ⟨carry,shift,out⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec total 64#i32 (by decide) (by decide))
+  have quotient : carry.val = total.val / 2^64 :=
+    out.1.trans (Nat.shiftRight_eq_div_pow total.val 64)
+  rw [shift,bind_tc_ok] at h
+  obtain ⟨hi,add,h⟩ := (returnedBind ..).mp h
+  have val := returnedPlus add
+  cases Result.ok.inj h
+  change hi.val * 2^64 + (UScalar.cast .U64 total).val = volumeNat v + m.val
+  rw [UScalar.cast_val_eq,volumeNat]
+  change hi.val * 2^64 + total.val % 2^64 = _
+  omega
+
+def serviceBytes (w : ServiceWork) :=
+  volumeNat w.raw_input + volumeNat w.raw_output + volumeNat w.offered
+end
+end v13_kernel
