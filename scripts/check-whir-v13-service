@@ -1978,7 +1978,9 @@ def main():
                        "V13FractionArrayEvaluations.lean.in", "V13FractionArrayCost.lean.in",
                        "V13FractionGatherStep.lean.in", "V13FractionGatherPath.lean.in",
                        "V13FractionGatherWritten.lean.in", "V13FractionGatherLoop.lean.in",
-                       "V13FractionGatherLayout.lean.in",
+                       "V13FractionGatherLayout.lean.in", "V13FractionGatherReader.lean.in",
+                       "V13FractionGatherKinds.lean.in", "V13FractionGatherSix.lean.in",
+                       "V13FractionGatherPick.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2997,7 +2999,9 @@ def main():
                      "HostExecution.publicArrays", "LocalCharges.publicArrays", "gatherWrite",
                      "GatherPrefix.set", "CopiedCells.set", "CopiedCells.unique", "gatherComplete",
                      "gatherRow", "gatherShapeExact", "gatherDimensions", "gatherConstants",
-                     "layoutShape", "rowLayout"):
+                     "layoutShape", "rowLayout", "engineCell", "engineRows", "coeffWorker",
+                     "borrowWorker", "ServiceConfig.gatherKey", "PbsEvaluation.gather",
+                     "PbsEvaluation.worker"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
