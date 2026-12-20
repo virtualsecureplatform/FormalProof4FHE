@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "cd7d70cbc32b8f59db461caad5c710ac1ceda95c45e8d90a62241735e58229b3"
+    registered_digest = "aaa023b188534b06f2b581278a6a367fa62edd3aad1b45f939c350c9fd2b43aa"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
-        "v13/rows/session.rs": "e4c0b26ae188fd89c1171f4248fd8a3edd6c4a9299e2fd969f15f95f14ee4565",
+        "v13/rows/session.rs": "2f2b174fd04c61030545ccb21560beff9fcb5c845d8ecd0c15a3123fd99325ca",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1833,7 +1833,8 @@ def main():
                        "V13FractionCoinTyped.lean.in", "V13FractionCoinLength.lean.in",
                        "V13FractionCoinSplice.lean.in", "V13FractionCoinVector.lean.in",
                        "V13FractionCoinLaw.lean.in", "V13FractionCoinDistribution.lean.in",
-                       "V13FractionCoinLoss.lean.in",
+                       "V13FractionCoinLoss.lean.in", "V13FractionRngBank.lean.in",
+                       "V13FractionRngDriver.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2675,7 +2676,8 @@ def main():
                      "SampledCoins.aligned", "sampleCountCons", "allPrivateWords", "flatHead",
                      "spliceEmpty", "spliceSamples", "vectorRealizes", "trialRealizes",
                      "SampledCoins.read", "privateValues", "mapElim", "privateJointLaw", "completeTrial",
-                     "padSuspension", "padTiny"):
+                     "padSuspension", "padTiny", "bankLength", "bankPosition", "bankRead", "bankSet",
+                     "bankOutside", "bankRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
