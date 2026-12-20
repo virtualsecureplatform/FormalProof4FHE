@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLogLimitStock
+import FormalProof4FHE.TFHE.PBSScreenPrefix
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1915,6 +1915,29 @@ example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : Ro
     (hu : (Cone.distinct n os).length < 2^40) :
     ¬ Logged.unpaid t 42 bits rows os 189 ≤ (Cone.distinct n os).length * (1/2^40 - 1/2^189) :=
   LogLimit.incompatible t 42 bits rows os (p := 189) Hybrid.budget42 h hu
+
+example : Endpoint.prefixes (fun b => (b.length : ℝ)) [(0,0),(0,0),(1,0)] = 6 := by
+  norm_num [Endpoint.prefixes]
+
+set_option synthInstance.maxSize 4096 in
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
+    (os : List Op) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) =
+      Offset.baseline t 42 bits rows os + Offset.correction t 42 bits rows os :=
+  Offset.exact_risk t 42 bits rows os (by decide)
+
+example (n : ℕ) (os : List Op) (h : Fiber.linked os) :
+    Screen.count n os ≤ os.length - 5294 := Screen.serial n os h
+
+set_option synthInstance.maxSize 4096 in
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
+    (os : List Op) (h : Screen.count n os = 0) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+      os.length * (1/2^40) := Screen.known t 48 bits rows os (by decide) (by decide) h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
+    (h : Screen.condition t 42 bits rows 190) :
+    Hybrid.goal t 42 bits rows := Screen.stock42 t bits rows h
 end Conventional
 
 namespace ThreeNand

@@ -4083,6 +4083,17 @@ import FormalProof4FHE.TFHE.PBSLogLimitTape
 import FormalProof4FHE.TFHE.PBSLogLimitGap
 import FormalProof4FHE.TFHE.PBSLogLimitShortfall
 import FormalProof4FHE.TFHE.PBSLogLimitStock
+import FormalProof4FHE.TFHE.PBSEndpointTest
+import FormalProof4FHE.TFHE.PBSEndpointAppend
+import FormalProof4FHE.TFHE.PBSEndpointCost
+import FormalProof4FHE.TFHE.PBSOffsetFixed
+import FormalProof4FHE.TFHE.PBSOffsetTotal
+import FormalProof4FHE.TFHE.PBSOffsetChain
+import FormalProof4FHE.TFHE.PBSScreenCover
+import FormalProof4FHE.TFHE.PBSScreenStep
+import FormalProof4FHE.TFHE.PBSScreenUnknown
+import FormalProof4FHE.TFHE.PBSScreenProgram
+import FormalProof4FHE.TFHE.PBSScreenPrefix
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

@@ -13,6 +13,56 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitScreen : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.one,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.cone_split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.correction_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.base_zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.base_mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.base_positive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.term_paid,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.interval,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.known,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.removed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.sufficient,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.reduce,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.certify,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.stock42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.stock44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.stock48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.exact_test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.linked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.countStep,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.start,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Screen.serial]
+
+private def pbsAuditCircuitOffset : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.events,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.zero_cut,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.end_cut,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.advance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.decrement,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.telescope,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.identity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.comparison,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.exact_risk,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Offset.base_le]
+
+private def pbsAuditCircuitEndpoint : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.sufficient,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.real_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.append,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.dropMean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.addShared,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.addIdeal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Endpoint.decompose]
+
 private def pbsAuditCircuitLogLimit : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.price,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.point,
@@ -6148,6 +6198,9 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitScreen,
+    pbsAuditCircuitOffset,
+    pbsAuditCircuitEndpoint,
     pbsAuditCircuitLogLimit,
     pbsAuditCircuitLogged,
     pbsAuditCircuitColumnLaw,

@@ -4185,6 +4185,71 @@ $8020\le G<2^{40}$. This is an obstruction to the whole-record test.
 It gives no lower bound on the probability of an incorrect output,
 and it does not establish tightness of any earlier size limit.
 
+##### Charging only first failures at uncovered gates
+
+[**Offset.exact_risk**](../FormalProof4FHE/TFHE/PBSOffsetChain.lean)
+uses the same [column representation](#comparing-rounded-records-one-column-at-a-time)
+without a support comparison. Let $P_G$ be the probability of at
+least one wrong output or miss of the strict radius in the original
+experiment. In a comparison sum, replace the switched mask vector by
+a uniform vector at each request, keeping the actual phase and the
+original secret, ring tape, errors and primary draws. Write $B_G$ for
+the probability of a miss in this sum. Inactive requests still run.
+The [one-step budget](../FormalProof4FHE/TFHE/PBSHybridTable.lean)
+gives $B_G\le G2^{-p}$ with $p=190,184,148$ for $d=42,44,48$,
+respectively. This follows by including accurate inactive requests
+among the comparison losses when bounding $B_G$.
+
+For each prefix of length $j$ consider **only** the records whose
+[first failure](../FormalProof4FHE/TFHE/PBSEndpointTest.lean)
+occurs at $j$. At column $i$, columns below $i$ use the comparison
+vectors and columns above $i$ use the shared table. Fix all these
+other coordinates. For each selected record $y$ reconstruct the
+requests and the cyclic intervals $I_r$ for this column, $1\le r\le j$.
+With these requests fixed, form the [signed difference](../FormalProof4FHE/TFHE/PBSOffsetFixed.lean)
+$$
+ D_i(y)=
+ \Pr_w[\forall r,\ a_i(c_r)+q_{c_r}(w)\in I_r]
+ -\prod_{r=1}^j \frac{|I_r|}{65536}.
+$$
+Sum over those records, average over the other coordinates and
+original draws, and [sum over the 630 columns](../FormalProof4FHE/TFHE/PBSOffsetTotal.lean)
+to obtain $C_j$. The [disjoint first failures](../FormalProof4FHE/TFHE/PBSEndpointAppend.lean)
+give the exact identity
+$$
+ P_G=B_G+\sum_{j=1}^G C_j.
+$$
+The terms retain both signs, even for linearly dependent requests.
+In particular there is no penalty for unreachable records that
+stay accurate. This identity alone provides no small upper bound
+for the signed sum.
+
+**Which gates can be dropped from the sum?** For $42\le d\le76$
+inspect either the whole prefix ending at a gate or its own dependency
+cone, with or without caching. Call a gate covered when any of these
+lists has size at most 2,505 or is [linked](#branching-prefixes-and-linked-continuations)
+with size at most 5,294. The [cone equality and charge](../FormalProof4FHE/TFHE/PBSScreenCover.lean)
+give $P_j-P_{j-1}\le2^{-40}$ for such a gate, so $C_j\le2^{-40}$
+as well. This uses the *joint* estimates for the selected list.
+Entirely covered circuits have $P_G\le G2^{-40}$ without any width
+limit. Repeated operands and overlapping cones use identical
+ciphertexts, including at a join.
+
+Let $U$ be the uncovered gates. When $U$ is nonempty the
+[sufficient inequality](../FormalProof4FHE/TFHE/PBSScreenUnknown.lean)
+is
+$$
+ \sum_{j\in U} C_j \le |U|2^{-40}-G2^{-p}.
+$$
+[**Screen.stock42**, **stock44** and **stock48**](../FormalProof4FHE/TFHE/PBSScreenProgram.lean)
+require it only after caching, for the remaining graphs with
+$2539<G<2^{40}$, or $5324<G<2^{40}$ for linked graphs.
+The [first 2,505 or 5,294 terms](../FormalProof4FHE/TFHE/PBSScreenPrefix.lean)
+respectively are always covered. The same file of stock results gives
+an exact criterion via the full signed sum and $B_G$. Proving the
+inequality on every remaining graph is open. The counting obstruction
+at 8,020 concerns a stronger whole-record test.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The
