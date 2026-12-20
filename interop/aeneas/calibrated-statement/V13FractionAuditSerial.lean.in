@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (u : R) (start : Fin n → R)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (host : S → HostAction S) (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+
+/-- All caps share the same chronological proof draws, public meter
+and replies. The actual capped invocation log includes all word reads. -/
+def ServiceConfig.serialChecked :=
+  ∃ slots l last y rem after closed meter t count rest bill,
+    HostExecution (c.forSalts slots) Serial host b u fuel state l last y rem after
+      closed meter t count ∧
+    SerialLedger m u after meter t ∧
+    ∀ retry : U64, CappedPrefix c Serial host meter fuel state last y b rem u after
+      l closed t count retry slots seq rest bill ∧
+      ∃ js, LocalCharges c Serial b retry u
+        ((c.forSalts slots).liveMemory y (tickets c.small (tried y) retry after)
+          (rest ++ []) ⟨rem,closed,meter⟩) js ∧
+        StreamReport m (fun _ => ()) retry (fun _ => u) js (fun _ => after) meter
+
+include total in
+theorem ServiceConfig.checkSerial
+    (run : c.serialReport tmp dst m u host b seq fuel state) :
+    c.serialChecked tmp dst m u host b seq fuel state := by
+  obtain ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,paid,bytes,supply,_⟩ := run
+  refine ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,?_⟩
+  intro retry
+  have issued := HostExecution.prefixReport c Serial host w retry seq path paid bytes supply
+  exact ⟨issued,c.cappedSerial tmp dst m total host retry _ (issued.executed [])⟩
+
+end
+end v13_kernel
