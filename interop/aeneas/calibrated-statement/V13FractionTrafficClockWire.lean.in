@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+theorem measuredSubmit (x : retained.Pair) (y : retained.ClaimedOutput) (v : Vec U8) :
+    carryResult recorded (measuredContact f endpoint (.Submit tag slot x y v) m) =
+      carryResult (recordedStep (transferUnits m.log))
+        (payloadContact f endpoint (.Submit tag slot x y v) m.inner) := by
+  obtain ⟨sent,e,sized⟩ := typedPayloadHeader v.deref.len
+  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+    V13_kernelClockEndpoint.submit,bothCiphertexts,submissionWords,lift,e,bind_tc_ok]
+  cases endpoint.submit m.inner slot ⟨x,y,v.deref⟩ with
+  | fail | div => rfl
+  | ok z =>
+    obtain ⟨reply,next⟩ := z
+    obtain ⟨len,h,amount⟩ := replyPayloadExact reply
+    obtain ⟨log,ea,bill⟩ := transferAppend m.log (some sent) (some len)
+    simp only [Option.map_some,sized,amount] at bill
+    simp only [bind_tc_ok,h,ea]
+    cases reply <;>
+      simp only [carryResult,recorded,recordedStep,bind_tc_ok,ArrayResume.callbacks,
+        ArrayResume.observing,Option.map_some,Option.map_none,PayloadStep.apply,bill,outbound]
+    all_goals rfl
+
+theorem measuredRead (x y : Vec U8) :
+    carryResult recorded (measuredContact f endpoint (.Read tag x y) m) =
+      carryResult (recordedStep (transferUnits m.log))
+        (payloadContact f endpoint (.Read tag x y) m.inner) := by
+  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+    V13_kernelClockEndpoint.read,lift,bind_tc_ok]
+  cases endpoint.read m.inner x.deref y.deref_mut.1 with
+  | fail | div => rfl
+  | ok z =>
+    obtain ⟨reply,next,buf⟩ := z
+    cases reply with
+    | none =>
+      obtain ⟨_,ea,bill⟩ := transferAppend m.log (some (UScalar.cast .U128 x.deref.len))
+        (some (UScalar.cast .U128 0#usize))
+      simp only [Option.map_some,workWide] at bill
+      simp only [core.option.Option.is_some,Option.isSome_none,Bool.false_eq_true,ite_false,carryResult,recorded,recordedStep,
+        bind_tc_ok,ea,Option.map_none,PayloadStep.apply,bill,outbound]
+      rfl
+    | some u =>
+      obtain ⟨_,ea,bill⟩ := transferAppend m.log (some (UScalar.cast .U128 x.deref.len))
+        (some (UScalar.cast .U128 buf.len))
+      simp only [Option.map_some,workWide] at bill
+      simp only [core.option.Option.is_some,Option.isSome_some,ite_true,carryResult,recorded,recordedStep,
+        bind_tc_ok,ea,ArrayResume.callbacks,ArrayResume.observing,Option.map_some,
+        PayloadStep.apply,bill,outbound]
+      rfl
+end
+end v13_kernel

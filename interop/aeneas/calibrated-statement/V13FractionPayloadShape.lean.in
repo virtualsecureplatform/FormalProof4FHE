@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem payloadBytes (v : body.Fields) :
+    (fieldsBytes v).length = 8 + v.prefix.val.length + countedBody v.body := by
+  rw [← wireCountedBody,registeredFields,registeredWire,List.length_append,List.length_append,
+    littleEndian_length,octets,List.length_map]
+  rfl
+
+theorem payloadFits {x : U128} (n : ℕ) (eq : x.val = n) :
+    (if x > UScalar.cast .U128 core.num.Usize.MAX then none
+      else some (UScalar.cast .Usize x)) = sizeOption n := by
+  have limit : (UScalar.cast .U128 core.num.Usize.MAX).val = Usize.max := by
+    rw [workWide]
+    scalar_tac
+  split
+  · exact (sizeOptionNone (by scalar_tac)).symm
+  · have same : (UScalar.cast .Usize x).val = n := by
+      rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (by scalar_tac)]
+      exact eq
+    rw [← same,sizeOptionSome]
+end
+end v13_kernel

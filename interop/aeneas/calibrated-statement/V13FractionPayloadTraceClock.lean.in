@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+
+variable (used : Ticks) (after : Meter E) (entries : List PayloadStep)
+theorem measuredSteps
+    (run : runClock key code (measuredContact f endpoint) fuel state ticks m =
+      ok (reply,used,after)) :
+    ∃ changes, PayloadTrace f endpoint key code fuel state ticks m.inner reply used after.inner
+      changes ∧ transferUnits after.log = accumulatePayload (transferUnits m.log) changes := by
+  induction fuel generalizing state ticks m with
+  | zero =>
+    rw [runClock] at run
+    cases Result.ok.inj run
+    exact ⟨[],.exhausted,rfl⟩
+  | succ k ih =>
+    rw [runClock] at run
+    cases e : code state with
+    | halt =>
+      rw [e] at run
+      cases Result.ok.inj run
+      exact ⟨[],.halt e,rfl⟩
+    | step t =>
+      rw [e] at run
+      obtain ⟨ls,path,count⟩ := ih m t (ticks.add 1 0 0) run
+      exact ⟨ls,.step e path,count⟩
+    | lookup g =>
+      rw [e] at run
+      obtain ⟨ls,path,count⟩ := ih m (g key) (ticks.add 0 1 0) run
+      exact ⟨ls,.lookup e path,count⟩
+    | contact q =>
+      rw [e] at run
+      obtain ⟨⟨answer,mid⟩,paid,next⟩ := (returnedBind _ _ _).mp run
+      obtain ⟨item,h,_,bill⟩ := measuredContactReceipt f endpoint q m answer paid
+      cases answer with
+      | none =>
+        cases Result.ok.inj next
+        exact ⟨[item],.denied e h,bill⟩
+      | some t =>
+        obtain ⟨ls,path,count⟩ := ih mid t (ticks.add 0 0 1) next
+        rw [bill] at count
+        exact ⟨item::ls,.contact e h path,count⟩
+end
+end v13_kernel

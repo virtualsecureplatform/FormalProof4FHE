@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+def ServiceConfig.meterAccess : clock.Access (Meter (Device T)) S Q (clock.Request A) :=
+  traffic.MeterPort.Insts.V13_kernelClockAccessSQRequest (c.deviceStorage ops) source
+    (spongeRaw ops) p.inspector p.resume.callbacks
+
+def ServiceConfig.meterIssue := measuredContact p.resume (Bound)
+
+theorem ServiceConfig.meterAccessExact :
+    c.meterAccess ops source p = accessDevice c.trusted p.read (c.meterIssue ops source p) := rfl
+
+theorem ServiceConfig.meterIssueExact :
+    IssuesMatch Meter.inner (c.meterIssue ops source p) (c.deviceIssue ops source p) :=
+  fun req m => measuredErases p.resume (Bound) req m
+
+theorem ServiceConfig.measureSame :
+    clock.run (instructionSource p.code) (c.activePort ops source p) meter.inner state budget =
+      carryResult (mapRun Meter.inner)
+        (clock.run (instructionSource p.code) (c.meterAccess ops source p) meter state budget) := by
+  rw [meterAccessExact,activePortExact]
+  exact (c.meterIssueExact ops source p).run c.trusted state budget p.code p.read _ _ _ meter
+end
+end v13_kernel

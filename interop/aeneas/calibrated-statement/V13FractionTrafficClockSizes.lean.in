@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+/-- The program pays for the pair on registration and for both inputs,
+the claimed output and all proof fields on submission. A typed record
+can in principle exceed the addressable length of its encoding. -/
+def proofPayload (n : ℕ) (v : body.Fields) : Option ℕ :=
+  if (fieldsBytes v).length ≤ Usize.max then some (n + (fieldsBytes v).length) else none
+
+def typedPayload : Option ℕ :=
+  match cmd with
+  | .Register _ => some (8 * 1458)
+  | .Submit q => proofPayload (8 * (1458+729)) q.request.proof
+
+def preparedPayload : Option ℕ :=
+  match proof with
+  | none => some 0
+  | some q => proofPayload (8*729) q.proof
+
+def replyPayload : ℕ :=
+  match answer with
+  | some (.Issued ..) => 32 + 64 * (16 + 13 + 18 + 25 + 23)
+  | some (.Decision ..) => 1
+  | _ => 0
+
+def offeredBytes (n : Usize) : ℕ := 8 * (1458+729) + n.val
+
+theorem proofPayloadSized (n : ℕ) (v : body.Fields) :
+    proofPayload n v = (sizeOption (fieldsBytes v).length).map (fun k => n+k.val) := by
+  rw [proofPayload,sizeOption]
+  split
+  · rename_i le
+    simp only [Option.map_some]
+    congr 2
+  · rfl
+end
+end v13_kernel

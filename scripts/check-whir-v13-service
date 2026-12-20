@@ -57,12 +57,12 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "2d3fff24437a76ea31f9bd1a3740465c11fda9affd15b28f54de9c4ceedc3549",
+        "v13.rs": "b170899e991233d0c157cabe023fbb06db447471b740fa934ffe7ddfee33f0d5",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "2f81b3c6e0f74a19362d4678a8a999050e3288c5d71fbac996131e1cf840423a",
         "v13/rows.rs": "8f24ee1ed5a5a65ecd333c95cc9892aa4b98ca01aab25f6552357e4f9ed4c228",
-        "v13/rows/session.rs": "eecd1cdbde351801c10a1f0852dff3c45881b76953f9c0621c0b3811584f14c9",
+        "v13/rows/session.rs": "f81f77175faa3dd7145ad8a7ef45fa453bbee35da7e5ee4ffb65e33620a1ebe6",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2414,6 +2414,25 @@ def main():
                        "V13FractionDeviceHistoryPrefix.lean.in",
                        "V13FractionDeviceHistoryCoverage.lean.in", "V13FractionDeviceRateSerial.lean.in",
                        "V13FractionDeviceRateIndexed.lean.in", "V13FractionDeviceRateAdvice.lean.in",
+                       "V13FractionPayloadSize.lean.in", "V13FractionPayloadPaths.lean.in",
+                       "V13FractionPayloadShape.lean.in", "V13FractionPayloadMath.lean.in",
+                       "V13FractionPayloadRagged.lean.in", "V13FractionPayloadOpening.lean.in",
+                       "V13FractionPayloadCount.lean.in", "V13FractionPayloadWriter.lean.in",
+                       "V13FractionTransferCostWord.lean.in", "V13FractionTransferCostTotal.lean.in",
+                       "V13FractionTransferCostSum.lean.in", "V13FractionTransferCostParts.lean.in",
+                       "V13FractionTrafficClockSizes.lean.in", "V13FractionTrafficClockExact.lean.in",
+                       "V13FractionTrafficClockUpdate.lean.in", "V13FractionTrafficClockMark.lean.in",
+                       "V13FractionTrafficClockTyped.lean.in", "V13FractionTrafficClockWire.lean.in",
+                       "V13FractionTrafficClockPlain.lean.in", "V13FractionMeteredRunAccess.lean.in",
+                       "V13FractionMeteredRunBegin.lean.in", "V13FractionMeteredRunBound.lean.in",
+                       "V13FractionMeteredRunContact.lean.in", "V13FractionMeteredRunMeasured.lean.in",
+                       "V13FractionPayloadTracePath.lean.in", "V13FractionPayloadTraceClock.lean.in",
+                       "V13FractionPayloadTraceCalls.lean.in", "V13FractionPayloadTraceCapacity.lean.in",
+                       "V13FractionPayloadTraceComplete.lean.in", "V13FractionPayloadTraceExact.lean.in",
+                       "V13FractionPayloadSplitList.lean.in", "V13FractionPayloadSplitContinue.lean.in",
+                       "V13FractionPayloadSplitAppend.lean.in", "V13FractionPayloadSplitSingle.lean.in",
+                       "V13FractionPayloadSplitSeries.lean.in", "V13FractionPayloadSplitReport.lean.in",
+                       "V13FractionPayloadSplitFinish.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3879,7 +3898,31 @@ def main():
                      "ServiceConfig.runDeviceIff", "deviceSegmentsExact", "ArrayReturn.onDevice",
                      "ArrayCut.onDevice", "ArrayCoverage.onDevice", "serialDeviceSubset",
                      "registeredDeviceSerial", "indexedDeviceSubset", "registeredDeviceIndexed",
-                     "serialDeviceWithAdvice", "indexedDeviceWithAdvice"):
+                     "serialDeviceWithAdvice", "indexedDeviceWithAdvice", "sizeOptionSome",
+                     "sizeOptionNone", "sizeOptionAdd", "payloadPathLoop", "payloadPaths", "payloadBytes",
+                     "payloadFits", "payloadAdd", "payloadTimes", "payloadVec", "payloadVecBound",
+                     "payloadRow", "payloadBaseBound", "payloadBase", "payloadOpeningBound",
+                     "payloadOpening", "payloadSizeExact", "sizeOptionEq", "payloadSizeSome",
+                     "payloadEncoded", "ProperTransfer.payload", "wideUnder", "wideCarry",
+                     "wideUnitsBound", "wideChecked", "wideCheckedSum", "wideExceeded", "wideUnitsUnique",
+                     "transferSingle", "transferPairUnits", "transferSum", "transferExceeded",
+                     "proofPayloadSized", "bothCiphertexts", "submissionWords", "responseWords",
+                     "typedPayloadHeader", "typedPayloadExact", "preparedPayloadExact",
+                     "replyPayloadExact", "checkedTransfers", "transferAppend", "measuredExecute",
+                     "measuredPrepare", "measuredSubmit", "measuredRead", "measuredPayload",
+                     "payloadErases", "measuredErases", "ServiceConfig.meterAccessExact",
+                     "ServiceConfig.meterIssueExact", "ServiceConfig.measureSame", "emptyTransferUnits",
+                     "freshMeter", "ServiceConfig.runMeasuredExact", "meterReturned",
+                     "ServiceConfig.measureIff", "payloadAtMost", "proofPayloadBound", "outboundBound",
+                     "preparedPayloadBound", "replyPayloadBound", "observedBound", "payloadContactBound",
+                     "measuredContactReceipt", "measuredSteps", "PayloadTrace.calls",
+                     "PayloadTrace.bounded", "boundedOrZero", "transferLimits", "PayloadTrace.limits",
+                     "payloadLost", "lengthsCons", "payloadComplete", "PayloadTrace.counted",
+                     "transferHasValues", "transferUnavailable", "payloadReport", "PayloadTrace.history",
+                     "stayingHalted", "PayloadTrace.continuing", "PayloadTrace.unique", "amountsAppend",
+                     "joinPayloads", "observeSegment", "addNoTraffic", "MeterSegments.plain",
+                     "MeterSegments.report", "transferUnitsUnique", "observePlain",
+                     "MeterSegments.combined"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+variable (x y : WeightedCost)
+theorem wideCheckedSum (fit : x.units + y.units < 2^256) :
+    ∃ out, traffic.WeightedCost.checked_sum x y = ok (some out) ∧
+      out.units = x.units + y.units := by
+  obtain ⟨_|out,h,e⟩ := wideChecked x y
+  · exact False.elim ((Nat.not_le.mpr fit) e)
+  · exact ⟨out,h,e⟩
+
+theorem wideExceeded :
+    traffic.WeightedCost.checked_sum x y = ok none ↔ 2^256 ≤ x.units + y.units := by
+  obtain ⟨_|out,h,e⟩ := wideChecked x y
+  · exact iff_of_true h e
+  · have cap := wideUnitsBound out
+    have eq : out.units = x.units + y.units := e
+    rw [h]
+    exact iff_of_false (by intro k; cases k) (by omega)
+
+theorem wideUnitsUnique (eq : x.units = y.units) : x = y := by
+  obtain ⟨lo,hi⟩ := x
+  obtain ⟨bottom,top⟩ := y
+  simp only [WeightedCost.units] at eq
+  have a : lo.val ≤ U128.max := by scalar_tac
+  have b : bottom.val ≤ U128.max := by scalar_tac
+  rw [U128.max_eq] at a b
+  have h : lo = bottom := UScalar.eq_of_val_eq (by omega)
+  have t : hi = top := UScalar.eq_of_val_eq (by omega)
+  rw [h,t]
+end
+end v13_kernel

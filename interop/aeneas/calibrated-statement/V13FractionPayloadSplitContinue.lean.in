@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+
+open scoped Classical
+include trace in
+theorem PayloadTrace.continuing {t : S} (resume : reply = some t)
+    {more : ℕ} {tail : List PayloadStep}
+    (rest : payloadHistory f endpoint key code more t next = ok tail) :
+    payloadHistory f endpoint key code (fuel+more) state d = ok (entries++tail) := by
+  induction trace with
+  | exhausted =>
+    cases resume
+    rw [Nat.zero_add,List.nil_append]
+    exact rest
+  | halt stop =>
+    cases resume
+    rw [stayingHalted _ stop] at rest
+    rw [stayingHalted _ stop,← Result.ok.inj rest,List.nil_append]
+  | step step _ ih | lookup step _ ih =>
+    rw [Nat.succ_add,payloadHistory,step]
+    exact ih resume rest
+  | denied => contradiction
+  | contact step h _ ih =>
+    rw [Nat.succ_add]
+    simp only [payloadHistory,step,h,bind_tc_ok,ih resume rest,List.cons_append]
+
+include trace in
+theorem PayloadTrace.unique {other : List PayloadStep} {out : E} {answer : Option S}
+    {r t : Ticks} (second : PayloadTrace f endpoint key code fuel state r d answer t out other) :
+    entries = other := Result.ok.inj (trace.history.symm.trans second.history)
+end
+end v13_kernel

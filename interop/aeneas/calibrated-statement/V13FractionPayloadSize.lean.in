@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+/-- Report an unrepresentable structural size without truncation. -/
+def sizeOption (n : ℕ) : Option Usize :=
+  if h : n ≤ Usize.max then some (Usize.ofNatCore n (by scalar_tac)) else none
+
+theorem sizeOptionSome (n : Usize) : sizeOption n.val = some n := by
+  have cap : n.val ≤ Usize.max := by scalar_tac
+  rw [sizeOption,dite_eq_left cap]
+  exact congrArg some (UScalar.eq_of_val_eq (by scalar_tac))
+
+theorem sizeOptionNone {n : ℕ} (h : Usize.max < n) : sizeOption n = none := by
+  rw [sizeOption,dite_eq_right (Nat.not_le.mpr h)]
+
+theorem sizeOptionAdd (a b : Usize) :
+    Usize.checked_add a b = sizeOption (a.val + b.val) := by
+  have h := Usize.checked_add_bv_spec a b
+  cases e : Usize.checked_add a b with
+  | none =>
+    rw [e] at h
+    exact (sizeOptionNone h).symm
+  | some n =>
+    rw [e] at h
+    rw [← h.2.1,sizeOptionSome]
+end
+end v13_kernel

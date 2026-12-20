@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem payloadBaseBound (v : body.Base) (cells : Usize)
+    (fit : cellTotal v.paths.val = cells.val) : countedBase v < 400 * 2^64 := by
+  rw [countedBase,fit,wireFourItems v.rows]
+  simp only [cellTotal,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]
+  have r0 := payloadVecBound (wireAtFour v.rows 0)
+  have r1 := payloadVecBound (wireAtFour v.rows 1)
+  have r2 := payloadVecBound (wireAtFour v.rows 2)
+  have r3 := payloadVecBound (wireAtFour v.rows 3)
+  have := workUsizeSmall cells
+  have masks := payloadVecBound v.masks
+  have paths := payloadVecBound v.paths
+  have hashes := payloadVecBound v.mask_path
+  omega
+
+theorem payloadBase (v : body.Base) (cells : Usize)
+    (fit : cellTotal v.paths.val = cells.val) :
+    WideLength (traffic.base_bytes v cells) (countedBase v) := by
+  have bound := payloadBaseBound v cells fit
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  rw [countedBase,fit,wireFourItems v.rows] at bound ⊢
+  simp only [cellTotal,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at bound ⊢
+  have v0 := payloadVec (wireAtFour v.rows 0)
+  have v1 := payloadVec (wireAtFour v.rows 1)
+  have v2 := payloadVec (wireAtFour v.rows 2)
+  have v3 := payloadVec (wireAtFour v.rows 3)
+  obtain ⟨_,e1,n1⟩ := payloadAdd v0 v1 (by omega)
+  obtain ⟨_,e2,n2⟩ := payloadAdd n1 v2 (by omega)
+  obtain ⟨_,e3,n3⟩ := payloadAdd n2 v3 (by omega)
+  obtain ⟨_,e4,n4⟩ := payloadTimes (show (32#u128).val = 32 from rfl) n3 (by omega)
+  obtain ⟨_,e5,n5⟩ := payloadTimes (show (128#u128).val = 128 from rfl)
+    (payloadVec v.masks) (by omega)
+  obtain ⟨_,e6,n6⟩ := payloadAdd n4 n5 (by omega)
+  obtain ⟨_,e7,n7⟩ := payloadTimes (show (8#u128).val = 8 from rfl)
+    (payloadVec v.paths) (by omega)
+  obtain ⟨_,e8,n8⟩ := payloadAdd n6 n7 (by omega)
+  obtain ⟨_,e9,n9⟩ := payloadTimes (show (64#u128).val = 64 from rfl)
+    (workWide cells) (by omega)
+  obtain ⟨_,e10,n10⟩ := payloadAdd n8 n9 (by omega)
+  obtain ⟨_,e11,n11⟩ := payloadTimes (show (64#u128).val = 64 from rfl)
+    (payloadVec v.mask_path) (by omega)
+  obtain ⟨r,e12,n12⟩ := payloadAdd n10 n11 (by omega)
+  refine ⟨r,?_,by omega⟩
+  simp only [traffic.base_bytes,lift,bind_tc_ok,
+    payloadRow v.rows 0#usize 0 rfl,payloadRow v.rows 1#usize 1 rfl,
+    payloadRow v.rows 2#usize 2 rfl,payloadRow v.rows 3#usize 3 rfl,
+    e1,e2,e3,e4,e5,e6,e7,e8,e9,e10,e11,e12]
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem sizeOptionEq (n : ℕ) (x : Usize) : sizeOption n = some x ↔ n = x.val := by
+  constructor
+  · unfold sizeOption
+    split
+    · intro e
+      cases Option.some.inj e
+      scalar_tac
+    · intro e
+      contradiction
+  · rintro rfl
+    exact sizeOptionSome x
+
+theorem payloadSizeSome (v : body.Fields) (n : Usize) :
+    traffic.Fields.payload_size v = ok (some n) ↔ (fieldsBytes v).length = n.val := by
+  rw [payloadSizeExact,Result.ok.injEq,sizeOptionEq]
+
+theorem payloadEncoded (v : body.Fields) (n : Usize) (w : Vec U8)
+    (count : traffic.Fields.payload_size v = ok (some n))
+    (write : transport.encode_fields v = ok (some w)) :
+    w.val.length = n.val := by
+  rw [payloadSizeSome] at count
+  obtain ⟨out,hw,_,data⟩ := wireEncodeFields v (by rw [count]; scalar_tac)
+  have q := (data w (Result.ok.inj (hw.symm.trans write))).1
+  rw [← q,octets,List.length_map] at count
+  exact count
+
+theorem ProperTransfer.payload {s : Slice U8} {v : body.Fields} (h : ProperTransfer s v) :
+    traffic.Fields.payload_size v = ok (some s.len) := by
+  rw [payloadSizeSome,← h.2,octets,List.length_map]
+  rfl
+end
+end v13_kernel

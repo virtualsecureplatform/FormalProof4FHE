@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+variable (x y : WeightedCost)
+def CostOrOverflow (out : Option WeightedCost) (n : ℕ) : Prop :=
+  match out with
+  | none => 2^256 ≤ n
+  | some cost => cost.units = n
+
+theorem wideChecked : ∃ out, traffic.WeightedCost.checked_sum x y = ok out ∧
+    CostOrOverflow out (x.units + y.units) := by
+  have max : U128.max = 2^128-1 := by scalar_tac
+  by_cases top : x.high.val + y.high.val ≤ U128.max
+  · obtain ⟨hi,eh,hv⟩ := tickWord _ _ top
+    by_cases bot : x.low.val + y.low.val ≤ U128.max
+    · obtain ⟨lo,el,lv⟩ := tickWord _ _ bot
+      refine ⟨some ⟨lo,hi⟩,?_,?_⟩
+      · simp only [traffic.WeightedCost.checked_sum,eh,el,lift,bind_tc_ok]
+      · simp only [CostOrOverflow,WeightedCost.units]
+        omega
+    have el := tickOverflow _ _ bot
+    have one : (1#u128).val = 1 := rfl
+    by_cases next : hi.val + (1#u128).val ≤ U128.max
+    · obtain ⟨upper,ec,cv⟩ := tickWord _ _ next
+      obtain ⟨u,v,z,eu,ev,ez,vz⟩ := wideCarry _ _ bot
+      refine ⟨some ⟨z,upper⟩,?_,?_⟩
+      · simp only [traffic.WeightedCost.checked_sum,eh,el,ec,eu,ev,ez,lift,bind_tc_ok]
+      · simp only [CostOrOverflow,WeightedCost.units]
+        omega
+    · have ec := tickOverflow _ _ next
+      refine ⟨none,?_,?_⟩
+      · simp only [traffic.WeightedCost.checked_sum,eh,el,ec,lift,bind_tc_ok]
+      · simp only [CostOrOverflow,WeightedCost.units]
+        omega
+  · have eh := tickOverflow _ _ top
+    refine ⟨none,?_,?_⟩
+    · simp only [traffic.WeightedCost.checked_sum,eh,lift,bind_tc_ok]
+    · simp only [CostOrOverflow,WeightedCost.units]
+      omega
+end
+end v13_kernel

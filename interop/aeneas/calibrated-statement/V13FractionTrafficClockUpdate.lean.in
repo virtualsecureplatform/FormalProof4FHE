@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+abbrev PayloadLog := Option (ℕ × ℕ)
+
+def transferUnits : PayloadLog :=
+  log.map fun x => (x.sent.units,x.received.units)
+
+def increasePayload (total : PayloadLog) (sent received : Option ℕ) : PayloadLog :=
+  match total,sent,received with
+  | some (s,r),some x,some y =>
+    if s+x < 2^256 ∧ r+y < 2^256 then some (s+x,r+y) else none
+  | _,_,_ => none
+
+theorem checkedTransfers (x y : Transfers) :
+    ∃ out, x.checked_sum y = ok out ∧
+      transferUnits out = increasePayload (transferUnits (some x)) (some y.sent.units)
+        (some y.received.units) := by
+  simp only [transferUnits,increasePayload,Option.map_some]
+  split
+  · rename_i fit
+    obtain ⟨z,e,a,b⟩ := transferSum x y fit.1 fit.2
+    exact ⟨some z,e,by simp only [Option.map_some,a,b]⟩
+  · rename_i full
+    refine ⟨none,(transferExceeded x y).2 ?_,rfl⟩
+    omega
+
+theorem transferAppend :
+    ∃ out, traffic.append log a b = ok out ∧
+      transferUnits out = increasePayload (transferUnits log)
+        (a.map UScalar.val) (b.map UScalar.val) := by
+  cases log with
+  | none => exact ⟨none,rfl,rfl⟩
+  | some x =>
+    cases a with
+    | none => exact ⟨none,rfl,rfl⟩
+    | some u =>
+      cases b with
+      | none => exact ⟨none,rfl,rfl⟩
+      | some v =>
+        obtain ⟨out,e,same⟩ := checkedTransfers x (transferPair u v)
+        rw [(transferPairUnits u v).1,(transferPairUnits u v).2] at same
+        exact ⟨out,e,same⟩
+end
+end v13_kernel

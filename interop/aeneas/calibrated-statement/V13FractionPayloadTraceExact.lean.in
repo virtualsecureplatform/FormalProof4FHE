@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+
+open scoped Classical
+def payloadTotals (rows : List PayloadStep) : PayloadLog :=
+  if LengthsAvailable rows then some (sentBytes rows,receivedBytesCount rows) else none
+
+include trace in
+theorem PayloadTrace.counted (cap : fuel ≤ U128.max) :
+    accumulatePayload (some (0,0)) entries = payloadTotals entries := by
+  have room := trace.limits cap
+  rw [payloadComplete _ _ _ (by omega) (by omega)]
+  simp only [Nat.zero_add,payloadTotals]
+
+theorem transferHasValues (log : Option Transfers) (s r : ℕ) :
+    transferUnits log = some (s,r) ↔
+      ∃ z, log = some z ∧ z.sent.units = s ∧ z.received.units = r := by
+  cases log <;> simp [transferUnits]
+
+theorem transferUnavailable (log : Option Transfers) :
+    transferUnits log = none ↔ log = none := by
+  cases log <;> simp [transferUnits]
+
+theorem payloadReport (log : Option Transfers) (rows : List PayloadStep)
+    (totals : transferUnits log = payloadTotals rows) :
+    (log = none ↔ ¬ LengthsAvailable rows) ∧
+    (LengthsAvailable rows → ∃ z, log = some z ∧ z.sent.units = sentBytes rows ∧
+      z.received.units = receivedBytesCount rows) := by
+  unfold payloadTotals at totals
+  split at totals
+  · rename_i available
+    obtain ⟨z,h,a,b⟩ := (transferHasValues _ _ _).mp totals
+    exact ⟨iff_of_false (by rw [h]; simp) (not_not.mpr available),fun _ => ⟨z,h,a,b⟩⟩
+  · rename_i missing
+    exact ⟨iff_of_true ((transferUnavailable _).mp totals) missing,
+      fun ok => False.elim (missing ok)⟩
+end
+end v13_kernel

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+
+open WhirHonestNativePublic (Trusted)
+
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords) (key : Trusted)
+    (decode : S → clock.Instruction S Q (clock.Request A)) (read : Q → Trusted → S)
+    {state : S} {d out : E} {cuts : Segments} {logs : List (Option Transfers)} {answer : Option S}
+    (path : MeterSegments f endpoint key decode read d state cuts logs answer out)
+local notation "Plain" => (fun q x => clock.dispatch (ArrayResume.callbacks f) endpoint x q)
+local notation "Program" => liftInstruction decode read
+theorem transferUnitsUnique : Function.Injective transferUnits := by
+  intro a b eq
+  cases a with
+  | none => exact ((transferUnavailable b).mp eq.symm).symm
+  | some x =>
+    obtain ⟨y,byEq,ys,yr⟩ := (transferHasValues b x.sent.units x.received.units).mp eq.symm
+    have hs := wideUnitsUnique _ _ ys
+    have hr := wideUnitsUnique _ _ yr
+    rw [byEq]
+    exact congrArg some (congrArg₂ Transfers.mk hs.symm hr.symm)
+
+theorem observePlain {budget : U128} {r : clock.Ticks}
+    (h : clock.run (instructionSource decode) (accessDevice key read Plain)
+       d state budget = ok ((answer,r),out)) :
+    ∃! bill, measureSegment f endpoint key state d answer out decode read budget r bill := by
+  have law : IssuesMatch Meter.inner (measuredContact f endpoint) Plain :=
+    fun q m => measuredErases f endpoint q m
+  have eq := law.run key state budget decode read _ _ _ ⟨d,some emptyTransfer⟩
+  exact (meterReturned answer _ r out).mp (eq.symm.trans h)
+
+include path in
+theorem MeterSegments.combined {budget : U128} (fit : segmentFuel cuts = budget.val) :
+    ∃ r bill, segmentTicks cuts = ok (some r) ∧ sumReports logs = ok bill ∧
+      measureSegment f endpoint key state d answer out decode read budget r bill ∧
+      r.toCounts.total = segmentSpent cuts := by
+  obtain ⟨clean,_⟩ := path.plain f endpoint key decode read
+  obtain ⟨r,⟨sum,whole,cost⟩,_⟩ := clean.combined key decode read Plain fit
+  obtain ⟨bill,exec,_⟩ := observePlain f endpoint key decode read whole
+  obtain ⟨_,rows,tr,amount⟩ := observeSegment _ _ _ _ _ _ _ _ _ _ _ _ exec
+  obtain ⟨xs,report,hist,seen,eq,_⟩ := path.report f endpoint key decode read
+    (by rw [fit]; scalar_tac)
+  rw [fit] at hist
+  have same := Result.ok.inj (hist.symm.trans tr.history)
+  rw [same,← amount] at eq
+  have found := transferUnitsUnique eq
+  rw [found] at seen
+  exact ⟨r,bill,sum,seen,exec,cost⟩
+end
+end v13_kernel

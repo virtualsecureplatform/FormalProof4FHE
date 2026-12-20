@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+/-- One endpoint invocation, before combining with other transfers. -/
+structure PayloadStep where
+  sent : Option ℕ
+  received : Option ℕ
+
+def outbound : Option ℕ :=
+  match req with
+  | .Read _ input _ => some input.val.length
+  | .Execute _ _ command => typedPayload command
+  | .Submit _ _ _ _ fields => some (offeredBytes fields.len)
+  | .Prepare .. => some 0
+
+def ArrayResume.observing (resume : ArrayResume A S) :
+    clock.Resume A (S × Option ℕ) PacketWords where
+  read t out := ok (resume.read t out,some out.val.length)
+  response t r := ok (resume.response t r,some (replyPayload (some r)))
+  prepared t q := ok (resume.prepared t q,preparedPayload q)
+
+def payloadContact (state : E) : Result ((Option S × E) × PayloadStep) := do
+  let (reply,next) ← clock.dispatch f.observing endpoint state req
+  let amount := match reply with
+    | none => some 0
+    | some r => r.2
+  ok ((reply.map Prod.fst,next),⟨outbound req,amount⟩)
+
+def measuredContact (state : Meter E) :=
+  clock.dispatch f.callbacks (V13_kernelClockEndpoint endpoint) state req
+
+def recorded (z : Option S × Meter E) := ((z.1,z.2.inner),transferUnits z.2.log)
+
+def PayloadStep.apply (v : PayloadStep) (before : PayloadLog) :=
+  increasePayload before v.sent v.received
+
+def recordedStep (initial : PayloadLog) (z : (Option S × E) × PayloadStep) :=
+  (z.1,z.2.apply initial)
+end
+end v13_kernel
