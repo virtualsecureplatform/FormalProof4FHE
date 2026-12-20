@@ -2141,6 +2141,10 @@ def main():
                        "V13FractionAttemptInputReply.lean.in", "V13FractionAttemptInputShift.lean.in",
                        "V13FractionAttemptInputMiddle.lean.in", "V13FractionAttemptInputFinish.lean.in",
                        "V13FractionAttemptInputFirst.lean.in", "V13FractionAttemptInputStart.lean.in",
+                       "V13FractionAttemptInputInstance.lean.in",
+                       "V13FractionAttemptInputInstanceDraw.lean.in",
+                       "V13FractionAttemptInputMatrix.lean.in", "V13FractionAttemptInputBatch.lean.in",
+                       "V13FractionAttemptInputBridge.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3365,7 +3369,10 @@ def main():
                      "inputIndices", "inputNonce", "inputGamma", "inputReply", "inputRoot", "afterShift",
                      "afterReply", "inputMiddle", "inputRemaining", "inputTerminal", "inputLast",
                      "InputSpec.carry", "inputFirstRoot", "inputFirstShift", "inputRounds",
-                     "inputFirstFold", "InputSpec.widen"):
+                     "inputFirstFold", "InputSpec.widen", "instanceRootsSize", "instancePayloadSize",
+                     "inputMaskDraw", "inputBetaDraw", "inputBeta", "inputMatrix", "inputPacked",
+                     "inputCompact", "inputOpen", "inputMode", "inputSendEta", "inputEta",
+                     "batchPreserves", "mixPreserves", "inputCombine"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
