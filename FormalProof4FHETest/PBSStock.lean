@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSStairMass
+import FormalProof4FHE.TFHE.PBSPanelRepeat
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1745,6 +1745,17 @@ example {L : Nibble.HistoryLog} {c : Native.Cipher} (h : Stair.realizes L 13)
     Pinned.ready Stair.siteAt L 13 c ∧
       ∀ d, Nibble.silent L 13 d → Gates.Renew.Direct.coeff c d = 0 :=
   Stair.separate h hc
+
+-- The last gate reads the first bootstrapped ciphertext twice.
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 28 → Bool) :
+    0 < (stockLaw rows 28).real (Set.ofPred (Panel.event t b)) :=
+  Panel.positive rows t b
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 28 → Bool) :
+    (stockLaw rows 28).real (Set.ofPred (Panel.missed t 42 b)) ≤ 1/2^149 ∧
+    (stockLaw rows 28).real (Set.ofPred (Panel.missed t 44 b)) ≤ 1/2^151 ∧
+    (stockLaw rows 28).real (Set.ofPred (Panel.missed t 48 b)) ≤ 1/2^115 :=
+  ⟨Panel.at42 rows t b,Panel.at44 rows t b,Panel.at48 rows t b⟩
 end Conventional
 
 namespace ThreeNand

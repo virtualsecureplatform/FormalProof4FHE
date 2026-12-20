@@ -2100,6 +2100,49 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Dependent feedback on a repeated bootstrap output
+
+In this fixed 29-gate example, gates 1 through 28 each apply NAND
+to two copies of the corresponding primary ciphertext. Gate 29 reads
+the output of gate 1 twice. All share one key. For any plaintext
+vector and primitive laws, [`Panel.stock_mass`](../FormalProof4FHE/TFHE/PBSPanelLaw.lean)
+proves
+
+$$\Pr[\texttt{Panel.event}]\ \ge\ (1-2^{-47})/|\mathrm{MasksIn}(28)|>0.$$
+
+On this event, **every** direction preserving all 28 earlier switch
+responses exactly has zero response at the last request. Nevertheless,
+`Pinned.passes` holds for that request and its producer using four
+fixed positions. [`Panel.at42`, `at44`, `at48`](../FormalProof4FHE/TFHE/PBSPanelRepeat.lean)
+bound the probability of this event **and** a first miss at gate 29 by
+$2^{-149}$, $2^{-151}$, $2^{-115}$ at $1/42$, $1/44$, $1/48$
+respectively. Each uses the corresponding prefix radius and the
+repeated-operand estimate, with a $2^{44}$ factor for four cells.
+
+The construction proves reachability under the original input law.
+
+1. A designated first input mask gives an active request using just one
+   suffix position. At fixed secret and error words the resulting
+   doubled output has fewer than 920 zero digits except on mass at
+   most $2^{-47}$ over the original ring and switch tables. Thus at
+   least 263 suffix positions carry a nonzero digit.
+2. Group the suffix words into 27 sets with an active digit in each
+   away from the designated position. The other 27 primary masks
+   can match selected groups of the output, with zero words elsewhere.
+   The [matrix identities](../FormalProof4FHE/TFHE/PBSPanelMatrix.lean)
+   use thirteen pairs of groups and one remaining group. They give
+   a linear relation and four shifts with gains $1,16,256,4096$.
+3. The proof counts at least one matching input tuple for each such
+   draw. [`Panel.rearrange`](../FormalProof4FHE/TFHE/PBSPanelLaw.lean)
+   integrates in the original product law. The program is fixed and
+   the inputs are sampled before execution. No input is deliberately
+   matched to an output during evaluation.
+
+The lower bound concerns membership in the class, irrespective of
+success or failure. It says little about a typical long chain. This
+example separates full chronological history tests. Slicing out
+unrelated operations is also possible for this particular program.
+
 ##### A reachable dependent history
 
 [`Stair.positive`](../FormalProof4FHE/TFHE/PBSStairMass.lean)
