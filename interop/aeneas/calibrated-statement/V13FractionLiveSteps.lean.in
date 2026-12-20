@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+variable {g : MonitorTree n}
+
+theorem ServiceConfig.reduceBy (h : c.coveredBy z v b g) (le : r.val ≤ b.val) :
+    c.coveredBy z v r g :=
+  reduce U X h (Nat.div_le_div_right le)
+
+theorem ServiceConfig.consume (h : c.coveredBy z v b g) (le : r.val + 2 ≤ b.val) :
+    safe U X G g (r.val/2+1) :=
+  reduce U X h (by omega)
+
+theorem ServiceConfig.observeRead (msg : Input) (len : ℕ) (k : Input → MonitorTree n)
+    (h : c.coveredBy z v b (raw c.fit msg 0 len k)) (le : r.val + 2 ≤ b.val) :
+    c.coveredBy z v r (k (bytes c.x.2 msg 0 len)) :=
+  proceed c.fit msg 0 len c.x v k (c.consume z v b r h le)
+
+theorem ServiceConfig.observeLookup (q : View Slot) (k : PeerReply → MonitorTree n)
+    (used : ¬G i) (h : c.coveredBy z v b (.reveal i q k)) :
+    c.coveredBy z v b (k (q.read Here)) :=
+  WhirNativeFractionActivationGuard.lookup U X i q k used h
+
+theorem ServiceConfig.admitted (key : FixedPublic c.trusted)
+    (k : PeerReply → Roster n → MonitorTree n) (known : c.enabled z)
+    (empty : z i = .vacant)
+    (h : c.coveredBy z v b (openSlot i Key Coins p
+      (fun val => k val (Function.update (roster z) i (.waiting p)))))
+    (le : r.val + 2 ≤ b.val) :
+    c.enabled (Function.update z i (.bound p)) ∧
+      c.coveredBy (Function.update z i (.bound p)) v r
+        (k ((issuance Key Coins p).read Here) (roster (Function.update z i (.bound p)))) := by
+  have free : G i := by simp [unused,roster,empty,SessionState.visible]
+  obtain ⟨yes,more⟩ := activated U X i Key Coins p _ free (c.consume z v b r h le)
+  refine ⟨c.newBinding z i p known ⟨key,yes⟩,?_⟩
+  unfold ServiceConfig.coveredBy
+  rw [rosterUpdate,rosterFewer _ _ _ (by simp [SessionState.visible])]
+  exact more
+
+end
+end v13_kernel

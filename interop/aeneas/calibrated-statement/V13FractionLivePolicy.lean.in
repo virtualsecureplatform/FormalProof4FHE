@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View Schedule)
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+/-- A host can request one local proof for a live registration. Peers
+remain limited to the existing public commands. The host's continuation
+sees the public return value of the prover. -/
+inductive HostAction (S : Type) where
+  | client (op : ClientAction S)
+  | prepare (idx : Usize) (next : Option ServiceRequest → S)
+
+/-- Fixed before the interaction, apart from the honestly derived key.
+There is no global oracle or vector of future salts in this structure. -/
+structure PolicyData (n : ℕ) where
+  fit : n ≤ 2^64
+  trusted : Trusted
+  pads : Fin n → Pads
+  tab : ConcreteNTTGoldTable.Table
+  built : ConcreteNTTGoldTable.newTable 10 = .created tab
+  cpu : PBSBackend
+
+def ServiceConfig.policy : PolicyData n :=
+  ⟨c.fit,c.trusted,c.pads,c.tab,c.built,c.cpu⟩
+
+variable (d : PolicyData n) (x : Input) (fields : body.Fields)
+
+def PolicyData.resume : Option ServiceRequest :=
+  if h : ∃ msg, fieldsBytes msg = x then
+    some ⟨pack p,packOutput (nativePBS d.built d.cpu d.trusted.key p),h.choose⟩
+  else none
+
+theorem ServiceConfig.resumeStored (job : FrozenJob) (q : PlanMessage)
+    (known : LocalSpec c.trusted p (c.pads i) (c.slot i) c.built c.cpu c.ha c.hg job q fields) :
+    c.policy.resume p (fieldsBytes fields) = some (c.published p fields) := by
+  have h : ∃ msg, fieldsBytes msg = fieldsBytes fields := ⟨fields,rfl⟩
+  obtain ⟨_,_,_,paid⟩ := known.paid
+  have size := paid.size.2.trans (show 532009 ≤ Usize.max by scalar_tac)
+  have eq := fieldsSpelling (a := fields) h.choose_spec.symm size
+  rw [PolicyData.resume,dite_eq_left h,← eq]
+  rfl
+
+def replyBytes : PeerReply → Input
+  | .inl data => data
+  | _ => []
+
+end
+end v13_kernel

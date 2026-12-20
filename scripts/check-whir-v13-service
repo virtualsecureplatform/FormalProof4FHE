@@ -1771,7 +1771,10 @@ def main():
                        "V13FractionViewPass.lean.in", "V13FractionInstallIndex.lean.in",
                        "V13FractionInstallMachine.lean.in", "V13FractionInstallWrite.lean.in",
                        "V13FractionInstallRun.lean.in", "V13FractionInstallReady.lean.in",
-                       "V13FractionInstallChoice.lean.in",
+                       "V13FractionInstallChoice.lean.in", "V13FractionLiveState.lean.in",
+                       "V13FractionLivePolicy.lean.in", "V13FractionLiveMonitor.lean.in",
+                       "V13FractionLiveSteps.lean.in", "V13FractionLiveReceive.lean.in",
+                       "V13FractionLiveLocal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2516,7 +2519,12 @@ def main():
                      "installStopped", "installOutside", "installOccupied", "installEmpty",
                      "installFailed", "installOnce", "prepareOutside", "prepareVacant", "prepareTaken",
                      "Preparation.written", "ServiceConfig.availableOn", "ServiceConfig.preparedBy",
-                     "ServiceConfig.productive", "ServiceConfig.sameRequest"):
+                     "ServiceConfig.productive", "ServiceConfig.sameRequest",
+                     "ServiceConfig.beginEnabled", "ServiceConfig.newBinding", "Preparation.enabled",
+                     "rosterUpdate", "rosterFewer", "ServiceConfig.resumeStored",
+                     "ServiceConfig.reduceBy", "ServiceConfig.consume", "ServiceConfig.observeRead",
+                     "ServiceConfig.observeLookup", "ServiceConfig.admitted", "ServiceConfig.review",
+                     "ServiceConfig.hostRemote", "Preparation.protects", "Preparation.proceed"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
