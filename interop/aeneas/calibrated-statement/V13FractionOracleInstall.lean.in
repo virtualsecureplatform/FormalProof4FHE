@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Key (Coins)
+variable (fft : FFTDispatch) (i : Fin n) (p : Pair)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "JobTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+local notation "T" => ServiceConfig.trusted c
+local notation "Last" => accumulator T (Prod.fst p) (Prod.snd p)
+
+theorem ServiceConfig.installation (a : Coins)
+    (setup : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (law : SpongeSpec ops c.x.2) :
+    ∃ base, c.SpongeInstallation ops fft law base := by
+  obtain ⟨base,h⟩ := law.frame ops .Key
+  refine ⟨base,h,?_,fun q => keyWorkExact h.reader c.trusted q,?_,law.publicRead ops,
+    c.spongeInvokeExact ops law⟩
+  · have bound : T = WhirConcreteV13Setup.setup a KeyTape := by
+      rw [v13_kernel.key]
+      exact setup
+    rw [bound]
+    exact bindKeyExact h.reader a
+  · intro j
+    obtain ⟨slot,hj⟩ := law.frame ops (.Setup (c.id j) (saltBytes (c.slot j).1))
+    exact ⟨slot,hj,fun pair => c.spongePacket ops fft j pair h hj⟩
+
+end
+end v13_kernel

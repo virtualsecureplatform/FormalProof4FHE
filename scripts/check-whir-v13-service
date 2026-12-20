@@ -2035,7 +2035,9 @@ def main():
                        "V13FractionOracleFinal.lean.in", "V13FractionOracleContext.lean.in",
                        "V13FractionOracleStored.lean.in", "V13FractionOracleRegistry.lean.in",
                        "V13FractionOracleInvoke.lean.in", "V13FractionOracleHost.lean.in",
-                       "V13FractionOracleRuns.lean.in",
+                       "V13FractionOracleRuns.lean.in", "V13FractionOracleFrame.lean.in",
+                       "V13FractionOraclePacket.lean.in", "V13FractionOracleInterface.lean.in",
+                       "V13FractionOracleCost.lean.in", "V13FractionOracleInstall.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3150,7 +3152,9 @@ def main():
                      "SpongeSpec.encoded", "SpongeSpec.publicRead", "ServiceConfig.spongeInvokeExact",
                      "ServiceConfig.spongeClientExact", "ServiceConfig.spongeCallExact",
                      "ServiceConfig.spongeHostExact", "ServiceConfig.spongeBeginExact",
-                     "HostExecution.sponge"):
+                     "HostExecution.sponge", "SpongeSpec.frame", "ServiceConfig.treeStateLaws",
+                     "ServiceConfig.spongePacket", "ServiceConfig.spongeKeyTrees",
+                     "ServiceConfig.SpongePacket.charged", "ServiceConfig.installation"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

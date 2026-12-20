@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Key (Coins)
+variable (fft : FFTDispatch) (i : Fin n) (p : Pair)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "JobTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+local notation "T" => ServiceConfig.trusted c
+local notation "Last" => accumulator T (Prod.fst p) (Prod.snd p)
+
+open WhirConcreteV13Profile (config)
+
+theorem ServiceConfig.spongeKeyTrees {law : SpongeSpec ops c.x.2}
+    {base : H} (frame : law.Frame ops .Key base) :
+    ChargedTree Fork Extend base (c.keyBatch fft) .Blind config.lc
+      (liftRoot KeyTape config.lc (WhirHonestNativeRegistry.evaluationKey T)) ∧
+    ChargedTree Fork Extend base (c.keyBatch fft) .Switch config.rc
+      (plainRoot KeyTape config.rc (WhirHonestNativeKeys.evaluationKey T)) := by
+  constructor
+  · have h := buildLiftTree frame.reader frame.extend fft .Blind
+      config.lc (c.keyRows .Blind) 96#usize rfl rfl (by decide +kernel)
+    have eq : liftRoot KeyTape config.lc (c.keyRows .Blind) =
+        liftRoot KeyTape config.lc (WhirHonestNativeRegistry.evaluationKey T) := by
+      apply encodedLiftExact
+      intro j k fit
+      exact blindKeyExact c.built c.cpu T j _ k (indexVal _ _) fit
+    rw [stagedLiftExact,eq] at h
+    exact h.charged _ rfl (registrationRow fft c.keyRows .Blind)
+  · have h := buildPlainTree frame.reader frame.extend fft .Switch
+      config.rc (c.keyRows .Switch) 13#usize rfl rfl (by decide +kernel)
+    have eq : plainRoot KeyTape config.rc (c.keyRows .Switch) =
+        plainRoot KeyTape config.rc (WhirHonestNativeKeys.evaluationKey T) := by
+      apply encodedPlainExact
+      intro j k fit
+      exact switchKeyExact c.built c.cpu T j k fit
+    rw [stagedPlainExact,eq] at h
+    exact h.charged _ rfl (registrationRow fft c.keyRows .Switch)
+
+theorem ServiceConfig.SpongePacket.charged {base slot : H} {buf : List SavedRound}
+    (h : c.SpongePacket ops fft i p base slot buf) (k : Tree) :
+    ChargedTree Fork Extend (treeState base slot k) (c.jobBatch fft p buf) k
+      (treeContext k) (trees T p (c.treeTape i k) k) :=
+  (h.roots k).charged _ rfl (registrationRow fft _ k)
+
+
+end
+end v13_kernel
