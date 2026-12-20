@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ledger (Ledger RunStatus)
+open traffic (Measurement Transfers)
+noncomputable section
+
+variable {S : Type} (s : S) (log : Ledger S) (ask grant : U128)
+    (receipt : Measurement)
+    (fit : log.receipt.ticks.toCounts.total ≤ log.fuel.val)
+theorem reservedRoom :
+    reservedSteps log ask ≤ ask.val ∧ log.fuel.val + reservedSteps log ask ≤ U128.max := by
+  have top : log.fuel.val ≤ U128.max := by scalar_tac
+  unfold reservedSteps
+  cases ledgerStatus log <;> simp only <;> omega
+
+include fit in
+theorem reservedPositive (pos : 0 < reservedSteps log ask) :
+    ∃ state, log.state = some state ∧ log.receipt.ticks.toCounts.total = log.fuel.val ∧
+      log.fuel.val < U128.max := by
+  have ready : ledgerStatus log = .Running := by
+    unfold reservedSteps at pos
+    cases outcome : ledgerStatus log <;> rw [outcome] at pos <;> contradiction
+  obtain ⟨present,rest⟩ := (ledgerCanStep log fit).mp ready
+  obtain ⟨x,h⟩ := Option.ne_none_iff_exists'.mp present
+  exact ⟨x,h,rest⟩
+
+include fit in
+theorem reservedZero :
+    reservedSteps log ask = 0 ↔ ask.val = 0 ∨ ¬ ledgerStatus log = .Running := by
+  by_cases h : ledgerStatus log = .Running
+  · have room := ((ledgerCanStep log fit).mp h).2.2
+    simp only [reservedSteps,h,not_true_eq_false,or_false]
+    change min ask.val (U128.max - log.fuel.val) = 0 ↔ ask.val = 0
+    omega
+  have no : reservedSteps log ask = 0 := by
+    unfold reservedSteps
+    cases eq : ledgerStatus log <;> first | rfl | exact (h eq).elim
+  exact iff_of_true no (.inr h)
+end
+end v13_kernel

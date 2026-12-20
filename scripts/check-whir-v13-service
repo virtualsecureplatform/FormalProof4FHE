@@ -61,8 +61,9 @@ def lane_source(source):
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
-        "v13/rows.rs": "8ba9c6bd332e5eeb36b55358902aa66b8d33c000c614de3acb63ad1ddb858065",
+        "v13/rows.rs": "c496b29ca95ed2be9c4d6aa03ee8427250d7231d57794d308f3375b10c4c75a3",
         "v13/rows/session.rs": "dc3587a0cac5bd06e7e11de41c0f3a3d9b3bbac5c12e296845f551da96e50253",
+        "v13/rows/metered.rs": "0a9ebb46359407ff1566b81c88e18cc40819493dc1ff0028e7839e2a62edfcf7",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1183,7 +1184,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "ledger.RunStatus", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -2485,6 +2486,22 @@ def main():
                        "V13FractionSessionPriceCharge.lean.in", "V13FractionSessionPriceReport.lean.in",
                        "V13FractionSessionPriceSnapshot.lean.in", "V13FractionQuotedLaunchReplay.lean.in",
                        "V13FractionQuotedLaunchSnapshot.lean.in", "V13FractionQuotedLaunchQuote.lean.in",
+                       "V13FractionSessionLedgerStatus.lean.in", "V13FractionSessionLedgerGrant.lean.in",
+                       "V13FractionSessionLedgerRoom.lean.in", "V13FractionSessionLedgerIdle.lean.in",
+                       "V13FractionSessionLedgerStep.lean.in", "V13FractionLedgerSplitSuffix.lean.in",
+                       "V13FractionLedgerSplitReset.lean.in", "V13FractionLedgerSplitTail.lean.in",
+                       "V13FractionLedgerSplitDecode.lean.in", "V13FractionLedgerSplitComplete.lean.in",
+                       "V13FractionLedgerTerminalClock.lean.in", "V13FractionLedgerTerminalBill.lean.in",
+                       "V13FractionLedgerTerminalFrozen.lean.in", "V13FractionLedgerHorizonCap.lean.in",
+                       "V13FractionLedgerHorizonRoom.lean.in",
+                       "V13FractionLedgerHorizonInvariant.lean.in",
+                       "V13FractionLedgerHorizonAdvance.lean.in", "V13FractionLedgerSequenceRun.lean.in",
+                       "V13FractionLedgerSequencePlay.lean.in", "V13FractionLedgerSequenceKey.lean.in",
+                       "V13FractionLedgerSequenceExact.lean.in", "V13FractionLedgerReturnReach.lean.in",
+                       "V13FractionLedgerReturnResult.lean.in", "V13FractionLedgerReturnProof.lean.in",
+                       "V13FractionLedgerReturnCut.lean.in", "V13FractionLedgerReturnCoverage.lean.in",
+                       "V13FractionLedgerRateSerial.lean.in", "V13FractionLedgerRateIndexed.lean.in",
+                       "V13FractionLedgerRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4039,7 +4056,25 @@ def main():
                      "sessionMissing", "sessionQuote", "PricedSession.unique", "PricedSession.reconcile",
                      "BilledTrace.charge", "BilledTrace.quotes", "SessionQuotes.replay",
                      "deviceSnapshotExact", "DirectQuote.device", "directSnapshotUnique",
-                     "LaunchReplay.quotes", "LaunchReturn.finalSnapshot", "LaunchReturn.sessionCost"):
+                     "LaunchReplay.quotes", "LaunchReturn.finalSnapshot", "LaunchReturn.sessionCost",
+                     "newLedger", "horizonMax", "horizonEq", "ledgerStatusExact", "ledgerCanStep",
+                     "grantedSteps", "reservedRoom", "reservedPositive", "reservedZero",
+                     "ServiceConfig.loadedAdvanceExact", "ServiceConfig.advanceIdle",
+                     "ServiceConfig.advanceSessionExact", "ServiceConfig.advanceSessionPaid",
+                     "clockSuffix", "clockRecount", "rustClockSuffix", "ServiceConfig.measuredSuffix",
+                     "decodeAfterFull", "resumedIdentical", "Resumed.fullPrefix",
+                     "ServiceConfig.measuredSplit", "clockTerminal", "rustClockTerminal",
+                     "decodedTerminal", "InvoicedSegment.terminal", "ServiceConfig.measureTerminal",
+                     "ServiceConfig.measureZero", "sessionHorizonVal", "sessionHorizonZero",
+                     "AtHorizon.initial", "AtHorizon.skipped", "AtHorizon.allocated",
+                     "ServiceConfig.initialSession", "ServiceConfig.sessionHistory",
+                     "ServiceConfig.ledgerNext", "ServiceConfig.sequenceProgress",
+                     "ServiceConfig.playSessionExact", "ServiceConfig.tableSessionExact",
+                     "ServiceConfig.coefficientSessionExact", "ServiceConfig.coefficientSessionIff",
+                     "MeasuredCut.totalDevice", "LaunchReturn.ledger", "MeasuredCut.ledger",
+                     "MeasuredCoverage.ledger", "serialLedgerSubset", "registeredLedgerSerial",
+                     "indexedLedgerSubset", "registeredLedgerIndexed", "serialLedgerWithAdvice",
+                     "indexedLedgerWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

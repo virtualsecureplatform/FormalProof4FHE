@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+open ledger (Ledger RunStatus)
+variable (book : Ledger S) (ask grant : U128) (horizon : U128)
+    (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val)
+include fit in
+theorem ServiceConfig.advanceSessionExact
+    (size : grant.val = reservedSteps book ask)
+    (bound : horizon.val = book.fuel.val + grant.val)
+    (paid : 0 < grant.val) (present : book.state = some state) :
+    c.advanceSession ops source p start book ask =
+      (do
+        let ((reply,item),out) ← c.measurePort ops state grant source p start
+        let price ← book.receipt.checked_sum item
+        match price with
+        | none => ok (none,out)
+        | some total => ok (some ⟨reply,horizon,total⟩,out)) := by
+  obtain ⟨k,allocated,same⟩ := grantedSteps book ask fit
+  have eq : k = grant := UScalar.eq_of_val_eq (same.trans size.symm)
+  have nz : grant ≠ 0#u128 := fun h => Nat.ne_of_gt paid (congrArg UScalar.val h)
+  have room := (reservedRoom book ask).2
+  rw [← size] at room
+  obtain ⟨h,plus,value⟩ := WP.spec_imp_exists (U128.add_spec room)
+  have exactAdd : h = horizon := UScalar.eq_of_val_eq (value.trans bound.symm)
+  simp only [advanceSession,Ledger.advance,allocated,eq,bind_tc_ok,ite_eq_right nz,
+    present,measurePort,plus,exactAdd]
+
+include fit in
+theorem ServiceConfig.advanceSessionPaid (item total : Measurement)
+    (size : grant.val = reservedSteps book ask)
+    (bound : horizon.val = book.fuel.val + grant.val)
+    (paid : 0 < grant.val) (present : book.state = some state)
+    (call : c.measurePort ops state grant source p start = ok ((answer,item),finish))
+    (sum : book.receipt.checked_sum item = ok (some total)) :
+    c.advanceSession ops source p start book ask =
+      ok (some ⟨answer,horizon,total⟩,finish) := by
+  simp only [c.advanceSessionExact ops state source p start book ask grant horizon fit
+    size bound paid present,call,sum,bind_tc_ok]
+end
+end v13_kernel

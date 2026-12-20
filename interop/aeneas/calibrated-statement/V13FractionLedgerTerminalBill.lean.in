@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable (pending : S) (left right : U128) (item : Measurement)
+theorem decodedTerminal
+    (room : left.val ≤ budget.val)
+    (stop : answer = none ∨ receipt.ticks.toCounts.total < left.val) :
+    decodeCharge budget.val answer.isSome receipt.ticks.toCounts.total =
+      decodeCharge left.val answer.isSome receipt.ticks.toCounts.total := by
+  cases stop with
+  | inl h => rw [h];rfl
+  | inr h =>
+    simp only [decodeCharge,h,h.trans_le room,and_true]
+
+theorem InvoicedSegment.terminal
+    (a : InvoicedSegment before after left answer.isSome receipt.ticks receipt.payload receipt)
+    (b : InvoicedSegment before after budget answer.isSome receipt.ticks receipt.payload item)
+    (room : left.val ≤ budget.val)
+    (stop : answer = none ∨ receipt.ticks.toCounts.total < left.val) :
+    item = receipt := by
+  have pre : item.prepaid = receipt.prepaid :=
+    UScalar.eq_of_val_eq (Nat.add_right_cancel (b.charged.trans a.charged.symm))
+  have dec : item.decoded = receipt.decoded := UScalar.eq_of_val_eq
+    (b.decoded.trans ((decodedTerminal budget answer receipt left room stop).trans a.decoded.symm))
+  obtain ⟨time,bytes,_⟩ := b
+  cases item
+  cases receipt
+  rw [Measurement.mk.injEq]
+  exact ⟨time,dec,pre,bytes⟩
+end
+end v13_kernel

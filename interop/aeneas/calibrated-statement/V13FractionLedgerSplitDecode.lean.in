@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable (pending : S) (left right : U128) (item : Measurement)
+theorem decodeAfterFull (a b m : ℕ) (ret : Bool) :
+    decodeCharge (a+b) ret (a+m) = decodeCharge a true a + decodeCharge b ret m := by
+  unfold decodeCharge
+  split_ifs <;> simp_all only [true_and] <;> omega
+
+theorem resumedIdentical {xs : Receipts} (link : Resumed receipt item xs)
+    (checks : item.decoded.val = receipt.decoded.val) :
+    item = receipt := by
+  have t := link.ticks
+  have p := link.payload
+  have d := link.debit
+  have e : item.decoded = receipt.decoded := UScalar.eq_of_val_eq checks
+  cases item
+  cases receipt
+  rw [Measurement.mk.injEq]
+  exact ⟨t,e,d,p⟩
+
+theorem Resumed.fullPrefix (returned : Bool)
+    (link : Resumed receipt item [(left,lhs),(right,rhs)])
+    (width : left.val + right.val = budget.val)
+    (finished : lhs.ticks.toCounts.total = left.val)
+    (a : lhs.decoded.val = decodeCharge left.val true lhs.ticks.toCounts.total)
+    (b : rhs.decoded.val = decodeCharge right.val returned rhs.ticks.toCounts.total)
+    (z : receipt.decoded.val = decodeCharge budget.val returned receipt.ticks.toCounts.total) :
+    lhs.checked_sum rhs = ok (some receipt) := by
+  have spent := link.spent
+  rw [link.ticks] at spent
+  simp only [segmentSpent,receiptTicks,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,
+    Nat.add_zero,finished] at spent
+  have same : item = receipt := by
+    apply resumedIdentical receipt item link
+    rw [link.sum.decoded,z,spent,← width,decodeAfterFull]
+    simp only [receiptDecodes,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,
+      Nat.add_zero,a,b,finished]
+  have got := link.sum.combined
+  rw [same,sumReceipts,sumReceipts,bind_tc_ok] at got
+  exact got
+end
+end v13_kernel

@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+open ledger (Ledger RunStatus)
+variable (book : Ledger S) (ask grant : U128) (horizon : U128)
+    (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val)
+
+variable (offered : ℕ) (pending : S) (middle : Device T)
+/-- A single completed measurement at the stored horizon, with no
+unconsumed fuel while the machine is live. -/
+def ServiceConfig.consistentLedger :=
+  AtHorizon offered book ∧
+    c.measurePort ops state book.fuel source p start = ok ((book.state,book.receipt),finish)
+
+def ServiceConfig.allMeasurements :=
+  ∀ k : U128, ∃ reply invoice out,
+    c.measurePort ops state k source p start = ok ((reply,invoice),out)
+
+theorem ServiceConfig.initialSession :
+    c.consistentLedger ops state source p start start (initialLedger state) 0 :=
+  ⟨AtHorizon.initial state,c.measureZero ops state source p start⟩
+
+include spec linked in
+theorem ServiceConfig.sessionHistory
+    (known : c.consistentLedger ops state source p start finish book offered) :
+    c.measurePort ops state (sessionHorizon offered) source p start =
+      ok ((book.state,book.receipt),finish) := by
+  rcases known.1.stable with eq|stop
+  · rw [← eq]
+    exact known.2
+  exact c.measureTerminal ops spec _ _ _ arr source linked p _ _ _ _ known.1.upper stop known.2
+end
+end v13_kernel
