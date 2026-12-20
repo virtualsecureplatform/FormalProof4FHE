@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (mem : M) (call : HostAction S → M → Result (Option S × M))
+local notation "Loop" => runClock key (ServiceInstruction.decode ∘ prog) call
+theorem FirstContact.advance (h : FirstContact key prog s v) (enough : v.span ≤ clock) :
+    (Loop) clock s ticks mem =
+      (do let (answer,after) ← call v.action.invoke mem
+          let paid := ticks.add v.work v.keys 1
+          match answer with
+          | none => ok (none,paid,after)
+          | some next => (Loop) (clock - v.span) next paid after) := by
+  induction h generalizing clock ticks with
+  | issue ready =>
+    cases clock with
+    | zero => simp [Contact.span] at enough
+    | succ n =>
+      rw [runClock,Function.comp_apply,ready,ServiceInstruction.decode]
+      rfl
+  | @step s t v go h ih =>
+    have count : v.step.span = v.span + 1 := by simp [Contact.span,Contact.step]; omega
+    rw [count] at enough ⊢
+    cases clock with
+    | zero => omega
+    | succ n =>
+      simp only [runClock,Function.comp_apply,go,ServiceInstruction.decode]
+      rw [ih n _ (by omega)]
+      simp only [Ticks.add_add,Contact.step,Nat.zero_add,Nat.one_add,Nat.succ_sub_succ_eq_sub]
+  | @lookup s f v go h ih =>
+    have count : v.lookup.span = v.span + 1 := by simp [Contact.span,Contact.lookup]; omega
+    rw [count] at enough ⊢
+    cases clock with
+    | zero => omega
+    | succ n =>
+      simp only [runClock,Function.comp_apply,go,ServiceInstruction.decode]
+      rw [ih n _ (by omega)]
+      simp only [Ticks.add_add,Contact.lookup,Nat.zero_add,Nat.one_add,Nat.succ_sub_succ_eq_sub]
+end
+end v13_kernel

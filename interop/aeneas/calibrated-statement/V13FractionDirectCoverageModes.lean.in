@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (u : R) (start : Fin n → R)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (key : WhirHonestNativePublic.Trusted) (code : DirectMachine S) (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+
+local notation "Impl" => projectedCode code
+
+include total in
+theorem ServiceConfig.serialDirect
+    (h : c.pricedSerial tmp dst m u key Impl b seq fuel state) :
+    DirectCoverage key code c Serial seq tmp dst m (fun _ => ()) (fun _ => u) (fun f => f ())
+      (fun ops spec => serialRecords (c.recordKey tmp dst m ops spec)) b u fuel state := by
+  obtain ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,machine,caps⟩ := h
+  refine machine.direct key code c Serial s seq rest bill tmp dst m _ _ _ _ (by simp) _ ?_
+    (sharedInvoicing c s seq tmp dst m total S u)
+  intro H L ops spec
+  have law := c.directSerial ops tmp dst m spec
+  rw [c.retainedSerial tmp dst m ops spec] at law
+  refine ⟨law,?_⟩
+  rw [← c.framedSerialEq tmp dst m ops spec]
+  exact sharedInvariant c tmp dst m ops spec
+
+include total in
+theorem ServiceConfig.indexedDirect
+    (h : c.pricedIndexed tmp dst m start traces out key Impl b seq fuel state) :
+    DirectCoverage key code c Indexed seq tmp dst m (fun i => i) start (rngBank c.small)
+      (fun ops spec => indexedRecords (c.recordKey tmp dst m ops spec)) b Initial fuel state := by
+  obtain ⟨_,s,l,last,y,r,h,w,t,k,rest,bill,path,words,machine,caps⟩ := h
+  refine machine.direct key code c Indexed s seq rest bill tmp dst m _ _ _ _ ?_ _ ?_
+    (bankInvoicing c s seq tmp dst m total S start)
+  · intro i eq
+    have e : i = (Initial).len := (Option.some.inj eq).symm
+    rw [e]
+    change n ≤ (List.ofFn start).length
+    rw [List.length_ofFn]
+  intro H L ops spec
+  have law := c.directIndexed ops tmp dst m spec
+  rw [c.retainedIndexed tmp dst m ops spec] at law
+  refine ⟨law,?_⟩
+  rw [← c.framedIndexedEq tmp dst m ops spec]
+  exact indexedInvariant c tmp dst m ops spec
+end
+end v13_kernel

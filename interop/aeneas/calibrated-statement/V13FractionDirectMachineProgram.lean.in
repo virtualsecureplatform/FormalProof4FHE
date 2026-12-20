@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+
+variable (key : Trusted) (k : ℕ) (x : S)
+structure DirectProgram (S : Type) where
+  publicCoins : WhirConcreteV13Key.Coins
+  code : DirectMachine S
+  advice : Input
+  load : Input → S
+
+def DirectProgram.project (d : DirectProgram S) : RegisteredProgram S :=
+  ⟨d.publicCoins,projectedCode d.code,d.advice,d.load⟩
+
+def DirectProgram.initial (d : DirectProgram S) := d.load d.advice
+
+theorem DirectProgram.initialExact (d : DirectProgram S) :
+    d.project.initial = d.initial := rfl
+
+theorem DirectProgram.keyExact (d : DirectProgram S) (w : World) :
+    d.project.public w = WhirConcreteV13ClassicalVisible.key d.publicCoins w := rfl
+end
+end v13_kernel

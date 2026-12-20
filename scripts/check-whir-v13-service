@@ -2346,7 +2346,26 @@ def main():
                        "V13FractionDirectReachDecision.lean.in", "V13FractionDirectReachHistory.lean.in",
                        "V13FractionDirectBillView.lean.in", "V13FractionDirectBillQuote.lean.in",
                        "V13FractionDirectBillReceipt.lean.in", "V13FractionDirectBillSerial.lean.in",
-                       "V13FractionDirectBillIndexed.lean.in",
+                       "V13FractionDirectBillIndexed.lean.in", "V13FractionDirectMachineMoves.lean.in",
+                       "V13FractionDirectMachinePoll.lean.in", "V13FractionDirectMachineTrace.lean.in",
+                       "V13FractionDirectMachineProgram.lean.in",
+                       "V13FractionInstructionLoopClock.lean.in",
+                       "V13FractionInstructionLoopContact.lean.in",
+                       "V13FractionInstructionLoopSilent.lean.in",
+                       "V13FractionInstructionLoopTicks.lean.in",
+                       "V13FractionInstructionReplayRemaining.lean.in",
+                       "V13FractionInstructionReplayPlay.lean.in",
+                       "V13FractionInstructionReplayCapped.lean.in",
+                       "V13FractionInstructionReplayCost.lean.in",
+                       "V13FractionInstructionOwnerStep.lean.in",
+                       "V13FractionInstructionOwnerLoop.lean.in",
+                       "V13FractionInstructionOwnerStart.lean.in",
+                       "V13FractionInstructionOwnerExecute.lean.in", "V13FractionDirectCutReturn.lean.in",
+                       "V13FractionDirectCutReplay.lean.in", "V13FractionDirectCutPrefix.lean.in",
+                       "V13FractionDirectCutWitness.lean.in", "V13FractionDirectCoverageMachine.lean.in",
+                       "V13FractionDirectCoverageChecked.lean.in",
+                       "V13FractionDirectCoverageModes.lean.in", "V13FractionDirectRateSerial.lean.in",
+                       "V13FractionDirectRateIndexed.lean.in", "V13FractionDirectRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3749,7 +3768,19 @@ def main():
                      "ServiceConfig.decisionRaw", "DirectDecision.continues", "DecisionHistory.direct",
                      "clientReadback", "cacheReadback", "OwnedService.directModel", "DirectQuote.unique",
                      "DirectService.snapshot", "OwnerQuote.direct", "OwnedInvoice.direct",
-                     "ServiceConfig.serialPublic", "ServiceConfig.indexedPublic"):
+                     "ServiceConfig.serialPublic", "ServiceConfig.indexedPublic",
+                     "DirectMove.invokeExact", "pollDirectExact", "directScheduleExact",
+                     "FirstContact.direct", "ScheduledRun.direct", "DirectProgram.initialExact",
+                     "DirectProgram.keyExact", "Ticks.add_add", "FirstContact.advance",
+                     "SilentTail.advance", "contactSpan", "countSplit", "MachineStop.tail",
+                     "billTicksCons", "billTicksTotal", "countRemaining", "silentRun",
+                     "ScheduledRun.executed", "TimeReceipt.executed", "contactCount",
+                     "TimeReceipt.tickCost", "ServiceConfig.replayStep", "ServiceConfig.replayMachine",
+                     "ServiceConfig.openDirect", "ServiceConfig.replayProgram", "TimeReceipt.raw",
+                     "OwnedCut.direct", "MeteredMachine.direct", "ServiceConfig.serialDirect",
+                     "ServiceConfig.indexedDirect", "serialDirectSubset", "registeredDirectSerial",
+                     "indexedDirectSubset", "registeredDirectIndexed", "serialDirectWithAdvice",
+                     "indexedDirectWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

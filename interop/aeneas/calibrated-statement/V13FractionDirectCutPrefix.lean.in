@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (code : DirectMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode code)
+local notation "Running" => ScheduledRun key (projectedCode code) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode code) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k code
+/-- The early contacts and trailing instructions are charged together.
+A contact already paid for on the remote side is counted once. -/
+def DirectCut (b rem : U128) (prv : T) (state : S) (history : List (MachineEntry n S))
+    (w : ServiceWork) (report : RemoteWork) :=
+  ∃ early late s z r out stop u events issues remote last i j,
+    early ++ late = history ∧
+    ScheduledRun key (projectedCode code) D maker early.length state Fresh b prv early
+      s z r out stop ∧
+    HostExecution D maker Clock b prv early.length state (machineEvents early)
+      s z r out stop u events issues ∧
+    AllClientAccepts D (machineEvents early) z ∧ DeliveryTotals events ∧
+    MachineInvoice early b r u remote ∧
+    PhaseCharges late remote report u w r rem ∧
+    TimeReceipt key (projectedCode code) advice k early s stop u remote last i j ∧
+    (∀ e ∈ early, ReachedDirect key code k e) ∧
+    (let a := billTicks Ticks.zero early i j
+     a.total ≤ k ∧ a.calls = early.length ∧
+     advice.length + a.total ≤ machineCharge advice early i j ∧
+     machineCharge advice early i j + remote.requests.val =
+       advice.length + a.total + remote.total + volumeNat u.offered) ∧
+    ∀ retry : U64,
+      DirectReturn key code c maker state s z b r prv out early stop u slots seq
+        ((D).consumedSalts (machineEvents late) ++ rest) tmp dst m which first embed
+        k remote ops spec retry dest last i j
+end
+end v13_kernel

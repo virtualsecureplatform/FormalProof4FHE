@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (mem : M) (call : HostAction S → M → Result (Option S × M))
+local notation "Loop" => runClock key (ServiceInstruction.decode ∘ prog) call
+theorem SilentTail.advance (h : SilentTail key prog clock s ending i j) :
+    (Loop) clock s ticks mem = ok (some ending,ticks.add i j 0,mem) := by
+  induction h generalizing ticks with
+  | expire => rfl
+  | halt done =>
+    rw [runClock,Function.comp_apply,done,ServiceInstruction.decode]
+    rfl
+  | step go _ ih =>
+    simp only [runClock,Function.comp_apply,go,ServiceInstruction.decode,ih,
+      Ticks.add_add,Nat.one_add,Nat.zero_add]
+  | lookup go _ ih =>
+    simp only [runClock,Function.comp_apply,go,ServiceInstruction.decode,ih,
+      Ticks.add_add,Nat.one_add,Nat.zero_add]
+
+theorem contactSpan (v : Contact S) : 0 < v.span := by
+  simp [Contact.span]
+
+theorem countSplit (e : MachineEntry n S) (l : List (MachineEntry n S)) :
+    instructionCount (e::l) = e.reached.span + instructionCount l := by
+  simp [instructionCount]
+
+theorem MachineStop.tail {e : MachineEntry n S}
+    (stop : MachineStop key prog clock (e::history) s closed ending i j) :
+    MachineStop key prog (clock-e.reached.span) history s closed ending i j := by
+  unfold MachineStop at stop ⊢
+  rw [countSplit,← Nat.sub_sub] at stop
+  exact stop
+end
+end v13_kernel

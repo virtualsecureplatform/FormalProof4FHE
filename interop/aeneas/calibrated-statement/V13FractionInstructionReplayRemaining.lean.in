@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (start finish : ServiceWork) (tail : List Bytes32)
+local notation "Run" => runClock key (ServiceInstruction.decode ∘ prog) (ServiceConfig.hostCall c maker)
+local notation "Begin" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c (machineEvents history) ++ tail)
+    (control.Account.mk b false start)
+local notation "End" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+theorem countRemaining {e : MachineEntry n S} (le : instructionCount (e::history) ≤ clock) :
+    instructionCount history ≤ clock - e.reached.span := by
+  rw [countSplit] at le
+  omega
+
+theorem silentRun
+    (ends : MachineStop key prog clock ([] : List (MachineEntry n S)) s false ending i j)
+    (mem : HostMemory T) :
+    (Run) clock s ticks mem = ok (resumeAt false ending,billTicks ticks
+      ([] : List (MachineEntry n S)) i j,mem) := by
+  simp only [MachineStop,Bool.false_eq_true,ite_false,instructionCount,List.map_nil,
+    List.sum_nil,Nat.sub_zero] at ends
+  simp only [billTicks,List.map_nil,List.sum_nil,Nat.zero_add,List.length_nil]
+  exact ends.advance key prog clock ticks mem _
+end
+end v13_kernel
