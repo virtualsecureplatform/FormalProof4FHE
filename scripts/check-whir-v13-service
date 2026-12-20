@@ -2174,6 +2174,12 @@ def main():
                        "V13FractionCappedOracleDetermined.lean.in",
                        "V13FractionCappedOracleLimit.lean.in", "V13FractionCappedOracleAppend.lean.in",
                        "V13FractionCappedOracleCost.lean.in", "V13FractionCappedOracleAttempts.lean.in",
+                       "V13FractionCappedOracleUse.lean.in", "V13FractionCappedOracleBounds.lean.in",
+                       "V13FractionCappedOracleStatement.lean.in",
+                       "V13FractionCappedOraclePrograms.lean.in",
+                       "V13FractionCappedOracleCoverage.lean.in",
+                       "V13FractionCappedOracleDelivered.lean.in",
+                       "V13FractionCappedOracleSerial.lean.in", "V13FractionCappedOracleIndexed.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3424,7 +3430,12 @@ def main():
                      "checkerDomain", "cappedBudget.covers", "BudgetFits.capped", "SpongeTry.billed",
                      "BilledTry.unique", "billedJobExact", "BilledJob.unique", "billedPathExact",
                      "BilledPath.determined", "BilledJob.totals", "OracleTotals.append",
-                     "BilledPath.totals", "BilledPath.charge", "SpongeAttempts.billed"):
+                     "BilledPath.totals", "BilledPath.charge", "SpongeAttempts.billed",
+                     "ServiceLimits.checkTraffic", "OracleTotals.whole", "MeasuredOracles.cumulative",
+                     "ModelWork.Covers.trans", "SpongeAttempts.cumulative",
+                     "ServiceConfig.serialCappedReport", "ServiceConfig.indexedCappedReport",
+                     "HostExecution.cappedReceipt", "CappedTraffic.delivered",
+                     "HostExecution.serialTraffic", "rngBankInjective", "HostExecution.indexedTraffic"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+local notation "Online" => Domain.Online (ServiceConfig.id c (LocalTry.index job)) (LocalTry.salt job)
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Fork" => ForkOracle.Blanket ops
+
+
+open work (OracleWork WorkBound)
+variable {framed : H} {marks more : List RequestMark}
+    {rows : List (List RequestMark)} {fees : OracleWork}
+local notation "Oracles" => packetEvents (ServiceConfig.trusted c) (LocalTry.pair job)
+    v (miningTape c job) (LocalTry.packet job)
+
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+
+variable {pay : WorkBound} {ls : SeedLog} {payload : ℕ}
+    {credit remaining k : ℕ}
+
+def CappedTraffic (initial : K → R) (jobs : List (LocalTry n)) (final : K → R)
+    (w : ServiceWork) :=
+  ∃! rows, ∃ batch tape log report cost fees invoice,
+    BilledPath c tmp dst m which ops spec initial jobs tape final batch log rows ∧
+    tape.map Prod.fst = jobs.map (fun a => which a.index) ∧
+    PrivateReport w retry report ∧ DrawAllowance jobs.length (readTape tape).length report ∧
+    2334052 * jobs.countP LocalTry.done ≤ (readTape tape).length ∧
+    (readTape tape).length ≤ 14004312 * jobs.length ∧
+    (∀ i, PrivateDraws m (initial i) (singleTape tape i) (final i)) ∧
+    MeasuredSearches w retry jobs batch log cost ∧
+    MeasuredOracles w retry jobs batch log rows fees ∧
+    CappedReport w retry invoice ∧
+    (∀ ls bytes, CheckTraffic (observedWork w) ls → bytes ≤ 532009 * w.installations.val →
+      invoice.model.Covers (cumulativeUse (observedWork w) ls rows.flatten log bytes))
+
+theorem SpongeAttempts.cumulative (estimates : AttemptReports w retry jobs.length)
+    (history : SpongeAttempts c tmp dst m which retry ops spec start jobs finish w) :
+    CappedTraffic c tmp dst m which retry ops spec start jobs finish w := by
+  obtain ⟨rows,⟨batch,tape,log,report,cost,fees,path,order,base,draws,lo,hi,streams,
+    searches,totals⟩,_⟩ := history.billed c tmp dst m which retry ops spec estimates
+  obtain ⟨result,invoiced⟩ := estimates.fits.capped w retry
+  refine ⟨rows,⟨batch,tape,log,report,cost,fees,result,path,order,base,draws,lo,hi,streams,
+    searches,totals,invoiced,?_⟩,?_⟩
+  · exact fun _ _ check width => totals.cumulative retry invoiced check width
+  rintro ys ⟨_,_,_,_,_,_,_,other,_⟩
+  exact (other.determined c tmp dst m which ops spec path rfl).2
+end
+end v13_kernel
