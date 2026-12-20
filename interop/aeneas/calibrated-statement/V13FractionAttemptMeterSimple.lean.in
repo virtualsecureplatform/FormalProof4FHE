@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+open mining (Searches)
+variable {D X : Type} {e : WhirDriver D X} {lo mid hi : U8}
+  {u : Charged a (Option A)} {v : WithSearches e lo mid A}
+  {p : A → Charged b (Option B)} {q : A → WithSearches e mid hi B}
+theorem SearchProjection.simple (plain : Result (Option A)) (same : u.run = plain)
+    (empty : a .search = 0) :
+    SearchProjection u (WithSearches.simple e lo plain) where
+  run := same
+  trace := by
+    intro out h
+    obtain ⟨log,eq,cost⟩ := u.valid h
+    refine ⟨log,⟨lo⟩,eq,?_⟩
+    simp only [WithSearches.simple,← same,h,cost.noSearch empty,bind_tc_ok]
+
+theorem SearchProjection.reserve (h : SearchProjection u v) (le : a ≤ b) :
+    SearchProjection (Charged.reserve b u le) v := ⟨h.run,h.trace⟩
+
+theorem SearchProjection.next (left : SearchProjection u v)
+    (right : ∀ x, SearchProjection (p x) (q x)) (room : hi.val ≤ mid.val) :
+    SearchProjection (u.next p) (WithSearches.follow e v q room) where
+  run := by
+    simp only [Charged.next,Charged.step,WithSearches.follow,left.run]
+    apply stepEq
+    rintro (_|x) _
+    · rfl
+    exact (right x).run
+  trace := by
+    intro out h
+    obtain ⟨o,l,r⟩ := (returnedBind ..).mp h
+    obtain ⟨xs,z,start,trace⟩ := left.trace l
+    cases o with
+    | none =>
+      cases Result.ok.inj r
+      refine ⟨xs,z,?_,?_⟩
+      · simp only [Charged.next,Charged.step,start,bind_tc_ok,Charged.liftRun,List.append_nil]
+      · simp only [WithSearches.follow,trace,bind_tc_ok]
+    | some val =>
+      obtain ⟨ys,last,done,finish⟩ := (right val).trace r
+      refine ⟨xs++ys,last,?_,?_⟩
+      · simp only [Charged.next,Charged.step,start,bind_tc_ok,done]
+      · simp only [WithSearches.follow,trace,bind_tc_ok,finish,searchSublistAppend]
+end
+end v13_kernel

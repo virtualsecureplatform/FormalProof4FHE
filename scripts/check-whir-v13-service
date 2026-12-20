@@ -2111,6 +2111,11 @@ def main():
                        "V13FractionAttemptMeterSum.lean.in", "V13FractionAttemptMeterCheck.lean.in",
                        "V13FractionAttemptMeterOod.lean.in", "V13FractionAttemptMeterCombine.lean.in",
                        "V13FractionAttemptMeterBytes.lean.in", "V13FractionAttemptMeterReply.lean.in",
+                       "V13FractionAttemptMeterProjection.lean.in",
+                       "V13FractionAttemptMeterSimple.lean.in", "V13FractionAttemptMeterChain.lean.in",
+                       "V13FractionAttemptMeterSeek.lean.in", "V13FractionAttemptMeterNonce.lean.in",
+                       "V13FractionAttemptMeterRoot.lean.in", "V13FractionAttemptMeterMidProj.lean.in",
+                       "V13FractionAttemptMeterEnd.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3301,7 +3306,13 @@ def main():
                      "chargedSendEtaRun", "chargedEtaRun", "chargedGatesRun", "chargedSumStepRun",
                      "chargedChecksRun", "chargedFirstRun", "chargedCarryRun", "chargedOodRun",
                      "chargedPointRun", "chargedFirstFoldRun", "chargedCombineRun", "chargedBytesRun",
-                     "chargedQueriesRun", "chargedIndicesRun", "chargedGammaRun", "chargedReplyRun"):
+                     "chargedQueriesRun", "chargedIndicesRun", "chargedGammaRun", "chargedReplyRun",
+                     "searchSublistAppend", "searchSublistLength", "Within.noSearch",
+                     "SearchProjection.simple", "SearchProjection.reserve", "SearchProjection.next",
+                     "SearchProjection.value", "SearchProjection.map", "chargedSeekRun", "searchProjects",
+                     "nonceProjects", "chargedNonceRun", "chargedCarryProjects", "FoldStage.ok",
+                     "chargedRootRun", "middleProjects", "remainingProjects", "terminalProjects",
+                     "finishProjects"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

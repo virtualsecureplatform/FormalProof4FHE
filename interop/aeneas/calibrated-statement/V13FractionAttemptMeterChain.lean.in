@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+open mining (Searches)
+variable {D X : Type} {e : WhirDriver D X} {lo mid hi : U8}
+  {u : Charged a (Option A)} {v : WithSearches e lo mid A}
+  {p : A → Charged b (Option B)} {q : A → WithSearches e mid hi B}
+theorem SearchProjection.value (first : Charged a A) (plain : Result A)
+    (same : first.run = plain) (empty : a .search = 0)
+    (rest : ∀ val, SearchProjection (p val) (q val)) :
+    SearchProjection (first.step p) (WithSearches.fromValue e plain q) where
+  run := by
+    simp only [Charged.step,WithSearches.fromValue,same]
+    apply stepEq
+    exact fun x _ => (rest x).run
+  trace := by
+    intro out h
+    obtain ⟨val,l,r⟩ := (returnedBind ..).mp h
+    obtain ⟨xs,start,cost⟩ := first.valid l
+    obtain ⟨ys,z,done,finish⟩ := (rest val).trace r
+    refine ⟨xs++ys,z,?_,?_⟩
+    · simp only [Charged.step,start,bind_tc_ok,done]
+    · simp only [WithSearches.fromValue,← same,l,bind_tc_ok,finish,searchSublistAppend,
+        cost.noSearch empty,List.nil_append]
+
+theorem SearchProjection.map (h : SearchProjection u v) (f : A → B) :
+    SearchProjection (u.inspectLast (ok none) fun val => ok (some (f val)))
+      (WithSearches.mapValue e v f) where
+  run := by
+    simp only [Charged.inspectLast,Charged.endWith,Charged.reserve,Charged.step,Charged.liftRun,
+      WithSearches.mapValue,WithSearches.follow,WithSearches.simple]
+    refine congrArg₂ Bind.bind h.run ?_
+    funext x
+    cases x <;> rfl
+  trace := by
+    intro out run
+    obtain ⟨o,l,r⟩ := (returnedBind ..).mp run
+    obtain ⟨xs,z,start,trace⟩ := h.trace l
+    obtain ⟨calls,left,other,_,finished,_⟩ := v.valid (h.run.symm.trans l)
+    rw [trace] at other
+    cases other
+    refine ⟨xs,z,?_⟩
+    cases o <;> cases Result.ok.inj r <;>
+      try simp only [Option.isSome_some,forall_const] at finished
+    all_goals
+      simp only [Charged.inspectLast,Charged.endWith,Charged.reserve,Charged.step,Charged.liftRun,
+        WithSearches.mapValue,WithSearches.follow,WithSearches.simple,start,trace,bind_tc_ok,
+        List.append_nil,and_self,true_and]
+    exact congrArg (fun s => ok (some (f _),searchSublist xs,s)) finished.symm
+end
+end v13_kernel

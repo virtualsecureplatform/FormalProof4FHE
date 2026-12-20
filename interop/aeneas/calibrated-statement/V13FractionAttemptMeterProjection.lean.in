@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+open mining (Searches)
+variable {D X : Type} {e : WhirDriver D X} {lo mid hi : U8}
+  {u : Charged a (Option A)} {v : WithSearches e lo mid A}
+  {p : A → Charged b (Option B)} {q : A → WithSearches e mid hi B}
+def markedSearch : RequestMark → Option (Vec U8 × SearchResult)
+  | .search msg ans => some (msg,ans)
+  | _ => none
+
+def searchSublist (log : List RequestMark) : SearchCalls :=
+  log.filterMap markedSearch
+
+theorem searchSublistAppend (l r : List RequestMark) :
+    searchSublist (l++r) = searchSublist l ++ searchSublist r :=
+  List.filterMap_append
+
+theorem searchSublistLength (l : List RequestMark) :
+    (searchSublist l).length = granted l .search := by
+  induction l with
+  | nil => simp [searchSublist,granted]
+  | cons v l ih =>
+    rw [show v::l = [v] ++ l from rfl,searchSublistAppend,grantedAppend,
+      List.length_append,Pi.add_apply,ih]
+    cases v <;> rfl
+
+theorem Within.noSearch (h : Within a x) (empty : a .search = 0) :
+    searchSublist x = [] := by
+  apply List.length_eq_zero_iff.mp
+  rw [searchSublistLength]
+  exact Nat.eq_zero_of_le_zero ((h.used .search).trans empty.le)
+
+/-- Erasure to the nonce-only observer keeps the actual request
+buffers, replies and remaining search counter. -/
+structure SearchProjection (x : Charged a (Option A)) (y : WithSearches e lo hi A) : Prop where
+  run : x.run = y.run
+  trace : ∀ {out}, x.run = ok out → ∃ log left,
+    x.record = ok (out,log) ∧ y.trace = ok (out,searchSublist log,left)
+end
+end v13_kernel

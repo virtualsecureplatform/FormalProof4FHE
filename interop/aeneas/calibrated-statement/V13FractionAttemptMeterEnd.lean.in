@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+def terminalLimit : OracleLimits :=
+  1 • unitLimit .scalar + (0 + (unitLimit .search + unitLimit .coset))
+
+def chargedTerminal : Charged terminalLimit (Option PackedFinal) :=
+  (chargedChecks eng 3 1 0 src).next fun pkt =>
+    if pkt.dst.size.val ≠ 64 then .liftRun (ok none) _
+    else (Charged.liftRun (whir_final pkt.dst.post (first64 pkt.dst.coeff))).step fun prepared =>
+      (chargedSeek eng 1#u8 0#u8 prepared).next fun (post,_,id) =>
+        (chargedIndices eng 272#usize (by decide) post id 34#usize 8191#u64).inspectLast
+          (ok none) fun (after,ls) => ok (some ⟨pkt,after,id,ls⟩)
+
+include law in
+theorem terminalProjects :
+    SearchProjection (chargedTerminal e src) (inspectTerminal Model src) := by
+  unfold chargedTerminal inspectTerminal
+  refine .next (.simple _ ?_ rfl) ?_ (by decide)
+  · rw [chargedChecksRun,oracleCheckedRounds law.stream,law.descriptor]
+    rfl
+  intro pkt
+  split
+  · exact ⟨rfl,fun h => by cases h; exact ⟨[],⟨1#u8⟩,rfl,rfl⟩⟩
+  refine .value _ _ rfl rfl ?_
+  intro prepared
+  refine .next (searchProjects law 1#u8 0#u8 prepared rfl) ?_ le_rfl
+  rintro ⟨post,seed,id⟩
+  have core : SearchProjection (chargedIndices e 272#usize (by decide) post id 34#usize 8191#u64)
+      (WithSearches.simple Model 0#u8
+        (packedIndices Model 272#usize 34#usize 8191#u64 post id)) :=
+    .simple _ (by rw [chargedIndicesRun,law.indices]) rfl
+  exact core.map fun (after,ls) => (⟨pkt,after,id,ls⟩ : PackedFinal)
+
+def chargedLast (a : RetainedShifts) :
+    Charged terminalLimit (Option RetainedFinal) :=
+  (chargedTerminal eng a.third.state).inspectLast (ok none) fun out => ok (some ⟨a,out⟩)
+
+include law in
+theorem finishProjects (a : RetainedShifts) :
+    SearchProjection (chargedLast e a) (inspectFinish Model a) :=
+  (terminalProjects law a.third.state).map (fun out => (⟨a,out⟩ : RetainedFinal))
+end
+end v13_kernel
