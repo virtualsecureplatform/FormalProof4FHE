@@ -13,6 +13,60 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitDistance : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.separate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.stage,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.medium,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.grouped,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.scales,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.large,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.long,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.base550,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.base470,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.base72,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.prices,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.on_list,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.allowance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.transfer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.stock72,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.certified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Distance.incompatible]
+
+private def pbsAuditCircuitPair : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.mass_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.energy_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.push,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.diagonal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.collision,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.positive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.capture,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.moment,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.signed_energy,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.mean_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.same,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.fibres,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.codes,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.decode,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.marks_of_digits,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.injective,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.listed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.represent,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.square,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.size,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.menu_mass,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.menu_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.estimate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Pair.pooled]
+
 private def pbsAuditCircuitSparse : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.last,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.mask_bits,
@@ -67,6 +121,7 @@ private def pbsAuditCircuitSparse : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.initial,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.partition,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.whole,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.flex,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.upper,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.agree,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Sparse.split_flag,
@@ -6368,6 +6423,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitDistance,
+    pbsAuditCircuitPair,
     pbsAuditCircuitSparse,
     pbsAuditCircuitHalfWave,
     pbsAuditCircuitChord,

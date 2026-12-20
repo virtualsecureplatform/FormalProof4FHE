@@ -4385,6 +4385,60 @@ proves that even this reduced test cannot pass. The obstruction
 concerns matching whole records. It leaves the signed first-failure
 identity and the actual NAND guarantee open.
 
+##### Counting equal parity pairs
+
+The [signed collision estimate](../FormalProof4FHE/TFHE/PBSPairSigns.lean)
+improves the short-relation calculation. Fix the full secret, error
+table, phase word and choice of whether the latest ciphertext is
+reused. The other operand may depend on the ring tape $R$. At fixed
+$R$, let $p_R(z)$ be the chance of the signed digit record $z$ from
+one comparison vector. Then
+$$
+ \mathbb E_R\sum_z p_R(z)^2 \ \le\ (867/1000)\,2^{-5465}.
+$$
+Both probes in this collision count use exactly the same ring tape.
+To prove it, for a point $w$ in the smoothed count use the score
+$\sum_z p_R(z)^2\mathbf1\{w\in I_z\}$, where $I_z$ is the
+window for $z$. Its square root dominates the mass of any producing
+record. [Cauchy–Schwarz](../FormalProof4FHE/TFHE/PBSPairEnergy.lean)
+uses the volume of just one window, even if windows overlap.
+
+Let $A$ be the menu of allowed parity rows, and $M$ the signed
+records lifting some row of $A$. A digit belongs to one of three
+classes, $\{-2\},\{0\},\{-1,1\}$. Thus two signed digits with
+the same parity response have only
+[$1+1+4=6$ ordered possibilities](../FormalProof4FHE/TFHE/PBSPairSix.lean).
+Encoding a pair at each of the 2,758 positions and summing over
+the classes gives the [second count](../FormalProof4FHE/TFHE/PBSPairSize.lean)
+$$
+ |M|^2 \le |A|\,6^{2758}\le |A|\,2^{7130}.
+$$
+In particular $|M|\le2^{l+2758}$ when
+$|A|\le 2^{\max(l,2l-1614)}$, combining the two counts. This bound
+keeps the same $l+2h\le2690$ test as before.
+
+For the first request [counting inactive masks directly](../FormalProof4FHE/TFHE/PBSDistanceFirst.lean)
+costs $2^{-5516}$, including a repeated primary operand.
+For later requests the [comparison-law probability](../FormalProof4FHE/TFHE/PBSDistanceRates.lean)
+of $S_b$, including that first term, is at most
+$2^{-5516}+G2^{-h}$ with the following choices.
+
+| Maximum $G$ | $b$ | $h$ | Larger $b$ at $h=44$ |
+|---:|---:|---:|---:|
+| 5,517 | 550 | 296 | 922 |
+| 8,019 | 470 | 296 | 749 |
+| $2^{40}$ | 72 | 313 | 104 |
+
+For the last column the [three counts](../FormalProof4FHE/TFHE/PBSDistanceTable.lean)
+use $x=1/5,1/10,2^{-33}$ and $l=2602$. Taking the first applicable
+row, [**Distance.transfer**](../FormalProof4FHE/TFHE/PBSDistanceCharge.lean)
+gives the same actual failure bound $r_{>b}+G2^{-41}$ at $1/72$
+with these **larger** cutoffs. It uses the comparison loss at
+$1/42$ to avoid a constant term when $G=0$.
+The [sufficiency and obstruction](../FormalProof4FHE/TFHE/PBSDistanceStock.lean)
+are unchanged. The comparison probabilities of short relations
+alone give no upper bound on the remaining large-support sum.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

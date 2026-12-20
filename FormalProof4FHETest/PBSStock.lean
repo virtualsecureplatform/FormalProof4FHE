@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSSparseLimit
+import FormalProof4FHE.TFHE.PBSDistanceStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1991,6 +1991,48 @@ example (hn : os.length ≤ 8019) (ha : Sparse.fits rows bits t os) :
 include hl in
 example (hn : 8020 ≤ os.length) (hu : os.length < 2^40) :
     ¬ Sparse.fits rows bits t os := Sparse.incompatible rows bits t os hl hn hu
+end
+
+example : Pair.room 2602 = 3590 := by decide
+example : Pair.room 2064 = 2514 := by decide
+
+set_option synthInstance.maxSize 4096 in
+example (s : Setup stock) (t : Stockham.Twiddles) (r : Gates.RowWords) (p : Fin 65536)
+    (A : RingTape → Native.Cipher) :
+    (𝔼 R, 𝔼 u, 𝔼 v, flag
+      (Pair.records s t r true p R (A R) u = Pair.records s t r true p R (A R) v)) ≤
+        1/2^5465 := Pair.same s t r true p A
+
+example : Distance.cutoff 5517 = 922 := by decide
+example : Distance.cutoff 5518 = 749 := by decide
+example : Distance.cutoff 8019 = 749 := by decide
+example : Distance.cutoff (2^40) = 104 := by decide
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (os : List Op) (hl : Fiber.linked os)
+
+include hl in
+example (hn : os.length ≤ 2^40) :
+    Sparse.risk rows bits t os 72 ≤ 1/2^5516 + os.length * (1/2^313) :=
+  Distance.base72 rows bits t os hl hn
+
+include hl in
+example (hn : os.length ≤ 5517) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 72 os)) ≤
+      Sparse.heavy rows bits t (Distance.cutoff os.length) os + os.length * (1/2^41) :=
+  Distance.transfer rows bits t os hl (by omega)
+
+include hl in
+example (hn : os.length ≤ 8019) (ha : Distance.fits rows bits t os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+      os.length * (1/2^40) :=
+  Distance.certified rows bits t os 48 (by decide) (by decide) hl (by omega) ha
+
+include hl in
+example (hn : 8020 ≤ os.length) (hu : os.length < 2^40) :
+    ¬ Distance.fits rows bits t os := Distance.incompatible rows bits t os hl hn hu
 end
 end Conventional
 

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSSparseLinked
+public import FormalProof4FHE.TFHE.PBSPairPooled
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -30,13 +30,13 @@ theorem average_one {n : ℕ} (g : (Fin n → Vector) → ℝ) (i : Fin n) :
       rw [Function.update_idem])
   simpa only [Function.update_eq_self] using h
 
-theorem hit (hv : fed t k C l j) (hc : (earlier j b).card ≤ 2^m) :
+theorem hit (hv : fed t k C l j) (hc : (earlier j b).card ≤ 2^Pair.room m) :
     (𝔼 u, flag (matchAt (C u) j b)) ≤ rate σ t T R m := by
   rw [average_one _ l]
   refine Finset.expect_le Finset.univ_nonempty fun u _ => ?_
   obtain ⟨reuse,p,a,ha⟩ := hv u
   let A := menus (C u) j b
-  refine le_trans ?_ (probability σ t T reuse p R m a A
+  refine le_trans ?_ (Pair.pooled σ t T reuse p R a m A
     ((menu_size (C u) j b).trans hc))
   refine Finset.expect_le_expect fun v _ => monoFlag ?_
   rw [member,(ha v).1,earlier_only _ _ _ (ha v).2]
@@ -52,7 +52,7 @@ theorem separate {cs : Fin n → Cipher}
   exact ⟨j,fun he => first cs j b he hj (ha _ he),hj⟩
 
 theorem run (hl : Fiber.linked bs.reverse)
-    (hc : ∀ j : Fin bs.length, (earlier j b).card ≤ 2^m) :
+    (hc : ∀ j : Fin bs.length, (earlier j b).card ≤ 2^Pair.room m) :
     (𝔼 u, flag (later (issued t k f bs u) b)) ≤ bs.length * rate σ t T R m := by
   let P := fun j u => j.val ≠ 0 ∧ matchAt (issued t k f bs u) j b
   have hh (i : Fin bs.length) : (𝔼 u, flag (P i u)) ≤ rate σ t T R m := by

@@ -39,7 +39,7 @@ theorem partition (u : Fin bs.length → Vector) :
   unfold flag;split <;> norm_num
 
 theorem whole (hl : Fiber.linked bs.reverse)
-    (hc : ∀ j : Fin bs.length, (earlier j b).card ≤ 2^m) :
+    (hc : ∀ j : Fin bs.length, (earlier j b).card ≤ 2^Pair.room m) :
     (𝔼 u, flag (small (issued t k f bs u) b)) ≤
       (1 - Hybrid.weight t 42 k v f bs.reverse (fun _ => 1)) +
         bs.length * rate (secret k.1) t k.2.2 k.2.1 m := by
