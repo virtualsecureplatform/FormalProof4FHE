@@ -1810,7 +1810,10 @@ def main():
                        "V13FractionPassExtract.lean.in", "V13FractionPassExact.lean.in",
                        "V13FractionOutputPath.lean.in", "V13FractionOutputBase.lean.in",
                        "V13FractionOutputExt.lean.in", "V13FractionOutputEmit.lean.in",
-                       "V13FractionOutputStep.lean.in",
+                       "V13FractionOutputStep.lean.in", "V13FractionOutputThreeSmall.lean.in",
+                       "V13FractionOutputTogether.lean.in", "V13FractionOutputThree.lean.in",
+                       "V13FractionOutputFinish.lean.in", "V13FractionOutputWitness.lean.in",
+                       "V13FractionOutputPost.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2598,7 +2601,9 @@ def main():
                      "carryPackedRun", "stageDriver", "rustPure", "carryPackedExact", "openWithExact",
                      "stageDriverExact", "OpeningOrder.executed", "TreeOpening.executed", "baseFour",
                      "BaseTreeReads.executed", "extRead", "extReadPacked", "RoundResult.row",
-                     "RoundResult.opening", "StageWritten.emits"):
+                     "RoundResult.opening", "StageWritten.emits", "finalCursor", "initialCursor",
+                     "allCursors", "threePacked", "packedAssemble", "WrittenProof.realized",
+                     "WrittenPost.realized"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (be : Row → FFTBackend) (a : Rows) (mf : MaskFFT) (m : Memory)
+  (left : FirstLive) (middle : SecondLive) (right : ThirdLive) (lastAt : PackedFinal)
+  (f : body.Proof)
+
+set_option maxRecDepth 4096 in
+theorem packedAssemble
+    (first : emitStage 2#usize left = ok f.initial)
+    (second : emitStage 3#usize middle = ok f.second)
+    (third : emitStage 3#usize right = ok f.third)
+    (p1 : emitBasePaths w be a mf m (left).answers.positions = ok f.first_path)
+    (p2 : openedAfter w mf shape1 13#usize (by decide) left (middle).answers.positions =
+      ok f.second_path)
+    (p3 : openedAfter w mf shape2 12#usize (by decide) middle (right).answers.positions =
+      ok f.third_path)
+    (p4 : openedAfter w mf shape3 13#usize (by decide) right (lastAt).selected =
+      ok f.last.opening)
+    (terminal : f.terminal = lastAt.packet.checks 0)
+    (last : f.last = ⟨first64 lastAt.packet.dst.coeff,lastAt.id,f.last.opening⟩) :
+    emitProof w be a mf m ⟨⟨left,middle,right⟩,lastAt⟩ = ok f := by
+  dsimp only [emitProof]
+  simp only [first,second,third,p1,p2,p3,p4,bind_tc_ok]
+  rw [show (lastAt).packet.checks 0 = f.terminal from terminal.symm]
+  have tail : body.Final.mk (first64 (lastAt).packet.dst.coeff) (lastAt).id
+      f.last.opening = f.last := last.symm
+  change ok (body.Proof.mk f.initial f.second f.third f.terminal f.first_path f.second_path
+    f.third_path ⟨first64 lastAt.packet.dst.coeff,lastAt.id,f.last.opening⟩) = ok f
+  rw [tail]
+
+end
+end v13_kernel
