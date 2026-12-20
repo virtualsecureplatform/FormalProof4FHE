@@ -2183,7 +2183,10 @@ def main():
                        "V13FractionReturnCaptured.lean.in", "V13FractionReturnClaims.lean.in",
                        "V13FractionReturnMix.lean.in", "V13FractionReturnStore.lean.in",
                        "V13FractionReturnBinding.lean.in", "V13FractionReturnJob.lean.in",
-                       "V13FractionReturnAll.lean.in",
+                       "V13FractionReturnAll.lean.in", "V13FractionReturnStep.lean.in",
+                       "V13FractionReturnDispatch.lean.in", "V13FractionReturnCheck.lean.in",
+                       "V13FractionReturnTyped.lean.in", "V13FractionReturnSlot.lean.in",
+                       "V13FractionReturnInvoke.lean.in", "V13FractionReturnRun.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3443,7 +3446,11 @@ def main():
                      "returnedRecord", "returnedInstall", "returnedGate", "ThroughMix.sameSource",
                      "returnedSeal", "returnedPublication", "guardedBinding", "AttemptOutcome.binding",
                      "AttemptWords.binding", "BilledJob.binding", "BilledPath.bindings",
-                     "CappedTraffic.bindings", "DeliveredTraffic.bindings"):
+                     "CappedTraffic.bindings", "DeliveredTraffic.bindings", "KeepsEntries.refl",
+                     "KeepsEntries.cell", "stepRetains", "dispatchRetains", "issueRetains",
+                     "CacheBinding.retain", "acceptedEnvelope", "matchedInputs", "CacheBinding.check",
+                     "serviceIndexCast", "CacheBinding.typed", "CacheBinding.encoded",
+                     "CacheBinding.invoke", "CacheBinding.interact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

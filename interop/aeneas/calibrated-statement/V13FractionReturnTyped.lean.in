@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+structure BoundDecision (i : Fin n) (p : Pair) (s : Bytes32)
+    (entry : LocalJob) (r : ServiceRequest) : Prop where
+  inputs : r.inputs = pack p
+  decoded : unpack r.inputs = p
+  output : r.output = packOutput (trustedAnswer c.trusted p)
+  recovered : unpackOutput r.output = trustedAnswer c.trusted p
+  prior : r.fields.prefix = entry.frozen.prior
+  issued : ∃ a, IssuedBinding c.trusted p (c.id i) s a entry
+  checked : ∃ report, responseAt (tape c.x.2 (.Online (c.id i) s)) c.ha c.hg
+    entry.frozen r.output r.fields = ok (some report)
+
+theorem CacheBinding.check (h : CacheBinding c v db)
+    (cell : v i = some (p,s,d)) (same : same_inputs (pack p) r.inputs = ok true)
+    (pass : verify_installed (localVerifier c.x.2 c.ha c.hg) (.Online (c.id i) s)
+      (verifierSlots c.small db) r = ok true) :
+    ∃ entry, db i = some entry ∧ BoundDecision c i p s entry r := by
+  cases stored : db i with
+  | none =>
+    rw [verifierEmpty _ _ _ _ _ _ i rfl stored] at pass
+    cases pass
+  | some job =>
+    obtain ⟨_,_,_,a,registered,made⟩ := h i job stored
+    rw [cell] at registered
+    cases registered
+    have eq : (localVerifier c.x.2 c.ha c.hg).binding job = ok (c.id i,s) :=
+      congrArg Result.ok (Prod.ext made.index made.domain)
+    rw [verifierPresent _ _ _ _ _ _ _ i rfl stored eq] at pass
+    change responseBit (responseAt (tape c.x.2 (.Online job.idx job.salt))
+      c.ha c.hg job.frozen r.output r.fields) = ok true at pass
+    rw [made.index,made.domain] at pass
+    obtain ⟨⟨expected,prior⟩,checked⟩ := acceptedEnvelope pass
+    have inp := (matchedInputs same).symm
+    have value := expected.symm.trans made.expected
+    exact ⟨job,rfl,inp,by rw [inp,roundtrip],value,by rw [value,outputRoundtrip],
+      Subtype.ext prior,⟨a,made⟩,checked⟩
+end
+end v13_kernel
