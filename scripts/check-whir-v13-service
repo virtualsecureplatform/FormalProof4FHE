@@ -2159,6 +2159,11 @@ def main():
                        "V13FractionAttemptPeakAlpha.lean.in", "V13FractionAttemptPeakRho.lean.in",
                        "V13FractionAttemptPeakInner.lean.in", "V13FractionAttemptPeakDepth.lean.in",
                        "V13FractionAttemptPeakOuter.lean.in", "V13FractionAttemptPeakCollect.lean.in",
+                       "V13FractionAttemptPeakBank.lean.in", "V13FractionAttemptPeakSources.lean.in",
+                       "V13FractionAttemptPeakColumns.lean.in", "V13FractionAttemptPeakEnd.lean.in",
+                       "V13FractionAttemptPeakReserve.lean.in", "V13FractionAttemptPeakRoute.lean.in",
+                       "V13FractionAttemptPeakComparison.lean.in",
+                       "V13FractionAttemptPeakBranches.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3398,7 +3403,10 @@ def main():
                      "gkrMaskWidth", "gkrPolyWidth", "gkrChildrenWidth", "inputGkrScalar", "inputGkr",
                      "inputCursor", "inputAlphaLayer", "inputMuLayer", "inputRhoLayer", "roundInputStep",
                      "inputInner", "layerBytesMono", "layerBytesCap", "inputAtDepth", "inputLayerStep",
-                     "inputCollection", "inputCollected", "inputTop"):
+                     "inputCollection", "inputCollected", "inputTop", "bankVectorLength",
+                     "sourceVectorLength", "bankVectorSmall", "terminalSmall", "inputComparisonEnd",
+                     "nativeReserve", "rotationReserve", "switchingReserve", "terminalReserve",
+                     "inputComparison", "inputBranches"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

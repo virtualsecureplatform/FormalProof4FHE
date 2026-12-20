@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+theorem terminalReserve (count : rows.val.length = (fracLimit rot).val)
+    (h : deliverTerminal aux tr stageRead value rows = ok (some (columns,phase))) :
+    stageRemaining phase ≤ 13718 := by
+  unfold deliverTerminal at h
+  cases rot with
+  | false =>
+    change rows.val.length = 10 at count
+    simp only [count,show (10:ℕ) ≠ 20 by decide,ite_false,ite_true] at h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_|bank,_,h⟩ := (returnedBind ..).mp h
+    · cases h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,made,h⟩ := (returnedBind ..).mp h
+    cases h
+    exact switchingReserve made
+  | true =>
+    change rows.val.length = 20 at count
+    rw [ite_eq_left count] at h
+    obtain ⟨⟨_,_,_⟩,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_|bank,_,h⟩ := (returnedBind ..).mp h
+    · cases h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,made,h⟩ := (returnedBind ..).mp h
+    cases h
+    exact rotationReserve made
+
+end
+end v13_kernel

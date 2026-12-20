@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+def ReadyToMask (c : ProvenComparison) : Prop :=
+  c.head.val.length ≤ 21000 ∧ stageRemaining c.response.stage ≤ 13718 ∧
+    planDraws c.response.stage ≤ 190
+
+theorem inputComparison (small : pre.val.length ≤ 2000) :
+    InputSpec (chargedComparison aux e cap fit readers tr rot pre stageRead) 500000
+      (OnValue ReadyToMask) := by
+  unfold chargedComparison
+  apply InputSpec.optionStep ((inputRead e cap rot pre small).widen (by decide))
+  rintro ⟨c,ps,gs⟩ _ len
+  apply InputSpec.optionStep (inputTop aux e cap fit readers tr rot c gs len)
+  intro checked run good
+  rw [chargedTopRun] at run
+  have width := startedWidth aux e fit readers tr rot c gs run
+  apply InputSpec.tryThen
+  rintro ⟨vs,phase⟩ issued
+  have few := terminalSmall aux tr stageRead issued
+  have room := terminalReserve aux tr rot stageRead width issued
+  have count := terminalFoldCount aux tr rot stageRead width issued
+  apply InputSpec.last (inputComparisonEnd aux e cap _ vs few good.2.1)
+  rintro ⟨f,d,t⟩ _ _ out eq
+  cases eq
+  refine ⟨good.1,room,count.trans_le ?_⟩
+  cases rot <;> decide
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+theorem bankVectorSmall {N : Usize} (bank : Array U64 N) (x y : Four)
+    (run : lanes.bank_values bank rot x y = ok columns) :
+    columns.val.length ≤ 25 := by
+  cases rot
+  · exact le_of_eq (bankVectorLength false 25#usize bank x y (i := 0#usize)
+      (pre := Vec.with_capacity _ 25#usize) (by decide) rfl run)
+  · have h := bankVectorLength true 18#usize bank x y (i := 0#usize) (out := columns)
+      (pre := Vec.with_capacity _ 18#usize) (by decide) rfl run
+    rw [h]
+    decide
+
+theorem terminalSmall
+    (h : deliverTerminal aux tr stageRead value rows = ok (some (columns,phase))) :
+    columns.val.length ≤ 25 := by
+  unfold deliverTerminal at h
+  split at h
+  · obtain ⟨⟨_,x,y⟩,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_|bank,_,h⟩ := (returnedBind ..).mp h
+    · cases h
+    obtain ⟨vs,call,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    cases h
+    exact bankVectorSmall true bank x y call
+  split at h
+  · obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_|bank,_,h⟩ := (returnedBind ..).mp h
+    · cases h
+    obtain ⟨vs,call,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+    cases h
+    exact bankVectorSmall false bank (Array.repeat _ 0#u64) (Array.repeat _ 0#u64) call
+  cases h
+end
+end v13_kernel

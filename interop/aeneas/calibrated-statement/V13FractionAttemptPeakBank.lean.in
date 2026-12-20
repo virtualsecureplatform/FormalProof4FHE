@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+theorem bankVectorLength {N : Usize} (bank : Array U64 N) (x y : Four)
+    {pre out : Vec Four} {i : Usize} (le : i.val ≤ size.val)
+    (same : pre.val.length = i.val)
+    (run : lanes.bank_values_loop bank rot x y size pre i = ok out) :
+    out.val.length = size.val := by
+  generalize eq : size.val - i.val = left
+  induction left using Nat.strong_induction_on generalizing pre i with
+  | h n ih =>
+    unfold lanes.bank_values_loop at run
+    rw [loop] at run
+    dsimp only at run
+    cases one : lanes.bank_values_loop.body bank rot x y size pre i with
+    | div => rw [one] at run; cases run
+    | fail e => rw [one] at run; cases run
+    | ok q =>
+      rw [one] at run
+      rw [lanes.bank_values_loop.body] at one
+      split at one
+      · rename_i lt
+        have pos : i.val < size.val := lt
+        obtain ⟨j,inc,k⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+          (by scalar_tac))
+        change j.val = i.val + 1 at k
+        obtain ⟨_,_,one⟩ := (returnedBind ..).mp one
+        obtain ⟨w,add,one⟩ := (returnedBind ..).mp one
+        rw [inc,bind_tc_ok] at one
+        cases one
+        refine ih (size.val - j.val) (by omega) (by omega) ?_ run rfl
+        unfold Vec.push at add
+        dsimp only at add
+        split at add
+        · cases add
+          simp [same,k]
+        · cases add
+      · rename_i no
+        cases one
+        cases run
+        exact same.trans (le.antisymm (Nat.le_of_not_lt no))
+end
+end v13_kernel
