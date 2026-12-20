@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+variable (eng : WhirDriver D X) (gates : RecordedClaims × GatePackage)
+    (result : OutputWords) (state : SharedColumn × SumState)
+def chargedFirstFold :=
+  chargedCarry (chargedChecks eng shape1.r 2 0) state
+
+theorem chargedFirstFoldRun :
+    (chargedFirstFold eng state).run =
+      carryPacked (fun z => checkPacked eng z shape1) state :=
+  chargedCarryRun _ _ (chargedFirstRun shape1 eng) state
+
+def combineLimit := unitLimit .scalar +
+  (unitLimit .mask + (unitLimit .scalar + 2 • unitLimit .scalar))
+
+def chargedCombine (w : World) :
+    Charged combineLimit (Option ((SharedColumn × QuadPacket 2) × OutputWords)) :=
+  (chargedMode tmp eng gates result).next fun (opened,mode) =>
+    .tryThen (batchRecorded opened) fun batch =>
+      (chargedMask tmp w batch).step fun sent =>
+        (chargedEta eng sent).next fun eta =>
+          .tryThen (mixRecorded eta) fun mixed =>
+            (chargedFirstFold eng mixed).inspectLast (ok none) fun folded =>
+              ok (some (folded,mode))
+
+theorem chargedCombineRun :
+    (chargedCombine tmp e gates result w).run = control.combine (Driver) gates result := by
+  simp only [chargedCombine,Charged.next,Charged.inspectLast,Charged.step,Charged.endWith,
+    Charged.reserve,Charged.liftRun,Charged.tryThen,Charged.after,control.combine,
+    WhirDriver.Refines.reusing,incrementalDriver,chargedModeRun,chargedMaskRun,
+    chargedEtaRun,chargedFirstFoldRun]
+  apply stepEq
+  rintro (_|⟨opened,mode⟩) _
+  · rfl
+  apply stepEq
+  rintro (_|batch) _
+  · rfl
+  apply stepEq
+  intro sent _
+  apply stepEq
+  rintro (_|eta) _
+  · rfl
+  apply stepEq
+  rintro (_|mixed) _
+  · rfl
+  apply stepEq
+  rintro (_|folded) _ <;> rfl
+end
+end v13_kernel

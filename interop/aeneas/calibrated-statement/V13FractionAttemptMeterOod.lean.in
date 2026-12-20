@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+def chargedCarry {A B : Type} {limit : OracleLimits}
+    (stage : A → Charged limit (Option B)) (val : SharedColumn × A) :
+    Charged limit (Option (SharedColumn × B)) :=
+  (stage val.2).inspectLast (ok none) fun next => ok (some (val.1,next))
+
+theorem chargedCarryRun {A B : Type} {limit : OracleLimits}
+    (stage : A → Charged limit (Option B)) (plain : A → Result (Option B))
+    (eq : ∀ x, (stage x).run = plain x) (val : SharedColumn × A) :
+    (chargedCarry stage val).run = carryPacked plain val := by
+  simp only [chargedCarry,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,eq,carryPacked]
+  apply stepEq
+  rintro (_|next) _ <;> rfl
+
+def chargedOod : Charged (unitLimit .scalar) (Option OodPacket) :=
+  (chargedWhirPoint eng.live eng.domain eng.desc 9#usize (by exact Nat.le_refl 9)
+    src.post (sumByte (r+1)) (baseArray rt)).inspectLast (ok none)
+    fun (post,x,used) => computeOod src r post x used
+
+theorem chargedOodRun :
+    (chargedOod eng src r rt).run = samplePoint eng.live eng.domain eng.desc r rt src := by
+  simp only [chargedOod,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedWhirPointRun eng.live eng.domain eng.desc
+      9#usize (by exact Nat.le_refl 9),samplePoint]
+  apply stepEq
+  rintro (_|⟨post,x,used⟩) _ <;> rfl
+
+def chargedPoint : Charged (unitLimit .scalar) (Option (PackedPoint k)) :=
+  (chargedOod eng root.checks.dst shape.r root.digest).inspectLast (ok none)
+    fun o => ok (some ⟨root,o⟩)
+
+theorem chargedPointRun :
+    (chargedPoint shape eng root).run = pointPacked eng shape root := by
+  simp only [chargedPoint,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedOodRun,pointPacked]
+  apply stepEq
+  rintro (_|o) _ <;> rfl
+end
+end v13_kernel
