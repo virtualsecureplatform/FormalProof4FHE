@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+theorem ServiceConfig.savedBeginExact (slots : width.val = n) :
+    c.savedBegin ops maker host cap fuel state initial entropy balance width =
+      (do let (final,after) ← c.spongeBegin ops (limited maker) host balance Initial entropy fuel state
+          ok (final,savedMemory cap after)) := by
+  simp only [savedBegin,spongeBegin,serviceStart,freshLimit cap width c.small slots,bind_tc_ok]
+  exact c.savedHostExact ops maker host cap fuel state
+    (c.liveMemory (fun _ => .vacant) Initial entropy ⟨balance,false,emptyMeter⟩)
+
+theorem savedMemoryInjective :
+    Function.Injective (savedMemory (T := T) cap) := by
+  rintro ⟨x,d,⟨f,r,t⟩⟩ ⟨x',d',⟨f',r',t'⟩⟩ eq
+  simp only [savedMemory,storedLimit,HostMemory.mk.injEq,Prod.mk.injEq,
+    Option.some.injEq,RetryLimit.mk.injEq] at eq
+  obtain ⟨rfl,rfl,rfl,_,rfl,rfl⟩ := eq
+  rfl
+
+theorem ServiceConfig.savedReturn {last : S} {final : Storage} (slots : width.val = n) :
+    c.savedBegin ops maker host cap fuel state initial entropy balance width = ok (last,final) ↔
+      ∃ mem, c.spongeBegin ops (limited maker) host balance Initial entropy fuel state = ok (last,mem) ∧
+        final = savedMemory cap mem := by
+  rw [c.savedBeginExact ops maker host cap fuel state initial entropy balance width slots]
+  constructor
+  · intro run
+    obtain ⟨⟨s,endAt⟩,call,eq⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj eq
+    exact ⟨_,call,rfl⟩
+  rintro ⟨m,call,rfl⟩
+  rw [call,bind_tc_ok]
+end
+end v13_kernel
