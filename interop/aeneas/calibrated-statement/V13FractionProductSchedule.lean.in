@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+
+/-- One entry reserves one complete evaluation. A caller may
+stop before using the whole reservation. -/
+inductive ProductLog (c : ServiceConfig n) : List Pair → List ℕ → Prop where
+  | empty : ProductLog c [] []
+  | add {p trace ps ns next costs}
+      (evaluated : c.ProductEvaluation p trace)
+      (sequence : ProductBatch c.built c.cpu (productEngine c.built c.cpu) zeroDigit next costs)
+      (price : invocationCost costs = (transformWork 728).2)
+      (tail : ProductLog c ps ns) :
+      ProductLog c (p::ps) (costs ++ ns)
+
+variable {ps : List Pair} {ns : List ℕ} {r : TransformWork} {a b : ℕ}
+
+theorem ProductLog.cost (run : ProductLog c ps ns) :
+    invocationCost ns = (11661 * ps.length,1458 * ps.length,23881728 * ps.length) := by
+  induction run with
+  | empty => rfl
+  | @add p trace ps ns next costs evaluated sequence price tail ih =>
+    change invocationCost costs = (11661,1458,23881728) at price
+    simp only [invocationCost,Prod.mk.injEq,List.length_cons,List.length_append,List.sum_append]
+      at price ih ⊢
+    rcases price with ⟨p1,p2,p3⟩
+    rcases ih with ⟨h1,h2,h3⟩
+    exact ⟨by omega,by omega,by omega⟩
+
+theorem ServiceConfig.productLog (pairs : List Pair) :
+    ∃ ns, ProductLog c pairs ns := by
+  induction pairs with
+  | nil => exact ⟨_,.empty⟩
+  | cons p _ ih =>
+    obtain ⟨trace,h,_⟩ := c.productEvaluation p
+    obtain ⟨next,seq,price⟩ := h.work
+    obtain ⟨_,rest⟩ := ih
+    exact ⟨_,.add h seq price rest⟩
+
+def ProductAllowance (c : ServiceConfig n) (report : TransformWork) (pairs : List Pair) :=
+  ∃ costs, ProductLog c pairs costs ∧
+    (invocationCost costs).1 ≤ report.digit_forwards.val ∧
+    (invocationCost costs).2.1 ≤ report.inverses.val ∧
+    (invocationCost costs).2.2 ≤ report.multiply_adds.val
+
+theorem HandlesTransforms.productAllowance
+    (h : HandlesTransforms r a b) (len : ps.length ≤ a + b) :
+    ProductAllowance c r ps := by
+  obtain ⟨ns,run⟩ := c.productLog ps
+  refine ⟨_,run,?_⟩
+  rw [run.cost c]
+  exact ⟨(Nat.mul_le_mul_left 11661 len).trans h.digits,
+    (Nat.mul_le_mul_left 1458 len).trans h.inverses,
+    (Nat.mul_le_mul_left 23881728 len).trans h.products⟩
+
+end
+end v13_kernel

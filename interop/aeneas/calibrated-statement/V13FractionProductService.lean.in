@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+/-- The same return value supplies the public ciphertext,
+registration accumulator and all 728 saved rounds. -/
+structure ServiceConfig.ProductEvaluation : Prop where
+  returns : productPBS c.built c.cpu Engine Key p zeroDigit =
+    ok (CanonicalPBS.evaluate 8 5 1 (by decide) Key p,ResultAt,trace)
+  records : blind_rounds (recorder c.built c.cpu) (Key,p) (blankTrace p) = ok (ResultAt,trace)
+  products : ProductCalls c.built c.cpu Engine Key p zeroDigit
+  work : ∃ next, Chain next Rounds ∧ invocationCost Rounds = (transformWork 728).2
+
+theorem ServiceConfig.productsAt
+    (recorded : blind_rounds (recorder c.built c.cpu) (Key,p) (blankTrace p) = ok (ResultAt,trace)) :
+    c.ProductEvaluation p trace := by
+  obtain ⟨run,calls⟩ := productPBSExact c.built c.cpu Engine Key p zeroDigit
+  have same := Result.ok.inj ((originalTrace c.built c.cpu Key p).symm.trans recorded)
+  rw [same] at run
+  obtain ⟨next,cost⟩ := calls.batch _ _ _ _ _ _
+  exact ⟨run,recorded,calls,next,cost,invocationCostActual⟩
+
+theorem ServiceConfig.productEvaluation :
+    ∃ buf, c.ProductEvaluation p buf ∧ buf.length = 728 := by
+  obtain ⟨buf,run,size,_⟩ := capturedExact c.built c.cpu c.trusted p
+  exact ⟨buf,c.productsAt p buf run,size⟩
+
+theorem ServiceConfig.PacketBuild.products (fft : FFTDispatch) (h : c.PacketBuild fft i p trace) :
+    c.ProductEvaluation p trace := c.productsAt p trace h.trace
+
+end
+end v13_kernel

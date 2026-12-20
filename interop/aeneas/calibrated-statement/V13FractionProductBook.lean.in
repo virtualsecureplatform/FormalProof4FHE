@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+def SessionEvent.calculation : SessionEvent n → Option Pair
+  | .remote _ (.Register pair) .Install _ => some pair
+  | .prepared _ pair .. => some pair
+  | _ => none
+
+def calculations (t : List (SessionEvent n)) := t.filterMap SessionEvent.calculation
+
+theorem calculationCount (t : List (SessionEvent n)) :
+    (calculations t).length = sessionSum SessionEvent.issued t + sessionSum SessionEvent.proofs t := by
+  induction t with
+  | nil => rfl
+  | cons x t ih =>
+    simp only [sessionSum,List.map_cons,List.sum_cons] at ih ⊢
+    rw [Nat.add_add_add_comm,← ih,Nat.add_comm]
+    cases x with
+    | remote i a rep => cases a <;> cases rep <;> rfl
+    | _ => rfl
+
+/-- The evaluations occur in event order. An optional additional
+list reserves a complete evaluation for each permitted retry. -/
+theorem HostExecution.products (h : Registered) :
+    ∃ r, TransformReport finish retry r ∧
+      ∀ tail : List Pair, tail.length ≤ retry.val →
+        ProductAllowance c r (calculations t ++ tail) := by
+  obtain ⟨r,run,paid⟩ := (h.transformLedger c maker host finish retry).result
+  refine ⟨r,run,fun tail le => (paid _ le).productAllowance c ?_⟩
+  rw [List.length_append,calculationCount,Nat.add_assoc]
+
+open control (Capped)
+variable {mem : HostMemory (Capped T)} {js : List (LocalTry n)}
+
+/-- On arbitrary returning prefixes the local starts can also
+include failures. Reserve one PBS per start, even for a failure
+before evaluation. -/
+theorem LocalCharges.products
+    (h : LocalCharges c maker balance retry prv mem js) :
+    ∃ r, TransformReport mem.client.account.work retry r ∧
+      ∀ fresh : List Pair, fresh.length ≤ mem.client.account.work.installations.val →
+        ProductAllowance c r (fresh ++ js.map LocalTry.pair) := by
+  obtain ⟨r,run,paid⟩ := h.estimates.transforms
+  refine ⟨r,run,fun fresh le => paid.productAllowance c ?_⟩
+  rw [List.length_append,List.length_map]
+  exact Nat.add_le_add_right le _
+
+end
+end v13_kernel

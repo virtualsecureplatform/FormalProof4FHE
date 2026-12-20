@@ -1903,6 +1903,9 @@ def main():
                        "V13FractionProductBlind.lean.in", "V13FractionProductExecution.lean.in",
                        "V13FractionProductRounds.lean.in", "V13FractionProductChain.lean.in",
                        "V13FractionProductRecorded.lean.in", "V13FractionProductEnd.lean.in",
+                       "V13FractionProductBatch.lean.in", "V13FractionProductFlat.lean.in",
+                       "V13FractionProductService.lean.in", "V13FractionProductSchedule.lean.in",
+                       "V13FractionProductBook.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2829,7 +2832,12 @@ def main():
                      "switchingSum", "blindFactor", "flatBlindSum", "blindSum", "ProductRows.value",
                      "productRunExact", "productCaptureExact", "controlsRemaining", "productSweep",
                      "sweepRecorded", "capturedAccumulator", "originalTrace", "productFinishExact",
-                     "productOutput", "productPBSExact"):
+                     "productOutput", "productPBSExact", "ProductChain.count", "ProductCalls.batch",
+                     "invocationCostActual", "storedBlindRows", "storedSwitchRows",
+                     "ServiceConfig.productsAt", "ServiceConfig.productEvaluation",
+                     "ServiceConfig.PacketBuild.products", "ProductLog.cost", "ServiceConfig.productLog",
+                     "HandlesTransforms.productAllowance", "calculationCount", "HostExecution.products",
+                     "LocalCharges.products"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
