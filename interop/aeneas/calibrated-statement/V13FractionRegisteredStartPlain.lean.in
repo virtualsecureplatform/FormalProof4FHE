@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+def unlimitedMemory : Storage :=
+  ⟨live.client,live.installed,(live.prover,none)⟩
+
+theorem ServiceConfig.unlimitedCall :
+    c.savedCall ops maker op (unlimitedMemory live) =
+      (do let (answer,mid) ← c.spongeCall ops maker op live
+          ok (answer,unlimitedMemory mid)) := by
+  cases op with
+  | client x =>
+    simp only [savedCall,spongeCall,unlimitedMemory,bind_assoc,bind_tc_ok]
+  | prepare idx f =>
+    simp only [savedCall,spongeCall,unlimitedMemory,unlimitedInstall,bind_assoc,bind_tc_ok]
+
+theorem ServiceConfig.unlimitedHost :
+    c.savedHost ops maker host fuel state (unlimitedMemory live) =
+      (do let (last,after) ← c.spongeHost ops maker host fuel state live
+          ok (last,unlimitedMemory after)) := by
+  induction fuel generalizing state live with
+  | zero => rfl
+  | succ k ih =>
+    rw [savedHost,spongeHost,c.unlimitedCall ops maker]
+    simp only [bind_assoc,bind_tc_ok]
+    apply stepEq
+    rintro ⟨_|next,mid⟩ _
+    · rfl
+    exact ih next mid
+
+theorem ServiceConfig.registeredUnlimited (slots : width.val = n) :
+    c.registeredBegin ops maker host fuel state initial entropy balance width none =
+      (do let (last,after) ← c.spongeBegin ops maker host balance initial entropy fuel state
+          ok (last,unlimitedMemory after)) := by
+  simp only [registeredBegin,registeredStart,spongeBegin,openCache _ width c.small slots,
+    openedRegistry width c.small _ _ balance slots,serviceStart,bind_tc_ok]
+  exact c.unlimitedHost ops maker host fuel state
+    (c.liveMemory (fun _ => .vacant) initial entropy ⟨balance,false,emptyMeter⟩)
+end
+end v13_kernel
