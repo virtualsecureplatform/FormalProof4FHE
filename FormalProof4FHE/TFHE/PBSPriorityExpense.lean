@@ -16,7 +16,7 @@ set_option exponentiation.threshold 8192
 variable {n d k l m g a z : ℕ} {b : ℚ} (Q : Quote d)
 variable (bits : Fin (n+1) → Bool) (laws : RowLaws stock) (t : Twiddles)
 
-def stretch (u : ℚ) := u * (discount^2 / 2^5436)
+def stretch (u : ℚ) := u * ((867/1000) / 2^5453)
 def early (k l : ℕ) : ℚ :=
   (l:ℚ)^2 * stretch (2^5516 * (3/4)^(2758-k)) / ((l-k:ℕ) * ((l-k:ℕ)-1:ℚ))
 def lastSq (k m : ℕ) : ℚ := (140/41)^2 * stretch (2^(m-1) * (3/2)^(2758-k))

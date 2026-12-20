@@ -33,7 +33,7 @@ theorem reserve_nn (hv : 0 ≤ v) : 0 ≤ reserve k v :=
 theorem cost_nn (m : ℕ) : 0 ≤ cost k v m :=
   mul_nonneg (Real.sqrt_nonneg _) (Priority.toll_nonneg _ _)
 
-theorem applied (hc : admissible a l v) (hk : k ≤ 2586)
+theorem applied (hc : admissible a l v) (hk : k ≤ 2607)
     (hm : l ≤ M) (hl : route a N) (h : readsLast o) :
     (𝔼 R, 𝔼 W, flag (stops k s t input N o (R,W,r))) ≤ cost k v M := by
   have hb : (𝔼 R, (𝔼 W, Real.sqrt (Wgt (R,W,r)))^2) ≤ 3*reserve k v := by

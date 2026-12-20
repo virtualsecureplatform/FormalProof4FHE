@@ -654,8 +654,8 @@ Run these commands in the Lean project directory.
 ```sh
 scripts/pbs-check stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
 scripts/pbs-check stock-circuit 86 per-gate 1 0,0 1,1 1,0 2,3
-scripts/pbs-check stock-chain self 5269
-scripts/pbs-check stock-chain adjacent 5240 76 joint
+scripts/pbs-check stock-chain self 5292
+scripts/pbs-check stock-chain adjacent 5262 76 joint
 ```
 
 The circuit syntax takes a radius denominator (42 through 86), a
@@ -672,10 +672,10 @@ NANDs of XOR. Wire 5 is their final result.
   on an observed key or a sequence of successful gates.
 * The chain forms use the specialized linked proof. Omitting the last
   two arguments selects `84 per-gate`. The per-gate form checks
-  $G/2^{41}$ through 5,267 gates at denominators up to 83, through
-  5,266 at 84 and through 5,263 at 85. Other per-gate requests use
-  $G/2^{40}$. At $1/84$ the checker covers 5,269 gates. For
-  `76 joint`, 5,240 gates
+  $G/2^{41}$ through 5,289 gates at denominators up to 83, through
+  5,288 at 84 and through 5,285 at 85. Other per-gate requests use
+  $G/2^{40}$. At $1/84$ the checker covers 5,292 gates. For
+  `76 joint`, 5,262 gates
   fit in $2^{-40}$ for the entire chain. The input
   limit of 5,517 reflects the range of the counting formula.
   `self` starts with one input and
@@ -700,7 +700,7 @@ NANDs of XOR. Wire 5 is their final result.
   identifies the last instruction that does not read the
   preceding result. This gives the [prefix length](#branching-prefixes-and-linked-continuations)
   without an extra command argument. For example, 2,048 arbitrary
-  gates followed by 3,215 linked gates fit at `84 per-gate`. If
+  gates followed by 3,237 linked gates fit at `84 per-gate`. If
   the initial checks fail, Lean also looks for linked gates after
   caching equal operand pairs in either order. The
   [preservation proof](../FormalProof4FHE/TFHE/PBSAcceptScope.lean)
@@ -1945,6 +1945,60 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Following the switched body and mask together
+
+In the linked proof the permutation at a gate preserves all earlier
+requests. Hold the starting table fixed and let $v$ be the switched
+mask before this permutation. The [translated mask](../FormalProof4FHE/TFHE/PBSCellShiftSplit.lean)
+has the form $v+4\lfloor u/4\rfloor$ with 16-bit wraparound.
+Write $y=4\lfloor v/4\rfloor+u$, $d=v\bmod 4$ componentwise and
+$z=4\lfloor y/4\rfloor$. The new mask is $z+d$. Its rounded mask
+angles equal those of $y$, with the bins 0 and 2,048 kept separate.
+Its signed correction is $C(z)+\sum_i d_i$, where $C$ sums all
+centered residues modulo 32. In particular $C(z)$ is even.
+
+The switched body also changes. Let $b$ be its value before the
+permutation, $s$ the binary secret and
+$x=b-\langle s,4\lfloor v/4\rfloor\rangle$ modulo $2^{16}$.
+The [new body](../FormalProof4FHE/TFHE/PBSCellShiftCarry.lean)
+is $x+\langle s,z\rangle$ modulo the same modulus. Put
+
+$$
+ j=-\left\lfloor\frac{x-\lfloor(\sum_i d_i)/2\rfloor+15}{32}\right\rfloor,
+ \qquad
+ J_k(y)=k-\left\lfloor\frac{\langle s,z\rangle-C(z)/2}{32}\right\rfloor
+ \pmod {2048}.
+$$
+
+The [division toward zero proof](../FormalProof4FHE/TFHE/PBSCellShiftRound.lean)
+includes negative corrections. Its one-unit ambiguity and the two
+remainders modulo 32 add to at most 63. Thus the
+[actual output](../FormalProof4FHE/TFHE/PBSCellShiftOutput.lean)
+is one of the two rotations on $y$ starting in $J_j(y)$ or
+$J_{j-1}(y)$. The offset $j$ may depend on the entire history
+before the permutation. It is fixed throughout this mask average.
+
+For any fixed function $J$ of the mask, use a comparison rotation
+starting in $J(y)$. In the [last-row calculation](../FormalProof4FHE/TFHE/PBSCellShiftVariable.lean)
+a distinct row contributes at most $c+2^{-8169}$. Only the
+equal-row term requires a sum over starting cells. Each summand
+has the factor $1/2048$ for matching its last angle. This gives
+
+$$
+ c+2^{-8169}+2^{-6919}+\frac{2048}{2047}(c+2^{-8169}).
+$$
+
+For both a single and a doubled operand use
+[width 22,136](../FormalProof4FHE/TFHE/PBSCellShiftGrid.lean)
+and $c=(174/2^{25})^{394}$. The
+[second moment times the volume per entry](../FormalProof4FHE/TFHE/PBSCellShiftDensity.lean)
+is at most $(867/1000)2^{-5465}$. If $f_k$ counts hits at $J_k$,
+then $(f_j+f_{j-1})^2\le2\sum_k f_k^2$. This handles the adaptive
+choice of $j$. The [mean squared rate](../FormalProof4FHE/TFHE/PBSPriorityMean.lean)
+for a list of size at most $y$ is therefore at most
+$E(y)=y(867/1000)2^{-5453}$. All comparisons use the same ring
+tape. The offsets serve only to count possibilities in the proof.
+
 ##### Charging the observed number of eliminations
 
 The [linked table](../FormalProof4FHE/TFHE/PBSCascadeTable.lean),
@@ -1957,21 +2011,21 @@ They require no condition on the overlap of long trajectories.
 
 | Opening gates with arbitrary wiring | Maximum total $G$ | Radius in turns | Joint failure |
 |---:|---:|---:|---:|
-| 1 | 5,270 | $1/83$ | $G/2^{40}$ |
-| 1 | 5,269 | $1/84$ | $G/2^{40}$ |
-| 1 | 5,268 | $1/85$ | $G/2^{40}$ |
-| 1 | 5,262 | $1/86$ | $G/2^{40}$ |
-| 1 | 5,267 | $1/83$ | $G/2^{41}$ |
-| 1 | 5,266 | $1/84$ | $G/2^{41}$ |
-| 1 | 5,263 | $1/85$ | $G/2^{41}$ |
-| 1 | 5,240 | $1/76$ | $2^{-40}$ |
-| 1 | 5,239 | $1/77$ | $2^{-40}$ |
-| 1 | 5,235 | $1/78$ | $2^{-40}$ |
-| 2,048 | 5,263 | $1/84$ | $G/2^{40}$ |
-| 2,048 | 5,262 | $1/85$ | $G/2^{40}$ |
-| 2,048 | 5,255 | $1/86$ | $G/2^{40}$ |
-| 1,994 | 5,233 | $1/77$ | $2^{-40}$ |
-| 1,994 | 5,228 | $1/78$ | $2^{-40}$ |
+| 1 | 5,292 | $1/83$ | $G/2^{40}$ |
+| 1 | 5,292 | $1/84$ | $G/2^{40}$ |
+| 1 | 5,291 | $1/85$ | $G/2^{40}$ |
+| 1 | 5,284 | $1/86$ | $G/2^{40}$ |
+| 1 | 5,289 | $1/83$ | $G/2^{41}$ |
+| 1 | 5,288 | $1/84$ | $G/2^{41}$ |
+| 1 | 5,285 | $1/85$ | $G/2^{41}$ |
+| 1 | 5,262 | $1/76$ | $2^{-40}$ |
+| 1 | 5,261 | $1/77$ | $2^{-40}$ |
+| 1 | 5,257 | $1/78$ | $2^{-40}$ |
+| 2,048 | 5,285 | $1/84$ | $G/2^{40}$ |
+| 2,048 | 5,284 | $1/85$ | $G/2^{40}$ |
+| 2,048 | 5,277 | $1/86$ | $G/2^{40}$ |
+| 1,994 | 5,255 | $1/77$ | $2^{-40}$ |
+| 1,994 | 5,250 | $1/78$ | $2^{-40}$ |
 
 Each operation after the opening uses the preceding result on at
 least one side. Any earlier wire can be the other operand, including
@@ -1982,13 +2036,14 @@ uses the fact that a cache hit before the linked part frees a position
 in the opening. The same theorems can be applied directly to the
 compressed graph.
 
-**Estimating a low count.** Use the [binary pivot construction](#counting-magnitude-two-slots-first).
+Use the [binary pivot construction](#counting-magnitude-two-slots-first) and
+[the coupled cell estimate](#following-the-switched-body-and-mask-together).
 Let $h$ be the number of successful binary eliminations in the
 first $m$ switch requests. Call the history clear when all its
 stride-four translations exist. Write
 
 $$
- E(y)=y(63/1000)^2/2^{5436},\quad
+ E(y)=y(867/1000)/2^{5453},\quad
  W_j=2^{5516}(3/4)^{2758-j},\quad
  S_j(m)=2^m(3/2)^{2758-j}.
 $$
@@ -2002,22 +2057,22 @@ allow a factor $(7/8)^{(j-i)_+}$ on the square root of the
 stall cost. Their sum through $m\ge j$ is at most $m-j+7$.
 Consequently the [second factorial moment](../FormalProof4FHE/TFHE/PBSCascadeMoment.lean)
 is at most $(m-j+7)^2E(W_j)$, including all shared-tape correlations.
-For $m\ge L\ge2586+a+2$ and $0\le j\le2586$ this yields
+For $m\ge L\ge2607+a+2$ and $0\le j\le2607$ this yields
 
 $$
  \Pr[\text{clear},\ h\le j]\le vE(W_j)
  \quad\text{for}\quad
- v\ge\left(\frac{L-2586+7}{L-2586-a-1}\right)^2.
+ v\ge\left(\frac{L-2607+7}{L-2607-a-1}\right)^2.
 $$
 
 **Using every additional elimination.** At fixed switch and ring
-tables, put $D_j=(2/3)^{(\min(h,2586)-j)_+}$. For $j<2586$,
+tables, put $D_j=(2/3)^{(\min(h,2607)-j)_+}$. For $j<2607$,
 
 $$
  D_j=\tfrac13\mathbf1_{h\le j}+\tfrac23 D_{j+1}.
 $$
 
-Since $E(W_{j+1})=\tfrac43 E(W_j)$ and $E(W_{2586})\ge1$, a
+Since $E(W_{j+1})=\tfrac43 E(W_j)$ and $E(W_{2607})\ge1$, a
 [backward induction](../FormalProof4FHE/TFHE/PBSCascadeAverage.lean)
 gives $\mathbb E[\mathbf1_{\rm clear}D_j]\le3vE(W_j)$.
 On a clear history with $h\ge k$, the list of possible interruptions
@@ -2038,10 +2093,10 @@ Here $B_L$ pays for interruptions through the initial $L$ gates.
 For linked lists use the [initial cell count](#counting-the-last-unequal-gadget-row)
 with $L=5050$, $v=101/100$, $k=G-2758$ at the tabulated endpoints.
 For a branching opening include its [graph charge](#branching-prefixes-and-linked-continuations)
-and use $(L,v)=(5150,25)$ or $(5100,24)$ for the two opening sizes.
+and use $(L,v)=(5150,27)$ or $(5100,26)$ for the two opening sizes.
 The [rational comparison](../FormalProof4FHE/TFHE/PBSCascadeNumbers.lean)
 adds the primitive exclusions and the separate local error charge
-before checking the budget. Failure of this calculation at 5,271
+before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
@@ -2087,7 +2142,7 @@ is $H\le29$ even with $m=a=0$.
 For [self-NAND](../FormalProof4FHE/TFHE/PBSLifetimeChain.lean), set
 $m=5207,a=7,G=2^{40}$. One inequality on this finite list implies
 the desired bound at **all lengths** for the chosen bit and radius.
-The three instances use $1/42,1/44,1/48$. Lengths through 5,270 have
+The three instances use $1/42,1/44,1/48$. Lengths through 5,292 have
 unconditional proofs in the word model and for $g\ge2^{40}$ the target exceeds or equals
 one. For an arbitrary fixed list the same method certifies every
 prefix of that list. The weighted overlap inequality remains open.
@@ -2213,7 +2268,7 @@ have the following sizes.
   uses the binary columns first, then at most $m-h$ additional
   columns. It takes account of which slots belong to the same digit.
 
-**Dependent stalls.** Put $E(v)=v(63/1000)^2/2^{5436}$.
+**Dependent stalls.** Put $E(v)=v(867/1000)/2^{5453}$.
 For a fixed ring tape $R$, the [comparison](../FormalProof4FHE/TFHE/PBSPriorityWeight.lean)
 bounds the switch-mask average of a list hit preceded by a valid shift.
 The bound is a rate $a_i(R)$ times the average of any nonnegative

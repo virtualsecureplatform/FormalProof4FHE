@@ -54,7 +54,7 @@ theorem rescale (b : Bool) (x y : ℝ) (hx : 0 ≤ x) :
   rw [← Real.sqrt_mul hx]
   apply congrArg Real.sqrt
   rw [mul_left_comm x]
-  apply congrArg ((2048:ℝ) * ·)
+  apply congrArg ((2:ℝ) * ·)
   rw [Finset.mul_sum]
   exact Finset.sum_congr rfl fun _ _ => by ring
 end Circuit.Cascade

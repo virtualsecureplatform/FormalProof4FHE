@@ -36,8 +36,8 @@ def cutoff (k : ℕ) := 2639-4*exponent k
 The logarithm only proposes a height and has no soundness role. -/
 def adaptive (d k m B : ℕ) : Bool :=
   let l := if B ≤ 100 then 5100 else 5150
-  let num := (l-2586+7)^2
-  let den := (l-2586-k-1)^2
+  let num := (l-2607+7)^2
+  let den := (l-2607-k-1)^2
   Opening.fits (Compensated.request d).2 k (cutoff k) (exponent k) 9
     (m-2758-Nat.log2 (num/den)) l m ((num:ℚ)/den) (Verifier.charge B)
 

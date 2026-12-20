@@ -17,8 +17,8 @@ local notation "C" => fun W => prior s t input (R,W,r)
 /-- A uniform bound for the squared ratio between the effective
 length and the number of stalls forced by low height. -/
 def admissible (a l : ℕ) (v : ℚ) :=
-  decide (1 ≤ a ∧ 2586+a+2 ≤ l ∧ 1 ≤ v ∧
-    ((l-2586+7:ℕ):ℚ)^2 ≤ v * ((l-2586-a-1:ℕ):ℚ)^2)
+  decide (1 ≤ a ∧ 2607+a+2 ≤ l ∧ 1 ≤ v ∧
+    ((l-2607+7:ℕ):ℚ)^2 ≤ v * ((l-2607-a-1:ℕ):ℚ)^2)
 
 theorem shift_ratio {c x y v : ℝ} (hv : 1 ≤ v) (hc : 0 ≤ c)
     (hx : 0 < x) (hy : x ≤ y) (h : (x+c)^2 ≤ v * x^2) :
@@ -35,16 +35,16 @@ theorem shift_ratio {c x y v : ℝ} (hv : 1 ≤ v) (hc : 0 ≤ c)
 
 variable {l m : ℕ} {v : ℚ}
 
-theorem ratio (hc : admissible a l v) (hk : k ≤ 2586) (hm : l ≤ m) :
+theorem ratio (hc : admissible a l v) (hk : k ≤ 2607) (hm : l ≤ m) :
     duration k m ^ 2 ≤ v * ((m-k-a:ℕ) * ((m-k-a:ℕ)-1:ℝ)) := by
   obtain ⟨_,hl,hv,hx⟩ := of_decide_eq_true hc
   have ht := Rat.cast_le (K:=ℝ) |>.mpr hx
   have hn := Rat.cast_le (K:=ℝ) |>.mpr hv
   push_cast at hn
   rw [Rat.cast_pow,Rat.cast_natCast,Rat.cast_mul,Rat.cast_pow,Rat.cast_natCast] at ht
-  rw [show l-2586+7 = (l-2586-a-1)+(a+8) by omega,Nat.cast_add] at ht
+  rw [show l-2607+7 = (l-2607-a-1)+(a+8) by omega,Nat.cast_add] at ht
   have hh := shift_ratio (y := ((m-k-a-1:ℕ):ℝ)) hn (Nat.cast_nonneg _)
-    (by exact_mod_cast (show 0 < l-2586-a-1 by omega)) (Nat.cast_le.mpr (by omega)) ht
+    (by exact_mod_cast (show 0 < l-2607-a-1 by omega)) (Nat.cast_le.mpr (by omega)) ht
   have hy : duration k m = ((m-k-a-1:ℕ):ℝ) + (a+8:ℕ) := by
     rw [duration,portion,Nat.sub_eq_zero_of_le (show k ≤ m by omega),pow_zero,
       mul_one,←Nat.cast_add,show m-k-a-1+(a+8) = m-k+7 by omega,Nat.cast_add,Nat.cast_ofNat]
@@ -54,7 +54,7 @@ theorem ratio (hc : admissible a l v) (hk : k ≤ 2586) (hm : l ≤ m) :
   exact mul_le_mul_of_nonneg_right (sub_le_self _ zero_le_one)
     (sub_nonneg.mpr (by exact_mod_cast (show 1 ≤ m-k-a by omega)))
 
-theorem probability (hc : admissible a l v) (hk : k ≤ 2586)
+theorem probability (hc : admissible a l v) (hk : k ≤ 2607)
     (os : List Op) (hm : l ≤ os.length) (hl : route a os) :
     (𝔼 R, 𝔼 W, flag (low k s t input os (R,W,r))) ≤ v * expense (width k) := by
   obtain ⟨ha,hh,_,_⟩ := of_decide_eq_true hc

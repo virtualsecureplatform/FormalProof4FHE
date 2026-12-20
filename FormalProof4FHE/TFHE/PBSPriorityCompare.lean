@@ -10,7 +10,7 @@ set_option synthInstance.maxSize 4096
 
 namespace Circuit.Priority
 open Double Triple.Dormant Fiber
-open Signed (nudge shiftPerm mobile marksAt onList)
+open Signed (nudge mobile)
 variable (s : Setup stock) (t : Twiddles) (input : ℕ → Cipher)
   (os : List Op) (p o : Op) (r : RowWords) (R : RingTape)
 variable {b : ℝ} {P : List Cipher → Cipher → Prop} (hp : Covered b P)
@@ -26,9 +26,11 @@ def fires (Q : List Cipher → Cipher → Prop) (w : Sample) :=
 def selection (W : SwitchMasks) (U : RingTape) :=
   (hp (prior s t input (U,W,r) (p::os))).choose
 
-def selected (W : SwitchMasks) :=
-  onList s t r (decide (o.1+o.2 = 0)) (Fiber.side s t input os o r W)
-    (selection s t input os p r hp W)
+def selected (W : SwitchMasks) (U : RingTape) (v : Vector) :=
+  let j := CellShift.start s t input os p (U,W,r)
+  let E := hit s t r (decide (o.1+o.2 = 0)) (Fiber.side s t input os o r W)
+    (selection s t input os p r hp W) U
+  E j v ∨ E (j-1) v
 
 theorem frozen (w : Sample) (u : Vector) :
     prior s t input (nudge s t input os p w u) (p::os) = prior s t input w (p::os) :=
@@ -36,34 +38,31 @@ theorem frozen (w : Sample) (u : Vector) :
 
 include hp in
 theorem nudged (h : readsLast o) (W : SwitchMasks) (u : Vector)
-    (hl : fires s t input os p o P (nudge s t input os p (R,W,r) u)) :
-    selected s t input os p o r hp W R (seen s t input os p (R,W,r) + fun i => 4*u i) := by
+    (hl : fires s t input os p o P (nudge s t input os p (R,W,r) (Stride.coarse u))) :
+    selected s t input os p o r hp W R (Stride.floor4 (seen s t input os p (R,W,r)) + u) := by
   let w : Sample := (R,W,r)
   let d := Stride.direction (plan s t input w os p)
-  let y := nudge s t input os p w u
+  let y := nudge s t input os p w (Stride.coarse u)
   have hd : nullOn (prior s t input w os) d := (Stride.direction_exists (plan s t input w os p)).choose_spec.1
   have hm : mobile s t input os p w := by
     have ht : ready (prior s t input y (p::os)) := hl.1
-    rw [show y = nudge s t input os p w u from rfl,frozen] at ht
+    rw [show y = nudge s t input os p w (Stride.coarse u) from rfl,frozen] at ht
     exact ht
   obtain ⟨i,hi⟩ := (hp (prior s t input y (p::os))).choose_spec
     (request s t input y (p::os) o) hl.2
-  obtain ⟨j,hj⟩ := Fiber.projected s t input os p y
-  have hv : seen s t input os p y = seen s t input os p w + fun i => 4*u i :=
-    Signed.observe s t input os p w u hm
+  have hj := CellShift.alternatives s t input os p w u hm
   have hw : prior s t input y (p::os) = prior s t input w (p::os) :=
-    frozen s t input os p w u
+    frozen s t input os p w (Stride.coarse u)
   have hs : wires s t input os y (o.1+o.2-1) = Fiber.side s t input os o r W R :=
-    wires_fixed s t input w os d u hd _
-  rw [newest s t input os p o h,hj,hv,hs,hw] at hi
-  exact ⟨j,i,hi⟩
-
-theorem remains (W : SwitchMasks) (u v : Vector)
-    (h : Stride.Same u v) :
-    selected s t input os p o r hp W R u = selected s t input os p o r hp W R v := by
-  have ht (k : Fin 2048) : (refTrial s t r u k).state R stock.n =
-      (refTrial s t r v k).state R stock.n := (Stride.trace_same s t r R k h).1
-  simp only [selected,onList,marksAt,ht]
+    wires_fixed s t input w os d (Stride.coarse u) hd _
+  rw [newest s t input os p o h,hs,hw] at hi
+  rcases hj with hj|hj
+  · change wires s t input (p::os) y 0 = _ at hj
+    rw [hj] at hi
+    exact Or.inl ⟨i,hi⟩
+  change wires s t input (p::os) y 0 = _ at hj
+  rw [hj] at hi
+  exact Or.inr ⟨i,hi⟩
 end Circuit.Priority
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

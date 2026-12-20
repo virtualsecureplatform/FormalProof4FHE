@@ -10,7 +10,7 @@ set_option synthInstance.maxSize 4096
 
 namespace Circuit.Priority
 open Double Triple.Dormant Fiber
-open Signed (nudge shiftPerm mobile marksAt onList)
+open Signed (nudge shiftPerm)
 variable (s : Setup stock) (t : Twiddles) (input : ℕ → Cipher)
   (os : List Op) (p o : Op) (r : RowWords) (R : RingTape)
 variable {b : ℝ} {P : List Cipher → Cipher → Prop} (hp : Covered b P)
@@ -22,18 +22,13 @@ theorem per_table (h : readsLast o) (hb : 0 ≤ b) (W : SwitchMasks) :
     (𝔼 u, flag (fires s t input os p o P
       (nudge s t input os p (R,W,r) (Stride.coarse u)))) ≤ rate s t r (reuse o) b R := by
   refine le_trans ?_ (local_rate s t r _ (Fiber.side s t input os o r W)
-    (selection s t input os p r hp W) R hb)
+    (selection s t input os p r hp W) R hb (CellShift.start s t input os p (R,W,r)))
   let F := fun v => flag (selected s t input os p o r hp W R v)
   let E := Equiv.addLeft (Stride.floor4 (seen s t input os p (R,W,r)))
   refine le_trans ?_ (Fintype.expect_equiv E (fun u => F (E u)) F (fun _ => rfl)).le
   apply Finset.expect_le_expect
   intro u _
-  have ht := remains s t input os p o r R hp W _ _
-    (Stride.aligned (seen s t input os p (R,W,r)) u)
-  change _ ≤ flag (selected s t input os p o r hp W R
-    (Stride.floor4 (seen s t input os p (R,W,r)) + u))
-  rw [← ht]
-  exact monoFlag (nudged s t input os p o r R hp h W (Stride.coarse u))
+  exact monoFlag (nudged s t input os p o r R hp h W u)
 
 /-- The weight is allowed to depend on the entire list of prior
 requests. Every term uses the same ring tape and the same row errors. -/

@@ -13,6 +13,41 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitCellShift : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.split_mask,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.split_residue,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.correction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.even,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.extract_div,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.two,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.dot,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.cast,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.congruence,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.choices,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.body,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.mask_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.response,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.alternatives,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.halves,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.box,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.test,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.pushed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.injective,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.read,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.at_shift,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.one_offset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.slice_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.window_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.contain,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.common_row,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.before,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.residual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.varying,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.norm_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.average,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.numeric,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.CellShift.transfer_at]
+
 private def pbsAuditCircuitStrata : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.second,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.neighbors,
@@ -127,6 +162,8 @@ private def pbsAuditCircuitCascade : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.interval,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per82,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per83,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.through84,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.through85,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per84,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per85,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Cascade.per86,
@@ -296,7 +333,6 @@ private def pbsAuditCircuitPriority : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.mean_rate,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.frozen,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.nudged,
-    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.remains,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.per_table,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.weighted,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Priority.unweighted,
@@ -5283,6 +5319,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitCellShift,
     pbsAuditCircuitStrata,
     pbsAuditCircuitOpening,
     pbsAuditCircuitCascade,

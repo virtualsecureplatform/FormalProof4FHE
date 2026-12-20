@@ -14,7 +14,7 @@ variable {n a k l : ℕ} {v : ℚ} (bits : Fin (n+1) → Bool) (rows : RowLaws s
 local notation "μ" => stockLaw rows (n+1)
 local notation "I" => Signed.interrupted bits t
 local notation "H" => Priority.problem k bits t
-variable (hc : admissible a l v) (hk : k ≤ 2586)
+variable (hc : admissible a l v) (hk : k ≤ 2607)
 
 def later (k : ℕ) (os : List Op) (o : Op) (b : Batch (n+1)) :=
   stops k (secret b.1) t (Circuit.inputs bits b.1 b.2.1) os o b.2.2

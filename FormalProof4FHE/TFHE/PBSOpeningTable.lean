@@ -22,40 +22,40 @@ set_option maxRecDepth 24000
 set_option exponentiation.threshold 8192
 include hc
 
-theorem per84 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5263) :
+theorem per84 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5285) :
     (P).real (Set.ofPred (Tilt.failure bits t 84 (tail++os))) ≤
       (D).length * (1/2^40) :=
-  interval bits rows t Compensated.at84 os tail (l := 5150) (k := 2501) (v := 25)
+  interval bits rows t Compensated.at84 os tail (l := 5150) (k := 2523) (v := 27)
     (by decide +kernel) Bands.supply (by decide +kernel) hc ha hg
 
-theorem per85 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5262) :
+theorem per85 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5284) :
     (P).real (Set.ofPred (Tilt.failure bits t 85 (tail++os))) ≤
       (D).length * (1/2^40) :=
-  interval bits rows t Compensated.at85 os tail (l := 5150) (k := 2500) (v := 25)
+  interval bits rows t Compensated.at85 os tail (l := 5150) (k := 2522) (v := 27)
     (by decide +kernel) Bands.supply (by decide +kernel) hc ha hg
 
-theorem per86 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5255) :
+theorem per86 (ha : os.length ≤ 2048) (hg : (D).length ≤ 5277) :
     (P).real (Set.ofPred (Tilt.failure bits t 86 (tail++os))) ≤
       (D).length * (1/2^40) :=
-  interval bits rows t Compensated.at86 os tail (l := 5150) (k := 2493) (v := 25)
+  interval bits rows t Compensated.at86 os tail (l := 5150) (k := 2515) (v := 27)
     (by decide +kernel) Bands.supply (by decide +kernel) hc ha hg
 
-theorem joint76 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5233) :
+theorem joint76 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5255) :
     (P).real (Set.ofPred (Tilt.failure bits t 76 (tail++os))) ≤ 1/2^40 :=
   joint bits rows t Compensated.at76 os tail
-    (b := 2395) (e := 61) (j := 9) (k := 2471) (l := 5100) (v := 24)
+    (b := 2395) (e := 61) (j := 9) (k := 2493) (l := 5100) (v := 26)
     (by decide +kernel) hc ha hg
 
-theorem joint77 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5233) :
+theorem joint77 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5255) :
     (P).real (Set.ofPred (Tilt.failure bits t 77 (tail++os))) ≤ 1/2^40 :=
   joint bits rows t Compensated.at77 os tail
-    (b := 2395) (e := 61) (j := 9) (k := 2471) (l := 5100) (v := 24)
+    (b := 2395) (e := 61) (j := 9) (k := 2493) (l := 5100) (v := 26)
     (by decide +kernel) hc ha hg
 
-theorem joint78 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5228) :
+theorem joint78 (ha : os.length ≤ 1994) (hg : (D).length ≤ 5250) :
     (P).real (Set.ofPred (Tilt.failure bits t 78 (tail++os))) ≤ 1/2^40 :=
   joint bits rows t Compensated.at78 os tail
-    (b := 2395) (e := 61) (j := 9) (k := 2466) (l := 5100) (v := 24)
+    (b := 2395) (e := 61) (j := 9) (k := 2488) (l := 5100) (v := 26)
     (by decide +kernel) hc ha hg
 end Circuit.Opening
 end

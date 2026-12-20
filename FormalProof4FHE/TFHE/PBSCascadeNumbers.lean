@@ -25,7 +25,7 @@ def constantFee (k l m : ℕ) (v c : ℚ) : ℚ :=
 
 def enough (a k l m : ℕ) (v c b : ℚ) : Bool :=
   let x := b - constantFee k l m v c
-  decide (admissible a l v = true ∧ k ≤ 2586 ∧ l ≤ 5517 ∧ 0 ≤ x ∧ squarePrice k m v ≤ x^2)
+  decide (admissible a l v = true ∧ k ≤ 2607 ∧ l ≤ 5517 ∧ 0 ≤ x ∧ squarePrice k m v ≤ x^2)
 
 theorem small_cast (k : ℕ) (v : ℚ) : (small k v:ℝ) = reserve k v := by
   unfold small reserve Priority.stretch Priority.expense Priority.width

@@ -3729,6 +3729,17 @@ import FormalProof4FHE.TFHE.PBSPriorityPack
 import FormalProof4FHE.TFHE.PBSPriorityCount
 import FormalProof4FHE.TFHE.PBSPriorityStall
 import FormalProof4FHE.TFHE.PBSPriorityMenu
+import FormalProof4FHE.TFHE.PBSCellShiftSplit
+import FormalProof4FHE.TFHE.PBSCellShiftRound
+import FormalProof4FHE.TFHE.PBSCellShiftCarry
+import FormalProof4FHE.TFHE.PBSCellShiftOutput
+import FormalProof4FHE.TFHE.PBSCellShiftGrid
+import FormalProof4FHE.TFHE.PBSCellShiftScale
+import FormalProof4FHE.TFHE.PBSCellShiftWindow
+import FormalProof4FHE.TFHE.PBSCellShiftMatch
+import FormalProof4FHE.TFHE.PBSCellShiftVariable
+import FormalProof4FHE.TFHE.PBSCellShiftDensity
+import FormalProof4FHE.TFHE.PBSCellShiftTransfer
 import FormalProof4FHE.TFHE.PBSPriorityEnergy
 import FormalProof4FHE.TFHE.PBSPriorityMean
 import FormalProof4FHE.TFHE.PBSPriorityCompare

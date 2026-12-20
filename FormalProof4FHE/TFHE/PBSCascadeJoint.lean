@@ -17,43 +17,43 @@ set_option maxRecDepth 24000
 set_option exponentiation.threshold 8192
 include h
 
-theorem joint76 (hg : os.length ≤ 5240) :
+theorem joint76 (hg : os.length ≤ 5262) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 76 os)) ≤ 1/2^40 := by
-  have he := certified Compensated.at76 bits laws t (b := 1/2^40) (m := 5240) (k := 2482)
+  have he := certified Compensated.at76 bits laws t (b := 1/2^40) (m := 5262) (k := 2504)
     (l := 5050) (by decide +kernel) os h hg
   push_cast at he
   exact he
 
-theorem joint77 (hg : os.length ≤ 5239) :
+theorem joint77 (hg : os.length ≤ 5261) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 77 os)) ≤ 1/2^40 := by
-  have he := certified Compensated.at77 bits laws t (b := 1/2^40) (m := 5239) (k := 2481)
+  have he := certified Compensated.at77 bits laws t (b := 1/2^40) (m := 5261) (k := 2503)
     (l := 5050) (by decide +kernel) os h hg
   push_cast at he
   exact he
 
-theorem joint78 (hg : os.length ≤ 5235) :
+theorem joint78 (hg : os.length ≤ 5257) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 78 os)) ≤ 1/2^40 := by
-  have he := certified Compensated.at78 bits laws t (b := 1/2^40) (m := 5235) (k := 2477)
+  have he := certified Compensated.at78 bits laws t (b := 1/2^40) (m := 5257) (k := 2499)
     (l := 5050) (by decide +kernel) os h hg
   push_cast at he
   exact he
 
-theorem half83 (hg : os.length ≤ 5267) :
+theorem half83 (hg : os.length ≤ 5289) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 83 os)) ≤
       os.length * (1/2^41) :=
-  interval Compensated.at83 bits laws t (a := 5100) (k := 2509) (l := 5050)
+  interval Compensated.at83 bits laws t (a := 5100) (k := 2531) (l := 5050)
     (by decide +kernel) (by decide +kernel) os h hg
 
-theorem half84 (hg : os.length ≤ 5266) :
+theorem half84 (hg : os.length ≤ 5288) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 84 os)) ≤
       os.length * (1/2^41) :=
-  interval Compensated.at84 bits laws t (a := 5100) (k := 2508) (l := 5050)
+  interval Compensated.at84 bits laws t (a := 5100) (k := 2530) (l := 5050)
     (by decide +kernel) (by decide +kernel) os h hg
 
-theorem half85 (hg : os.length ≤ 5263) :
+theorem half85 (hg : os.length ≤ 5285) :
     (stockLaw laws (n+1)).real (Set.ofPred (Tilt.failure bits t 85 os)) ≤
       os.length * (1/2^41) :=
-  interval Compensated.at85 bits laws t (a := 5100) (k := 2505) (l := 5050)
+  interval Compensated.at85 bits laws t (a := 5100) (k := 2527) (l := 5050)
     (by decide +kernel) (by decide +kernel) os h hg
 end Circuit.Cascade
 end
