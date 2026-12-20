@@ -1770,7 +1770,8 @@ def main():
                        "V13FractionViewRead.lean.in", "V13FractionViewDecision.lean.in",
                        "V13FractionViewPass.lean.in", "V13FractionInstallIndex.lean.in",
                        "V13FractionInstallMachine.lean.in", "V13FractionInstallWrite.lean.in",
-                       "V13FractionInstallRun.lean.in",
+                       "V13FractionInstallRun.lean.in", "V13FractionInstallReady.lean.in",
+                       "V13FractionInstallChoice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2514,7 +2515,8 @@ def main():
                      "cacheLength", "cacheInside", "cacheRead", "cacheSet", "cacheUnchanged",
                      "installStopped", "installOutside", "installOccupied", "installEmpty",
                      "installFailed", "installOnce", "prepareOutside", "prepareVacant", "prepareTaken",
-                     "Preparation.written"):
+                     "Preparation.written", "ServiceConfig.availableOn", "ServiceConfig.preparedBy",
+                     "ServiceConfig.productive", "ServiceConfig.sameRequest"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
