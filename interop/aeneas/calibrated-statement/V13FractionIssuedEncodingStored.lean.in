@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+
+open TranscriptFrame (Frame Valid encodeMany decodeAll)
+
+def ServiceRequest.publicFields (r : ServiceRequest) : WireRequest :=
+  ⟨r.output,r.fields⟩
+
+theorem returnedSealed {z : RetainedFinal}
+    (call : publishStored w tmp idx salt (sharedAt,z) res = ok (some (proof,entry))) :
+    closeSealed idx salt res (sharedAt,z) tmp w = ok (some (proof.publicFields,entry.store)) := by
+  rw [← closeInstalledExact,closeInstalled] at call
+  obtain ⟨_|⟨sent,record⟩,done,e⟩ := (returnedBind ..).mp call
+  · cases e
+  simp only [Option.map,asPublished,Result.ok.injEq,Option.some.injEq,Prod.mk.injEq] at e
+  obtain ⟨rfl,rfl⟩ := e
+  rw [storedExact]
+  exact done
+
+def RetainedSend (w : World) (tmp : ServiceScratch) (proof : ServiceRequest)
+    (entry : LocalJob) : Prop :=
+  SendsTo proof.fields entry.frozen.output entry.frozen.prior ∧
+  ∃ x z, closeSealed entry.idx entry.salt proof.output (x,z) tmp w =
+    ok (some (proof.publicFields,entry.store))
+
+theorem guardedSealed
+    (run : GuardedIssue w tmp dst (recordSource t p a b v built cpu w d tmp)
+      (publishStored w tmp idx salt) history (proof,entry)) :
+    RetainedSend w tmp proof entry := by
+  refine ⟨guardedTransfer t p a b v built cpu d tmp dst idx salt history run,?_⟩
+  obtain ⟨_,_,_,_,_,_,_,_,published⟩ := run
+  obtain ⟨_,output,_,i,s,_⟩ := returnedPublication tmp idx salt published
+  rw [i,s,output]
+  exact ⟨_,_,returnedSealed tmp idx salt published⟩
+end
+end v13_kernel

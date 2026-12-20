@@ -2296,6 +2296,13 @@ def main():
                        "V13FractionSealedPublicationLinked.lean.in",
                        "V13FractionSealedPublicationEndpoint.lean.in",
                        "V13FractionSealedPublicationFields.lean.in",
+                       "V13FractionIssuedEncodingFraming.lean.in",
+                       "V13FractionIssuedEncodingPhases.lean.in",
+                       "V13FractionIssuedEncodingRecorded.lean.in",
+                       "V13FractionIssuedEncodingEncode.lean.in",
+                       "V13FractionIssuedEncodingGuard.lean.in",
+                       "V13FractionIssuedEncodingStored.lean.in", "V13FractionIssuedEncodingJob.lean.in",
+                       "V13FractionIssuedEncodingAll.lean.in", "V13FractionIssuedEncodingInvoice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3648,7 +3655,12 @@ def main():
                      "outputConstructor", "outputConstructorSome", "outputConstructorPbs",
                      "sealRecordExact", "sealRecordResult", "sealRecordHeader", "responseRoots",
                      "closeResponse", "retainedPublication", "storedResponse", "closeInstalledExact",
-                     "sealedPublicationExact", "sealedPublicationFields"):
+                     "sealedPublicationExact", "sealedPublicationFields", "framedStreamFits",
+                     "IsFramed.decodes", "recordFramed", "returnedFrames", "encodedAt", "guardedTransfer",
+                     "returnedSealed", "guardedSealed", "AttemptOutcome.sealedReturn",
+                     "AttemptWords.sealedReturn", "BilledJob.sealedReturn", "BilledPath.sealedReturns",
+                     "CappedTraffic.sealedReturns", "DeliveredTraffic.sealedReturns",
+                     "OwnedInvoice.publications"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
