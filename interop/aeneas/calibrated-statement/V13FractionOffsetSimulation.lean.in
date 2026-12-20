@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+open WhirConcreteV13ClassicalResources (time)
+open WhirConcreteV13ClassicalDomain (session)
+open WhirConcreteV13ClassicalMachine (Output)
+variable {S : Type} (m : Machine n S) (T : ℕ) (initial : S)
+local notation "Execution" => runAt fit world key pads m T initial d
+local notation "Events" => Output.trace Execution
+
+theorem measuredMachine :
+    (∃ r u db, MeasuredReplay world key small pads b emptyMeter d Events r u db) ↔
+      bill Events ≤ b.val ∧ (∀ e ∈ Events, bufferFits e) := by
+  constructor
+  · rintro ⟨r,u,db,done⟩
+    obtain ⟨sz,valid,_⟩ := recoverReplay fit world key small pads d db _ (FundedPrefix.empty b) done
+    exact ⟨(fundedTrace fit world key small d pads m T initial b).mp ⟨r,db,valid⟩,sz⟩
+  · rintro ⟨funded,sz⟩
+    obtain ⟨r,db,valid,_⟩ := simulate fit world key small d pads m T initial b funded
+    obtain ⟨u,done⟩ := (measuredIff fit world key small pads d db _ (FundedPrefix.empty b)).mpr
+      ⟨sz,valid⟩
+    exact ⟨r,u,db,done⟩
+
+theorem machineFinal (done : MeasuredReplay world key small pads b emptyMeter d Events r u d') :
+    (Execution).registry = registry pads d' ∧
+    ∃ report, MachineReport Events b r u report ∧
+      WhirConcreteV13ClassicalCost.work Events ≤ report.prepaid.val ∧
+      time Events + total skipCost Events ≤ report.total + total internalOps Events := by
+  obtain ⟨funded,sz⟩ := (measuredMachine fit world key small pads d m T initial).mp ⟨r,u,d',done⟩
+  obtain ⟨t,db,valid,same⟩ := simulate fit world key small d pads m T initial b funded
+  obtain ⟨v,replayed⟩ := (measuredIff fit world key small pads d db _ (FundedPrefix.empty b)).mpr
+    ⟨sz,valid⟩
+  obtain ⟨_,_,eq⟩ := MeasuredReplay.deterministic world key small pads d db _ replayed done
+  obtain ⟨report,exactReport⟩ := measuredReport fit world key small pads d d' _ done
+  have bound := (WhirConcreteV13ClassicalCost.bounded key pads (session fit world)
+    (registry pads d) world.2 m T initial).2
+  refine ⟨same.trans (congrArg (registry pads) eq),report,exactReport,?_,?_⟩
+  · rw [exactReport.fees]
+    exact WhirConcreteV13RustCost.funded _ bound
+  rw [exactReport.totalCost]
+  exact Nat.add_le_add_right (WhirConcreteV13RustCost.dominates _ bound) _
+
+theorem simulateResources (funded : bill Events ≤ b.val) (sz : ∀ e ∈ Events, bufferFits e) :
+    control.open b = ok ⟨b,false,emptyMeter⟩ ∧
+      ∃ r u db report, MeasuredReplay world key small pads b emptyMeter d Events r u db ∧
+        (Execution).registry = registry pads db ∧ MachineReport Events b r u report ∧
+        WhirConcreteV13ClassicalCost.work Events ≤ report.prepaid.val ∧
+        time Events + total skipCost Events ≤ report.total + total internalOps Events := by
+  obtain ⟨r,u,db,done⟩ := (measuredMachine fit world key small pads d m T initial).mpr ⟨funded,sz⟩
+  obtain ⟨eq,report,cost⟩ := machineFinal fit world key small pads d db m T initial done
+  exact ⟨serviceStart b,r,u,db,report,done,eq,cost⟩
+
+end
+end v13_kernel

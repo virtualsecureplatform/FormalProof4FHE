@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+theorem traceSplit (l : List (Receipt n)) :
+    total remoteSteps l + total internalOps l = l.length := by
+  induction l with
+  | nil => rfl
+  | cons e l ih =>
+    simp only [total,List.map_cons,List.sum_cons,List.length_cons] at *
+    cases e <;> simp only [remoteSteps,internalOps] <;> omega
+
+/-- This sufficient condition is convenient for a single aggregate
+budget. The main equivalence only requires that individual buffers fit. -/
+theorem meteredFits (l : List (Receipt n))
+    (small : total traffic l + total skipCost l ≤ Usize.max) :
+    ∀ e ∈ l, bufferFits e := by
+  induction l with
+  | nil => simp
+  | cons x l ih =>
+    simp only [total,List.map_cons,List.sum_cons] at small
+    refine List.forall_mem_cons.mpr ⟨?_,ih (by unfold total;omega)⟩
+    cases x with
+    | read msg off len data =>
+      simp only [bufferFits,traffic,skipCost] at *
+      omega
+    | localStep | publicKey | register | submit => trivial
+
+structure MachineReport (l : List (Receipt n)) (b r : U128) (u : ServiceWork)
+    (report : RemoteWork) : Prop where
+  remote : RemoteReport u report
+  calls : report.requests.val = total remoteSteps l
+  fees : report.prepaid.val = bill l
+  paid : r.val + report.prepaid.val = b.val
+  raw : rawTraffic u = total traffic l + total skipCost l
+  totalCost : report.total + total internalOps l = resources l + total skipCost l
+
+include fit in
+theorem measuredReport (l : List (Receipt n))
+    (done : MeasuredReplay world key small pads b emptyMeter d l r u d') :
+    ∃ report, MachineReport l b r u report := by
+  obtain ⟨_,_,ready,meter⟩ := recoverReplay fit world key small pads d d' l
+    (FundedPrefix.empty b) done
+  obtain ⟨report,remote,cost⟩ := ready.remote
+  have calls : report.requests.val = total remoteSteps l := by
+    rw [remote.calls,meter.requests,show remoteCalls emptyMeter = 0 by rfl,Nat.zero_add]
+  have fee : report.prepaid.val = bill l := by
+    rw [remote.fees,meter.prepaid,show remoteCharge emptyMeter = 0 by rfl,Nat.zero_add]
+  have raw := meter.traffic
+  rw [show rawTraffic emptyMeter = 0 by rfl,Nat.zero_add] at raw
+  refine ⟨report,remote,calls,fee,cost,raw,?_⟩
+  have split := traceSplit l
+  rw [remote.total,calls,fee,resources]
+  unfold rawTraffic at raw
+  omega
+
+end
+end v13_kernel

@@ -1953,7 +1953,9 @@ def main():
                        "V13FractionOffsetStep.lean.in", "V13FractionOffsetReplay.lean.in",
                        "V13FractionOffsetInvert.lean.in", "V13FractionOffsetNorm.lean.in",
                        "V13FractionOffsetExtract.lean.in", "V13FractionOffsetPaid.lean.in",
-                       "V13FractionOffsetRecovered.lean.in",
+                       "V13FractionOffsetRecovered.lean.in", "V13FractionOffsetReport.lean.in",
+                       "V13FractionOffsetUnique.lean.in", "V13FractionOffsetDeterministic.lean.in",
+                       "V13FractionOffsetSimulation.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2943,7 +2945,11 @@ def main():
                      "classicalSlot", "classicalDispatch", "billedCommand", "MeterChange.same",
                      "replayStep", "MeterChange.append", "replayMeasured", "readRecovered",
                      "chargeEquation", "lowCommand", "requestRecovered", "commandPaid", "recoverStep",
-                     "recoverReplay", "measuredIff"):
+                     "recoverReplay", "measuredIff", "traceSplit", "meteredFits", "measuredReport",
+                     "storeInjective", "imageInjective", "OffsetRead.deterministic",
+                     "BilledCmd.deterministic", "MeasuredStep.deterministic",
+                     "MeasuredReplay.deterministic", "measuredMachine", "machineFinal",
+                     "simulateResources"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
