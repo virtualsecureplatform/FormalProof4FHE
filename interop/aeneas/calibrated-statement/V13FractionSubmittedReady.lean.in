@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+include spec layout in
+theorem rawReadyAligned (known : BatchRead b x u)
+    (claims : whir_claims whirMatrix () x b c bl dr = ok vals) :
+    Aligned w (rawEta f b u vals) Exec (RawReady f b vals) (scalarCap (39406+937)) := by
+  rw [instanceSteps f bl dr b x c claims]
+  refine (rawEtaAligned spec layout f b u x vals known).extend _ ?_
+  intro raw t read
+  have bound := known.trials
+  have used := read.used
+  have space : 243 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,call,hi⟩ := fracOffset x.trials raw.2.2 (by omega)
+  refine ⟨⟨raw.1,raw.2.1,bankCell (sigma (Inst).claims (Inst).maskClaim t.2),i⟩,?_,
+    read.word,read.post,read.len,?_,rfl⟩
+  · simp only [returnReady,read.word,mixSigma,call,bind_tc_ok]
+    rfl
+  · change i.val ≤ 243
+    omega
+end
+end v13_kernel
