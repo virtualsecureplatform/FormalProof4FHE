@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound pool audit)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalResources (time)
+
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+    (y : Ω × Raw n) (T : ℕ) (db : Fin n → Cell)
+local notation "Run" => output fit F y T
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace Run
+local notation "Pk" => configuredKey (Family.key F (Prod.fst y)) (Prod.snd (Prod.snd y))
+local notation "Dials" => Family.pads F (Prod.fst y)
+local notation "Service" => modelService fit small F y
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (ν : Measure (Seed Ω n)) (H : World)
+
+omit [IsProbabilityMeasure μ] in
+theorem measuredCoupling (b : U128) (δ : ENNReal) (κ : Measure (Seed Ω n × Seed Ω n))
+    (fst : MeasurePreserving Prod.fst κ ν) (snd : MeasurePreserving Prod.snd κ (pool μ n))
+    (loss : κ {s | s.1 ≠ s.2} ≤ δ) : MeterSamplerBound fit small F μ ν H b T δ := by
+  let E := measuredWindow fit small F H b T
+  have measurable : MeasurableSet E := (Set.to_countable E).measurableSet
+  change ν E ≤ pool μ n E + δ
+  rw [← fst.measure_preimage measurable.nullMeasurableSet,
+    ← snd.measure_preimage measurable.nullMeasurableSet]
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl loss))
+  intro s h
+  by_cases eq : s.1 = s.2
+  · exact Or.inl (show s.2 ∈ E from eq ▸ (show s.1 ∈ E from h))
+  · exact Or.inr eq
+
+end
+end v13_kernel

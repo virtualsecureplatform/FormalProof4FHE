@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound pool audit)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalResources (time)
+
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+    (y : Ω × Raw n) (T : ℕ) (db : Fin n → Cell)
+local notation "Run" => output fit F y T
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace Run
+local notation "Pk" => configuredKey (Family.key F (Prod.fst y)) (Prod.snd (Prod.snd y))
+local notation "Dials" => Family.pads F (Prod.fst y)
+local notation "Service" => modelService fit small F y
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (ν : Measure (Seed Ω n)) (H : World)
+
+def measuredFailure (b : U128) :=
+  {x : Ω × Raw n | ∃ j, measuredViolation fit small F x j b}
+
+theorem measuredSecurity (b : U128) :
+    ideal μ n (measuredFailure fit small F b) ≤ (b.val : ENNReal) / 2^128 := by
+  refine (measure_mono ?_).trans (WhirConcreteV13RustCost.prepaid fit F μ b.val)
+  rintro x ⟨j,h⟩
+  obtain ⟨bad,le,_⟩ := (measuredViolationExact fit small F x j).mp h
+  exact ⟨j,bad,le⟩
+
+theorem measuredAdvice {K : ℕ} (families : Fin K → Family n Ω S)
+    (select : Ω × Raw n → Fin K) (b : U128) :
+    ideal μ n {x | x ∈ measuredFailure fit small (families (select x)) b} ≤
+      (K : ENNReal) * ((b.val : ENNReal) / 2^128) := by
+  refine (measure_mono ?_).trans (WhirConcreteV13ClassicalAdvice.leakage fit μ families select b.val)
+  rintro x ⟨j,h⟩
+  let G := families (select x)
+  obtain ⟨bad,le,_⟩ := (measuredViolationExact fit small G x j).mp h
+  have bound := (WhirConcreteV13RustCost.execution (configuredKey (G.key x.1) x.2.2)
+    (G.pads x.1) (WhirConcreteV13ClassicalDomain.session fit x.2)
+    (fun _ => none) x.2.2 (G.code x.1) j (G.initial x.1)).1
+  exact ⟨j,bad,bound.trans le⟩
+
+def measuredWindow (H : World) (b : U128) (T : ℕ) :=
+  {s : Seed Ω n | ∃ j ≤ T, measuredViolation fit small F (plug H s) j b}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem measuredAlarm (H : World) (b : U128) :
+    measuredWindow fit small F H b T ⊆ plug H ⁻¹' audit fit F T b.val := by
+  rintro s ⟨j,le,h⟩ v
+  obtain ⟨bad,funded,_⟩ := (measuredViolationExact fit small F (plug H s) j).mp h
+  have bound := (WhirConcreteV13RustCost.execution (configuredKey (F.key s.1) H)
+    (F.pads s.1) (WhirConcreteV13ClassicalDomain.session fit (plug H s).2)
+    (fun _ => none) H (F.code s.1) j (F.initial s.1)).1
+  exact WhirConcreteV13ClassicalIdeal.reduction fit (F.pads s.1) (F.code s.1) (F.key s.1)
+    T (F.initial s.1) b.val (plug H s).2 v ⟨j,le,bad,bound.trans funded⟩
+
+end
+end v13_kernel

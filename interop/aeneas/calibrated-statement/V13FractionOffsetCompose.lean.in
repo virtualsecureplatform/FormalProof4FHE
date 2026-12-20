@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+/-- No refresh of public state, paid balance, meter or oracle at a
+phase boundary. The statement allows empty phases in either position. -/
+theorem replayCompose (pre live : List (Receipt n)) :
+    MeasuredReplay world key small pads b w d (pre ++ live) r u d' ↔
+      ∃ t v a, MeasuredReplay world key small pads b w d pre t v a ∧
+        MeasuredReplay world key small pads t v a live r u d' := by
+  induction pre generalizing b w d with
+  | nil =>
+    rw [List.nil_append]
+    constructor
+    · intro h
+      exact ⟨b,w,d,⟨rfl,rfl,rfl⟩,h⟩
+    rintro ⟨t,v,a,step,more⟩
+    obtain ⟨rfl,rfl,rfl⟩ := step
+    exact more
+  | cons e l ih =>
+    rw [List.cons_append]
+    constructor
+    · rintro ⟨z,f,db,step,more⟩
+      obtain ⟨t,v,a,one,two⟩ := (ih db).mp more
+      exact ⟨t,v,a,⟨z,f,db,step,one⟩,two⟩
+    rintro ⟨t,v,a,h,two⟩
+    obtain ⟨z,f,db,step,one⟩ := h
+    exact ⟨z,f,db,step,(ih db).mpr ⟨t,v,a,one,two⟩⟩
+
+theorem remoteIncrement {v : ServiceWork} {paid report : RemoteWork}
+    (a : RemoteReport v paid) (z : RemoteReport u report)
+    (l : List (Receipt n)) (h : MeterChange v u (total remoteSteps l) (bill l)
+      (total traffic l + total skipCost l)) :
+    report.requests.val = paid.requests.val + total remoteSteps l ∧
+    report.prepaid.val = paid.prepaid.val + bill l ∧
+    report.total + total internalOps l = paid.total + resources l + total skipCost l := by
+  have calls := h.requests
+  have fee := h.prepaid
+  rw [← z.calls,← a.calls] at calls
+  rw [← z.fees,← a.fees] at fee
+  have raw := h.traffic
+  unfold rawTraffic at raw
+  have split := traceSplit l
+  refine ⟨calls,fee,?_⟩
+  rw [z.total,a.total,resources]
+  omega
+
+end
+end v13_kernel
