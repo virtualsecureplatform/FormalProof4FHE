@@ -1138,6 +1138,38 @@ def translate(tools, out, crate, rs):
     return (out / (crate.title().replace("_", "") + ".lean")).read_text()
 
 
+def write_service(out, source, names):
+    # A fresh directory is allocated on every run. Lean computes transitive
+    # dependencies with a common cache when serializing the checked module.
+    # Import only this run's output to audit the same public declarations.
+    target = out / "ServiceProof.lean"
+    target.write_text(source)
+    audit = out / "ServiceAudit.lean"
+    audit.write_text("import ServiceProof\n\n" +
+                     "".join(f"#print axioms {name}\n" for name in names))
+    return target
+
+
+def check_dependencies(names, output):
+    allowed = {"propext", "Quot.sound", "Classical.choice"}
+    seen = set()
+    for match in re.finditer(
+        r"^'([\w.']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)$",
+        output, re.M
+    ):
+        name, dependencies = match.groups()
+        if name in seen:
+            raise SystemExit(f"Repeated dependency report for {name}")
+        seen.add(name)
+        if dependencies:
+            unexpected = {a.strip() for a in dependencies.split(",")} - allowed
+            if unexpected:
+                raise SystemExit(f"Unexpected dependencies for {name}: {sorted(unexpected)}")
+    if seen != set(names):
+        raise SystemExit(f"Unexpected dependency coverage, first differences: "
+                         f"{sorted(seen.symmetric_difference(names))[:10]}")
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -4177,9 +4209,8 @@ def main():
                      "indexedTreeWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
-    target = out / "ServiceProof.lean"
-    target.write_text(rust + "\n" + shared + "\n" + proof + "\n" +
-                      "".join(f"#print axioms {n}\n" for n in names))
+    names = list(dict.fromkeys(names))
+    target = write_service(out, rust + "\n" + shared + "\n" + proof + "\n", names)
     fixture = out / "batch.bin"
     result = subprocess.run(
         [root / "scripts/in-container", "bash", "-euc",
@@ -4209,7 +4240,9 @@ def main():
          'LEAN_PATH="$project" lean -DwarningAsError=true --run "$4" "$5"; '
          'cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
-         'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+         'export LEAN_PATH="$5:$project:$backend"; '
+         'lean -DwarningAsError=true -DElab.async=false -R "$5" -o "$5/ServiceProof.olean" "$1" >&2; '
+         'lean -DwarningAsError=true -R "$5" "$5/ServiceAudit.lean"',
          "bash", f"/workspace/{target.relative_to(root)}",
          f"/workspace/{sources.relative_to(root)}/V13BatchFixture.lean",
          f"/workspace/{fixture.relative_to(root)}",
@@ -4241,14 +4274,7 @@ def main():
         if (out / name).read_bytes() != (source / path).read_bytes():
             raise SystemExit(f"Rust {path} differs from the Lean registered profile")
     print(f"Matched {(out / 'public.bin').stat().st_size} registered public frame bytes and profile constants.")
-    deps = dict(re.findall(r"'([\w.]+)' depends on axioms: \[([^\]]*)\]", result.stdout))
-    deps.update((n, "") for n in re.findall(r"'([\w.]+)' does not depend on any axioms",
-                                           result.stdout))
-    for name in names:
-        if name not in deps or set(re.findall(r"[\w.]+", deps[name])) - {
-            "propext", "Quot.sound", "Classical.choice"
-        }:
-            raise SystemExit(f"Missing or unexpected dependencies for {name}")
+    check_dependencies(names, result.stdout)
     print(f"Checked {len(names)} service and cost theorems.")
 
 
