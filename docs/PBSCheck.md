@@ -4439,6 +4439,84 @@ The [sufficiency and obstruction](../FormalProof4FHE/TFHE/PBSDistanceStock.lean)
 are unchanged. The comparison probabilities of short relations
 alone give no upper bound on the remaining large-support sum.
 
+##### Removing all quarter-turn relations
+
+For a linked NAND list of length $G\le5517$, including a chain
+that reads each output twice, the
+[shared-key bound](../FormalProof4FHE/TFHE/PBSQuarterProbability.lean)
+at $1/72$ is now
+$$
+ P_G\ \le\ G2^{-41}+r.
+$$
+Here $r$ is a comparison probability using only the signed switch
+requests. In particular there is **no contribution to $r$** from
+any relation all of whose coefficients lie in
+$\{0,16384,32768,49152\}$. Relations involving many requests and
+other coefficients can still contribute.
+
+**Prefix and distance.** Call a record good if the first
+$\min(G,5145)$ requests admit successive unit shifts and no relation
+has support at most 922. In the comparison sum, failure of a shift in
+this prefix after the first request costs
+[at most $G2^{-43}$](../FormalProof4FHE/TFHE/PBSPrefixStock.lean).
+This uses the parity list of size at most
+$2^{5516}(3/4)^{372}\le2^{5362}$ and the signed energy calculation.
+At the first request inactivity is already a comparison loss.
+The short-relation charge is at most $G(2^{-190}+2^{-44})$.
+Neither requirement is imposed on the actual shared-key draws.
+
+On a good record, two relations agreeing on positions after 5,145
+[are identical](../FormalProof4FHE/TFHE/PBSPrefixLast.lean).
+Otherwise a unit shift at their last difference contradicts their
+equations. Put $m=\max(0,G-5145)$. On the grid of multiples of
+$2^{16-d}$ there are [at most $2^{dm}$ relations](../FormalProof4FHE/TFHE/PBSQuarterGrid.lean)
+for $0\le d\le16$. The quarter-turn grid has at most $2^{744}$
+relations. This argument allows every remaining request to be
+linearly dependent.
+
+**Rounding.** For one interval $I$ of words put
+$$
+ C(I)=\tfrac78 |I|/65536+
+      \tfrac18\mathbf1_{I\ne\varnothing}/2048,\qquad
+ g(a)=\max(1,\tfrac78+2|\chi(a)-1|).
+$$
+The two interval estimates give a
+[bound of $C(I)/g(a)$](../FormalProof4FHE/TFHE/PBSQuarterGain.lean)
+on the normalized character sum. The sum of $C(I)$ across the
+possible observations is at most $9/8$ per request, including the
+starting-cell correction. Set $D(k)=\prod_j g(k_j)$. For any
+selected records, let $A(y)$ be a subset of their relations. If
+$\sum_{k\in A(y)} D(k)^{-1}\le a$ for each such record, the
+[absolute contribution](../FormalProof4FHE/TFHE/PBSQuarterSigned.lean)
+of these relations after all column changes is at most
+$630a(9/8)^G$. The [sum over records](../FormalProof4FHE/TFHE/PBSQuarterTree.lean)
+uses only that each request is determined by earlier observations.
+
+For a nonzero quarter-turn multiple $g(a)\ge37/10$.
+The [quarter-turn charge before column changes](../FormalProof4FHE/TFHE/PBSQuarterNumbers.lean)
+is therefore
+$2^{744}(10/37)^{923}(9/8)^{5517}\le2^{-60}$.
+Also remove any relation on grid $d$ with $D(k)\ge2^{dm+1000}$.
+All removed relations [together](../FormalProof4FHE/TFHE/PBSQuarterUnion.lean)
+cost at most $2^{-47}$ after the 630 column changes.
+
+**Remaining test.** At a good record let $U$ be the
+[relations left after these removals](../FormalProof4FHE/TFHE/PBSQuarterRemaining.lean).
+Then $r$ is the comparison probability of a good record with
+$\sum_{k\in U}D(k)^{-1}>2^{-1000}$. Including the local comparison
+cost $G2^{-42}$ and the above charges proves the displayed bound.
+There is also a [signed version](../FormalProof4FHE/TFHE/PBSQuarterTotal.lean)
+for nonempty lists. Replace $r$ by the negative of the summed
+real parts of the remaining Fourier terms on good, active,
+accurate records, averaged over the primitive draws. Cancellation
+is retained in this version.
+
+Either [the probability test](../FormalProof4FHE/TFHE/PBSQuarterCheck.lean)
+or [the signed test](../FormalProof4FHE/TFHE/PBSQuarterStock.lean)
+with remaining term at most $G2^{-41}$ suffices at
+$42\le d_{\rm radius}\le72$. The tests are unproved in general.
+They do not increase the unconditional 5,324-gate linked limit.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

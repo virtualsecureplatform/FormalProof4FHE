@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSDistanceStock
+import FormalProof4FHE.TFHE.PBSQuarterCheck
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2033,6 +2033,42 @@ example (hn : os.length ≤ 8019) (ha : Distance.fits rows bits t os) :
 include hl in
 example (hn : 8020 ≤ os.length) (hu : os.length < 2^40) :
     ¬ Distance.fits rows bits t os := Distance.incompatible rows bits t os hl hn hu
+end
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (h : Prefix.full cs 5145) :
+    (Harmonic.residual (Harmonic.requests cs)).card ≤ 65536^(n-5145) :=
+  Prefix.total cs 5145 h
+
+example : Quarter.low HalfWave.half := by unfold Quarter.low; decide +kernel
+example : Quarter.low 16384 := by unfold Quarter.low; decide +kernel
+example : ¬ Quarter.low 8192 := by unfold Quarter.low; decide +kernel
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (k : Harmonic.Tuple n)
+    (hk : k ∈ Quarter.remainder Quarter.paid cs) (hs : ¬ Sparse.small cs 922) :
+    ¬ Quarter.basic k ∧ 923 ≤ (Sparse.supp k).card :=
+  ⟨(Quarter.remaining cs k hk).2.1,Quarter.weak_count cs k hk hs⟩
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (os : List Op) (hl : Fiber.linked os) (hn : os.length ≤ 5517)
+
+include hl hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 72 os)) ≤
+    Quarter.residualRisk rows bits t os + os.length * (1/2^41) :=
+  Quarter.probability rows bits t os hl hn
+
+include hl hn in
+example (h : Quarter.fits rows bits t os) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+      os.length * (1/2^40) :=
+  Quarter.certified rows bits t os 48 (by decide) (by decide) hl hn h
+
+include hl hn in
+example (h : Quarter.residualRisk rows bits t os ≤ os.length * (1/2^41)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+      os.length * (1/2^40) :=
+  Quarter.check rows bits t os 42 (by decide) (by decide) hl hn h
 end
 end Conventional
 
