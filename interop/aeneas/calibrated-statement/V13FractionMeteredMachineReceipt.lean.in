@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable {r u : R} {bank : Slice R} {seed : Fin n → R}
+local notation "SerialKey" => ServiceConfig.straight c tmp dst m
+local notation "IndexedKey" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Seeds" => rngBank (ServiceConfig.small c) seed
+
+include total in
+theorem serialInvoiced (host : S → HostAction S) (retry : U64)
+    (p : CappedPrefix c SerialKey host w fuel state last y b rem r u
+      l closed t count retry slots seq rest bill) :
+    InvoicedPrefix c SerialKey slots seq rest bill tmp dst m (fun _ => ()) (fun _ => none)
+      (fun _ => r) (fun f => f ()) host w fuel state last y b rem r u l closed t count retry := by
+  refine ⟨p,?_⟩
+  intro H L ops spec
+  have returned := p.serialService c host w retry seq tmp dst m total ops spec
+  rw [c.framedSerialEq tmp dst m ops spec] at returned
+  exact returned
+
+include total in
+theorem indexedInvoiced (host : S → HostAction S) (retry : U64)
+    (p : CappedPrefix c IndexedKey host w fuel state last y b rem Seeds bank
+      l closed t count retry slots seq rest bill) :
+    InvoicedPrefix c IndexedKey slots seq rest bill tmp dst m (fun i => i) streamCount
+      seed (rngBank c.small) host w fuel state last y b rem Seeds bank l closed t count retry := by
+  refine ⟨p,?_⟩
+  intro H L ops spec
+  have returned := p.indexedService c host w retry seq tmp dst m total ops spec
+  rw [c.framedIndexedEq tmp dst m ops spec] at returned
+  exact returned
+end
+end v13_kernel
