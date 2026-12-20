@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "Funds" => control.Account.mk b false w
+local notation "Start" => ServiceConfig.liveMemory c z st tail Funds
+
+variable (op : ClientAction S)
+
+theorem ClientClosed.hosted (known : c.consistent z) (no : ClientClosed c z b op) :
+    c.hostCall maker (.client op) Start =
+      ok (none,c.liveMemory z st tail ⟨b,true,w⟩) := by
+  simp only [ServiceConfig.hostCall,ServiceConfig.liveMemory,databaseExact,
+    ClientClosed.invoked c z b w tail op known no,bind_tc_ok]
+
+theorem ClientCall.hosted {e y last} (known : c.consistent z)
+    (h : ClientCall c z b op e last y r) (counts : PaidCall.update w e.paid = ok finish) :
+    c.hostCall maker (.client op) (c.liveMemory z st (c.supplyFor e tail) Funds) =
+      ok (some last,c.liveMemory y st tail ⟨r,false,finish⟩) := by
+  have fixed := ClientCall.sameVerifiers _ _ _ _ known h
+  simp only [ServiceConfig.hostCall,ServiceConfig.liveMemory,databaseExact,
+    ClientCall.invoked c z b r w tail op known h finish counts,bind_tc_ok,fixed]
+
+theorem ServiceConfig.hostSkip (no : unavailable z j) :
+    c.hostCall maker (.prepare j k) Start = ok (some (k none),Start) := by
+  simp only [ServiceConfig.hostCall,ServiceConfig.liveMemory]
+  change (do
+    let (out,updated,after) ← control.prepare maker Funds Records Cache j st
+    ok (some (k out),HostMemory.mk (c.memory z tail Funds) updated after)) = _
+  rw [c.skipped z j maker st no,bind_tc_ok]
+
+end
+end v13_kernel
