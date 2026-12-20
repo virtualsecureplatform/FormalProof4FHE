@@ -2100,6 +2100,46 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### Two successive rotations from nonproportional requests
+
+Fix the secret and the row words. Pick any two starting switch
+requests $X(R),Y(R)$ as functions of the same blind-rotation tape
+$R$, before seeing the switch masks $W$. From each request perform a
+stock bootstrap, combine two copies of the resulting ciphertext for
+the next self-NAND and compute its switched angles.
+
+[**TwoStep.distinct**](../FormalProof4FHE/TFHE/PBSTwoStepDistinct.lean)
+bounds the probability that both initial requests have a nonzero
+digit, their signed switch responses differ by more than a sign,
+**and** the two final angle vectors coincide by $2^{-6897}$. The
+event includes coincidence of the two full successor frames under
+these starting conditions. The bound is on the joint event. It does
+not divide by the probability of the starting conditions.
+
+* [**Minor.split**](../FormalProof4FHE/TFHE/PBSMinorSplit.lean)
+  constructs two directions with response matrix $2I$. Each has
+  response of absolute value at most four on any request. A
+  two-column signed minor suffices, including determinant two.
+* [**Minor.bill**](../FormalProof4FHE/TFHE/PBSMinorBill.lean)
+  counts the later masks without resampling the earlier responses.
+  A direction moving only one later response by four gives
+  $2^{-6930}$. If a direction can move the difference by 64,
+  the cost is $2^{-6300}$ times the mass without the first direction.
+  For nonproportional active starts this latter mass is at most
+  $2^{-2691}$ by a list of 64 signed fingerprints.
+* If neither count applies,
+  [**Minor.dependent**](../FormalProof4FHE/TFHE/PBSMinorRelation.lean)
+  exhibits an exact response equation $2(q_C-q_D)=a q_X+b q_Y$
+  with $-8\le a,b\le8$. [**TwoStep.rank_two**](../FormalProof4FHE/TFHE/PBSTwoStepRigid.lean)
+  uses the translated comparison for $17^2$ coefficient pairs and
+  $2048^2$ possible starting cells. The retained two low bits and the
+  earlier constant mask terms are included in the translated target.
+
+For equal or opposite starts, the exact equation has only
+[five choices](../FormalProof4FHE/TFHE/PBSMinorParallel.lean), but
+the two earlier responses can no longer be varied separately. Those
+starts and inactive requests are outside the joint bound above.
+
 ##### Comparing two translated switch requests
 
 For a fixed initial cell and a vector of mask angles, run the stock

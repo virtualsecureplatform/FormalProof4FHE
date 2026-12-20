@@ -13,6 +13,68 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitTwoStep : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.iterate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.by_angle,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.stable,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.fixed_pair,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.left,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.right,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.probe,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.linear,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.detects,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.move_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.arg_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.reduction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.trial,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.rank_two,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.detects_stuck,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.reduce_stuck,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.stuck_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.distinct_bill,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.distinct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoStep.collision]
+
+private def pbsAuditCircuitMinor : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.sites,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.column,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.determine,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.lin_eval,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.neg_eval,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.tiny_neg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.unit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.proportional,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.cap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.project,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.elim,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.parallel_null,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.parallel,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.small_scale,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.short,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.equal_on_null,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.weights,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.equation,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.dependent,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.repeated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.shared,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.readout_add,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.change_add,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.initial,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.scale,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.combine,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.condition,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.distance,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.separated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.moving,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.mobile,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.mobile_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.stalled_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.bill,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Minor.test]
+
 private def pbsAuditCircuitMosaic : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mosaic.unique,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Mosaic.points,
@@ -5371,6 +5433,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitTwoStep,
+    pbsAuditCircuitMinor,
     pbsAuditCircuitMosaic,
     pbsAuditCircuitCellShift,
     pbsAuditCircuitStrata,

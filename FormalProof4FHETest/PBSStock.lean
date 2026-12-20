@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMosaicResult
+import FormalProof4FHE.TFHE.PBSTwoStepDistinct
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1661,6 +1661,24 @@ example (s : Setup stock) (t : Stockham.Twiddles) (r : Gates.RowWords) (i j : Fi
         (Mosaic.stamp s t r j (Merge.representative v) R + Mosaic.put (b v) + target R))))
       ≤ 1/2^6928 :=
   Mosaic.offsets s t r i j a b target
+
+example (x y z w : Native.Cipher) (hx : Triple.active x) (hy : Triple.active y)
+    (hn : ¬Minor.difference x y z w) :
+    ∃ a b, Minor.relation x y z w (Minor.value a) (Minor.value b) :=
+  Minor.dependent x y z w hx hy hn
+
+example (x y z w : Native.Cipher) (hx : Triple.active x) (h : Minor.multiple x y)
+    (hn : ¬Minor.difference x y z w) :
+    ∃ a, Minor.relation x y z w (Minor.twice a) 0 :=
+  Minor.repeated x y z w hx h hn
+
+-- Both earlier switch requests may use all the common ring masks.
+set_option exponentiation.threshold 8000 in
+example (t : Stockham.Twiddles) (k : Triple.Secret) (r : Gates.RowWords)
+    (X Y : RingTape → Native.Cipher) :
+    (𝔼 A, 𝔼 V, flag (TwoStep.rankTwo (X A) (Y A) ∧
+      TwoStep.equalAngles t k r A (X A) (Y A) V)) ≤ 1/2^6897 :=
+  TwoStep.distinct t k r X Y
 end Conventional
 
 namespace ThreeNand
