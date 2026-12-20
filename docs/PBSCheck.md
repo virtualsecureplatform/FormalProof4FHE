@@ -4183,6 +4183,83 @@ This positive-part test is stronger than necessary. A large absolute
 change of a particular trajectory need not produce a positive signed
 correction.
 
+##### Reducing the comparison to a phase word and a bit
+
+Fix $K$ as in the [one-response calculation](#conditioning-on-one-switch-response),
+including the ring masks and all primitive error draws in the key.
+For this calculation, the number of possible **nonzero rows** of the
+comparison kernel is at most $2\cdot65536$. The state space of the
+actual evaluation still has $N=2048\cdot2049^{630}$ frames.
+
+Let $F_K(p,u)$ form the frame from a 16-bit phase $p$ and the 630
+switched mask words $u$. The body before the signed half correction
+is $p+\langle s,u\rangle$ modulo 65536. For a signed function $f$ on
+frames put
+
+$$
+ H_K f(p,i)=\mathbb E_u
+ [\mathbf1_{\mathrm{fits}(F_K(p,u),i)} f(F_K(p,u))].
+$$
+
+Here $\mathrm{fits}$ tests the strict radius with the full ring
+calculation. The average counts all 16-bit mask vectors. The
+[phase identity](../FormalProof4FHE/TFHE/PBSScalarPhase.lean)
+and [row factorization](../FormalProof4FHE/TFHE/PBSScalarRow.lean)
+give the following exact formula. At frame $z$ discard the row if
+the query is zero or $z$ is outside the allowed set. Otherwise
+read the phase of the switch query on $z$ with the switch masks set
+to zero **in the phase calculation only**. Use that phase and the
+NAND of the uniquely determined bit with itself as the label.
+Write $J_K g(z)$ for $g$ at this label, with zero on discarded rows.
+Then the comparison kernel applied to $f$ is $J_K H_K f$.
+
+For the very first frame, [permuting the primary prefix](../FormalProof4FHE/TFHE/PBSScalarInput.lean)
+leaves its phase unchanged. Write $s_0(g)$ for the average of $g$ at
+the initial phase and first intended bit, counted only on active keys.
+For every $i\ge0$ and every signed $f$ the
+[full comparison identity](../FormalProof4FHE/TFHE/PBSScalarExact.lean)
+is
+
+$$
+ \sum_y q_i(y) f(y)=s_0\big((H_K J_K)^i H_K f\big).
+$$
+
+In particular one may take $f(y)=b_j(K,y)$ with no absolute values.
+All dependence of the **actual continuation** on the switch masks
+is still present in $b_j$. The reduction changes the dimension of the
+comparison recurrence. Computing even one entry can require a sum
+over all mask vectors and evaluations at many keys.
+
+**A sufficient test.** Let
+
+$$
+ A_j=\mathbb E_K\max\{0,\max_{p,i} H_K b_j(p,i)\}.
+$$
+
+The maximum comes after averaging over the whole row, allowing
+cancellation. [A single row](../FormalProof4FHE/TFHE/PBSScalarPoint.lean)
+gives each frame weight at most $311/N$, even when the phase is
+picked at fixed $K$. Hence [the new bound](../FormalProof4FHE/TFHE/PBSScalarClip.lean)
+obeys both $A_j\le311 B_j$ and $A_j\le\mathbb E_K\max_y |b_j(K,y)|$,
+where $B_j$ is the earlier positive-part average. The
+[probability bound](../FormalProof4FHE/TFHE/PBSApertureWeight.lean)
+also holds pointwise for $q_i$ for all $i$.
+
+The [initial charge](../FormalProof4FHE/TFHE/PBSApertureGrid.lean)
+through $j=5126$ is at most $2^{-35}$ in total. For any one of
+$d=42,44,46,48,55$, the [stock theorems](../FormalProof4FHE/TFHE/PBSScalarStock.lean)
+give the joint bound $G/2^{40}$ at all self-NAND chain lengths
+if the following 28 inequalities hold for that $d$,
+
+$$
+ \sum_{5127\le j<m} A_j \le
+ m(2^{-41}-2^{-52}) - 2^{-35},
+ \qquad m=2^{13},2^{14},\ldots,2^{40}.
+$$
+
+These inequalities are **open**. They do not involve the input bit
+or a bound conditional on an observed ciphertext history.
+
 ##### Removing the first 5,000 steps from the long-chain tests
 
 For a fixed secret, ring tape and all row errors $K$, let $W$ be

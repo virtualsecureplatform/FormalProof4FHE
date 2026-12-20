@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPolarPrices
+import FormalProof4FHE.TFHE.PBSScalarStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1818,6 +1818,29 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
 set_option maxRecDepth 24000 in
 example : Polar.fitsPrice 5001 60 = true ∧ Polar.fitsPrice 5002 60 = false := by
   decide +kernel
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (k : Response.Fixed) (d n : ℕ) (y : Merge.Frame) :
+    Response.mass rows t b d k n y ≤ 311 / Fintype.card Merge.Frame :=
+  Aperture.density rows t b d k n y
+
+example : Parity.reserve 5127 ≤ 1/2^35 := Aperture.charge
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (k : Response.Fixed) (i : ℕ) (f : Merge.Frame → ℝ) :
+    (∑ y, Response.mass rows t b 42 k i y * f y) =
+      Scalar.seed rows t b k (Scalar.iterate t 42 k f i) :=
+  Scalar.exact rows t b 42 k (by decide) f i
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (j : ℕ) :
+    Scalar.cost rows t 44 j ≤ 311 * Response.excess rows t 44 j :=
+  Scalar.le_clipped rows t 44 j
+
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 1 → Bool)
+    (hc : Aperture.tests 51 (Scalar.cost rows t 48)) (n : ℕ) :
+    (stockLaw rows 1).real (Set.ofPred (Tilt.failure b t 48 (chain (n+1)))) ≤
+      (n+1:ℕ)*(1/2^40) :=
+  Scalar.via48 rows t b hc n
 end Conventional
 
 namespace ThreeNand

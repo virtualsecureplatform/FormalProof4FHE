@@ -13,6 +13,63 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitScalar : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.address,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.target_sample,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.accepts,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.as_row,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.offset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.moves,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.live,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.slide,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.masks,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.primary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.select,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.initial,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.offset_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.exact,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.correction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.upper,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.seed_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.row_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.step_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.iterate_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.adequate,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.cap_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.controls,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.le_worst,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.body,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.positive_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.dominated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.le_clipped,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.by_phase,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.via42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.via44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.via46,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.via48,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Scalar.via55]
+
+private def pbsAuditCircuitAperture : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.correction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.phase,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.interval,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.atom,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.positive_maximum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.atom_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.density,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.ceiling,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.controls_clipped,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.smaller,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.sum,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.paid,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.criteria,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Aperture.every]
+
 private def pbsAuditCircuitPolar : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.recover,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Polar.bound,
@@ -5835,6 +5892,8 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitScalar,
+    pbsAuditCircuitAperture,
     pbsAuditCircuitPolar,
     pbsAuditCircuitPeak,
     pbsAuditCircuitBeyond,
