@@ -2115,7 +2115,11 @@ def main():
                        "V13FractionAttemptMeterSimple.lean.in", "V13FractionAttemptMeterChain.lean.in",
                        "V13FractionAttemptMeterSeek.lean.in", "V13FractionAttemptMeterNonce.lean.in",
                        "V13FractionAttemptMeterRoot.lean.in", "V13FractionAttemptMeterMidProj.lean.in",
-                       "V13FractionAttemptMeterEnd.lean.in",
+                       "V13FractionAttemptMeterEnd.lean.in", "V13FractionAttemptMeterRun.lean.in",
+                       "V13FractionAttemptMeterTransport.lean.in",
+                       "V13FractionAttemptMeterProject.lean.in", "V13FractionAttemptMeterAttempt.lean.in",
+                       "V13FractionAttemptMeterTogether.lean.in",
+                       "V13FractionAttemptMeterCeilings.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3312,7 +3316,9 @@ def main():
                      "SearchProjection.value", "SearchProjection.map", "chargedSeekRun", "searchProjects",
                      "nonceProjects", "chargedNonceRun", "chargedCarryProjects", "FoldStage.ok",
                      "chargedRootRun", "middleProjects", "remainingProjects", "terminalProjects",
-                     "finishProjects"):
+                     "finishProjects", "SearchProjection.erase", "pointProjects", "shiftsProject",
+                     "lastProjects", "roundsProject", "gatesNoSearch", "combineNoSearch",
+                     "attemptProjects", "chargedAttemptRun", "attemptLimitExact", "chargedReceipt"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

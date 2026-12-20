@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+local notation "Initial" => recordSource t p
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst packet))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst packet)))) v built cpu w (Prod.snd packet) tmp
+local notation "Publish" => publishStored w tmp idx salt
+local notation "Observe" => inspectAttempt w tmp dst Initial Publish history
+local notation "Measured" => chargedAttempt law t p v built cpu tmp dst idx salt history packet
+theorem attemptProjects (matchFFT : e.fft = tmp.mask) :
+    SearchProjection (Measured) (Observe) := by
+  unfold chargedAttempt inspectAttempt
+  refine .next (.simple _ ?_ gatesNoSearch) ?_ (by decide)
+  · rw [chargedGatesRun law t p v built cpu tmp dst idx salt,law.reusingEq _ _ _ _ _ _ _ _ _ matchFFT]
+    rfl
+  rintro ⟨proof,out⟩
+  refine .next (.simple _ ?_ combineNoSearch) ?_ (by decide)
+  · rw [chargedCombineRun law t p v built cpu tmp dst idx salt,
+      law.reusingEq _ _ _ _ _ _ _ _ _ matchFFT]
+    rfl
+  rintro ⟨folded,mode⟩
+  refine .next (roundsProject law tmp dst Initial Publish folded matchFFT) ?_ (by decide)
+  exact fun _ => .simple _ rfl rfl
+
+theorem chargedAttemptRun (matchFFT : e.fft = tmp.mask) :
+    (Measured).run = control.attempt (Driver) history := by
+  rw [(attemptProjects law t p v built cpu tmp dst idx salt history packet matchFFT).run,
+    inspectAttemptRun,law.reusingEq _ _ _ _ _ _ _ _ _ matchFFT]
+  rfl
+end
+end v13_kernel

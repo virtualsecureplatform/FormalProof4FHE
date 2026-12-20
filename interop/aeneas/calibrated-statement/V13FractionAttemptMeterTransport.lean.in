@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {A M B : Type} (dst : AuxWords)
+    (initial : A → Result (Option (RecordedRows × M)))
+    (publish : FinishedProof → M → Result (Option B))
+    (folded : SharedColumn × QuadPacket 2)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+local notation "Game" => gameDriver w (ServiceScratch.mask tmp)
+include law in
+theorem pointProjects (fft : e.fft = tmp.mask) (p : SharedColumn × PackedPoint 2) :
+    SearchProjection (chargedCarry (chargedNonce e 4#u8 3#u8) p) (inspectFirst w tmp p) := by
+  unfold inspectFirst
+  apply SearchProjection.erase
+  rw [← fft]
+  exact chargedCarryProjects _ _ _ _ (nonceProjects law 4#u8 3#u8 · rfl) p
+
+include law in
+theorem shiftsProject (fft : e.fft = tmp.mask) (p : SharedColumn × FirstLive) :
+    SearchProjection (chargedCarry (chargedRemaining e w) p) (inspectTwo w tmp p) := by
+  unfold inspectTwo
+  apply SearchProjection.erase
+  rw [← fft]
+  exact chargedCarryProjects _ _ _ _ (remainingProjects law) p
+
+include law in
+theorem lastProjects (fft : e.fft = tmp.mask) (p : SharedColumn × RetainedShifts) :
+    SearchProjection (chargedCarry (chargedLast e) p) (inspectLast w tmp p) := by
+  unfold inspectLast
+  apply SearchProjection.erase
+  rw [← fft]
+  exact chargedCarryProjects _ _ _ _ (finishProjects law) p
+end
+end v13_kernel

@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+local notation "Initial" => recordSource t p
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst packet))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst packet)))) v built cpu w (Prod.snd packet) tmp
+local notation "Publish" => publishStored w tmp idx salt
+local notation "Observe" => inspectAttempt w tmp dst Initial Publish history
+local notation "Measured" => chargedAttempt law t p v built cpu tmp dst idx salt history packet
+def attemptCeiling : OracleLimits
+  | .scalar => 608
+  | .child => 3
+  | .coset => 4
+  | .primary => 5
+  | .mask | .fold1 | .fold2 | .fold3 => 1
+  | .search => 4
+
+theorem attemptLimitExact : attemptLimit = attemptCeiling := by
+  rw [attemptLimit,gatesLimit,sourceLimit,comparisonsLimitExact,proveGateExact]
+  funext k
+  cases k <;> rfl
+
+theorem chargedReceipt (matchFFT : e.fft = tmp.mask) {out : Option Published}
+    {calls : SearchCalls} {left : mining.Searches} {events : List MiningEvent}
+    (h : ObservedAttempt w tmp dst Initial Publish history out calls left events) :
+    ∃ log, (Measured).record = ok (out,log) ∧ Within attemptCeiling log ∧
+      searchSublist log = calls := by
+  have projection := attemptProjects law t p v built cpu tmp dst idx salt history packet matchFFT
+  have run : (Measured).run = ok out := by
+    rw [projection.run,inspectAttemptRun]
+    exact h.actual
+  obtain ⟨l,eq,cost⟩ := (Measured).valid run
+  obtain ⟨ys,z,recorded,trace⟩ := projection.trace run
+  rw [eq] at recorded
+  cases recorded
+  rw [h.counted] at trace
+  cases trace
+  rw [attemptLimitExact] at cost
+  exact ⟨l,eq,cost,rfl⟩
+end
+end v13_kernel
