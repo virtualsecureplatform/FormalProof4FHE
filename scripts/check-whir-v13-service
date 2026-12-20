@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "cb663d437ac10040f44041e9b3e48f13c2158b3cbac8acc909be5d625cf7ece8",
+        "v13.rs": "ea0ccd0f3ce24e953e04eabb729556dcf2750780c2d2ced80c7e9577bc7b8a33",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "7fa2b0be7840f58dd52be7273d44550b76e17858f4d806a08cfa145556bb1894",
+        "v13/rows/session.rs": "95a74e6a76133eb709c773c25bdab030c70126b0d0c24c1f28f48b83d0246631",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2224,7 +2224,8 @@ def main():
                        "V13FractionSavedServiceStep.lean.in", "V13FractionSavedServiceBegin.lean.in",
                        "V13FractionStoredReportInit.lean.in", "V13FractionStoredReportPublic.lean.in",
                        "V13FractionSavedInvoiceReport.lean.in", "V13FractionSavedInvoiceFull.lean.in",
-                       "V13FractionSavedInvoicePrograms.lean.in",
+                       "V13FractionSavedInvoicePrograms.lean.in", "V13FractionVacantTableLoop.lean.in",
+                       "V13FractionVacantTableReady.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3521,7 +3522,8 @@ def main():
                      "ServiceConfig.savedHostExact", "ServiceConfig.savedBeginExact",
                      "savedMemoryInjective", "ServiceConfig.savedReturn", "recordedReports",
                      "noCapReports", "samePublicReports", "AuditedTraffic.stored", "ServiceInvoice.saved",
-                     "ServiceConfig.serialSaved", "ServiceConfig.indexedSaved"):
+                     "ServiceConfig.serialSaved", "ServiceConfig.indexedSaved", "vacantSteps",
+                     "vacantCost", "vacantExact", "openedRegistry", "openCache", "limitedCache"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
