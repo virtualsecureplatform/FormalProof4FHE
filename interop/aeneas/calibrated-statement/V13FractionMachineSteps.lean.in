@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+/-- The size is the Rust output buffer length. The continuation receives
+only the requested suffix. Preparing a proof remains a trusted operation. -/
+inductive ServiceMove (S : Type) where
+  | read (input : Slice U8) (size : Usize) (offset : ℕ) (fit : offset ≤ size.val) (next : Input → S)
+  | execute (idx : Usize) (request : Cmd ClientRequest) (next : PeerReply → S)
+  | prepare (idx : Usize) (next : Option ServiceRequest → S)
+
+def ServiceMove.invoke : ServiceMove S → HostAction S
+  | .read x size off _ f => .client (.ask x size (fun z => f (z.drop off)))
+  | .execute i q f => .client (.execute i q f)
+  | .prepare i f => .prepare i f
+
+theorem ServiceMove.active (cmd : ServiceMove S) : cmd.invoke ≠ .client .halt := by
+  cases cmd <;> simp [invoke]
+
+inductive ServiceInstruction (S : Type) where
+  | halt
+  | localStep (next : S)
+  | publicKey (next : Trusted → S)
+  | issue (cmd : ServiceMove S)
+
+abbrev ServiceMachine (S : Type) := S → ServiceInstruction S
+
+structure Contact (S : Type) where
+  work : ℕ
+  keys : ℕ
+  action : ServiceMove S
+
+def Contact.step (x : Contact S) := {x with work := x.work+1}
+def Contact.lookup (x : Contact S) := {x with keys := x.keys+1}
+
+/-- A finite path to the next interaction. The program and initial
+memory are independent of future oracle and entropy answers. -/
+inductive FirstContact (key : Trusted) (prog : ServiceMachine S) : S → Contact S → Prop where
+  | issue {s cmd} (now : prog s = .issue cmd) : FirstContact key prog s ⟨0,0,cmd⟩
+  | step {s t v} (move : prog s = .localStep t) (rest : FirstContact key prog t v) :
+      FirstContact key prog s v.step
+  | lookup {s f v} (get : prog s = .publicKey f) (rest : FirstContact key prog (f key) v) :
+      FirstContact key prog s v.lookup
+
+end
+end v13_kernel
