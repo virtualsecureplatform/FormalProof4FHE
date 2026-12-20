@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+theorem leafScratch (r s : Usize) (room : 16 + 8 * (r.val * s.val) ≤ Usize.max) :
+    ∃ v, merkle.scratch r s = ok v ∧ v.val.length = 16 + 8 * (r.val * s.val) := by
+  have eight : (8#usize).val = 8 := rfl
+  have base : (16#usize).val = 16 := rfl
+  obtain ⟨a,mul,x⟩ := WP.spec_imp_exists (Usize.mul_spec (x := r) (y := s) (by omega))
+  obtain ⟨b,bytes,y⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 8#usize) (y := a) (by rw [eight]; omega))
+  rw [eight] at y
+  obtain ⟨c,total,z⟩ := WP.spec_imp_exists (Usize.add_spec (x := 16#usize) (y := b) (by omega))
+  obtain ⟨v,create,_,len⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneU8 0#u8 c rfl)
+  change v.val.length = c.val at len
+  exact ⟨v,by simp only [merkle.scratch,mul,bytes,total,bind_tc_ok,create],by omega⟩
+
+theorem leafAllBytes (buf : Slice U8) (pos : Usize) (endAt : pos.val = buf.val.length) :
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice U8)
+      buf ⟨0#usize,pos⟩ = ok buf := by
+  obtain ⟨part,get,shape,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨0#usize,pos⟩ buf
+      (show 0#usize ≤ pos from Nat.zero_le _) endAt.le)
+  have eq : part = buf := by
+    apply Subtype.ext
+    change part.val = List.slice 0 pos.val buf.val at shape
+    rw [shape,endAt]
+    simp [List.slice]
+  rw [Slice.index_SliceIndexRangeUsizeSliceInst,get,eq]
+
+theorem leafCast (n : Usize) : UScalar.cast .U64 n = trunc64 n.val := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_eq,trunc64,U64.ofNatCore_val_eq]
+  rfl
+
+end
+end v13_kernel

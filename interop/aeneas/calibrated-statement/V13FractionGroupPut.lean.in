@@ -13,40 +13,50 @@ variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
 
 /-- The cursor is the end of the initialized prefix. The remaining bytes
     need no invariant since the final write exhausts the array. -/
-theorem groupPut {n : Usize} (a : Array U8 n) (i : Usize) (s : Slice U8)
+theorem putSlice (a : Slice U8) (i : Usize) (s : Slice U8)
     (pre : Input) (h : octets (a.val.take i.val) = pre)
-    (fit : i.val + s.val.length ≤ n.val) :
-    ∃ j dest, groups.put a.to_slice i s = ok (j,dest) ∧
+    (fit : i.val + s.val.length ≤ a.val.length) :
+    ∃ j dest, groups.put a i s = ok (j,dest) ∧
       j.val = i.val + s.val.length ∧
-      octets ((a.from_slice dest).val.take j.val) = pre ++ octets s.val := by
-  have bound : n.val ≤ Usize.max := by rw [← Array.length_eq a]; exact a.to_slice.property
-  have len : a.to_slice.length = n.val := Array.length_eq a
+      dest.val.length = a.val.length ∧
+      octets (dest.val.take j.val) = pre ++ octets s.val := by
+  have bound : a.val.length ≤ Usize.max := a.property
+  have len : a.length = a.val.length := rfl
   have size : s.len.val = s.val.length := rfl
   obtain ⟨j,add,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := s.len) (by omega))
   obtain ⟨⟨buf,back⟩,cut,_,bytes,put⟩ := WP.spec_imp_exists
-    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨i,j⟩ a.to_slice
-      (by change i.val ≤ j.val; omega) (by change j.val ≤ a.to_slice.length; omega))
+    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨i,j⟩ a
+      (by change i.val ≤ j.val; omega) (by change j.val ≤ a.length; omega))
   change buf.length = j.val - i.val at bytes
   obtain ⟨dst,copy,same⟩ := WP.spec_imp_exists
     (core.slice.Slice.copy_from_slice.step_spec core.marker.CopyU8 buf s (by change buf.length = s.val.length; omega))
   subst dst
   refine ⟨j,back s,?_,by omega,?_⟩
   · simp only [groups.put,add,bind_tc_ok,Slice.index_mut_SliceIndexRangeUsizeSliceInst,cut,copy]
-  · change ∀ t, back t = a.to_slice.setSlice! i.val t at put
+  · change ∀ t, back t = a.setSlice! i.val t at put
     have shape : (back s).val =
         (a.val.take i.val ++ s.val) ++ a.val.drop (i.val + s.val.length) := by
       rw [put,Slice.setSlice!_val,List.setSlice!]
-      change a.val.take i.val ++ s.val.take (min s.val.length (a.val.length - i.val)) ++
-        a.val.drop (i.val + min s.val.length (a.val.length - i.val)) = _
-      rw [min_eq_left (by rw [Array.length_eq]; omega),List.take_length]
+      rw [min_eq_left (by omega),List.take_length]
     have enough := List.length_take_of_le
-      (l := a.val) (i := i.val) (by rw [Array.length_eq]; omega)
-    have full : (back s).val.length = n.val := by
-      rw [shape,List.length_append,List.length_append,enough,List.length_drop,Array.length_eq]
+      (l := a.val) (i := i.val) (by omega)
+    have full : (back s).val.length = a.val.length := by
+      rw [shape,List.length_append,List.length_append,enough,List.length_drop]
       omega
-    rw [Array.from_slice_val _ _ full,shape,List.take_left' (by rw [List.length_append,enough]; omega)]
+    refine ⟨full,?_⟩
+    rw [shape,List.take_left' (by rw [List.length_append,enough]; omega)]
     rw [octets,List.map_append,← h]
     rfl
+
+theorem groupPut {n : Usize} (a : Array U8 n) (i : Usize) (s : Slice U8)
+    (pre : Input) (h : octets (a.val.take i.val) = pre)
+    (fit : i.val + s.val.length ≤ n.val) :
+    ∃ j dest, groups.put a.to_slice i s = ok (j,dest) ∧
+      j.val = i.val + s.val.length ∧
+      octets ((a.from_slice dest).val.take j.val) = pre ++ octets s.val := by
+  obtain ⟨j,d,put,len,size,out⟩ :=
+    putSlice a.to_slice i s pre h (by change _ ≤ a.val.length; rwa [Array.length_eq])
+  exact ⟨j,d,put,len,by rw [Array.from_slice_val _ _ (size.trans (Array.length_eq a))]; exact out⟩
 
 end
 end v13_kernel

@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+def leafBody (words : merkle.Word T) (matrix : Slice (Vec T)) (base stop : Usize) :
+    LeafCursor → Result (ControlFlow LeafCursor (Slice U8 × Usize)) :=
+  fun (b,i,j) => merkle.leaf_loop.body words matrix base stop b i j
+
+variable {matrix : Slice (Vec T)} {data : Fin rows → Fin width → Raw}
+    {base stop : Usize}
+
+theorem leafBodyStep (h : LeafColumn words matrix base.val data)
+    (endAt : stop.val = base.val + width) (buf : Slice U8)
+    (pos j k : Usize) (lt : j.val < rows) (move : j + 1#usize = ok k)
+    (room : pos.val + width*8 ≤ buf.val.length) :
+    ∃ b i, leafBody words matrix base stop (buf,pos,j) = ok (cont (b,i,k)) ∧
+      b.val.length = buf.val.length ∧ i.val = pos.val + width*8 ∧
+      octets (b.val.take i.val) = octets (buf.val.take pos.val) ++
+        WhirMultiProof.array raw (data ⟨j.val,lt⟩) := by
+  obtain ⟨v,s,get,cut,cells⟩ := h.read endAt j lt
+  obtain ⟨b,i,block,_,rest⟩ := blockWritten cells buf pos room
+  have go : j < matrix.len := show j.val < matrix.val.length from h.size ▸ lt
+  exact ⟨b,i,by simp only [leafBody,merkle.leaf_loop.body,ite_eq_left go,
+    get,cut,block,move,bind_tc_ok],rest⟩
+
+theorem leafColumnWritten (h : LeafColumn words matrix base.val data)
+    (endAt : stop.val = base.val + width) (init : Slice U8) (start : Usize)
+    (room : start.val + rows*(width*8) ≤ init.val.length) :
+    ∃ b i, merkle.leaf_loop words matrix init start base stop 0#usize = ok (b,i) ∧
+      WriterLoop (leafBody words matrix base stop) (init,start,0#usize) (b,i) rows ∧
+      b.val.length = init.val.length ∧ i.val = start.val + rows*(width*8) ∧
+      octets (b.val.take i.val) = octets (init.val.take start.val) ++
+        WhirMultiProof.array (WhirMultiProof.array raw) data := by
+  have small : rows ≤ Usize.max := h.size ▸ matrix.property
+  have exitAt : ∀ (buf : Slice U8) (pos j : Usize), j.val = rows →
+      leafBody words matrix base stop (buf,pos,j) = ok (done (buf,pos)) := by
+    intro buf pos j eq
+    have last : ¬ j < matrix.len :=
+      Nat.not_lt.mpr (show matrix.val.length ≤ j.val from (h.size.trans eq.symm).le)
+    simp only [leafBody,merkle.leaf_loop.body,ite_eq_right last]
+  obtain ⟨b,i,path,rest⟩ := leafWriteLoop data (WhirMultiProof.array raw) (width*8)
+    (leafBody words matrix base stop) (fun b i => (b,i)) small (leafBodyStep h endAt)
+    exitAt init start room
+  exact ⟨b,i,path.run,path,rest⟩
+
+end
+end v13_kernel

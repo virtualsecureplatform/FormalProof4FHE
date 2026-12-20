@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "3fe7db584c03317e0f4783c8b208b709a49832c2a97f0e2b073d5c365c74c3d7",
+        "v13/rows.rs": "554fe9303e3b8e11d17b57861bc66b9df6d7718959c376dce548a2d1e323f256",
         "v13/rows/session.rs": "cc8df1aad559e6aa268ca34bb0b1fd24a93b731381a4e7c60f56b01dd85c93f0",
     }
     for name, digest in service_sources.items():
@@ -1869,7 +1869,11 @@ def main():
                        "V13FractionGroupInstall.lean.in", "V13FractionGroupPacket.lean.in",
                        "V13FractionGroupSetup.lean.in", "V13FractionGroupRegistry.lean.in",
                        "V13FractionGroupRates.lean.in", "V13FractionGroupService.lean.in",
-                       "V13FractionMerkleLayers.lean.in",
+                       "V13FractionMerkleLayers.lean.in", "V13FractionMerkleWrites.lean.in",
+                       "V13FractionMerkleBlock.lean.in", "V13FractionMerkleRows.lean.in",
+                       "V13FractionMerkleColumn.lean.in", "V13FractionMerkleScratch.lean.in",
+                       "V13FractionMerkleSeed.lean.in", "V13FractionMerkleHeader.lean.in",
+                       "V13FractionMerkleFull.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2410,15 +2414,15 @@ def main():
                      "provedOutput", "provedChecked", "issueFields", "sendFields", "proverReadyBound",
                      "proverReady", "proveFields", "provedFields", "registeredProver", "nextGroup",
                      "groupSolo", "groupAdjacent", "groupOne", "groupTwo", "groupAdvance",
-                     "verifyGroupLoop", "verifyGroup", "groupPut", "merkleJoin", "hashEncoding",
-                     "knownHash", "hashCall", "authParent", "authLevelLoop", "authLevel", "hashEqual",
-                     "lastNode", "noMore", "treeDone", "AuthWork.extracted", "authShape", "groupReady",
-                     "authAdvance", "authRun", "checkTree", "readMapping", "wordSeries", "quarticSeries",
-                     "extensionSeries", "authBaseBytes", "authMaskBytes", "authExtensionBytes",
-                     "leafLoop", "authLeaves", "authPathRun", "orderedLeaf", "checkOpening",
-                     "extLeafRead", "ordinalBlock", "extReads", "extCheckProgram", "checkExtension",
-                     "rowReads", "maskReads", "maskProgram", "rowProgram", "rowArray", "baseReach",
-                     "rowStep", "BaseSteps.execution", "baseRowCharge", "BaseSteps.charge",
+                     "verifyGroupLoop", "verifyGroup", "putSlice", "groupPut", "merkleJoin",
+                     "hashEncoding", "knownHash", "hashCall", "authParent", "authLevelLoop", "authLevel",
+                     "hashEqual", "lastNode", "noMore", "treeDone", "AuthWork.extracted", "authShape",
+                     "groupReady", "authAdvance", "authRun", "checkTree", "readMapping", "wordSeries",
+                     "quarticSeries", "extensionSeries", "authBaseBytes", "authMaskBytes",
+                     "authExtensionBytes", "leafLoop", "authLeaves", "authPathRun", "orderedLeaf",
+                     "checkOpening", "extLeafRead", "ordinalBlock", "extReads", "extCheckProgram",
+                     "checkExtension", "rowReads", "maskReads", "maskProgram", "rowProgram", "rowArray",
+                     "baseReach", "rowStep", "BaseSteps.execution", "baseRowCharge", "BaseSteps.charge",
                      "BaseSteps.bound", "baseTrace", "matchLengths", "lengthsFour", "basePreflight",
                      "baseShort", "fourOrdered", "checkBase", "drawValid", "drawFailed", "logCharge",
                      "DrawReplay.call", "DrawReplay.leanRun", "replayDraw", "replayAppend",
@@ -2760,7 +2764,10 @@ def main():
                      "boundRegistryExact", "boundTypedExact", "boundBytesExact", "KeyWork.charge",
                      "JobWork.charge", "KeyWork.totals", "JobWork.totals", "ServiceConfig.groupKey",
                      "ServiceConfig.groupPacket", "ServiceConfig.boundInvokeExact", "parentDigest",
-                     "MerklePass.count", "parentLayers"):
+                     "MerklePass.count", "parentLayers", "leafWriteLoop", "leafBlockStep", "blockWritten",
+                     "LeafColumn.read", "leafBodyStep", "leafColumnWritten", "leafScratch",
+                     "leafAllBytes", "leafCast", "gamePrefixExact", "seedDigest", "leafSeed", "leafStart",
+                     "leafFinal", "leafWriteAll", "leafExtracted"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
