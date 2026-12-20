@@ -1801,7 +1801,11 @@ def main():
                        "V13FractionNativeMixed.lean.in", "V13FractionNativePath.lean.in",
                        "V13FractionNativeProjection.lean.in", "V13FractionNativeFromReceipt.lean.in",
                        "V13FractionPassRead.lean.in", "V13FractionPassCode.lean.in",
-                       "V13FractionPassBound.lean.in",
+                       "V13FractionPassBound.lean.in", "V13FractionPassStage.lean.in",
+                       "V13FractionPassNext.lean.in", "V13FractionPassDraw.lean.in",
+                       "V13FractionPassProjections.lean.in", "V13FractionPassJobs.lean.in",
+                       "V13FractionPassShift.lean.in", "V13FractionPassEnd.lean.in",
+                       "V13FractionPassFinal.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2582,7 +2586,10 @@ def main():
                      "unpackSource", "activeWords", "installExact", "startRecordedExact", "gateSplit",
                      "gateBridge", "sharedBridge", "throughMixExact", "SentReceipt.through", "foldedAt",
                      "foldedValue", "foldedCode", "foldedCommit", "foldedSlice", "RoundChecks.cells",
-                     "RoundChecks.commit"):
+                     "RoundChecks.commit", "seekPackedExact", "packedIndicesExact",
+                     "RoundChecks.checkRun", "RoundChecks.rootRun", "RoundEvaluation.pointRun",
+                     "RoundNonce.nonceRun", "RoundReply.replyRun", "RoundResult.stored",
+                     "RoundResult.shiftRun", "RoundResult.middleRun", "FinalReply.finalRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

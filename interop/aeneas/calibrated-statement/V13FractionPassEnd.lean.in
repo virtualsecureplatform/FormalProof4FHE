@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+theorem RoundResult.middleRun (v : RoundResult e p w src) (size : p.s.size = 2^k * 2^d) :
+    middlePacked e w src p.cfg = ok (some (RoundResult.packed e p w src v)) := by
+  have step := RoundChecks.checkRun e p w src v.received.mined.eval.checked
+  simp only [middlePacked,step,RoundChecks.rootRun e p w src size,
+    RoundEvaluation.pointRun e p w src v.received.mined.eval,
+    RoundNonce.nonceRun e p w src v.received.mined,
+    RoundReply.replyRun e p w src v.received,bind_tc_ok]
+  exact RoundResult.shiftRun e p w src v size
+
+end
+end v13_kernel

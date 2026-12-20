@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable (v : RoundResult e p w src)
+local notation "R" => RoundResult.received v
+local notation "P" => RoundEvaluation.checked (RoundNonce.eval (RoundReply.mined R))
+
+theorem RoundResult.stored (size : p.s.size = 2^k * 2^d) :
+    checkedSlice e p.cfg (P).packet = codeSlice e.fft p.cfg.height p.cfg.step d p.cfg.fit p.cfg.span
+      (claimed p.a v.res.out) p.cfg.slots := by
+  have rev := v.execution.evidence.replay.trace
+  rw [claimed,rev]
+  exact foldedSlice e.fft p.cfg.height p.cfg.step p.cfg.fit p.cfg.span _ _
+    (RoundChecks.cells e p w src P size) p.cfg.limit p.cfg.slots
+
+set_option maxRecDepth 4096 in
+theorem RoundResult.shiftRun (size : p.s.size = 2^k * 2^d) :
+    shiftPacked e p.cfg (RoundReply.packed e p w src R) =
+      ok (some (RoundResult.packed e p w src v)) := by
+  have move := v.execution
+  simp only [shiftPacked,RoundReply.packed,RoundNonce.packed,RoundEvaluation.packed,
+    RoundChecks.packed,RoundResult.stored e p w src v size,move.execute,bind_tc_ok]
+  simp only [← move.coeff,← move.length,← move.post,← move.trials]
+  rfl
+
+end
+end v13_kernel

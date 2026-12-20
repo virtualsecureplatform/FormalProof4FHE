@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+def RoundChecks.packed (v : RoundChecks e p w src) : PackedRoot k :=
+  ⟨v.packet,RoundChecks.digest e p w src v⟩
+
+def RoundEvaluation.packed (v : RoundEvaluation e p w src) : PackedPoint k :=
+  ⟨RoundChecks.packed e p w src v.checked,v.u⟩
+
+def RoundNonce.packed (v : RoundNonce e p w src) : PackedNonce k :=
+  ⟨RoundEvaluation.packed e p w src v.eval,v.endAt,v.seed,v.id⟩
+
+def RoundReply.packed (v : RoundReply e p w src) : PackedReply k p.cfg.T :=
+  ⟨RoundNonce.packed e p w src v.mined,v.locs,v.gamma⟩
+
+def RoundResult.packed (v : RoundResult e p w src) : PackedShift k p.cfg.T :=
+  ⟨RoundReply.packed e p w src v.received,v.state⟩
+
+theorem RoundChecks.checkRun (v : RoundChecks e p w src) :
+    checkPacked e src p.cfg = ok (some v.packet) := v.native
+
+theorem RoundChecks.rootRun (size : p.s.size = 2^k * 2^d) (v : RoundChecks e p w src) :
+    rootPacked e w p.cfg v.packet = ok (RoundChecks.packed e p w src v) := by
+  rw [rootPacked,RoundChecks.commit e p w src v size]
+  rfl
+
+end
+end v13_kernel
