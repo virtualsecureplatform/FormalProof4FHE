@@ -2048,7 +2048,9 @@ def main():
                        "V13FractionTablePassExact.lean.in", "V13FractionTableLayers.lean.in",
                        "V13FractionTableDispatch.lean.in", "V13FractionTableReceipt.lean.in",
                        "V13FractionTableCost.lean.in", "V13FractionTableCalc.lean.in",
-                       "V13FractionTableSafe.lean.in",
+                       "V13FractionTableSafe.lean.in", "V13FractionTableVisit.lean.in",
+                       "V13FractionTableVisitCount.lean.in", "V13FractionTableVisitKey.lean.in",
+                       "V13FractionTableVisitSetup.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3100,7 +3102,10 @@ def main():
                      "ProductRow.tableInput", "ProductRow.dispatchedForward",
                      "ProductRow.dispatchedInverse", "checked128_full", "nttCounterSum",
                      "nttCounterProduct", "nttCountUnit", "nativeReport", "nativeReportOverflow",
-                     "nativeReportExact", "TransformReport.native", "NativeReport.bounds"):
+                     "nativeReportExact", "TransformReport.native", "NativeReport.bounds", "forwardVisit",
+                     "inverseVisit", "NativeLog.empty", "NativeLog.append", "NativeVisit.consForward",
+                     "NativeVisit.consInverse", "twoPolynomials", "RowPreparation.visits",
+                     "PrepareRun.visits", "PreparedKey.visits"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

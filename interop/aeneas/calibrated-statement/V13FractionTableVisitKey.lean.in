@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+theorem twoPolynomials {a b w z : Slice U64} (eq : productPair a b = productPair w z) :
+    a = w ∧ b = z := by
+  have left := (productLeft a b).1
+  have right := (productRight a b).1
+  rw [eq,(productLeft ..).1] at left
+  rw [eq,(productRight ..).1] at right
+  have l := congrArg Vec.deref (Result.ok.inj left)
+  have r := congrArg Vec.deref (Result.ok.inj right)
+  simp only [(productVector _).1] at l r
+  exact ⟨l.symm,r.symm⟩
+
+theorem RowPreparation.visits {a b : ProductPair} {v : Acc}
+    (ready : RowPreparation built cpu Engine a v b) :
+    ∃ x y s t, a = productPair x y ∧ b = productPair s t ∧
+      NativeVisit built cpu (.forward x s) ∧ NativeVisit built cpu (.forward y t) := by
+  obtain ⟨x,y,s,t,raw,out,left,right⟩ := ready.calls
+  obtain ⟨u,w,row,l,r⟩ := ready.original
+  obtain ⟨rfl,rfl⟩ := twoPolynomials (row.symm.trans raw)
+  exact ⟨_,_,_,_,raw,out,forwardVisit built cpu l.length left.2.1,
+    forwardVisit built cpu r.length right.2.1⟩
+
+variable {n : ℕ} {tasks : List (Fin n)}
+
+inductive MatrixVisits (built : newTable 10 = .created tab) (cpu : PBSBackend) (original : Fin n → Acc) :
+    List (Fin n) → Slice ProductPair → Slice ProductPair → List TableCall → Prop where
+  | done (a) : MatrixVisits built cpu original [] a a []
+  | step {i : Fin n} {pos : Usize} {x y s t : Slice U64} {a b rest l}
+      (address : pos.val = i.val) (get : Slice.index_usize a pos = ok (productPair x y))
+      (run : RowPreparation built cpu (dispatchedEngine built cpu) (productPair x y) (original i) (productPair s t))
+      (left : NativeVisit built cpu (.forward x s))
+      (right : NativeVisit built cpu (.forward y t))
+      (tail : MatrixVisits built cpu original rest (a.set pos (productPair s t)) b l) :
+      MatrixVisits built cpu original (i::rest) a b (.forward x s :: .forward y t :: l)
+
+theorem PrepareRun.visits {original : Fin n → Acc} {a b : Slice ProductPair}
+    (h : PrepareRun built cpu Engine original tasks a b) :
+    ∃ log, MatrixVisits built cpu original tasks a b log ∧ NativeLog built cpu log (2*tasks.length) 0 := by
+  induction h with
+  | done => exact ⟨[],.done _,NativeLog.empty built cpu⟩
+  | step pos get run _ ih =>
+    obtain ⟨x,y,s,t,rfl,rfl,left,right⟩ := run.visits built cpu
+    obtain ⟨l,path,ok⟩ := ih
+    have paid := left.consForward built cpu (right.consForward built cpu ok)
+    refine ⟨_,.step pos get run left right path,?_⟩
+    rw [List.length_cons,Nat.mul_add]
+    exact paid
+
+end
+end v13_kernel
