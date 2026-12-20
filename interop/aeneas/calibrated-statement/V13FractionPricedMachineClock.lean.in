@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key prog k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+/-- The remote quote inside the returned service snapshot accounts for
+    exactly the completed contacts of this finite computation. -/
+def PricedCut (b rem : U128) (prv : T) (state : S) (history : List (MachineEntry n S))
+    (w : ServiceWork) (report : RemoteWork) :=
+  ∃ early late s z r out stop u events issues remote last i j,
+    early ++ late = history ∧
+    ScheduledRun key prog D maker early.length state Fresh b prv early s z r out stop ∧
+    HostExecution D maker Clock b prv early.length state (machineEvents early)
+      s z r out stop u events issues ∧
+    MachineInvoice early b r u remote ∧
+    PhaseCharges late remote report u w r rem ∧
+    TimeReceipt key prog advice k early s stop u remote last i j ∧
+    ∀ retry : U64,
+      PricedReturn c maker early.length state s z b r prv out stop u slots seq
+        ((D).consumedSalts (machineEvents late) ++ rest) tmp dst m which widthOf first embed
+        remote ops spec Clock retry
+
+theorem TimedInvoice.priced
+    (h : TimedInvoice key prog c maker slots seq rest tmp dst m which widthOf first embed
+      advice k b rem prv state history w report) :
+    PricedCut key prog c maker slots seq rest tmp dst m which widthOf first embed
+      advice k ops spec b rem prv state history w report := by
+  obtain ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,quote,pre,path,clock,
+    cost,phase,elapsed,tickets⟩ := h
+  refine ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,pre,path,clock,
+    cost,phase,elapsed,?_⟩
+  intro cap
+  exact (tickets cap).2.priced c maker slots seq _ quote tmp dst m which widthOf first embed
+    ops spec Clock cap cost.returned
+end
+end v13_kernel
