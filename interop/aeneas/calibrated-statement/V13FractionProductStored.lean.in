@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+def packPair (v : Acc) := productPair (packProduct (v false)) (packProduct (v true))
+
+theorem packedPair (v : Acc) : ProductRows (packPair v) v :=
+  ⟨_,_,rfl,packedProduct _,packedProduct _⟩
+
+def ProductLayout.stored : Slice ProductPair :=
+  rngBank (n := l.size) (l.lengths.2.2.2.trans (by scalar_tac))
+    (fun t => packPair (fun b => planForward built cpu.key (l.rows t.val b)))
+
+def ProductLayout.source : Slice (Vec U64) :=
+  rngBank (n := l.width) (l.lengths.2.2.1.trans (by scalar_tac))
+    (fun t => productVec (packProduct (l.input t.val)))
+
+theorem productLookup {n : ℕ} {T : Type} (small : n ≤ Usize.max) (v : Fin n → T)
+    (t : Usize) (lt : t.val < n) :
+    Slice.index_usize (rngBank small v) t = ok (v ⟨t.val,lt⟩) := by
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq]
+  simp only [rngBank,List.getElem?_ofFn,dite_eq_left lt]
+
+theorem ProductLayout.loaded :
+    ProductData built cpu l (l.stored built cpu) l.source := by
+  refine ⟨bankLength ..,bankLength ..,?_,?_⟩
+  · intro t bound
+    exact ⟨_,productLookup _ _ t bound,packedPair _⟩
+  · intro t bound
+    refine ⟨_,productLookup _ _ t bound,?_⟩
+    rw [(productVector _).1]
+    exact packedProduct _
+
+theorem ProductLayout.succ (t : ℕ) (half : Bool) :
+    Accum (t+1) half = Accum t half +
+      planForward built cpu.digit (laneDigit (l.column t) l.bits (l.index t)) *
+        planForward built cpu.key (l.rows t half) := by
+  simp only [accumulated,Finset.sum_range_succ]
+
+end
+end v13_kernel

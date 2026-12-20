@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+local notation "Body" => productBody built cpu e l keys src
+local notation "Pass" => ProductPass built cpu e l keys src
+
+inductive ProductWalk (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (l : ProductLayout) (keys : Slice ProductPair) (src : Slice (Vec U64)) :
+    ProductState → (ProductPair × Slice U64) → ℕ → Prop where
+  | done {x d t} (stop : productBody built cpu e l keys src (x,d,t) = ok (.done (x,d))) :
+    ProductWalk built cpu e l keys src (x,d,t) (x,d) 0
+  | next {x d t y r u last n} (move : productBody built cpu e l keys src (x,d,t) = ok (.cont (y,r,u)))
+      (work : ProductPass built cpu e l keys src t x d y r) (rest : ProductWalk built cpu e l keys src (y,r,u) last n) :
+    ProductWalk built cpu e l keys src (x,d,t) last (n+1)
+
+theorem ProductWalk.checked {init finish n}
+    (h : ProductWalk built cpu e l keys src init finish n) :
+    WriterLoop Body init finish n := by
+  induction h with
+  | done stop => exact .stop stop
+  | next move _ _ ih => exact .more move ih
+
+theorem ProductData.walk (loaded : ProductData built cpu l keys src)
+    (n : ℕ) (t : Usize) (length : t.val + n = l.size)
+    (acc : ProductRows result (Accum t.val)) (room : digit.val.length = 1024) :
+    ∃ out scratch, ProductWalk built cpu e l keys src (result,digit,t) (out,scratch) n ∧
+      ProductRows out (Accum l.size) ∧ scratch.val.length = 1024 := by
+  induction n generalizing t result digit with
+  | zero =>
+    have atEnd : t.val = l.size := length
+    have stop : ¬t < keys.len := by
+      change ¬t.val < keys.len.val
+      rw [atEnd,loaded.size]
+      exact lt_irrefl _
+    exact ⟨result,digit,.done (by
+      simp only [productBody,product.multiply_loop.body,ite_eq_right stop]),atEnd ▸ acc,room⟩
+  | succ n ih =>
+    obtain ⟨y,r,u,step,work,hu,rep,space⟩ :=
+      loaded.advance built cpu e l t (by omega) acc room
+    obtain ⟨out,s,walk,value,endRoom⟩ := ih u (by omega) rep space
+    exact ⟨out,s,.next step work walk,value,endRoom⟩
+
+end
+end v13_kernel

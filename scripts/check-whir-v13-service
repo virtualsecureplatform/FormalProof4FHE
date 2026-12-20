@@ -1896,7 +1896,10 @@ def main():
                        "V13FractionProductBuffer.lean.in", "V13FractionProductScan.lean.in",
                        "V13FractionProductDigit.lean.in", "V13FractionProductMac.lean.in",
                        "V13FractionProductPairs.lean.in", "V13FractionProductAdd.lean.in",
-                       "V13FractionProductPlan.lean.in",
+                       "V13FractionProductPlan.lean.in", "V13FractionProductLayout.lean.in",
+                       "V13FractionProductStored.lean.in", "V13FractionProductOne.lean.in",
+                       "V13FractionProductStep.lean.in", "V13FractionProductWalk.lean.in",
+                       "V13FractionProductComplete.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2816,7 +2819,10 @@ def main():
                      "ProductScan.path", "ProductScan.run", "productNext", "digitScan",
                      "decomposeWritten", "multiplyScan", "accumulateWritten", "productLeft",
                      "productRight", "productVector", "productSetLeft", "productSetRight", "productAdded",
-                     "productOfFn", "packedProduct"):
+                     "productOfFn", "packedProduct", "ProductLayout.lengths", "ProductLayout.digits",
+                     "packedPair", "productLookup", "ProductLayout.loaded", "ProductLayout.succ",
+                     "ProductData.address", "ProductData.advance", "ProductWalk.checked",
+                     "ProductData.walk", "ProductData.complete"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
