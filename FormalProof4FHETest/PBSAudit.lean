@@ -13,6 +13,42 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitTwoWeights : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.positive,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.lower,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.interpolated,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.gain_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.scale_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.plus,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.bill_nonneg,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.sum_bill,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.mode_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.amount_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.column_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.signed_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.positive_base,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.allowance_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.band_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.bands,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.complement,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.inside,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.combined,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.total_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.first_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.selection,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.arbitrary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.compact,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.stronger,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.improves,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.overhead,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.narrow]
+
 private def pbsAuditCircuitMixedCount : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.MixedCount.flip,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.MixedCount.counts,
@@ -6987,6 +7023,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitTwoWeights,
     pbsAuditCircuitMixedCount,
     pbsAuditCircuitRamp,
     pbsAuditCircuitTaper,

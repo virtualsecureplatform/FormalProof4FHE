@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSMixedCountPoint
+import FormalProof4FHE.TFHE.PBSTwoWeightsTuned
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2281,6 +2281,19 @@ example (z : MixedCount.Pos) (L : List MixedCount.C)
     (hl : L.length = 16) (hL : ∀ b ∈ L, MixedCount.large b) :
     MixedCount.paths (List.replicate 16 1 ++ L) z ≤ 46356162580665324 :=
   MixedCount.at_large z L hl hL
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (os : List Op) (w : TwoWeights.Weight)
+
+example : TwoWeights.risk w rows bits t os ≤ RelationBands.risk rows bits t os :=
+  TwoWeights.improves w rows bits t os
+
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
+    os.length * (1/2^148) + TwoWeights.risk TwoWeights.tuned rows bits t os + 1/2^47 :=
+  TwoWeights.arbitrary TwoWeights.tuned rows bits t os 48 Hybrid.budget48
+end
 end Conventional
 
 namespace ThreeNand
