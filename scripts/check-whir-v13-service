@@ -63,7 +63,7 @@ def lane_source(source):
         "v13/native.rs": "e19a25b938364040e66df0d6743c79fcc5192b24a4ae01b28691abb071433ffe",
         "v13/rows.rs": "e35b13d1bf58fd943778b48c4c5baef59bc74f6bed8267999a9bfa4c4ace1963",
         "v13/rows/session.rs": "ebcd51d38fec06a3f85701de9170fb64549707e02c2bbc61d9895fca572f1a8c",
-        "v13/rows/metered.rs": "fd897d78af936b442ffbc9215983a8456a64741f89b108956e5c8fd66903520d",
+        "v13/rows/metered.rs": "ed3f1120246cb6dbc2d2a54633038fa43601fe0662f5914ff46f945bce2c0ba5",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1243,7 +1243,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "ledger.RunStatus", "batch_client.Phase", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
+    for name in ("Domain", "clock.Instruction", "clock.Request", "key_setup.Admission", "ledger.RunStatus", "batch_client.Phase", "runner.Streams", "Command", "Reply", "control.Response", "groups.Roots", "Binding", "Tree", "Section", "Next", "ReplayStep", "RowSource", "Phases", "PhaseQuery", "Monitor", "GoldRequest", "ScalarReplay", "RowFolds", "ScalarChain", "StagePlan", "GkrRequest"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
@@ -2692,7 +2692,15 @@ def main():
                        "V13FractionRegistryBatchReceipt.lean.in", "V13FractionRegistryBatchOwned.lean.in",
                        "V13FractionRegistryBatchRun.lean.in", "V13FractionRegistryBatchCover.lean.in",
                        "V13FractionRegistryRateSerial.lean.in", "V13FractionRegistryRateIndexed.lean.in",
-                       "V13FractionRegistryRateAdvice.lean.in",
+                       "V13FractionRegistryRateAdvice.lean.in", "V13FractionRunnerMount.lean.in",
+                       "V13FractionRunnerAdvance.lean.in", "V13FractionRunnerModes.lean.in",
+                       "V13FractionRunnerStatusJournal.lean.in", "V13FractionRunnerStatusRestore.lean.in",
+                       "V13FractionRunnerStatusAdvance.lean.in", "V13FractionRunnerClosed.lean.in",
+                       "V13FractionRunnerLaunch.lean.in", "V13FractionRunnerRestore.lean.in",
+                       "V13FractionRunnerViews.lean.in", "V13FractionRunnerReturn.lean.in",
+                       "V13FractionRunnerRun.lean.in", "V13FractionRunnerCoverage.lean.in",
+                       "V13FractionRunnerRateSerial.lean.in", "V13FractionRunnerRateIndexed.lean.in",
+                       "V13FractionRunnerRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4398,7 +4406,16 @@ def main():
                      "ServiceConfig.ownerBatchExact", "ServiceConfig.ownerBatchReady",
                      "PricedBatch.onOwner", "JournalCoverage.onOwner", "JournalCoverage.registry",
                      "serialRegistryEvent", "registeredRegistrySerial", "indexedRegistryEvent",
-                     "registeredRegistryIndexed", "serialRegistryWithAdvice", "indexedRegistryWithAdvice"):
+                     "registeredRegistryIndexed", "serialRegistryWithAdvice", "indexedRegistryWithAdvice",
+                     "streamJournal", "streamJournalReady", "streamJournalRejected", "ownedBankView",
+                     "ownedBankSource", "driveBatchExact", "ServiceConfig.serialRestores",
+                     "ServiceConfig.indexedRestores", "journalReturnsStatus", "restoredStatus",
+                     "ServiceConfig.batchStatus", "closedBatchViews", "ServiceConfig.closedBatchAdvance",
+                     "ServiceConfig.runOwnedRejected", "carryReadySome", "ServiceConfig.driveOwned",
+                     "RegistryReceipt.readBatch", "uniqueBatchAnswer", "RegistryReturn.owned",
+                     "RegistryRun.owned", "RegistryCoverage.active", "ownedBankLength",
+                     "serialOwnedEvent", "registeredOwnedSerial", "indexedOwnedEvent",
+                     "registeredOwnedIndexed", "serialOwnedWithAdvice", "indexedOwnedWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     names = list(dict.fromkeys(names))

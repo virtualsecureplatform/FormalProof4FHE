@@ -1,0 +1,64 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+local notation "API" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+local notation "Live" => ServiceConfig.batchCall c ops l r engine fft scratch inspect factory
+local notation "Straight" => ServiceConfig.ownerSerial c ops l r engine fft scratch factory
+local notation "Separate" => ServiceConfig.ownerIndexed c ops l r engine fft scratch factory
+
+/-- In particular the result of every intermediate grant agrees with
+reading the returned handle, even if the original handle was empty. -/
+theorem ServiceConfig.batchStatus (handle next : OwnedBatch P) (ask : U128) (code : RunStatus)
+    (run : (Live) handle ask = ok (code,next)) : next.status = ok code := by
+  obtain ⟨j,live⟩ := handle
+  cases live with
+  | none =>
+    cases run
+    rfl
+  | some pair =>
+    obtain ⟨owner,stream⟩ := pair
+    cases stream with
+    | Serial seed =>
+      simp only [batchCall,Batch.advance,core.option.Option.take] at run
+      apply restoredStatus Streams.Serial (API) (Straight) (spongeRaw ops)
+        (InspectFn) j owner seed ask
+      cases paid : Journal.advance (API) (Straight) (spongeRaw ops)
+          (MachineFn Q) (InspectFn) (ResumeFn PacketWords) j owner seed () ask with
+      | fail | div => erw [paid] at run; contradiction
+      | ok value =>
+        obtain ⟨⟨status,port⟩,returned⟩ := value
+        erw [paid,bind_tc_ok] at run
+        rw [bind_tc_ok]
+        obtain ⟨store,nextStream,reader⟩ := port
+        cases nextStream <;> exact run
+    | Indexed bank =>
+      simp only [batchCall,Batch.advance,core.option.Option.take] at run
+      apply restoredStatus (fun s : Slice P => Streams.Indexed s) (API) (Separate)
+        (spongeRaw ops) (InspectFn) j owner bank ask
+      cases paid : Journal.advance (API) (Separate) (spongeRaw ops)
+          (MachineFn Q) (InspectFn) (ResumeFn PacketWords) j owner bank () ask with
+      | fail | div => erw [paid] at run; contradiction
+      | ok value =>
+        obtain ⟨⟨status,port⟩,returned⟩ := value
+        erw [paid,bind_tc_ok] at run
+        rw [bind_tc_ok]
+        obtain ⟨store,nextStream,reader⟩ := port
+        cases nextStream <;> exact run
+end
+end v13_kernel

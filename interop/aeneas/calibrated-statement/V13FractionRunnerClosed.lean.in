@@ -1,0 +1,38 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Batch Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+local notation "API" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+open resources (ResourceWeights)
+
+/-- Once the handle has been taken, no stale invoice or program state
+is usable. This lemma concerns the empty handle. It makes no claim
+about how a particular runtime unwinds panics. -/
+theorem closedBatchViews (P : Type) (j : Journal BatchState) (rates : ResourceWeights) :
+    let lost : OwnedBatch P := ⟨j,none⟩
+    lost.status = ok .Interrupted ∧ lost.state = ok none ∧ lost.remaining = ok 0#u128 ∧
+      lost.measurement = ok none ∧ lost.resources = ok none ∧ lost.reserve = ok none ∧
+      lost.program = ok none ∧ lost.session rates = ok none := by
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem ServiceConfig.closedBatchAdvance (j : Journal BatchState) (fuel : U128) :
+    let lost : OwnedBatch P := ⟨j,none⟩
+    c.batchCall ops l r engine fft scratch inspect factory lost fuel = ok (.Interrupted,lost) := by
+  rfl
+end
+end v13_kernel
