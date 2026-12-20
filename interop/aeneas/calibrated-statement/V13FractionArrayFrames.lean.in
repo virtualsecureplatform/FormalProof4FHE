@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+variable (d : Fin 23 → Digest)
+local notation "Expected" => packOutput (nativePBS (ServiceConfig.built c) (ServiceConfig.cpu c) Key p)
+local notation "Trusted" => ServiceConfig.trusted c
+
+def encodedPrefix (old : ProductPair) (trace : pbs.Trace U64) : Result (Vec U8) := do
+  let output ← pbs.Trace.output accWord trace
+  let before ← pbs.accumulator_words accWord old
+  public_bytes publicLead publicMiddle publicRoles
+    (publicRootArray 16#usize c.trusted.br) (publicRootArray 13#usize c.trusted.ks)
+    (publicRootArray 23#usize d) (pack p) output before
+
+structure PublicEncoding (out : ProductPair) (actual : pbs.Trace U64) : Prop where
+  arrays : PublicArrays out actual Expected (accWords ResultAt)
+  frame : ∀ d : Fin 23 → Digest, encodedPrefix c p d out actual =
+    publicCall c.trusted p d c.built c.cpu
+  stored : ∀ d : Fin 23 → Digest, ∃ raw,
+    encodedPrefix c p d out actual = ok raw ∧ raw.val.length = 39437
+
+theorem PbsEvaluation.publicEncoding
+    (h : PbsEvaluation p c.built c.cpu e Key out bs sw save actual) : PublicEncoding c p out actual := by
+  have receipt := h.packed p c.built c.cpu e Key
+  rw [← nativePBSExact c.built c.cpu Key p,(c.nativeStates p).1] at receipt
+  have same (plan : Fin 23 → Digest) :
+      encodedPrefix c p plan out actual = publicCall c.trusted p plan c.built c.cpu := by
+    simp only [encodedPrefix,receipt.output,receipt.accumulator,bind_tc_ok]
+    exact capturedFramesExact c.trusted p c.built c.cpu plan
+  refine ⟨receipt,same,?_⟩
+  intro d
+  obtain ⟨v,call,_,len⟩ := (publicCallExact c.trusted p d c.built c.cpu).2
+  exact ⟨v,(same d).trans call,len⟩
+
+end
+end v13_kernel

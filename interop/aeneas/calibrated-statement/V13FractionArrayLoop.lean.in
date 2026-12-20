@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (atWord : Usize → Result U64) (dst : Array U64 N)
+
+def wordPrefix (v : Array U64 N) (n : ℕ) :=
+  ∀ j : Fin N.val, j.val < n → wordAt v j = wordAt dst j
+
+def wordLoop (N : Usize) (p : Array U64 N × Usize) :
+    Result (ControlFlow (Array U64 N × Usize) (Array U64 N)) := do
+  let (v,i) := p
+  if i < N then
+    let x ← atWord i
+    let after ← Array.update v i x
+    let next ← i + 1#usize
+    ok (cont (after,next))
+  else ok (done v)
+
+theorem wordPrefix.filled (v : Array U64 N) (h : wordPrefix dst v N.val) :
+    v = dst := by
+  apply Subtype.ext
+  refine List.ext_getElem (by rw [Array.length_eq,Array.length_eq]) ?_
+  intro i left right
+  rw [Array.length_eq] at left
+  exact h ⟨i,left⟩ left
+
+theorem wordPrefix.step (i : Usize) (v : Array U64 N) (fit : i.val < N.val)
+    (written : wordPrefix dst v i.val)
+    (right : atWord i = ok (wordAt dst ⟨i.val,fit⟩)) :
+    ∃ u j, wordLoop atWord N (v,i) = ok (cont (u,j)) ∧
+      j.val = i.val + 1 ∧ wordPrefix dst u j.val := by
+  have size : N.val ≤ Usize.max := by scalar_tac
+  have room : i.val < v.val.length := by rw [Array.length_eq]; exact fit
+  obtain ⟨u,update,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i (wordAt dst ⟨i.val,fit⟩) room)
+  obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ _; omega))
+  change j.val = i.val + 1 at hj
+  refine ⟨v.set i (wordAt dst ⟨i.val,fit⟩),j,?_,hj,?_⟩
+  · simp only [wordLoop,ite_eq_left (show i < N from fit),right,bind_tc_ok,update,inc]
+  · intro k lt
+    simp only [wordAt,Array.set_val_eq,List.getElem_set]
+    split
+    · rename_i eq
+      simp only [eq]
+    · exact written k (by omega)
+
+end
+end v13_kernel
