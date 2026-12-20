@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+
+open mining (Searches)
+open NativeTranscript (Transcript)
+
+variable {u : World} {q z : Searches} {msg post : Vec U8} {tr : Transcript}
+    {seed : Array U8 32#usize} {answer : Option U64} {ls : SeedLog}
+    {ans : SearchResult} {log : List MiningEvent} {calls : SearchCalls}
+
+include readLaw forkLaw in
+theorem SearchHistory.transferQueries (h : SearchHistory gameChallenge gameFork w u q calls z log) :
+    SearchHistory sha fork d u q calls z log := by
+  induction calls generalizing q log with
+  | nil => exact h
+  | cons pair rest ih =>
+    obtain ⟨msg,ans⟩ := pair
+    obtain ⟨t,x,y,one,more,eq⟩ := h
+    exact ⟨t,x,y,one.transferQueries readLaw forkLaw,ih more,eq⟩
+
+include readLaw forkLaw in
+theorem SearchReplay.transferQueries (h : SearchReplay gameChallenge gameFork w q calls z) :
+    SearchReplay sha fork d q calls z := by
+  induction calls generalizing q with
+  | nil => exact h
+  | cons pair rest ih =>
+    obtain ⟨msg,ans⟩ := pair
+    obtain ⟨t,one,more⟩ := h
+    exact ⟨t,by rw [oracleSearch readLaw forkLaw]; exact one,ih more⟩
+
+end
+end v13_kernel

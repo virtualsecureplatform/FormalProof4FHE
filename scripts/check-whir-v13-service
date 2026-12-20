@@ -2054,7 +2054,11 @@ def main():
                        "V13FractionProverOracleCompare.lean.in",
                        "V13FractionProverOracleBranches.lean.in", "V13FractionProverOracleSource.lean.in",
                        "V13FractionProverOracleInitial.lean.in", "V13FractionProverOracleReuse.lean.in",
-                       "V13FractionProverOracleFrame.lean.in",
+                       "V13FractionProverOracleFrame.lean.in", "V13FractionSpongeRunPow.lean.in",
+                       "V13FractionSpongeRunHistory.lean.in", "V13FractionSpongeRunTry.lean.in",
+                       "V13FractionSpongeRunJob.lean.in", "V13FractionSpongeRunSamples.lean.in",
+                       "V13FractionSpongeRunPath.lean.in", "V13FractionSpongeRunReport.lean.in",
+                       "V13FractionSpongeRunService.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3200,7 +3204,11 @@ def main():
                      "WhirDriver.Refines.comparison", "WhirDriver.Refines.branches",
                      "WhirDriver.Refines.veil", "WhirDriver.Refines.finishInitial",
                      "WhirDriver.Refines.initial", "WhirDriver.Refines.reusingEq",
-                     "WhirDriver.Refines.attempt", "SpongeSpec.Frame.reuse", "SpongeSpec.Frame.result"):
+                     "WhirDriver.Refines.attempt", "SpongeSpec.Frame.reuse", "SpongeSpec.Frame.result",
+                     "PowRun.transferQueries", "ObservedSearch.transferQueries",
+                     "SearchHistory.transferQueries", "SearchReplay.transferQueries",
+                     "JobSearches.incremental", "observedSpongeIff", "searchPathSponge",
+                     "spongeAttemptsExact", "ServiceConfig.serialSponge", "ServiceConfig.indexedSponge"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
