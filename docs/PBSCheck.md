@@ -4917,6 +4917,82 @@ This includes the old sixteenth-turn candidates. The
 charges the common tape exclusion once for all three classes and
 the parity and pivot exceptions.
 
+##### Removing all sixty-fourth-turn relations
+
+For $5325\le G\le5517$ self-NANDs the
+[stock theorem](../FormalProof4FHE/TFHE/PBSLevelSixStock.lean) gives
+$$
+ P_G\le r_{64}+G2^{-p}+231/2^{40},
+ \qquad r_{64}\le r_{32}.
+$$
+The [remaining event](../FormalProof4FHE/TFHE/PBSLevelSixRisk.lean)
+uses the same comparison, pivot count and parity conditions as before.
+It drops every relation whose entries are all multiples of 1,024.
+Each [surviving relation](../FormalProof4FHE/TFHE/PBSLevelSixCover.lean)
+has a coefficient of order at least 128. The inequality
+[between the two risks](../FormalProof4FHE/TFHE/PBSLevelSixRefine.lean)
+holds for every list. At $1/42,1/44,1/48$ the respective values of $p$
+are $190,184,148$. At all three radii the
+[sufficient open test](../FormalProof4FHE/TFHE/PBSLevelSixCertificate.lean)
+is $r_{64}\le61G/2^{46}$ from 5,328 through 5,517. This improves the
+reduction and leaves the unconditional linked limit at 5,327.
+
+**Two weights for any fixed wiring.** Replace $1/8$ in the
+[original interpolation](#removing-all-quarter-turn-relations) by
+$0\le w\le1$. For a word $a$ and a relation $q$ put
+$$
+ g_w(a)=\max(1,1-w+16w|\chi(a)-1|),\qquad D_w(q)=\prod_j g_w(q_j).
+$$
+The [charge on a cell](../FormalProof4FHE/TFHE/PBSTwoWeightsCharge.lean)
+is $1-w$ times its mass plus $w/2048$ if nonempty. The total over
+[adaptive records](../FormalProof4FHE/TFHE/PBSTwoWeightsTree.lean)
+is at most $(1+w)^G$. For $m$ omitted pivots, also remove a relation
+when $D_w(q)\ge 2^{dm+63}(1+w)^G$ on any containing grid $d$.
+First pay for these relations with $w$. On what remains, apply the
+previous $1/8$ estimate, including its threshold for the remaining sum.
+The two charges together cost at most
+[$630(17/2^{63}+18/2^{61})\le 2^{-47}$](../FormalProof4FHE/TFHE/PBSTwoWeightsCompare.lean).
+The [general circuit bound](../FormalProof4FHE/TFHE/PBSTwoWeightsArbitrary.lean)
+therefore has the same constants and a
+[smaller or equal remainder](../FormalProof4FHE/TFHE/PBSTwoWeightsMono.lean).
+This calculation does not require linked gates.
+
+**Counting self-NANDs.** Choose $w=17/32$. Outside the pivot
+exception, on grid six we need only $D_w(q)<2^{4950}$.
+The [sum of inverse squares](../FormalProof4FHE/TFHE/PBSLevelSixFee.lean)
+over this alphabet is at most $3541/1000$. Hence at most
+[$2^{9900}(3541/1000)^{5517}\le 2^{19964}$ lists](../FormalProof4FHE/TFHE/PBSLevelSixSize.lean)
+need checking. Outside grid five, the parity test gives an odd
+residue $a$ occurring [at least 45 times](../FormalProof4FHE/TFHE/PBSLevelSixFrequent.lean).
+
+Divide by $a$ in the 64-element ring. In each of two disjoint
+groups select 16 copies of 1 and 16 ratios from 4 through 60,
+excluding 21, 31, 32, 33 and 43. Each ratio needs twice its chosen
+multiplicity plus one available position, allowing for the first
+request. The 16 ratios can differ. [Successive Cauchy–Schwarz
+inequalities](../FormalProof4FHE/TFHE/PBSMixedCountRoot.lean)
+bound the largest one-site count by the worst count at zero for
+eight each of $1,-1,b,-b$ over those ratios $b$. The
+[checked recurrence](../FormalProof4FHE/TFHE/PBSMixedCountExact.lean)
+and [integer bounds](../FormalProof4FHE/TFHE/PBSMixedCountApply.lean)
+give at most 46,356,162,580,665,324. Two other choices use
+8 copies of 1 with 22 copies of one of $\pm3$, or 22 copies of 1
+with 8 copies of one of $\pm21$. Their bound is 3,101,131,736,356,392.
+The resulting [fixed-relation bound](../FormalProof4FHE/TFHE/PBSMixedCountPoint.lean)
+is $2^{-20038}$ on the common tape event.
+
+If none of these choices works, [double the original relation](../FormalProof4FHE/TFHE/PBSLevelSixDrop.lean).
+This gives a nonzero relation on grid five. After normalization at
+most [250 positions](../FormalProof4FHE/TFHE/PBSLevelSixTail.lean)
+fall outside $0,\pm1,\pm2$ modulo 32. When the earlier two-coefficient
+bound applies there are at most
+[$32\cdot112^{250}(587/112)^{5517}\le2^{14892}$ possibilities](../FormalProof4FHE/TFHE/PBSLevelSixWide.lean).
+The other case belongs to the [previous rare set](../FormalProof4FHE/TFHE/PBSLevelSixRecover.lean).
+The extra cost on a good tape is
+[$2^{19964-20038}+2^{14892-16291}\le2^{-73}$](../FormalProof4FHE/TFHE/PBSLevelSixBatch.lean).
+All counts use the same primitive draws and retain the chronological
+phase dependence.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

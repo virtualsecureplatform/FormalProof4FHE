@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSTwoWeightsTuned
+import FormalProof4FHE.TFHE.PBSLevelSixRefine
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2293,6 +2293,36 @@ example : TwoWeights.risk w rows bits t os ≤ RelationBands.risk rows bits t os
 example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 os)) ≤
     os.length * (1/2^148) + TwoWeights.risk TwoWeights.tuned rows bits t os + 1/2^47 :=
   TwoWeights.arbitrary TwoWeights.tuned rows bits t os 48 Hybrid.budget48
+end
+
+set_option exponentiation.threshold 26000 in
+example : (LevelSix.menu 5517).card ≤ 2^19964 := LevelSix.card le_rfl
+
+example : (LevelSix.wide 5517).card ≤ 2^14892 := LevelSix.cheap le_rfl
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (hq : q ∈ LevelSix.finer cs) :
+    (∃ j, ¬ 1024 ∣ (q j).val) ∧ q ∈ Harmonic.residual (Harmonic.requests cs) :=
+  LevelSix.strictly_finer q cs hq
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
+
+example : LevelSix.risk rows bits t (chain g) ≤ Arc.risk rows bits t (chain g) :=
+  LevelSix.improves rows bits t _
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+    LevelSix.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  LevelSix.probability rows bits t 42 Hybrid.budget42 g hg hn
+
+include hn in
+example (ha : LevelSix.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  LevelSix.certified rows bits t 48 (by decide) (by decide) g hn ha
 end
 end Conventional
 

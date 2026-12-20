@@ -13,6 +13,51 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitLevelSix : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.major,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.tally,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.reconstruct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.listed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.factor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.total_fee,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.number,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.card,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.odd_of_nonzero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.active,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.uniform,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.relative,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.times,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.reduce,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.parity,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.copies,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.doubled,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.cases_of_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.room,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.first_table,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.sparse,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.sign_total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.total_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.short_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.cheap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.spell,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.not_useful,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.covered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.strictly_finer,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.batch,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.both,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.tape,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.account,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.linked,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.probability,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.subset,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.certified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.shrinks,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSix.improves]
+
 private def pbsAuditCircuitTwoWeights : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.positive,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.TwoWeights.total,
@@ -7023,6 +7068,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitLevelSix,
     pbsAuditCircuitTwoWeights,
     pbsAuditCircuitMixedCount,
     pbsAuditCircuitRamp,
