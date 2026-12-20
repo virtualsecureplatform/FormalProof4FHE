@@ -1,0 +1,112 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+local notation "Memory" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant)
+local notation "Open" => control.Account.mk balance false emptyMeter
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+
+local notation "Serial" => ServiceConfig.framedSerial tmp dst m c ops spec
+local notation "Indexed" => ServiceConfig.framedIndexed tmp dst m c ops spec
+
+
+open work (WorkBound OracleWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {prv final : T} {l : List (ClientEvent n)} {y : Sessions n} {rem : U128}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Delivered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed w t count
+
+
+variable {proof : ServiceRequest} {entry : LocalJob} {marks : List RequestMark}
+    {rows : List (List RequestMark)}
+
+
+variable {slots : Fin n → Stored} {returned : HostMemory (Capped T)}
+    {events : List (Sum Pair (LocalTry n))}
+
+
+variable {checks : List (CheckTicket n)} {before : control.Account}
+
+
+open work (RemoteWork TransformWork NativeNttWork)
+open retry (RetryLimit)
+
+variable {width : Usize}
+variable {recorded : HostMemory (T × Option RetryLimit)}
+local notation "Meter" => control.Account.work (ClientMemory.account (HostMemory.client returned))
+local notation "First" => Memory (BeginAt prv) entropy Open
+
+
+open resources (CappedResources)
+variable {snapshot : CappedResources} {policy : Option RetryLimit}
+
+
+open resources (WeightedCost ResourceWeights)
+variable (rates : ResourceWeights) (q : CappedResources)
+    {used bound : ModelWork}
+
+structure OperationCounts where
+  slots : ℕ
+  attempts : ℕ
+  words : ℕ
+  evaluations : ℕ
+  products : ℕ
+  canonical : ℕ
+  pairs : ℕ
+  scales : ℕ
+  raw : ℕ
+  encoded : ℕ
+  differences : ℕ
+  butterflies : ℕ
+  traffic : ModelWork
+
+def OperationCounts.price (u : OperationCounts) (rates : ResourceWeights) : ℕ :=
+  u.slots * rates.slot.val + u.attempts * rates.attempt.val +
+  u.words * rates.private_word.val + u.evaluations * rates.evaluation.val +
+  u.products * rates.multiply_add.val + u.canonical * rates.canonicalization.val +
+  u.pairs * rates.ntt_butterfly.val + u.scales * rates.scaling.val +
+  u.raw * rates.raw_element.val + u.encoded * rates.encoded_element.val +
+  u.differences * rates.difference.val + u.butterflies * rates.fft_butterfly.val +
+  u.traffic.commands * rates.command.val + u.traffic.input * rates.input_byte.val +
+  u.traffic.output * rates.output_byte.val + u.traffic.blocks * rates.rate_block.val +
+  u.traffic.tests * rates.nonce_test.val + u.traffic.trials * rates.scalar_trial.val +
+  u.traffic.payload * rates.proof_byte.val + u.traffic.salts * rates.salt_byte.val
+
+def resources.CappedResources.counts (a : CappedResources) : OperationCounts :=
+  ⟨a.slots.val,a.private.attempts.val,a.private.words.val,a.transforms.evaluations.val,
+    a.transforms.multiply_adds.val,a.native.canonicalizations.val,a.native.butterflies.val,
+    a.native.scalings.val,a.transforms.raw_elements.val,a.transforms.encoded_elements.val,
+    a.transforms.differences.val,a.transforms.butterflies.val,a.total.model⟩
+end
+end v13_kernel
