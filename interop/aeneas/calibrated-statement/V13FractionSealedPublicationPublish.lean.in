@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+open retained (ClosingProof)
+variable (tmp : ServiceScratch) (w : World) (x : SharedColumn)
+    (raw : body.Proof) (f : ForkFinish) (prior : Vec U8)
+    (decoder : StoredRecord)
+
+theorem retainedPublication (proof : ClosingProof) :
+    proof.publish decoder = proof.request decoder.finish decoder.output decoder.prefix := by
+  simp only [ClosingProof.publish,Vec.with_capacity,recordPrefix,bind_tc_ok]
+
+theorem storedResponse
+    (sealed : sealRecord idx salt x.job x.shared.batch.previous.earlier.linear expected =
+      ok (some decoder)) :
+    (x.closeProof raw).publish decoder =
+      (do let fields ← (x.header decoder.prefix).issue raw
+          ok ⟨decoder.output,fields⟩) := by
+  have finish := (sealRecordHeader _ _ _ _ _ sealed).2.2.2.2.1
+  rw [retainedPublication,finish]
+  exact closeResponse decoder.output x raw decoder.prefix
+end
+end v13_kernel

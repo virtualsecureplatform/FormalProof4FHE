@@ -34,14 +34,14 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "7822ba125ae0b74269311ebcb80b5dd4c31f8bfde65d4ef93cdbaf95b4d6a5d7"
+    linear_digest = "df9c7b6e7de38604699288fbb75992fcd8afb7b8210f828a4ab5ea7c65288c56"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "b7346bd619257a564e295b61890aff6e9d068940f2fe5ee2df61c4448d81dd34"
+    base_digest = "18aa1f2632860ac015aeae3ec67db9c40f5cf51ef1f758f0673e4b68a122d43e"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -2290,6 +2290,12 @@ def main():
                        "V13FractionRetainedOutputChecked.lean.in",
                        "V13FractionRetainedOutputSealProof.lean.in",
                        "V13FractionRetainedOutputLayout.lean.in",
+                       "V13FractionSealedPublicationClose.lean.in",
+                       "V13FractionSealedPublicationPublish.lean.in",
+                       "V13FractionSealedPublicationRelease.lean.in",
+                       "V13FractionSealedPublicationLinked.lean.in",
+                       "V13FractionSealedPublicationEndpoint.lean.in",
+                       "V13FractionSealedPublicationFields.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3640,7 +3646,9 @@ def main():
                      "StableRun.visible", "VisibleDecision.continues", "OwnedInvoice.decisions",
                      "ServiceConfig.serialDecisions", "ServiceConfig.indexedDecisions",
                      "outputConstructor", "outputConstructorSome", "outputConstructorPbs",
-                     "sealRecordExact", "sealRecordResult", "sealRecordHeader"):
+                     "sealRecordExact", "sealRecordResult", "sealRecordHeader", "responseRoots",
+                     "closeResponse", "retainedPublication", "storedResponse", "closeInstalledExact",
+                     "sealedPublicationExact", "sealedPublicationFields"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
