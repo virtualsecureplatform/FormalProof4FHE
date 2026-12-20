@@ -1,0 +1,127 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (w : World) (tmp : ServiceScratch)
+local notation "A0" => baseTree w (ServiceScratch.transforms tmp 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+local notation "IL" => install BlL (recRotation t (Prod.fst p) (Prod.snd p) a b bd)
+local notation "IR" => install BlR (recSwitching t (Prod.fst p) (Prod.snd p) a b bd)
+variable (bs : Input × Input)
+variable (prior : Vec U8) (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+open WhirHonestNativeMaskStage (Init)
+open WhirTableInput (Side)
+open WhirHonestNativeMaskRequest (configured)
+open WhirHonestCompleteCollect (chosen)
+open WhirHonestCompleteInstalled (target)
+open WhirHonestRegistryReplay renaming key → installedKey
+open WhirNativeFractionEmptyGates (compiledGates publicEmpty)
+open WhirHonestCompleteResponse (rows)
+variable (iL iR : Init) (sideL : Side 41) (sideR : Side 25)
+local notation "Cfg" => configured config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2) bs iL iR sideL sideR
+local notation "Req" => setup t (Prod.fst p) (Prod.snd p) Cfg
+local notation "okR" => ready t (Prod.fst p) (Prod.snd p) Cfg
+local notation "FX" => fixed (base Req okR)
+local notation "J" => chosen Req okR w
+local notation "Ref" => rows (WhirHonestNativeSeed.Recipe.c Cfg)
+local notation "A" => WhirHonestCompleteResponse.config (WhirFixedAssignment.Fixed.base FX) Ref
+local notation "TI" => target A standalone FX w J
+local notation "CaseI" => compiled TI
+local notation "Active" => template CaseI A0
+variable (rs : WhirHonestNativeResult.Roots)
+local notation "RowAt" => balanced Active (v 0)
+local notation "RowsAt" => (![v 0,BR A0,KS A0,RowAt] : Rows)
+open WhirForkVerifier (Wire Output)
+open WhirHonestChain (Nonces)
+variable (wireSeed : Wire 11) (o : OpenPacket)
+    (res : BatchResult) (pkg : SharedPacket) (u : SharedResult)
+    (ff : Wire 11) (out : Output 11) (q : SumState) (ns : Nonces)
+    (packet : WhirHonestStreamDesign.Request) (raw : body.Proof)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Driver" => gameBackend w (ServiceScratch.mask tmp)
+local notation "OnTape" => SentReceipt t p a b bd v roots built cpu w (ServiceScratch.transforms tmp)
+  (WhirDriver.Refines.stream Driver) (WhirDriver.Refines.layout Driver)
+  (fork := WhirDriver.fork Engine) (f := gameLookup profile) lc rc x y obs bs prior
+  iL iR sideL sideR rs (gameFrames profile) (ServiceScratch.equality tmp) (ServiceScratch.core tmp)
+  (ServiceScratch.a tmp) (ServiceScratch.b tmp) wireSeed o (ServiceScratch.mask tmp)
+  res pkg u ff out q Engine ns packet raw
+
+local notation "SourceRows" => recordedInputs t p a b bd v roots w tmp o
+local notation "Current" => activeFrom w tmp SourceRows (OpenPacket.gs o) RowAt
+local notation "Details" => columnsAt Current x y (OpenPacket.bl o) (OpenPacket.dr o)
+local notation "Destination" => SharedColumn.mk Details (maskTree w (ServiceScratch.mask tmp) (v 8)) u
+
+local notation "U" => replayRecipe t p a b bd v bs
+local notation "B" => WhirHonestCompiledFields.br TI (WhirNativeFractionSender.rotation FX J w)
+local notation "G" => WhirHonestCompiledFields.ks TI (WhirNativeFractionSender.switching FX J w)
+local notation "H" => WhirHonestNativeBoundPlan.recordHeader t (Prod.fst p) (Prod.snd p) U rs 0 w
+local notation "ParentAt" => WhirHonestHeader.finish A standalone w CaseI H (v 0) B G
+local notation "Actual" => WhirPbsRelation.circuit CaseI ParentAt
+local notation "TreeAt" => baseTree w (ServiceScratch.transforms tmp 3) RowAt
+local notation "ST" => WhirHonestProver.start CaseI ParentAt (v 0) (BR A0) (KS A0)
+  (fun j => WhirOtp.pad (v 8) (4*j)) ff out
+local notation "Summary" => sentHead (v 8) w res (ServiceScratch.mask tmp) roots TreeAt (OpenPacket.pre o)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+variable (idx : U64) (salt : Bytes32) (job : FrozenJob) (fields : body.Fields)
+local notation "Issued" => (ServiceRequest.mk (pack p) Expected fields, LocalJob.mk idx salt job)
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 140000 in
+theorem SentReceipt.bodyRun (h : OnTape) :
+    ∃ cursor, ThroughRounds Engine w q cursor ∧
+      outputBody w tmp (Destination,cursor) = ok raw := by
+  obtain ⟨stage⟩ := h.stages
+  obtain ⟨cursor,run,done⟩ :=
+    WrittenPost.realized (WhirFixedAssignment.Fixed.base FX) Ref w (ST)
+      Engine q ns tmp.transforms (v 8) raw stage
+  have rows : (Current).sources = (ST).a :=
+    installedSources w tmp SourceRows o.gs RowAt Actual h.prepared.base.prepared.row
+  refine ⟨cursor,run,?_⟩
+  change emitProof w tmp.transforms (Current).sources tmp.mask (v 8) cursor = ok raw
+  rw [rows]
+  exact done
+
+end
+end v13_kernel
