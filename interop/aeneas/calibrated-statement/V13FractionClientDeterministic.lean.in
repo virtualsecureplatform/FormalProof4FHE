@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+/-- The public trace includes all funded commands and excludes private proof logs. -/
+theorem ClientRun.deterministic (known : c.consistent a) (first : Mixed)
+    {l₂ : List (ClientEvent n)} {last₂ : S} {y₂ : Sessions n} {rem₂ : U128} {closed₂ : Bool}
+    (second : ClientRun c client fuel state a balance l₂ last₂ y₂ rem₂ closed₂) :
+    l = l₂ ∧ last = last₂ ∧ y = y₂ ∧ rem = rem₂ ∧ closed = closed₂ := by
+  induction first generalizing l₂ last₂ y₂ rem₂ closed₂ with
+  | pause => cases second; exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  | halt h =>
+    cases second with
+    | halt => exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+    | close denied => exact (ClientClosed.notHalt _ _ _ _ denied h).elim
+    | cons call => exact (ClientCall.notHalt _ _ _ _ call h).elim
+  | close denied =>
+    cases second with
+    | halt h => exact (ClientClosed.notHalt _ _ _ _ denied h).elim
+    | close => exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+    | cons call => exact (ClientCall.enabled _ _ _ _ known call denied).elim
+  | cons call tail ih =>
+    cases second with
+    | halt h => exact (ClientCall.notHalt _ _ _ _ call h).elim
+    | close denied => exact (ClientCall.enabled _ _ _ _ known call denied).elim
+    | cons other rest =>
+      obtain ⟨h₀,h₁,h₂,h₃⟩ := ClientCall.same _ _ _ _ call other
+      cases h₀
+      cases h₁
+      cases h₂
+      cases h₃
+      obtain ⟨e,done⟩ := ih (ClientCall.keeps _ _ _ _ known call) rest
+      exact ⟨by rw [e],done⟩
+
+end
+end v13_kernel

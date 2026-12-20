@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (op : ClientAction S) {e : ClientEvent n} {f : SessionEvent n}
+    {last : S} {y : Sessions n} {rem : U128}
+
+theorem ClientCall.project (known : c.consistent z) (h : ClientCall c z b op e last y rem) :
+    ∃ f, Corresponds e f ∧ RemoteCall c z b op.project f last y rem := by
+  cases h with
+  | ask msg size next left paid =>
+    exact ⟨_,.prefixRead _ _ _,.ask _ _ _ _ paid⟩
+  | execute idx k atSlot act next left rep run =>
+    rw [c.clientExact] at run
+    let m := clientCommand act
+    by_cases funds : (reserve m).val ≤ b.val
+    · obtain ⟨r,pay,_⟩ := debit b (reserve m) funds
+      obtain ⟨reply,actual,obs⟩ := c.funded z k idx atSlot b r unusedSalt m known pay
+      rw [actual] at run
+      cases Result.ok.inj run
+      obtain ⟨ls,charged⟩ := c.collect z k m _ obs
+      exact ⟨_,.remote _ _ _ ls,.execute idx k atSlot m next _ _ ls actual obs charged⟩
+    · rw [dispatchUnpaid c.small Slots k idx atSlot Driver TrustedAt b _
+        m (Nat.lt_of_not_ge funds)] at run
+      cases congrArg Prod.fst (Result.ok.inj run)
+
+theorem RemoteCall.client (h : RemoteCall c z b op.project f last y rem) :
+    ∃ e, Corresponds e f ∧ ClientCall c z b op e last y rem := by
+  cases op with
+  | halt => exact (RemoteCall.notHalt _ _ _ _ h rfl).elim
+  | ask msg size next =>
+    cases h with
+    | ask _ _ _ left paid => exact ⟨_,.prefixRead _ _ _,.ask msg size next _ paid⟩
+  | execute idx act next =>
+    cases h with
+    | execute _ k atSlot _ _ left rep ls run =>
+      exact ⟨_,.remote _ act _ ls,.execute idx k atSlot act next _ rep
+        (by rw [c.clientExact];exact run)⟩
+
+end
+end v13_kernel

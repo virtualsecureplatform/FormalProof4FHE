@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+/-- A finite execution of a public client that can observe every public reply. -/
+inductive ClientRun (c : ServiceConfig n) (client : S → ClientAction S) :
+    ℕ → S → Sessions n → U128 → List (ClientEvent n) → S → Sessions n → U128 → Bool → Prop where
+  | pause (state : S) (a : Sessions n) (balance : U128) :
+      ClientRun c client 0 state a balance [] state a balance false
+  | halt {fuel state a balance} (done : client state = .halt) :
+      ClientRun c client (fuel+1) state a balance [] state a balance false
+  | close {fuel state a balance} (endRun : ClientClosed c a balance (client state)) :
+      ClientRun c client (fuel+1) state a balance [] state a balance true
+  | cons {fuel state a balance event more w left l last y rem closed}
+      (call : ClientCall c a balance (client state) event more w left)
+      (tail : ClientRun c client fuel more w left l last y rem closed) :
+      ClientRun c client (fuel+1) state a balance (event::l) last y rem closed
+
+def typedClient (client : S → ClientAction S) (state : S) := (client state).project
+
+abbrev Paired (l : List (ClientEvent n)) (t : List (SessionEvent n)) :=
+  List.Forall₂ Corresponds l t
+
+end
+end v13_kernel

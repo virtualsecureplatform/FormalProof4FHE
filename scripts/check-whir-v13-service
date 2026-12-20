@@ -1747,6 +1747,11 @@ def main():
                        "V13FractionWireInspect.lean.in", "V13FractionWireInspection.lean.in",
                        "V13FractionWireProject.lean.in", "V13FractionWireDispatch.lean.in",
                        "V13FractionWireAccepted.lean.in", "V13FractionWireReplay.lean.in",
+                       "V13FractionClientCommands.lean.in", "V13FractionClientCall.lean.in",
+                       "V13FractionClientProject.lean.in", "V13FractionClientRun.lean.in",
+                       "V13FractionClientMaps.lean.in", "V13FractionClientUnique.lean.in",
+                       "V13FractionClientDeterministic.lean.in", "V13FractionClientResume.lean.in",
+                       "V13FractionClientCorrect.lean.in", "V13FractionClientReplay.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2433,7 +2438,14 @@ def main():
                      "Submitted.projectProper", "Submitted.projectBad", "Submitted.projectMatch",
                      "wireReserve", "wireStepProper", "wireStepBad", "wireStep", "wireDispatch",
                      "ServiceConfig.wireCall", "ServiceConfig.wireAccepted", "ServiceConfig.wireSubmit",
-                     "ServiceConfig.wireReplay", "Preparation.submitBytes"):
+                     "ServiceConfig.wireReplay", "Preparation.submitBytes", "clientReserve",
+                     "ServiceConfig.clientExact", "ClientAction.projectHalt", "clientClosedExact",
+                     "ClientClosed.reason", "ClientCall.project", "RemoteCall.client",
+                     "ClientRun.project", "Dialogue.toClient", "ClientRun.existsRun", "ClientCall.same",
+                     "ClientCall.keeps", "ClientCall.enabled", "ClientCall.notHalt",
+                     "ClientClosed.notHalt", "ClientRun.deterministic", "ClientRun.afterClose",
+                     "ClientRun.resume", "ClientRequest.correct", "Paired.accepted", "ClientRun.history",
+                     "ClientRun.correct", "ClientRun.replay"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

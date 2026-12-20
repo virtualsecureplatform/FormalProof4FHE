@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+def ClientRequest.canonical : ClientRequest → Prop
+  | .typed req => c.canonicalAt z i req
+  | .encoded req => c.wireCanonical z i req
+
+theorem ClientRequest.correct (req : ClientRequest) (h : c.canonicalAt z i req.project) :
+    ClientRequest.canonical c z i req := by
+  cases req with
+  | typed => exact h
+  | encoded msg =>
+    change c.canonicalAt z i msg.project at h
+    have dup := h
+    obtain ⟨p,_,_,_,_,eq,_⟩ := dup
+    obtain ⟨a,proper,same⟩ := msg.projectMatch p eq
+    exact ⟨a,proper,same ▸ h⟩
+
+def AllClientAccepts (l : List (ClientEvent n)) (z : Sessions n) :=
+  ∀ k req, ClientEvent.remote k (.Submit req) (.Decision true) ∈ l →
+    ClientRequest.canonical c z k req
+
+theorem Paired.accepted (pair : Paired l t) (good : EveryAccepted c t y) :
+    AllClientAccepts c l y := by
+  induction pair with
+  | nil => exact fun _ _ no => (List.not_mem_nil no).elim
+  | cons one _ ih =>
+    intro k req yes
+    rcases List.mem_cons.mp yes with eq | rest
+    · rw [← eq] at one
+      cases one with
+      | remote _ _ _ ls =>
+        exact ClientRequest.correct c y k req (good k req.project ls (List.mem_cons_self ..))
+    · exact ih (fun i a ls h => good i a ls (List.mem_cons_of_mem _ h)) k req rest
+
+theorem ClientRun.history (known : c.consistent a) (h : Mixed) :
+    ∃ t k, Paired l t ∧ SessionHistory c a balance t y rem k ∧
+      l.length ≤ fuel ∧ sessionSum SessionEvent.proofs t = 0 := by
+  obtain ⟨t,eq,play⟩ := ClientRun.project c client known h
+  obtain ⟨k,hist,len,no⟩ := Dialogue.history c _ play
+  exact ⟨t,k,eq,hist,eq.length_eq.le.trans len,no⟩
+
+theorem ClientRun.correct (known : c.consistent a) (h : Mixed) :
+    c.consistent y ∧ PreservesReady a y ∧ AllClientAccepts c l y := by
+  obtain ⟨t,k,eq,hist,_⟩ := ClientRun.history c client known h
+  obtain ⟨ok,keep,yes⟩ := SessionHistory.registry c hist known
+  exact ⟨ok,keep,Paired.accepted c eq yes⟩
+
+end
+end v13_kernel

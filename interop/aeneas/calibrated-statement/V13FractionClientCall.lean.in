@@ -1,0 +1,111 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+/-- A trace of the public implementation. There are no semantic correctness,
+verifier cost or proof-log premises on these transitions. -/
+inductive ClientCall (c : ServiceConfig n) (z : Sessions n) (b : U128) :
+    ClientAction S → ClientEvent n → S → Sessions n → U128 → Prop where
+  | ask (msg : Slice U8) (size : Usize) (next : Input → S) (rem : U128)
+      (paid : read b = ok (some rem)) :
+      ClientCall c z b (.ask msg size next)
+        (.prefixRead msg size (bytes c.x.2 (octets msg.val) 0 size.val))
+        (next (bytes c.x.2 (octets msg.val) 0 size.val)) z rem
+  | execute (j : Usize) (k : Fin n) (indexOk : j.val = k.val) (act : Cmd ClientRequest)
+      (next : PeerReply → S) (rem : U128) (rep : Reply)
+      (call : c.clientDispatch z j b (c.usedSalt z k unusedSalt (clientCommand act)) act =
+        ok (some rep,rem,image c.small (c.slots (remoteUpdate z k (clientCommand act))))) :
+      ClientCall c z b (.execute j act next) (.remote k act rep)
+        (next (result rep (c.slots (remoteUpdate z k (clientCommand act)) k)))
+        (remoteUpdate z k (clientCommand act)) rem
+
+inductive ClientClosed (c : ServiceConfig n) (z : Sessions n) (b : U128) : ClientAction S → Prop where
+  | ask (msg : Slice U8) (size : Usize) (next : Input → S)
+      (failed : read b = ok none) : ClientClosed c z b (.ask msg size next)
+  | execute (j : Usize) (act : Cmd ClientRequest) (next : PeerReply → S)
+      (failed : c.clientDispatch z j b unusedSalt act = ok (none,b,image c.small (c.slots z))) :
+      ClientClosed c z b (.execute j act next)
+
+variable (op : ClientAction S)
+
+theorem clientClosedExact : ClientClosed c z b op ↔ Disconnected c z b op.project := by
+  constructor
+  · intro stopped
+    cases stopped with
+    | ask _ _ _ failed => exact .ask _ _ _ failed
+    | execute idx act next failed =>
+      rw [c.clientExact] at failed
+      exact .execute _ _ _ failed
+  · cases op with
+    | halt =>
+      intro failed
+      exact (Disconnected.notHalt _ _ _ _ failed rfl).elim
+    | ask msg size next =>
+      intro failed
+      cases failed with
+      | ask _ _ _ h => exact .ask _ _ _ h
+    | execute idx act next =>
+      intro failed
+      cases failed with
+      | execute _ _ _ h => exact .execute _ _ _ (by rw [c.clientExact]; exact h)
+
+def clientLimit : ClientAction S → Prop
+  | .halt => False
+  | .ask .. => b.val < 2
+  | .execute idx act _ => n ≤ idx.val ∨ b.val < (reserve act).val
+
+theorem ClientClosed.reason (known : c.consistent z) :
+    ClientClosed c z b op ↔ clientLimit (n := n) b op := by
+  rw [clientClosedExact,Disconnected.exact _ _ _ _ known]
+  cases op with
+  | halt | ask => rfl
+  | execute => simp only [clientLimit,ClientAction.project,mustClose,clientReserve]
+
+end
+end v13_kernel
