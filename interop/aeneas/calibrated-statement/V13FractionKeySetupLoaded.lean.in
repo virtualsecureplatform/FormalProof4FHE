@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+    {rows blind switch : Slice ProductPair} (small : n ≤ Usize.max)
+    (outputs : Fin n → ProductPair) (todo : List (Fin n)) (j : Fin n)
+
+theorem coefficientAdmission (blind switch : Slice ProductPair) :
+    key_setup.dimensions blind switch = ok true ↔
+      ∃! pk, CoefficientKey pk blind switch := by
+  obtain ⟨pass,run,eq,_⟩ := keyDimensions blind switch
+  constructor
+  · intro h
+    have good := eq.mp (Result.ok.inj (run.symm.trans h))
+    exact ⟨_,good.decode,fun _ live => live.exact.symm⟩
+  rintro ⟨pk,ready,_⟩
+  rw [run,eq.mpr ⟨ready.blind.shape,ready.switching.shape⟩]
+
+structure PreparedKey (pk : Key) (blind switch bs sw : Slice ProductPair) : Prop where
+  accepted : key_setup.dimensions blind switch = ok true
+  rotation : PreparedMatrix built cpu e (flatControl pk) blind bs
+  switching : PreparedMatrix built cpu e (flatSwitch pk) switch sw
+  ready : PbsKey built cpu pk bs sw
+
+theorem CoefficientKey.prepare (key : CoefficientKey pk blind switch) :
+    ∃ bs sw, PreparedKey built cpu e pk blind switch bs sw := by
+  obtain ⟨bs,a⟩ := key.blind.prepare built cpu e
+  obtain ⟨sw,b⟩ := key.switching.prepare built cpu e
+  refine ⟨bs,sw,?_,a,b,a.stored,b.stored⟩
+  exact (coefficientAdmission blind switch).mpr
+    ⟨_,key,fun _ other => other.exact.symm.trans key.exact⟩
+
+theorem keyInitialized (accepted : key_setup.dimensions blind switch = ok true) :
+    ∃ bs sw, PreparedKey built cpu e (coefficientKey blind switch) blind switch bs sw := by
+  obtain ⟨pk,known,_⟩ := (coefficientAdmission blind switch).mp accepted
+  rw [known.exact]
+  exact known.prepare built cpu e
+
+theorem PreparedKey.fixed {bs sw a b : Slice ProductPair}
+    (ready : PreparedKey built cpu e pk blind switch bs sw)
+    (other : PreparedKey built cpu e pk blind switch a b) : a = bs ∧ b = sw := by
+  exact ⟨ready.rotation.same built cpu e _ (List.Perm.refl _)
+           (other.rotation.order _ (List.Perm.refl _)),
+         ready.switching.same built cpu e _ (List.Perm.refl _)
+           (other.switching.order _ (List.Perm.refl _))⟩
+
+end
+end v13_kernel

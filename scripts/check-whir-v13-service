@@ -1935,7 +1935,11 @@ def main():
                        "V13FractionKeySetupShape.lean.in", "V13FractionKeySetupAt.lean.in",
                        "V13FractionKeySetupFits.lean.in", "V13FractionKeySetupDimensions.lean.in",
                        "V13FractionKeySetupNormalize.lean.in", "V13FractionKeySetupFull.lean.in",
-                       "V13FractionKeySetupWorker.lean.in",
+                       "V13FractionKeySetupWorker.lean.in", "V13FractionKeySetupInput.lean.in",
+                       "V13FractionKeySetupDecode.lean.in", "V13FractionKeySetupSchedule.lean.in",
+                       "V13FractionKeySetupStep.lean.in", "V13FractionKeySetupResult.lean.in",
+                       "V13FractionKeySetupLoaded.lean.in", "V13FractionKeySetupCanonical.lean.in",
+                       "V13FractionKeySetupReceipt.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2903,7 +2907,15 @@ def main():
                      "serialAuditSubset", "registeredSerial", "indexedAuditSubset", "registeredIndexed",
                      "productSplit", "shapePair", "suffixRow", "keyRowCheck", "keySuffixCheck",
                      "keyFitsCheck", "keyDimensions", "Normalizing.write", "Normalizing.packed",
-                     "Normalizing.finish", "keyNormalized", "keyPolynomial", "prepareRow"):
+                     "Normalizing.finish", "keyNormalized", "keyPolynomial", "prepareRow",
+                     "coefficientAt", "CoefficientRows.shape", "KeyShape.coefficients", "KeyMatrix.read",
+                     "CoefficientRows.value", "keyIndexCell", "keyIndexRead", "CheckedDimensions.decode",
+                     "CoefficientKey.exact", "pendingCell", "pendingLength", "pendingStart", "pendingEnd",
+                     "pendingStep", "pendingRun", "PrepareRun.unique", "CoefficientRows.prepare",
+                     "PreparedMatrix.same", "coefficientAdmission", "CoefficientKey.prepare",
+                     "keyInitialized", "PreparedKey.fixed", "coefficientStorageReady",
+                     "coefficientLengths", "canonicalCoefficientKey", "PreparedKey.orders",
+                     "TransformReceipt.load", "HostExecution.setup"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

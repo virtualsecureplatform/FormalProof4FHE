@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {r : TransformWork} {blind switch : Slice ProductPair}
+    (e : ProductEngine c.built c.cpu)
+
+/-- Setup and every later registration use exactly the same physical
+matrices. The number of key transforms includes one table probe. -/
+theorem TransformReceipt.load (known : TransformReceipt c finish t retry r)
+    (input : CoefficientKey Key blind switch) :
+    ∃ bs sw, PreparedKey c.built c.cpu e Key blind switch bs sw ∧
+      r.key_forwards.val = 1 + 2 * (blind.val.length + switch.val.length) ∧
+      ∀ fft runs jobs, ∃ b, BuiltBatch c t bs sw e fft runs jobs b ∧
+        ∀ extra ≤ retry.val,
+          b.total (Seq).length (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val ∧
+          ∀ tail : List Pair, tail.length ≤ extra →
+            DispatchAllowance c e bs sw r (calculations t ++ tail) := by
+  obtain ⟨bs,sw,loaded⟩ := input.prepare c.built c.cpu e
+  refine ⟨bs,sw,loaded,?_,known.measured loaded.ready e⟩
+  rw [input.blind.length,input.switching.length,known.reported.key]
+
+theorem HostExecution.setup (h : Registered) :
+    ∃ r bs sw, TransformReceipt c finish t retry r ∧
+      PreparedKey c.built c.cpu e Key (rawControl Key) (rawSwitch Key) bs sw ∧
+      ∀ fft runs jobs, ∃ b, BuiltBatch c t bs sw e fft runs jobs b ∧
+        ∀ extra ≤ retry.val,
+          b.total (Seq).length (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val ∧
+          ∀ tail : List Pair, tail.length ≤ extra →
+            DispatchAllowance c e bs sw r (calculations t ++ tail) := by
+  obtain ⟨r,report⟩ := h.price c maker host finish retry
+  obtain ⟨bs,sw,ready,_,batches⟩ := report.load c finish retry e (canonicalCoefficientKey _)
+  exact ⟨r,bs,sw,report,ready,batches⟩
+
+end
+end v13_kernel

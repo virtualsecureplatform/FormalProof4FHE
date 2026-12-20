@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+    {rows blind switch : Slice ProductPair} (small : n ≤ Usize.max)
+    (outputs : Fin n → ProductPair) (todo : List (Fin n)) (j : Fin n)
+
+theorem pendingStep {pos : Usize} (atJ : pos.val = j.val) (fresh : j ∉ todo) :
+    Slice.index_usize (pendingKey small outputs (j::todo) rows) pos =
+      ok (coefficientCell rows j.val) ∧
+    (pendingKey small outputs (j::todo) rows).set pos (outputs j) =
+      pendingKey small outputs todo rows := by
+  constructor
+  · rw [Slice.index_usize,Slice.getElem?_Usize_eq,atJ,pendingCell,ite_eq_left List.mem_cons_self]
+  apply Subtype.ext
+  rw [Slice.set_val_eq]
+  apply List.ext_getElem?
+  intro i
+  by_cases lt : i < n
+  · let k : Fin n := ⟨i,lt⟩
+    by_cases eq : j = k
+    · subst j
+      have h : pos.val = i := atJ
+      rw [h,List.getElem?_set_self (by rw [pendingLength]; exact lt)]
+      exact ((pendingCell (rows := rows) small outputs todo k).trans
+        (by rw [ite_eq_right fresh])).symm
+    rw [List.getElem?_set_ne (show pos.val ≠ i from fun e => eq (Fin.ext (atJ.symm.trans e)))]
+    refine (pendingCell (rows := rows) small outputs (j::todo) k).trans
+      (Eq.trans ?_ (pendingCell (rows := rows) small outputs todo k).symm)
+    simp only [List.mem_cons,or_iff_right (Ne.symm eq)]
+  rw [List.getElem?_eq_none (by rw [List.length_set,pendingLength];omega),
+    List.getElem?_eq_none (by rw [pendingLength];omega)]
+
+theorem pendingRun
+    (ready : ∀ i, RowPreparation built cpu e (coefficientCell rows i.val) (original i) (outputs i))
+    (once : todo.Nodup) :
+    PrepareRun built cpu e original todo (pendingKey small outputs todo rows) (rngBank small outputs) := by
+  induction todo with
+  | nil =>
+    rw [pendingEnd]
+    exact .done _
+  | cons i rest ih =>
+    let pos := Usize.ofNatCore i.val (by scalar_tac)
+    obtain ⟨get,edit⟩ := pendingStep (rows := rows) small outputs rest i (pos := pos) rfl once.notMem
+    refine .step rfl get (ready i) ?_
+    rw [edit]
+    exact ih once.of_cons
+
+end
+end v13_kernel
