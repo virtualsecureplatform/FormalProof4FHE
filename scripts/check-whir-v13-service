@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "6b4ae6985fc277628998e90cca6561df264f2afa816538787a72994292738f98",
+        "v13.rs": "bd44f166c3847b6b7c76c992fba5c6d71e7cfd7055f3d339375fa94fa173c266",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
-        "v13/rows/session.rs": "f694456a2e9a59fdb1f1307da0b8f83a31516e6faa7465245cbfea0d9e84cfcb",
+        "v13/rows/session.rs": "e4c0b26ae188fd89c1171f4248fd8a3edd6c4a9299e2fd969f15f95f14ee4565",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -1844,6 +1844,9 @@ def main():
                        "V13FractionReusePacket.lean.in", "V13FractionReuseMaker.lean.in",
                        "V13FractionReuseStream.lean.in", "V13FractionReuseRisk.lean.in",
                        "V13FractionBudgetMeasure.lean.in", "V13FractionBudgetRates.lean.in",
+                       "V13FractionBudgetCapacity.lean.in", "V13FractionBudgetWide.lean.in",
+                       "V13FractionBudgetAllowance.lean.in", "V13FractionBudgetHeader.lean.in",
+                       "V13FractionBudgetReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2658,7 +2661,9 @@ def main():
                      "ServiceConfig.reuseMakerExact", "ServiceConfig.reuseProductive",
                      "ServiceConfig.reuseStream", "ServiceConfig.reuseExact", "Interaction.reusedExact",
                      "reuseFailureExact", "reuseSecurity", "reuseLifetime", "reuseEndToEnd",
-                     "commitmentTraffic", "HostExecution.budget"):
+                     "commitmentTraffic", "HostExecution.budget", "rawWithinReads", "HostExecution.fits",
+                     "paidProduct", "volumeIncreased", "BudgetFits.allowance", "BudgetFits.amount",
+                     "BudgetFits.fixed", "domainAllowance", "BudgetFits.report"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
