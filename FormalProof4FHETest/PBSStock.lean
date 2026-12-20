@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSFringeRange
+import FormalProof4FHE.TFHE.PBSLogLimitStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1892,6 +1892,29 @@ example : Fringe.whole 86 2531 2531 = false := by decide +kernel
 example : Fringe.whole 77 2505 1 := by decide +kernel
 example : Fringe.whole 77 2506 1 = false := by decide +kernel
 example : Fringe.whole 78 2503 1 := by decide +kernel
+
+example (s : Setup stock) (p : Z) (u : Vector) (i : RoundIdx) :
+    (Finset.univ.image (SliceCell.read s p u i)).card ≤ 4096 := SliceCell.count s p u i
+
+example {m : ℕ} (f : Transcript.Log m Bool → Transcript.Log m Bool)
+    (hf : Transcript.Prior f) : f (Transcript.play f) = Transcript.play f := Transcript.fixed f hf
+
+example (s : Setup stock) (x : Errors stock) (c : Native.Cipher) (i : RoundIdx)
+    (W : SwitchMasks) : mask s x c W i = mask s x c 0 i + coeff c (Response.column W i) :=
+  ColumnLaw.affine s x c i W
+
+set_option synthInstance.maxSize 4096 in
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
+    (os : List Op) (h : Logged.unpaid t 42 bits rows os 189 ≤
+      (Cone.distinct n os).length * (1/2^40 - 1/2^189)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) := Logged.stock42 t bits rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles) (rows : RowLaws stock)
+    (os : List Op) (h : 8020 ≤ (Cone.distinct n os).length)
+    (hu : (Cone.distinct n os).length < 2^40) :
+    ¬ Logged.unpaid t 42 bits rows os 189 ≤ (Cone.distinct n os).length * (1/2^40 - 1/2^189) :=
+  LogLimit.incompatible t 42 bits rows os (p := 189) Hybrid.budget42 h hu
 end Conventional
 
 namespace ThreeNand

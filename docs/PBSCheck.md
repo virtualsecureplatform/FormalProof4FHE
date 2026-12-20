@@ -4101,6 +4101,90 @@ the deterministic inequality $14S+2U\le88256$ for stride-four
 and unit counts. This restricts that test. It implies no lower
 bound on failure of the actual circuit.
 
+##### Comparing rounded records one column at a time
+
+For this argument a record is the entire chronological list of
+starting cells and cyclic mask bins. This gives a new reduction and a
+proved limit on its use. The [circuit certificates](#summing-the-charges-for-groups-of-requests)
+do not depend on satisfying this reduction.
+
+Hold the input ciphertexts, secret, ring masks and every primitive
+error fixed. One [column](../FormalProof4FHE/TFHE/PBSColumnLawAffine.lean)
+of the switch table consists of 5,516 words of 16 bits. For a fixed
+request $c$, output word $i$ is exactly $a_i(c)+q_c(w)$ modulo 65536,
+where $a_i$ is the response with zero switch masks and $q_c$ is the
+signed linear form on column $w$. There are 630 such columns.
+The [frame representation](../FormalProof4FHE/TFHE/PBSLoggedFrame.lean)
+reconstructs every ciphertext including the masks. The
+[request rule](../FormalProof4FHE/TFHE/PBSLoggedPlan.lean) may read
+any earlier output, including the same output twice.
+
+At a fixed step fix all words except one. In the varying word, write
+$u=32b+r-16\bmod65536$ with $0\le b<2048$, $0\le r<32$.
+The possible starting cells for fixed $b$ depend on
+$$
+ \operatorname{nearest}_5
+  (a+s_i r-\operatorname{trunc}((c+r)/2))
+$$
+for fixed signed integers $a,c$ and secret bit $s_i$.
+[Signed truncation](../FormalProof4FHE/TFHE/PBSSliceCellMove.lean)
+makes this a monotone function of $r$ in one of the two directions,
+spanning at most two adjacent cells. Each observation therefore
+specifies a [cyclic interval](../FormalProof4FHE/TFHE/PBSSliceCellInterval.lean)
+of words. There are at most 4,096 observations. For a uniform word,
+the [expected value](../FormalProof4FHE/TFHE/PBSSliceCellWidth.lean)
+of 32 divided by its interval size is at most two.
+[Adaptivity](../FormalProof4FHE/TFHE/PBSTranscriptRecord.lean) still
+allows at most $4096^G$ records when varying this column for $G$ gates.
+
+Consider a comparison sum over one uniform vector of 630 words per
+request. Only the proof uses these independent coordinates.
+The actual computation uses the same switch table at every step.
+Given a candidate record $y$, compute the requests $c_j$ from it.
+For one fixed column and fixed values of all other response words at
+each step, let $I_j$ be the words yielding the prescribed frame.
+The [test](../FormalProof4FHE/TFHE/PBSColumnLawCross.lean)
+asks for the following inequality for every such choice,
+$$
+ \frac{\prod_j |I_j|}{65536^G}
+ \le \Pr_{w}\big[\forall j,\ a_i(c_j)+q_{c_j}(w)\in I_j\big]+\delta .
+$$
+The right side is one count on a single column. There is
+no adaptive evaluation inside that count. All requests are fixed
+by the candidate record. Applying the same test across
+[630 changes of column](../FormalProof4FHE/TFHE/PBSColumnLawCompare.lean)
+costs at most $630\cdot4096^G\delta$.
+
+After caching equal requests, let $R$ be the **comparison** probability
+of an accurate run with all requests active that fails this test.
+The probability averages the original primitives outside the comparison
+sum. For $\delta=G/(2^{p+11}4096^G)$ the
+[stock result](../FormalProof4FHE/TFHE/PBSLoggedStock.lean) is
+$$
+ \Pr_{\rm shared}[\text{any failure}]\le R + G2^{-p},
+$$
+with $p=189,183,147$ at denominators 42, 44 and 48.
+The local primitive bound pays for errors and inactive requests
+in the comparison. No independence of intermediate errors or
+conditional distribution of a shared-key history is assumed.
+
+**Where matching the whole record must fail.**
+Fix all draws other than the switch masks. For any adaptive request
+rule, each specified comparison record has probability at most
+$2^{-6933G}$ by the [cyclic frame count](../FormalProof4FHE/TFHE/PBSLogLimitMass.lean).
+There are at most $2^{16\cdot5516\cdot630}$ shared tapes. From
+$G=8020$ onwards the [total comparison probability](../FormalProof4FHE/TFHE/PBSLogLimitTape.lean)
+of records reachable with **any** such tape is at most $2^{-1380}$.
+The [column comparison](../FormalProof4FHE/TFHE/PBSLogLimitGap.lean)
+limits the mass of covered but unreachable records to
+$630\cdot4096^G\delta$. Thus
+$1\le G2^{-p}+R+2^{-1380}$.
+[**LogLimit.incompatible**](../FormalProof4FHE/TFHE/PBSLogLimitStock.lean)
+rules out the sufficient condition $R\le G(2^{-40}-2^{-p})$ for
+$8020\le G<2^{40}$. This is an obstruction to the whole-record test.
+It gives no lower bound on the probability of an incorrect output,
+and it does not establish tightness of any earlier size limit.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

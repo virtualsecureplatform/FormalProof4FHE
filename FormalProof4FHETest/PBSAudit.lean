@@ -13,6 +13,108 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitLogLimit : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.price,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.dir,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.tape,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.capacity_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.overlap,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.unseen,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.small,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.shortfall,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.cover_limit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.LogLimit.incompatible]
+
+private def pbsAuditCircuitLogged : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.output,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.actual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.accepts_actual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.prior,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.characterize,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.sequence,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.split,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.real_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.correct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.comparison,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.expected,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.append,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.cons_mean,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.fresh_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.product_flag,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.survival,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.partition,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.local_le,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.normalized,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.loss_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.arbitrary,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.compact,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.sufficient,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.stock42,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.stock44,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Logged.stock48]
+
+private def pbsAuditCircuitColumnLaw : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.affine,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.replace_one,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.exchange,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.predictable,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.tag_eq,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.insert_vector,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.fixed_vector,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.after,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.before,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.cross,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.total,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.zero,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.full,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.complement,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.ColumnLaw.upper]
+
+private def pbsAuditCircuitTranscript : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.forget,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.fixed,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.unique,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.respond,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.fresh_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.restore,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.histories,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.expand,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.compare,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.shared_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.possible,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Transcript.charge]
+
+private def pbsAuditCircuitSliceCell : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.unpack,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.restore,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.centered,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.error,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.residual,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.trunc,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.move,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.same,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.body,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.correction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.periodic,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.first,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.second,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.equal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.recover,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.image_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.count,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.size_pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.reciprocal,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.width,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.equal_iff,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.middle,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.increment,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.SliceCell.endpoint]
+
 private def pbsAuditCircuitFringe : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Fringe.accepted,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Fringe.average,
@@ -6046,6 +6148,11 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitLogLimit,
+    pbsAuditCircuitLogged,
+    pbsAuditCircuitColumnLaw,
+    pbsAuditCircuitTranscript,
+    pbsAuditCircuitSliceCell,
     pbsAuditCircuitFringe,
     pbsAuditCircuitTrit,
     pbsAuditCircuitSeam,
