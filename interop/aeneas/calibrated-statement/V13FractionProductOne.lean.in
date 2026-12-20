@@ -31,7 +31,7 @@ def ProductPass (keys : Slice ProductPair) (src : Slice (Vec U64))
     Slice.index_usize src pos = ok a ∧ Slice.index_usize keys t = ok row ∧
     product.decompose productWord (Vec.deref a) l.bits col tmp = ok d ∧
     WriterLoop (digitBody (Vec.deref a) l.bits col) (tmp,0#usize) d 1024 ∧
-    e.plan.forward () d = ok scratch ∧
+    d.val.length = 1024 ∧ e.plan.forward () d = ok scratch ∧
     product.add_row productWord acc scratch row = ok next ∧ MacLoops acc scratch row next
 
 theorem ProductData.address (loaded : ProductData built cpu l keys src) (t : Usize)

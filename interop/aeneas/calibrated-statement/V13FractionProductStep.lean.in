@@ -34,7 +34,7 @@ theorem ProductData.advance (loaded : ProductData built cpu l keys src)
   obtain ⟨u,inc,hu⟩ := WP.spec_imp_exists
     (Usize.add_spec (x := t) (y := 1#usize) (by scalar_tac))
   change u.val = t.val + 1 at hu
-  refine ⟨out,scratch,u,?_,⟨pos,_,v,d,row,div,mod,read,slot,run,path,forward,add,mac⟩,
+  refine ⟨out,scratch,u,?_,⟨pos,_,v,d,row,div,mod,read,slot,run,path,coeff.length,forward,add,mac⟩,
     hu,?_,repr.length⟩
   · simp only [productBody,product.multiply_loop.body,ite_eq_left low,
       div,mod,read,slot,run,forward,add,inc,bind_tc_ok]

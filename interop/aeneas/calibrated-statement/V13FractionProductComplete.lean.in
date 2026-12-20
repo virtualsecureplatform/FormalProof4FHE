@@ -20,6 +20,7 @@ local notation "Pass" => ProductPass built cpu e l keys src
 
 def InverseCalls (a b : ProductPair) :=
   ∃ x y z w, a = productPair x y ∧ b = productPair z w ∧
+    x.val.length = 1024 ∧ y.val.length = 1024 ∧
     e.plan.inverse () x = ok z ∧ e.plan.inverse () y = ok w
 
 def ProductReceipt (keys : Slice ProductPair) (src : Slice (Vec U64))
@@ -46,7 +47,7 @@ theorem ProductData.complete (loaded : ProductData built cpu l keys src)
   obtain ⟨x,y,rfl,hx,hy⟩ := repr
   obtain ⟨z,left,rz⟩ := e.inverse hx
   obtain ⟨w,right,rw⟩ := e.inverse hy
-  refine ⟨productPair z w,scratch,?_,⟨_,path,x,y,z,w,rfl,rfl,left,right⟩,
+  refine ⟨productPair z w,scratch,?_,⟨_,path,x,y,z,w,rfl,rfl,hx.length,hy.length,left,right⟩,
     ⟨z,w,rfl,rz,rw⟩,size⟩
   simp only [product.multiply,go,(productLeft ..).2,(productRight ..).2,
     (productVector _).2,lift,bind_tc_ok,left,right,productSetLeft,productSetRight]
