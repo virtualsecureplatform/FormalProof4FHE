@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "14215835f57da9f8859541cdee9a63969f3ebeb5fb6425a5d4d10277bf715391"
+    linear_digest = "b57760fab0b3415c3c615b1e8fd671dd64e3d5b0559743100d53a6ca8e94b5c7"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "6b4ae6985fc277628998e90cca6561df264f2afa816538787a72994292738f98",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
-        "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
+        "v13/rows.rs": "e956bb5245a7bcbf21d062ee457fba588aaad054602f8c0afae867c6fec97f02",
         "v13/rows/session.rs": "f694456a2e9a59fdb1f1307da0b8f83a31516e6faa7465245cbfea0d9e84cfcb",
     }
     for name, digest in service_sources.items():
@@ -1841,6 +1841,8 @@ def main():
                        "V13FractionReuseBatch.lean.in", "V13FractionReuseMix.lean.in",
                        "V13FractionReuseDeliver.lean.in", "V13FractionReuseControl.lean.in",
                        "V13FractionReuseDispatch.lean.in", "V13FractionReusePublished.lean.in",
+                       "V13FractionReusePacket.lean.in", "V13FractionReuseMaker.lean.in",
+                       "V13FractionReuseStream.lean.in", "V13FractionReuseRisk.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2651,7 +2653,10 @@ def main():
                      "returnedSome", "drawBegun", "Drawn.prove", "compactDelivered", "earlierMatch",
                      "Drawn.opened", "Drawn.batched", "Drawn.sampled", "ThroughMix.seal",
                      "threeCallsSplit", "attemptCalls", "stagedEmit", "emitAgreement",
-                     "publishStoredExact", "reuseAttempt"):
+                     "publishStoredExact", "reuseAttempt", "reusePacketExact", "reuseExhausted",
+                     "ServiceConfig.reuseMakerExact", "ServiceConfig.reuseProductive",
+                     "ServiceConfig.reuseStream", "ServiceConfig.reuseExact", "Interaction.reusedExact",
+                     "reuseFailureExact", "reuseSecurity", "reuseLifetime", "reuseEndToEnd"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
