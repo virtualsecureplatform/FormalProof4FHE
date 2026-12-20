@@ -2307,6 +2307,8 @@ def main():
                        "V13FractionDeferredTraceSchedule.lean.in",
                        "V13FractionDeferredTraceReads.lean.in", "V13FractionDeferredTraceAttempt.lean.in",
                        "V13FractionDeferredTraceTotal.lean.in", "V13FractionDeferredTraceHistory.lean.in",
+                       "V13FractionSelectedCostShort.lean.in", "V13FractionSelectedCostPath.lean.in",
+                       "V13FractionSelectedCostSavings.lean.in", "V13FractionSelectedCostReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3666,7 +3668,9 @@ def main():
                      "CappedTraffic.sealedReturns", "DeliveredTraffic.sealedReturns",
                      "OwnedInvoice.publications", "pbsScheduleStep", "pbsSelectionSubset",
                      "pbsScheduleSubset", "pbsScheduleSize", "StreamReads.selected", "skippedEvaluation",
-                     "startedEvaluation", "StreamReads.evaluations", "BilledJob.drawn", "BilledPath.drawn"):
+                     "startedEvaluation", "StreamReads.evaluations", "BilledJob.drawn",
+                     "BilledPath.drawn", "OrderedTransforms.select", "ResourcePath.selected",
+                     "OrderedTransforms.savings", "ResourcePath.savings", "OwnedInvoice.selected"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
