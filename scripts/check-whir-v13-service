@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "88952a2ae40416c17dd7294aee9ab7f38614ba99037346353d68d193e4d91d62",
+        "v13/rows.rs": "58542b792a186724d4bc1bc8ff6115d1333cbdcb2b8bf4d6116f7738706aa410",
         "v13/rows/session.rs": "fb6944816a28a6d780cdca84f690af90ebad3ff6a548b69e1d634ac9ea4e1fb7",
     }
     for name, digest in service_sources.items():
@@ -1905,7 +1905,9 @@ def main():
                        "V13FractionProductRecorded.lean.in", "V13FractionProductEnd.lean.in",
                        "V13FractionProductBatch.lean.in", "V13FractionProductFlat.lean.in",
                        "V13FractionProductService.lean.in", "V13FractionProductSchedule.lean.in",
-                       "V13FractionProductBook.lean.in",
+                       "V13FractionProductBook.lean.in", "V13FractionAccumulatorWord.lean.in",
+                       "V13FractionAccumulatorAngle.lean.in", "V13FractionAccumulatorFill.lean.in",
+                       "V13FractionAccumulatorSeed.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2837,7 +2839,10 @@ def main():
                      "ServiceConfig.productsAt", "ServiceConfig.productEvaluation",
                      "ServiceConfig.PacketBuild.products", "ProductLog.cost", "ServiceConfig.productLog",
                      "HandlesTransforms.productAllowance", "calculationCount", "HostExecution.products",
-                     "LocalCharges.products"):
+                     "LocalCharges.products", "accSum", "accSub", "accNeg", "accSign", "accWordCanonical",
+                     "laneOfEncoded", "accPackedAngle", "accBodyAngle", "accMaskAngle", "accAngleBound",
+                     "CoefficientWriter.scan", "CoefficientWriter.writes", "shiftAt", "seedCell",
+                     "seedWriter", "seedWritten"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
