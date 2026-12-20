@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "18398fb79e32f09d2dd141abd640405a95dc5d03ea5cfd3c4e3617061eb5e63b",
+        "v13/rows/session.rs": "428f6b326c467308429e2f5f8f206359e3c11b5b2eb872408ef6c3d4a243b830",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2219,6 +2219,8 @@ def main():
                        "V13FractionAuditTotal.lean.in", "V13FractionInvoiceOrder.lean.in",
                        "V13FractionInvoiceUse.lean.in", "V13FractionInvoiceHistory.lean.in",
                        "V13FractionInvoiceFrom.lean.in", "V13FractionInvoicePrograms.lean.in",
+                       "V13FractionRetryStateInit.lean.in", "V13FractionRetryStateStore.lean.in",
+                       "V13FractionRetryStateKeep.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3509,7 +3511,9 @@ def main():
                      "OrderedRun.checkPrices", "ticketsBelow", "CheckStep.traffic", "PaidCall.admitted",
                      "FundedPrefix.admitted", "PublishedTraffic.audited",
                      "PublishedTraffic.issuedOutputs", "OrderedRun.invoice",
-                     "ServiceConfig.serialInvoice", "ServiceConfig.indexedInvoice"):
+                     "ServiceConfig.serialInvoice", "ServiceConfig.indexedInvoice", "storedAllowance",
+                     "freshLimit", "savedAttemptInjective", "retryInstallExact", "retryInstallIff",
+                     "unlimitedInstall", "retryInstallReturned"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
