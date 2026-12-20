@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+
+variable (be : Row → FFTBackend) (rows : Rows) (mf : MaskFFT) (m : Memory)
+def committedProof (s : H) (packed : RetainedFinal) : Result body.Proof := do
+  let trees ← collectTrees ops be rows mf m s packed
+  trees.emit packed
+
+include law in
+theorem SpongeSpec.committedProofExact (packed : RetainedFinal) :
+    committedProof ops be rows mf m state packed = emitProof DomainWorld be rows mf m packed := by
+  rw [committedProof,collectExact ops law,bind_tc_ok,savedTreesEmit]
+
+include law in
+theorem SpongeSpec.commitOutput (tmp : ServiceScratch) (packed : FinishedProof) :
+    committedProof ops tmp.transforms packed.1.job.installed.sources tmp.mask
+      packed.1.job.installed.data.mask state packed.2 = outputBody DomainWorld tmp packed :=
+  committedProofExact ops law _ _ _ _ packed.2
+end
+end v13_kernel

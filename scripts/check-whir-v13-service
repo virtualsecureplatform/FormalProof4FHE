@@ -34,14 +34,14 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "df9c7b6e7de38604699288fbb75992fcd8afb7b8210f828a4ab5ea7c65288c56"
+    linear_digest = "27b79e08623b47b0069e7e3def5bf2e705846993e85223f9eeb6266ce620e853"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "b2cd6d954889f7295f40d6b24f4ed7685e08f2f30695bcd6267a0220f843907d"
+    base_digest = "729c322598121503610313a296441d4a2715d2ed1364bbd146390c74c3b692d1"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -2514,7 +2514,15 @@ def main():
                        "V13FractionLeafLayoutPass.lean.in", "V13FractionLeafLayoutFold.lean.in",
                        "V13FractionTreeCollectShape.lean.in", "V13FractionTreeCollectRun.lean.in",
                        "V13FractionTreeCollectSources.lean.in", "V13FractionTreeCollectPaths.lean.in",
-                       "V13FractionTreeCollectReads.lean.in",
+                       "V13FractionTreeCollectReads.lean.in", "V13FractionOpeningSetPlan.lean.in",
+                       "V13FractionOpeningSetWords.lean.in", "V13FractionOpeningSetExt.lean.in",
+                       "V13FractionOpeningSetBase.lean.in", "V13FractionCommitOutputBag.lean.in",
+                       "V13FractionCommitOutputEq.lean.in", "V13FractionCommitOutputProduce.lean.in",
+                       "V13FractionCommitOutputBuild.lean.in", "V13FractionCommitOutputExact.lean.in",
+                       "V13FractionTreeReceiptDefs.lean.in", "V13FractionTreeReceiptRoots.lean.in",
+                       "V13FractionTreeReceiptFold.lean.in", "V13FractionRecordedTreesRecords.lean.in",
+                       "V13FractionRecordedTreesExact.lean.in", "V13FractionRecordedTreesFinish.lean.in",
+                       "V13FractionRecordedTreesSource.lean.in", "V13FractionRecordedTreesCoins.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4098,7 +4106,16 @@ def main():
                      "SpongeSpec.packedBasePass", "SpongeSpec.packedMaskPass",
                      "SpongeSpec.packedFoldPass", "treeWidth", "pairedCommit", "SpongeSpec.baseCommit",
                      "SpongeSpec.maskCommit", "SpongeSpec.foldCommit", "HeldCommit.root",
-                     "HeldCommit.opening"):
+                     "HeldCommit.opening", "scheduledPlan", "openStored", "OpeningOrder.scheduled",
+                     "TreeOpening.run", "Representation.readInjective", "packedWidth", "foldedWords",
+                     "cellTreeCongr", "foldedStorage", "openPacked", "extOpened.extracted", "openSavedEq",
+                     "BaseTreeReads.extracted", "readShiftTree", "savedTreesEmit", "SpongeSpec.savedBase",
+                     "SpongeSpec.savedMask", "SpongeSpec.savedShift", "SpongeSpec.collectExact",
+                     "SpongeSpec.committedProofExact", "SpongeSpec.commitOutput",
+                     "SpongeSpec.Frame.takeBase", "SpongeSpec.Frame.takeMask",
+                     "SpongeSpec.Frame.takeFold", "carrySameAt", "SpongeSpec.Frame.recordExact",
+                     "finishWithTrees", "SpongeSpec.Frame.treeSourceExact",
+                     "SpongeSpec.Frame.receiveTreesExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

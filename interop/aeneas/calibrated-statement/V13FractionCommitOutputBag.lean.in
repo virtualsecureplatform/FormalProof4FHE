@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+
+variable (be : Row → FFTBackend) (rows : Rows) (mf : MaskFFT) (m : Memory)
+/-- References held by the opening writer. The fourth base tree is
+the installed row. Its predecessor was used in the recorded job. -/
+structure OpeningTrees where
+  base : Row → retained_tree.Tree Four
+  mask : retained_tree.Tree (Array U64 16#usize)
+  first : retained_tree.Tree (LeafBlock 8#usize)
+  second : retained_tree.Tree (LeafBlock 8#usize)
+  third : retained_tree.Tree (LeafBlock 2#usize)
+
+def OpeningTrees.emit (trees : OpeningTrees) (packed : RetainedFinal) : Result body.Proof := do
+  let first := packed.rounds.first
+  let second := packed.rounds.second
+  let third := packed.rounds.third
+  let last := packed.last
+  let p1 ← opening_set.base (trees.base 0) (trees.base 1) (trees.base 2) (trees.base 3)
+    trees.mask first.answers.positions
+  let p2 ← opening_set.extension trees.first second.answers.positions 13#usize
+  let p3 ← opening_set.extension trees.second third.answers.positions 12#usize
+  let p4 ← opening_set.extension trees.third last.selected 13#usize
+  let one ← emitStage 2#usize first
+  let two ← emitStage 3#usize second
+  let three ← emitStage 3#usize third
+  return ⟨one,two,three,last.packet.checks 0,p1,p2,p3,
+    ⟨first64 last.packet.dst.coeff,last.id,p4⟩⟩
+
+def shiftPolynomial {k : ℕ} {T : Usize} (x : PackedShift k T) :=
+  foldedCells x.answers.nonce.evaluation.root.checks.dst.coeff
+
+def shiftTree {b k d t : ℕ} (w : World) (fft : MaskFFT) (s : RoundShape b k d t)
+    (height : s.height ≤ 15) (x : PackedShift k s.T) :=
+  packedTree w fft s.height s.step d s.tag s.fit s.span (shiftPolynomial x) s.slots height
+
+def savedTrees (w : World) (packed : RetainedFinal) : OpeningTrees where
+  base j := savedBaseTree w (be j) (rows j)
+  mask := savedMaskTree w mf m
+  first := shiftTree w mf shape1 (by decide) packed.rounds.first
+  second := shiftTree w mf shape2 (by decide) packed.rounds.second
+  third := shiftTree w mf shape3 (by decide) packed.rounds.third
+end
+end v13_kernel

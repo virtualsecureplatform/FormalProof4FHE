@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+
+variable (be : Row → FFTBackend) (rows : Rows) (mf : MaskFFT) (m : Memory)
+/-- Gather the results of the eight earlier commitments in the order
+in which the opening writer borrows them. Each call here denotes its
+original construction, with all hash inputs fixed by that round. -/
+def collectTrees (s : H) (packed : RetainedFinal) : Result OpeningTrees := do
+  let r0 ← buildBaseTree ops s (be 0) (rows 0)
+  let r1 ← buildBaseTree ops s (be 1) (rows 1)
+  let r2 ← buildBaseTree ops s (be 2) (rows 2)
+  let r3 ← buildBaseTree ops s (be 3) (rows 3)
+  let mask ← buildMaskTree ops s mf m
+  let one ← buildShiftTree ops s mf shape1 13#usize packed.rounds.first
+  let two ← buildShiftTree ops s mf shape2 12#usize packed.rounds.second
+  let three ← buildShiftTree ops s mf shape3 13#usize packed.rounds.third
+  ok ⟨![r0,r1,r2,r3],mask,one,two,three⟩
+
+include law in
+theorem SpongeSpec.collectExact (packed : RetainedFinal) :
+    collectTrees ops be rows mf m state packed = ok (savedTrees be rows mf m DomainWorld packed) := by
+  have one := savedShift ops law mf shape1 13#usize packed.rounds.first rfl (by decide) (by decide)
+  have two := savedShift ops law mf shape2 12#usize packed.rounds.second rfl (by decide) (by decide)
+  have three := savedShift ops law mf shape3 13#usize packed.rounds.third rfl (by decide) (by decide)
+  have base := baseFour (fun r => savedBaseTree DomainWorld (be r) (rows r))
+  simp only [collectTrees,savedBase ops law,savedMask ops law,one,two,three,bind_tc_ok]
+  rw [base]
+  rfl
+end
+end v13_kernel
