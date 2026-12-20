@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+abbrev ProductPair := Array (Vec U64) 2#usize
+
+def productVec (a : Slice U64) : Vec U64 := ⟨a.val,a.property⟩
+
+def productPair (a b : Slice U64) : ProductPair := ⟨[productVec a,productVec b],rfl⟩
+
+def ProductRows (x : ProductPair) (v : Acc) :=
+  ∃ a b, x = productPair a b ∧ ProductRow a (v false) ∧ ProductRow b (v true)
+
+theorem productLeft (a b : Slice U64) :
+    Array.index_usize (productPair a b) 0#usize = ok (productVec a) ∧
+    Array.index_mut_usize (productPair a b) 0#usize =
+      ok (productVec a,Aeneas.Std.Array.set (productPair a b) 0#usize) :=
+  ⟨rfl,rfl⟩
+
+theorem productRight (a b : Slice U64) :
+    Array.index_usize (productPair a b) 1#usize = ok (productVec b) ∧
+    Array.index_mut_usize (productPair a b) 1#usize =
+      ok (productVec b,Aeneas.Std.Array.set (productPair a b) 1#usize) :=
+  ⟨rfl,rfl⟩
+
+theorem productVector (a : Slice U64) :
+    Vec.deref (productVec a) = a ∧ Vec.deref_mut (productVec a) = (a,productVec) :=
+  ⟨rfl,rfl⟩
+
+theorem productSetLeft (a b y : Slice U64) :
+    Aeneas.Std.Array.set (productPair a b) 0#usize (productVec y) = productPair y b := by
+  apply Subtype.ext
+  rw [Aeneas.Std.Array.set_val_eq]
+  rfl
+
+theorem productSetRight (a b y : Slice U64) :
+    Aeneas.Std.Array.set (productPair a b) 1#usize (productVec y) = productPair a y := by
+  apply Subtype.ext
+  rw [Aeneas.Std.Array.set_val_eq]
+  rfl
+
+end
+end v13_kernel

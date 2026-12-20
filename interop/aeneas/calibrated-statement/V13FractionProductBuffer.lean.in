@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+/-- A row can contain lazy representatives. Only its field values
+are fixed until the canonical conversion at digit extraction. -/
+structure ProductRow (a : Slice U64) (p : Polynomial) : Prop where
+  length : a.val.length = 1024
+  cells : ∀ k : Fin 1024, ∃ x, a.val[k.val]? = some x ∧ laneField x = p k
+
+def rowValue (a : Slice U64) : Polynomial := fun k => laneField (a.val[k.val]?.getD 0#u64)
+
+theorem ProductRow.value (h : ProductRow input p) : rowValue input = p := by
+  funext k
+  obtain ⟨x,atK,val⟩ := h.cells k
+  simp only [rowValue,atK,Option.getD_some,val]
+
+theorem productRowOfLength (len : input.val.length = 1024) :
+    ProductRow input (rowValue input) := by
+  refine ⟨len,fun k => ?_⟩
+  have bound : k.val < input.val.length := by rw [len]; exact k.isLt
+  have found := List.getElem?_eq_getElem bound
+  exact ⟨_,found,by rw [rowValue,found]; rfl⟩
+
+theorem ProductRow.read (h : ProductRow input p) (atK : i.val = k.val) :
+    ∃ x, Slice.index_usize input i = ok x ∧ input.set i x = input ∧ laneField x = p k := by
+  obtain ⟨x,get,val⟩ := h.cells k
+  rw [← atK] at get
+  refine ⟨x,?_,?_,val⟩
+  · unfold Slice.index_usize
+    rw [Slice.getElem?_Usize_eq,get]
+  · obtain ⟨lt,here⟩ := List.getElem?_eq_some_iff.mp get
+    apply Subtype.ext
+    rw [Slice.set_val_eq,← here,List.set_getElem_self]
+
+def rowPass (p q : Polynomial) (n : ℕ) : Polynomial := fun k =>
+  if k.val < n then q k else p k
+
+theorem ProductRow.write {x : U64} (h : ProductRow input (rowPass p q i.val))
+    (atK : i.val = k.val) (value : laneField x = q k) :
+    Slice.update input i x = ok (input.set i x) ∧
+      ProductRow (input.set i x) (rowPass p q (i.val + 1)) := by
+  have lt : i.val < input.length := by change i.val < input.val.length; rw [h.length,atK]; exact k.isLt
+  obtain ⟨_,go,rfl⟩ := WP.spec_imp_exists (Slice.update_spec input i x lt)
+  refine ⟨go,by rw [Slice.set_val_eq,List.length_set,h.length],?_⟩
+  intro t
+  rw [Slice.set_val_eq,List.getElem?_set]
+  by_cases eq : i.val = t.val
+  · have same : t = k := Fin.ext (eq.symm.trans atK)
+    refine ⟨x,by rw [ite_eq_left eq,ite_eq_left lt],?_⟩
+    rw [rowPass,ite_eq_left (by omega),same,value]
+  · rw [ite_eq_right eq]
+    obtain ⟨v,read,val⟩ := h.cells t
+    exact ⟨v,read,by rw [val,rowPass,rowPass]; split <;> split <;> first | rfl | omega⟩
+
+end
+end v13_kernel
