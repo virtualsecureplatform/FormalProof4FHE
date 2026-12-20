@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+def remoteCalls (w : ServiceWork) := w.reads.val + w.registrations.val + w.submissions.val
+def remoteCharge (w : ServiceWork) :=
+  2 * (w.reads.val + w.registrations.val) + 110580000000001 * w.submissions.val
+
+def requestTotals (w : ServiceWork) : Result (U128 × U128) := do
+  let simple ← w.reads + w.registrations
+  let requests ← simple + w.submissions
+  let cost ← 2#u128 * simple
+  let online ← 110580000000001#u128 * w.submissions
+  let credits ← cost + online
+  ok (requests,credits)
+
+theorem remoteCallsSmall (fits : remoteCharge w < 2^128) : remoteCalls w < 2^127 := by
+  unfold remoteCalls
+  unfold remoteCharge at fits
+  omega
+
+theorem requestExact (fits : remoteCharge w < 2^128) :
+    ∃ u v, requestTotals w = ok (u,v) ∧ u.val = remoteCalls w ∧ v.val = remoteCharge w := by
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  unfold remoteCharge at fits
+  obtain ⟨a,x,h⟩ := workSum w.reads w.registrations (by omega)
+  obtain ⟨u,y,t⟩ := workSum a w.submissions (by omega)
+  obtain ⟨d,f,r⟩ := workTimes 2#u128 a (by change 2 * a.val ≤ U128.max; omega)
+  obtain ⟨q,g,s⟩ := workTimes 110580000000001#u128 w.submissions
+    (by change 110580000000001 * w.submissions.val ≤ U128.max; omega)
+  change d.val = 2 * a.val at r
+  change q.val = 110580000000001 * w.submissions.val at s
+  obtain ⟨v,z,m⟩ := workSum d q (by omega)
+  exact ⟨u,v,by simp only [requestTotals,x,y,f,g,z,bind_tc_ok],
+    by rw [t,h,remoteCalls],by rw [m,r,s,h,remoteCharge]⟩
+
+end
+end v13_kernel
