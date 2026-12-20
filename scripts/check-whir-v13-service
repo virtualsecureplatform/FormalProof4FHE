@@ -1203,7 +1203,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExposureRegistration\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExposureReserve\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1981,7 +1981,9 @@ def main():
                    "WhirNativeFractionExposureAvg", "WhirNativeFractionExposureSum",
                    "WhirNativeFractionExposureFirst", "WhirNativeFractionExposureSlot",
                    "WhirNativeFractionExposureAllocation", "WhirNativeFractionExposureCombine",
-                   "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration"):
+                   "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration",
+                   "WhirNativeFractionExposureExact", "WhirNativeFractionExposureLevels",
+                   "WhirNativeFractionExposureReserve"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2692,7 +2694,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionExposureRegistration '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionExposureReserve '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
