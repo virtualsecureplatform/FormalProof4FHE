@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+def markSum (x : List RequestMark) (p : RequestMark → ℕ) := (x.map p).sum
+
+def tariffSum (x : List RequestMark) (p : NonceFreeRate → ℕ) :=
+  (x.map (fun m => p m.kind.tariff)).sum
+
+def nonMining (x : List RequestMark) : LogicalBill :=
+  ⟨markSum x (fun m => m.online.commands),markSum x (fun m => m.online.absorbed),
+   markSum x (fun m => m.online.squeezed),markSum x (fun m => m.online.blocks)⟩
+
+def trialSum (x : List RequestMark) := markSum x RequestMark.trialCount
+def pendingSum (x : List RequestMark) := markSum x RequestMark.pending
+
+structure WithinTariffs (x : List RequestMark) : Prop where
+  trials : trialSum x ≤ tariffSum x NonceFreeRate.trials
+  commands : (nonMining x).commands ≤ tariffSum x NonceFreeRate.commands + trialSum x
+  input : (nonMining x).absorbed ≤ tariffSum x NonceFreeRate.input + pendingSum x
+  output : (nonMining x).squeezed ≤ tariffSum x NonceFreeRate.output +
+    8 * trialSum x + positionBytes x
+  scaled : 136 * (nonMining x).blocks ≤ tariffSum x NonceFreeRate.scaled + pendingSum x
+
+theorem Within.tariffs (h : Within a x) : WithinTariffs x := by
+  have all := h.valid
+  clear h
+  induction x with
+  | nil => constructor <;> exact le_rfl
+  | cons m x ih =>
+    obtain ⟨t,c,i,o,r⟩ := ih (fun v h => all v (List.mem_cons_of_mem _ h))
+    obtain ⟨t₁,c₁,i₁,o₁,r₁⟩ := (all m List.mem_cons_self).rate
+    constructor <;>
+      simp only [trialSum,markSum,positionBytes,tariffSum,nonMining,pendingSum,List.map_cons,
+        List.sum_cons] at * <;> omega
+end
+end v13_kernel

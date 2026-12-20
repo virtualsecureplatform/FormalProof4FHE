@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+def RequestMark.trialCount : RequestMark → ℕ
+  | .scalar _ _ n _ => n
+  | _ => 0
+
+def RequestMark.width : RequestMark → ℕ
+  | .scalar i .. | .child i | .coset i _ => i
+  | _ => 0
+
+def RequestClass.copies : RequestClass → ℕ
+  | .child => 2
+  | .coset | .scalar => 1
+  | _ => 0
+
+def RequestMark.pending (m : RequestMark) := m.width * m.kind.copies
+
+/-- Unlike SenderBill the input fields here include the 42-byte
+domain on each stream. The block allowance is scaled by 136 so
+the variable prefix can be added without rounding down. -/
+structure NonceFreeRate where
+  trials : ℕ
+  commands : ℕ
+  input : ℕ
+  output : ℕ
+  scaled : ℕ
+
+def treeRate (tree : StandaloneWork) : NonceFreeRate :=
+  ⟨0,tree.leaves+tree.parents,tree.inputBytes,tree.outputBytes,136*tree.rateBlocks⟩
+
+def RequestClass.tariff : RequestClass → NonceFreeRate
+  | .scalar => ⟨9,3,190,64,450⟩
+  | .child => ⟨0,7,2198,192,2647⟩
+  | .coset => ⟨0,2,42,0,994⟩
+  | .primary => treeRate (uniformWork 15 120)
+  | .mask => treeRate (uniformWork 15 212)
+  | .fold1 => treeRate (standaloneExtension shape1)
+  | .fold2 => treeRate (standaloneExtension shape2)
+  | .fold3 => treeRate (standaloneExtension shape3)
+  | .search => ⟨0,0,0,0,0⟩
+
+theorem tariffTotals :
+    priceByClass RequestClass.copies attemptCeiling = 618 ∧
+    priceByClass (fun k => k.tariff.trials) attemptCeiling = 5472 ∧
+    priceByClass (fun k => k.tariff.commands) attemptCeiling = 436020 ∧
+    priceByClass (fun k => k.tariff.input) attemptCeiling = 80443258 ∧
+    priceByClass (fun k => k.tariff.output) attemptCeiling = 27826176 ∧
+    priceByClass (fun k => k.tariff.scaled) attemptCeiling = 121721277 :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+end
+end v13_kernel

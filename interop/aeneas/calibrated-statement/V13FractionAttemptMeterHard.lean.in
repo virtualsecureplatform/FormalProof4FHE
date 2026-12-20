@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+/-- Peak bounds use the longest pending input or fork parent.
+Any addressable input is allowed unless a smaller peak is known. -/
+def localInputAllowance (peak : ℕ) := 26117908934 + 618 * peak
+def localBlockAllowance (peak : ℕ) := (38197888253 + 618 * peak) / 136
+
+structure LocalOracleBound (b : LogicalBill) (peak : ℕ) : Prop where
+  commands : b.commands ≤ 280411292
+  output : b.squeezed ≤ 17945938888
+  input : b.absorbed ≤ localInputAllowance peak
+  blocks : b.blocks ≤ localBlockAllowance peak
+
+theorem AttemptBillBound.maximum {l : List MiningEvent}
+    (bill : AttemptBillBound x l) (bound : peakInput x ≤ peak) :
+    LocalOracleBound (attemptBill x l) peak := by
+  obtain ⟨t,c,n,i,o,b,p,_⟩ := bill
+  constructor
+  · omega
+  · omega
+  · unfold localInputAllowance
+    omega
+  · unfold localBlockAllowance
+    apply (Nat.le_div_iff_mul_le (by decide : 0 < 136)).mpr
+    omega
+
+theorem AttemptBillBound.unconditional {l : List MiningEvent}
+    (bill : AttemptBillBound x l) :
+    LocalOracleBound (attemptBill x l) Usize.max :=
+  bill.maximum bill.word
+end
+end v13_kernel
