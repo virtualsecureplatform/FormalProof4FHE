@@ -1203,7 +1203,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExposurePublic\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionExposureRegistration\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1864,7 +1864,8 @@ def main():
         "DomainRoot.selectPlan_exact", "DomainRoot.selectPlan_iff",
     )]
     for module in ("WhirNativeTableLayout", "WhirNativeComparisonIndex", "WhirNativeAddressCoverage",
-                   "WhirWeightedLookup", "WhirConcreteV13RustCost", "WhirNativeFractionTree",
+                   "WhirWeightedLookup", "WhirConcreteV13RustCost", "WhirHonestNativeMaskPrice",
+                   "WhirHonestNativeSlotPrice", "WhirHonestNativeMaskBudget", "WhirNativeFractionTree",
                    "WhirNativeFractionPoints", "WhirNativeFractionWeights", "WhirNativeFractionSamples",
                    "WhirNativeFractionMask", "WhirNativeFractionMessages", "WhirNativeFractionOutput",
                    "WhirNativeFractionCost", "WhirNativeFractionSource", "WhirNativeFractionIndex",
@@ -1980,7 +1981,7 @@ def main():
                    "WhirNativeFractionExposureAvg", "WhirNativeFractionExposureSum",
                    "WhirNativeFractionExposureFirst", "WhirNativeFractionExposureSlot",
                    "WhirNativeFractionExposureAllocation", "WhirNativeFractionExposureCombine",
-                   "WhirNativeFractionExposurePublic"):
+                   "WhirNativeFractionExposurePublic", "WhirNativeFractionExposureRegistration"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2691,7 +2692,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionExposurePublic '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionExposureRegistration '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '

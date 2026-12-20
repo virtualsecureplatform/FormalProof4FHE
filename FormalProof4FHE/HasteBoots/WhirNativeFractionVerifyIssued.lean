@@ -41,7 +41,7 @@ local notation "good" => Online t x y a b c mem first second m tail u h
 open WhirHonestNativeMaskTarget (Plan)
 open WhirHonestNativeMaskTrace (Programs)
 open WhirHonestNativeMaskProtocol (passes)
-open WhirHonestNativeMaskPrice (onlineLimit onlineLimit_le)
+open WhirHonestNativeMaskPrice (registeredLimit registered_le onlineLimit onlineLimit_le)
 open WhirHonestAdaptivePlan (value cost)
 
 open WhirHonestNativeMaskSelector (selector selects)
@@ -58,11 +58,11 @@ def Issued (p : Program Choice) (w : World) :=
 
 /-- Budget the preparation needed by the verifier and the entire search
 on the same shared history. This includes both prelude and postlude draws. -/
-theorem availableTight (p : Program Choice) :
+theorem availableRegistered (p : Program Choice) :
     law {w | cost p w ≤ 2^46 ∧ ¬ Issued t x y a b c mem first second m tail u h p w} ≤
-      onlineLimit := by
+      registeredLimit := by
   let plan := OracleProgram.bind p (pick t x y a b c mem first second m tail u h)
-  refine (measure_mono ?_).trans (WhirHonestNativeMaskBudget.boundTight t x y a b c mem first second
+  refine (measure_mono ?_).trans (WhirHonestNativeMaskBudget.boundRegistered t x y a b c mem first second
     m tail u h plan Programs.draw Programs.post)
   rintro w ⟨small,bad⟩ ⟨pre,cover⟩
   let j := value p w
@@ -84,6 +84,11 @@ theorem availableTight (p : Program Choice) :
   have safe := cover ⟨(Nat.add_le_add low draw).trans room,(Nat.add_le_add low post).trans room⟩
   obtain ⟨q,hit⟩ := Option.ne_none_iff_exists'.mp (sufficient safe)
   exact bad ⟨⟨⟨on.1.prelude.sample,nonce⟩,on.2.2.2.1⟩,q,hit⟩
+
+theorem availableTight (p : Program Choice) :
+    law {w | cost p w ≤ 2^46 ∧ ¬ Issued t x y a b c mem first second m tail u h p w} ≤
+      onlineLimit :=
+  (availableRegistered t x y a b c mem first second m tail u h p).trans registered_le
 
 theorem available (p : Program Choice) :
     law {w | cost p w ≤ 2^46 ∧ ¬ Issued t x y a b c mem first second m tail u h p w} ≤
