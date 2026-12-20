@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirHonestSiblings (Layer)
+
+/-- One seed call, one independent leaf per position and all
+subsequent parent levels. Frame sizes count the input following
+the common session domain. -/
+structure StandaloneTree (state : H) (w : World) (h size : ℕ)
+    (init : Result H) (run : H → ℕ → Result AuthHash) (frame : ℕ → Input)
+    (layer : Layer) (root : Digest) : Prop where
+  seeded : ∃ s, init = ok s ∧ ∀ i : Fin (2^h), run s i.val = ok (baseArray (layer i.val))
+  inputs : ∀ j, layer j = digest w (frame j) ∧ (frame j).length = size
+  parents : MerklePass Fork state h 0 layer (baseArray root) (2^h-1)
+
+theorem SpongeSpec.basePass (h : spec.holds state pre) (backend : FFTBackend) (a : Memory) :
+    StandaloneTree ops state (leafDomain w pre) 15 120
+      (leaf_hash.base_seed Extend state)
+      (fun s i => leaf_hash.base Fork s (trunc64 i) (baseWords (baseCells backend a i)))
+      (fun i => baseFrame (trunc64 i) (baseCells backend a i))
+      (v13_kernel.baseLeaves (leafDomain w pre) backend a) (baseTree (leafDomain w pre) backend a) := by
+  obtain ⟨s,call,leaves⟩ := spec.baseLeaves ops h
+  exact ⟨⟨s,call,fun i => leaves _ _⟩,fun j => ⟨rfl,baseFrameLength _ _⟩,
+    parentLayers (spec.fork ops h) _ _ _ (by decide)⟩
+
+theorem SpongeSpec.maskPass (h : spec.holds state pre) (fft : MaskFFT) (a : Memory) :
+    StandaloneTree ops state (leafDomain w pre) 15 212
+      (leaf_hash.mask_seed Extend state)
+      (fun s i => leaf_hash.mask Fork s (trunc64 i) (maskWords (maskCells fft a i)))
+      (fun i => maskFrame (trunc64 i) (maskCells fft a i))
+      (v13_kernel.maskLeaves (leafDomain w pre) fft a) (maskTree (leafDomain w pre) fft a) := by
+  obtain ⟨s,call,leaves⟩ := spec.maskLeaves ops h
+  exact ⟨⟨s,call,fun i => leaves _ _⟩,fun j => ⟨rfl,maskFrameLength _ _⟩,
+    parentLayers (spec.fork ops h) _ _ _ (by decide)⟩
+
+end
+end v13_kernel

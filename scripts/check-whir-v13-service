@@ -2043,6 +2043,9 @@ def main():
                        "V13FractionLeafHashLoop.lean.in", "V13FractionLeafHashCut.lean.in",
                        "V13FractionLeafHashExt.lean.in", "V13FractionLeafHashSeed.lean.in",
                        "V13FractionLeafHashHeaders.lean.in", "V13FractionLeafHashLeaves.lean.in",
+                       "V13FractionLeafHashLengths.lean.in", "V13FractionLeafHashPass.lean.in",
+                       "V13FractionLeafHashQuartic.lean.in", "V13FractionLeafHashPlan.lean.in",
+                       "V13FractionLeafHashTotal.lean.in", "V13FractionLeafHashLink.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3164,7 +3167,11 @@ def main():
                      "baseLeafHash", "maskLeafHash", "extWrite", "extStep", "extWrites", "extSlice",
                      "extHeaderWrite", "extensionLeafHash", "SpongeSpec.seed", "SpongeSpec.baseSeed",
                      "SpongeSpec.maskSeed", "SpongeSpec.extensionSeed", "SpongeSpec.baseLeaves",
-                     "SpongeSpec.maskLeaves", "SpongeSpec.extensionLeaves"):
+                     "SpongeSpec.maskLeaves", "SpongeSpec.extensionLeaves", "baseFrameLength",
+                     "maskFrameLength", "extensionFrameLength", "joinFrameLength", "SpongeSpec.basePass",
+                     "SpongeSpec.maskPass", "SpongeSpec.quarticWidth", "SpongeSpec.extensionPass",
+                     "StandaloneTree.account", "proofTreeCounts", "registeredExtensionBill",
+                     "registeredTreeBill"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
