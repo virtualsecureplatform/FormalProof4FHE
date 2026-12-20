@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+
+def compiledPrograms {Ω S : Type} (n : ℕ) (P : Ω → RegisteredProgram S) :=
+  fun o => (P o).compile (n:=n)
+
+end
+end v13_kernel
