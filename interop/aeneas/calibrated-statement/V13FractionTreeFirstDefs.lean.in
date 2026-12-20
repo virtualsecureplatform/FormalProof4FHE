@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+variable (driver : WhirDriver A B)
+abbrev FirstTrees := MaskedTrees × SavedExtension shape1.W
+abbrev FirstOwner (X : Type) := (SharedColumn × X) × FirstTrees
+
+def withFirst (w : World) (get : C → PackedRoot 2) (x : SharedColumn × C) : FirstOwner C :=
+  (x,holdMask w tmp x.1.job,heldRound shape1 (by decide) w tmp.mask (get x.2).checks)
+
+def pointRoot (v : PackedPoint 2) := v.root
+def nonceRoot (v : PackedNonce 2) := v.evaluation.root
+def replyRoot (v : PackedReply 2 shape1.T) := v.nonce.evaluation.root
+def shiftRoot (v : FirstLive) := v.answers.nonce.evaluation.root
+
+def commitStoredFirst (ops : xof.Sponge H R) (s : H) (x : PendingFold × MaskedTrees) :
+    Result (FirstOwner (PackedRoot 2)) := do
+  let (root,tree) ← keepRoot shape1 driver ops s 13#usize x.1.2
+  ok ((x.1.1,root),x.2,tree)
+
+include fr in
+theorem SpongeSpec.Frame.storedFirst (x : PendingFold) :
+    commitStoredFirst Online ops state (withMixedTrees WorldAt tmp x) =
+      carryResult (withFirst tmp WorldAt id)
+        (ok (x.1,PackedRoot.mk x.2 (commitChecked Online WorldAt shape1 x.2))) := by
+  rw [commitStoredFirst,fr.keepRoot shape1 (by decide) Online (depth := 13#usize) rfl
+    (by decide),bind_tc_ok,carryOk]
+  rfl
+end
+end v13_kernel

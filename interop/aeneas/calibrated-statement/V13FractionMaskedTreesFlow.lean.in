@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+
+variable (driver : WhirDriver A B)
+
+theorem etaTrees (batch : PreMasked) :
+    preserveTrees driver.etaWith (withMask w tmp batch) =
+      carryResult (Option.map (withSharedTrees w tmp)) (driver.etaWith batch) := by
+  unfold preserveTrees withMask attachTrees
+  apply carrySomeEq
+  intro x run
+  change (x,holdMask w tmp batch.1.claims) = (x,holdMask w tmp x.job)
+  rw [WhirDriver.etaClaims run]
+
+theorem mixTrees (x : SharedColumn) :
+    preserveTrees mixRecorded (withSharedTrees w tmp x) =
+      carryResult (Option.map (withMixedTrees w tmp)) (mixRecorded x) := by
+  unfold preserveTrees withSharedTrees attachTrees
+  apply carrySomeEq
+  intro y run
+  change (y,holdMask w tmp x.job) = (y,holdMask w tmp y.1.job)
+  rw [mixSource run]
+
+theorem carryMixedTrees (step : C → Result (Option E)) (x : SharedColumn × C) :
+    preserveTrees (carryPacked step) (withMixedTrees w tmp x) =
+      carryResult (Option.map (withMixedTrees w tmp)) (carryPacked step x) := by
+  unfold preserveTrees withMixedTrees attachTrees
+  apply carrySomeEq
+  intro y run
+  change (y,holdMask w tmp x.1.job) = (y,holdMask w tmp y.1.job)
+  rw [packedSource run]
+end
+end v13_kernel

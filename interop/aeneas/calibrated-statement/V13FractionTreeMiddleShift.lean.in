@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+
+variable {b k count u : ℕ} (cfg : RoundShape b k count u)
+    (height : cfg.height ≤ 15) (driver : WhirDriver A B)
+
+variable {depth : Usize} (size : depth.val = cfg.height)
+    (width : cfg.W.val ≤ 8) (src : SumState) (now next : U8)
+theorem shiftedOwner {z : QuadPacket k} {r : PackedReply k cfg.T}
+    (same : r.nonce.evaluation.root.checks = z) :
+    (do
+      let tree := heldRound cfg height w driver.fft z
+      let some shifted ← shiftStored cfg r tree | ok none
+      ok (some (shifted,tree))) =
+      carryResult (Option.map (keptShift cfg height driver w)) (shiftPacked driver cfg r) := by
+  subst z
+  simp only [shiftStoredExact,carryResult]
+  apply stepEq
+  rintro (_|shift) run
+  · rfl
+  have eq := shiftedReply cfg driver run
+  simp only [Option.map_some,keptShift,shiftTree,shiftPolynomial,eq]
+  rfl
+
+include fr size width in
+theorem SpongeSpec.Frame.storedMiddle :
+    runStoredMiddle cfg driver src now next ops state depth =
+      carryResult (Option.map (keptShift cfg height driver WorldAt))
+        (guardedMiddle driver WorldAt src cfg now next) := by
+  unfold runStoredMiddle guardedMiddle
+  apply carrySame
+  rintro (_|z)
+  · rfl
+  simp only [fr.keepRoot cfg height driver size width,rootPacked,bind_tc_ok]
+  apply carrySameAt
+  rintro (_|point) eval
+  · rfl
+  apply carrySameAt
+  rintro (_|nonce) mine
+  · rfl
+  apply carrySameAt
+  rintro (_|reply) draw
+  · rfl
+  apply shiftedOwner cfg height driver
+  rw [replyNonce cfg driver draw,minedPoint driver mine,pointFromRoot cfg driver eval]
+end
+end v13_kernel

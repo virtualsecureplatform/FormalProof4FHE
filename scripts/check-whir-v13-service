@@ -2523,6 +2523,22 @@ def main():
                        "V13FractionTreeReceiptFold.lean.in", "V13FractionRecordedTreesRecords.lean.in",
                        "V13FractionRecordedTreesExact.lean.in", "V13FractionRecordedTreesFinish.lean.in",
                        "V13FractionRecordedTreesSource.lean.in", "V13FractionRecordedTreesCoins.lean.in",
+                       "V13FractionInstallTreesInstall.lean.in", "V13FractionInstallTreesReplace.lean.in",
+                       "V13FractionInstallTreesPass.lean.in", "V13FractionInstallTreesStart.lean.in",
+                       "V13FractionInstallTreesGate.lean.in", "V13FractionInstallTreesFlow.lean.in",
+                       "V13FractionInstallTreesMode.lean.in", "V13FractionMaskedTreesDefs.lean.in",
+                       "V13FractionMaskedTreesMix.lean.in", "V13FractionMaskedTreesFlow.lean.in",
+                       "V13FractionCachedShiftTree.lean.in", "V13FractionCachedShiftHelpers.lean.in",
+                       "V13FractionTreeMiddleHold.lean.in", "V13FractionTreeMiddleShift.lean.in",
+                       "V13FractionTreeFirstDefs.lean.in", "V13FractionTreeFirstCarry.lean.in",
+                       "V13FractionTreeFirstShift.lean.in", "V13FractionTreeTailData.lean.in",
+                       "V13FractionTreeTailTail.lean.in", "V13FractionTreeTailEmit.lean.in",
+                       "V13FractionProvingTreesDriver.lean.in", "V13FractionProvingTreesGate.lean.in",
+                       "V13FractionProvingTreesMix.lean.in", "V13FractionProvingTreesRounds.lean.in",
+                       "V13FractionProvingTreesAttempt.lean.in", "V13FractionProvingTreesSample.lean.in",
+                       "V13FractionSealedTreesSeal.lean.in", "V13FractionSealedTreesProver.lean.in",
+                       "V13FractionSealedTreesKey.lean.in", "V13FractionTreeRateSerial.lean.in",
+                       "V13FractionTreeRateIndexed.lean.in", "V13FractionTreeRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4115,7 +4131,24 @@ def main():
                      "SpongeSpec.Frame.takeBase", "SpongeSpec.Frame.takeMask",
                      "SpongeSpec.Frame.takeFold", "carrySameAt", "SpongeSpec.Frame.recordExact",
                      "finishWithTrees", "SpongeSpec.Frame.treeSourceExact",
-                     "SpongeSpec.Frame.receiveTreesExact"):
+                     "SpongeSpec.Frame.receiveTreesExact", "replaceFourth",
+                     "SpongeSpec.Frame.installsTrees", "carrySomeEq", "WhirDriver.startInstalled",
+                     "claimInstalled", "WhirDriver.beginInstalled", "WhirDriver.proveInstalled",
+                     "WhirDriver.openInstalled", "WhirDriver.modeInstalled", "batchInstalled",
+                     "startTrees", "proveTrees", "postTrees", "keptMode",
+                     "SpongeSpec.Frame.committedMask", "WhirDriver.etaClaims", "mixSource",
+                     "packedSource", "etaTrees", "mixTrees", "carryMixedTrees", "roundSymbols",
+                     "shiftStoredExact", "pointFromRoot", "minedPoint", "replyNonce", "shiftedReply",
+                     "SpongeSpec.Frame.keepRoot", "shiftedOwner", "SpongeSpec.Frame.storedMiddle",
+                     "SpongeSpec.Frame.storedFirst", "heldThrough", "heldEvaluate", "heldMine",
+                     "heldDraw", "heldShift", "SpongeSpec.Frame.storedTail", "tailRetained",
+                     "finishTrees", "retainedBody", "publishedTrees", "SpongeSpec.Frame.treeGates",
+                     "SpongeSpec.Frame.treeCombine", "SpongeSpec.Frame.treeRounds",
+                     "SpongeSpec.Frame.treeAttempt", "SpongeSpec.Frame.treeSample", "sentTrees",
+                     "SpongeSpec.Frame.sendAttempt", "SpongeSpec.Frame.sendSample",
+                     "ServiceConfig.treeKeyExact", "ServiceConfig.treeProduce", "serialTreeEvent",
+                     "registeredTreeSerial", "indexedTreeEvent", "registeredTreeIndexed",
+                     "serialTreeWithAdvice", "indexedTreeWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

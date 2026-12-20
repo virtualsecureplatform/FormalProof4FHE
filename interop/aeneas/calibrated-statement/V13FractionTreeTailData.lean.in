@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+variable (driver : WhirDriver A B)
+
+open WhirHonestSource (Rows)
+abbrev TailOwner := (SharedColumn × RetainedShifts) × OpeningTrees
+abbrev FinalOwner := FinishedProof × OpeningTrees
+
+def stagedTrees (w : World) (tmp : ServiceScratch) (x : SharedColumn) (r : RetainedShifts) :
+    OpeningTrees where
+  base := installedForest w tmp.transforms x.job.installed
+  mask := savedMaskTree w tmp.mask x.job.installed.data.mask
+  first := shiftTree w tmp.mask shape1 (by decide) r.first
+  second := shiftTree w tmp.mask shape2 (by decide) r.second
+  third := shiftTree w tmp.mask shape3 (by decide) r.third
+
+def withTail (w : World) (tmp : ServiceScratch)
+    (x : SharedColumn × RetainedShifts) : TailOwner :=
+  (x,stagedTrees w tmp x.1 x.2)
+
+def withFinal (w : World) (tmp : ServiceScratch) (p : FinishedProof) : FinalOwner :=
+  (p,stagedTrees w tmp p.1 p.2.rounds)
+
+def storedRemaining (ops : xof.Sponge H R) (s : H) (x : FirstOwner FirstLive) :
+    Result (Option TailOwner) := do
+  let a := x.1.2
+  let some (b,second) ← runStoredMiddle shape2 driver a.state 3#u8 2#u8 ops s 12#usize
+    | ok none
+  let some (c,third) ← runStoredMiddle shape3 driver b.state 2#u8 1#u8 ops s 13#usize
+    | ok none
+  let cache := x.2
+  ok (some ((x.1.1,⟨a,b,c⟩),⟨cache.1.1,cache.1.2,cache.2,second,third⟩))
+end
+end v13_kernel

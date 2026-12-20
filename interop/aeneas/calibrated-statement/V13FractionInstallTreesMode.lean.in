@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+def keepMode (driver : WhirDriver A B) (v : GateRecord × TreeRow) (output : C) :=
+  carryResult (Option.map (fun pair : OpenedRecord × C => (attachTrees v.2 pair.1,pair.2)))
+    (driver.modeWith tmp v.1 output)
+
+def withModeTrees (w : World) (fft : Row → FFTBackend) (pair : OpenedRecord × C) :=
+  (openedTrees w fft pair.1,pair.2)
+
+set_option maxHeartbeats 65000 in
+theorem keptMode (driver : WhirDriver A B) (v : GateRecord) (output : C) :
+    keepMode tmp driver (provenTrees w fft v) output =
+      carryResult (Option.map (withModeTrees w fft)) (driver.modeWith tmp v output) := by
+  unfold keepMode provenTrees attachTrees
+  apply carrySomeEq
+  intro x run
+  change ((x.1,installedForest w fft v.1.installed),x.2) =
+    ((x.1,installedForest w fft x.1.1.installed),x.2)
+  rw [(WhirDriver.modeInstalled tmp run).1]
+end
+end v13_kernel
