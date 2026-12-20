@@ -1822,7 +1822,9 @@ def main():
                        "V13FractionBranchLayers.lean.in", "V13FractionBranchStart.lean.in",
                        "V13FractionBranchTerminal.lean.in", "V13FractionBranchBytes.lean.in",
                        "V13FractionBranchRead.lean.in", "V13FractionBranchRun.lean.in",
-                       "V13FractionBranchReturned.lean.in",
+                       "V13FractionBranchReturned.lean.in", "V13FractionBranchBank.lean.in",
+                       "V13FractionBranchPaired.lean.in", "V13FractionBranchExecuted.lean.in",
+                       "V13FractionBranchSamples.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2618,7 +2620,9 @@ def main():
                      "loadedTablesExact", "FracConstruction.pool", "topVectorBack", "bundleTopExact",
                      "FracConstruction.topRun", "FracConstruction.built", "FracSession.collected",
                      "FracFront.topRun", "FracFinal.finishRun", "writtenHeadBytes", "FracRetries.read",
-                     "FracFront.rhoSize", "comparisonReturned", "FracProduction.returned"):
+                     "FracFront.rhoSize", "comparisonReturned", "FracProduction.returned",
+                     "terminalRotationRun", "terminalSwitchingRun", "FracComparisons.executed",
+                     "RetainedStages.sampled"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
