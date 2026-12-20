@@ -1930,6 +1930,80 @@ history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
 
+##### Removing certified gates from the remaining sum
+
+[Frontier.per80](../FormalProof4FHE/TFHE/PBSFrontierPrefix.lean)
+proves the strict $1/80$ turn contract for **2,299 distinct NANDs**
+with arbitrary wiring and joint failure at most $G/2^{40}$ for $G$
+distinct gates. It uses the actual prices of the last eight prefix lengths
+after a geometric estimate through 2,291.
+
+The [profile test](../FormalProof4FHE/TFHE/PBSFrontierProfile.lean)
+uses chronological wire numbers. Group each distinct pair by its
+larger endpoint $v$. Let $d_v$ count pairs in this group and $t_v$
+count all pairs with larger endpoint at most $v$. For each $d_v\ge 2$,
+require $t_v\le k$ or $t_v+d_v\le b$. The following bounds apply
+to lists of distinct pairs, with reversed pairs also treated as duplicates.
+
+| Maximum gates | $k$ | $b$ | Strict radius | Joint failure |
+|---:|---:|---:|---:|---:|
+| 5,176 | 1,912 | 2,304 | $1/69$ | $G/2^{40}$ |
+| 5,117 | 1,865 | 2,252 | $1/55$ | $2^{-40}$ |
+
+In particular, [any prefix of up to $k$ gates](../FormalProof4FHE/TFHE/PBSFrontierSequence.lean)
+can be followed by gates that each read the preceding result on at
+least one side. The other operand may be any earlier wire, including
+the same result again.
+
+[Each individual instruction](../FormalProof4FHE/TFHE/PBSFrontierShape.lean)
+may instead use its own ancestors, ordered chronologically or by
+the structure of the expression, with optional reordering of the
+primary wires. If one such schedule for each gate passes with
+$k=1858$, $b=2244$, the [strict radii](../FormalProof4FHE/TFHE/PBSFrontierTight.lean)
+$1/83,1/84,1/85,1/86$ require at most 5,117, 5,116, 5,114, 5,100
+pairs respectively **in that gate's schedule**. These tests are Lean
+theorems. The list of tests exposed by the command line is separate.
+
+**Which gates still need a concentration argument?** Consider
+$1/d$ with $42\le d\le69$ and a local budget with $p\ge50$, including
+$d=42,44,48,55$. [Sieve](../FormalProof4FHE/TFHE/PBSSieveBase.lean)
+starts after the last prefix already covered by the 2,299-gate
+or 5,176-gate tests. A bound of one also suffices once $G\ge2^{40}$.
+Skip every further gate with an individual certificate. In particular,
+[all the following tests](../FormalProof4FHE/TFHE/PBSFrontierChoices.lean)
+suffice separately.
+
+* At most 2,263 instructions in the deduplicated ancestor schedule.
+* At most 4,138 internal nodes in the unfolded expression, including
+  every gate of depth at most twelve.
+* A schedule of size at most 5,117 passing $(k,b)=(1865,2252)$,
+  including a linked ancestor schedule, or at most 5,111 passing
+  $(1876,2264)$.
+
+Let $N$ be the number still to check. For each of these gates take
+the smallest phase excess from the next section on the actual prefix,
+the ancestor schedule and the expression schedule. The [sum $S$](../FormalProof4FHE/TFHE/PBSSieveInterval.lean)
+of these minima satisfies
+
+$$
+  0\le S\le P_{\rm fail}\le G\,2^{-40}+S-N(2^{-40}-2^{-r}),\qquad r\le p.
+$$
+
+It suffices to prove $S\le N(2^{-40}-2^{-r})$. With $r=41$, a
+[sufficient alternative](../FormalProof4FHE/TFHE/PBSSieveConditional.lean)
+is to bound the sum of minimum collision charges $H/(4c)$ by $N/2^{41}$.
+It also suffices to bound **only the last gate** of each still uncovered
+[ancestor schedule](../FormalProof4FHE/TFHE/PBSSieveCore.lean)
+or each [normalized expression](../FormalProof4FHE/TFHE/PBSSieveForm.lean)
+satisfying the listed structural restrictions. All of these tests
+retain the same underlying key.
+
+For a [linked run](../FormalProof4FHE/TFHE/PBSSieveReserve.lean),
+including repeated self-NANDs, the first 5,176 instructions cost at most
+$4508/2^{40}$ at $1/42$, $1/44$ or $1/48$. Thus for a further $L$ gates
+one can allow $(L+1336)/2^{41}$ in total collision charges on those
+gates. Establishing such a bound uniformly in $L$ remains open.
+
 ##### Counting only the current rotation frame
 
 For **every** fixed NAND list with $G$ instructions, the

@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSOccupancyCertificate
+import FormalProof4FHE.TFHE.PBSSieveReserve
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1399,6 +1399,30 @@ example : Occupancy.allowance [(0,0)] (0,1) 148 159 = (2786:ℝ) * 2^79 :=
 example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : RowLaws stock) :
     Occupancy.phaseDebt t 42 bits rows [(0,0)] (1,1) 190 193 41 = 0 :=
   Occupancy.phase_free _ _ _ _ _ _ _ _ _ (by decide) (by decide) (by decide)
+
+example : ¬ Frontier.fits {(2,1),(2,0)} 0 3 := by decide +kernel
+example : Frontier.fits {(2,1),(2,0)} 0 4 := by decide +kernel
+example : Frontier.fits {(2,1),(2,0),(3,3)} 2 0 := by decide +kernel
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (os : List Op) (h : (Cone.distinct n os).length ≤ 2299) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 80 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Frontier.per80 bits t rows os h
+
+
+example (l : ℕ) : Sieve.number 0 (chain l) ≤ l - 5176 := Sieve.self_count l
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (h : Sieve.enough bits t 42 rows 190 193 100) :
+    Hybrid.goal t 42 bits rows :=
+  Sieve.certify bits t 42 rows Hybrid.budget42 (by decide) (by decide) (by decide) h
+
+example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
+    (rows : RowLaws stock) (h : Sieve.squared bits t 48 rows 148 159) :
+    Hybrid.goal t 48 bits rows :=
+  Sieve.square_test bits t 48 rows Hybrid.budget48 (by decide) (by decide) h
+
 end Conventional
 
 namespace ThreeNand
