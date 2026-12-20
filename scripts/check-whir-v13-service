@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "91ae40185feb59fde27e2e8076ca63b0ef824ab9635de08478d3081aa838c3df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "aa4b397bfb06bc85a86292497e8eab64574e39642b8a8e698afa856f1265c9aa",
+        "v13/rows.rs": "1ca14058803b3cf372abf37aed6c6bafb3af948d53180799985081b3703073cd",
         "v13/rows/session.rs": "3c6762c8f1e07af0a8ac31d516544d74a1cf07d2abdffba4105aac5ca4c3ac8f",
     }
     for name, digest in service_sources.items():
@@ -73,8 +73,8 @@ def lane_source(source):
     if f'let mask_expected = "{vector(mask=True).hex()}";' not in tests:
         raise SystemExit("Update the WHG1 test vector from the registered profile")
     rows = (source / "pcs/src/v13/rows.rs").read_text()
-    helper = rows[rows.index("fn encode(row:"):rows.index("fn tree(")]
-    if hashlib.sha256(helper.encode()).hexdigest() != "d908c615e23dba2fd41e46075ac70104ef9734ed34309a8973041533ba0ba941":
+    helper = rows[rows.index("fn encode(mut row:"):rows.index("fn tree(")]
+    if hashlib.sha256(helper.encode()).hexdigest() != "e60692ac55ccda0ba16c6151abd14b4cb84b7928304b943ec8510f9309f5e782":
         raise SystemExit("Review the scalar row transform and SHAKE256 adapter")
     # The verifier reuses the independently translated lane operations.
     # Check the binding to the extracted WhirField, WhirScale, WhirDomain, WhirMix, WhirWeights and WhirMatrix dictionaries.
@@ -1976,6 +1976,9 @@ def main():
                        "V13FractionArrayCells.lean.in", "V13FractionArrayBody.lean.in",
                        "V13FractionArrayFrames.lean.in", "V13FractionArrayPrepared.lean.in",
                        "V13FractionArrayEvaluations.lean.in", "V13FractionArrayCost.lean.in",
+                       "V13FractionGatherStep.lean.in", "V13FractionGatherPath.lean.in",
+                       "V13FractionGatherWritten.lean.in", "V13FractionGatherLoop.lean.in",
+                       "V13FractionGatherLayout.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2991,7 +2994,10 @@ def main():
                      "accumulatorPassExact", "PbsEvaluation.packed", "PbsEvaluation.publicEncoding",
                      "ServiceConfig.PacketBuild.serialized", "ServiceConfig.serialized",
                      "MeasuredEvaluations.serialized", "EncodedEvaluations.total", "arrayAllowanceExact",
-                     "HostExecution.publicArrays", "LocalCharges.publicArrays"):
+                     "HostExecution.publicArrays", "LocalCharges.publicArrays", "gatherWrite",
+                     "GatherPrefix.set", "CopiedCells.set", "CopiedCells.unique", "gatherComplete",
+                     "gatherRow", "gatherShapeExact", "gatherDimensions", "gatherConstants",
+                     "layoutShape", "rowLayout"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
