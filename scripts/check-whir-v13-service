@@ -47,7 +47,7 @@ def lane_source(source):
     # The lookup itself is translated. Keep the borrowing wrapper linked
     # to the same registry, public key, trace and packet.
     registered = source / "pcs/src/v13/rows/registered.rs"
-    registered_digest = "e33c93fb0783c80952a1f709755111a64903a9df0edec4e7046484b2f8b26487"
+    registered_digest = "bff947349f5b7786318731faa22309542699a7db99636637f25819e013860f1f"
     if hashlib.sha256(registered.read_bytes()).hexdigest() != registered_digest:
         raise SystemExit("Review the local registered prover and its slot binding")
     tables = "pub(super) fn tables(&self) -> &T { &self.tables }"
@@ -61,7 +61,7 @@ def lane_source(source):
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "ccc2ceef76a6ea6568d32cbb2d6c75b5555196cd950d5d21b766e192ed03e10c",
+        "v13/rows/session.rs": "3dc2baf240d6f9fcd22f7e00b1b97c6218d6d163f1811592b1c4e1be3e3a041b",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2270,7 +2270,10 @@ def main():
                        "V13FractionOwnedReplayReturn.lean.in", "V13FractionOwnedReplayCut.lean.in",
                        "V13FractionOwnedReplayMachine.lean.in", "V13FractionOwnedReplayModes.lean.in",
                        "V13FractionOwnedRateSerial.lean.in", "V13FractionOwnedRateIndexed.lean.in",
-                       "V13FractionOwnedRateAdvice.lean.in",
+                       "V13FractionOwnedRateAdvice.lean.in", "V13FractionKeyAdapterLift.lean.in",
+                       "V13FractionKeyAdapterCapped.lean.in", "V13FractionKeyAdapterPrepare.lean.in",
+                       "V13FractionKeyAdapterInvoke.lean.in", "V13FractionKeyAdapterBridge.lean.in",
+                       "V13FractionKeyAdapterEntry.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3607,7 +3610,10 @@ def main():
                      "ServiceConfig.indexedOwned", "PricedReturn.owned", "PricedCut.owned",
                      "MeteredMachine.owned", "ServiceConfig.serialOwners", "ServiceConfig.indexedOwners",
                      "serialOwnerSubset", "registeredOwnerSerial", "indexedOwnerSubset",
-                     "registeredOwnerIndexed", "serialOwnerWithAdvice", "indexedOwnerWithAdvice"):
+                     "registeredOwnerIndexed", "serialOwnerWithAdvice", "indexedOwnerWithAdvice",
+                     "wrapAssoc", "InstallerWrap.capped", "InstallerWrap.prepare",
+                     "InstallerWrap.install", "InstallerWrap.invoke", "InstallerWrap.cached",
+                     "singleWrap", "bankWrap", "serialEntry", "bankEntry"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

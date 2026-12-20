@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped Prepared ProvingKey Client)
+open retry (RetryLimit)
+noncomputable section
+
+variable {T U P D Q V S R K : Type}
+    {small : Installer T P D Q V} {large : Installer U P D Q V} {wrap : T → U}
+    (slot : U64) (pair : P) (salt : Bytes32) (packet : D)
+    (prover : T) (account : control.Account)
+    (slots : Slice (Option (P × Bytes32 × D))) (entries : Slice (Option V)) (index : Usize)
+    (policy : Option RetryLimit) (width : Option Usize)
+    (cache : Prepared V) (client : Client S P D)
+
+variable (key : ProvingKey K R P D Q V) (k : K)
+
+theorem serialEntry (rng : R) :
+    Prepared.serial key cache client index k rng =
+      Prepared.prepare (singleInstaller key k) cache client index none rng := by
+  unfold Prepared.serial
+  rw [(singleWrap key k).cached]
+  cases Prepared.prepare (singleInstaller key k) cache client index none rng <;> rfl
+
+theorem bankEntry (streams : Slice R) :
+    Prepared.bank (control.callerBank R) key cache client index k streams =
+      Prepared.prepare (bankInstaller key k) cache client index (some streams.len) streams := by
+  have view : (control.callerBank R).view streams = ok (streams,fun t => t) := rfl
+  simp only [Prepared.bank,view,bind_tc_ok]
+  rw [(bankWrap key k).cached]
+  cases Prepared.prepare (bankInstaller key k) cache client index (some streams.len) streams <;> rfl
+end
+end v13_kernel
