@@ -24,17 +24,22 @@ local notation "U" => Cone.distinct n os
 def bounds (n g : ℕ) (os : List Op) :=
   ∀ i < os.length, (nodes (expr n os i)).length ≤ g
 
-theorem bound_failure (H : Hybrid.Budget d p q) (hc : fits g k K e m b r)
+theorem bound_failureWith {c : ℝ} (H : Charge.Fee d c) (hc : fits g k K e m b r)
     (hn : bounds n g os) :
-    (P).real (F os) ≤ os.length * (1/2^p + (K*(1/2^e) + Leaf.balance g)) := by
+    (P).real (F os) ≤ os.length * (c + (K*(1/2^e) + Leaf.balance g)) := by
   induction os with
   | nil => simp [Rooted.base bits w d rows]
   | cons o ps ih =>
     have hs := ih (fun i hi => hn (i+1) (Nat.succ_lt_succ hi))
     have hx := rank bits w rows _ (shape n (o::ps) 0).1 hc (hn 0 (Nat.zero_lt_succ _))
-    refine (Expansion.increment bits w d ps o rows H hx).trans ?_
+    refine (Expansion.incrementWith bits w d ps o rows H hx).trans ?_
     rw [List.length_cons,Nat.cast_succ,add_mul,one_mul,add_assoc]
     exact add_le_add hs le_rfl
+
+theorem bound_failure (H : Hybrid.Budget d p q) (hc : fits g k K e m b r)
+    (hn : bounds n g os) :
+    (P).real (F os) ≤ os.length * (1/2^p + (K*(1/2^e) + Leaf.balance g)) :=
+  bound_failureWith bits w d os rows (Charge.hybrid H) hc hn
 
 theorem reduce (hn : bounds n g os) : bounds n g U := by
   intro i hi

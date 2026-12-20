@@ -685,13 +685,14 @@ NANDs of XOR. Wire 5 is their final result.
   relates this event on the numbered wires to the internal evaluator.
   [**Program.correct**](../FormalProof4FHE/TFHE/PBSProgramIndex.lean)
   proves the wire translation for an arbitrary binary operation.
-* [**Compensated.sound**](../FormalProof4FHE/TFHE/PBSCompensatedCheck.lean)
+* [**Inspect.verify**](../FormalProof4FHE/TFHE/PBSInspectCheck.lean)
   proves that acceptance implies the requested bound. Lean checks the
-  actual wire list, the rational estimate and the integer probability
-  charge. The [tests](../FormalProof4FHE/TFHE/PBSCompensatedProgram.lean)
-  include the total gate count, the 1,356-gate estimate, linked
-  wiring, duplicate removal and a local check of each gate's ancestors. Previously
-  accepted bounds remain available via `Margin.sound`.
+  wire list, the rational estimate and the integer probability charge.
+  The [whole-program and expression checks](#a-tighter-radius-for-shared-key-circuits)
+  cover every valid list of at most 2,285 gates or depth at most
+  twelve at `86 per-gate`. The checker also tries duplicate removal
+  and retains the [earlier tests](../FormalProof4FHE/TFHE/PBSCompensatedProgram.lean)
+  for linked wiring and compact ancestor lists.
 * The XOR example passes `84 joint`. [**Compensated.xor84**](../FormalProof4FHE/TFHE/PBSCompensatedGates.lean)
   also proves the Boolean function computed on wire 5. The checker
   rejects `85 joint` for this graph. Rejection means that the available
@@ -722,14 +723,16 @@ immediately preceding result at least once.
 
 | Wiring | Maximum $G$ | Strict radius in turns | Joint upper bound |
 |---|---:|---:|---:|
-| Arbitrary | 1,356 | $1/86$, $1/85$, $1/84$ | $G/2^{40}$, $G/2^{41}$, $G/2^{42}$ respectively |
-| Arbitrary | 1,356 | $1/79$ | $2^{-40}$ |
-| Arbitrary | 595, 189, 62, 21, 7, 2, 1 respectively | $1/80$ through $1/86$ | $2^{-40}$ |
+| Arbitrary, depth at most twelve | Any | $1/86$, $1/85$, $1/84$ | $G/2^{40}$, $G/2^{41}$, $G/2^{42}$ respectively |
+| Arbitrary | 2,285, 2,296, 2,297, 2,298 respectively | $1/86$, $1/85$, $1/84$, $1/83$ | $G/2^{40}$ |
+| Arbitrary | 2,254, 2,253, 2,251, 1,974 respectively | $1/76$ through $1/79$ | $2^{-40}$ |
+| Arbitrary | 598, 189, 62, 21, 7, 2, 1 respectively | $1/80$ through $1/86$ | $2^{-40}$ |
 | Linked | 5,161, 5,174, 5,176 respectively | $1/86$, $1/85$, $1/84$ | $G/2^{40}$ |
 | Linked | 5,164, 5,170, 5,172 respectively | $1/85$, $1/84$, $1/81$ | $G/2^{41}$ |
 | Linked | 5,117, 5,115, 5,107, 1,974 respectively | $1/76$ through $1/79$ | $2^{-40}$ |
 
-See the [gate-count budgets](../FormalProof4FHE/TFHE/PBSCompensatedSuite.lean)
+See the [combined bounds](../FormalProof4FHE/TFHE/PBSEstimateTable.lean),
+[gate-count budgets](../FormalProof4FHE/TFHE/PBSCompensatedSuite.lean)
 and [fixed budgets](../FormalProof4FHE/TFHE/PBSCompensatedExamples.lean).
 [**Compensated.xor84** and **Compensated.adder83**](../FormalProof4FHE/TFHE/PBSCompensatedGates.lean)
 also certify Boolean XOR on four NANDs and integer addition on 18 NANDs
@@ -1926,6 +1929,78 @@ $G/2^{40}$ jointly at **every** length $G$. No condition on full
 history rank or on the mass of safe attractors is used. The bound on
 $R$ is open. Only states from which the first failure is still at
 least one move away and within the finite horizon contribute to it.
+
+##### A tighter radius for shared-key circuits
+
+[**Estimate.twelve86**](../FormalProof4FHE/TFHE/PBSEstimateTable.lean)
+bounds the joint probability of a wrong bit or a radius violation
+at any gate by $G/2^{40}$ at **$1/86$ turn** through depth twelve.
+Here $G$ counts distinct NANDs, and depth counts NANDs from the inputs.
+There is no bound on width or fan-out. The same theorem family gives
+$G/2^{41}$ at $1/85$, $G/2^{42}$ at $1/84$, $G/2^{44}$ at $1/83$
+and $G/2^{45}$ at $1/81$.
+
+For arbitrary depth [**Estimate.ancestors86**](../FormalProof4FHE/TFHE/PBSEstimateTable.lean)
+gives $L/2^{40}$ at $1/86$ for $L$ instructions if the requested
+ancestor slice at every output, including that gate, has at most
+2,251 instructions. At $1/85$ the limit is 2,263. There is no test
+requiring that the ciphertexts be unique, have independent noise
+coefficients or come from different keys.
+
+**Combining the estimates.** On a first failure, each prior NAND
+operand already satisfies its output contract. A primary input read
+by this gate may instead fail its own $1/256$ test. Cover the two
+read positions [even when they coincide](../FormalProof4FHE/TFHE/PBSChargeReads.lean).
+The [new step inequality](../FormalProof4FHE/TFHE/PBSChargeFee.lean)
+for $d\ge55$ uses the proved rotation price $Q_d$ with
+
+$$
+ c_d=2^{-79}+2^{-896}+2^{-630}+2^{-66}+Q_d.
+$$
+
+For a prefix ending in a new gate, its failure probability is bounded
+by the previous probability plus $c_d$ plus the probability of a
+lost comparison on that prefix. This follows from a union bound on
+the first failure and the [guarded rotation estimate](../FormalProof4FHE/TFHE/PBSMarginLocal.lean).
+This step never divides by the chance that earlier gates succeeded.
+The [ancestor argument](#charging-only-the-requested-outputs) and
+[expression argument](#depth-twelve-without-a-width-restriction)
+can both use this step. The bounds using the smaller local cost from
+the uniform-frame calculation remain available at the looser radii.
+
+For $G\le2471$ the [whole-program formula](../FormalProof4FHE/TFHE/PBSEstimatePrefix.lean)
+is $G(c_d+(8-i)2^{-e})$ where $2471-G=4e+i$ and $0\le i<4$.
+The [expression test](../FormalProof4FHE/TFHE/PBSEstimateShape.lean)
+uses $G(c_d+K2^{-e}+2^{-192})$. It can also bound deeper programs.
+The residual $2^{-192}$ is a common upper bound on the numerical
+long-branch term through 4,130 gates.
+
+| Maximum unfolded NAND count at each wire | $K$ | $e$ |
+|---:|---:|---:|
+| 4,130 | 2,066 | 53 |
+| 4,100 | 2,051 | 57 |
+| 3,674 | 1,838 | 113 |
+
+**Executable check.** [**Inspect.verify**](../FormalProof4FHE/TFHE/PBSInspectCheck.lean)
+connects acceptance to the actual numbered-wire failure event. For
+each program the checker tries its length and its distinct count as
+upper bounds on $G$. In each case it tests the whole-program formula
+and the three expression rows. It can round a requested denominator
+up to a proved one and use radius inclusion. The
+[forward wire check](../FormalProof4FHE/TFHE/PBSInspectValid.lean)
+is equivalent to the existing reverse-list evaluator.
+[**Inspect.reflects** and **complete**](../FormalProof4FHE/TFHE/PBSInspectTree.lean)
+prove that the arithmetic count agrees with the unfolded expressions.
+Store zero for a primary and $1+x+y$ for each gate on counts $x,y$.
+Repeated operands contribute twice. Stop the test at the first
+overflow. This avoids constructing expanded trees.
+
+[**Inspect.gate86**](../FormalProof4FHE/TFHE/PBSInspectMonotone.lean)
+and [**Inspect.twelve86**](../FormalProof4FHE/TFHE/PBSInspectScopes.lean)
+prove that every valid list of length at most 2,285 **or** of depth
+at most twelve passes the $1/86$ per-gate check.
+The inherited checks in [**Compensated.sound**](../FormalProof4FHE/TFHE/PBSCompensatedCheck.lean)
+remain available if the new estimates exceed the budget.
 
 ##### Depth twelve without a width restriction
 

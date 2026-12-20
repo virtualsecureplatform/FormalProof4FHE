@@ -42,13 +42,13 @@ theorem rollover (hi : i+1 = a) :
   push_cast
   ring
 
-theorem geometric (H : Hybrid.Budget d p q) (hp : Plan a b)
+theorem geometricWith {c : ℝ} (H : Charge.Fee d c) (hp : Plan a b)
     (hi : i < a) (he : os.length+i+a*e ≤ b) :
-    (P).real (F os) ≤ os.length * (1/2^p + extra a e i) := by
+    (P).real (F os) ≤ os.length * (c + extra a e i) := by
   induction os generalizing e i with
   | nil => simp [base bits t d rows]
   | cons o ps ih =>
-    have ht := prefix_price bits t d rows ps o H hp (e := e) (by omega)
+    have ht := prefix_priceWith bits t d rows ps o H hp (e := e) (by omega)
     rw [List.length_cons,Nat.cast_succ] at ht ⊢
     rw [List.length_cons] at he
     by_cases hx : i+1 < a
@@ -57,6 +57,11 @@ theorem geometric (H : Hybrid.Budget d p q) (hp : Plan a b)
     exact tail_step _ _ _ _ _ (by unfold extra;positivity)
       (rollover (show i+1 = a by omega)) (ih (show 0 < a by omega)
         (by rw [Nat.mul_succ];omega)) ht
+
+theorem geometric (H : Hybrid.Budget d p q) (hp : Plan a b)
+    (hi : i < a) (he : os.length+i+a*e ≤ b) :
+    (P).real (F os) ≤ os.length * (1/2^p + extra a e i) :=
+  geometricWith bits t d rows os (Charge.hybrid H) hp hi he
 end Circuit.Rooted
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

@@ -24,11 +24,16 @@ variable {p q e b m r : ℕ}
 variable {a i g u : ℕ}
 local notation "D" => Cone.distinct n os
 
+theorem distinctWith {c : ℝ} (H : Charge.Fee d c) (hp : Plan a b)
+    (hi : i < a) (he : (D).length+i+a*e ≤ b) :
+    (P).real (F os) ≤ (D).length * (c + extra a e i) :=
+  (measureReal_mono (Profile.compact bits t H.low os)).trans
+    (geometricWith bits t d rows _ H hp hi he)
+
 theorem distinct (H : Hybrid.Budget d p q) (hp : Plan a b)
     (hi : i < a) (he : (D).length+i+a*e ≤ b) :
     (P).real (F os) ≤ (D).length * (1/2^p + extra a e i) :=
-  (measureReal_mono (Profile.compact bits t H.low os)).trans
-    (geometric bits t d rows _ H hp hi he)
+  distinctWith bits t d rows os (Charge.hybrid H) hp hi he
 
 theorem per (H : Hybrid.Budget d p q) (hp : Plan a b)
     (hg : (D).length ≤ g) (hi : i < a) (he : g+i+a*e ≤ b)

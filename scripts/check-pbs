@@ -71,13 +71,37 @@ for ((i=4; i<1356; i++)); do
   fi
 done
 verify_nand stock-circuit 79 joint 2 "${wiring[@]}"
+# Extend the same circuit beyond the previous distinct-gate limit.
+for ((i=1356; i<2285; i++)); do
+  wiring+=("$i,$((i+1))")
+done
+verify_nand stock-circuit 86 per-gate 2 "${wiring[@]}"
+grep -Fq 'Inspect.Passed 2 86 2285' "$tmp/Check.lean"
+# More gates than the whole-graph test. Every output has depth twelve or less.
+wiring=()
+for ((i=0; i<191; i++)); do
+  j=$i
+  for ((k=0; k<12; k++)); do
+    wiring+=("$j,$j")
+    j=$((191+12*i+k))
+  done
+done
+verify_nand stock-circuit 86 per-gate 191 "${wiring[@]}"
+grep -Fq 'Inspect.Passed 191 86 2292' "$tmp/Check.lean"
 # A well-formed but over-budget request must not yield a checked proof.
 "$native" --proof stock-circuit 85 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
 if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
   echo 'Unexpected joint certificate for an over-budget NAND request' >&2
   exit 1
 fi
-grep -q 'Compensated.checkProgram 2 85 1' "$tmp/over"
+grep -q 'Inspect.checkProgram 2 85 1' "$tmp/over"
+sed -En '/^theorem accepted : Inspect\.Passed/ {
+  s/Inspect\.Passed/Inspect.checkProgram/
+  s/ network := .*/ network = false := by decide +kernel/
+  p; q
+}; p' "$tmp/Check.lean" >"$tmp/rejected.lean"
+grep -Fq 'network = false := by decide +kernel' "$tmp/rejected.lean"
+lean "${opts[@]}" "$tmp/rejected.lean"
 compare_cli --proof stock nand
 compare_cli --proof stock-key 315 578 51
 compare_cli --certificate stock xor

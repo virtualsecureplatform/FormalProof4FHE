@@ -3559,6 +3559,8 @@ import FormalProof4FHE.TFHE.PBSRootedProfile
 import FormalProof4FHE.TFHE.PBSRootedWire
 import FormalProof4FHE.TFHE.PBSRootedOrigin
 import FormalProof4FHE.TFHE.PBSRootedStep
+import FormalProof4FHE.TFHE.PBSChargeReads
+import FormalProof4FHE.TFHE.PBSChargeFee
 import FormalProof4FHE.TFHE.PBSRootedIncrement
 import FormalProof4FHE.TFHE.PBSRootedCost
 import FormalProof4FHE.TFHE.PBSRootedGeometric
@@ -3618,6 +3620,16 @@ import FormalProof4FHE.TFHE.PBSBalancedTotal
 import FormalProof4FHE.TFHE.PBSBalancedRank
 import FormalProof4FHE.TFHE.PBSBalancedCheck
 import FormalProof4FHE.TFHE.PBSBalancedTable
+import FormalProof4FHE.TFHE.PBSEstimatePrefix
+import FormalProof4FHE.TFHE.PBSEstimateShape
+import FormalProof4FHE.TFHE.PBSEstimateBudget
+import FormalProof4FHE.TFHE.PBSEstimateTable
+import FormalProof4FHE.TFHE.PBSInspectTree
+import FormalProof4FHE.TFHE.PBSInspectValid
+import FormalProof4FHE.TFHE.PBSInspectPrice
+import FormalProof4FHE.TFHE.PBSInspectCheck
+import FormalProof4FHE.TFHE.PBSInspectScopes
+import FormalProof4FHE.TFHE.PBSInspectMonotone
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

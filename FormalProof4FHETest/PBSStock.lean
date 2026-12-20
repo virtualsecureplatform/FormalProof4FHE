@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSBalancedTable
+import FormalProof4FHE.TFHE.PBSInspectMonotone
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1339,6 +1339,42 @@ example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 72 os)) ≤
       (Cone.distinct n os).length * (1/2^41) :=
   Balanced.twelve72 b t os rows h
+
+example : Charge.Fee 86 (Charge.rate Compensated.at86) :=
+  Charge.quote Compensated.at86 (by decide)
+
+example : Charge.Fee 42 (1/2^190) := Charge.hybrid Hybrid.budget42
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : ∀ i, Layer.depth os i ≤ 12) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 86 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Estimate.twelve86 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 2254) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 76 os)) ≤ 1/2^40 :=
+  Estimate.joint76 b t rows os h
+
+example {n : ℕ} (b : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (os : List Op) (h : (Cone.distinct n os).length ≤ 2285) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t 86 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Estimate.per86 b t rows os h
+
+example : Inspect.globalFit Compensated.at86 2285 2285 := by decide +kernel
+example : Inspect.globalFit Compensated.at86 2286 2286 = false := by decide +kernel
+example : Inspect.globalFit Compensated.at79 1974 1 := by decide +kernel
+example : Inspect.globalFit Compensated.at79 1975 1 = false := by decide +kernel
+example : Inspect.fits 4100 (chain 12) := by decide +kernel
+example : Inspect.fits 4100 (chain 13) = false := by decide +kernel
+example : Inspect.checkProgram 2 84 1 Program.xorNet := by decide +kernel
+example : Inspect.checkProgram 2 85 1 Program.xorNet = false := by decide +kernel
+example : Inspect.checkProgram 1 86 1 [(0,1)] = false := by decide +kernel
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g) (h : g.length ≤ 2285) :
+    Inspect.checkProgram (n+1) 86 g.length g :=
+  Inspect.gate86 g hv h
 end Conventional
 
 namespace ThreeNand

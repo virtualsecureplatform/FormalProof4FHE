@@ -39,9 +39,9 @@ theorem rank (ha : Leaf.accepts k n os) (hc : FanIn.fits k e m)
   exact Leaf.total G k (by positivity) (start hc) (FanIn.order os n)
     ha.2 (he.trans_le (hn.trans hg))
 
-theorem increment (H : Hybrid.Budget d p q) {b : ℝ}
+theorem incrementWith {c : ℝ} (H : Charge.Fee d c) {b : ℝ}
     (h : (P).real (Set.ofPred (Fiber.broke bits w (code T))) ≤ b) :
-    (P).real (F (o::os)) ≤ (P).real (F os) + 1/2^p + b := by
+    (P).real (F (o::os)) ≤ (P).real (F os) + c + b := by
   have hn := nonempty T (positive os o n)
   cases hc : code T with
   | nil => rw [hc] at hn;contradiction
@@ -49,7 +49,12 @@ theorem increment (H : Hybrid.Budget d p q) {b : ℝ}
     refine Rooted.transfer P _ _ (F l) (F (code T))
       (transfer bits w d os o) (preceding bits w d os o a l hc) ?_
     rw [hc] at h ⊢
-    exact Rooted.last bits w d rows l a H h
+    exact H.last bits w rows l a h
+
+theorem increment (H : Hybrid.Budget d p q) {b : ℝ}
+    (h : (P).real (Set.ofPred (Fiber.broke bits w (code T))) ≤ b) :
+    (P).real (F (o::os)) ≤ (P).real (F os) + 1/2^p + b :=
+  incrementWith bits w d os o rows (Charge.hybrid H) h
 
 def compact (k g : ℕ) (t : Term n) :=
   (front t).card ≤ k ∧ (pool t).card ≤ g
@@ -57,9 +62,9 @@ def compact (k g : ℕ) (t : Term n) :=
 def covers (n k g : ℕ) (os : List Op) :=
   ∀ i < os.length, compact k g (expr n os i)
 
-theorem bound_failure (H : Hybrid.Budget d p q) (hc : FanIn.fits k e m)
+theorem bound_failureWith {c : ℝ} (H : Charge.Fee d c) (hc : FanIn.fits k e m)
     (hn : covers n k g os) (hg : g ≤ 5517) :
-    (P).real (F os) ≤ os.length * (1/2^p + (k*(1/2^e) + Leaf.balance g)) := by
+    (P).real (F os) ≤ os.length * (c + (k*(1/2^e) + Leaf.balance g)) := by
   induction os with
   | nil => simp [Rooted.base bits w d rows]
   | cons o ps ih =>
@@ -67,9 +72,14 @@ theorem bound_failure (H : Hybrid.Budget d p q) (hc : FanIn.fits k e m)
     have h := hn 0 (Nat.zero_lt_succ _)
     have hm := fits _ (shape n (o::ps) 0).1 h.1
     have hx := rank bits w _ rows hm hc ((code_length _).trans_le h.2) hg
-    refine (increment bits w d ps o rows H hx).trans ?_
+    refine (incrementWith bits w d ps o rows H hx).trans ?_
     rw [List.length_cons,Nat.cast_succ,add_mul,one_mul,add_assoc]
     exact add_le_add hs le_rfl
+
+theorem bound_failure (H : Hybrid.Budget d p q) (hc : FanIn.fits k e m)
+    (hn : covers n k g os) (hg : g ≤ 5517) :
+    (P).real (F os) ≤ os.length * (1/2^p + (k*(1/2^e) + Leaf.balance g)) :=
+  bound_failureWith bits w d os rows (Charge.hybrid H) hc hn hg
 end Circuit.Expansion
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

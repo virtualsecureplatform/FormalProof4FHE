@@ -40,6 +40,7 @@ lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$out/candidate.lean"
 if [[ $1 == --proof || $1 == --table-proof ]]; then
   export LEAN_PATH="$original_path"
   case "$(head -n 1 "$out/candidate.lean")" in
+    *PBSInspectMonotone) lake build FormalProof4FHE.TFHE.PBSInspectMonotone >&2 ;;
     *PBSCompensatedGates) lake build FormalProof4FHE.TFHE.PBSCompensatedGates >&2 ;;
     *PBSStockExperiment) lake build FormalProof4FHE.TFHE.PBSStockExperiment >&2 ;;
     *PBSTightGates) lake build FormalProof4FHE.TFHE.PBSTightGates >&2 ;;
@@ -49,9 +50,15 @@ if [[ $1 == --proof || $1 == --table-proof ]]; then
   esac
   if ! lake env lean "${opts[@]}" -s 64000 "$out/candidate.lean" >"$out/verify" 2>&1; then
     # Issue a budget rejection only if the kernel also verifies the negative result.
-    if grep -Eq '^theorem accepted : Compensated\.check' "$out/candidate.lean"; then
-      sed -En '/^theorem accepted : Compensated\.check/ { s/ = true :=/ = false :=/; p; q; }; p' \
-        "$out/candidate.lean" >"$out/rejected.lean"
+    if grep -Eq '^theorem accepted : (Compensated\.checkChain|Inspect\.Passed)' "$out/candidate.lean"; then
+      sed -En '
+        /^theorem accepted : Inspect\.Passed/ {
+          s/Inspect\.Passed/Inspect.checkProgram/
+          s/ network := .*/ network = false := by decide +kernel/
+          p; q
+        }
+        /^theorem accepted : Compensated\.checkChain/ { s/ = true :=/ = false :=/; p; q; }
+        p' "$out/candidate.lean" >"$out/rejected.lean"
       if lake env lean "${opts[@]}" -s 64000 "$out/rejected.lean" >"$out/reject-log" 2>&1; then
         echo 'REJECT. The current circuit proof cannot certify the requested radius and budget.' >&2
         exit 1

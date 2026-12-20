@@ -31,17 +31,27 @@ theorem tent : Plan 3 2118 :=
 
 variable {a g : ℕ}
 
+theorem billWith {c : ℝ} (H : Charge.Fee d c) (hp : Plan a b)
+    (hg : (C).length ≤ g) (he : g+a*e ≤ b) :
+    (P).real (F (o::os)) ≤ (P).real (F os) + c + g * (1/2^e) := by
+  obtain ⟨c,r,m,hu,hc⟩ := hp g e he
+  exact (stepWith bits t d rows os o H hc ((Nat.succ_le_succ hg).trans hu)).trans
+    (add_le_add le_rfl (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hg) (by positivity)))
+
 theorem bill (H : Hybrid.Budget d p q) (hp : Plan a b)
     (hg : (C).length ≤ g) (he : g+a*e ≤ b) :
-    (P).real (F (o::os)) ≤ (P).real (F os) + 1/2^p + g * (1/2^e) := by
-  obtain ⟨c,r,m,hu,hc⟩ := hp g e he
-  exact (step bits t d rows os o H hc ((Nat.succ_le_succ hg).trans hu)).trans
-    (add_le_add le_rfl (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hg) (by positivity)))
+    (P).real (F (o::os)) ≤ (P).real (F os) + 1/2^p + g * (1/2^e) :=
+  billWith bits t d rows os o (Charge.hybrid H) hp hg he
+
+theorem prefix_priceWith {c : ℝ} (H : Charge.Fee d c) (hp : Plan a b)
+    (he : (o::os).length+a*e ≤ b) :
+    (P).real (F (o::os)) ≤ (P).real (F os) + c + (o::os).length * (1/2^e) :=
+  billWith bits t d rows os o H hp (properties n (o::os) [0]).2.2 he
 
 theorem prefix_price (H : Hybrid.Budget d p q) (hp : Plan a b)
     (he : (o::os).length+a*e ≤ b) :
     (P).real (F (o::os)) ≤ (P).real (F os) + 1/2^p + (o::os).length * (1/2^e) :=
-  bill bits t d rows os o H hp (properties n (o::os) [0]).2.2 he
+  prefix_priceWith bits t d rows os o (Charge.hybrid H) hp he
 
 theorem base :
     (P).real (F []) = 0 := by
@@ -55,15 +65,20 @@ def fits (n g : ℕ) : List Op → Prop
   | [] => True
   | o::os => fits n g os ∧ (slice n (o::os) [0]).code.length ≤ g
 
-theorem ancestors (H : Hybrid.Budget d p q) (hp : Plan a b)
+theorem ancestorsWith {c : ℝ} (H : Charge.Fee d c) (hp : Plan a b)
     (hg : fits n g os) (he : g+a*e ≤ b) :
-    (P).real (F os) ≤ os.length * (1/2^p + g * (1/2^e)) := by
+    (P).real (F os) ≤ os.length * (c + g * (1/2^e)) := by
   induction os with
   | nil => simp [base bits t d rows]
   | cons o ps ih =>
-    refine (bill bits t d rows ps o H hp hg.2 he).trans ?_
+    refine (billWith bits t d rows ps o H hp hg.2 he).trans ?_
     rw [List.length_cons,Nat.cast_succ,add_mul,one_mul,add_assoc]
     exact add_le_add (ih hg.1) le_rfl
+
+theorem ancestors (H : Hybrid.Budget d p q) (hp : Plan a b)
+    (hg : fits n g os) (he : g+a*e ≤ b) :
+    (P).real (F os) ≤ os.length * (1/2^p + g * (1/2^e)) :=
+  ancestorsWith bits t d rows os (Charge.hybrid H) hp hg he
 end Circuit.Rooted
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
