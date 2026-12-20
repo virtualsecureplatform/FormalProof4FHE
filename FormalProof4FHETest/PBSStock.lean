@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPriorityJoint
+import FormalProof4FHE.TFHE.PBSAcceptScope
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1465,7 +1465,7 @@ set_option maxRecDepth 32000 in
 example : Accept.checkChain 82 5196 5196 40 = true := by decide +kernel
 
 set_option maxRecDepth 32000 in
-example : Accept.checkChain 69 5197 5197 40 = false := by decide +kernel
+example : Accept.checkChain 69 5197 5197 40 = true := by decide +kernel
 
 set_option maxRecDepth 32000 in
 example : Accept.checkChain 84 5189 5189 41 = true := by decide +kernel
@@ -1520,6 +1520,26 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool)
     (rows : RowLaws stock) (os : List Op) (hl : Fiber.linked os) (hg : os.length ≤ 5190) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 os)) ≤ 1/2^40 :=
   Priority.joint78 bits rows t os hl hg
+section
+set_option maxRecDepth 32000
+
+example : Accept.checkChain 83 5239 5239 40 = true := by decide +kernel
+example : Accept.checkChain 69 5240 5240 40 = false := by decide +kernel
+example : Accept.checkChain 84 5234 5234 41 = true := by decide +kernel
+example : Accept.checkChain 85 5230 5230 41 = true := by decide +kernel
+example : Accept.checkChain 86 5228 5228 40 = true := by decide +kernel
+example : Accept.checkChain 86 5229 5229 40 = false := by decide +kernel
+example : Accept.checkChain 76 5197 1 40 = true := by decide +kernel
+example : Accept.checkChain 76 5198 1 40 = false := by decide +kernel
+example : Accept.checkChain 78 5190 1 40 = true := by decide +kernel
+example : Accept.branches [(0,3),(4,0),(1,1),(0,1)] = 2 := by decide +kernel
+example : Accept.supports 82 2048 5196 5196 = true := by decide +kernel
+example : Accept.supports 78 1994 5127 1 = true := by decide +kernel
+example : Accept.supports 78 2048 5127 1 = false := by decide +kernel
+example : Accept.supports 86 2048 5180 5180 = true := by decide +kernel
+
+end
+
 end Conventional
 
 namespace ThreeNand

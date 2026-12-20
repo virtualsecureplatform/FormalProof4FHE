@@ -3,7 +3,7 @@ import Lean.Util.FoldConsts
 open Lean
 unsafe def main : IO Unit := do
   initSearchPath (← findSysroot)
-  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSPriorityJoint}] {} fun env => do
+  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSAcceptScope}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
       if [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History].any (·.isPrefixOf n) then

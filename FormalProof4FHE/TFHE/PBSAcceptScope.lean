@@ -30,7 +30,15 @@ theorem linked_program {n d B : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
     Inspect.equivalent]
   refine Or.inl ⟨⟨decide_eq_true (by omega),hv⟩,?_⟩
   simp only [passes,Bool.or_eq_true,Program.length_program,Bool.and_eq_true,consecutive_iff]
-  exact Or.inl (Or.inl (Or.inr ⟨hl,h⟩))
+  exact Or.inl (Or.inl (Or.inr (Or.inl ⟨hl,h⟩)))
+
+theorem branching_program {n d B : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h : branch d B (Program.program (n+1) g)) : checkProgram (n+1) d B g := by
+  rw [checkProgram,Bool.or_eq_true,Bool.and_eq_true,Bool.and_eq_true,Inspect.valid,
+    Inspect.equivalent]
+  refine Or.inl ⟨⟨decide_eq_true (by omega),hv⟩,?_⟩
+  simp only [passes,Bool.or_eq_true]
+  exact Or.inl (Or.inl (Or.inr (Or.inr h)))
 end Circuit.Accept
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

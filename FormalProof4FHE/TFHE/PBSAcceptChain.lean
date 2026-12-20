@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSNarrowPrefix
+public import FormalProof4FHE.TFHE.PBSPriorityJoint
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -10,8 +10,14 @@ set_option synthInstance.maxSize 4096
 
 namespace Circuit.Accept
 open Double Triple.Dormant
+/-- Choose a binary pivot threshold near the balance of the two
+terms. Soundness for every threshold is checked separately. -/
+def threshold (m : ℕ) := 2510 - (71*(5239-m)+90)/100
+
 def linked (d m : ℕ) (b : ℚ) :=
-  decide (42 ≤ d ∧ d ≤ (Compensated.request d).1) && AngleCount.fits (Compensated.request d).2 m b
+  decide (42 ≤ d ∧ d ≤ (Compensated.request d).1) &&
+    (AngleCount.fits (Compensated.request d).2 m b ||
+      Priority.fits (Compensated.request d).2 (threshold m) 5050 m b)
 
 def checkChain (d g B b : ℕ) : Bool :=
   linked d g ((B:ℚ)/2^b) || Compensated.checkChain d g B b
@@ -21,9 +27,10 @@ variable (rows : RowLaws stock) (t : Twiddles) {d g B b : ℕ}
 theorem by_link {n : ℕ} (bits : Fin (n+1) → Bool) (os : List Op)
     (hl : Fiber.linked os) {q : ℚ} (hc : linked d os.length q) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ (q:ℝ) := by
-  rw [linked,Bool.and_eq_true,decide_eq_true_eq] at hc
-  exact (measureReal_mono (Margin.shrink bits t hc.1.1 hc.1.2 os)).trans
-    (AngleCount.enough_link _ bits rows t hc.2 os hl le_rfl)
+  rw [linked,Bool.and_eq_true,decide_eq_true_eq,Bool.or_eq_true] at hc
+  refine (measureReal_mono (Margin.shrink bits t hc.1.1 hc.1.2 os)).trans ?_
+  exact hc.2.elim (fun h => AngleCount.enough_link _ bits rows t h os hl le_rfl)
+    (fun h => Priority.certified _ bits rows t h os hl le_rfl)
 
 theorem chain_sound {n : ℕ} (bits : Fin (n+1) → Bool) (os : List Op)
     (h : Fiber.linked os) (hg : os.length = g) (hc : checkChain d g B b) :

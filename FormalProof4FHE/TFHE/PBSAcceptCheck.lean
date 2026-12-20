@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSAcceptPrice
+public import FormalProof4FHE.TFHE.PBSAcceptBranch
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
@@ -12,7 +12,7 @@ namespace Circuit.Accept
 open Double Triple.Dormant
 def passes (n d B : ℕ) (os : List Op) :=
   whole d os.length B ||
-    (consecutive os && linked d os.length (Verifier.charge B)) ||
+    ((consecutive os && linked d os.length (Verifier.charge B)) || branch d B os) ||
     Inspect.passes n d B os || whole d (Cone.distinct n os).length B
 
 def checkProgram (N d B : ℕ) (g : List Op) :=
@@ -25,9 +25,10 @@ theorem passes_sound {B : ℕ} (os : List Op) (h : passes n d B os) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ (B:ℝ)/2^40 := by
   simp only [passes,Bool.or_eq_true,Bool.and_eq_true,consecutive_iff] at h
   have hq : (Verifier.charge B:ℝ) = (B:ℝ)/2^40 := by unfold Verifier.charge;push_cast;rfl
-  rcases h with ((hp|⟨hl,hc⟩)|hi)|hp
+  rcases h with ((hp|(⟨hl,hc⟩|hb))|hi)|hp
   · exact (whole_sound bits rows t os (Chronology.size n os) hp).trans_eq hq
   · exact (by_link rows t bits os hl hc).trans_eq hq
+  · exact (branch_sound bits rows t os hb).trans_eq hq
   · exact Inspect.passes_sound bits rows t os hi
   exact (whole_sound bits rows t os le_rfl hp).trans_eq hq
 

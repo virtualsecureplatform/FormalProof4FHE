@@ -525,7 +525,8 @@ private def circuitProof (p : CircuitSpec) (table : Option (List Point))
     | .chain adjacent g d joint =>
       let n := if adjacent then 2 else 1
       let b := if joint then 1 else g
-      let e := if joint || d == 86 || g > 5189 || (d == 85 && g > 5183) then 40 else 41
+      let halfLimit := if d ≤ 83 then 5235 else if d == 84 then 5234 else if d == 85 then 5230 else 0
+      let e := if joint || g > halfLimit then 40 else 41
       let method := if adjacent then "adjacent" else "self"
       let os := if adjacent then "FourStep.adjacent" else "chain"
       let setup := s!"theorem accepted : Accept.checkChain {d} {g} {b} {e} = true := by decide +kernel\n"

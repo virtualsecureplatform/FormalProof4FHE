@@ -3708,11 +3708,6 @@ import FormalProof4FHE.TFHE.PBSNarrowGeometric
 import FormalProof4FHE.TFHE.PBSNarrowQuote
 import FormalProof4FHE.TFHE.PBSNarrowTable
 import FormalProof4FHE.TFHE.PBSNarrowPrefix
-import FormalProof4FHE.TFHE.PBSAcceptChain
-import FormalProof4FHE.TFHE.PBSAcceptPrice
-import FormalProof4FHE.TFHE.PBSAcceptCheck
-import FormalProof4FHE.TFHE.PBSAcceptBound
-import FormalProof4FHE.TFHE.PBSAcceptScope
 import FormalProof4FHE.TFHE.PBSBandsFront
 import FormalProof4FHE.TFHE.PBSBandsPromote
 import FormalProof4FHE.TFHE.PBSBandsEstimate
@@ -3750,6 +3745,12 @@ import FormalProof4FHE.TFHE.PBSPriorityExpense
 import FormalProof4FHE.TFHE.PBSPriorityRange
 import FormalProof4FHE.TFHE.PBSPriorityTable
 import FormalProof4FHE.TFHE.PBSPriorityJoint
+import FormalProof4FHE.TFHE.PBSAcceptChain
+import FormalProof4FHE.TFHE.PBSAcceptPrice
+import FormalProof4FHE.TFHE.PBSAcceptBranch
+import FormalProof4FHE.TFHE.PBSAcceptCheck
+import FormalProof4FHE.TFHE.PBSAcceptBound
+import FormalProof4FHE.TFHE.PBSAcceptScope
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

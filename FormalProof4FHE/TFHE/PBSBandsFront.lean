@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.TFHE.PBSAcceptScope
+public import FormalProof4FHE.TFHE.PBSNarrowPrefix
 @[expose] public section
 namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
 open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
