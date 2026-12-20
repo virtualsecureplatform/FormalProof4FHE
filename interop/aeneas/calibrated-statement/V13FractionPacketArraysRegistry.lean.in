@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+variable {n : ℕ} {H L : Type} (c : ServiceConfig n)
+    (f : xof.Sponge H L) (spec : SpongeSpec f c.x.2)
+    (d : Domain) (msg : retained.Pair) (cache : Slice (Option StoredRecord))
+def ServiceConfig.packetWords (key : Trusted) : Result PacketWords := do
+  let setup ← xof.framed f d
+  let some packet ← (savedGroups key).packet (ForkOracle.Blanket f) digestArrays setup
+    (savedSession key (unpack msg) (tape c.x.2 d))
+    | fail .panic
+  ok packet
+
+include spec in
+theorem ServiceConfig.packetWordsExact :
+    c.packetWords f d msg t =
+      ok (rawPacket (cachedPacket t (unpack msg) (tape c.x.2 d))) := by
+  obtain ⟨s,run,hs⟩ := spec.framed f d
+  have read := spec.fork f hs
+  rw [tapeAsPrefix] at read
+  simp only [packetWords,run,bind_tc_ok,savedPacketExact read]
+
+include spec in
+theorem ServiceConfig.packetDirect :
+    (directRegistry f c.ha c.hg c.x.2 cache).packet_for t d msg =
+      carryResult viewPacket (c.packetWords f d msg t) := by
+  obtain ⟨s,run,hs⟩ := spec.framed f d
+  have read := spec.fork f hs
+  rw [tapeAsPrefix] at read
+  simp only [directRegistry,run,bind_tc_ok,bindPacketExact read,c.packetWordsExact _ f spec,
+    carryOk,rawPacketExact]
+end
+end v13_kernel

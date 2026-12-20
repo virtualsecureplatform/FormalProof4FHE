@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (convert : D → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type}
+    {src : Installer T P D Q V} {dst : Installer T P X Q V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R P X Q V}
+    (k : K) (seed : R) (bank : Slice R) (p : P) (d : D)
+theorem PacketInstaller.invoke (h : PacketInstaller convert src dst) :
+    retry.invoke dst account (packetTable convert slots) entries j policy width prover =
+      retry.invoke src account slots entries j policy width prover := by
+  cases width with
+  | none => exact h.install _ _ _ _ _ _ _
+  | some count =>
+    simp only [retry.invoke]
+    split
+    · rfl
+    exact h.install _ _ _ _ _ _ _
+
+theorem PacketInstaller.cached (h : PacketInstaller convert src dst) :
+    Prepared.prepare dst cache (packetClient convert client) j width prover =
+      Prepared.prepare src cache client j width prover := by
+  simp only [Prepared.prepare,lift,bind_tc_ok,Vec.deref_mut]
+  exact congrArg₂ Bind.bind
+    (h.invoke convert j client.slots.deref client.account cache.entries.deref
+      prover cache.limit width) rfl
+end
+end v13_kernel

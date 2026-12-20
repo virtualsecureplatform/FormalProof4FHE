@@ -41,7 +41,7 @@ def lane_source(source):
     # Keep this review boundary explicit. The separate Rayon trees and the
     # caller that orders the extracted functions are outside the translation.
     base_path = source / "pcs/src/v13/rows/base.rs"
-    base_digest = "18aa1f2632860ac015aeae3ec67db9c40f5cf51ef1f758f0673e4b68a122d43e"
+    base_digest = "8a925e3688e71934956f704118c5e6dc9f69cb4988c0adbe39aea837f91e4e3b"
     if hashlib.sha256(base_path.read_bytes()).hexdigest() != base_digest:
         raise SystemExit("Review the singleton and mask commitments and prover schedule")
     # The lookup itself is translated. Keep the borrowing wrapper linked
@@ -58,9 +58,10 @@ def lane_source(source):
     # path separately from the extracted kernel and verification steps.
     service_sources = {
         "v13.rs": "2d3fff24437a76ea31f9bd1a3740465c11fda9affd15b28f54de9c4ceedc3549",
+        "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
-        "v13/native.rs": "e961307f6baa6a169c39ced94198161fadeb117751c9333f805af9be0a49367c",
-        "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
+        "v13/native.rs": "2f81b3c6e0f74a19362d4678a8a999050e3288c5d71fbac996131e1cf840423a",
+        "v13/rows.rs": "8f24ee1ed5a5a65ecd333c95cc9892aa4b98ca01aab25f6552357e4f9ed4c228",
         "v13/rows/session.rs": "24d787b380ac876a95ee97bd7b3acdf11621e48bcf478e1b620b81a338f30476",
     }
     for name, digest in service_sources.items():
@@ -2384,6 +2385,25 @@ def main():
                        "V13FractionRustHistoryWitness.lean.in", "V13FractionRustHistoryPrefix.lean.in",
                        "V13FractionRustHistoryCoverage.lean.in", "V13FractionRustRateSerial.lean.in",
                        "V13FractionRustRateIndexed.lean.in", "V13FractionRustRateAdvice.lean.in",
+                       "V13FractionPacketArraysImages.lean.in", "V13FractionPacketArraysSetup.lean.in",
+                       "V13FractionPacketArraysRegistry.lean.in", "V13FractionPacketReadArray.lean.in",
+                       "V13FractionPacketReadFields.lean.in", "V13FractionPacketReadPrefix.lean.in",
+                       "V13FractionPacketClientLift.lean.in", "V13FractionPacketClientSlice.lean.in",
+                       "V13FractionPacketClientStep.lean.in", "V13FractionPacketClientSend.lean.in",
+                       "V13FractionPacketClientReply.lean.in", "V13FractionPacketClientRead.lean.in",
+                       "V13FractionPacketClientBack.lean.in", "V13FractionPacketClientCall.lean.in",
+                       "V13FractionPacketProverMake.lean.in", "V13FractionPacketProverPrepare.lean.in",
+                       "V13FractionPacketProverInvoke.lean.in", "V13FractionPacketProverBank.lean.in",
+                       "V13FractionPacketProverPort.lean.in", "V13FractionPacketDispatchDevice.lean.in",
+                       "V13FractionPacketDispatchReply.lean.in", "V13FractionPacketDispatchCall.lean.in",
+                       "V13FractionPacketClockLoop.lean.in", "V13FractionPacketClockRun.lean.in",
+                       "V13FractionPacketClockProgram.lean.in", "V13FractionPacketClockExact.lean.in",
+                       "V13FractionPacketClockReturn.lean.in", "V13FractionPacketHistorySegments.lean.in",
+                       "V13FractionPacketHistoryReturn.lean.in",
+                       "V13FractionPacketHistoryWitness.lean.in",
+                       "V13FractionPacketHistoryPrefix.lean.in",
+                       "V13FractionPacketHistoryCoverage.lean.in", "V13FractionPacketRateSerial.lean.in",
+                       "V13FractionPacketRateIndexed.lean.in", "V13FractionPacketRateAdvice.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3813,7 +3833,32 @@ def main():
                      "Segmented.combined", "collectedSegments", "TimeReceipt.rustReturn",
                      "DirectCut.rust", "DirectCoverage.rust", "RustProgram.initialExact",
                      "serialRustSubset", "registeredRustSerial", "indexedRustSubset",
-                     "registeredRustIndexed", "serialRustWithAdvice", "indexedRustWithAdvice"):
+                     "registeredRustIndexed", "serialRustWithAdvice", "indexedRustWithAdvice",
+                     "bankRecovered", "bankRebuilt", "rawPacketExact", "viewPacketExact",
+                     "rawPacketInjective", "viewPacketInjective", "savedGroupsExact", "savedPacketExact",
+                     "ServiceConfig.packetWordsExact", "ServiceConfig.packetDirect", "packetBankPublic",
+                     "packetLayouts", "packetFrames", "packetInvalidAccumulator",
+                     "PublicEncoding.packetPrefix", "PublicEncoding.packetBytes", "tableLengthEq",
+                     "packetLookup", "packetReplace", "packetFresh", "packetResponseEq",
+                     "PacketBackend.step", "PacketBackend.dispatch", "PacketBackend.issue",
+                     "PacketBackend.execute", "PacketBackend.submit", "packetClientNew",
+                     "installedPacket", "packetClientRead", "ServiceConfig.packetForArrays",
+                     "ServiceConfig.packetTyped", "ServiceConfig.packetBytes",
+                     "ServiceConfig.packetCallExact", "packetQuery", "PacketInstaller.capped",
+                     "PacketInstaller.prepare", "PacketInstaller.install", "PacketInstaller.invoke",
+                     "PacketInstaller.cached", "PacketKey.bankAdapter", "PacketKey.serialEntry",
+                     "PacketKey.bankEntry", "packetProvingKeyExact", "serialArraysExact",
+                     "indexedArraysExact", "ServiceConfig.arrayCommandExact",
+                     "ServiceConfig.compactExecute", "ServiceConfig.compactSubmit",
+                     "ServiceConfig.arraysRead", "ServiceConfig.compactRead",
+                     "ServiceConfig.compactPrepare", "ServiceConfig.compactDispatch", "IssuesMatch.loop",
+                     "clockReceiptInjective", "carryInjective", "IssuesMatch.run",
+                     "ServiceConfig.arrayIssueExact", "ServiceConfig.runArraysExact", "restoreClient",
+                     "DirectService.arrayRestore", "ArrayService.restoreArray", "carryValues",
+                     "arraysReturned", "ServiceConfig.runArraysIff", "arraySegmentsExact",
+                     "RustReturn.arrays", "RustCut.arrays", "RustCoverage.arrays", "serialArraySubset",
+                     "registeredArraySerial", "indexedArraySubset", "registeredArrayIndexed",
+                     "serialArrayWithAdvice", "indexedArrayWithAdvice"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

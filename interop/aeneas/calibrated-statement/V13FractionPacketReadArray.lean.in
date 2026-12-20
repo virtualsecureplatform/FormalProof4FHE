@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = ConcreteNTTGoldTable.Outcome.created tab)
+    (cpu : PBSBackend) (v : Packet)
+theorem packetBankPublic (n : Usize) (d : Fin n.val → Digest) :
+    packetBank n d = publicRootArray n d := by
+  have recover : getArray hashRep.read (publicRootArray n d) = d := by
+    funext i
+    simp [getArray,publicRootArray,baseRead]
+    rfl
+  exact (congrArg (packetBank n) recover.symm).trans (bankRebuilt _)
+end
+end v13_kernel

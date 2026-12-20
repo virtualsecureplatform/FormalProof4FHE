@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R Q Tag : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (P : Ω → ArrayProgram S Q Tag)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n)
+      (freshPlan (compiledPrograms n (fun i => (P i).view.direct.project))) H δH)
+
+variable (ν : Measure (Seed (Ω × (Fin n → R)) n))
+    (rng : WordSamplerBound b fit small m (compiledPrograms n (fun i => (P i).view.direct.project)) μ H ν δR)
+    (d : ArrayProgram S Q Tag) (s : Fin n → Salt)
+
+def ArrayProgram.indexedHistory :=
+  let a := fun i => jobPads (sampledJob m (start i))
+  let c := d.view.direct.project.onPads fit small H s a
+  ∃ xs after, Supplied m start a xs after ∧
+    ∀ tmp dst, ArrayCoverage (d.view.direct.project.public H) d.machine c (c.indexedMaker tmp dst m)
+      s tmp dst m (fun i => i) start (rngBank small) d.advice
+      (fun ops spec => indexedRecords (c.recordKey tmp dst m ops spec))
+      (fun ops spec => indexedArrays (packetProvingKey (c.recordKey tmp dst m ops spec))) b
+      (rngBank small start) d.initial
+
+def indexedArrayFailure := {x : Seed (Ω × (Fin n → R)) n |
+  ¬(P x.1.1).indexedHistory b fit small m x.1.2 H x.2}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem indexedArraySubset :
+    indexedArrayFailure b fit small m P H ⊆
+      indexedRustFailure b fit small m (fun x => (P x).view) H := by
+  rintro x absent ⟨xs,after,draws,all⟩
+  refine absent ⟨xs,after,draws,?_⟩
+  intro tmp dst
+  refine RustCoverage.arrays _ (P x.1.1).machine _ _ _ _ _ _ _ _ _ _ _ _ ?_ (all tmp dst)
+  intro R T f spec
+  exact indexedArraysExact _
+
+include total hash rng in
+theorem registeredArrayIndexed :
+    ServiceRates n b δH δR (ν (indexedArrayFailure b fit small m P H)) := by
+  apply ServiceRates.certify b fit
+  have price := registeredRustIndexed b fit small m (fun x => (P x).view)
+    μ H total hash ν rng
+  exact (measure_mono (indexedArraySubset b fit small m P H)).trans price.pooled
+end
+end v13_kernel

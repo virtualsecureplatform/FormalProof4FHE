@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+abbrev PacketWords := commitments.Packet AuthHash
+
+/-- The outer digest type is a newtype over exactly 64 bytes. -/
+def digestArrays : commitments.Digest AuthHash where
+  bytes := ok
+  pack := ok
+  unpack := ok
+
+def packetBank (n : Usize) (bank : Fin n.val → Digest) : Array AuthHash n :=
+  (arrayRep n hashRep).write bank (fun _ _ => trivial)
+
+theorem bankRecovered {n : Usize} (bank : Fin n.val → Digest) :
+    getArray hashRep.read (packetBank n bank) = bank :=
+  (arrayRep n hashRep).decode bank _
+
+theorem bankRebuilt {n : Usize} (raw : Array AuthHash n) :
+    packetBank n (getArray hashRep.read raw) = raw :=
+  (arrayRep n hashRep).encode raw
+
+def rawPacket (v : Packet) : PacketWords :=
+  ⟨packetBank 16#usize v.1.1,packetBank 13#usize v.1.2.1,packetBank 18#usize v.1.2.2.1,
+    packetBank 25#usize v.1.2.2.2,packetBank 23#usize v.2⟩
+
+def viewPacket (x : PacketWords) : Packet :=
+  packetFromGroups ⟨x.blind,x.switch⟩ ⟨x.plan,x.rotation,x.switching⟩
+
+theorem rawPacketExact (v : Packet) : viewPacket (rawPacket v) = v := by
+  exact congrArg₂ Prod.mk
+    (congrArg₂ Prod.mk (bankRecovered (n := 16#usize) v.1.1)
+      (congrArg₂ Prod.mk (bankRecovered (n := 13#usize) v.1.2.1)
+        (congrArg₂ Prod.mk (bankRecovered (n := 18#usize) v.1.2.2.1)
+          (bankRecovered (n := 25#usize) v.1.2.2.2)))) (bankRecovered (n := 23#usize) v.2)
+
+theorem viewPacketExact (x : PacketWords) : rawPacket (viewPacket x) = x := by
+  change commitments.Packet.mk _ _ _ _ _ =
+    commitments.Packet.mk x.blind x.switch x.rotation x.switching x.plan
+  congr 1 <;> exact bankRebuilt _
+
+theorem rawPacketInjective : Function.Injective rawPacket :=
+  Function.LeftInverse.injective rawPacketExact
+
+theorem viewPacketInjective : Function.Injective viewPacket :=
+  Function.LeftInverse.injective viewPacketExact
+end
+end v13_kernel

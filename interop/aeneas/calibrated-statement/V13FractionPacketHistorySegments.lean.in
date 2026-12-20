@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (p : ArrayMachine S Q A) (r : clock.Ticks) (out : ArrayService T)
+open resources (WeightedCost)
+variable (input : Slice U8) (supplement : U128)
+local notation "Send" => ServiceConfig.arrayIssue c ops arr p
+/-- Segment reports concern the very same device, from the public constructors. -/
+def ArraySegments :=
+  ∀ cache client cuts reply actual,
+    Prepared.new StoredRecord width (some limit) = ok cache →
+    Client.new retained.Pair PacketWords entropy width balance = ok client →
+    Segmented key p.code p.read Send ⟨client,cache,prover⟩ state cuts reply actual →
+    segmentFuel cuts = budget.val →
+    reply = answer ∧ actual = out ∧ segmentTicks cuts = ok (some r) ∧
+      segmentSpent cuts = r.toCounts.total
+
+theorem arraySegmentsExact
+    (run : c.runArrays ops key state limit budget prover entropy balance width arr p =
+      ok ((answer,r),out)) :
+    ArraySegments c ops key state limit budget prover entropy balance width answer arr p r out := by
+  intro cache client cuts reply actual storage start trace size
+  obtain ⟨receipt,⟨sum,whole,cost⟩,_⟩ := trace.combined key p.code p.read Send size
+  simp only [ServiceConfig.runArrays,storage,start,bind_tc_ok,whole] at run
+  cases Result.ok.inj run
+  exact ⟨rfl,rfl,sum,cost.symm⟩
+
+def ArrayService.programCost : Result WeightedCost := do
+  let work ← out.client.work
+  resources.program_cost work r input supplement
+end
+end v13_kernel

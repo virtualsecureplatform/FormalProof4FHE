@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (f : ArrayResume A S) (req : clock.Request A)
+local notation "Compact" => clock.dispatch (ArrayResume.callbacks f)
+  (ServiceConfig.arrayEndpoint c ops arr) (DirectService.arrays service)
+local notation "Logical" => clock.dispatch (Resumption.callbacks (ArrayResume.view f))
+  (ServiceConfig.endpoint c ops port) service
+def withArrays (z : Option S × DirectService T) := (z.1,z.2.arrays)
+
+include spec in
+theorem ServiceConfig.arrayCommandExact (cmd : PublicCall) :
+    c.arrayCommand ops slot service.arrays cmd =
+      carryResult (fun z => (packetReply rawPacket z.1,z.2.arrays))
+        (c.rustCommand ops service slot cmd) := by
+  simp only [arrayCommand,rustCommand,Prepared.impl.entries,bind_tc_ok,DirectService.arrays]
+  refine carryBind (c.packetCallExact ops spec service.cache.entries.deref slot cmd
+    service.client) ?_
+  rintro ⟨_,_⟩
+  rfl
+
+include spec in
+theorem ServiceConfig.compactExecute
+    (cmd : Command retained.Pair retained.RegisteredSubmission) :
+    Compact (.Execute tag slot cmd) =
+      carryResult withArrays (Logical (.Execute tag slot cmd)) := by
+  simp only [clock.dispatch,arrayEndpoint,endpoint]
+  refine carryBind (c.arrayCommandExact ops spec service slot (.typed cmd)) ?_
+  rintro ⟨_|_,_⟩ <;> rfl
+
+include spec in
+theorem ServiceConfig.compactSubmit (x : retained.Pair) (y : retained.ClaimedOutput)
+    (v : Vec U8) :
+    Compact (.Submit tag slot x y v) =
+      carryResult withArrays (Logical (.Submit tag slot x y v)) := by
+  simp only [clock.dispatch,arrayEndpoint,endpoint]
+  refine carryBind (c.arrayCommandExact ops spec service slot (.bytes ⟨x,y,v.deref⟩)) ?_
+  rintro ⟨_|_,_⟩ <;> rfl
+end
+end v13_kernel
