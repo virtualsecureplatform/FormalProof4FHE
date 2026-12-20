@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+theorem chargeLayerStepRun :
+    (chargeLayerStep steps depth (source,retained,mu,i)).run =
+      lanes.collect_layers_loop.body steps.erase depth source retained mu i := by
+  by_cases lt : i < depth
+  · simp only [chargeLayerStep,dite_eq_left lt,Charged.reserve,chargedAtDepth,
+      Charged.step,Charged.optionAt,Charged.endWith,Charged.liftRun,chargedLayerRoundsRun,
+      lanes.collect_layers_loop.body,ite_eq_left lt,(meterDepthExact depth i lt).1,bind_tc_ok]
+    apply stepEq
+    rintro ⟨_|x,t⟩ _
+    · rfl
+    apply stepEq
+    rintro ⟨_|ys,u⟩ _
+    · rfl
+    apply stepEq
+    rintro ⟨_|v,q⟩ _ <;> rfl
+  · simp only [chargeLayerStep,dite_eq_right lt,Charged.liftRun,
+      lanes.collect_layers_loop.body,ite_eq_right lt]
+
+end
+end v13_kernel

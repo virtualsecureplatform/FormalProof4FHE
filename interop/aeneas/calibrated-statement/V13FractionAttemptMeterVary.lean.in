@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable (budget : I → OracleLimits)
+    (body : (x : I) → Charged (budget x) (ControlFlow I A))
+    (rank : I → ℕ) (available : I → OracleLimits)
+
+/-- Nested loops can spend a different number of requests at each
+depth. The available work must fund the current step and reserve the
+entire remainder if it continues. -/
+structure VariableCount : Prop where
+  upfront : ∀ u, budget u ≤ available u
+  step : ∀ u v, (body u).run = ok (cont v) →
+    rank v < rank u ∧ budget u + available v ≤ available u
+
+def variableIteration (s : I × List RequestMark) :
+    Result (ControlFlow (I × List RequestMark) (A × List RequestMark)) := do
+  let (next,entries) ← (body s.1).record
+  match next with
+  | cont v => ok (cont (v,s.2++entries))
+  | done z => ok (done (z,s.2++entries))
+
+end
+end v13_kernel

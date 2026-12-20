@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+def chargedAtDepth (k : Usize) :
+    Charged (unitLimit .scalar + (k.val • unitLimit .scalar + unitLimit .scalar))
+      (ControlFlow (LayerCursor T) (LayerDone T)) :=
+  (steps.alpha source k).step fun entry =>
+    let (ans,beginAt) := entry
+    Charged.optionAt ans (ok (done (none,beginAt))) fun _ =>
+      (chargedLayerRounds steps k (decide (k = depth)) beginAt retained).step fun pair =>
+        let (next,after) := pair
+        Charged.optionAt next (ok (done (none,after))) fun rows =>
+          (steps.mu after k).endWith fun result => do
+            let (last,finish) := result
+            match last with
+            | none => ok (done (none,finish))
+            | some x => ok (cont (finish,rows,x,k))
+
+def chargeLayerStep (s : LayerCursor T) :
+    Charged (layerSpend depth s) (ControlFlow (LayerCursor T) (LayerDone T)) :=
+  if h : s.2.2.2 < depth then
+    Charged.reserve _ (chargedAtDepth steps depth s.1 s.2.1 (meterDepth depth s.2.2.2))
+      (by simp only [layerSpend,ite_eq_left h,le_refl])
+  else
+    Charged.liftRun (ok (done (some (s.2.2.1,s.2.1),s.1))) _
+
+end
+end v13_kernel

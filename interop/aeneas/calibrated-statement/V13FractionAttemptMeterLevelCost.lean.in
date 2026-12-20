@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+theorem layerAccount {u v : LayerCursor T}
+    (lt : u.2.2.2 < depth) (next : v.2.2.2.val = u.2.2.2.val+1) :
+    layerSpend depth u + remainingLayers depth v = remainingLayers depth u := by
+  have bound := layerScalarMono (show u.2.2.2.val + 1 ≤ depth.val from lt)
+  rw [layerScalarCount] at bound
+  funext k
+  simp only [layerSpend,ite_eq_left lt,remainingLayers,next,layerScalarCount,
+    (meterDepthExact depth _ lt).2,Pi.add_apply,Pi.smul_apply,smul_eq_mul]
+  by_cases field : RequestClass.scalar = k <;> simp [unitLimit,field]
+  omega
+
+theorem layerEnough (u : LayerCursor T) :
+    layerSpend depth u ≤ remainingLayers depth u := by
+  by_cases lt : u.2.2.2 < depth
+  · let v : LayerCursor T := (u.1,u.2.1,u.2.2.1,meterDepth depth u.2.2.2)
+    rw [← layerAccount depth (u := u) (v := v) lt (meterDepthExact depth _ lt).2]
+    exact le_self_add
+  · intro k
+    simp [layerSpend,lt]
+
+end
+end v13_kernel

@@ -2074,7 +2074,16 @@ def main():
                        "V13FractionAttemptMeterTableBody.lean.in",
                        "V13FractionAttemptMeterTableRank.lean.in",
                        "V13FractionAttemptMeterTables.lean.in", "V13FractionAttemptMeterDelta.lean.in",
-                       "V13FractionAttemptMeterGkr.lean.in",
+                       "V13FractionAttemptMeterGkr.lean.in", "V13FractionAttemptMeterVary.lean.in",
+                       "V13FractionAttemptMeterVariable.lean.in", "V13FractionAttemptMeterLayer.lean.in",
+                       "V13FractionAttemptMeterLayerEnds.lean.in", "V13FractionAttemptMeterRho.lean.in",
+                       "V13FractionAttemptMeterErase.lean.in", "V13FractionAttemptMeterInner.lean.in",
+                       "V13FractionAttemptMeterRounds.lean.in", "V13FractionAttemptMeterLevel.lean.in",
+                       "V13FractionAttemptMeterLevelCost.lean.in", "V13FractionAttemptMeterAt.lean.in",
+                       "V13FractionAttemptMeterStep.lean.in", "V13FractionAttemptMeterOuter.lean.in",
+                       "V13FractionAttemptMeterCollect.lean.in", "V13FractionAttemptMeterWhen.lean.in",
+                       "V13FractionAttemptMeterRead.lean.in", "V13FractionAttemptMeterTop.lean.in",
+                       "V13FractionAttemptMeterTail.lean.in", "V13FractionAttemptMeterComparison.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3236,7 +3245,14 @@ def main():
                      "realizedScalarLoop", "requestScalarUsage", "chargedScalarRun",
                      "chargedScalarHistory", "debitShiftRun", "debitShiftRank", "chargedShiftRun",
                      "chargedTableRun", "debitTableRun", "debitTablesRank", "chargedTablesRun",
-                     "chargedDeltaRun", "chargedGkrScalarRun", "chargedGkrRun"):
+                     "chargedDeltaRun", "chargedGkrScalarRun", "chargedGkrRun", "variableLoopRun",
+                     "chargedCursorRun", "chargedAlphaRun", "chargedMuRun", "chargedRhoRun",
+                     "layerChargesExact", "chargedRoundBodyRun", "chargedRoundRank",
+                     "chargedLayerRoundsRun", "meterDepthExact", "layerScalarMono", "layerAccount",
+                     "layerEnough", "chargeLayerStepRun", "levelPlan", "chargedCollectionRun",
+                     "chargedCollectedRun", "Charged.afterSomeRun", "loadedCount", "chargedReadRun",
+                     "chargedTopRun", "chargedComparisonEndRun", "branchDrawsCount",
+                     "chargedComparisonRun"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

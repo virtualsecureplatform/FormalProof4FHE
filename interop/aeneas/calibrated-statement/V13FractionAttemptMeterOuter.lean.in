@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+theorem levelPlan :
+    VariableCount (layerSpend depth) (chargeLayerStep steps depth)
+      (fun x => depth.val - x.2.2.2.val) (remainingLayers depth) where
+  upfront := layerEnough depth
+  step := by
+    rintro ⟨src,vs,a,j⟩ next run
+    rw [chargeLayerStepRun,lanes.collect_layers_loop.body] at run
+    split at run
+    · rename_i lt
+      obtain ⟨take,eq⟩ := meterDepthExact depth j lt
+      rw [take,bind_tc_ok] at run
+      obtain ⟨⟨_|x,b⟩,_,rest⟩ := (returnedBind ..).mp run
+      · cases rest
+      obtain ⟨⟨_|ys,c⟩,_,rest⟩ := (returnedBind ..).mp rest
+      · cases rest
+      obtain ⟨⟨_|z,f⟩,_,last⟩ := (returnedBind ..).mp rest
+      · cases last
+      cases last
+      refine ⟨?_,(layerAccount depth lt eq).le⟩
+      dsimp only
+      scalar_tac
+    · cases run
+
+def chargedCollection : Charged (layerScalarCount depth.val • unitLimit .scalar) (LayerDone T) :=
+  let start : LayerCursor T := (source,Vec.with_capacity Four depth,mu,0#usize)
+  Charged.reserve _ (Charged.variableLoop _ _ _ _ (levelPlan steps depth) start) (by
+    simp [remainingLayers,start,layerScalarCount])
+
+theorem chargedCollectionRun :
+    (chargedCollection steps depth source mu).run =
+      lanes.collect_layers steps.erase source depth mu := by
+  unfold lanes.collect_layers lanes.collect_layers_loop
+  apply congrArg (fun body => loop body (source,Vec.with_capacity Four depth,mu,0#usize))
+  funext ⟨s,v,x,k⟩
+  exact chargeLayerStepRun steps depth s v k x
+
+end
+end v13_kernel

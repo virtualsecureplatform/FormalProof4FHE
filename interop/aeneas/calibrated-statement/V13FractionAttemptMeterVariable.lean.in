@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable (budget : I → OracleLimits)
+    (body : (x : I) → Charged (budget x) (ControlFlow I A))
+    (rank : I → ℕ) (available : I → OracleLimits)
+
+theorem variableLoopRun (policy : VariableCount budget body rank available) {u : I} {z : A}
+    (run : loop (fun i => (body i).run) u = ok z) :
+    ∃ log, Within (available u) log ∧
+      ∀ xs, loop (variableIteration budget body) (u,xs) = ok (z,xs++log) := by
+  induction n : rank u using Nat.strong_induction_on generalizing u with
+  | h n ih =>
+    rw [loop] at run
+    cases one : (body u).run with
+    | fail e => rw [one] at run; contradiction
+    | div => rw [one] at run; contradiction
+    | ok r =>
+      rw [one] at run
+      obtain ⟨log,eq,cost⟩ := (body u).valid one
+      cases r with
+      | done out =>
+        cases run
+        subst n
+        refine ⟨log,cost.mono (policy.upfront _),fun xs => ?_⟩
+        rw [loop,variableIteration]
+        simp only [eq,bind_tc_ok]
+      | cont v =>
+        obtain ⟨lt,upper⟩ := policy.step u v one
+        subst n
+        obtain ⟨ys,more,recorded⟩ := ih (rank v) lt run rfl
+        refine ⟨log++ys,(cost.append more).mono upper,fun xs => ?_⟩
+        rw [loop,variableIteration]
+        simp only [eq,bind_tc_ok]
+        rw [recorded,List.append_assoc]
+
+def Charged.variableLoop (policy : VariableCount budget body rank available) (u : I) :
+    Charged (available u) A where
+  run := loop (fun i => (body i).run) u
+  record := loop (variableIteration budget body) (u,[])
+  valid := by
+    intro out h
+    obtain ⟨log,bound,trace⟩ := variableLoopRun budget body rank available policy h
+    exact ⟨log,trace [],bound⟩
+
+end
+end v13_kernel
