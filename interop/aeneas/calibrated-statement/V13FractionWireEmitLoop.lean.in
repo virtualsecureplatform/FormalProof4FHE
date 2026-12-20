@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+variable {writer : transport.Emit A} {f : A → Input}
+    (one : EmitsWire writer f) (xs : Slice A)
+
+include one in
+theorem wireEmitLoop (i : Usize) :
+    Emits (fun v => transport.sequence_loop writer xs v i)
+      ((xs.val.drop i.val).flatMap f) := by
+  generalize e : xs.val.length - i.val = rem
+  induction rem generalizing i with
+  | zero =>
+    have stop : xs.val.length ≤ i.val := by omega
+    rw [List.drop_eq_nil_of_le stop,List.flatMap_nil]
+    refine ⟨rfl,fun v _ => ⟨v,?_,(List.append_nil _).symm⟩⟩
+    dsimp only
+    rw [transport.sequence_loop,loop]
+    simp only [transport.sequence_loop.body,
+      ite_eq_right (show ¬ i < Slice.len xs from Nat.not_lt.mpr stop)]
+  | succ rem ih =>
+    have lt : i.val < xs.val.length := by omega
+    obtain ⟨j,jv,inc⟩ := incBounded i (lt.trans_le xs.property)
+    have hit : Slice.index_usize xs i = ok xs.val[i.val] := by
+      unfold Slice.index_usize
+      rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem lt]
+    have fst := one xs.val[i.val]
+    have snd := ih j (by omega)
+    have both := fst.thenWrite snd
+    rw [List.drop_eq_getElem_cons lt,List.flatMap_cons,← jv]
+    refine ⟨both.1,?_⟩
+    intro v cap
+    obtain ⟨w,hw,ew⟩ := both.2 v cap
+    rw [List.length_append] at cap
+    obtain ⟨z,hz,_⟩ := fst.2 v (by omega)
+    simp only [hz,bind_tc_ok] at hw
+    refine ⟨w,?_,ew⟩
+    dsimp only
+    rw [transport.sequence_loop,loop]
+    simp only [transport.sequence_loop.body,ite_eq_left (show i < Slice.len xs from lt),
+      hit,bind_tc_ok,hz,inc]
+    exact hw
+
+include one in
+theorem wireEmitSeq : Emits (transport.sequence writer xs) (xs.val.flatMap f) := by
+  have h := wireEmitLoop one xs 0#usize
+  change Emits _ ((xs.val.drop 0).flatMap f) at h
+  rw [List.drop_zero] at h
+  exact h
+
+end
+end v13_kernel

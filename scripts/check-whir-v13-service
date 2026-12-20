@@ -58,7 +58,7 @@ def lane_source(source):
     # path separately from the extracted kernel and verification steps.
     service_sources = {
         "v13.rs": "544d7ea9879cdf1be1b436ede47917c4caa431a625ef914735f6eaf85b6e1ec4",
-        "v13/body_bytes.rs": "eef04cc0f58e297ddafb5166a5d12567eb39962d44c9d786804001fdf33f57cc",
+        "v13/body_bytes.rs": "30be64549bd82315090e24334c4c9d405afe117dc61ef1885ba51b6cfaace06f",
         "v13/native.rs": "3a021cc15d6a4036d67515ae09d655c1ddb86a1689e25e2e6b7d7e21f203ad98",
         "v13/rows.rs": "845e62e2028030b06ffa77c567d5c992f832bc387fa7f7c2abc1ddef7f989a84",
         "v13/rows/session.rs": "6b0f94f78c2a4e1436c041c41c90f0fb8322f49c5fdd2d061368549e7082ba40",
@@ -1734,6 +1734,13 @@ def main():
                        "V13FractionWireComplete.lean.in", "V13FractionWireSpelling.lean.in",
                        "V13FractionWireRemainder.lean.in", "V13FractionWireFramed.lean.in",
                        "V13FractionWireChecked.lean.in", "V13FractionWireTyped.lean.in",
+                       "V13FractionWireEmitAtom.lean.in", "V13FractionWireEmitLoop.lean.in",
+                       "V13FractionWireEmitRep.lean.in", "V13FractionWireEmitVectors.lean.in",
+                       "V13FractionWireEmitRecords.lean.in", "V13FractionWireEmitProof.lean.in",
+                       "V13FractionWireEmitBody.lean.in", "V13FractionWireCount.lean.in",
+                       "V13FractionWireSkip.lean.in", "V13FractionWireFrameStep.lean.in",
+                       "V13FractionWireValidFrames.lean.in", "V13FractionWireSerialize.lean.in",
+                       "V13FractionWireIssued.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2398,7 +2405,18 @@ def main():
                      "Recognizes.some", "Recognizes.miss", "Recognizes.no", "Recognizes.congr",
                      "wireComplete", "registeredFields", "wireLimit", "firstString", "bodySpelling",
                      "fieldsSpelling", "wirePartition", "wireRemainder", "wireFramed", "wireResponse",
-                     "ProperTransfer.unique", "wireTyped", "wireMalformed"):
+                     "ProperTransfer.unique", "wireTyped", "wireMalformed", "EmitsWire.encoding",
+                     "Emits.thenWrite", "emitWireDigest", "emitWireU16", "emitWireU32", "emitWireU64",
+                     "wireEmitLoop", "wireEmitSeq", "emitWireArray", "emitWireVec", "emitWireWords",
+                     "emitWireScalars", "emitWireNodes", "emitWirePaths", "emitWireRows", "emitWireMasks",
+                     "emitWireBlocks2", "emitWireBlocks8", "emitWirePutDescriptor", "emitWirePolys",
+                     "emitWireCubics", "emitWireGroups", "emitWireBaseRows", "emitWirePutStage2",
+                     "emitWirePutStage3", "emitWirePutGate", "emitWirePutBase", "emitWirePutOpening2",
+                     "emitWirePutOpening8", "emitWirePutFinal", "emitWirePutProof", "emitWirePutBody",
+                     "wireEmitBody", "wireBodyRoundtrip", "wireCountNone", "wireCountSome", "wireSkip",
+                     "wireFrameStep", "wireValidFrames", "wireFramesEncode", "wireEmitSlice",
+                     "wireEmitFields", "wireSerialize", "DecodedAt.frames", "PayloadCost.serialize",
+                     "PayloadCost.transfer"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

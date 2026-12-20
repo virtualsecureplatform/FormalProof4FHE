@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem emitWireNodes :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit ArrayU864.Insts.V13_kernelTransportEmit)
+      (fun x => wireList wireHash ((vectorRep hashRep).read x)) :=
+  emitWireVec hashRep wireHash _ emitWireDigest
+
+theorem emitWirePaths :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit (alloc.vec.Vec.Insts.V13_kernelTransportEmit ArrayU864.Insts.V13_kernelTransportEmit))
+      (fun x => wireList (wireList wireHash) ((vectorRep (vectorRep hashRep)).read x)) :=
+  emitWireVec (vectorRep hashRep) (wireList wireHash) _ emitWireNodes
+
+theorem emitWireRows :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit (transferWords 4#usize))
+      (fun x => wireList wireScalar ((vectorRep scalarRep).read x)) :=
+  emitWireVec scalarRep wireScalar _ (emitWireWords 4#usize)
+
+theorem emitWireMasks :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit (transferWords 16#usize))
+      (fun x => wireList (array raw) ((vectorRep (arrayRep 16#usize rawRep)).read x)) :=
+  emitWireVec (arrayRep 16#usize rawRep) (array raw) _ (emitWireWords 16#usize)
+
+theorem emitWireBlocks2 :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit (transferScalars 2#usize))
+      (fun x => wireList (array wireScalar) ((vectorRep (arrayRep 2#usize scalarRep)).read x)) :=
+  emitWireVec (arrayRep 2#usize scalarRep) (array wireScalar) _ (emitWireScalars 2#usize)
+
+theorem emitWireBlocks8 :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit (transferScalars 8#usize))
+      (fun x => wireList (array wireScalar) ((vectorRep (arrayRep 8#usize scalarRep)).read x)) :=
+  emitWireVec (arrayRep 8#usize scalarRep) (array wireScalar) _ (emitWireScalars 8#usize)
+
+theorem emitWirePutDescriptor :
+    EmitsWire body.Descriptor.Insts.V13_kernelTransportEmit
+      (fun x => wireGroup (descriptorRep.read x)) := by
+  intro x
+  have emitted := (emitWireDigest x.tree).thenWrite
+      ((emitWireU32 x.slot).thenWrite
+      (emitWireU32 x.count))
+  simp only [wireGroup,descriptorRep,List.append_assoc]
+  exact emitted
+
+theorem emitWirePolys (n : Usize) :
+    EmitsWire (Array.Insts.V13_kernelTransportEmit n (transferScalars 3#usize))
+      (fun x => array wirePoly ((arrayRep n polyRep).read x)) :=
+  emitWireArray polyRep wirePoly _ (emitWireScalars 3#usize) n
+
+theorem emitWireCubics (n : Usize) :
+    EmitsWire (Array.Insts.V13_kernelTransportEmit n (transferScalars 4#usize))
+      (fun x => array (array wireScalar) ((arrayRep n fourRep).read x)) :=
+  emitWireArray fourRep (array wireScalar) _ (emitWireScalars 4#usize) n
+
+theorem emitWireGroups :
+    EmitsWire (Array.Insts.V13_kernelTransportEmit 4#usize body.Descriptor.Insts.V13_kernelTransportEmit)
+      (fun x => array wireGroup ((arrayRep 4#usize descriptorRep).read x)) :=
+  emitWireArray descriptorRep wireGroup _ emitWirePutDescriptor 4#usize
+
+theorem emitWireBaseRows :
+    EmitsWire (Array.Insts.V13_kernelTransportEmit 4#usize
+      (alloc.vec.Vec.Insts.V13_kernelTransportEmit (transferWords 4#usize)))
+      (fun x =>
+        let xs : Fin 4 → List WhirMultiProof.Quartic := (arrayRep 4#usize (vectorRep scalarRep)).read x
+        wireList wireScalar (xs 0) ++ (wireList wireScalar (xs 1) ++
+          (wireList wireScalar (xs 2) ++ wireList wireScalar (xs 3)))) := by
+  apply (emitWireArray (vectorRep scalarRep) (wireList wireScalar) _ emitWireRows 4#usize).encoding
+  intro x
+  rw [← wireReadArray,wireFourItems x]
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  rfl
+
+end
+end v13_kernel
