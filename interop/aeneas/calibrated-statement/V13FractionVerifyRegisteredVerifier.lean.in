@@ -1,0 +1,131 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+variable {D E : Type} (engine : WhirDriver D E)
+    (backend : engine.Refines ((slot.2 slot.1).2))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (frames : ForkFrames) (weights : EqWords) (table : CoreTable) (left right : PackedWords)
+    (packet : WhirHonestStreamDesign.Request)
+local notation "Path" => RegisteredFields t p A B
+
+local notation "ResultAt" => RequestBuilt t p v built cpu fft slot engine backend
+  (f := f) frames weights table left right
+
+
+open WhirMultiCompose (Verifier)
+open WhirHonestParentChecked (accepted)
+open WhirDynamicScript (bit)
+open WhirConcreteV13Protocol (job)
+local notation "Full" => job v p
+local notation "DecoderAt" => WhirDynamicLocal.decoder t config Full Pkt
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "Configure" => WhirMultiNative.configured t (Prod.fst p) (Prod.snd p)
+    A B config (v 0) (v 1) (v 2) (NativeJob.m Full) (NativeJob.tail Full) (NativeJob.u Full)
+variable (ha hg : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+
+local notation "Driver" => SourceAtSlot t p v built cpu fft slot engine backend (f := f)
+    frames weights table left right
+
+local notation "PreparedAt" => CacheAtSlot t p v built cpu fft slot engine backend (f := f)
+    frames weights table left right
+local notation "Validate" => checkVerifier (WhirDriver.live engine) (WhirDriver.challenge engine)
+  (WhirDriver.fork engine) (WhirDriver.domain engine) (WhirDriver.desc engine) frames ha hg
+
+
+/-- One installed verifier supports all subsequent candidates in its
+own slot. The constructor and proof refer to the very same private job. -/
+structure VerifiedAt (h : Bind) (job : FrozenJob) (fields : body.Fields)
+    (price : SenderBill) (ids : Nonces) (trials : ℕ) : Prop where
+  sent : prove t v p slot = some packet
+  issued : ResultAt packet h fields price ids trials
+  paid : PayloadCost fields packet price ids trials
+  source : PreparedAt packet ha hg br ks h job fields price ids trials job.finish (Validate job)
+  output : job.output = Expected
+  report : ∃ r, Validate job Expected fields = ok (some r)
+  accepts : Validates packet fields job.finish Expected (Validate job) Pass
+
+local notation "InstalledAt" => VerifiedAt t p v built cpu fft slot engine backend (f := f)
+  frames weights table left right
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 159000 in
+include shape in
+theorem registeredVerifier (key : FixedPublic t) (frame : FrameMatch frames profile)
+    (h : Bind) (prepared : SlotIssued t p v slot h) :
+    ∃ packet job fields price ids trials,
+      InstalledAt packet ha hg br ks h job fields price ids trials := by
+  obtain ⟨ready,submitted,sent⟩ := prepared
+  obtain ⟨fields,price,ids,trials,ending,check,path,costs,source,equal⟩ := verifyAtSlot
+    t p v built cpu fft slot engine backend shape frames weights table left right
+    submitted ha hg br ks key frame h ready sent
+  have report := sourceAccepts t p v built cpu fft slot engine backend (f := f)
+    frames weights table left right submitted ha hg br ks h source
+  obtain ⟨job,made,output,last,run⟩ := cacheAtSlot t p v built cpu fft slot engine backend
+    (f := f) frames weights table left right submitted ha hg br ks h source report
+  subst ending check
+  exact ⟨submitted,job,fields,price,ids,trials,sent,path,costs,made,output,report,equal⟩
+
+end
+end v13_kernel
