@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork OracleWork Volume WorkBound)
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (w : ServiceWork) (retry : U64) (fees : OracleWork)
+    {v : Volume} {x y : U128}
+
+structure OracleReport : Prop where
+  run : w.oracle_bound retry = ok fees
+  starts : fees.attempts.val = allowedAttempts w retry
+  commands : fees.commands.val = 280411292 * fees.attempts.val
+  input : fees.input_bytes.val = 26426908934 * fees.attempts.val
+  output : fees.output_bytes.val = 17945938888 * fees.attempts.val
+  blocks : fees.rate_blocks.val = 283138884 * fees.attempts.val
+  tests : fees.nonce_tests.val = 279969792 * fees.attempts.val
+  trials : fees.scalar_trials.val = 5472 * fees.attempts.val
+
+theorem BudgetFits.localStarts (h : BudgetFits w) :
+    ∃ a, w.installations + UScalar.cast .U128 retry = ok a ∧
+      a.val = allowedAttempts w retry ∧ a.val < 2^65 := by
+  have slots := h.fresh
+  have cap := U128.max_eq
+  have upper : retry.val < 2^64 := by scalar_tac
+  have cast : (UScalar.cast .U128 retry).val = retry.val := by
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  obtain ⟨a,add,na⟩ := workSum w.installations (UScalar.cast .U128 retry) (by omega)
+  rw [cast] at na
+  exact ⟨a,add,na,by omega⟩
+
+theorem oracleProduct (k a : U128) (small : k.val < 2^35) (count : a.val < 2^65) :
+    ∃ y, k * a = ok y ∧ y.val = k.val * a.val := by
+  have hi := Nat.mul_lt_mul_of_lt_of_lt small count
+  have cap := U128.max_eq
+  exact paidProduct k a (by omega)
+end
+end v13_kernel

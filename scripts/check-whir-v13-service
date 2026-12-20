@@ -57,11 +57,11 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "b8ac1107633c2dc429fae408c456a007c3ac64761bdf531c7ddbee31559e8e5e",
+        "v13.rs": "cb663d437ac10040f44041e9b3e48f13c2158b3cbac8acc909be5d625cf7ece8",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
         "v13/rows.rs": "1d95c87df47e34a1b1599a4014f7715daac074b160f643916bb31ff3d4b11b45",
-        "v13/rows/session.rs": "3c6762c8f1e07af0a8ac31d516544d74a1cf07d2abdffba4105aac5ca4c3ac8f",
+        "v13/rows/session.rs": "18398fb79e32f09d2dd141abd640405a95dc5d03ea5cfd3c4e3617061eb5e63b",
     }
     for name, digest in service_sources.items():
         if hashlib.sha256((source / "pcs/src" / name).read_bytes()).hexdigest() != digest:
@@ -2167,7 +2167,9 @@ def main():
                        "V13FractionAttemptPeakStep.lean.in", "V13FractionAttemptPeakConsume.lean.in",
                        "V13FractionAttemptPeakInvariant.lean.in", "V13FractionAttemptPeakChain.lean.in",
                        "V13FractionAttemptPeakSamples.lean.in", "V13FractionAttemptPeakSource.lean.in",
-                       "V13FractionAttemptPeakFinal.lean.in",
+                       "V13FractionAttemptPeakFinal.lean.in", "V13FractionCappedOracleTerms.lean.in",
+                       "V13FractionCappedOracleLocal.lean.in", "V13FractionCappedOracleTotal.lean.in",
+                       "V13FractionCappedOracleReport.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3413,7 +3415,9 @@ def main():
                      "inputComparison", "inputBranches", "bankTailBound", "returnedVeilSuffix",
                      "returnedStageMsg", "veilStageLength", "inputVeilStep", "inputVeil",
                      "rotationTailBound", "switchingTailBound", "inputSamples", "inputSource",
-                     "attemptedPeak", "measuredReceipt", "registeredAllowance"):
+                     "attemptedPeak", "measuredReceipt", "registeredAllowance", "BudgetFits.localStarts",
+                     "oracleProduct", "BudgetFits.oracle", "OracleReport.size", "costCarry",
+                     "checkerDomain", "cappedBudget.covers", "BudgetFits.capped"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
