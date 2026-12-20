@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (u : R) (start : Fin n → R)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (key : WhirHonestNativePublic.Trusted) (prog : ServiceMachine S) (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+
+local notation "Schedule" => serviceSchedule key prog
+def ServiceConfig.pricedSerial :=
+  ∃ slots l last y rem after closed meter t count rest bill,
+    HostExecution (c.forSalts slots) Serial Schedule b u fuel state l last y rem after
+      closed meter t count ∧
+    SerialLedger m u after meter t ∧
+    MeteredMachine key prog c Serial slots seq rest bill tmp dst m
+      (fun _ => ()) (fun _ => none) (fun _ => u) (fun f => f ())
+      meter fuel state last y b rem u after
+      l closed t count ∧
+    ∀ retry : U64, CappedPrefix c Serial Schedule meter fuel state last y b rem u after
+      l closed t count retry slots seq rest bill ∧
+      ∃ js, LocalCharges c Serial b retry u
+        ((c.forSalts slots).liveMemory y (tickets c.small (tried y) retry after)
+          (rest ++ []) ⟨rem,closed,meter⟩) js ∧
+        StreamReport m (fun _ => ()) retry (fun _ => u) js (fun _ => after) meter
+
+include total in
+theorem ServiceConfig.pricedSerialIff :
+    c.pricedSerial tmp dst m u key prog b seq fuel state ↔
+    c.machineSerial tmp dst m u key prog b seq fuel state := by
+  constructor
+  · rintro ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,machine,caps⟩
+    exact ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,
+      machine.coverage key prog c Serial s seq rest bill tmp dst m _ _ _ _,caps⟩
+  rintro ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,history,caps⟩
+  refine ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,?_,caps⟩
+  apply history.metered key prog c Serial s seq rest bill tmp dst m _ _ _ _
+    (fun i => (caps i).1)
+  exact serialInvoiced c s seq rest bill tmp dst m total
+end
+end v13_kernel
