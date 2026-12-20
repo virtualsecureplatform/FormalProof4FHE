@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+inductive SessionStep : Sessions n → U128 → SessionEvent n → Sessions n → U128 → Prop where
+  | prefixRead {a credit rem} (msg : Input) (len : ℕ)
+      (paid : read credit = ok (some rem)) :
+      SessionStep a credit (.prefixRead msg len (bytes c.x.2 msg 0 len)) a rem
+  | remote {a credit rem} (k : Fin n) (act : Cmd ServiceRequest) (rep : Reply) (ls : SeedLog)
+      (idx : Usize) (atSlot : idx.val = k.val) (salt : Bytes32)
+      (call : dispatch (c.backend a) c.trusted credit (image c.small (c.slots a)) idx
+        (c.usedSalt a k salt act) act =
+          ok (some rep,rem,image c.small (c.slots (remoteUpdate a k act))))
+      (obs : c.observation a k act rep) (recorded : c.audit a k act rep ls) :
+      SessionStep a credit (.remote k act rep ls) (remoteUpdate a k act) rem
+  | prepared {a credit} {k : Fin n} {p f q code paid ids draws}
+      (localRun : Preparation c a k p f q code) (work : PayloadCost code q paid ids draws) :
+      SessionStep a credit (.prepared k p f q code paid ids draws)
+        (Function.update a k (.ready p f q code)) credit
+
+theorem ServiceConfig.prefixRead (msg : Input) (len : ℕ) (funds : 2 ≤ b.val) :
+    ∃ rem, SessionStep c z b (.prefixRead msg len (bytes c.x.2 msg 0 len)) z rem := by
+  obtain ⟨rem,paid,_⟩ := debit b 2#u128 funds
+  exact ⟨rem,.prefixRead msg len (by simp only [read,paid])⟩
+
+include hj in
+theorem ServiceConfig.remote (known : c.consistent z) (funds : (reserve cmd).val ≤ b.val) :
+    ∃ rep ls rem, SessionStep c z b (.remote i cmd rep ls) (remoteUpdate z i cmd) rem ∧
+      dispatch Driver TrustedAt b Image j (c.usedSalt z i s cmd) cmd =
+        ok (some rep,rem,image c.small (c.slots (remoteUpdate z i cmd))) := by
+  obtain ⟨rem,paid,_⟩ := debit b (reserve cmd) funds
+  obtain ⟨rep,call,obs⟩ := c.funded z i j hj b rem s cmd known paid
+  obtain ⟨ls,recorded⟩ := c.collect z i cmd rep obs
+  exact ⟨rep,ls,rem,.remote i cmd rep ls j hj s call obs recorded,call⟩
+
+theorem ServiceConfig.localRun (p : Pair) (h : z i = .bound p)
+    (ready : ReadyJob TrustedAt p Coins c.built c.cpu (c.slot i) c.ha c.hg) :
+    ∃ f q code paid ids draws, SessionStep c z b (.prepared i p f q code paid ids draws)
+        (Function.update z i (.ready p f q code)) b := by
+  obtain ⟨f,q,code,prep⟩ := c.prepare z i p h ready
+  obtain ⟨paid,ids,draws,work⟩ := prep.closed.paid
+  exact ⟨f,q,code,paid,ids,draws,.prepared prep work⟩
+
+end
+end v13_kernel

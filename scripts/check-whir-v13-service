@@ -1696,7 +1696,13 @@ def main():
                        "V13FractionServiceCorrect.lean.in", "V13FractionServiceState.lean.in",
                        "V13FractionServiceChange.lean.in", "V13FractionServiceFunded.lean.in",
                        "V13FractionServiceAccepted.lean.in", "V13FractionServicePrepare.lean.in",
-                       "V13FractionServiceReplay.lean.in",
+                       "V13FractionServiceReplay.lean.in", "V13FractionServiceLog.lean.in",
+                       "V13FractionServiceCollect.lean.in", "V13FractionServiceEvent.lean.in",
+                       "V13FractionServiceStep.lean.in", "V13FractionServiceStepWork.lean.in",
+                       "V13FractionServiceStable.lean.in", "V13FractionServiceHistory.lean.in",
+                       "V13FractionServiceResources.lean.in", "V13FractionServiceDelivery.lean.in",
+                       "V13FractionServiceOccupancy.lean.in", "V13FractionServiceCapacity.lean.in",
+                       "V13FractionServiceConcat.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2320,7 +2326,19 @@ def main():
                      "ServiceConfig.funded", "ServiceConfig.accepted", "submitSalt", "submitPreserves",
                      "imageLength", "ServiceConfig.acceptedDispatch", "ServiceConfig.prepare",
                      "Preparation.lookup", "Preparation.install", "ServiceConfig.replay",
-                     "Preparation.submit"):
+                     "Preparation.submit", "ResponseRun.record", "noResponses", "RecordedResponse.budget",
+                     "ResponseAllowance.append", "checksAt_le", "ServiceConfig.auditCost",
+                     "ServiceConfig.collect", "SessionEvent.priceEq", "ServiceConfig.prefixRead",
+                     "ServiceConfig.remote", "ServiceConfig.localRun", "SessionStep.consistent",
+                     "SessionStep.debit", "SessionStep.responses", "SessionStep.correct",
+                     "updatePreserves", "SessionStep.keeps", "PreservesReady.thenKeep",
+                     "ServiceConfig.stillCanonical", "sessionCons", "sessionPrice",
+                     "SessionHistory.registry", "SessionHistory.balance", "SessionHistory.meter",
+                     "SessionHistory.resources", "DeliveryCost.add", "DeliveryCost.bounds",
+                     "SessionStep.delivery", "SessionHistory.delivery", "occupancyUpdate",
+                     "SessionStep.occupancy", "SessionHistory.tally", "capacityAt",
+                     "SessionHistory.capacity", "SessionHistory.append", "SessionStep.shared",
+                     "SessionHistory.shared"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

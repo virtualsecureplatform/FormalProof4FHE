@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+/-- Ghost records include private evidence and the verifier's log.
+Only the reply or the requested bytes reach the remote continuation. -/
+inductive SessionEvent (n : ℕ) where
+  | prefixRead (msg : Input) (len : ℕ) (data : Input)
+  | remote (slot : Fin n) (cmd : Cmd ServiceRequest) (rep : Reply) (ls : SeedLog)
+  | prepared (slot : Fin n) (p : Pair) (frozen : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+      (bill : SenderBill) (ids : Nonces) (trials : ℕ)
+
+/-- Local preparation has a separate ledger. A remote submission always
+reserves the full price, including on missing or mismatched inputs. -/
+def SessionEvent.price : SessionEvent n → ℕ
+  | .prefixRead .. => 2
+  | .remote _ cmd .. => (reserve cmd).val
+  | .prepared .. => 0
+
+def SessionEvent.responses : SessionEvent n → SeedLog
+  | .remote _ _ _ ls => ls
+  | _ => []
+
+def SessionEvent.runs (a : Sessions n) : SessionEvent n → ℕ
+  | .remote k act .. => checksAt a k act
+  | _ => 0
+
+def SessionEvent.attempts : SessionEvent n → ℕ
+  | .remote _ cmd .. => submissions cmd
+  | _ => 0
+
+def SessionEvent.simple : SessionEvent n → ℕ
+  | .prefixRead .. | .remote _ (.Register _) .. => 1
+  | _ => 0
+
+def SessionEvent.proofs : SessionEvent n → ℕ
+  | .prepared .. => 1
+  | _ => 0
+
+def SessionEvent.sender : SessionEvent n → SenderBill
+  | .prepared _ _ _ _ _ paid .. => paid
+  | _ => ⟨0,0,0,0⟩
+
+def SessionEvent.searches : SessionEvent n → ℕ
+  | .prepared _ _ _ _ _ _ ids _ => proofAttempts ids
+  | _ => 0
+
+def SessionEvent.draws : SessionEvent n → ℕ
+  | .prepared _ _ _ _ _ _ _ trials => trials
+  | _ => 0
+
+def SessionEvent.payloadSize : SessionEvent n → ℕ
+  | .prepared _ _ _ _ code .. => (fieldsBytes code).length
+  | _ => 0
+
+theorem SessionEvent.priceEq (e : SessionEvent n) :
+    e.price = 2*e.simple + 110580000000001*e.attempts := by
+  cases e with
+  | remote _ act _ _ => cases act <;> simp only [price,attempts,simple,submissions,Nat.mul_zero,Nat.zero_add,
+      Nat.mul_one,Nat.add_zero] <;> rfl
+  | _ => rfl
+
+end
+end v13_kernel

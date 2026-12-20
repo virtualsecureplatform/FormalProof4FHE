@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+variable (w : World) (job : FrozenJob) (code : body.Fields)
+    (check : OutputWords → body.Fields → Result (Option WhirReport))
+    (submitted : OutputWords) (msg : body.Fields)
+
+
+/-- Same ordered checked program as the response proof, retaining its log
+for addition across calls. -/
+def RecordedResponse (decision : Bool) (ls : SeedLog) :=
+  ∃ look par bl dr, ResponseEvidence look par (w := w) job.prior job.finish bl dr
+    job.output code check ∧
+    ∃ x a, check submitted msg = ok x ∧ x.isSome = decision ∧
+      SeedRun w (checkedProgram look par job.prior job.finish bl dr job.output submitted msg) a ls ∧
+      Option.Rel (reportRead par bl dr msg.body) x a ∧ responseCap.Within ls
+
+theorem ResponseRun.record {d : Bool}
+    (run : ResponseRun w job code check submitted msg d) :
+    ∃ ls, RecordedResponse w job code check submitted msg d ls := by
+  obtain ⟨look,par,bl,dr,ev,x,a,ls,h⟩ := run
+  exact ⟨ls,look,par,bl,dr,ev,x,a,h⟩
+
+open WhirNativeFractionVerifyMeter (rateBlocks)
+def ResponseAllowance (k : ℕ) (ls : SeedLog) :=
+  BelowBill ls (7336*k) (3049837*k) (443928*k) (136 * (29446*k))
+
+theorem noResponses (k : ℕ) : ResponseAllowance k [] :=
+  ⟨Nat.zero_le _,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _⟩
+
+theorem RecordedResponse.budget {d : Bool} {ls : SeedLog}
+    (run : RecordedResponse w job code check submitted msg d ls) : ResponseAllowance 1 ls := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,fee⟩ := run
+  rw [responseCharges] at fee
+  change BelowBill ls 7336 3049837 443928 4004681 at fee
+  refine ⟨fee.callsLe,fee.sentLe,fee.readLe,?_⟩
+  have block := fee.blockLe
+  omega
+
+theorem ResponseAllowance.append {j k : ℕ} {xs ys : SeedLog} (l : ResponseAllowance j xs)
+    (r : ResponseAllowance k ys) : ResponseAllowance (j+k) (xs++ys) := by
+  simp only [ResponseAllowance,Nat.mul_add]
+  exact BelowBill.add l r
+
+end
+end v13_kernel
