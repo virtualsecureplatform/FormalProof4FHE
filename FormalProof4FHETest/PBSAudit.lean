@@ -13,6 +13,44 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitStrata : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.second,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.neighbors,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.tail,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.restrict,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.price,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.band,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.stratified,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.point,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.neighbor,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.with_cut,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.charge,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.peel,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.group,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.ordered_price,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.orderly,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.single,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.prefix_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.geometric,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.all,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.pos,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.length_cost,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.distinct,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per83,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per84,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per85,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per86,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.joint76,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.joint77,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.joint78,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.tail_bound,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.at2506,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per79,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.price_mono,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.cost_mono]
+
 private def pbsAuditCircuitOpening : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Opening.next,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Opening.cached,
@@ -377,6 +415,9 @@ private def pbsAuditCircuitAccept : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.cost_mono,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate86,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate80,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.at_radius,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate79,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.gate84,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.preserved,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.twelve86,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Accept.linked_program]
@@ -5242,6 +5283,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitStrata,
     pbsAuditCircuitOpening,
     pbsAuditCircuitCascade,
     pbsAuditCircuitLifetime,

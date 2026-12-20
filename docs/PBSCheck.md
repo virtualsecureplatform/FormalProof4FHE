@@ -690,8 +690,10 @@ NANDs of XOR. Wire 5 is their final result.
   proves that acceptance implies the requested bound. Lean checks the
   wire list, the rational estimate and the integer probability charge.
   The [whole-program check](../FormalProof4FHE/TFHE/PBSAcceptBound.lean)
-  accepts every valid list of up to 2,466 gates at `80 per-gate` or
-  2,452 at `86 per-gate`. It tries the raw count first. A
+  accepts every valid list of up to
+  [2,506 gates](#charging-rare-histories-at-each-cutoff) at `79 per-gate`,
+  2,505 at `84 per-gate` or 2,496 at `86 per-gate`.
+  It tries the raw count first. A
   [linked list](#charging-the-observed-number-of-eliminations) also gets the
   chain estimate, including in the numbered format. The
   [branching check](../FormalProof4FHE/TFHE/PBSAcceptBranch.lean)
@@ -2309,6 +2311,63 @@ is at most the linked estimate below plus $(b-2)2^{-e}$.
 The table uses $m=9$, $e=46$ for the first four rows and
 $e=56,58,61$ respectively for the last three. The counts concern
 the proof order. No ciphertext is generated a second time.
+
+##### Charging rare histories at each cutoff
+
+The [arbitrary wiring bounds](../FormalProof4FHE/TFHE/PBSStrataTable.lean)
+and [eight-prefix refinement](../FormalProof4FHE/TFHE/PBSStrataPrefix.lean)
+hold for the same word model, with one shared key and no further
+randomness. Let $G$ count distinct NAND requests after caching.
+The event covers a wrong bit or a failure of the strict radius at
+**any** output. Arbitrary fan-out, repeated operands and reconvergence
+are allowed.
+
+| Maximum $G$ | Strict radius | Joint failure |
+|---:|---:|---:|
+| 2,506 | $1/79$ | $G/2^{40}$ |
+| 2,505 | $1/84$ | $G/2^{40}$ |
+| 2,504 | $1/85$ | $G/2^{40}$ |
+| 2,496 | $1/86$ | $G/2^{40}$ |
+| 2,472 | $1/76$ | $2^{-40}$ |
+| 2,471 | $1/77$ | $2^{-40}$ |
+| 2,470 | $1/78$ | $2^{-40}$ |
+
+Fix the ring tape and earlier history. Let $X_t$ be the fraction
+of probes hitting the target set at the newest endpoint, counted
+only on a live history where both selected earlier neighbors pass
+density cutoff $t$. There are at most $2^w$ targets for $w$ earlier
+edges. Keep the square **inside** the expectation over histories in
+the [two-probe argument](#counting-the-difference-of-two-probes).
+This gives the [second moment](../FormalProof4FHE/TFHE/PBSStrataSecond.lean)
+
+$$
+ \mathbb E X_t^2\le 2^w 2^{2t+2}2^{-2721}.
+$$
+
+For a live history missing either cutoff at $t$, call the event
+$A_t$. The [marginal tail and union bound](../FormalProof4FHE/TFHE/PBSStrataTail.lean)
+give $\Pr(A_t)\le 2^{28-t}$. Pointwise,
+$X_{t+2}\le X_t+\mathbf1_{A_t}X_{t+2}$. Cauchy–Schwarz bounds the
+last expectation by $\sqrt{\Pr(A_t)\mathbb E X_{t+2}^2}$.
+No condition on the joint law of the neighbors is needed.
+[Induction](../FormalProof4FHE/TFHE/PBSStrataBands.lean) gives
+$\mathbb E X_t\le2^{-h}$ for $w+t+2h\le2687$. Use the original
+bound through $t=32$, then split the budget equally between the
+old cutoff and the additional histories. For one earlier neighbor,
+the [separate count](../FormalProof4FHE/TFHE/PBSStrataDiagonal.lean)
+uses the proved density second moment $2^4$.
+
+For $g$ remaining edges with $d$ incident to the newest endpoint
+the [group charge](../FormalProof4FHE/TFHE/PBSStrataPeel.lean)
+$d\,2^{27-i}+2^{-k}$ now suffices for $i\ge63$ and
+$g+d+i+2k\le2665$. With $i=e+28$, $k=e+1$, a rooted list of
+length $m$ costs at most $m/2^e$ for $m+3e\le2634$, $e\ge35$.
+The [geometric sum](../FormalProof4FHE/TFHE/PBSStrataQuote.lean)
+is $G(c+(6-j)2^{-e})$ for $e=\lfloor(2634-G)/3\rfloor$ and
+$j=(2634-G)\bmod3$, where $c$ is the local charge. Summing the
+last eight prefixes separately proves the first row. Exceeding
+a cutoff only rules out that particular calculation. The argument
+still pays for the possibility of losing a switch translation.
 
 ##### Counting the difference of two probes
 

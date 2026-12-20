@@ -22,7 +22,7 @@ unsafe def main : IO Unit := do
     IO.println s!"{roots.size} roots, {out.size} declarations"
     (← IO.getStdout).flush
     let checked ← (← mkEmptyEnvironment).toKernelEnv.replay out
-    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Opening.per84] do
+    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Strata.per79] do
       unless (checked.find? n).isSome do throw <| IO.userError s!"unchecked {n}"
     IO.println "Fresh kernel replay of the certificate dependency closure passed"
     (← IO.getStdout).flush

@@ -35,26 +35,41 @@ theorem cost_mono : Monotone (Narrow.cost Q) := by
   intro l m h
   exact mul_le_mul (Nat.cast_le.mpr h) (price_mono Q h) (Narrow.pos Q l) (by positivity)
 
-theorem gate86 {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
-    (h : g.length ≤ 2452) : checkProgram (n+1) 86 g.length g := by
+theorem at_radius {n d m : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h : g.length ≤ m) (hc : 42 ≤ d ∧ d ≤ (Compensated.request d).1 ∧
+       55 ≤ (Compensated.request d).1 ∧ m ≤ 2529)
+    (hs : Strata.each (Compensated.request d).2 m ≤ 1/2^40) :
+    checkProgram (n+1) d g.length g := by
   rw [checkProgram,Bool.or_eq_true,Bool.and_eq_true,Bool.and_eq_true,Inspect.valid,
     Inspect.equivalent]
   refine Or.inl ⟨⟨decide_eq_true (by omega),hv⟩,?_⟩
   simp only [passes,Bool.or_eq_true,Program.length_program]
   refine Or.inl (Or.inl (Or.inl ?_))
-  rw [whole,Bool.or_eq_true,Bool.and_eq_true,Narrow.cost]
-  exact Or.inr ⟨decide_eq_true ⟨by decide,by decide,by decide,by omega⟩,
-    decide_eq_true (Inspect.enough _ _ ((price_mono _ h).trans (by decide +kernel)) le_rfl)⟩
+  rw [whole,Bool.or_eq_true,Bool.or_eq_true,Bool.and_eq_true,Strata.cost]
+  exact Or.inl (Or.inr ⟨decide_eq_true ⟨hc.1,hc.2.1,hc.2.2.1,h.trans hc.2.2.2⟩,
+    decide_eq_true (Inspect.enough _ _ ((Strata.price_mono _ h).trans hs) le_rfl)⟩)
+
+theorem gate86 {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h : g.length ≤ 2496) : checkProgram (n+1) 86 g.length g :=
+  at_radius g hv h (by decide) (by decide +kernel)
+
+theorem gate84 {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h : g.length ≤ 2505) : checkProgram (n+1) 84 g.length g :=
+  at_radius g hv h (by decide) (by decide +kernel)
 
 theorem gate80 {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
-    (h : g.length ≤ 2466) : checkProgram (n+1) 80 g.length g := by
+    (h : g.length ≤ 2505) : checkProgram (n+1) 80 g.length g :=
+  at_radius g hv h (by decide) (by decide +kernel)
+
+theorem gate79 {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g)
+    (h : g.length ≤ 2506) : checkProgram (n+1) 79 g.length g := by
   rw [checkProgram,Bool.or_eq_true,Bool.and_eq_true,Bool.and_eq_true,Inspect.valid,
     Inspect.equivalent]
   refine Or.inl ⟨⟨decide_eq_true (by omega),hv⟩,?_⟩
   simp only [passes,Bool.or_eq_true,Program.length_program]
   refine Or.inl (Or.inl (Or.inl ?_))
-  rw [whole,Bool.or_eq_true]
-  exact Or.inl (decide_eq_true ⟨by decide,by decide,h,le_rfl⟩)
+  rw [whole,Bool.or_eq_true,Bool.or_eq_true]
+  exact Or.inl (Or.inl (decide_eq_true ⟨by decide,by decide,h,le_rfl⟩))
 end Circuit.Accept
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

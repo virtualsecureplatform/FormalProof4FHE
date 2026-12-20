@@ -1474,11 +1474,11 @@ set_option maxRecDepth 32000 in
 example : Accept.checkChain 85 5183 5183 41 = true := by decide +kernel
 
 example : Accept.whole 80 2466 2466 = true := by decide +kernel
-example : Accept.whole 80 2467 2467 = false := by decide +kernel
+example : Accept.whole 80 2467 2467 = true := by decide +kernel
 example : Accept.whole 77 2420 1 = true := by decide +kernel
-example : Accept.whole 77 2421 1 = false := by decide +kernel
+example : Accept.whole 77 2421 1 = true := by decide +kernel
 example : Accept.whole 86 2452 2452 = true := by decide +kernel
-example : Accept.whole 86 2453 2453 = false := by decide +kernel
+example : Accept.whole 86 2453 2453 = true := by decide +kernel
 
 example : Accept.checkProgram 2 84 1 [(0,1),(0,2),(1,2),(3,4)] = true := by decide +kernel
 example : Accept.checkProgram 2 85 1 [(0,1),(0,2),(1,2),(3,4)] = false := by decide +kernel
@@ -1624,6 +1624,29 @@ example {n : ℕ} (t : Stockham.Twiddles) (bits : Fin (n+1) → Bool) (rows : Ro
     (hg : (Cone.distinct n (xs++ys)).length ≤ 5228) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 (xs++ys))) ≤ 1/2^40 :=
   Opening.joint78 bits rows t ys xs hs hp hg
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (t : Stockham.Twiddles)
+    (rows : RowLaws stock) (os : List Op) (h : (Cone.distinct n os).length ≤ 2506) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 79 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  Strata.per79 bits t rows os h
+
+example : Strata.cost Compensated.at76 2472 ≤ 1/2^40 := by decide +kernel
+example : 1/2^40 < Strata.cost Compensated.at76 2473 := by decide +kernel
+example : Strata.each Compensated.at84 2505 ≤ 1/2^40 := by decide +kernel
+example : 1/2^40 < Strata.each Compensated.at84 2506 := by decide +kernel
+example : Strata.exactTail (Charge.rate Compensated.at79) 2498 8 ≤ (2506:ℚ)/2^40 :=
+  by decide +kernel
+example : (2507:ℚ)/2^40 < Strata.exactTail (Charge.rate Compensated.at79) 2499 8 :=
+  by decide +kernel
+example : Accept.whole 79 2506 2506 = true := by decide +kernel
+example : Accept.whole 79 2507 2507 = false := by decide +kernel
+example : Accept.whole 84 2505 2505 = true := by decide +kernel
+example : Accept.whole 84 2506 2506 = false := by decide +kernel
+example : Accept.whole 86 2496 2496 = true := by decide +kernel
+example : Accept.whole 86 2497 2497 = false := by decide +kernel
+example : Accept.whole 77 2471 1 = true := by decide +kernel
+example : Accept.whole 77 2472 1 = false := by decide +kernel
 end Conventional
 
 namespace ThreeNand
