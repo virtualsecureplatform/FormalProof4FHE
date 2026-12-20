@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+include law in
+theorem WhirDriver.Refines.start : e.startWith tmp = startRecorded w tmp := by
+  funext
+  unfold startWith startRecorded
+  rw [oracleForkChild law.access,oracleGateLinear law.stream,law.descriptor]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.beginGate : e.beginWith tmp = beginRecorded w tmp := by
+  funext
+  unfold beginWith beginRecorded
+  refine congrArg₂ Bind.bind (congrFun (law.start tmp) _) ?_
+  funext x
+  cases x <;> rfl
+
+include law in
+theorem WhirDriver.Refines.prove : e.proveWith tmp = proveRecorded w tmp := by
+  funext
+  unfold proveWith proveRecorded
+  rw [oracleInstalled law.stream,law.descriptor]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.openGate : e.openWith tmp = openRecorded w tmp := by
+  funext
+  unfold openWith openRecorded
+  rw [oracleOpen law.stream,law.descriptor]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.mode {M : Type} :
+    e.modeWith tmp (M := M) = openWithMode w tmp := by
+  funext
+  unfold modeWith openWithMode
+  refine congrArg₂ Bind.bind (congrFun (law.openGate tmp) _) ?_
+  funext x
+  cases x <;> rfl
+
+include law in
+theorem WhirDriver.Refines.eta : e.etaWith = etaRecorded w tmp := by
+  funext
+  unfold etaWith etaRecorded
+  rw [oracleEta law.stream,law.descriptor]
+  rfl
+
+end
+end v13_kernel

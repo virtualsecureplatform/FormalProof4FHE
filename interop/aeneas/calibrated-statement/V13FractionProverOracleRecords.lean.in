@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+def WhirDriver.startWith (e : WhirDriver D X) (a : ActiveRows) : Result (Option (RecordedClaims × LinearWords)) := do
+  let v := a.data
+  let child ← fork_child e.fork e.domain v.pre a.finish (gameFrames profile)
+  let some (br,ks) ← groupedColumns v.l.groups v.r.groups v.l.delta v.r.delta tmp.blind tmp.switch
+    | ok none
+  let pair ← lanes.lookup_claims (a.words 1) (a.words 2) br ks
+  let bl := shortPair pair 0
+  let dr := shortPair pair 1
+  let some receipt ← gate_linear e.live e.domain child e.desc 9#usize bl dr | ok none
+  return some (⟨a,br,ks,bl,dr⟩,receipt)
+
+def WhirDriver.proveWith (e : WhirDriver D X) (v : RecordedGate) : Result (Option (RecordedClaims × GatePackage)) := do
+  let a := v.claims.installed
+  let some out ← installedRounds e.live e.domain e.desc (a.words 0) a.gs.deref
+    (a.words 3) v.linear.1 v.first v.linear.2.2 tmp.equality tmp.core | ok none
+  return some (v.claims,⟨v.linear.2.1,v.column,out⟩)
+
+def WhirDriver.openWith (e : WhirDriver D X) (x : RecordedClaims × GatePackage) : Result (Option (RecordedClaims × OpenResult)) := do
+  let a := x.1.installed
+  let v := a.data
+  let some r ← installedOpen e.live e.domain e.desc v.p v.l v.r v.pl v.pr x.1.br x.1.ks
+    v.rot v.sw a.gs.deref a.words tmp.a tmp.b (some x.2) | ok none
+  return some (x.1,r)
+
+def WhirDriver.etaWith (e : WhirDriver D X) (x : PostedBatch × Digest) : Result (Option SharedColumn) := do
+  let b := x.1
+  let some u ← sendEta e.live e.domain e.desc b.claims.installed.finish x.2
+    b.values b.result | ok none
+  return some ⟨b.claims,x.2,u⟩
+
+
+def WhirDriver.beginWith (e : WhirDriver D X) (a : ActiveRows) : Result (Option RecordedGate) := do
+  let some x ← e.startWith tmp a | ok none
+  firstClaim x
+
+def WhirDriver.modeWith {M : Type} (e : WhirDriver D X)
+    (x : RecordedClaims × GatePackage) (m : M) :
+    Result (Option ((RecordedClaims × OpenResult) × M)) := do
+  let some r ← e.openWith tmp x | ok none
+  return some (r,m)
+
+end
+end v13_kernel

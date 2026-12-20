@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable {A M B : Type} (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+
+def incrementalDriver (w : World) (e : WhirDriver D X) : RegisteredStages A M B where
+  «record» := initial
+  install := installRecorded w tmp dst
+  begin_gate := e.beginWith tmp
+  prove := e.proveWith tmp
+  «open» := e.modeWith tmp
+  batch := batchRecorded
+  commit_mask := maskRecorded w tmp
+  sample_eta := e.etaWith
+  mix := mixRecorded
+  first_fold := carryPacked (fun z => checkPacked e z shape1)
+  commit pair := ok (pair.1,⟨pair.2,commitChecked e w shape1 pair.2⟩)
+  evaluate := carryPacked (pointPacked e shape1)
+  mine := carryPacked (guardedNonce e 4#u8 3#u8)
+  draw := carryPacked (replyPacked e shape1)
+  shift := carryPacked (shiftPacked e shape1)
+  remaining_shifts := carryPacked (guardedRemaining e w)
+  finish := carryPacked (guardedFinish e)
+  emit := publish
+
+include law in
+theorem incrementalExact (fft : e.fft = tmp.mask) :
+    incrementalDriver tmp dst initial publish w e = guardedDriver w tmp dst initial publish := by
+  have same : commitChecked e w shape1 = commitChecked (gameDriver w e.fft) w shape1 := rfl
+  unfold incrementalDriver
+  rw [law.beginGate tmp,law.prove tmp,law.mode tmp,law.eta tmp,law.checks,same,
+    law.point shape1,law.nonce,law.reply shape1,driverShift (w := w) shape1,
+    law.remaining,law.finish,fft]
+  rfl
+
+end
+end v13_kernel

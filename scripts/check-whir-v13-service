@@ -2046,6 +2046,11 @@ def main():
                        "V13FractionLeafHashLengths.lean.in", "V13FractionLeafHashPass.lean.in",
                        "V13FractionLeafHashQuartic.lean.in", "V13FractionLeafHashPlan.lean.in",
                        "V13FractionLeafHashTotal.lean.in", "V13FractionLeafHashLink.lean.in",
+                       "V13FractionProverOracleGates.lean.in", "V13FractionProverOracleTables.lean.in",
+                       "V13FractionProverOracleChain.lean.in", "V13FractionProverOraclePartial.lean.in",
+                       "V13FractionProverOracleEngine.lean.in", "V13FractionProverOracleEnd.lean.in",
+                       "V13FractionProverOracleRecords.lean.in", "V13FractionProverOracleUse.lean.in",
+                       "V13FractionProverOracleDriver.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3171,7 +3176,21 @@ def main():
                      "maskFrameLength", "extensionFrameLength", "joinFrameLength", "SpongeSpec.basePass",
                      "SpongeSpec.maskPass", "SpongeSpec.quarticWidth", "SpongeSpec.extensionPass",
                      "StandaloneTree.account", "proofTreeCounts", "registeredExtensionBill",
-                     "registeredTreeBill"):
+                     "registeredTreeBill", "oracleGateRoundsLoopBody", "oracleGateRoundsLoop",
+                     "oracleGateRounds", "oracleWhirMineLoopBody", "oracleWhirMineLoop", "oracleWhirMine",
+                     "oracleGkrScalar", "oracleGkrDraw", "oracleLookupChild", "oracleLiveShiftLoopBody",
+                     "oracleLiveShiftLoop", "oracleLiveShift", "oracleLiveTable",
+                     "oracleLiveTablesLoopBody", "oracleLiveTablesLoop", "oracleLiveTables",
+                     "oracleLiveDelta", "oracleLiveChainLoopBody", "oracleLiveChainLoop",
+                     "oracleLiveChain", "oracleLiveVeil", "oracleRounds", "oracleInstalled", "oracleOpen",
+                     "oracleEta", "oracleCheckedRounds", "oracleSearch", "WhirDriver.Refines.descriptor",
+                     "WhirDriver.Refines.checks", "WhirDriver.Refines.point", "WhirDriver.Refines.seek",
+                     "WhirDriver.Refines.nonce", "WhirDriver.Refines.indices", "WhirDriver.Refines.reply",
+                     "driverShift", "WhirDriver.Refines.middle", "WhirDriver.Refines.remaining",
+                     "WhirDriver.Refines.terminal", "WhirDriver.Refines.finish",
+                     "WhirDriver.Refines.start", "WhirDriver.Refines.beginGate",
+                     "WhirDriver.Refines.prove", "WhirDriver.Refines.openGate", "WhirDriver.Refines.mode",
+                     "WhirDriver.Refines.eta", "incrementalExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
