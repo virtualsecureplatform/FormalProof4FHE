@@ -1844,6 +1844,8 @@ def main():
                        "V13FractionSourceRngTail.lean.in", "V13FractionSourceRngExperiment.lean.in",
                        "V13FractionSourceRngSignal.lean.in", "V13FractionSourceRngEvents.lean.in",
                        "V13FractionSourceRngHybrid.lean.in", "V13FractionSourceRngCoupling.lean.in",
+                       "V13FractionSourceRngPrice.lean.in", "V13FractionSourceRngLeveling.lean.in",
+                       "V13FractionSourceRngFixed.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2696,7 +2698,11 @@ def main():
                      "idealSupply", "Interaction.serve", "bankSuspension", "sampledBank", "missingPrice",
                      "sampleSubset", "sampledSecurity", "signalPads", "signalExact", "alarmMono",
                      "referenceAlarm", "wordAttemptMono", "wordFailureSubset", "idealAlarm",
-                     "sampledHybrid", "wordCoupling"):
+                     "sampledHybrid", "wordCoupling", "padScale", "sampledFraction", "idealRated",
+                     "chargeReplacements", "sampledIdealTest", "sampledOne128", "sampledPair128",
+                     "sampledMany80", "sampledModest80", "sampledAny65", "sampledReserved",
+                     "sampledFixedOne128", "sampledFixedPair128", "sampledFixedMany80",
+                     "sampledFixedModest80", "sampledFixedAny65"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

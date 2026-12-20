@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+
+variable [MeasurableSpace R] (ν : Measure (Seed (Ω × (Fin n → R)) n)) {δH δR : ENNReal}
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+local notation "Fault" => nativeRngFailure b fit small m plan
+
+open WhirNativeFractionExposureExact (numerator)
+variable (total : ∀ u, ∃ x t, m.word u = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n) (freshPlan plan) H δH)
+    (rng : WordSamplerBound b fit small m plan μ H ν δR)
+include total hash rng
+
+theorem sampledReserved (k p : ℕ) (reserve : δH + δR ≤ 1 / 2^p)
+    (test : (sampledNumerator n b.val * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^k :=
+  (sampledHybrid b fit small m plan μ H ν total hash rng).trans
+    (chargeReplacements b.val k p reserve test)
+
+theorem sampledFixedOne128 (single : n ≤ 1)
+    (reserve : δH + δR ≤ 1 / 2^140) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^128 := by
+  apply sampledReserved b fit small m plan μ H ν total hash rng 128 140 reserve
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledFixedPair128 (pair : n ≤ 2) (limited : b.val ≤ 3 * 2^117 + 5)
+    (reserve : δH + δR ≤ 1 / 2^141) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^128 := by
+  apply sampledReserved b fit small m plan μ H ν total hash rng 128 141 reserve
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledFixedMany80 (slots : n ≤ 2^49)
+    (reserve : δH + δR ≤ 1 / 2^91) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^80 := by
+  apply sampledReserved b fit small m plan μ H ν total hash rng 80 91 reserve
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledFixedModest80 (limited : b.val ≤ 2^50)
+    (reserve : δH + δR ≤ 1 / 2^91) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^80 := by
+  apply sampledReserved b fit small m plan μ H ν total hash rng 80 91 reserve
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledFixedAny65
+    (reserve : δH + δR ≤ 1 / 2^76) :
+    ν (plug H ⁻¹' Fault) ≤ 1 / 2^65 := by
+  apply sampledReserved b fit small m plan μ H ν total hash rng 65 76 reserve
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+end
+end v13_kernel
