@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+variable (path : CachedFFT.Kernel)
+
+theorem tableForward_run (v : List Word) :
+    forwardLevels (tab.plan.twiddle.toList.map storedWord) 10 v =
+      (tableForward tab path v,5120) := by
+  rw [forwardLevels_exact _ _ _ le_rfl,tableForward,CachedFFT.forward_exact]
+  rfl
+
+include built in
+theorem tableInverse_run (v : List Word) :
+    inverseLevels (NativeGoldNttInverse.stored tab) 10 v =
+      (tableInverse tab path v,5120) := by
+  rw [inverseLevels_exact _ _ _ le_rfl]
+  cases path with
+  | none => rfl
+  | some arch =>
+    simp only [tableInverse,NativeGoldSimdInverse.depth_exact,
+      ← NativeGoldSimdInverse.stored_words built,List.map_map,
+      NativeGoldSimdInverse.canonical_raw,List.map_id]
+    rfl
+
+theorem tablePair_bounded {r k : ℕ} (valid : r < 10) (pair : k < 512) :
+    let t := 2^r
+    let g := k/t
+    let m := 2^(10-(r+1))
+    let a := g*(2*t)+k%t
+    a+t < 1024 ∧ m+g < 1024 ∧ pairedIndex r a = k ∧ pairedIndex r (a+t) = k ∧
+      a/t%2 = 0 ∧ (a+t)/t%2 ≠ 0 := by
+  let t := 2^r
+  let m := 2^(10-(r+1))
+  let g := k/t
+  let a := g*(2*t)+k%t
+  have pos : 0 < t := by unfold t; positivity
+  have size : m*t = 512 := by
+    unfold m t
+    rw [← pow_add,show 10-(r+1)+r = 9 by omega]
+    decide
+  have lt : g < m := (Nat.div_lt_iff_lt_mul pos).mpr (size.symm ▸ pair)
+  have small : m ≤ 512 := by rw [← size]; exact Nat.le_mul_of_pos_right _ pos
+  have high := (Nat.mul_le_mul_right t (show g+1 ≤ m by omega)).trans_eq size
+  rw [Nat.add_mul,one_mul] at high
+  have back : g*t+k%t = k := Nat.div_add_mod' _ _
+  have low := Nat.mod_lt k pos
+  have lo : a/(2*t) = g := by
+    unfold a
+    rw [Nat.mul_comm g,Nat.mul_add_div (by omega),Nat.div_eq_of_lt (by omega),add_zero]
+  have hi : (a+t)/(2*t) = g := by
+    unfold a
+    rw [Nat.add_assoc,Nat.mul_comm g,Nat.mul_add_div (by omega),Nat.div_eq_of_lt (by omega),add_zero]
+  have even : a = t*(2*g)+k%t := by unfold a; ring
+  have odd : a+t = t*(2*g+1)+k%t := by unfold a; ring
+  change a+t < 1024 ∧ m+g < 1024 ∧ a/(2*t)*t + a%t = k ∧
+    (a+t)/(2*t)*t + (a+t)%t = k ∧ a/t%2 = 0 ∧ (a+t)/t%2 ≠ 0
+  refine ⟨?_,by omega,?_,?_,?_,?_⟩
+  · rw [show a = 2*(g*t)+k%t by unfold a; ring]
+    omega
+  · rw [lo,even,Nat.mul_add_mod,Nat.mod_eq_of_lt low,back]
+  · rw [hi,odd,Nat.mul_add_mod,Nat.mod_eq_of_lt low,back]
+  · rw [even,Nat.mul_add_div pos,Nat.div_eq_of_lt low]
+    omega
+  · rw [odd,Nat.mul_add_div pos,Nat.div_eq_of_lt low]
+    omega
+
+end
+end v13_kernel

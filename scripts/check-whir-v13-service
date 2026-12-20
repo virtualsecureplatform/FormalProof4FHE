@@ -2044,6 +2044,9 @@ def main():
                        "V13FractionMachineAdvice.lean.in", "V13FractionMachineMenu.lean.in",
                        "V13FractionTableWords.lean.in", "V13FractionTableKernels.lean.in",
                        "V13FractionTableCalls.lean.in", "V13FractionTableEngine.lean.in",
+                       "V13FractionTablePair.lean.in", "V13FractionTablePass.lean.in",
+                       "V13FractionTablePassExact.lean.in", "V13FractionTableLayers.lean.in",
+                       "V13FractionTableDispatch.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3089,7 +3092,9 @@ def main():
                      "tableWords_pack", "tableWords_buffer", "tableBuffer_read", "tableScale_length",
                      "tableForward_size", "tableScaled", "tableInverse_size", "tableView",
                      "tablePrepared", "transformSlice", "inverseSlice", "tablePlan_forward",
-                     "tablePlan_inverse", "dispatchedEngine_prepare"):
+                     "tablePlan_inverse", "dispatchedEngine_prepare", "pairArithmetic", "selectedPair",
+                     "tablePair_at", "pairBuffer_length", "tablePass_exact", "forwardLevels_exact",
+                     "inverseLevels_exact", "tableForward_run", "tableInverse_run", "tablePair_bounded"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

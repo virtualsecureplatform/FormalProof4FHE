@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+def pairBuffer (inv : Bool) (r start : ℕ) (tw data : List Word) :=
+  (List.range 512).map (tablePair inv r start tw data)
+
+def pairOutput (r : ℕ) (pairs : List (Word × Word)) (i : ℕ) :=
+  let x := pairs[pairedIndex r i]?.getD (0,0)
+  if i/(2^r)%2 = 0 then x.1 else x.2
+
+def tablePass (inv : Bool) (r start : ℕ) (tw data : List Word) :=
+  let pairs := pairBuffer inv r start tw data
+  ((List.range 1024).map (pairOutput r pairs),pairs.length)
+
+
+def selectPair (r i : ℕ) (x : Word × Word) := if i/(2^r)%2 = 0 then x.1 else x.2
+
+theorem selectedPair {r i m : ℕ} (f : ℕ → Word × Word) (room : pairedIndex r i < m) :
+    pairOutput r ((List.range m).map f) i = selectPair r i (f (pairedIndex r i)) := by
+  have ok : pairedIndex r i < ((List.range m).map f).length := by
+    rw [List.length_map,List.length_range]
+    exact room
+  simp only [pairOutput,List.getElem?_eq_getElem ok,Option.getD_some,
+    List.getElem_map,List.getElem_range,selectPair]
+
+set_option maxHeartbeats 60000 in
+theorem tablePair_at (inv : Bool) {r i : ℕ} (start : ℕ) (tw data : List Word)
+    (valid : r < 10) (cell : i < 1024) :
+    pairOutput r (pairBuffer inv r start tw data) i =
+      if inv then NativeGoldNttInverse.invEntry r start tw data i
+      else NativeGoldNttStages.entry r start tw data i := by
+  obtain ⟨sm,g,res,_⟩ := pairArithmetic valid cell
+  rw [pairBuffer,selectedPair _ sm]
+  simp only [tablePair,g,res]
+  cases inv <;> simp only [Bool.false_eq_true,ite_false,ite_true,selectPair,nativePair,
+    NativeGoldNttInverse.invEntry,NativeGoldNttStages.entry]
+
+theorem pairBuffer_length (inv : Bool) (r start : ℕ) (tw data : List Word) :
+    (pairBuffer inv r start tw data).length = 512 := by
+  rw [pairBuffer,List.length_map,List.length_range]
+
+end
+end v13_kernel
