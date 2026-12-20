@@ -4517,6 +4517,75 @@ with remaining term at most $G2^{-41}$ suffices at
 $42\le d_{\rm radius}\le72$. The tests are unproved in general.
 They do not increase the unconditional 5,324-gate linked limit.
 
+##### Self-NAND chains and eighth-turn relations
+
+For $G\le5517$ self-NANDs in sequence, each reading the most recent
+ciphertext twice, [the bound](../FormalProof4FHE/TFHE/PBSEighthRisk.lean)
+at radius $1/72$ is
+$$
+ P_G\le G2^{-41}+r_8 .
+$$
+Compute $r_8$ as for $r$ above, deleting **all** relations with
+coordinates divisible by 8192 before testing the sum against
+$2^{-1000}$. Thus $r_8\le r$ pointwise at the event level. Proving
+$r_8\le G2^{-41}$ would [certify the target](../FormalProof4FHE/TFHE/PBSEighthStock.lean)
+for every radius from $1/72$ through $1/42$. Finer grids still
+contribute to this test. The unconditional gate limit is unchanged.
+
+**A sum with phase feedback.** The comparison experiment on a
+self-NAND chain [is a walk](../FormalProof4FHE/TFHE/PBSLettersTrack.lean)
+after fixing the primitive data outside the comparison vectors.
+The first request is fixed. At each later request a vector is drawn,
+the ciphertext determines the signed digits and the next state is its
+16-bit low phase. A state can depend on the same vector as the digits.
+A single ring tape is used everywhere.
+
+Suppose the sum of squared probabilities of the **entire** digit
+array conditional on any starting state is at most $e$. In a walk
+with $q$ states, select $2r$ steps having the same additive increment
+function $v$ of the digit array. Write $D$ for the largest number
+of ordered $r$-tuples of arrays with one given sum of $v$-values.
+Then every point probability of the sum of increments is at most
+[$(eq)^rD$](../FormalProof4FHE/TFHE/PBSPhaseSumBlocks.lean).
+The proof bounds a squared expectation by Cauchy–Schwarz on the
+joint digit and outgoing state at selected steps. Intervening steps
+retain their increments and transitions. Splitting after $r$
+selected steps and applying the [dual estimate](../FormalProof4FHE/TFHE/PBSPhaseSumDual.lean)
+uses the bound on both blocks.
+
+**Counting sums.** At one digit site the four signed contributions
+before multiplication by a coefficient are $(0,1),(1,0),(0,0),(-1,0)$.
+For a coefficient outside the quarter-turn grid, equality of weighted
+sums implies equality of the unweighted sums modulo eight. Among four
+ordered digits per site there are
+[at most 28 ways](../FormalProof4FHE/TFHE/PBSLettersOct.lean) to attain
+any pair modulo eight. Thus $D\le 28^{2758}$ by [counting arrays](../FormalProof4FHE/TFHE/PBSPhaseSumProduct.lean).
+No product law for the sites is used.
+
+Outside an event of probability at most $2^{-69}$, the common
+tape gives $e\le2^{-5380}$ for every phase. This follows from summing
+the signed energy majorant over the 65,536 phases and applying
+Markov's inequality once. Consequently for a fixed coefficient tuple
+of **any length** having nine copies of one coefficient outside
+the quarter-turn grid, [the relation probability on such a tape](../FormalProof4FHE/TFHE/PBSLettersFixed.lean)
+is at most $(2^{-5380}2^{16})^4\,28^{2758}\le2^{-8192}$.
+One occurrence is reserved for the initial request.
+
+**Using the estimate.** On a good record, multiplying a remaining
+relation by four gives a nonzero relation. Hence at least 923
+coordinates lie outside the quarter-turn grid. On the eighth-turn
+grid one of these coefficients occurs at least nine times.
+Also $D(k)<2^{2116}$ by the previous removal rule, where $D(k)$
+is the product of gains defined above. The sum of $g(a)^{-3}$
+over the eight choices is at most $31/25$. The fixed set of
+candidates therefore has
+[cardinality at most](../FormalProof4FHE/TFHE/PBSEighthSize.lean)
+$2^{6348}(31/25)^{5517}\le2^{8061}$.
+[Their total charge](../FormalProof4FHE/TFHE/PBSEighthTotal.lean)
+is at most $2^{-69}+2^{-131}$, within the displayed budget.
+The comparison vectors occur only in the proof. The actual circuit
+still uses one evaluation key and no refresh masks.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

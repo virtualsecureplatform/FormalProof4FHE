@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSQuarterCheck
+import FormalProof4FHE.TFHE.PBSEighthStock
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2069,6 +2069,41 @@ example (h : Quarter.residualRisk rows bits t os ≤ os.length * (1/2^41)) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
       os.length * (1/2^40) :=
   Quarter.check rows bits t os 42 (by decide) (by decide) hl hn h
+end
+
+example {A B : Type} [AddCommGroup A] [Fintype B] (v : B → A) (r D : ℕ)
+    (h : PhaseSum.fibres v r D) :
+    PhaseSum.fibres (PhaseSum.parallel (ι := Fin 3) v) r (D ^ Fintype.card (Fin 3)) :=
+  PhaseSum.product v r D h
+
+example (a : Fin 65536) (ha : ¬ Quarter.low a) :
+    PhaseSum.fibres (PhaseSum.parallel (ι := Pivot.Site) (Letters.letter a)) 4 (28^2758) :=
+  Letters.bound a ha
+
+set_option synthInstance.maxSize 4096 in
+example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
+    (bs : List Op) (h : Letters.valid k t) (hb : ∀ o ∈ bs, o = (0,0))
+    (q : Harmonic.Tuple bs.length) (hq : Letters.repeated q) :
+    (𝔼 u, flag (q ∈ Harmonic.residual (Harmonic.requests (Sparse.issued t k f bs u)))) ≤
+      1/2^8192 := Letters.fixed k t f bs h hb q hq
+
+example : (Eighth.menu 5517).card ≤ 2^8061 := Eighth.card le_rfl
+
+section
+set_option synthInstance.maxSize 4096
+variable {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+variable (g : ℕ) (hn : g ≤ 5517)
+
+include hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 72 (chain g))) ≤
+    Eighth.risk rows bits t (chain g) + g * (1/2^41) :=
+  Eighth.probability rows bits t g hn
+
+include hn in
+example (h : Eighth.fits rows bits t g) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  Eighth.certified rows bits t 48 (by decide) (by decide) g hn h
 end
 end Conventional
 
