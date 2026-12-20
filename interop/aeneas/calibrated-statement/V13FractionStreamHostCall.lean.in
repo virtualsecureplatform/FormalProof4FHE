@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+def streamRoute (width : Usize) (available : Option Usize) : HostAction S → HostAction S
+  | .client x => .client x
+  | .prepare j f => .prepare (guardedIndex width available j) f
+
+def streamHostAt (host : S → HostAction S) (width : Usize) (available : Option Usize) :=
+  fun s => streamRoute width available (host s)
+
+theorem streamHostSame
+    (enough : ∀ i, available = some i → width ≤ i) :
+    streamHostAt host width available = host := by
+  funext s
+  unfold streamHostAt
+  cases host s with
+  | client _ => rfl
+  | prepare j f =>
+    cases available with
+    | none => rfl
+    | some k =>
+      simp only [streamRoute,fullStreams j k width (enough k rfl)]
+
+def ServiceConfig.streamCall (act : HostAction S) (m : Storage) :
+    Result (Option S × Storage) :=
+  match act with
+  | .client x => do
+    let (answer,after) ← c.spongeClient ops (database m.installed) x m.client
+    ok (answer,⟨after,m.installed,m.prover⟩)
+  | .prepare idx f => do
+    let ((out,inner),updated,policy) ← retry.invoke maker m.client.account m.client.records
+      m.installed idx m.prover.2 (bank m.prover.1) m.prover.1
+    ok (some (f out),⟨m.client,updated,(inner,policy)⟩)
+
+def ServiceConfig.streamHost : ℕ → S → Storage → Result (S × Storage)
+  | 0,state,m => ok (state,m)
+  | k+1,state,m => do
+    let (answer,mid) ← c.streamCall ops maker bank (host state) m
+    match answer with
+    | none => ok (state,mid)
+    | some next => ServiceConfig.streamHost k next mid
+
+def ServiceConfig.streamBegin := do
+  let start ← ServiceConfig.registeredStart initial entropy balance width policy
+  c.streamHost ops maker host bank fuel state start
+end
+end v13_kernel
