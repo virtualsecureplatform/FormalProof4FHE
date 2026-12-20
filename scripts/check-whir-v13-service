@@ -57,7 +57,7 @@ def lane_source(source):
     # per-slot verifier. Check the public type adapters and the installation
     # path separately from the extracted kernel and verification steps.
     service_sources = {
-        "v13.rs": "d5676793365177c28644c6ff923f495e78c3a2b6a26bc0eaa1e1de7472a10783",
+        "v13.rs": "f2067c5b9ef46d4258f0ec49cec470284dc568ec46f8b8f17cb623a214d360a3",
         "v13/binding.rs": "84d8b7edead856f6e9c473d3e6a0fffe9f97865c113555561f3cde2f14fd55c8",
         "v13/body_bytes.rs": "55187a9bfbcef0aeff3b9295c16dd5ed7c530bb5af80be12eaee5fe0ac9d8a22",
         "v13/native.rs": "9f5ec6ba65fa0c47afeaefb122e80069abacb50b71f9af0b329ea9d21a75cfef",
@@ -2480,6 +2480,11 @@ def main():
                        "V13FractionNativeLaunchProof.lean.in", "V13FractionNativeLaunchCut.lean.in",
                        "V13FractionNativeLaunchCoverage.lean.in", "V13FractionLaunchRateSerial.lean.in",
                        "V13FractionLaunchRateIndexed.lean.in", "V13FractionLaunchRateAdvice.lean.in",
+                       "V13FractionSessionQuoteUnits.lean.in", "V13FractionSessionQuoteDecline.lean.in",
+                       "V13FractionSessionQuoteTotal.lean.in", "V13FractionSessionPriceValue.lean.in",
+                       "V13FractionSessionPriceCharge.lean.in", "V13FractionSessionPriceReport.lean.in",
+                       "V13FractionSessionPriceSnapshot.lean.in", "V13FractionQuotedLaunchReplay.lean.in",
+                       "V13FractionQuotedLaunchSnapshot.lean.in", "V13FractionQuotedLaunchQuote.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -4029,7 +4034,12 @@ def main():
                      "ServiceConfig.coefficientCallsIff", "HostExecution.launch", "launchReplayIff",
                      "MeasuredReturn.launch", "MeasuredCut.launch", "MeasuredCoverage.launch",
                      "serialLaunchSubset", "registeredLaunchSerial", "indexedLaunchSubset",
-                     "registeredLaunchIndexed", "serialLaunchWithAdvice", "indexedLaunchWithAdvice"):
+                     "registeredLaunchIndexed", "serialLaunchWithAdvice", "indexedLaunchWithAdvice",
+                     "controllerWorkFits", "controllerWorkEquation", "sessionWrongCredit",
+                     "sessionMissing", "sessionQuote", "PricedSession.unique", "PricedSession.reconcile",
+                     "BilledTrace.charge", "BilledTrace.quotes", "SessionQuotes.replay",
+                     "deviceSnapshotExact", "DirectQuote.device", "directSnapshotUnique",
+                     "LaunchReplay.quotes", "LaunchReturn.finalSnapshot", "LaunchReturn.sessionCost"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

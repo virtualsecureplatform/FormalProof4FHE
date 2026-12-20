@@ -1,0 +1,24 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+
+open resources (CappedResources ResourceWeights)
+variable (q : CappedResources) (rates : ResourceWeights)
+    (payload : Transfers) (measured internal : WeightedCost)
+theorem sessionWrongCredit (wrong : first.prepaid ≠ q.remote.prepaid) :
+    first.session_cost q rates advice extra = ok none := by
+  simp only [Measurement.session_cost,bne_iff_ne,ite_eq_left wrong]
+
+theorem sessionMissing (missing : first.payload = none) :
+    first.session_cost q rates advice extra = ok none := by
+  simp only [Measurement.session_cost,missing,ite_self]
+end
+end v13_kernel
