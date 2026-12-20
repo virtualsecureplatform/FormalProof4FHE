@@ -1840,6 +1840,10 @@ def main():
                        "V13FractionRngExact.lean.in", "V13FractionRngReportFits.lean.in",
                        "V13FractionRngCount.lean.in", "V13FractionRngMore.lean.in",
                        "V13FractionRngMetered.lean.in", "V13FractionRngService.lean.in",
+                       "V13FractionSourceRngState.lean.in", "V13FractionSourceRngPlan.lean.in",
+                       "V13FractionSourceRngTail.lean.in", "V13FractionSourceRngExperiment.lean.in",
+                       "V13FractionSourceRngSignal.lean.in", "V13FractionSourceRngEvents.lean.in",
+                       "V13FractionSourceRngHybrid.lean.in", "V13FractionSourceRngCoupling.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2688,7 +2692,11 @@ def main():
                      "HostRun.indexed", "HostExecution.replayCounters", "HostExecution.indexed",
                      "BudgetFits.privateReport", "PrivateBatch.minWords", "Supplied.wordCount",
                      "Supplied.tally", "Additional.cost", "PrivateReport.covers",
-                     "HostExecution.privateLedger", "ServiceConfig.provision"):
+                     "HostExecution.privateLedger", "ServiceConfig.provision", "activeSupply",
+                     "idealSupply", "Interaction.serve", "bankSuspension", "sampledBank", "missingPrice",
+                     "sampleSubset", "sampledSecurity", "signalPads", "signalExact", "alarmMono",
+                     "referenceAlarm", "wordAttemptMono", "wordFailureSubset", "idealAlarm",
+                     "sampledHybrid", "wordCoupling"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable (H : World)
+
+theorem referenceAlarm (fuel : ℕ) :
+    referenceSignal ⁻¹' wordAlarm b fit small plan H fuel ⊆
+      streamAttempt b fit small (freshPlan plan) H fuel ∪ (missingPad Ω n ×ˢ Set.univ) := by
+  intro x h
+  rcases h with miss | bad
+  · right
+    exact ⟨⟨trivial,Classical.byContradiction (fun ok => sampledBank x.1.2 ok miss)⟩,trivial⟩
+  · left
+    change (plug H (referenceSignal x)).2 ∈
+      failedStream b fit small (signalPlan plan (referenceSignal x).1) fuel at bad
+    rw [signalExact] at bad
+    exact bad
+
+def wordAttempt (fuel : ℕ) :=
+  wordSignal m ⁻¹' wordAlarm b fit small plan H fuel
+
+theorem wordAttemptMono : Monotone (wordAttempt b fit small m plan H) :=
+  fun _ _ h => Set.preimage_mono (alarmMono b fit small plan H h)
+
+theorem wordFailureSubset (total : ∀ u, ∃ x t, m.word u = ok (x,t)) :
+    plug H ⁻¹' nativeRngFailure b fit small m plan ⊆ ⋃ k, wordAttempt b fit small m plan H k := by
+  intro x bad
+  rw [Set.mem_iUnion]
+  by_cases missing : samplesMissing m x.1.2
+  · exact ⟨0,Or.inl missing⟩
+  obtain ⟨xs,after,provided⟩ := activeSupply m x.1.2 total missing
+  have failure : plug H x ∈ meteredFailure b fit small (wordPlan m plan) := by
+    by_contra clean
+    exact bad (Interaction.serve b fit small m x.1.2 (wordPlan m plan x.1) xs after
+      (plug H x).2 provided (fun tmp dst fuel =>
+        Classical.byContradiction fun no => clean ⟨tmp,dst,fuel,no⟩))
+  obtain ⟨k,broke⟩ := meteredSubset b fit small (wordPlan m plan) failure
+  exact ⟨k,Or.inr broke⟩
+
+end
+end v13_kernel

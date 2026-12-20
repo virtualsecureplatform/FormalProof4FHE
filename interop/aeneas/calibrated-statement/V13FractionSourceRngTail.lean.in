@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+def incomplete (n : ℕ) := {a : PadBank n | ¬ ∀ i, (a i).complete}
+
+theorem bankSuspension :
+    iid padLaw n (incomplete n) ≤ (n : ENNReal) * padLoss := by
+  let : Nonempty PadTape := ⟨⟨[]⟩⟩
+  let bad := fun i : Fin n => {x : PadBank n | ¬ (x i).complete}
+  have single (i : Fin n) : iid padLaw n (bad i) ≤ padLoss := by
+    apply fiber padLaw i _ (Set.to_countable _).measurableSet
+    intro a
+    simpa only [bad,Set.mem_ofPred_eq,Function.update_self] using padSuspension
+  have union : incomplete n = ⋃ i, bad i := by
+    ext a
+    simp only [incomplete,Set.mem_ofPred_eq,not_forall,Set.mem_iUnion,bad]
+  rw [union]
+  refine (measure_iUnion_le bad).trans ?_
+  rw [tsum_fintype]
+  exact (Finset.sum_le_sum (fun i _ => single i)).trans (by simp)
+
+theorem sampledBank (bank : PadBank n) (ready : bank ∉ incomplete n) :
+    ¬ samplesMissing privateTape (initialWords bank) := by
+  have yes : ∀ i, (bank i).complete := not_not.mp ready
+  rintro ⟨i,bad⟩
+  obtain ⟨v,h,_,_⟩ := yes i
+  rw [sampledJob,initialWords,h.extracted] at bad
+  contradiction
+
+end
+end v13_kernel

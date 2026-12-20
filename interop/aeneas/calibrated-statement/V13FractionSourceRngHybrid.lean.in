@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+
+variable [MeasurableSpace R] (ν : Measure (Seed (Ω × (Fin n → R)) n)) {δH δR : ENNReal}
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+local notation "Fault" => nativeRngFailure b fit small m plan
+
+/-- One replacement for the joint law of key/host inputs, private
+generators and salt coins, on the finite-prefix tests only. It does
+not assume uniformity or statistical closeness of full RNG states. -/
+def WordSamplerBound (δ : ENNReal) :=
+  ∀ k, ν (wordAttempt b fit small m plan H k) ≤
+    pool Law n (referenceSignal ⁻¹' wordAlarm b fit small plan H k) + δ
+
+theorem idealAlarm (k : ℕ) (hash : HostHashBound b fit Law P H δH) :
+    pool Law n (referenceSignal ⁻¹' wordAlarm b fit small plan H k) ≤
+      sampledRisk n b.val + δH := by
+  refine (measure_mono (referenceAlarm b fit small plan H k)).trans
+    ((measure_union_le _ _).trans ?_)
+  have salt := streamAttemptLe b fit small Law P H k
+  have alarm := (hash k).trans (add_le_add (exposureRisk b fit Law P k) le_rfl)
+  rw [sampledRisk,add_right_comm]
+  exact add_le_add (salt.trans alarm) (missingPrice μ (iid WhirDynamicScript.coins n))
+
+theorem sampledHybrid (total : ∀ u, ∃ x t, m.word u = ok (x,t))
+    (hash : HostHashBound b fit Law P H δH)
+    (rng : WordSamplerBound b fit small m plan μ H ν δR) :
+    ν (plug H ⁻¹' Fault) ≤ sampledRisk n b.val + δH + δR := by
+  refine (measure_mono (wordFailureSubset b fit small m plan H total)).trans ?_
+  rw [(wordAttemptMono b fit small m plan H).measure_iUnion]
+  exact iSup_le fun k => (rng k).trans (add_le_add (idealAlarm b fit small plan μ H k hash) le_rfl)
+
+end
+end v13_kernel
