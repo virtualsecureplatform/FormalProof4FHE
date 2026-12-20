@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+
+open scoped Classical
+variable {b : U128} {credit rem : U128} {flags : Fin n → Bool}
+    {cmd : Cmd ClientRequest} {m : Cmd ServiceRequest} {size : Option Usize}
+    {acct : Account} {pairs : List Pair} {verdict : Bool}
+local notation "Rows" => verifierSlots (ServiceConfig.small c) v
+local notation "Online" => Domain.Online (ServiceConfig.id c i) s
+local notation "Public" => Prod.snd (ServiceConfig.x c)
+local notation "OnlineWorld" => tape Public Online
+
+
+variable {ticket : CheckTicket n} {tick : Option (CheckTicket n)} {ls : SeedLog}
+local notation "Selected" => selectedTicket db x j
+local notation "OpenAt" => TicketReady v db (ClientMemory.account x) j
+local notation "Total" => ServiceWork.submissions
+
+def countedSubmission : Cmd ServiceRequest → Option Reply → ℕ
+  | .Submit _, some _ => 1
+  | _, _ => 0
+
+theorem projectedDebit (funded : FundedPrefix b acct.balance acct.work)
+    (run : control.issue BackendAt saltSupply Trusted x.entropy acct Rows j m size =
+      ok (ans,rest,after,out)) :
+    after.work.submissions.val = acct.work.submissions.val + countedSubmission m ans := by
+  cases stop : acct.stopped with
+  | true =>
+    simp only [control.issue,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    cases m <;> rfl
+  | false =>
+    obtain ⟨s,r,dispatchOk,billed⟩ := issuedResponse _ _ _ _ _ _ _ stop run
+    obtain ⟨y,_,paid⟩ := dispatchGrowth _ _ _ size _ _ _ dispatchOk
+    cases ans with
+    | none =>
+      have eq : after = ⟨r,true,acct.work⟩ := billed
+      rw [eq]
+      cases m <;> rfl
+    | some rep =>
+      obtain ⟨u,change,rfl⟩ : ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
+          after = ⟨r,false,u⟩ := billed
+      have done : Admission acct.balance m size v y (some (r,rep)) := paid
+      have eq := congrFun (funded.step _ done.1 change).2 Counter.submissions
+      cases m <;> cases size <;> cases rep <;> exact eq
+end
+end v13_kernel

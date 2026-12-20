@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+
+open scoped Classical
+variable {b : U128} {credit rem : U128} {flags : Fin n → Bool}
+    {cmd : Cmd ClientRequest} {m : Cmd ServiceRequest} {size : Option Usize}
+    {acct : Account} {pairs : List Pair} {verdict : Bool}
+local notation "Rows" => verifierSlots (ServiceConfig.small c) v
+local notation "Online" => Domain.Online (ServiceConfig.id c i) s
+local notation "Public" => Prod.snd (ServiceConfig.x c)
+local notation "OnlineWorld" => tape Public Online
+
+
+variable {ticket : CheckTicket n} {tick : Option (CheckTicket n)} {ls : SeedLog}
+local notation "Selected" => selectedTicket db x j
+local notation "OpenAt" => TicketReady v db (ClientMemory.account x) j
+local notation "Total" => ServiceWork.submissions
+
+
+local notation "LocalCheck" => localVerifier Public (ServiceConfig.ha c) (ServiceConfig.hg c)
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Index" => ServiceConfig.id c (CheckTicket.index ticket)
+local notation "Salt" => CheckTicket.salt ticket
+local notation "Test" => verify_installed LocalCheck (Domain.Online Index Salt)
+    Entries (CheckTicket.request ticket)
+local notation "WorldAt" => tape Public (Domain.Online Index Salt)
+local notation "Issue" => control.issue BackendAt saltSupply Trusted (ClientMemory.entropy x)
+  (ClientMemory.account x) Rows j m size
+
+theorem TicketReady.dispatched (ready : OpenAt m ticket)
+    (call : Issue = ok (ans,rest,after,out)) :
+    ∃ bit, ans = some (.Decision bit) ∧ Test = ok bit := by
+  obtain ⟨active,⟨left,paid⟩,index,op,registered,stored,same⟩ := ready
+  obtain ⟨t,r,run,_⟩ := issuedResponse _ _ _ _ _ _ _ active call
+  rw [op] at run
+  simp only [dispatch,ite_eq_right (cacheInside c.small v ticket.index j index),
+    lift,bind_tc_ok,Slice.index_mut_usize,cacheRead c.small v ticket.index j index,registered,
+    step,paid,preparedBackend,same,serviceIndexCast c index] at run
+  obtain ⟨_,stage,run⟩ := (returnedBind ..).mp run
+  obtain ⟨bit,test,done⟩ := (returnedBind ..).mp stage
+  cases Result.ok.inj done
+  cases Result.ok.inj run
+  exact ⟨bit,rfl,test⟩
+end
+end v13_kernel

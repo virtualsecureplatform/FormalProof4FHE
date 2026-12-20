@@ -2210,7 +2210,10 @@ def main():
                        "V13FractionCheckFollow.lean.in", "V13FractionCheckAfter.lean.in",
                        "V13FractionCheckAlign.lean.in", "V13FractionCheckRoot.lean.in",
                        "V13FractionCheckRespond.lean.in", "V13FractionCheckVerifier.lean.in",
-                       "V13FractionCheckReceipt.lean.in",
+                       "V13FractionCheckReceipt.lean.in", "V13FractionEntryIssue.lean.in",
+                       "V13FractionEntrySelect.lean.in", "V13FractionEntryExact.lean.in",
+                       "V13FractionEntryDebit.lean.in", "V13FractionEntryLive.lean.in",
+                       "V13FractionEntryRecorded.lean.in", "V13FractionEntryBill.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -3494,7 +3497,9 @@ def main():
                      "BatchRead.columns", "BatchRead.claims", "BatchRead.opening",
                      "Aligned.followReturned", "rawBodySteps", "replayBodyAligned", "rawResponseSteps",
                      "replaySubmittedAligned", "replayVerifierAligned", "ResponseReceipt.unique",
-                     "replayVerifierReceipt"):
+                     "replayVerifierReceipt", "ServiceConfig.invokeProjected", "slotView",
+                     "selectedTicketExact", "projectedDebit", "TicketReady.dispatched",
+                     "TicketReady.played", "ServiceConfig.invokeChecks"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
