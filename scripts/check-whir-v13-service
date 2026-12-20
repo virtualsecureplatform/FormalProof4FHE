@@ -60,7 +60,7 @@ def lane_source(source):
         "v13.rs": "489b8e6d3542961dfede0e712d136bf19eb189aba050ca354b95760f6fa729df",
         "v13/body_bytes.rs": "e6c17002f019f21c99b54160b72254ba5c151b208b54f8cafca91e458caca131",
         "v13/native.rs": "3b4dbc3d20acdab4dfc6f65da27221bcf9749c059b96b6b03dd7a481a3925f51",
-        "v13/rows.rs": "8bb61e74773fc83d9416f3e955da990ec69a7989b846683180ec60ae9e263d8a",
+        "v13/rows.rs": "a62fc6318741cd8e0b25a06837f4c1d62ad20c67d7c4c905ea1dcb4c2bf45f52",
         "v13/rows/session.rs": "fb6944816a28a6d780cdca84f690af90ebad3ff6a548b69e1d634ac9ea4e1fb7",
     }
     for name, digest in service_sources.items():
@@ -828,20 +828,20 @@ impl RegisteredBranch {
     rows_source = compact((source / "pcs/src/v13/rows.rs").read_text())
     for expected in ("""impl kernel::LookupTrace for StageTrace<'_> {
                           fn delta(&self, round: usize, half: usize, column: usize) -> u64 {
-                              self.trace.steps[round].delta[half][column].value()
+                              kernel::LookupTrace::delta(&self.trace, round, half, column)
                           }
                           fn mask(&self, column: usize) -> u64 {
-                              self.trace.nonce[0][column].value()
+                              kernel::LookupTrace::mask(&self.trace, column)
                           }
                       }""",
                      """pub fn multiplicities(&self, coins: &super::veil::ProofCoins)
                          -> Option<(Box<fold::Auxiliary>, Box<fold::Auxiliary>)> {
                           let mut rotation = coins.rotation_multiplicity().finish();
-                          if !kernel::lookup_histogram(self, true, &mut rotation) {
+                          if !kernel::lookup_histogram(&self.trace, true, &mut rotation) {
                               return None;
                           }
                           let mut switching = coins.switching_multiplicity().finish();
-                          if !kernel::lookup_histogram(self, false, &mut switching) {
+                          if !kernel::lookup_histogram(&self.trace, false, &mut switching) {
                               return None;
                           }
                           Some((rotation, switching))
@@ -851,11 +851,13 @@ impl RegisteredBranch {
                           StageTrace { key: self, pair, trace, accumulator, }
                       }""",
                      """fn blind_word(&self, row: usize, column: usize) -> F {
-                          let Some((control, pos)) = kernel::row_position(row, column) else {
-                              return zero();
-                          };
-                          let (entry, half) = kernel::blind_entry(control, row);
-                          self.blind[entry][half][pos]
+                          kernel::row_access::blind(&self.blind, row, column)
+                      }""",
+                      """fn witness(&self, row: usize, pos: usize) -> F {
+                          kernel::row_access::witness(self, row, pos)
+                      }""",
+                      """fn flags(&self, row: usize, pos: usize) -> F {
+                          kernel::row_access::flags(self, row, pos)
                       }"""):
         if rows_source.count(compact(expected)) != 1:
             raise SystemExit("Review the native trace, lookup histogram and blind key adapters")
@@ -1919,7 +1921,9 @@ def main():
                        "V13FractionPbsLast.lean.in", "V13FractionPbsDriver.lean.in",
                        "V13FractionPbsController.lean.in", "V13FractionPbsAt.lean.in",
                        "V13FractionPbsCharged.lean.in", "V13FractionPbsCharges.lean.in",
-                       "V13FractionPbsBilled.lean.in",
+                       "V13FractionPbsBilled.lean.in", "V13FractionReadoutIndex.lean.in",
+                       "V13FractionReadoutSwitch.lean.in", "V13FractionReadoutHom.lean.in",
+                       "V13FractionReadoutInput.lean.in", "V13FractionReadoutLookup.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2869,7 +2873,13 @@ def main():
                      "ServiceConfig.PacketBuild.captured", "ServiceConfig.PacketBuild.evaluated",
                      "ServiceConfig.retention", "PbsChain.receipts", "PbsEvaluation.receipts",
                      "ServiceConfig.measure", "MeasuredEvaluations.total", "MeasuredEvaluations.cost",
-                     "HandlesTransforms.dispatch", "HostExecution.pbs", "LocalCharges.pbs"):
+                     "HandlesTransforms.dispatch", "HostExecution.pbs", "LocalCharges.pbs",
+                     "ProductRows.coefficient", "KeptSteps.entry", "KeptSteps.readDelta",
+                     "PbsTrace.readMask", "PbsTrace.lookupMask", "PbsTrace.readIncrement",
+                     "PbsTrace.switching", "readSwitchSame", "PbsTrace.switched",
+                     "ServiceConfig.switchRows", "ServiceConfig.lookup", "PbsEvaluation.view",
+                     "PbsEvaluation.lookupInputs", "PbsEvaluation.comparisons",
+                     "PbsEvaluation.switchingRows"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

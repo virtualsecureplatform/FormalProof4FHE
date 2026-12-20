@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+variable {rec : pbs.Step U64} {saved : SavedRound}
+    {side col idx row : Usize} {source : RowSource}
+local notation "Load" => core.slice.index.SliceIndexUsizeSlice U64
+local notation "Steps" => core.slice.index.SliceIndexUsizeSlice (pbs.Step U64)
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+
+theorem ProductRows.coefficient (h : ProductRows old acc) (half : side.val < 2)
+    (pos : col.val < 1024) :
+    ∃ v z, Array.index_usize old side = ok v ∧ Vec.index Load v col = ok z ∧
+      laneField z = acc (decide (side.val = 1)) ⟨col.val,pos⟩ := by
+  obtain ⟨a,b,rfl,l,r⟩ := h
+  by_cases first : side.val = 0
+  · have idx : side = 0#usize := UScalar.eq_of_val_eq first
+    subst side
+    obtain ⟨z,run,eq⟩ := l.vectorAt (k := ⟨col.val,pos⟩) (i := col) rfl
+    exact ⟨_,z,(productLeft ..).1,run,eq⟩
+  · have idx : side = 1#usize := UScalar.eq_of_val_eq (by scalar_tac)
+    subst side
+    obtain ⟨z,run,eq⟩ := r.vectorAt (k := ⟨col.val,pos⟩) (i := col) rfl
+    exact ⟨_,z,(productRight ..).1,run,eq⟩
+
+theorem KeptSteps.entry (h : KeptSteps true v r) (read : r[idx.val]? = some saved) :
+    ∃ out, Vec.index Steps v idx = ok out ∧ MatchesStep out saved := by
+  change List.Forall₂ MatchesStep v.val r at h
+  have b := (List.getElem?_eq_some_iff.mp read).choose
+  have a : idx.val < v.val.length := h.length_eq.symm ▸ b
+  have rep := h.get a b
+  rw [List.getElem?_eq_getElem b] at read
+  cases Option.some.inj read
+  refine ⟨_,?_,rep⟩
+  apply sliceAtCell (s := Vec.deref v) (i := idx)
+  exact List.getElem?_eq_getElem a
+
+theorem KeptSteps.readDelta (h : KeptSteps true trace.steps r)
+    (read : r[idx.val]? = some saved) (half : side.val < 2) (pos : col.val < 1024) :
+    (Access).delta trace idx side col =
+      ok (encodeWord (saved.delta (decide (side.val = 1)) ⟨col.val,pos⟩)) := by
+  obtain ⟨step,atStep,matchAt⟩ := h.entry read
+  obtain ⟨v,z,atHalf,atCol,value⟩ := matchAt.2.1.coefficient half pos
+  simp only [pbs.Trace.Insts.V13_kernelLookupTrace.delta,atStep,atHalf,atCol,
+    bind_tc_ok,accWordCanonical,value]
+
+end
+end v13_kernel
