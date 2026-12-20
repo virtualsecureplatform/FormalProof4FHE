@@ -52,7 +52,8 @@ theorem ProtectedRun.step (action : HostAction S)
     unfold ServiceConfig.hostCall at run
     obtain ⟨⟨req,y,tail⟩,call,done⟩ := (returnedBind ..).mp run
     cases Result.ok.inj done
-    exact res.preparation c maker retry idx call
+    obtain ⟨_,_,db',flags',cache,mask,more⟩ := res.recordPreparation c maker retry idx call
+    exact ⟨db',flags',_,cache,mask,more⟩
 
 theorem ProtectedRun.preserve (h : Limited mem)
     (run : c.runHost (limited maker) host fuel state mem = ok (last,finalMem)) :

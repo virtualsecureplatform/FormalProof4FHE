@@ -16,11 +16,11 @@ variable {flags : Fin n → Bool} {ans : Option Reply}
     {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
 local notation "Records" => verifierSlots small v
 
-theorem issuedCharge (rng : control.Entropy R)
+theorem issuedResponse (rng : control.Entropy R)
     (live : acct.stopped = false)
     (run : control.issue be rng key entropy acct Records j m size = ok (ans,spare,next,out)) :
-    ∃ t resp r, dispatch be key acct.balance Records j t m = ok (resp,r,out) ∧
-      match resp with
+    ∃ t r, dispatch be key acct.balance Records j t m = ok (ans,r,out) ∧
+      match ans with
       | none => next = ⟨r,true,acct.work⟩
       | some rep => ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
           next = ⟨r,false,u⟩ := by
@@ -37,10 +37,10 @@ theorem issuedCharge (rng : control.Entropy R)
     cases resp with
     | none =>
       cases Result.ok.inj run
-      exact ⟨_,_,_,used,rfl⟩
+      exact ⟨_,_,used,rfl⟩
     | some rep =>
       cases rep <;> obtain ⟨u,bill,done⟩ := (returnedBind ..).mp run <;>
-        cases Result.ok.inj done <;> exact ⟨_,_,_,used,u,bill,rfl⟩
+        cases Result.ok.inj done <;> exact ⟨_,_,used,u,bill,rfl⟩
 
 end
 end v13_kernel

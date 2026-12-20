@@ -35,33 +35,42 @@ variable (j : Usize) (hj : j.val = i.val)
     {req : Option ServiceRequest} {entries : Slice (Option LocalJob)} {tail : Capped T}
 local notation "Apply" => control.prepare (limited maker) (ClientMemory.account x)
     (ClientMemory.records x) Entries j Current
-local notation "After" => Limited (HostMemory.mk x entries tail)
+local notation "After" => ExtendsAt c maker retry b first x db flags left before jobs j entries tail
 
-theorem Reserve.preparation (h : Running) (run : Apply = ok (req,entries,tail)) : After := by
-  have skipped : Apply = ok (none,Entries,Current) → After := by
-    intro skip
+theorem Reserve.recordPreparation (h : Running) (run : Apply = ok (req,entries,tail)) : After := by
+  have skipped : Apply = ok (none,Entries,Current) →
+      (x.account.stopped = true ∨ n ≤ j.val ∨
+      ∃ i : Fin n, j.val = i.val ∧ (db i ≠ none ∨
+        (∃ rows, x.records = verifierSlots c.small rows ∧ rows i = none) ∨
+        (flags i = true ∧ left = 0#u64))) → After := by
+    intro skip why
     rw [skip] at run
     cases Result.ok.inj run
-    exact h.stable c maker retry
+    refine ⟨[],.idle why,?_⟩
+    rw [List.append_nil]
+    exact h.booked c maker retry
   cases stop : x.account.stopped with
-  | true => exact skipped (installStopped _ _ _ _ _ _ _ stop)
+  | true => exact skipped (installStopped _ _ _ _ _ _ _ stop) (.inl stop)
   | false =>
     by_cases low : j.val < n
     · let i : Fin n := ⟨j.val,low⟩
       cases vacant : db i with
-      | some v => exact skipped (installOccupied _ _ i j rfl _ _ _ _ _ vacant)
+      | some v =>
+        exact skipped (installOccupied _ _ i j rfl _ _ _ _ _ vacant)
+          (.inr (.inr ⟨i,rfl,.inl (by simp [vacant])⟩))
       | none =>
         obtain ⟨v,eq,_⟩ := h.paid
         cases hit : v i with
         | some item =>
           obtain ⟨p,s,d⟩ := item
-          exact h.preparedAt c maker retry j rfl eq hit vacant stop run
+          exact h.visitAt c maker retry j rfl eq hit vacant stop run
         | none =>
-          apply skipped
+          refine skipped ?_ (.inr (.inr ⟨i,rfl,.inr (.inl ⟨v,eq,hit⟩)⟩))
           apply installEmpty _ _ i j rfl _ _ _ _ vacant
           simp only [eq,installed,ite_eq_right (cacheInside c.small v i j rfl),
             cacheRead c.small v i j rfl,hit,bind_tc_ok]
     · exact skipped (installOutside _ _ _ _ _ _ _ (Nat.le_of_not_gt low))
+        (.inr (.inl (Nat.le_of_not_gt low)))
 
 end
 end v13_kernel

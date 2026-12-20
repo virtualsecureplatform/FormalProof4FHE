@@ -35,10 +35,10 @@ variable (j : Usize) (hj : j.val = i.val)
     {req : Option ServiceRequest} {entries : Slice (Option LocalJob)} {tail : Capped T}
 local notation "Apply" => control.prepare (limited maker) (ClientMemory.account x)
     (ClientMemory.records x) Entries j Current
-local notation "After" => Limited (HostMemory.mk x entries tail)
+local notation "After" => ExtendsAt c maker retry b first x db flags left before jobs j entries tail
 
 include hj in
-theorem Reserve.preparedAt (h : Running) (records : x.records = StoredRows)
+theorem Reserve.visitAt (h : Running) (records : x.records = StoredRows)
     (hit : slotMap i = some (p,s,d)) (vacant : db i = none)
     (live : x.account.stopped = false) (run : Apply = ok (req,entries,tail)) : After := by
   have same : UScalar.cast .U64 j = c.id i := by
@@ -51,7 +51,7 @@ theorem Reserve.preparedAt (h : Running) (records : x.records = StoredRows)
     ite_eq_right (cacheInside c.small slotMap i j hj),cacheRead c.small slotMap i j hj,
     hit,lift,same] at run
   obtain ⟨⟨result,cap⟩,called,done⟩ := (returnedBind ..).mp run
-  have next := h.made c maker retry records hit vacant called
+  have next := h.innerCall c maker retry j hj live records hit vacant called
   cases result with
   | none =>
     cases Result.ok.inj done

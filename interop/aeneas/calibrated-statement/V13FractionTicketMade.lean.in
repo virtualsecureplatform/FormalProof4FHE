@@ -31,20 +31,65 @@ local notation "Limited" => ProtectedRun c maker retry b first
 local notation "Add" => LocalTry.mk i p s d out
 local notation "Ready" => Function.update flags i true
 
-theorem Reserve.stable (h : Running) : Limited ⟨x,Entries,Current⟩ :=
-  ⟨db,flags,jobs,rfl,rfl,h⟩
+/-- Keep the very same list of calls through each return and each
+host continuation. Empty returns do not imply absence of a call. -/
+def BookAt (b : U128) (start : T) (mem : HostMemory (Capped T)) (js : List (LocalTry n)) :=
+  ∃ entries bits, mem.installed = verifierSlots c.small entries ∧
+    mem.prover.used = fracVector bits c.small ∧
+    Reserve c maker b retry start mem.client entries bits mem.prover.retries mem.prover.inner js
 
-theorem Reserve.made (h : Running)
+theorem Reserve.booked (h : Running) :
+    BookAt c maker retry b first ⟨x,Entries,Current⟩ jobs :=
+  ⟨db,flags,rfl,rfl,h⟩
+
+/-- A held slot, missing input, exhausted ticket or stopped service
+does nothing. On an actual start, record the input, result, private
+state transition, cache entry and the consumed ticket. -/
+inductive TryEdge (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (j : Usize) (x : ClientMemory) (db : Fin n → Option LocalJob)
+    (flags : Fin n → Bool) (left : U64) (before : T) :
+    Slice (Option LocalJob) → Capped T → List (LocalTry n) → Prop where
+  | idle (skip : x.account.stopped = true ∨ n ≤ j.val ∨
+      ∃ i : Fin n, j.val = i.val ∧ (db i ≠ none ∨
+        (∃ rows, x.records = verifierSlots c.small rows ∧ rows i = none) ∨
+        (flags i = true ∧ left = 0#u64))) :
+      TryEdge c maker j x db flags left before (verifierSlots c.small db)
+        (tickets c.small flags left before) []
+  | paid {i : Fin n} {rows : Fin n → Stored} {p s d out after} {next : U64}
+      (index : j.val = i.val) (live : x.account.stopped = false)
+      (records : x.records = verifierSlots c.small rows)
+      (hit : rows i = some (p,s,d)) (vacant : db i = none)
+      (called : maker.make before (c.id i) p s d = ok (out,after))
+      (down : next.val ≤ left.val)
+      (charge : activeCount (Function.update flags i true) + left.val =
+        activeCount flags + next.val + 1) :
+      TryEdge c maker j x db flags left before
+        (verifierSlots c.small (Function.update db i (out.map Prod.snd)))
+        (tickets c.small (Function.update flags i true) next after)
+        [⟨i,p,s,d,out⟩]
+
+def ExtendsAt (b : U128) (first : T) (x : ClientMemory) (db : Fin n → Option LocalJob)
+    (flags : Fin n → Bool) (left : U64) (before : T) (jobs : List (LocalTry n))
+    (j : Usize) (entries : Slice (Option LocalJob)) (tail : Capped T) :=
+  ∃ js, TryEdge c maker j x db flags left before entries tail js ∧
+    BookAt c maker retry b first ⟨x,entries,tail⟩ (jobs ++ js)
+
+theorem Reserve.innerCall (h : Running) (j : Usize) (index : j.val = i.val)
+    (live : x.account.stopped = false)
     (records : x.records = StoredRows) (hit : slotMap i = some (p,s,d)) (vacant : db i = none)
     {cap : Capped T}
     (run : (limited maker).make Current (c.id i) p s d = ok (out,cap)) :
-    Limited ⟨x,verifierSlots c.small (Function.update db i (out.map Prod.snd)),cap⟩ := by
+    ExtendsAt c maker retry b first x db flags left before jobs j
+      (verifierSlots c.small (Function.update db i (out.map Prod.snd))) cap := by
   rcases ticketReturned c.small flags i (c.id i) (c.idVal i) maker p s d left before out run with
-    ⟨rfl,rfl,_,_⟩ | ⟨t,rem,made,rfl,down,charge⟩
-  · change Limited ⟨x,verifierSlots c.small (Function.update db i none),Current⟩
-    rw [← vacant,Function.update_eq_self]
-    exact h.stable c maker retry
-  · exact (h.add c maker retry records hit vacant made down charge).stable c maker retry
+    ⟨rfl,rfl,bit,zero⟩ | ⟨t,rem,made,rfl,down,charge⟩
+  · simp only [Option.map_none,← vacant,Function.update_eq_self]
+    refine ⟨[],.idle (.inr (.inr ⟨i,index,.inr (.inr ⟨bit,zero⟩)⟩)),?_⟩
+    rw [List.append_nil]
+    exact h.booked c maker retry
+  · exact ⟨_,.paid index live records hit vacant made down charge,
+      (h.add c maker retry records hit vacant made down charge).booked c maker retry⟩
 
 end
 end v13_kernel

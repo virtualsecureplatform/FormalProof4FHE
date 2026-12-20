@@ -16,29 +16,39 @@ variable {flags : Fin n → Bool} {ans : Option Reply}
     {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
 local notation "Records" => verifierSlots small v
 
-theorem issueBook (rng : control.Entropy R)
+def freshInputs : Command P Q → Option Reply → List P
+  | .Register p, some .Install => [p]
+  | _, _ => []
+
+theorem issueActivations (rng : control.Entropy R)
     (h : OpenBook b acct v flags)
     (run : control.issue be rng key entropy acct Records j m size = ok (ans,spare,next,out)) :
-    ∃ y, out = verifierSlots small y ∧ OpenBook b next y flags := by
+    (∃ y, out = verifierSlots small y ∧ OpenBook b next y flags) ∧
+      next.work.installations.val =
+        acct.work.installations.val + (freshInputs m ans).length := by
   cases stop : acct.stopped with
   | true =>
     simp only [control.issue,stop,ite_true,Result.ok.injEq] at run
     cases run
-    exact ⟨v,rfl,h⟩
+    exact ⟨⟨v,rfl,h⟩,by cases m <;> rfl⟩
   | false =>
-    obtain ⟨s,resp,r,dispatchOk,billed⟩ := issuedCharge be key m size j v rng stop run
+    obtain ⟨s,r,dispatchOk,billed⟩ := issuedResponse be key m size j v rng stop run
     obtain ⟨y,rows,paid⟩ := dispatchGrowth be key m size j s v dispatchOk
-    cases resp with
+    cases ans with
     | none =>
       obtain ⟨rfl,rfl⟩ : r = acct.balance ∧ y = v := paid
       have eq : next = ⟨acct.balance,true,acct.work⟩ := billed
       rw [eq]
-      exact ⟨_,rows,h.close true⟩
+      exact ⟨⟨_,rows,h.close true⟩,by cases m <;> rfl⟩
     | some rep =>
       obtain ⟨u,change,rfl⟩ : ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
           next = ⟨r,false,u⟩ := billed
       have done : Admission acct.balance m size v y (some (r,rep)) := paid
-      exact ⟨_,rows,h.updated _ done.1 done.2 change⟩
+      have more := h.updated _ done.1 done.2 change
+      refine ⟨⟨_,rows,more⟩,?_⟩
+      rw [← more.exactCount,done.2.size,h.exactCount]
+      cases m <;> cases rep <;> try rfl
+      all_goals cases size <;> rfl
 
 theorem queryBook {x : Fin n → Option V} (rng : control.Oracle R)
     {input output answer : Slice U8} {go : Bool} (h : OpenBook b acct x flags)

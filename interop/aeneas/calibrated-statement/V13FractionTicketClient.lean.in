@@ -20,42 +20,66 @@ variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
 def ClientBook (small : n ≤ Usize.max) (b : U128) (x : ClientMemory) (flags : Fin n → Bool) :=
   ∃ v : Fin n → Stored, x.records = verifierSlots small v ∧ OpenBook b x.account v flags
 
-theorem ServiceConfig.invokeBook (j : Usize) (cmd : Cmd ClientRequest)
+theorem ServiceConfig.invokeInputs (j : Usize) (cmd : Cmd ClientRequest)
     {rep : Option Reply} {acct : Account} {rows : Slice Stored} {rest : List Bytes32}
     (h : ClientBook c.small b x flags)
     (run : c.invoke j cmd db x = ok (rep,rest,acct,rows)) :
-    ClientBook c.small b ⟨acct,rows,rest⟩ flags := by
+    ClientBook c.small b ⟨acct,rows,rest⟩ flags ∧
+      acct.work.installations.val = x.account.work.installations.val + (freshInputs cmd rep).length := by
   obtain ⟨v,eq,book⟩ := h
   cases cmd with
   | Register =>
     simp only [invoke,control.execute,eq] at run
-    exact issueBook _ _ _ _ _ _ _ book run
+    obtain ⟨paid,cnt⟩ := issueActivations _ _ _ _ _ _ _ book run
+    refine ⟨paid,?_⟩
+    cases rep with
+    | none => exact cnt
+    | some a => cases a <;> exact cnt
   | Submit req =>
     cases req <;> simp only [invoke,control.execute,control.submit,eq] at run <;>
-      exact issueBook _ _ _ _ _ _ _ book run
+      obtain ⟨paid,cnt⟩ := issueActivations _ _ _ _ _ _ _ book run
+    all_goals
+      refine ⟨paid,?_⟩
+      cases rep with
+      | none => exact cnt
+      | some a => cases a <;> exact cnt
 
-theorem ServiceConfig.interactBook (op : ClientAction S) (h : ClientBook c.small b x flags)
-    (run : c.interact db op x = ok (answer,x')) : ClientBook c.small b x' flags := by
+def ClientEmits (db : Fin n → Option LocalJob) (x x' : ClientMemory) :
+    ClientAction S → List Pair → Prop
+  | .execute j cmd _, ps => ∃ rep, c.invoke j cmd db x =
+      ok (rep,x'.entropy,x'.account,x'.records) ∧ ps = freshInputs cmd rep
+  | _, ps => ps = []
+
+theorem ServiceConfig.interactInputs (op : ClientAction S) (h : ClientBook c.small b x flags)
+    (run : c.interact db op x = ok (answer,x')) :
+    ∃ ps, ClientBook c.small b x' flags ∧ ClientEmits c db x x' op ps ∧
+      x'.account.work.installations.val = x.account.work.installations.val + ps.length := by
   cases op with
   | halt =>
     cases Result.ok.inj run
-    exact h
+    exact ⟨[],h,rfl,rfl⟩
   | ask =>
     unfold interact at run
     obtain ⟨⟨go,acct,out⟩,ask,done⟩ := (returnedBind ..).mp run
     cases Result.ok.inj done
     obtain ⟨v,eq,book⟩ := h
-    exact ⟨v,eq,queryBook _ book ask⟩
-  | execute =>
+    have more := queryBook _ book ask
+    exact ⟨[],⟨v,eq,more⟩,rfl,more.exactCount.symm.trans book.exactCount⟩
+  | execute j cmd f =>
     unfold interact at run
     obtain ⟨⟨rep,rest,acct,rows⟩,call,done⟩ := (returnedBind ..).mp run
-    have more := c.invokeBook _ _ h call
+    obtain ⟨more,count⟩ := c.invokeInputs _ _ h call
     cases rep
     · cases Result.ok.inj done
-      exact more
+      exact ⟨_,more,⟨_,call,rfl⟩,count⟩
     · obtain ⟨_,_,eq⟩ := (returnedBind ..).mp done
       cases Result.ok.inj eq
-      exact more
+      exact ⟨_,more,⟨_,call,rfl⟩,count⟩
+
+theorem ServiceConfig.interactBook (op : ClientAction S) (h : ClientBook c.small b x flags)
+    (run : c.interact db op x = ok (answer,x')) : ClientBook c.small b x' flags := by
+  obtain ⟨_,more,_⟩ := c.interactInputs op h run
+  exact more
 
 end
 end v13_kernel

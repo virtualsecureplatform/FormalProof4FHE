@@ -34,9 +34,9 @@ local notation "Ready" => Function.update flags i true
 variable {mem finalMem : HostMemory (Capped T)}
 local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
 
-theorem ProtectedRun.initial (entropy : List Bytes32) :
-    Limited (c.liveMemory (fun _ => .vacant) Start entropy ⟨b,false,emptyMeter⟩) := by
-  refine ⟨fun _ => none,fun _ => false,[],rfl,rfl,?_,.empty,le_rfl,?_,?_,?_⟩
+theorem BookAt.initial (entropy : List Bytes32) :
+    BookAt c maker retry b first (c.liveMemory (fun _ => .vacant) Start entropy ⟨b,false,emptyMeter⟩) [] := by
+  refine ⟨fun _ => none,fun _ => false,rfl,rfl,?_,.empty,le_rfl,?_,?_,?_⟩
   · exact ⟨fun _ => none,rfl,FundedPrefix.empty b,by
       change occupied (fun _ : Fin n => (none : Stored)) = 0
       simp [occupied,activeCount],fun _ => by simp⟩
@@ -44,6 +44,12 @@ theorem ProtectedRun.initial (entropy : List Bytes32) :
     rfl
   · simp
   · simp [occupied,activeCount]
+
+theorem ProtectedRun.initial (entropy : List Bytes32) :
+    Limited (c.liveMemory (fun _ => .vacant) Start entropy ⟨b,false,emptyMeter⟩) := by
+  obtain ⟨v,flags,cache,mask,more⟩ :=
+    BookAt.initial c maker retry (b := b) (first := first) entropy
+  exact ⟨v,flags,[],cache,mask,more⟩
 
 /-- Every returning finite execution, including failed, exhausted or
 unavailable local calls, with arbitrary public and private responses. -/
