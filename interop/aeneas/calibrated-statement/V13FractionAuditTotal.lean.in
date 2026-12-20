@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+
+variable {prior prefix' : List (Sum Pair (LocalTry n))} {batch later : List (CheckTicket n)}
+    {before between ending : Account}
+local notation "Price" => CallPrefix c maker retry b first
+local notation "Charges" => ServiceWork.submissions
+
+def verifierLog (batch : List (CheckTicket n)) : SeedLog :=
+  batch.flatMap fun t => (t.record c).2
+
+theorem ticketsBelow (ok : ∀ t ∈ batch, t.Recorded c) :
+    BelowBill (verifierLog c batch) (7336 * batch.length) (3049837 * batch.length)
+      (443928 * batch.length) (136 * (29446 * batch.length)) := by
+  induction batch with
+  | nil => exact ⟨le_rfl,le_rfl,le_rfl,le_rfl⟩
+  | cons t batch ih =>
+    obtain ⟨ticket,paid⟩ := List.forall_mem_cons.mp ok
+    have bill := ticket.work
+    have sized : BelowBill (t.record c).2 7336 3049837 443928 (136 * 29446) := by
+      obtain ⟨calls,sent,read,blocks⟩ := bill
+      exact ⟨calls,sent,read,by omega⟩
+    rw [show verifierLog c (t::batch) = (t.record c).2 ++ verifierLog c batch by rfl,
+      List.length_cons]
+    exact (sized.add (ih paid)).raise (by omega) (by omega) (by omega) (by omega)
+
+theorem CheckStep.traffic (h : CheckStep c before ending batch) :
+    CheckTraffic (observedWork ending.work) (verifierLog c batch) := by
+  have paid : before.work.submissions.val + batch.length ≤
+    observedWork ending.work .submissions := h.paid
+  obtain ⟨calls,sent,read,blocks⟩ := ticketsBelow c h.returned
+  exact ⟨by omega,by omega,by omega,by omega⟩
+end
+end v13_kernel

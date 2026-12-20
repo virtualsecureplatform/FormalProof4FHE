@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+
+variable {prior prefix' : List (Sum Pair (LocalTry n))} {batch later : List (CheckTicket n)}
+    {before between ending : Account}
+local notation "Price" => CallPrefix c maker retry b first
+local notation "Charges" => ServiceWork.submissions
+
+def ServiceConfig.auditHost : ℕ → S → Memory → Result ((S × Memory) × List (CheckTicket n))
+  | 0,state,mem => ok ((state,mem),[])
+  | k+1,state,mem => do
+    let (answer,mid) ← Call (host state) mem
+    let now := checksForAction (n := n) mem (host state)
+    match answer with
+    | none => ok ((state,mid),now)
+    | some next =>
+      let (final,later) ← ServiceConfig.auditHost k next mid
+      ok (final,now ++ later)
+
+theorem ServiceConfig.auditProjection :
+    (do let result ← c.auditHost maker host fuel state mem; ok result.1) =
+      c.runHost (limited maker) host fuel state mem := by
+  induction fuel generalizing state mem with
+  | zero => rfl
+  | succ fuel ih =>
+    rw [auditHost,runHost,bind_assoc]
+    apply stepEq
+    rintro ⟨_|next,mid⟩ _
+    · rfl
+    simp only [bind_assoc,bind_tc_ok]
+    exact ih
+end
+end v13_kernel
