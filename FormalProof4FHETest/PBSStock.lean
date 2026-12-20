@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPanelRepeat
+import FormalProof4FHE.TFHE.PBSReserveObstruction
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1756,6 +1756,19 @@ example (rows : RowLaws stock) (t : Stockham.Twiddles) (b : Fin 28 → Bool) :
     (stockLaw rows 28).real (Set.ofPred (Panel.missed t 44 b)) ≤ 1/2^151 ∧
     (stockLaw rows 28).real (Set.ofPred (Panel.missed t 48 b)) ≤ 1/2^115 :=
   ⟨Panel.at42 rows t b,Panel.at44 rows t b,Panel.at48 rows t b⟩
+
+example (L : Nibble.HistoryLog) (n : ℕ) : Reserve.total L n ≤ 6895 :=
+  Reserve.limit L n
+
+example (t : Stockham.Twiddles) (k : Response.Fixed) (f : Hybrid.Registers)
+    (W : SwitchMasks) (os : List Op) (m : ℕ) :
+    Reserve.hits t k f W (fun _ => none) (Pinned.dynamic m) os ≤ 6895 :=
+  Reserve.dynamic t k f W _ os m
+
+-- This concerns the test alone, including on fully correct executions.
+example (rows : RowLaws stock) (t : Stockham.Twiddles) (bits : Fin 1 → Bool) :
+    (stockLaw rows 1).real (Set.ofPred (Reserve.gap t (chain 6896) bits)) = 1 :=
+  Reserve.self_chain t rows bits _ (by decide)
 end Conventional
 
 namespace ThreeNand

@@ -3929,6 +3929,12 @@ import FormalProof4FHE.TFHE.PBSPanelMass
 import FormalProof4FHE.TFHE.PBSPanelLaw
 import FormalProof4FHE.TFHE.PBSPanelFirst
 import FormalProof4FHE.TFHE.PBSPanelRepeat
+import FormalProof4FHE.TFHE.PBSReserveMobile
+import FormalProof4FHE.TFHE.PBSReserveSurvivor
+import FormalProof4FHE.TFHE.PBSReserveCode
+import FormalProof4FHE.TFHE.PBSReserveBound
+import FormalProof4FHE.TFHE.PBSReserveTrace
+import FormalProof4FHE.TFHE.PBSReserveObstruction
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
 import FormalProof4FHE.TFHE.PBSIdeal

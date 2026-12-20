@@ -2100,6 +2100,39 @@ before checking the budget. Failure of this calculation at 5,293
 linked gates gives no lower bound on actual NAND failure. The method
 still relies on translations of the full history.
 
+##### A ceiling for four discarded-bit shifts
+
+[`Reserve.limit`](../FormalProof4FHE/TFHE/PBSReserveBound.lean)
+bounds the number of successful current-request tests in a single
+chronological log by **6,895**. This permits arbitrary gaps and
+arbitrary choices of the touched positions. It counts even the tests
+that have no requirements on the producers of the operands.
+
+Write $H$ for the number of successful tests and $M$ for the number
+of earlier requests still admitting an isolated unit shift. Lean
+constructs a family of $16^a$ directions distinguished by their
+responses to the prefix, such that $16H+4M\le 5a$.
+
+* A new isolated unit response can transmit four base-16 digits,
+  while increasing $H$ and $M$ by at most one each.
+* Otherwise, suppose $l$ earlier positions lose their isolated
+  unit shifts. If $l\ge4$, the decrease in $4M$ already pays for
+  one success. If $l<4$, some stage $i\le l$ touches no lost
+  position. The [restoration lemma](../FormalProof4FHE/TFHE/PBSReserveSurvivor.lean)
+  subtracts a direction still available after this request, leaving
+  its current gain unchanged and all earlier responses fixed. This
+  encodes $4-i$ new digits.
+
+The whole direction table has $5516$ coordinates of four digits
+each, so $a\le4\cdot5516$. [`Reserve.self_chain`](../FormalProof4FHE/TFHE/PBSReserveObstruction.lean)
+specializes the deterministic bound to the actual primitive experiment.
+From length 6,896 onward, the probability of *some unsuccessful test*
+is one, even allowing any number of candidate sites. This gives no
+lower bound on the probability of a **first radius miss** there. It
+rules out proving the long-run result by bounding the probability of
+any test failure on the full log. Slicing, coarser observations and
+direct bounds on failures have different proof obligations.
+
 ##### Dependent feedback on a repeated bootstrap output
 
 In this fixed 29-gate example, gates 1 through 28 each apply NAND

@@ -13,6 +13,35 @@ open FormalProof4FHETest.PBSProbability
 open Tail.Words.Fourier.Stockham
 
 -- Keep each quoted list small enough for the Lean code generator.
+private def pbsAuditCircuitReserve : List Name := [
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.free_mem,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.down,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.monotone,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.growing,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.shrinking,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.progress,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.new,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.survives_some,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.restore,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.available,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.extend,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.keep,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.inject,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.scaled_step,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.encode,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.room,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.budget,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.limit,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.prior,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.equality,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.below,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.all_locations,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.dynamic,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.omitted,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.obstruction,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.certain,
+    ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reserve.self_chain]
+
 private def pbsAuditCircuitPanel : List Name := [
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Panel.unique,
     ``Tail.Primitive.Gates.Renew.Direct.History.Circuit.Panel.total,
@@ -5674,6 +5703,7 @@ private def pbsAuditGroup7 : List Name := [
 
 run_cmd do
   let names := [
+    pbsAuditCircuitReserve,
     pbsAuditCircuitPanel,
     pbsAuditCircuitStair,
     pbsAuditCircuitPinned,
