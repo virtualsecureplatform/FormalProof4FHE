@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable (fft : MaskFFT) (h r : ℕ) (fit : d ≤ h+r) (span : h+r ≤ 20)
+    (x : PackedWords) (a : ℕ → K) (hit : sumCells x a (2^d)) (bound : d ≤ 13)
+
+include hit bound in
+theorem foldedCode :
+    extensionCells fft h r d fit span (foldedCells x) = extensionCells fft h r d fit span a := by
+  rw [extensionCellsExact,extensionCellsExact]
+  funext i j
+  by_cases hi : i < 2^h
+  · rw [code,code,dite_eq_left hi,dite_eq_left hi,foldedValue x a hit bound]
+  · rw [code,code,dite_eq_right hi,dite_eq_right hi]
+
+include hit bound in
+theorem foldedCommit (tag : U8) :
+    extensionTree fft h r d tag fit span (foldedCells x) w = extensionTree fft h r d tag fit span a w := by
+  unfold extensionTree extensionLeaves
+  rw [foldedCode fft h r fit span x a hit bound]
+
+include hit bound in
+theorem foldedSlice {width : Usize} (slots : width.val = 2^r) :
+    codeSlice fft h r d fit span (foldedCells x) slots = codeSlice fft h r d fit span a slots := by
+  have same : quarticBlock fft h r d fit span (foldedCells x) slots =
+      quarticBlock fft h r d fit span a slots := by
+    funext i
+    apply Subtype.ext
+    simp only [quarticBlock,foldedCode fft h r fit span x a hit bound]
+  apply Subtype.ext
+  simp only [codeSlice,same]
+
+end
+end v13_kernel

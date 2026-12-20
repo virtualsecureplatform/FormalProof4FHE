@@ -1800,6 +1800,8 @@ def main():
                        "V13FractionNativeReady.lean.in", "V13FractionNativeBridge.lean.in",
                        "V13FractionNativeMixed.lean.in", "V13FractionNativePath.lean.in",
                        "V13FractionNativeProjection.lean.in", "V13FractionNativeFromReceipt.lean.in",
+                       "V13FractionPassRead.lean.in", "V13FractionPassCode.lean.in",
+                       "V13FractionPassBound.lean.in",
                        "V13LookupLivePath.lean.in",
                        "V13LookupLiveRegistration.lean.in", "V13LookupLiveStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
@@ -2578,7 +2580,9 @@ def main():
                      "roundStepsExact", "proofStepsExact", "gateStopExact", "foldStopExact",
                      "roundStopExact", "proofStopExact", "ProofSteps.unique", "unpackWithin",
                      "unpackSource", "activeWords", "installExact", "startRecordedExact", "gateSplit",
-                     "gateBridge", "sharedBridge", "throughMixExact", "SentReceipt.through"):
+                     "gateBridge", "sharedBridge", "throughMixExact", "SentReceipt.through", "foldedAt",
+                     "foldedValue", "foldedCode", "foldedCommit", "foldedSlice", "RoundChecks.cells",
+                     "RoundChecks.commit"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
