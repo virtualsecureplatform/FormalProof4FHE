@@ -1203,7 +1203,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirGkrExecution\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
-                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionObserveOpen\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeFractionObserveChoose\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
@@ -1880,7 +1880,13 @@ def main():
                    "WhirNativeFractionObserveTree", "WhirNativeFractionObserveColumns",
                    "WhirNativeFractionObserveDraw", "WhirNativeFractionObserveMain",
                    "WhirNativeFractionObservePack", "WhirNativeFractionObserveSide",
-                   "WhirNativeFractionObserveTables", "WhirNativeFractionObserveOpen"):
+                   "WhirNativeFractionObserveTables", "WhirNativeFractionObserveOpen",
+                   "WhirNativeFractionObserveStage", "WhirNativeFractionObserveBasePath",
+                   "WhirNativeFractionObservePaths", "WhirNativeFractionObserveChain",
+                   "WhirNativeFractionObserveMask", "WhirNativeFractionObserveProver",
+                   "WhirNativeFractionObserveParent", "WhirNativeFractionObserveMint",
+                   "WhirNativeFractionObserveHistory", "WhirNativeFractionObserveIssue",
+                   "WhirNativeFractionObserveChoose"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in proof_names(declarations)]
@@ -2514,7 +2520,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGkrExecution '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePhysical '
          'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
-         'FormalProof4FHE.HasteBoots.WhirNativeFractionObserveOpen '
+         'FormalProof4FHE.HasteBoots.WhirNativeFractionObserveChoose '
          'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
          'FormalProof4FHE.HasteBoots.WhirRegisteredFork '
