@@ -64,5 +64,28 @@ theorem SpongeSpec.framed (d : Domain) :
         [tag.bv.toFin]) at final
       simpa only [prepend,List.append_assoc,List.singleton_append,List.cons_append,List.append_nil,List.nil_append] using final
 
+/-- No setup request and online request have the same absorbed bytes,
+even with arbitrary and independently chosen message suffixes. -/
+theorem setupOnlineInputsDisjoint (i j : U64) (s t : Bytes32) (a b : Input) :
+    domainInput (.Setup i s) ++ a ≠ domainInput (.Online j t) ++ b := by
+  intro eq
+  have headersEq := congrArg (fun x : Input => x.take 42) eq
+  have sl := domainInputSize (.Setup i s)
+  have ol := domainInputSize (.Online j t)
+  change (domainInput (.Setup i s)).length = 42 at sl
+  change (domainInput (.Online j t)).length = 42 at ol
+  rw [← sl, List.take_append_length, sl, ← ol, List.take_append_length] at headersEq
+  have tag := congrArg List.getLast? headersEq
+  simp [domainInput, prepend, header, domain_prefix, lift, bind_tc_ok] at tag
+  have last (x y : Input) (phase : InputIndexedOracle.Byte) :
+      ((1 :: (x ++ (y ++ [phase]))) : Input).getLast? = some phase := by
+    change (([1] ++ (x ++ (y ++ [phase]))) : Input).getLast? = some phase
+    rw [List.getLast?_append, List.getLast?_append, List.getLast?_append]
+    rfl
+  change ((1 :: (_ ++ (_ ++ [0]))) : Input).getLast? =
+    ((1 :: (_ ++ (_ ++ [1]))) : Input).getLast? at tag
+  rw [last, last] at tag
+  exact (by decide : (some (0 : InputIndexedOracle.Byte)) ≠ some 1) tag
+
 end
 end v13_kernel
