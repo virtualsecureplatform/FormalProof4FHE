@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check registered SHAKE initialization, clone, update and finalization against a release dependency."""
+"""Check registered SHAKE initialization, clone, update, finalization and read against a release dependency."""
 
 import argparse
 import hashlib
@@ -11,6 +11,9 @@ import tempfile
 
 FINALIZER = "ccf3f8496484c829bd446af561ed356808810025a8b66b1ba095c85ea76ce64d"
 UPDATE = "7a62a613b4a8ee2cff56502da6333f232dd4bebe4252fa375089026119cb569f"
+READ = "8f9fca1685b5ca03e50bfb41b6d3b2559857774c002ef72c22bb4a1bd7c6f256"
+AUDITED_KECCAK_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
+AUDITED_KECCAK_MEMBER = "0deb9c817032b32bb70f616c5a87fb4b059779c65b3dcf712e2b879ae631ce10"
 START = [
     "zero %_0 200",
     "%0 = offset %_0 208",
@@ -103,10 +106,28 @@ def update_fingerprint(ir):
     return operations_fingerprint(update + absorb, {calls[0]: "registered_absorb_blocks"})
 
 
+def check_keccak(ir, archive):
+    symbols = set(re.findall(r"call void @(\w+_6keccak5p1600)\(", ir))
+    if symbols != {AUDITED_KECCAK_SYMBOL}:
+        raise ValueError(f"The callbacks use a different Keccak symbol: {sorted(symbols)}")
+    members = subprocess.check_output(["ar", "t", str(archive)], text=True).splitlines()
+    code = [member for member in members if member.endswith(".rcgu.o")]
+    if len(code) != 1:
+        raise ValueError("Expected one Keccak code-generation member")
+    member = subprocess.check_output(["ar", "p", str(archive), code[0]])
+    digest = hashlib.sha256(member).hexdigest()
+    if digest != AUDITED_KECCAK_MEMBER:
+        raise ValueError(f"Keccak code-generation member differs from the audited permutation: {digest}")
+    return {"archive": str(archive), "member": code[0], "member_sha256": digest,
+            "symbol": AUDITED_KECCAK_SYMBOL}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="HasteBoots checkout or source snapshot")
     parser.add_argument("sha3_rlib", type=Path, help="SHAKE dependency from the release build")
+    parser.add_argument("--keccak-rlib", type=Path,
+                        help="Bind callback calls to the audited Keccak archive member")
     parser.add_argument("--rustc", default="rustc")
     args = parser.parse_args()
     sha3 = args.sha3_rlib.resolve(strict=True)
@@ -137,6 +158,10 @@ pub fn verifier_shake_finalize(state: Shake256) -> Shake256Reader {
 pub fn verifier_shake_update(state: &mut Shake256, input: &[u8]) {
     <Shake256 as kernel::xof::Sponge>::push(state, input)
 }
+#[unsafe(no_mangle)]
+pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
+    <Shake256 as kernel::xof::Sponge>::read(state, output)
+}
 """)
     ir_path = output / "callbacks.ll"
     subprocess.run([args.rustc, "--edition=2024", "--crate-type", "lib", "-C", "opt-level=3",
@@ -147,6 +172,12 @@ pub fn verifier_shake_update(state: &mut Shake256, input: &[u8]) {
     alias = re.search(r"^@verifier_shake_start = .*alias void \(ptr\), ptr @(\w+)$", ir, re.MULTILINE)
     start = instructions(ir, alias[1] if alias else "verifier_shake_start")
     clone = instructions(ir, "verifier_shake_clone")
+    read = operations_fingerprint(callback_body(ir, "verifier_shake_read", state_result=False), {})
+    if read != READ:
+        raise SystemExit(f"SHAKE read differs from the inspected LLVM body. Inspect {ir_path}")
+    keccak = None
+    if args.keccak_rlib is not None:
+        keccak = check_keccak(ir, args.keccak_rlib.resolve(strict=True))
     updated = update_fingerprint(ir)
     if updated != UPDATE:
         raise SystemExit(f"SHAKE update differs from the inspected LLVM body. Inspect {ir_path}")
@@ -172,13 +203,15 @@ pub fn verifier_shake_update(state: &mut Shake256, input: &[u8]) {
         "clone": clone,
         "finalizer_fingerprint": finalized,
         "update_fingerprint": updated,
+        "read_fingerprint": read,
+        "audited_keccak": keccak,
         "sha3_artifact": str(sha3),
         "sha3_sha256": hashlib.sha256(sha3.read_bytes()).hexdigest(),
         "ir_sha256": hashlib.sha256(ir_path.read_bytes()).hexdigest(),
         "lean_proof_sha256": hashlib.sha256((root / proof).read_bytes()).hexdigest(),
         "lean_audit": audit,
     }, indent=2) + "\n")
-    print(f"Checked SHAKE initialization, clone, update and finalization operations in {ir_path}")
+    print(f"Checked SHAKE initialization, clone, update, finalization and read operations in {ir_path}")
 
 
 if __name__ == "__main__":
