@@ -2816,7 +2816,9 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
             declarations.extend(("v13_kernel.verifierSpongeSpec", "v13_kernel.packedVerifierFramed",
                                  "v13_kernel.verifierOnlinePendingExact", "v13_kernel.verifierOnlineBuffer",
                                  "v13_kernel.packedVerifierAdapters", "v13_kernel.packedStoredCheck",
-                                 "v13_kernel.packedVerifierCommand"))
+                                 "v13_kernel.packedVerifierCommand", "v13_kernel.packedWireMatchesTyped",
+                                 "v13_kernel.packedWireRejectsMalformed",
+                                 "v13_kernel.packedTypedRejectsWrongEnvelope"))
             manifest["verifier_sponge_sha256"] = digest(bridge.read_bytes())
             manifest["verifier_absorber_memory_sha256"] = digest(memory.read_bytes())
             with service_module.open("rb") as artifact:

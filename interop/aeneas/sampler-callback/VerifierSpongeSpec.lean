@@ -187,6 +187,55 @@ theorem packedVerifierCommand {n : ℕ} (c : ServiceConfig n) (index : Usize)
   exact c.availableCommand verifierSponge (database entries) index client call valid
 
 
+
+/-- With the same installed records and a complete wire body, the extracted
+wire and typed verifiers return the same decision. -/
+theorem packedWireMatchesTyped {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (aux gate : PackedWords)
+    (key : Trusted) (index : U64) (salt : Bytes32) (pair : WhirConcreteV13Protocol.Pair)
+    (packet : WhirDynamicLocal.Packet) (request : Submitted) (fields : body.Fields)
+    (complete : ProperTransfer request.fields fields) :
+    let registry := directRegistry verifierSponge aux gate verifierShakeWorld
+      (entryImage LocalJob.store (verifierSlots small db))
+    (BackendTPDSubmitted.Blanket registry).verify key (.Online index salt) (pack pair) packet request =
+      (Backend.Blanket offerView registry).verify key (.Online index salt) (pack pair) packet
+        (ServiceRequest.mk request.inputs request.output fields) := by
+  dsimp only
+  have correspondence := packedVerifierAdapters small db aux gate
+  exact (correspondence.2.check key (.Online index salt) pair packet request).trans
+    ((wireInstalled verifierShakeWorld aux gate request fields small db index salt complete).trans
+      (correspondence.1.check key (.Online index salt) pair packet
+        (ServiceRequest.mk request.inputs request.output fields)).symm)
+
+/-- A wire body without a complete decoding cannot reach a successful
+verification decision for any registered slot. -/
+theorem packedWireRejectsMalformed {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (aux gate : PackedWords)
+    (key : Trusted) (index : U64) (salt : Bytes32) (pair : WhirConcreteV13Protocol.Pair)
+    (packet : WhirDynamicLocal.Packet) (request : Submitted)
+    (bad : ¬ ∃ fields, ProperTransfer request.fields fields) :
+    let registry := directRegistry verifierSponge aux gate verifierShakeWorld
+      (entryImage LocalJob.store (verifierSlots small db))
+    (BackendTPDSubmitted.Blanket registry).verify key (.Online index salt) (pack pair) packet request =
+      ok false := by
+  dsimp only
+  exact ((packedVerifierAdapters small db aux gate).2.check key
+    (.Online index salt) pair packet request).trans
+      (wireInstalledMalformed verifierShakeWorld aux gate request small db index salt bad)
+
+/-- The retained expected output and prefix are compared before the
+packed verifier consumes the typed body. -/
+theorem packedTypedRejectsWrongEnvelope (aux gate : PackedWords) (job : LocalJob)
+    (out : OutputWords) (fields : body.Fields)
+    (bad : ¬ ExactEnvelope job.store.output (Aeneas.Std.alloc.vec.Vec.deref job.store.prefix) out fields) :
+    verify_response (directBody verifierSponge aux gate true true) job.store out fields = ok none := by
+  simp only [verify_response, directBody, StoredBody.Blanket, StoredBody.Blanket.expected,
+    StoredBody.Blanket.prior, directRecordContext, bind_tc_ok, whirMatchesExact]
+  have denied : ¬ flag (ExactEnvelope job.store.output job.store.prefix.deref out fields) = true :=
+    fun yes => bad (@of_decide_eq_true _ (Classical.propDecidable _) yes)
+  exact ite_eq_right denied
+
+
 end
 end v13_kernel
 
@@ -197,3 +246,6 @@ end v13_kernel
 #print axioms v13_kernel.packedVerifierAdapters
 #print axioms v13_kernel.packedStoredCheck
 #print axioms v13_kernel.packedVerifierCommand
+#print axioms v13_kernel.packedWireMatchesTyped
+#print axioms v13_kernel.packedWireRejectsMalformed
+#print axioms v13_kernel.packedTypedRejectsWrongEnvelope
