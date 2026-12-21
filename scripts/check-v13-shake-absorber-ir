@@ -16,6 +16,8 @@ READ = "8f9fca1685b5ca03e50bfb41b6d3b2559857774c002ef72c22bb4a1bd7c6f256"
 AUDITED_KECCAK_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
 AUDITED_KECCAK_MEMBER = "0deb9c817032b32bb70f616c5a87fb4b059779c65b3dcf712e2b879ae631ce10"
 LINKED_CALLBACKS = {
+    "typed_registry_checks": "d6f74444d7f0bb4398fc3c464c948ba3e50bcd2496cb8e7e9fcb9d562eedbf2e",
+    "wire_registry_checks": "76a7950d0335901849994c60a5d864872a60bb0a14722a68a43553a8bbea54df",
     "domain_init_and_copies": "b0bdbe30df9cf0e1f2927b4dc5e3b434c6a246c93f814c2e22aac8ca2e1efe77",
     "update": "c3747b456342159a132566f86015f235066247ab666fece6721cedc8070c5856",
     "read": "c742f5a71f99cc627e645292c659b35cf8f157851eb21b4787272c16111b70df",
@@ -196,7 +198,62 @@ def linked_callbacks(ir):
         for role, symbol in symbols.items() if role != "permutation"
     }
     fingerprints["domain_init_and_copies"] = linked_domain_operations(functions[entry])
+    for route, guard in linked_registry_checks(functions, entry).items():
+        fingerprints[route + "_registry_checks"] = guard["fingerprint"]
     return fingerprints, paths
+
+
+def linked_registry_checks(functions, check):
+    paths = {}
+    for route, marker in (("wire", "EE6submit"), ("typed", "EE7execute")):
+        name, = [symbol for symbol, body in functions.items()
+                 if marker in symbol and check in direct_callees(body)]
+        body = re.sub(r";[^\n]*", "", functions[name])
+        blocks = {}
+        current = "<entry>"
+        for line in body.splitlines():
+            label = re.fullmatch(r"([\w.$-]+):", line.strip())
+            if label:
+                current = label[1]
+            elif line.strip():
+                blocks.setdefault(current, []).append(line)
+        graph = {label: re.findall(r"label %([\w.$-]+)", "\n".join(lines))
+                 for label, lines in blocks.items()}
+        start, = [label for label, code in blocks.items()
+                  if any("%_7.not.i.i.i.i.i = icmp ult i64 %index," in line for line in code)]
+        finish, = [label for label, code in blocks.items() if check in direct_callees("\n".join(code))]
+        def reaches_check(removed=None):
+            reachable = set()
+            queue = deque([next(iter(blocks))])
+            while queue:
+                label = queue.popleft()
+                if label in reachable:
+                    continue
+                if label == finish:
+                    return True
+                reachable.add(label)
+                queue.extend(target for arm, target in enumerate(graph[label]) if (label, arm) != removed)
+            return False
+
+        if not reaches_check():
+            raise ValueError(f"Cannot locate a linked {route} path to the retained verifier")
+        cursor = start
+        guards = []
+        for gate, arm in (("index", 0), ("entry", 1), ("slot", 0), ("salt", 0)):
+            if len(graph[cursor]) != 2 or not blocks[cursor][-1].strip().startswith("br i1 "):
+                raise ValueError(f"Unexpected branch for the linked {route} {gate} check")
+            # Keep both normal and unwind edges. Removing a successful
+            # branch must disconnect every path to the invocation.
+            if reaches_check((cursor, arm)):
+                raise ValueError(f"The linked {route} verifier can bypass its {gate} check")
+            guards.append(gate)
+            cursor = graph[cursor][arm]
+        worker = body.index(f"@{check}(")
+        section_start = body.index("%_7.not.i.i.i.i.i = icmp ult i64 %index,")
+        section_end = body.index("\n", worker)
+        fingerprint = operations_fingerprint(body[section_start:section_end], {check: "retained_check"})
+        paths[route] = {"symbol": name, "guards": guards, "fingerprint": fingerprint}
+    return paths
 
 
 def check_linked_callbacks(ir_path, permutation_audit):
