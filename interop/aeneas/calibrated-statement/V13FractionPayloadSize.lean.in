@@ -38,5 +38,24 @@ theorem retained.prefixCapacityExact (length : Usize) :
   rw [sizeOptionAdd]
   rfl
 
+/-- The checked reservation budget covers the parent through its checkpoint.
+The bound consists of 331 finish bytes, 112 ask bytes, and 135 bytes for the
+reply frame, seed and checkpoint frame. The detached child has its own buffer. -/
+theorem retained.prefixCapacityCoversCheckpoint
+    (p : WhirAuxFork.Parent) (v : Vec U8) (f : ForkFinish)
+    (encoded : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (fit : v.val.length + 578 ≤ Usize.max) :
+    ∃ cap out, retained.prefix_capacity (Vec.len v) = ok (some cap) ∧
+      fork_finish v f = ok out ∧ out.val.length + 112 + 135 ≤ cap.val := by
+  obtain ⟨out, run, _, bound⟩ :=
+    forkFinishExact WhirConcreteV13Profile.profile p v f encoded fields (by omega)
+  let cap := Usize.ofNatCore (v.val.length + 578) (by scalar_tac)
+  refine ⟨cap, out, ?_, run, ?_⟩
+  · rw [retained.prefixCapacityExact]
+    change ok (sizeOption (v.val.length + 578)) = ok (some cap)
+    rw [sizeOption, dite_eq_left fit]
+  · have n : cap.val = v.val.length + 578 := by rfl
+    omega
+
 end
 end v13_kernel

@@ -4183,7 +4183,7 @@ def main():
                      "ArrayCut.onDevice", "ArrayCoverage.onDevice", "serialDeviceSubset",
                      "registeredDeviceSerial", "indexedDeviceSubset", "registeredDeviceIndexed",
                      "serialDeviceWithAdvice", "indexedDeviceWithAdvice", "sizeOptionSome",
-                     "sizeOptionNone", "sizeOptionAdd", "retained.prefixCapacityExact", "payloadPathLoop", "payloadPaths", "payloadBytes",
+                     "sizeOptionNone", "sizeOptionAdd", "retained.prefixCapacityExact", "retained.prefixCapacityCoversCheckpoint", "payloadPathLoop", "payloadPaths", "payloadBytes",
                      "payloadFits", "payloadAdd", "payloadTimes", "payloadVec", "payloadVecBound",
                      "payloadRow", "payloadBaseBound", "payloadBase", "payloadOpeningBound",
                      "payloadOpening", "payloadSizeExact", "sizeOptionEq", "payloadSizeSome",
