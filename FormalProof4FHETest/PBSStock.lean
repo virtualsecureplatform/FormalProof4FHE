@@ -1,5 +1,6 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSOrderBandTable
+import FormalProof4FHE.TFHE.PBSLevelSevenOrder
+import FormalProof4FHE.TFHE.PBSSelfNandCycle
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2345,6 +2346,23 @@ example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
     (h : OrderBand.remains cs) (hq : q ∈ Harmonic.residual (Harmonic.requests cs)) :
     ¬ OrderBand.passes q (OrderBand.share 16 q) :=
   OrderBand.escape cs q h (by decide) le_rfl hq (fun _ => one_dvd _)
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (hn : n ≤ 5517) (h : LevelSeven.remains cs)
+    (hq : q ∈ TwoWeights.unpaid TwoWeights.tuned cs) :
+    ¬ Quarter.grid 7 q :=
+  LevelSeven.unpaid_not_grid7 cs q hn h hq
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (hq : q ∈ LevelSeven.finer cs) :
+    (∃ j, ¬ 512 ∣ (q j).val) ∧ q ∈ Harmonic.residual (Harmonic.requests cs) :=
+  LevelSeven.strictly_finer cs q hq
+
+example {n : ℕ} (cs : Fin n → Native.Cipher) (q : Harmonic.Tuple n)
+    (h : LevelSeven.remains cs) (hq : q ∈ LevelSeven.finer cs)
+    (hg : Quarter.grid 8 q) (hn : n ≤ 5517) :
+    (OrderBand.orders q 8).card < 7 :=
+  LevelSeven.eight cs q h hq hg hn
 end
 
 section
@@ -2355,16 +2373,36 @@ variable (g : ℕ) (hg : 5325 ≤ g) (hn : g ≤ 5517)
 example : OrderBand.risk rows bits t (chain g) ≤ LevelSix.risk rows bits t (chain g) :=
   OrderBand.improves rows bits t _
 
+example : LevelSeven.risk rows bits t (chain g) ≤ OrderBand.risk rows bits t (chain g) :=
+  LevelSeven.improves rows bits t _
+
 include hg hn in
 example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
     OrderBand.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
   OrderBand.probability rows bits t 42 Hybrid.budget42 g hg hn
+
+include hg hn in
+example : (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+    LevelSeven.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  LevelSeven.probability rows bits t 42 Hybrid.budget42 g hg hn
 
 include hn in
 example (ha : OrderBand.fits rows bits t g 48) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   OrderBand.certified rows bits t 48 (by decide) (by decide) g hn ha
+
+include hn in
+example (ha : LevelSeven.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  LevelSeven.certified rows bits t 48 (by decide) (by decide) g hn ha
+
+example (d m : ℕ) (v : Batch (n+1)) {i j : ℕ} (hij : i < j)
+    (he : SelfNandCycle.sampleOrbit bits t v i = SelfNandCycle.sampleOrbit bits t v j)
+    (hf : ¬ Tilt.failure bits t d (chain j) v) :
+    ¬ Tilt.failure bits t d (chain m) v :=
+  SelfNandCycle.no_failure_of_repeat bits t d v hij he hf m
 end
 end Conventional
 

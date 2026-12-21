@@ -5065,6 +5065,61 @@ For $d=7$, at most four orders can occur ten or more times through
 orders can do so through 5,517. These are necessary conditions on
 the remaining event. They give no lower bound on actual gate failure.
 
+##### Removing all one-hundred-twenty-eighth-turn relations
+
+For $5325\le G\le5517$ self-NANDs the
+[order-128 theorem](../FormalProof4FHE/TFHE/PBSLevelSevenOrder.lean) gives
+
+$$
+ P_G\le r_{128}+G2^{-p}+231/2^{40},
+ \qquad r_{128}\le r_{\text{band}}\le r_{64}.
+$$
+
+The [remaining event](../FormalProof4FHE/TFHE/PBSLevelSevenRisk.lean)
+drops every unpaid relation whose entries are all multiples of 512
+(`Quarter.grid 7`). Every relation still contributing to the remaining
+price sum therefore has a coefficient of additive order at least 256,
+and the [order-count tests](../FormalProof4FHE/TFHE/PBSLevelSevenOrder.lean)
+for $8\le d\le16$ carry over to $r_{128}$. The sufficient open bound
+for $G/2^{40}$ certification from 5,328 through 5,517 remains
+$r_{128}\le61G/2^{46}$ at $42\le d\le69$ and $r_{128}\le45G/2^{46}$ at
+$70\le d\le72$.
+
+**Two-threshold pair matching on 128 residues.** Let $q$ lie on grid
+seven outside grid six. The [parity condition](../FormalProof4FHE/TFHE/PBSLevelSevenMenu.lean)
+gives at least 1,491 odd residues modulo 128, so some odd unit $a$
+occurs at least 24 times ($\ge23$ after the initial request). Normalize
+$q_j=512(a v_j\bmod128)$. Using [three-block collisions](../FormalProof4FHE/TFHE/PBSLevelSevenPairs.lean)
+on $\text{row}(4,1)+\text{row}(8,b)+\text{row}(8,c)$ ($r=40$), Lean
+checks all 65 folded rows on the $128\times128$ board via
+[base-$2^{48}$ row packing](../FormalProof4FHE/TFHE/PBSLevelSevenBoard.lean)
+and [eight parallel row certificates](../FormalProof4FHE/TFHE/PBSLevelSevenNumbers.lean)
+against two thresholds:
+
+1. $M_1=456{,}928{,}196{,}201{,}753{,}990{,}583$ ($M_1^{2758}\le2^{5399\cdot40-26677}$).
+   Since $\text{chargeBound}(5517,7,249)\le2^{26677}$, any 32 disjoint
+   $M_1$-good pairs in the tail (with 16 reserved copies of $1$)
+   [pass the existing grid-seven test](../FormalProof4FHE/TFHE/PBSLevelSevenCover.lean)
+   at zero new probability cost. Otherwise [greedy matching](../FormalProof4FHE/TFHE/PBSLevelSevenMatch.lean)
+   and a [221-node cover tree](../FormalProof4FHE/TFHE/PBSLevelSevenTree.lean)
+   place all but at most 63 positions of $v$ inside one of 81 folded
+   independent sets of size at most 16, leaving at most
+   $81\cdot128\cdot512^{63}(519/32)^{5517}\le2^{22757}$ candidates.
+2. $M_2=1{,}198{,}529{,}070{,}519{,}565{,}139{,}538$ ($M_2^{2758}\le2^{5399\cdot40-22840}$).
+   Candidates with 32 disjoint $M_2$-good pairs cost at most
+   $2^{22757-22840}=2^{-83}$ in all. Any remaining tuple has at most 63
+   positions outside one of 56 folded independent sets of size at most
+   9 (certified by a 121-node tree), while its double $2q$ lies on
+   grid six outside grid five and is already `MixedCount.useful` on
+   remaining histories, costing at most $2^{18234-20038}=2^{-1804}$.
+
+The [combined new batch charge](../FormalProof4FHE/TFHE/PBSLevelSevenBatch.lean)
+is at most $2^{-82}$ and fits inside the existing $231/2^{40}$ slack.
+Separately, for fixed-key deterministic self-NAND orbits,
+[`SelfNandCycle.no_failure_of_repeat`](../FormalProof4FHE/TFHE/PBSSelfNandCycle.lean)
+proves that if a non-failing prefix repeats a `(Cipher × Bool)` state
+at steps $i<j$, then no failure occurs at any step $m\in\mathbb N$.
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The
