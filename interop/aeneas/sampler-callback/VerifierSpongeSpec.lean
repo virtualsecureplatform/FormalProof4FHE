@@ -7,7 +7,7 @@ namespace v13_kernel
 open FormalProof4FHE.HasteBoots
 open HasteBootsSamplerDiagnostic (KeccakWords NativeShakeReader packKeccakScalars
   shake256AbsorbPackedBlocks shake256FinalizePackedState shake256NativeFinalize shake256NativeRead
-  shake256_absorb_packed_append)
+  shake256_absorb_packed_append shake256VerifierUpdate shake256_verifier_update_exact)
 noncomputable section
 
 abbrev VerifierAbsorber := KeccakWords × {tail : List U8 // tail.length < 136}
@@ -20,7 +20,7 @@ rate block. The complete input only appears in the refinement relation. -/
 def verifierSponge : xof.Sponge VerifierAbsorber NativeShakeReader where
   empty := ok (verifierAbsorbed [])
   snapshot state := ok state
-  push state next := ok (shake256AbsorbPackedBlocks state.1 (state.2.val ++ next.val))
+  push state next := ok (shake256VerifierUpdate state next.val)
   reader state := (fun words => ⟨List.replicate 136 0, 0, words⟩) <$>
     shake256FinalizePackedState state
   read reader dst :=
@@ -52,7 +52,9 @@ def verifierSpongeSpec : SpongeSpec verifierSponge verifierShakeWorld where
       | nil => rfl
       | cons byte rest ih =>
         exact congrArg (List.cons byte) ih
-    change _ = verifierAbsorbed (input ++ octets next.val)
+    change shake256VerifierUpdate (verifierAbsorbed input) next.val =
+      verifierAbsorbed (input ++ octets next.val)
+    rw [shake256_verifier_update_exact]
     unfold verifierAbsorbed
     rw [encode]
     exact joined

@@ -2761,6 +2761,7 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
                                  "HasteBootsSamplerDiagnostic.goldilocks_compiled_receipt_bytes",
                                  "HasteBootsSamplerDiagnostic.goldilocks_digest_update_exact",
                                  "HasteBootsSamplerDiagnostic.shake256_absorb_packed_append",
+                                 "HasteBootsSamplerDiagnostic.shake256_verifier_update_exact",
                                  "HasteBootsSamplerDiagnostic.shake256_finalize_chunks_packed_exact",
                                  "HasteBootsSamplerDiagnostic.goldilocks_digest_cursor_word",
                                  "HasteBootsSamplerDiagnostic.goldilocks_receipt_digest_memory_read",

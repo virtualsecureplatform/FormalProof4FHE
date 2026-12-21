@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check registered SHAKE initialization, clone and finalization against a release dependency."""
+"""Check registered SHAKE initialization, clone, update and finalization against a release dependency."""
 
 import argparse
 import hashlib
@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 FINALIZER = "ccf3f8496484c829bd446af561ed356808810025a8b66b1ba095c85ea76ce64d"
+UPDATE = "7a62a613b4a8ee2cff56502da6333f232dd4bebe4252fa375089026119cb569f"
 START = [
     "zero %_0 200",
     "%0 = offset %_0 208",
@@ -40,10 +41,10 @@ PATTERNS = [
 ]
 
 
-def callback_body(ir, name):
-    header = re.search(rf"^define void @{re.escape(name)}\(([^\n]+)\) [^\n]*\{{\nstart:\n(.*?)^}}",
+def callback_body(ir, name, *, state_result=True):
+    header = re.search(rf"^define (?:internal fastcc )?void @{re.escape(name)}\(([^\n]+)\) [^\n]*\{{\nstart:\n(.*?)^}}",
                        ir, re.MULTILINE | re.DOTALL)
-    if header is None or "sret([352 x i8])" not in header[1]:
+    if header is None or (state_result and "sret([352 x i8])" not in header[1]):
         raise ValueError(f"Unexpected state layout for {name}")
     return header[2]
 
@@ -74,19 +75,32 @@ def finalizer_fingerprint(ir):
     if len(calls) != 1:
         raise ValueError("The finalization shim must call the registered Sponge reader")
     body = callback_body(ir, calls[0])
-    # Strip source/debug annotations. Keep all operations, operands,
-    # attributes on memory and call arguments, and control flow.
+    return operations_fingerprint(shim + body, {calls[0]: "registered_sponge_reader"})
+
+
+def operations_fingerprint(body, symbols):
+    # Strip source/debug annotations, preserving operations and operands.
     normalized = []
-    for line in (shim + body).splitlines():
-        line = line.strip()
-        if not line or line.startswith(";"):
+    for line in body.splitlines():
+        line = line.split(";", 1)[0].strip()
+        if not line:
             continue
         line = re.split(r", !", line, maxsplit=1)[0]
         line = re.sub(r"(metadata !)\d+", r"\g<1>0", line)
-        line = line.replace(calls[0], "registered_sponge_reader")
+        for symbol, role in symbols.items():
+            line = line.replace(symbol, role)
         line = re.sub(r"@\w+_6keccak5p1600\(", "@keccak_p1600(", line)
         normalized.append(line)
     return hashlib.sha256("\n".join(normalized).encode()).hexdigest()
+
+
+def update_fingerprint(ir):
+    update = callback_body(ir, "verifier_shake_update", state_result=False)
+    calls = re.findall(r"^\s*call fastcc void @(\w+6Update6update0\w+)\(", update, re.MULTILINE)
+    if len(calls) != 2 or calls[0] != calls[1]:
+        raise ValueError("Expected both update paths to call the same absorber loop")
+    absorb = callback_body(ir, calls[0], state_result=False)
+    return operations_fingerprint(update + absorb, {calls[0]: "registered_absorb_blocks"})
 
 
 def main():
@@ -119,6 +133,10 @@ pub fn verifier_shake_clone(state: &Shake256) -> Shake256 {
 pub fn verifier_shake_finalize(state: Shake256) -> Shake256Reader {
     <Shake256 as kernel::xof::Sponge>::reader(state)
 }
+#[unsafe(no_mangle)]
+pub fn verifier_shake_update(state: &mut Shake256, input: &[u8]) {
+    <Shake256 as kernel::xof::Sponge>::push(state, input)
+}
 """)
     ir_path = output / "callbacks.ll"
     subprocess.run([args.rustc, "--edition=2024", "--crate-type", "lib", "-C", "opt-level=3",
@@ -129,6 +147,9 @@ pub fn verifier_shake_finalize(state: Shake256) -> Shake256Reader {
     alias = re.search(r"^@verifier_shake_start = .*alias void \(ptr\), ptr @(\w+)$", ir, re.MULTILINE)
     start = instructions(ir, alias[1] if alias else "verifier_shake_start")
     clone = instructions(ir, "verifier_shake_clone")
+    updated = update_fingerprint(ir)
+    if updated != UPDATE:
+        raise SystemExit(f"SHAKE update differs from the inspected LLVM body. Inspect {ir_path}")
     finalized = finalizer_fingerprint(ir)
     if finalized != FINALIZER:
         raise SystemExit(f"SHAKE finalizer differs from the inspected LLVM body. Inspect {ir_path}")
@@ -150,13 +171,14 @@ pub fn verifier_shake_finalize(state: Shake256) -> Shake256Reader {
         "start": start,
         "clone": clone,
         "finalizer_fingerprint": finalized,
+        "update_fingerprint": updated,
         "sha3_artifact": str(sha3),
         "sha3_sha256": hashlib.sha256(sha3.read_bytes()).hexdigest(),
         "ir_sha256": hashlib.sha256(ir_path.read_bytes()).hexdigest(),
         "lean_proof_sha256": hashlib.sha256((root / proof).read_bytes()).hexdigest(),
         "lean_audit": audit,
     }, indent=2) + "\n")
-    print(f"Checked SHAKE initialization, clone and finalization operations in {ir_path}")
+    print(f"Checked SHAKE initialization, clone, update and finalization operations in {ir_path}")
 
 
 if __name__ == "__main__":
