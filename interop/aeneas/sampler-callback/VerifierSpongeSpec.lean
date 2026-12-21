@@ -236,6 +236,55 @@ theorem packedTypedRejectsWrongEnvelope (aux gate : PackedWords) (job : LocalJob
   exact ite_eq_right denied
 
 
+
+open VerifierShakeAbsorberMemory (RegistryBinding linkedRegistryGuard linked_registry_guard_exact)
+
+def verifierSaltVector (salt : Bytes32) : Fin 32 → UInt8 :=
+  verifierMemoryVector salt.val (Array.length_eq _)
+
+theorem verifierSaltVectorInjective : Function.Injective verifierSaltVector := by
+  intro first last h
+  have bytes := congrArg (fun vector : Fin 32 → UInt8 => (List.ofFn vector).map verifierMemoryByte) h
+  have sameBytes : octets first.val = octets last.val :=
+    (verifierMemoryVectorBytes first.val (Array.length_eq first)).symm.trans
+      (bytes.trans (verifierMemoryVectorBytes last.val (Array.length_eq last)))
+  have decode (data : List U8) : verifierShakeEncode (octets data) = data := by
+    induction data with
+    | nil => rfl
+    | cons head rest ih => exact congrArg (List.cons head) ih
+  exact Subtype.ext ((decode first.val).symm.trans
+    ((congrArg verifierShakeEncode sameBytes).trans (decode last.val)))
+
+def verifierRegistryBinding (job : LocalJob) : RegistryBinding :=
+  ⟨job.idx.val, verifierSaltVector job.salt⟩
+
+/-- The compiled guard's memory lanes identify exactly the slot and salt
+that the extracted registered verifier selects. -/
+theorem packedRegistryBindingExact {n : ℕ} (db : Fin n → Option LocalJob)
+    (index : U64) (salt : Bytes32) :
+    linkedRegistryGuard (fun i => (db i).map verifierRegistryBinding)
+      index.val (verifierSaltVector salt) = true ↔
+    ∃ (i : Fin n) (job : LocalJob), i.val = index.val ∧ db i = some job ∧
+      job.idx = index ∧ job.salt = salt := by
+  rw [linked_registry_guard_exact]
+  constructor
+  · rintro ⟨inside, binding, atSlot, slot, tag⟩
+    cases found : db ⟨index.val, inside⟩ with
+    | none => simp [found] at atSlot
+    | some job =>
+      have selected : verifierRegistryBinding job = binding := by simpa [found] using atSlot
+      subst binding
+      exact ⟨⟨index.val, inside⟩, job, rfl, found, UScalar.eq_of_val_eq slot,
+        verifierSaltVectorInjective tag⟩
+  · rintro ⟨i, job, same, found, slot, tag⟩
+    have inside : index.val < n := same ▸ i.isLt
+    have ident : (⟨index.val, inside⟩ : Fin n) = i := Fin.ext same.symm
+    refine ⟨inside, verifierRegistryBinding job, ?_, congrArg UScalar.val slot,
+      congrArg verifierSaltVector tag⟩
+    rw [ident, found]
+    rfl
+
+
 end
 end v13_kernel
 
@@ -249,3 +298,4 @@ end v13_kernel
 #print axioms v13_kernel.packedWireMatchesTyped
 #print axioms v13_kernel.packedWireRejectsMalformed
 #print axioms v13_kernel.packedTypedRejectsWrongEnvelope
+#print axioms v13_kernel.packedRegistryBindingExact

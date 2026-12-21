@@ -398,7 +398,8 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
     if checked.returncode:
         raise SystemExit(audit)
     for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact",
-                 "online_init_fields", "online_clone_exact", "online_pending_bytes_exact", "online_core_zero"):
+                 "online_init_fields", "online_clone_exact", "online_pending_bytes_exact", "online_core_zero",
+                 "linked_equality_mask_exact", "linked_registry_guard_exact"):
         found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
         if found is None or set(found[1].replace(",", " ").split()) - {
                 "propext", "Classical.choice", "Quot.sound"}:

@@ -172,6 +172,66 @@ theorem online_core_zero (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8)
   simp only [onlineInit, Fin.val_castLE, ite_eq_right count, ite_eq_right tags,
     dite_eq_right notSlot, dite_eq_right notSalt, ite_eq_right cursor]
 
+
+/-- LLVM packs one vector comparison bit per lane before comparing the
+word with an all-ones constant. -/
+def linkedEqualityMask {α : Type} [DecidableEq α] {n : Nat}
+    (stored supplied : Fin n → α) : BitVec n :=
+  (BitVec.ofBoolListLE (List.ofFn (fun i => decide (stored i = supplied i)))).cast List.length_ofFn
+
+theorem linked_equality_mask_bit {α : Type} [DecidableEq α] {n : Nat}
+    (stored supplied : Fin n → α) (i : Fin n) :
+    (linkedEqualityMask stored supplied).getLsbD i.val = decide (stored i = supplied i) := by
+  rw [linkedEqualityMask, BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE,
+    List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left i.isLt, Option.getD_some]
+
+theorem linked_equality_mask_exact {α : Type} [DecidableEq α] {n : Nat}
+    (stored supplied : Fin n → α) :
+    linkedEqualityMask stored supplied = BitVec.allOnes n ↔ stored = supplied := by
+  constructor
+  · intro all
+    funext i
+    have same := congrArg (fun mask : BitVec n => mask.getLsbD i.val) all
+    rw [linked_equality_mask_bit, BitVec.getLsbD_allOnes, decide_eq_true i.isLt] at same
+    exact of_decide_eq_true same
+  · intro same
+    subst supplied
+    apply BitVec.eq_of_getLsbD_eq
+    intro i inside
+    exact (linked_equality_mask_bit stored stored ⟨i, inside⟩).trans (by
+      rw [BitVec.getLsbD_allOnes, decide_eq_true inside]
+      simp)
+
+structure RegistryBinding where
+  slot : Nat
+  salt : Fin 32 → UInt8
+
+def linkedRegistryGuard {n : Nat} (entries : Fin n → Option RegistryBinding)
+    (index : Nat) (salt : Fin 32 → UInt8) : Bool :=
+  if inside : index < n then
+    match entries ⟨index, inside⟩ with
+    | none => false
+    | some job => decide (job.slot = index ∧ linkedEqualityMask job.salt salt = BitVec.allOnes 32)
+  else false
+
+/-- The four gates checked in linked LLVM permit verification exactly
+for a present record at the requested slot with the supplied salt. -/
+theorem linked_registry_guard_exact {n : Nat} (entries : Fin n → Option RegistryBinding)
+    (index : Nat) (salt : Fin 32 → UInt8) :
+    linkedRegistryGuard entries index salt = true ↔
+      ∃ (inside : index < n) (job : RegistryBinding), entries ⟨index, inside⟩ = some job ∧
+        job.slot = index ∧ job.salt = salt := by
+  unfold linkedRegistryGuard
+  by_cases inside : index < n
+  · rw [dite_eq_left inside]
+    cases selected : entries ⟨index, inside⟩ with
+    | none => simp [inside, selected]
+    | some job =>
+      simp [inside, selected]
+      intro _
+      exact linked_equality_mask_exact job.salt salt
+  · simp [inside]
+
 #print axioms initialize_exact
 #print axioms clone_exact
 #print axioms final_block_exact
@@ -183,3 +243,6 @@ end VerifierShakeAbsorberMemory
 
 #print axioms VerifierShakeAbsorberMemory.online_pending_bytes_exact
 #print axioms VerifierShakeAbsorberMemory.online_core_zero
+
+#print axioms VerifierShakeAbsorberMemory.linked_equality_mask_exact
+#print axioms VerifierShakeAbsorberMemory.linked_registry_guard_exact
