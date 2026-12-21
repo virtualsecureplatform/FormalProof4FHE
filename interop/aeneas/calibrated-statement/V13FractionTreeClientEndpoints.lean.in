@@ -63,14 +63,16 @@ theorem ServiceConfig.loadedRequest {B : Type} (resume : clock.Resume A B Packet
     clock.dispatch resume (Mounted) start req = clock.dispatch resume (Bound) start req := by
   cases req with
   | Read | Prepare =>
-    simp only [clock.dispatch,V13_kernelClockEndpoint,V13_kernelClockEndpoint.read,
+    simp only [clock.dispatch,V13_kernelClockEndpoint.read,
       V13_kernelClockEndpoint.prepare,loadedStorage,deviceStorage]
   | Submit tag i x y v =>
     have eq := c.loadedSubmit ops i source start bs sw engine fft scratch binding ⟨x,y,v.deref⟩
+    change V13_kernelClockEndpoint.submit Table source (spongeRaw ops) start i ⟨x,y,v.deref⟩ = _ at eq
     simp only [clock.dispatch,eq]
   | Execute tag i call =>
     have eq := c.loadedCommand ops spec i source start bs sw engine fft scratch binding
       call loaded tied valid
+    change V13_kernelClockEndpoint.execute Table source (spongeRaw ops) start i call = _ at eq
     simp only [clock.dispatch,eq]
 
 include spec loaded tied in
