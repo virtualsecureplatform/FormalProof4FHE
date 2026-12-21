@@ -139,6 +139,54 @@ theorem verifierOnlineBuffer (slot : U64) (salt : Bytes32) :
   exact ⟨rfl, rfl⟩
 
 
+
+open WhirHonestNativePublic (Trusted)
+
+/-- Both extracted verification entry points use the same sealed records
+and packed SHAKE stream as the corresponding protocol backends. -/
+theorem packedVerifierAdapters {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (aux gate : PackedWords) :
+    let registry := directRegistry verifierSponge aux gate verifierShakeWorld
+      (entryImage LocalJob.store (verifierSlots small db))
+    BackendImage pack (preparedBackend verifierShakeWorld aux gate small db)
+      (Backend.Blanket offerView registry) ∧
+    BackendImage pack (wireBackend verifierShakeWorld aux gate small db)
+      (BackendTPDSubmitted.Blanket registry) := by
+  dsimp only
+  have typed := wordTypedBackend (spongeRegistry verifierSponge aux gate small db verifierShakeWorld)
+    (fun _ => rfl) offerView
+  have wire := wordBytesBackend (spongeRegistry verifierSponge aux gate small db verifierShakeWorld)
+    (fun _ => rfl)
+  rw [← directOffers verifierSponge aux gate verifierShakeWorld small db offerView,
+    verifierSpongeSpec.typed verifierSponge aux gate small db] at typed
+  rw [← directRequests verifierSponge aux gate verifierShakeWorld small db,
+    verifierSpongeSpec.encoded verifierSponge aux gate small db] at wire
+  exact ⟨typed, wire⟩
+
+/-- Allocation outcomes are shared by the sealed Rust record and model.
+Both produce the same decision for every typed body. -/
+theorem packedStoredCheck (aux gate : PackedWords) (job : LocalJob)
+    (scratch prefixReady : Bool) (message : body.Body) :
+    (directBody verifierSponge aux gate scratch prefixReady).check job.store message =
+      (recordBody verifierShakeWorld aux gate scratch prefixReady).check job message :=
+  (directCheck verifierSponge aux gate job scratch prefixReady message).2.2.2.trans
+    (verifierSpongeSpec.check verifierSponge aux gate job scratch prefixReady message)
+
+
+
+/-- An available typed or wire command on the retained Rust records agrees
+with the owned service command, including its returned client state. -/
+theorem packedVerifierCommand {n : ℕ} (c : ServiceConfig n) (index : Usize)
+    (entries : Slice (Option LocalJob)) (width : entries.val.length = n)
+    (call : PublicCall) (valid : call.available)
+    (client : control.Client (List Bytes32) WhirConcreteV13Protocol.Pair WhirDynamicLocal.Packet) :
+    c.directCall verifierSponge index call (entryImage LocalJob.store entries) (clientImage pack client) =
+      carryResult (fun next => (next.1, clientImage pack next.2))
+        (c.ownedCommand verifierSponge (database entries) index call.project client) := by
+  rw [c.directCommand verifierSponge index entries call (clientImage pack client) width]
+  exact c.availableCommand verifierSponge (database entries) index client call valid
+
+
 end
 end v13_kernel
 
@@ -146,3 +194,6 @@ end v13_kernel
 #print axioms v13_kernel.packedVerifierFramed
 #print axioms v13_kernel.verifierOnlinePendingExact
 #print axioms v13_kernel.verifierOnlineBuffer
+#print axioms v13_kernel.packedVerifierAdapters
+#print axioms v13_kernel.packedStoredCheck
+#print axioms v13_kernel.packedVerifierCommand
