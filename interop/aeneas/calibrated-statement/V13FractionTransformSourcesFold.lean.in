@@ -44,8 +44,7 @@ theorem rawFoldReads (p : PackedWords) (room : n.val ≤ 32768) :
     exact inside))
   obtain ⟨z,read,same⟩ := rawColumnLane l (p.val[i.val]'(by rw [p.property]; exact inside))
   refine ⟨z,?_,?_⟩
-  · simp only [extensionColumns,transform_input.Extension.Insts.V13_kernelTransform_inputColumns,
-      transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
+  · simp only [transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
       readColumnPrefix p room i lt,get,bind_tc_ok,read]
   · rw [WhirNativeFractionExtension.lane,foldedCells,dite_eq_left inside]
     exact same

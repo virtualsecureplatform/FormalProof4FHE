@@ -33,8 +33,7 @@ theorem extensionColumnReads (p : PackedWords) (a : ℕ → K)
   intro i lt
   obtain ⟨z,get,same⟩ := columnBankLane l (a i.val)
   refine ⟨z,?_,same⟩
-  simp only [extensionColumns,transform_input.Extension.Insts.V13_kernelTransform_inputColumns,
-    transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
+  simp only [transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
     readColumnPrefix p fit i lt,input i lt,bind_tc_ok,get]
 end
 end v13_kernel

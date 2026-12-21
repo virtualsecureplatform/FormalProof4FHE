@@ -27,8 +27,7 @@ theorem maskColumnReads (a : Array U64 131072#usize) :
   rw [eq,laneNumberVal] at index
   obtain ⟨x,get,same⟩ := readColumnCell a k (by change k.val < 131072; omega)
   refine ⟨x,?_,by rw [same,index]; rfl⟩
-  simp only [maskColumns,transform_input.Mask.Insts.V13_kernelTransform_inputColumns,
-    transform_input.Mask.Insts.V13_kernelTransform_inputColumns.at,
+  simp only [transform_input.Mask.Insts.V13_kernelTransform_inputColumns.at,
     mul,add,bind_tc_ok,get]
 end
 end v13_kernel
