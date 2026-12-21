@@ -1,4 +1,4 @@
-import Lean
+import Mathlib.Data.List.OfFn
 
 namespace VerifierShakeAbsorberMemory
 
@@ -62,7 +62,7 @@ theorem final_block_exact (buffer : RateBlock) (cursor i : Fin 136) :
   by_cases start : i = cursor
   · subst cursor
     by_cases endByte : i.val = 135 <;>
-      simp [endByte] <;> decide
+      simp [endByte]; decide
   · by_cases last : i.val = 135
     · have after : cursor.val ≤ i.val := by omega
       have notBefore : ¬ i.val < cursor.val := by omega
@@ -143,6 +143,35 @@ theorem online_clone_exact (dst : LiveBytes) (slot : Fin 8 → UInt8) (salt : Fi
     simp only [ite_eq_right cursor]
     split <;> repeat' first | rfl | split | omega
 
+
+def onlinePendingBytes (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8) : List UInt8 :=
+  List.ofFn (n := 1 + (8 + (32 + 1))) fun i => onlineInit slot salt ⟨208 + i.val, by omega⟩
+
+theorem online_pending_bytes_exact (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8) :
+    onlinePendingBytes slot salt = [1] ++ (List.ofFn slot ++ (List.ofFn salt ++ [1])) := by
+  obtain ⟨tag, slotBytes, saltBytes, phase, _⟩ := online_init_fields slot salt
+  have one (f : Fin 1 → UInt8) : List.ofFn f = [f 0] := by
+    rw [List.ofFn_succ, List.ofFn_zero]
+  unfold onlinePendingBytes
+  simp only [List.ofFn_add, one]
+  change [onlineInit slot salt ⟨208, by decide⟩] ++
+      (List.ofFn (fun i : Fin 8 => onlineInit slot salt ⟨209 + i.val, by omega⟩) ++
+        (List.ofFn (fun i : Fin 32 => onlineInit slot salt ⟨217 + i.val, by omega⟩) ++
+          [onlineInit slot salt ⟨249, by decide⟩])) = _
+  rw [tag, phase, funext slotBytes, funext saltBytes]
+
+theorem online_core_zero (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8)
+    (i : Fin 200) : onlineInit slot salt ⟨i.val, by omega⟩ = 0 := by
+  change onlineInit slot salt (i.castLE (by decide : 200 ≤ 345)) = 0
+  have bound : i.val < 200 := i.isLt
+  have count : ¬ i.val = 200 := by omega
+  have tags : ¬ (i.val = 208 ∨ i.val = 249) := by omega
+  have notSlot : ¬ (209 ≤ i.val ∧ i.val < 217) := by omega
+  have notSalt : ¬ (217 ≤ i.val ∧ i.val < 249) := by omega
+  have cursor : ¬ i.val = 344 := by omega
+  simp only [onlineInit, Fin.val_castLE, ite_eq_right count, ite_eq_right tags,
+    dite_eq_right notSlot, dite_eq_right notSalt, ite_eq_right cursor]
+
 #print axioms initialize_exact
 #print axioms clone_exact
 #print axioms final_block_exact
@@ -151,3 +180,6 @@ end VerifierShakeAbsorberMemory
 
 #print axioms VerifierShakeAbsorberMemory.online_init_fields
 #print axioms VerifierShakeAbsorberMemory.online_clone_exact
+
+#print axioms VerifierShakeAbsorberMemory.online_pending_bytes_exact
+#print axioms VerifierShakeAbsorberMemory.online_core_zero

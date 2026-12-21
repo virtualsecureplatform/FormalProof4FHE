@@ -281,13 +281,13 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
         linked = check_linked_callbacks(args.linked_ir, args.permutation_audit)
     proof = "interop/aeneas/sampler-callback/VerifierShakeAbsorberMemory.lean"
     checked = subprocess.run(
-        [str(root / "scripts/in-container"), "lean", "-DwarningAsError=true", "/workspace/" + proof],
+        [str(root / "scripts/in-container"), "lake", "env", "lean", "-DwarningAsError=true", "/workspace/" + proof],
         cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     audit = checked.stdout
     if checked.returncode:
         raise SystemExit(audit)
     for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact",
-                 "online_init_fields", "online_clone_exact"):
+                 "online_init_fields", "online_clone_exact", "online_pending_bytes_exact", "online_core_zero"):
         found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
         if found is None or set(found[1].replace(",", " ").split()) - {
                 "propext", "Classical.choice", "Quot.sound"}:

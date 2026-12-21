@@ -2799,19 +2799,24 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
         log = (output / "lean.log").read_text()
         if service_module is not None:
             bridge = CALLBACK_TRANSCRIPT.with_name("VerifierSpongeSpec.lean")
+            memory = CALLBACK_TRANSCRIPT.with_name("VerifierShakeAbsorberMemory.lean")
             command = (
                 'project_path=$(lake env printenv LEAN_PATH); cd -- "$1"; '
                 'backend_path=$(lake env printenv LEAN_PATH); '
                 'export LEAN_PATH="$3:$4:$project_path:$backend_path"; '
-                'cd -- "$4"; '
+                'cd -- /workspace; '
                 'lean -DwarningAsError=true -o "$4/HastebootsSamplerChecked.olean" "$2" >/dev/null; '
+                'lean -DwarningAsError=true -o "$4/VerifierShakeAbsorberMemory.olean" "$6" >/dev/null; '
                 'lean -DwarningAsError=true "$5"')
             run([str(ROOT / "scripts/in-container"), "bash", "-euc", command, "_",
                  backend_container, container_path(checked), container_path(service_module.parent),
-                 container_path(output), container_path(bridge)], "verifier-sponge.log")
+                 container_path(output), container_path(bridge), container_path(memory)],
+                "verifier-sponge.log")
             log += "\n" + (output / "verifier-sponge.log").read_text()
-            declarations.extend(("v13_kernel.verifierSpongeSpec", "v13_kernel.packedVerifierFramed"))
+            declarations.extend(("v13_kernel.verifierSpongeSpec", "v13_kernel.packedVerifierFramed",
+                                 "v13_kernel.verifierOnlinePendingExact", "v13_kernel.verifierOnlineBuffer"))
             manifest["verifier_sponge_sha256"] = digest(bridge.read_bytes())
+            manifest["verifier_absorber_memory_sha256"] = digest(memory.read_bytes())
             with service_module.open("rb") as artifact:
                 manifest["service_proof_sha256"] = hashlib.file_digest(artifact, "sha256").hexdigest()
 

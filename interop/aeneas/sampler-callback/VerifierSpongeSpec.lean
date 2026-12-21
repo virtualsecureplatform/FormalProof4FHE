@@ -1,5 +1,6 @@
 import ServiceProof
 import HastebootsSamplerChecked
+import VerifierShakeAbsorberMemory
 
 open Aeneas Aeneas.Std Result
 
@@ -88,8 +89,60 @@ theorem packedVerifierFramed (domain : Domain) :
   exact ⟨⟨verifierSpongeSpec.challenge verifierSponge holds⟩,
     ⟨verifierSpongeSpec.fork verifierSponge holds⟩⟩
 
+
+open VerifierShakeAbsorberMemory (onlinePendingBytes online_pending_bytes_exact)
+
+def verifierMemoryByte (value : UInt8) : InputIndexedOracle.Byte :=
+  value.toBitVec.toFin
+
+def verifierMemoryVector (data : List U8) {n : Nat} (length : data.length = n) (i : Fin n) : UInt8 :=
+  UInt8.ofBitVec (data[i.val]'(by rw [length]; exact i.isLt)).bv
+
+theorem verifierMemoryVectorBytes (data : List U8) {n : Nat} (length : data.length = n) :
+    (List.ofFn (verifierMemoryVector data length)).map verifierMemoryByte = octets data := by
+  subst n
+  rw [List.map_ofFn]
+  exact List.ofFn_getElem_eq_map data (fun value => value.bv.toFin)
+
+def verifierOnlinePending (slot : U64) (salt : Bytes32) : List UInt8 :=
+  onlinePendingBytes
+    (verifierMemoryVector (core.num.U64.to_le_bytes slot).val (Array.length_eq _))
+    (verifierMemoryVector salt.val (Array.length_eq _))
+
+theorem verifierOnlinePendingExact (slot : U64) (salt : Bytes32) :
+    (verifierOnlinePending slot salt).map verifierMemoryByte = domainInput (.Online slot salt) := by
+  unfold verifierOnlinePending
+  rw [online_pending_bytes_exact]
+  simp only [List.map_append, List.map_cons, List.map_nil]
+  have slotEq := verifierMemoryVectorBytes (core.num.U64.to_le_bytes slot).val (Array.length_eq _)
+  have saltEq := verifierMemoryVectorBytes salt.val (Array.length_eq _)
+  exact congrArg₂ (fun first last => (1 : InputIndexedOracle.Byte) :: (first ++ (last ++ [1])))
+    slotEq saltEq
+
+/-- The linked online state has unchanged zero lanes and the exact
+pending bytes of the registered domain. No permutation has run yet. -/
+theorem verifierOnlineBuffer (slot : U64) (salt : Bytes32) :
+    ∃ absorber, xof.framed verifierSponge (.Online slot salt) = ok absorber ∧
+      absorber.1 = packKeccakScalars (fun _ => 0#u64) ∧
+      absorber.2.val = verifierShakeEncode ((verifierOnlinePending slot salt).map verifierMemoryByte) := by
+  obtain ⟨absorber, initialized, holds⟩ :=
+    verifierSpongeSpec.framed verifierSponge (.Online slot salt)
+  refine ⟨absorber, initialized, ?_⟩
+  change absorber = verifierAbsorbed (domainInput (.Online slot salt)) at holds
+  rw [holds, verifierOnlinePendingExact]
+  unfold verifierAbsorbed
+  have width := domainInputSize (.Online slot salt)
+  have short : ¬ 136 ≤ (verifierShakeEncode (domainInput (.Online slot salt))).length := by
+    rw [verifierShakeEncode, List.length_map, width]
+    exact (by decide : ¬ 136 ≤ 42)
+  rw [shake256AbsorbPackedBlocks.eq_def, dite_eq_right short]
+  exact ⟨rfl, rfl⟩
+
+
 end
 end v13_kernel
 
 #print axioms v13_kernel.verifierSpongeSpec
 #print axioms v13_kernel.packedVerifierFramed
+#print axioms v13_kernel.verifierOnlinePendingExact
+#print axioms v13_kernel.verifierOnlineBuffer
