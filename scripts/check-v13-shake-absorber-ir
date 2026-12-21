@@ -15,10 +15,13 @@ UPDATE = "7a62a613b4a8ee2cff56502da6333f232dd4bebe4252fa375089026119cb569f"
 READ = "8f9fca1685b5ca03e50bfb41b6d3b2559857774c002ef72c22bb4a1bd7c6f256"
 AUDITED_KECCAK_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
 AUDITED_KECCAK_MEMBER = "0deb9c817032b32bb70f616c5a87fb4b059779c65b3dcf712e2b879ae631ce10"
-LINKED_CALLBACKS = {'update': 'c3747b456342159a132566f86015f235066247ab666fece6721cedc8070c5856',
- 'read': 'c742f5a71f99cc627e645292c659b35cf8f157851eb21b4787272c16111b70df',
- 'finalize': '3b406b3e03bb77d0094362138a884865509c9d54198f7714ae05968163d458bf',
- 'absorb_blocks': '07b3b11798e04ecfc3de8476bc9b3cfa935f96b5436e23ee62d747579f4e6d76'}
+LINKED_CALLBACKS = {
+    "domain_init_and_copies": "b0bdbe30df9cf0e1f2927b4dc5e3b434c6a246c93f814c2e22aac8ca2e1efe77",
+    "update": "c3747b456342159a132566f86015f235066247ab666fece6721cedc8070c5856",
+    "read": "c742f5a71f99cc627e645292c659b35cf8f157851eb21b4787272c16111b70df",
+    "finalize": "3b406b3e03bb77d0094362138a884865509c9d54198f7714ae05968163d458bf",
+    "absorb_blocks": "07b3b11798e04ecfc3de8476bc9b3cfa935f96b5436e23ee62d747579f4e6d76",
+}
 START = [
     "zero %_0 200",
     "%0 = offset %_0 208",
@@ -128,6 +131,20 @@ def check_keccak(ir, archive):
 
 
 
+def linked_domain_operations(body):
+    # This build folds empty() and all four online prefix updates into
+    # one sequence, then materializes four copies of the framed domain.
+    init, = re.findall(r"^(bb29:.*?)^\s*%_23 = getelementptr", body, re.M | re.S)
+    ops = [re.split(r", !", line.strip(), maxsplit=1)[0] for line in body.splitlines()]
+    clones = []
+    for i, line in enumerate(ops):
+        if line.startswith("call void @llvm.memcpy") and "%_14, i64 208, i1 false)" in line:
+            clones.append("\n".join(ops[i-2:i+3]))
+    if len(clones) != 4:
+        raise ValueError("Expected four inlined copies of the registered domain")
+    return operations_fingerprint(init + "\n" + "\n".join(clones), {})
+
+
 def linked_callbacks(ir):
     functions = dict(re.findall(r"^define [^\n]*?@(\w+)\([^\n]+\{\n(.*?)^}", ir, re.M | re.S))
     entry, = [name for name in functions if "RegisteredVerifier" in name and "StoredBody5check" in name]
@@ -173,6 +190,7 @@ def linked_callbacks(ir):
         role: operations_fingerprint(functions[symbol], {absorber: "registered_absorb_blocks"})
         for role, symbol in symbols.items() if role != "permutation"
     }
+    fingerprints["domain_init_and_copies"] = linked_domain_operations(functions[entry])
     return fingerprints, paths
 
 
@@ -268,7 +286,8 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
     audit = checked.stdout
     if checked.returncode:
         raise SystemExit(audit)
-    for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact"):
+    for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact",
+                 "online_init_fields", "online_clone_exact"):
         found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
         if found is None or set(found[1].replace(",", " ").split()) - {
                 "propext", "Classical.choice", "Quot.sound"}:

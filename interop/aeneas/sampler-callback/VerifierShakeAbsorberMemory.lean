@@ -93,8 +93,61 @@ theorem linked_finalizer_mix_exact (input before : Lanes) :
   unfold linkedFinalizerMix mixLaneRange
   split <;> repeat' first | rfl | split | omega
 
+
+/-- Byte layout emitted by inlining initialization and the four online domain
+updates. Slot and salt are already in memory byte order. -/
+def onlineInit (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8) : LiveBytes :=
+  fun i =>
+    if i.val = 200 then 24
+    else if i.val = 208 ∨ i.val = 249 then 1
+    else if h : 209 ≤ i.val ∧ i.val < 217 then slot ⟨i.val - 209, by omega⟩
+    else if h : 217 ≤ i.val ∧ i.val < 249 then salt ⟨i.val - 217, by omega⟩
+    else if i.val = 344 then 42
+    else 0
+
+/-- In the linked verifier, the cursor is a constant 42 in each clone. -/
+def cloneOnline (dst src : LiveBytes) : LiveBytes :=
+  fun i => if i.val = 344 then 42 else copyRange (copyRange dst src 208 136) src 0 208 i
+
+theorem online_init_fields (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8) :
+    onlineInit slot salt ⟨208, by decide⟩ = 1 ∧
+    (∀ i : Fin 8, onlineInit slot salt ⟨209 + i.val, by omega⟩ = slot i) ∧
+    (∀ i : Fin 32, onlineInit slot salt ⟨217 + i.val, by omega⟩ = salt i) ∧
+    onlineInit slot salt ⟨249, by decide⟩ = 1 ∧
+    onlineInit slot salt ⟨344, by decide⟩ = 42 := by
+  refine ⟨rfl, ?_, ?_, rfl, rfl⟩
+  · intro i
+    have bound := i.isLt
+    have rounds : ¬ 209 + i.val = 200 := by omega
+    have tag : ¬ (209 + i.val = 208 ∨ 209 + i.val = 249) := by omega
+    have inSlot : 209 ≤ 209 + i.val ∧ 209 + i.val < 217 := by omega
+    simp only [onlineInit, ite_eq_right rounds, ite_eq_right tag, dite_eq_left inSlot]
+    exact congrArg slot (Fin.ext (show 209 + i.val - 209 = i.val by omega))
+  · intro i
+    have bound := i.isLt
+    have rounds : ¬ 217 + i.val = 200 := by omega
+    have tag : ¬ (217 + i.val = 208 ∨ 217 + i.val = 249) := by omega
+    have notSlot : ¬ (209 ≤ 217 + i.val ∧ 217 + i.val < 217) := by omega
+    have inSalt : 217 ≤ 217 + i.val ∧ 217 + i.val < 249 := by omega
+    simp only [onlineInit, ite_eq_right rounds, ite_eq_right tag, dite_eq_right notSlot,
+      dite_eq_left inSalt]
+    exact congrArg salt (Fin.ext (show 217 + i.val - 217 = i.val by omega))
+
+theorem online_clone_exact (dst : LiveBytes) (slot : Fin 8 → UInt8) (salt : Fin 32 → UInt8) :
+    cloneOnline dst (onlineInit slot salt) = onlineInit slot salt := by
+  funext i
+  by_cases cursor : i.val = 344
+  · simp [cloneOnline, onlineInit, cursor]
+  · have limit := i.isLt
+    unfold cloneOnline copyRange
+    simp only [ite_eq_right cursor]
+    split <;> repeat' first | rfl | split | omega
+
 #print axioms initialize_exact
 #print axioms clone_exact
 #print axioms final_block_exact
 #print axioms linked_finalizer_mix_exact
 end VerifierShakeAbsorberMemory
+
+#print axioms VerifierShakeAbsorberMemory.online_init_fields
+#print axioms VerifierShakeAbsorberMemory.online_clone_exact
