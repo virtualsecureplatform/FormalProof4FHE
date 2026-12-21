@@ -334,7 +334,8 @@ frames and scalar descriptor with the Lean-generated fixture files.
 
 ```sh
 scripts/check-v13-linked-verifier --source ../HasteBoots \
-  --service-fixtures "$service_build" --llvm-dis llvm-dis
+  --service-fixtures "$service_build" --llvm-dis llvm-dis \
+  --aeneas-backend build/aeneas-probe
 ```
 
 Use an LLVM disassembler compatible with the Rust compiler's bitcode.
@@ -345,7 +346,8 @@ and the nested callback and permutation audits by SHA-256.
 The callback audit checks the inspected LLVM bodies and verifies that
 both submission routes must pass the retained-record guards before invoking
 the verifier. The permutation audit checks the linked Keccak equations.
-The sampler checker's `--service-proof` option composes the packed SHAKE
-model with the extracted typed and wire verifier adapters. These checks
+With `--aeneas-backend`, the audit also runs the sampler checker against
+the compiled `ServiceProof.olean` and the same Keccak archive. This
+composes the packed SHAKE model with the extracted typed and wire verifier adapters. These checks
 use a fixed release code shape, reviewed mappings from LLVM operations
 to Lean, and the service theorem's existing runtime assumptions.

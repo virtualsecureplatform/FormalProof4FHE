@@ -64,6 +64,10 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT.parent / "HasteBoots")
     parser.add_argument("--service-fixtures", type=Path, required=True,
                         help="Output directory of the registered service Lean checker")
+    parser.add_argument("--aeneas-backend", type=Path,
+                        help="Also replay the packed SHAKE and verification adapter proof")
+    parser.add_argument("--aeneas-tools", type=Path, default=ROOT / "build/aeneas-release",
+                        help="Matching Charon and Aeneas tools for the optional Lean proof")
     disassembly = parser.add_mutually_exclusive_group(required=True)
     disassembly.add_argument("--llvm-dis", help="Disassemble the Keccak member from this build")
     disassembly.add_argument("--keccak-archive-ir", type=Path,
@@ -103,6 +107,22 @@ def main():
          "--keccak-rlib", str(archive), "--linked-ir", str(ir), "--permutation-audit", str(permutation),
          "--service-fixtures", str(fixtures)], output / "callbacks.log")
     callbacks = unique_match(r"^Checked SHAKE .+ operations in (.+)$", verifier_log).parent / "manifest.json"
+    adapter = None
+    if args.aeneas_backend is not None:
+        proof = fixtures / "ServiceProof.olean"
+        proof.resolve(strict=True)
+        proof_log = run_audit(
+            [str(ROOT / "scripts/extract-hasteboots-sampler"), "--tools", str(args.aeneas_tools.resolve()),
+             "--backend", str(args.aeneas_backend.resolve()), "--source", str(source / "helper/src/transcript.rs"),
+             "--mode", "sampler-callback-diagnostic", "--keccak-archive-ir", str(archive_ir),
+             "--keccak-symbol", ARCHIVE_SYMBOL, "--service-proof", str(proof)], output / "adapter.log")
+        adapter = unique_match(r"^Probe artifacts: (.+)$", proof_log) / "manifest.json"
+        checked = json.loads(adapter.read_text())
+        if checked["status"] != "passed" or checked["service_proof_sha256"] != sha256(proof):
+            raise ValueError("The packed adapter audit did not check the selected service proof")
+        if checked["keccak"]["files"]["archive.ll"] != sha256(archive_ir):
+            raise ValueError("The packed adapter and linked permutation audits used different Keccak inputs")
+
     (output / "manifest.json").write_text(json.dumps({
         "status": "passed",
         "llvm_sha256": sha256(ir),
@@ -110,6 +130,7 @@ def main():
                             for name, path in artifacts.items()},
         "permutation_audit": {"path": str(permutation), "sha256": sha256(permutation)},
         "callback_audit": {"path": str(callbacks), "sha256": sha256(callbacks)},
+        "adapter_audit": None if adapter is None else {"path": str(adapter), "sha256": sha256(adapter)},
     }, indent=2) + "\n")
     print("Linked registered verifier transcript and adapter audit passed")
 
