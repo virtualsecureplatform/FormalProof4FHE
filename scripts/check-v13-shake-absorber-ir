@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Check registered SHAKE initialization and clone against a release dependency."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+START = [
+    "zero %_0 200",
+    "%0 = offset %_0 208",
+    "zero %0 137",
+    "%_1.sroa.4.0._0.sroa_idx.i = offset %_0 200",
+    "store i64 24 %_1.sroa.4.0._0.sroa_idx.i",
+    "ret void",
+]
+CLONE = [
+    "%_6.i.i = offset %state 208",
+    "%0 = offset %_0 208",
+    "copy %0 %_6.i.i 136",
+    "%1 = offset %state 344",
+    "%_7.i.i = load i8 %1",
+    "copy %_0 %state 208",
+    "%_4.sroa.4.0..sroa_idx.i.i = offset %_0 344",
+    "store i8 %_7.i.i %_4.sroa.4.0..sroa_idx.i.i",
+    "ret void",
+]
+VALUE = r"%[\w.]+"
+POINTER = rf"ptr [^,%]*({VALUE})"
+PATTERNS = [
+    (rf"({VALUE}) = getelementptr inbounds nuw i8, ptr ({VALUE}), i64 (\d+)", "{} = offset {} {}"),
+    (rf"tail call void @llvm.memset\.p0\.i64\({POINTER}, i8 0, i64 (\d+), i1 false\)", "zero {} {}"),
+    (rf"tail call void @llvm.memcpy\.p0\.p0\.i64\({POINTER}, {POINTER}, i64 (\d+), i1 false\)", "copy {} {} {}"),
+    (rf"({VALUE}) = load i8, ptr ({VALUE}), align 8", "{} = load i8 {}"),
+    (rf"store (i8|i64) ({VALUE}|\d+), ptr ({VALUE}), align 8", "store {} {} {}"),
+]
+
+
+def instructions(ir, name):
+    header = re.search(rf"^define void @{re.escape(name)}\(([^\n]+)\) [^\n]*\{{\nstart:\n(.*?)^}}",
+                       ir, re.MULTILINE | re.DOTALL)
+    if header is None or "sret([352 x i8])" not in header[1]:
+        raise ValueError(f"Unexpected state layout for {name}")
+    result = []
+    for raw in header[2].splitlines():
+        line = re.split(r", !", raw.strip(), maxsplit=1)[0]
+        if not line or re.fullmatch(r"tail call void @llvm\.experimental\.noalias\.scope\.decl\(metadata !\d+\)", line):
+            continue
+        if line == "ret void":
+            result.append(line)
+            continue
+        for pattern, operation in PATTERNS:
+            match = re.fullmatch(pattern, line)
+            if match:
+                result.append(operation.format(*match.groups()))
+                break
+        else:
+            raise ValueError(f"Unexpected instruction in {name}: {line}")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="HasteBoots checkout or source snapshot")
+    parser.add_argument("sha3_rlib", type=Path, help="SHAKE dependency from the release build")
+    parser.add_argument("--rustc", default="rustc")
+    args = parser.parse_args()
+    sha3 = args.sha3_rlib.resolve(strict=True)
+    adapter = (args.source / "pcs/src/v13.rs").read_text().split(
+        "impl kernel::xof::Sponge for Shake256", 1)[1].split("\nimpl Domain", 1)[0]
+    trait = (args.source / "pcs/src/v13/xof.rs").read_text().split(
+        "pub(crate) trait Sponge", 1)[1].split("\npub(crate) fn framed", 1)[0]
+    root = Path(__file__).resolve().parents[1]
+    output = Path(tempfile.mkdtemp(prefix="v13-shake-absorber-", dir=root / "build"))
+    source = output / "callbacks.rs"
+    source.write_text(
+        "#![allow(dead_code)]\nuse sha3::{Shake256, digest::{ExtendableOutput, Update, XofReader}};\n"
+        "mod kernel { pub mod xof { pub(crate) trait Sponge" + trait + "}}\n"
+        "impl kernel::xof::Sponge for Shake256" + adapter + """
+#[unsafe(no_mangle)]
+pub fn verifier_shake_start() -> Shake256 {
+    <Shake256 as kernel::xof::Sponge>::empty()
+}
+#[unsafe(no_mangle)]
+pub fn verifier_shake_clone(state: &Shake256) -> Shake256 {
+    <Shake256 as kernel::xof::Sponge>::snapshot(state)
+}
+""")
+    ir_path = output / "callbacks.ll"
+    subprocess.run([args.rustc, "--edition=2024", "--crate-type", "lib", "-C", "opt-level=3",
+                    "--target", "x86_64-unknown-linux-gnu", "-L", f"dependency={sha3.parent}",
+                    "--extern", f"sha3={sha3}", "--emit=llvm-ir", str(source), "-o", str(ir_path)],
+                   check=True)
+    ir = ir_path.read_text()
+    alias = re.search(r"^@verifier_shake_start = .*alias void \(ptr\), ptr @(\w+)$", ir, re.MULTILINE)
+    start = instructions(ir, alias[1] if alias else "verifier_shake_start")
+    clone = instructions(ir, "verifier_shake_clone")
+    if start != START or clone != CLONE:
+        raise SystemExit(f"SHAKE initialization or clone differs from the checked layout. Inspect {ir_path}")
+    proof = "interop/aeneas/sampler-callback/VerifierShakeAbsorberMemory.lean"
+    audit = subprocess.check_output(
+        [str(root / "scripts/in-container"), "lean", "-DwarningAsError=true", "/workspace/" + proof],
+        cwd=root, text=True)
+    for name in ("initialize_exact", "clone_exact"):
+        found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
+        if found is None or set(found[1].replace(",", " ").split()) - {
+                "propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected Lean dependencies for {name}.\n{audit}")
+    (output / "manifest.json").write_text(json.dumps({
+        "start": start,
+        "clone": clone,
+        "sha3_artifact": str(sha3),
+        "sha3_sha256": hashlib.sha256(sha3.read_bytes()).hexdigest(),
+        "ir_sha256": hashlib.sha256(ir_path.read_bytes()).hexdigest(),
+        "lean_proof_sha256": hashlib.sha256((root / proof).read_bytes()).hexdigest(),
+        "lean_audit": audit,
+    }, indent=2) + "\n")
+    print(f"Checked SHAKE initialization and clone byte operations in {ir_path}")
+
+
+if __name__ == "__main__":
+    main()
