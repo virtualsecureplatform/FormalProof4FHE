@@ -40,6 +40,41 @@ theorem clone_exact (dst src : LiveBytes) : clone dst src = src := by
   unfold clone copyRange
   split <;> repeat' first | rfl | split | omega
 
+abbrev RateBlock := Fin 136 → UInt8
+
+/-- The checked finalizer clears the unused buffer tail, stores SHAKE's
+domain suffix, then sets the high bit of the last rate byte. -/
+def padFinalBlock (buffer : RateBlock) (cursor : Fin 136) : RateBlock :=
+  fun i =>
+    let cleared := if cursor.val ≤ i.val then 0 else buffer i
+    let marked := if i = cursor then 31 else cleared
+    if i.val = 135 then marked ||| 128 else marked
+
+theorem final_block_exact (buffer : RateBlock) (cursor i : Fin 136) :
+    padFinalBlock buffer cursor i =
+      if i.val < cursor.val then buffer i
+      else if i = cursor then (if i.val = 135 then 159 else 31)
+      else if i.val = 135 then 128 else 0 := by
+  have cursorLimit := cursor.isLt
+  have indexLimit := i.isLt
+  unfold padFinalBlock
+  dsimp only
+  by_cases start : i = cursor
+  · subst cursor
+    by_cases endByte : i.val = 135 <;>
+      simp [endByte] <;> decide
+  · by_cases last : i.val = 135
+    · have after : cursor.val ≤ i.val := by omega
+      have notBefore : ¬ i.val < cursor.val := by omega
+      simp only [ite_eq_left last, ite_eq_right start, ite_eq_left after, ite_eq_right notBefore]
+      decide
+    · by_cases before : i.val < cursor.val
+      · have notAfter : ¬ cursor.val ≤ i.val := by omega
+        simp [last, start, before, notAfter]
+      · have after : cursor.val ≤ i.val := by omega
+        simp [last, start, before, after]
+
 #print axioms initialize_exact
 #print axioms clone_exact
+#print axioms final_block_exact
 end VerifierShakeAbsorberMemory
