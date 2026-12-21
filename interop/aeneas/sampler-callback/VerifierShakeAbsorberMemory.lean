@@ -232,6 +232,31 @@ theorem linked_registry_guard_exact {n : Nat} (entries : Fin n → Option Regist
       exact linked_equality_mask_exact job.salt salt
   · simp [inside]
 
+/-- The linked typed verifier scans the output words and then the prefix
+bytes, returning on the first unequal element. -/
+def linkedSequentialEqual {α : Type} [DecidableEq α] : List α → List α → Bool
+  | [], [] => true
+  | a :: stored, b :: supplied => decide (a = b) && linkedSequentialEqual stored supplied
+  | _, _ => false
+
+theorem linked_sequential_equal_exact {α : Type} [DecidableEq α] (a b : List α) :
+    linkedSequentialEqual a b = true ↔ a = b := by
+  induction a generalizing b with
+  | nil => cases b <;> simp [linkedSequentialEqual]
+  | cons first rest ih => cases b <;> simp [linkedSequentialEqual, ih]
+
+def linkedTypedEnvelope {Word Byte : Type} [DecidableEq Word] [DecidableEq Byte]
+    (expected supplied : List Word) (saved submitted : List Byte) : Bool :=
+  decide (submitted.length = saved.length) &&
+    linkedSequentialEqual expected supplied && linkedSequentialEqual saved submitted
+
+theorem linked_typed_envelope_exact {Word Byte : Type} [DecidableEq Word] [DecidableEq Byte]
+    (expected supplied : List Word) (saved submitted : List Byte) :
+    linkedTypedEnvelope expected supplied saved submitted = true ↔
+      expected = supplied ∧ saved = submitted := by
+  simp only [linkedTypedEnvelope, Bool.and_eq_true, decide_eq_true_eq, linked_sequential_equal_exact]
+  exact ⟨fun h => ⟨h.1.2, h.2⟩, fun ⟨words, bytes⟩ => ⟨⟨by rw [bytes], words⟩, bytes⟩⟩
+
 #print axioms initialize_exact
 #print axioms clone_exact
 #print axioms final_block_exact
@@ -246,3 +271,5 @@ end VerifierShakeAbsorberMemory
 
 #print axioms VerifierShakeAbsorberMemory.linked_equality_mask_exact
 #print axioms VerifierShakeAbsorberMemory.linked_registry_guard_exact
+
+#print axioms VerifierShakeAbsorberMemory.linked_typed_envelope_exact

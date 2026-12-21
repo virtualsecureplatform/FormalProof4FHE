@@ -222,7 +222,7 @@ def linked_registry_checks(functions, check):
         start, = [label for label, code in blocks.items()
                   if any("%_7.not.i.i.i.i.i = icmp ult i64 %index," in line for line in code)]
         finish, = [label for label, code in blocks.items() if check in direct_callees("\n".join(code))]
-        def reaches_check(removed=None):
+        def reaches_check(removed=()):
             reachable = set()
             queue = deque([next(iter(blocks))])
             while queue:
@@ -232,7 +232,7 @@ def linked_registry_checks(functions, check):
                 if label == finish:
                     return True
                 reachable.add(label)
-                queue.extend(target for arm, target in enumerate(graph[label]) if (label, arm) != removed)
+                queue.extend(target for arm, target in enumerate(graph[label]) if (label, arm) not in removed)
             return False
 
         if not reaches_check():
@@ -244,10 +244,23 @@ def linked_registry_checks(functions, check):
                 raise ValueError(f"Unexpected branch for the linked {route} {gate} check")
             # Keep both normal and unwind edges. Removing a successful
             # branch must disconnect every path to the invocation.
-            if reaches_check((cursor, arm)):
+            if reaches_check(((cursor, arm),)):
                 raise ValueError(f"The linked {route} verifier can bypass its {gate} check")
             guards.append(gate)
             cursor = graph[cursor][arm]
+        if route == "wire":
+            if reaches_check(((cursor, 1),)):
+                raise ValueError("The wire verifier can bypass a successful response decode")
+            guards.append("decoded_response")
+        else:
+            for envelope, edges in (("prefix_length", ((cursor, 0),)),
+                                     ("expected_output", (("1118", 0),)),
+                                     ("prefix_bytes", (("1119", 0), ("1122", 0)))):
+                if any(len(graph[label]) != 2 or graph[label][arm] not in blocks for label, arm in edges):
+                    raise ValueError(f"Unexpected linked typed envelope branch for {envelope}")
+                if reaches_check(edges):
+                    raise ValueError(f"The typed verifier can bypass its {envelope} check")
+                guards.append(envelope)
         worker = body.index(f"@{check}(")
         section_start = body.index("%_7.not.i.i.i.i.i = icmp ult i64 %index,")
         section_end = body.index("\n", worker)
@@ -399,7 +412,7 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
         raise SystemExit(audit)
     for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact",
                  "online_init_fields", "online_clone_exact", "online_pending_bytes_exact", "online_core_zero",
-                 "linked_equality_mask_exact", "linked_registry_guard_exact"):
+                 "linked_equality_mask_exact", "linked_registry_guard_exact", "linked_typed_envelope_exact"):
         found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
         if found is None or set(found[1].replace(",", " ").split()) - {
                 "propext", "Classical.choice", "Quot.sound"}:

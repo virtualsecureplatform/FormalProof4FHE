@@ -285,6 +285,18 @@ theorem packedRegistryBindingExact {n : ℕ} (db : Fin n → Option LocalJob)
     rfl
 
 
+
+/-- The typed release guards check the same output and prefix as the
+extracted verification envelope. -/
+theorem packedLinkedEnvelopeExact (job : LocalJob) (out : OutputWords) (fields : body.Fields) :
+    VerifierShakeAbsorberMemory.linkedTypedEnvelope job.store.output.val out.val
+      job.store.prefix.val (body.Fields.prefix fields).val = true ↔
+    ExactEnvelope job.store.output job.store.prefix.deref out fields := by
+  rw [VerifierShakeAbsorberMemory.linked_typed_envelope_exact]
+  exact ⟨fun ⟨outputs, prefixes⟩ => ⟨Subtype.ext outputs, prefixes.symm⟩,
+    fun h => ⟨congrArg Subtype.val h.1, h.2.symm⟩⟩
+
+
 end
 end v13_kernel
 
@@ -299,3 +311,4 @@ end v13_kernel
 #print axioms v13_kernel.packedWireRejectsMalformed
 #print axioms v13_kernel.packedTypedRejectsWrongEnvelope
 #print axioms v13_kernel.packedRegistryBindingExact
+#print axioms v13_kernel.packedLinkedEnvelopeExact
