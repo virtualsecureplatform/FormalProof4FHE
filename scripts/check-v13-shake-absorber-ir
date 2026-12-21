@@ -2,6 +2,7 @@
 """Check registered SHAKE initialization, clone, update, finalization and read against a release dependency."""
 
 import argparse
+from collections import deque
 import hashlib
 import json
 from pathlib import Path
@@ -14,6 +15,10 @@ UPDATE = "7a62a613b4a8ee2cff56502da6333f232dd4bebe4252fa375089026119cb569f"
 READ = "8f9fca1685b5ca03e50bfb41b6d3b2559857774c002ef72c22bb4a1bd7c6f256"
 AUDITED_KECCAK_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
 AUDITED_KECCAK_MEMBER = "0deb9c817032b32bb70f616c5a87fb4b059779c65b3dcf712e2b879ae631ce10"
+LINKED_CALLBACKS = {'update': 'c3747b456342159a132566f86015f235066247ab666fece6721cedc8070c5856',
+ 'read': 'c742f5a71f99cc627e645292c659b35cf8f157851eb21b4787272c16111b70df',
+ 'finalize': '3b406b3e03bb77d0094362138a884865509c9d54198f7714ae05968163d458bf',
+ 'absorb_blocks': '07b3b11798e04ecfc3de8476bc9b3cfa935f96b5436e23ee62d747579f4e6d76'}
 START = [
     "zero %_0 200",
     "%0 = offset %_0 208",
@@ -122,14 +127,81 @@ def check_keccak(ir, archive):
             "symbol": AUDITED_KECCAK_SYMBOL}
 
 
+
+def linked_callbacks(ir):
+    functions = dict(re.findall(r"^define [^\n]*?@(\w+)\([^\n]+\{\n(.*?)^}", ir, re.M | re.S))
+    entry, = [name for name in functions if "RegisteredVerifier" in name and "StoredBody5check" in name]
+
+    def callees(body):
+        # Ignore disassembly comments. Only direct call and invoke targets
+        # count as edges in this build's call graph.
+        code = re.sub(r";[^\n]*", "", body)
+        return re.findall(r"\b(?:call|invoke)\b[^\n]*?@([\w.]+)\(", code)
+
+    previous = {entry: None}
+    remaining = deque([entry])
+    while remaining:
+        caller = remaining.popleft()
+        for callee in callees(functions[caller]):
+            if callee in functions and callee not in previous:
+                previous[callee] = caller
+                remaining.append(callee)
+
+    symbols = {}
+    for role, method in (("update", "4push"), ("read", "4read"), ("finalize", "6reader")):
+        symbol, = [name for name in functions if name.endswith("Sponge" + method)]
+        symbols[role] = symbol
+    update = functions[symbols["update"]]
+    absorber, = set(name for name in callees(update) if "Update6update0" in name)
+    symbols["absorb_blocks"] = absorber
+    for role, count in (("update", 0), ("read", 2), ("finalize", 1), ("absorb_blocks", 1)):
+        calls = [name for name in callees(functions[symbols[role]]) if name.endswith("_6keccak5p1600")]
+        if calls != [AUDITED_KECCAK_SYMBOL] * count:
+            raise ValueError(f"The linked {role} callback calls a different permutation")
+    symbols["permutation"] = AUDITED_KECCAK_SYMBOL
+    paths = {}
+    for role, symbol in symbols.items():
+        if symbol not in previous:
+            raise ValueError(f"The linked verifier check does not reach {role}")
+        path = []
+        while symbol is not None:
+            path.append(symbol)
+            symbol = previous[symbol]
+        paths[role] = path[::-1]
+
+    fingerprints = {
+        role: operations_fingerprint(functions[symbol], {absorber: "registered_absorb_blocks"})
+        for role, symbol in symbols.items() if role != "permutation"
+    }
+    return fingerprints, paths
+
+
+def check_linked_callbacks(ir_path, permutation_audit):
+    ir = ir_path.read_bytes()
+    sha256 = hashlib.sha256(ir).hexdigest()
+    audit = json.loads(permutation_audit.read_text())
+    linked = audit.get("verifier_linked_permutation", {})
+    if (audit.get("status"), linked.get("sha256"), linked.get("symbol")) != (
+            "passed", sha256, AUDITED_KECCAK_SYMBOL):
+        raise ValueError("The permutation audit must cover this linked LLVM module")
+    fingerprints, paths = linked_callbacks(ir.decode())
+    if fingerprints != LINKED_CALLBACKS:
+        raise ValueError(f"Linked verifier callbacks differ from the inspected operations: {fingerprints}")
+    return {"llvm_sha256": sha256, "fingerprints": fingerprints, "paths": paths}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="HasteBoots checkout or source snapshot")
     parser.add_argument("sha3_rlib", type=Path, help="SHAKE dependency from the release build")
     parser.add_argument("--keccak-rlib", type=Path,
                         help="Bind callback calls to the audited Keccak archive member")
+    parser.add_argument("--linked-ir", type=Path, help="Linked registered verifier LLVM module")
+    parser.add_argument("--permutation-audit", type=Path,
+                        help="Passed extract-hasteboots-keccak manifest for the linked module")
     parser.add_argument("--rustc", default="rustc")
     args = parser.parse_args()
+    if (args.linked_ir is None) != (args.permutation_audit is None):
+        parser.error("--linked-ir and --permutation-audit must be supplied together")
     sha3 = args.sha3_rlib.resolve(strict=True)
     adapter = (args.source / "pcs/src/v13.rs").read_text().split(
         "impl kernel::xof::Sponge for Shake256", 1)[1].split("\nimpl Domain", 1)[0]
@@ -186,6 +258,9 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
         raise SystemExit(f"SHAKE finalizer differs from the inspected LLVM body. Inspect {ir_path}")
     if start != START or clone != CLONE:
         raise SystemExit(f"SHAKE initialization or clone differs from the checked layout. Inspect {ir_path}")
+    linked = None
+    if args.linked_ir is not None:
+        linked = check_linked_callbacks(args.linked_ir, args.permutation_audit)
     proof = "interop/aeneas/sampler-callback/VerifierShakeAbsorberMemory.lean"
     checked = subprocess.run(
         [str(root / "scripts/in-container"), "lean", "-DwarningAsError=true", "/workspace/" + proof],
@@ -193,7 +268,7 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
     audit = checked.stdout
     if checked.returncode:
         raise SystemExit(audit)
-    for name in ("initialize_exact", "clone_exact", "final_block_exact"):
+    for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact"):
         found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
         if found is None or set(found[1].replace(",", " ").split()) - {
                 "propext", "Classical.choice", "Quot.sound"}:
@@ -205,6 +280,7 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
         "update_fingerprint": updated,
         "read_fingerprint": read,
         "audited_keccak": keccak,
+        "linked_verifier": linked,
         "sha3_artifact": str(sha3),
         "sha3_sha256": hashlib.sha256(sha3.read_bytes()).hexdigest(),
         "ir_sha256": hashlib.sha256(ir_path.read_bytes()).hexdigest(),

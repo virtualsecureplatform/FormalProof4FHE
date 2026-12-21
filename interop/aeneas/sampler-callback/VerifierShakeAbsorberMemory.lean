@@ -74,7 +74,27 @@ theorem final_block_exact (buffer : RateBlock) (cursor i : Fin 136) :
       · have after : cursor.val ≤ i.val := by omega
         simp [last, start, before, after]
 
+abbrev Lanes := Fin 25 → BitVec 64
+
+def mixLaneRange (input before : Lanes) (start count : Nat) : Lanes :=
+  fun i => if start ≤ i.val ∧ i.val < start + count
+    then before i ^^^ input i else before i
+
+/-- LTO emits four vector XOR stores followed by the last scalar lane. -/
+def linkedFinalizerMix (input before : Lanes) : Lanes :=
+  let step := mixLaneRange input
+  step (step (step (step (step before 0 4) 4 4) 8 4) 12 4) 16 1
+
+/-- The linked stores XOR all 17 rate lanes and preserve all 8 capacity lanes. -/
+theorem linked_finalizer_mix_exact (input before : Lanes) :
+    linkedFinalizerMix input before = fun i =>
+      if i.val < 17 then before i ^^^ input i else before i := by
+  funext i
+  unfold linkedFinalizerMix mixLaneRange
+  split <;> repeat' first | rfl | split | omega
+
 #print axioms initialize_exact
 #print axioms clone_exact
 #print axioms final_block_exact
+#print axioms linked_finalizer_mix_exact
 end VerifierShakeAbsorberMemory
