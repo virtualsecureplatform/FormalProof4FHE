@@ -145,25 +145,30 @@ def linked_domain_operations(body):
     return operations_fingerprint(init + "\n" + "\n".join(clones), {})
 
 
-def linked_callbacks(ir):
+def direct_callees(body):
+    code = re.sub(r";[^\n]*", "", body)
+    return re.findall(r"\b(?:call|invoke)\b[^\n]*?@([\w.]+)\(", code)
+
+
+def linked_graph(ir):
     functions = dict(re.findall(r"^define [^\n]*?@(\w+)\([^\n]+\{\n(.*?)^}", ir, re.M | re.S))
     entry, = [name for name in functions if "RegisteredVerifier" in name and "StoredBody5check" in name]
-
-    def callees(body):
-        # Ignore disassembly comments. Only direct call and invoke targets
-        # count as edges in this build's call graph.
-        code = re.sub(r";[^\n]*", "", body)
-        return re.findall(r"\b(?:call|invoke)\b[^\n]*?@([\w.]+)\(", code)
 
     previous = {entry: None}
     remaining = deque([entry])
     while remaining:
         caller = remaining.popleft()
-        for callee in callees(functions[caller]):
+        for callee in direct_callees(functions[caller]):
             if callee in functions and callee not in previous:
                 previous[callee] = caller
                 remaining.append(callee)
 
+    return functions, entry, previous
+
+
+def linked_callbacks(ir):
+    functions, entry, previous = linked_graph(ir)
+    callees = direct_callees
     symbols = {}
     for role, method in (("update", "4push"), ("read", "4read"), ("finalize", "6reader")):
         symbol, = [name for name in functions if name.endswith("Sponge" + method)]
@@ -207,6 +212,49 @@ def check_linked_callbacks(ir_path, permutation_audit):
         raise ValueError(f"Linked verifier callbacks differ from the inspected operations: {fingerprints}")
     return {"llvm_sha256": sha256, "fingerprints": fingerprints, "paths": paths}
 
+def llvm_byte_arrays(ir):
+    arrays = {}
+    for name, count, literal in re.findall(
+            r'^@([\w.]+) = [^\n]*?constant \[(1158|1771) x i8\] c"([^"\n]*)"', ir, re.MULTILINE):
+        data = re.sub(rb"\\(\\|[0-9a-fA-F]{2})",
+                      lambda match: match[1] if len(match[1]) == 1 else bytes.fromhex(match[1].decode()),
+                      literal.encode("ascii"))
+        if len(data) != int(count):
+            raise ValueError(f"Malformed byte array {name}")
+        arrays[name] = data
+    return arrays
+
+
+def frame_copies(body, symbol):
+    return [(int(offset or 0), int(length)) for offset, length in re.findall(
+        rf"@llvm\.memcpy[^\n]*?@{re.escape(symbol)}"
+        r"(?:, i64 (\d+)\))?, i64 (\d+), i1 false\)", body)]
+
+
+def check_linked_frames(ir, fixtures):
+    functions, entry, previous = linked_graph(ir)
+    arrays = llvm_byte_arrays(ir)
+    fork, = [name for name in arrays if name.endswith("4gate4FORK")]
+    expected = (("ask", 0, 112), ("reply", 1328, 37), ("checkpoint", 112, 34),
+                ("child", 1365, 349), ("identity", 146, 1182), ("receipt", 1714, 57))
+    if frame_copies(functions[entry], fork) != [(offset, width) for _, offset, width in expected]:
+        raise ValueError("The linked verifier's fork frame copies differ from the registered sequence")
+    compared = {}
+    for frame, offset, width in expected:
+        fixture = (fixtures / (frame + ".bin")).read_bytes()
+        if len(fixture) != width or arrays[fork][offset:offset + width] != fixture:
+            raise ValueError(f"The linked verifier uses different {frame} bytes")
+        compared[frame] = hashlib.sha256(fixture).hexdigest()
+    scalar = (fixtures / "scalar.bin").read_bytes()
+    descriptor, = [name for name, data in arrays.items() if len(data) == 1158 and data == scalar]
+    users = [name for name in previous if "11live_scalar" in name and
+             frame_copies(functions[name], descriptor) == [(0, 1158)]]
+    if len(users) != 1:
+        raise ValueError("No unique reachable scalar decoder copies the Lean descriptor")
+    compared["scalar"] = hashlib.sha256(scalar).hexdigest()
+    return {"fixture_sha256": compared, "fork_global": fork, "descriptor_user": users[0]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="HasteBoots checkout or source snapshot")
@@ -216,10 +264,14 @@ def main():
     parser.add_argument("--linked-ir", type=Path, help="Linked registered verifier LLVM module")
     parser.add_argument("--permutation-audit", type=Path,
                         help="Passed extract-hasteboots-keccak manifest for the linked module")
+    parser.add_argument("--service-fixtures", type=Path,
+                        help="Compare linked frame and descriptor copies with Lean-generated fixtures")
     parser.add_argument("--rustc", default="rustc")
     args = parser.parse_args()
     if (args.linked_ir is None) != (args.permutation_audit is None):
         parser.error("--linked-ir and --permutation-audit must be supplied together")
+    if args.service_fixtures is not None and args.linked_ir is None:
+        parser.error("--service-fixtures requires --linked-ir")
     sha3 = args.sha3_rlib.resolve(strict=True)
     adapter = (args.source / "pcs/src/v13.rs").read_text().split(
         "impl kernel::xof::Sponge for Shake256", 1)[1].split("\nimpl Domain", 1)[0]
@@ -279,6 +331,8 @@ pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
     linked = None
     if args.linked_ir is not None:
         linked = check_linked_callbacks(args.linked_ir, args.permutation_audit)
+        if args.service_fixtures is not None:
+            linked["frames"] = check_linked_frames(args.linked_ir.read_text(), args.service_fixtures)
     proof = "interop/aeneas/sampler-callback/VerifierShakeAbsorberMemory.lean"
     checked = subprocess.run(
         [str(root / "scripts/in-container"), "lake", "env", "lean", "-DwarningAsError=true", "/workspace/" + proof],
