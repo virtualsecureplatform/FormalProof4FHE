@@ -1199,7 +1199,7 @@ theorem shake256_absorb_rate_exact (state : Fin 25 → U64) (block : Slice U8)
   | cons lane lanes ih =>
     simp only [List.mapM_cons, List.map_cons, exactLane, ih, bind_tc_ok, pure]
 
-private abbrev KeccakWords := { words : _root_.Array (BitVec 64) // words.size = 25 }
+abbrev KeccakWords := { words : _root_.Array (BitVec 64) // words.size = 25 }
 
 private def packKeccakState (state : KeccakFixed24.State) : KeccakWords :=
   ⟨_root_.Array.ofFn state, _root_.Array.size_ofFn⟩
@@ -1417,7 +1417,7 @@ def shake256ReadBuffered (reader : Shake256Reader) (count : Nat) : Input × Shak
 private def keccakScalarView (words : KeccakWords) (lane : Fin 25) : U64 :=
   UScalar.mk (ty := .U64) (viewKeccakState words lane)
 
-private def packKeccakScalars (state : Fin 25 → U64) : KeccakWords :=
+def packKeccakScalars (state : Fin 25 → U64) : KeccakWords :=
   packKeccakState (fun lane => (state lane).bv)
 
 private theorem scalar_view_pack (state : Fin 25 → U64) :
@@ -1481,7 +1481,7 @@ private theorem shake256_absorb_packed_block_view (words : KeccakWords) (block :
       shake256AbsorbBlock shake256KeccakPermute (keccakScalarView words) block := by
   simp only [shake256AbsorbPackedBlock, keccak_permute_packed_view, scalar_view_pack, shake256AbsorbBlock]
 
-private def shake256AbsorbPackedBlocks (words : KeccakWords) (bytes : List U8) :
+def shake256AbsorbPackedBlocks (words : KeccakWords) (bytes : List U8) :
     KeccakWords × { tail : List U8 // tail.length < 136 } :=
   if full : 136 ≤ bytes.length then
     shake256AbsorbPackedBlocks (shake256AbsorbPackedBlock words (shake256FullBlock bytes full))
@@ -1547,7 +1547,7 @@ private theorem shake256_packed_updates_exact (words : KeccakWords) (initial : L
     dsimp only at joined
     rw [shake256PackedUpdates, joined, ih, List.flatten_cons, List.append_assoc]
 
-private def shake256FinalizePackedState
+def shake256FinalizePackedState
     (state : KeccakWords × { tail : List U8 // tail.length < 136 }) : Result KeccakWords := do
   let (words, tail) := state
   let cursor := Usize.ofNatCore tail.val.length (shake256_cursor_fits _ tail.property)

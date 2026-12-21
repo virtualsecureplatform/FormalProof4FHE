@@ -5,16 +5,24 @@ open Aeneas Aeneas.Std Result
 
 namespace v13_kernel
 open FormalProof4FHE.HasteBoots
-open HasteBootsSamplerDiagnostic (NativeShakeReader shake256NativeFinalize shake256NativeRead)
+open HasteBootsSamplerDiagnostic (KeccakWords NativeShakeReader packKeccakScalars
+  shake256AbsorbPackedBlocks shake256FinalizePackedState shake256NativeFinalize shake256NativeRead
+  shake256_absorb_packed_append)
 noncomputable section
 
-/-- The absorbed input is a logical representation of the update state.
-Finalization and squeezing use the checked native reader model. -/
-def verifierSponge : xof.Sponge InputIndexedOracle.Input NativeShakeReader where
-  empty := ok []
-  snapshot input := ok input
-  push input next := ok (input ++ octets next.val)
-  reader input := shake256NativeFinalize (verifierShakeEncode input)
+abbrev VerifierAbsorber := KeccakWords × {tail : List U8 // tail.length < 136}
+
+def verifierAbsorbed (input : InputIndexedOracle.Input) : VerifierAbsorber :=
+  shake256AbsorbPackedBlocks (packKeccakScalars (fun _ => 0#u64)) (verifierShakeEncode input)
+
+/-- Incremental absorption retains the packed lanes and the unfinished
+rate block. The complete input only appears in the refinement relation. -/
+def verifierSponge : xof.Sponge VerifierAbsorber NativeShakeReader where
+  empty := ok (verifierAbsorbed [])
+  snapshot state := ok state
+  push state next := ok (shake256AbsorbPackedBlocks state.1 (state.2.val ++ next.val))
+  reader state := (fun words => ⟨List.replicate 136 0, 0, words⟩) <$>
+    shake256FinalizePackedState state
   read reader dst :=
     let (data, next) := shake256NativeRead reader dst.val.length
     if fit : data.length ≤ Usize.max then
@@ -23,14 +31,34 @@ def verifierSponge : xof.Sponge InputIndexedOracle.Input NativeShakeReader where
       fail .panic
 
 def verifierSpongeSpec : SpongeSpec verifierSponge verifierShakeWorld where
-  holds state input := state = input
+  holds state input := state = verifierAbsorbed input
   position := VerifierShakeAt
-  start := ⟨[], rfl, rfl⟩
+  start := ⟨_, rfl, rfl⟩
   copy := by rintro _ _ rfl; exact ⟨_, rfl, rfl⟩
-  append := by rintro _ _ rfl _; exact ⟨_, rfl, rfl⟩
+  append := by
+    intro state input eq next
+    change state = verifierAbsorbed input at eq
+    subst state
+    refine ⟨_, rfl, ?_⟩
+    have joined := shake256_absorb_packed_append (packKeccakScalars (fun _ => 0#u64))
+      (verifierShakeEncode input) next.val
+    have encode : verifierShakeEncode (input ++ octets next.val) =
+        verifierShakeEncode input ++ next.val := by
+      unfold verifierShakeEncode octets
+      rw [List.map_append, List.map_map]
+      apply congrArg (List.append (verifierShakeEncode input))
+      generalize next.val = payload
+      induction payload with
+      | nil => rfl
+      | cons byte rest ih =>
+        exact congrArg (List.cons byte) ih
+    change _ = verifierAbsorbed (input ++ octets next.val)
+    unfold verifierAbsorbed
+    rw [encode]
+    exact joined
   finish := by
     intro state input eq
-    change state = input at eq
+    change state = verifierAbsorbed input at eq
     subst state
     exact verifierShakeStart input
   read := by
@@ -43,7 +71,23 @@ def verifierSpongeSpec : SpongeSpec verifierSponge verifierShakeWorld where
       refine ⟨next, ?_, nextAt⟩
       simp only [verifierSponge, run, dataEq, InputIndexedOracle.bytes_length, dite_eq_left dst.property, squeezed]
 
+
+/-- The packed adapter initializes both verifier oracle interfaces on the
+same domain-prefixed stream. -/
+theorem packedVerifierFramed (domain : Domain) :
+    ∃ state, xof.framed verifierSponge domain = ok state ∧
+      Nonempty (ChallengeSpec (ChallengeOracle.Blanket verifierSponge) state
+        (tape verifierShakeWorld domain)) ∧
+      Nonempty (ForkSpec (ForkOracle.Blanket verifierSponge) state
+        (tape verifierShakeWorld domain)) := by
+  obtain ⟨state, initialized, holds⟩ := verifierSpongeSpec.framed verifierSponge domain
+  refine ⟨state, initialized, ?_⟩
+  rw [← tapeAsPrefix verifierShakeWorld domain]
+  exact ⟨⟨verifierSpongeSpec.challenge verifierSponge holds⟩,
+    ⟨verifierSpongeSpec.fork verifierSponge holds⟩⟩
+
 end
 end v13_kernel
 
 #print axioms v13_kernel.verifierSpongeSpec
+#print axioms v13_kernel.packedVerifierFramed
