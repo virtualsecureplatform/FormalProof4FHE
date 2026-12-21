@@ -2655,7 +2655,10 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
             declarations.append("KeccakFixed24.permutation_eq")
             callback_proof = CALLBACK_PROOF.read_text()
             transcript_proof = CALLBACK_TRANSCRIPT.read_text()
-            proof += "\n" + callback_proof + "\n" + transcript_proof
+            verifier_bridge = CALLBACK_TRANSCRIPT.with_name("VerifierShakeBridge.lean").read_text()
+            proof += "\n" + callback_proof + "\n" + transcript_proof + "\n" + verifier_bridge
+            manifest["verifier_shake_bridge_sha256"] = digest(verifier_bridge.encode())
+            declarations.extend(("v13_kernel.verifierShakeStart", "v13_kernel.verifierShakeRead"))
             manifest["callback_transcript_sha256"] = digest(transcript_proof.encode())
             manifest["claim"] = "diagnostic callback contract; generated sampler correspondence unproved"
             manifest["diagnostic_runtime_sha256"] = digest(runtime.encode())
