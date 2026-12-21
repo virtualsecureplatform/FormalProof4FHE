@@ -63,9 +63,6 @@ theorem sentTrees (p : FinishedProof) (expected : OutputWords) :
     let sent ← (x.closeProof proof).publish r
     ok (some (sent,r))) = _
   rw [retainedBody]
-  apply bind_congr
-  intro body
-  rfl
 
 def SpongeSpec.Frame.treeRecords : SealedTreeStages :=
   { Own with emit := sendTrees idx salt }

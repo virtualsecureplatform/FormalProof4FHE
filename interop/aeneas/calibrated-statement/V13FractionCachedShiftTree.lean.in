@@ -59,6 +59,5 @@ theorem shiftStoredExact (r : PackedReply k cfg.T) :
     shiftStored cfg r (heldRound cfg height w driver.fft r.nonce.evaluation.root.checks) =
       shiftPacked driver cfg r := by
   simp only [shiftStored,roundSymbols,shiftPacked]
-  rfl
 end
 end v13_kernel
