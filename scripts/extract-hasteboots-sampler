@@ -2819,7 +2819,8 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
                                  "v13_kernel.packedVerifierCommand", "v13_kernel.packedWireMatchesTyped",
                                  "v13_kernel.packedWireRejectsMalformed",
                                  "v13_kernel.packedTypedRejectsWrongEnvelope",
-                                 "v13_kernel.packedRegistryBindingExact", "v13_kernel.packedLinkedEnvelopeExact"))
+                                 "v13_kernel.packedRegistryBindingExact", "v13_kernel.packedLinkedEnvelopeExact",
+                                 "v13_kernel.packedVerifierRejectsWrongBinding"))
             manifest["verifier_sponge_sha256"] = digest(bridge.read_bytes())
             manifest["verifier_absorber_memory_sha256"] = digest(memory.read_bytes())
             with service_module.open("rb") as artifact:

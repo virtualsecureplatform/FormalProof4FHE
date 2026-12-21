@@ -74,7 +74,6 @@ def verifierSpongeSpec : SpongeSpec verifierSponge verifierShakeWorld where
       refine ⟨next, ?_, nextAt⟩
       simp only [verifierSponge, run, dataEq, InputIndexedOracle.bytes_length, dite_eq_left dst.property, squeezed]
 
-
 /-- The packed adapter initializes both verifier oracle interfaces on the
 same domain-prefixed stream. -/
 theorem packedVerifierFramed (domain : Domain) :
@@ -173,7 +172,6 @@ theorem packedStoredCheck (aux gate : PackedWords) (job : LocalJob)
     (verifierSpongeSpec.check verifierSponge aux gate job scratch prefixReady message)
 
 
-
 /-- An available typed or wire command on the retained Rust records agrees
 with the owned service command, including its returned client state. -/
 theorem packedVerifierCommand {n : ℕ} (c : ServiceConfig n) (index : Usize)
@@ -185,7 +183,6 @@ theorem packedVerifierCommand {n : ℕ} (c : ServiceConfig n) (index : Usize)
         (c.ownedCommand verifierSponge (database entries) index call.project client) := by
   rw [c.directCommand verifierSponge index entries call (clientImage pack client) width]
   exact c.availableCommand verifierSponge (database entries) index client call valid
-
 
 
 /-- With the same installed records and a complete wire body, the extracted
@@ -285,7 +282,6 @@ theorem packedRegistryBindingExact {n : ℕ} (db : Fin n → Option LocalJob)
     rfl
 
 
-
 /-- The typed release guards check the same output and prefix as the
 extracted verification envelope. -/
 theorem packedLinkedEnvelopeExact (job : LocalJob) (out : OutputWords) (fields : body.Fields) :
@@ -296,6 +292,56 @@ theorem packedLinkedEnvelopeExact (job : LocalJob) (out : OutputWords) (fields :
   exact ⟨fun ⟨outputs, prefixes⟩ => ⟨Subtype.ext outputs, prefixes.symm⟩,
     fun h => ⟨congrArg Subtype.val h.1, h.2.symm⟩⟩
 
+
+
+private theorem registryGuardDenies {Q : Type} {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (check : InstalledVerifier LocalJob Q)
+    (binding : ∀ job, check.binding job = ok (job.idx, job.salt))
+    (index : U64) (salt : Bytes32) (request : Q)
+    (denied : linkedRegistryGuard (fun i => (db i).map verifierRegistryBinding)
+      index.val (verifierSaltVector salt) = false) :
+    verify_installed check (.Online index salt) (verifierSlots small db) request = ok false := by
+  by_cases inside : index.val < n
+  · let i : Fin n := ⟨index.val, inside⟩
+    rw [verifierSelect check salt request small db index i rfl]
+    cases found : db i with
+    | none => rfl
+    | some job =>
+      by_cases slot : index = job.idx
+      · have tag : salt ≠ job.salt := by
+          intro same
+          have accepted := (packedRegistryBindingExact db index salt).mpr
+            ⟨i, job, rfl, found, slot.symm, same.symm⟩
+          rw [denied] at accepted
+          cases accepted
+        have noTag : flag (salt = job.salt) = false := by
+          unfold flag
+          exact @decide_eq_false _ (Classical.propDecidable _) tag
+        simp [chooseEntry, binding, slot, noTag]
+      · have noSlot : index.val ≠ job.idx.val := fun same => slot (UScalar.eq_of_val_eq same)
+        simp [chooseEntry, binding, noSlot]
+  · exact verifierOutside check salt request small db index (Nat.le_of_not_lt inside)
+
+/-- A failed linked registry guard rules out success on both submission
+routes, regardless of the supplied proof bytes or the SHAKE output. -/
+theorem packedVerifierRejectsWrongBinding {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (aux gate : PackedWords) (key : Trusted)
+    (index : U64) (salt : Bytes32) (pair : WhirConcreteV13Protocol.Pair)
+    (packet : WhirDynamicLocal.Packet) (typed : ServiceRequest) (wire : Submitted)
+    (denied : linkedRegistryGuard (fun i => (db i).map verifierRegistryBinding)
+      index.val (verifierSaltVector salt) = false) :
+    let registry := directRegistry verifierSponge aux gate verifierShakeWorld
+      (entryImage LocalJob.store (verifierSlots small db))
+    (Backend.Blanket offerView registry).verify key (.Online index salt) (pack pair) packet typed = ok false ∧
+    (BackendTPDSubmitted.Blanket registry).verify key (.Online index salt) (pack pair) packet wire = ok false := by
+  dsimp only
+  have adapters := packedVerifierAdapters small db aux gate
+  exact ⟨(adapters.1.check key (.Online index salt) pair packet typed).trans
+    (registryGuardDenies small db (localVerifier verifierShakeWorld aux gate) (fun _ => rfl)
+      index salt typed denied),
+    (adapters.2.check key (.Online index salt) pair packet wire).trans
+      (registryGuardDenies small db (wireVerifier verifierShakeWorld aux gate) (fun _ => rfl)
+        index salt wire denied)⟩
 
 end
 end v13_kernel
@@ -312,3 +358,4 @@ end v13_kernel
 #print axioms v13_kernel.packedTypedRejectsWrongEnvelope
 #print axioms v13_kernel.packedRegistryBindingExact
 #print axioms v13_kernel.packedLinkedEnvelopeExact
+#print axioms v13_kernel.packedVerifierRejectsWrongBinding
