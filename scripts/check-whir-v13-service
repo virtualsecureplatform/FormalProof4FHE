@@ -3799,7 +3799,7 @@ def main():
                      "SearchPath.charge", "ExecutedDraws.measured", "ServiceConfig.serialMeasured",
                      "ServiceConfig.indexedMeasured", "squeezedBytes", "squeezedInto", "SpongeSpec.take",
                      "SpongeSpec.raw", "framedAppend", "tapeAsPrefix", "domainInputSize",
-                     "SpongeSpec.framed", "SpongeSpec.extend", "SpongeSpec.digest", "SpongeSpec.bytes",
+                     "SpongeSpec.framed", "SpongeSpec.framedVerifier", "SpongeSpec.extend", "SpongeSpec.digest", "SpongeSpec.bytes",
                      "SpongeSpec.challenge", "SpongeSpec.fork", "nestedLeafDomain",
                      "SpongeSpec.merklePrefix", "receiptAddition", "SpongeSpec.fromRequest",
                      "SpongeSpec.freshRequest", "SpongeSpec.trial", "SpongeSpec.absorb",

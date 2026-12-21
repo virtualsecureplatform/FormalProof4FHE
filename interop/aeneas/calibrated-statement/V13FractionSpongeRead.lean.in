@@ -48,5 +48,16 @@ theorem SpongeSpec.fork (h : spec.holds state pre) :
     obtain ⟨_,start,_⟩ := spec.finish hc
     simp only [ForkOracle.Blanket.start,copied,start,bind_tc_ok]
 
+/-- The same extracted framing operation initializes both verifier oracle interfaces. -/
+theorem SpongeSpec.framedVerifier {H R : Type} {w : World} (ops : xof.Sponge H R)
+    (spec : SpongeSpec ops w) (domain : Domain) :
+    ∃ state, xof.framed ops domain = ok state ∧
+      Nonempty (ChallengeSpec (ChallengeOracle.Blanket ops) state (tape w domain)) ∧
+      Nonempty (ForkSpec (ForkOracle.Blanket ops) state (tape w domain)) := by
+  obtain ⟨state, initialized, holds⟩ := spec.framed ops domain
+  refine ⟨state, initialized, ?_⟩
+  rw [← tapeAsPrefix w domain]
+  exact ⟨⟨spec.challenge ops holds⟩, ⟨spec.fork ops holds⟩⟩
+
 end
 end v13_kernel
