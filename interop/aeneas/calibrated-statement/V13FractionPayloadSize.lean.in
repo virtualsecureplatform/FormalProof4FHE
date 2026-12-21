@@ -30,5 +30,13 @@ theorem sizeOptionAdd (a b : Usize) :
   | some n =>
     rw [e] at h
     rw [← h.2.1,sizeOptionSome]
+/-- The adapter reserves space for the saved bytes and the appended frame,
+or reports overflow before calling the allocator. -/
+theorem retained.prefixCapacityExact (length : Usize) :
+    retained.prefix_capacity length = ok (sizeOption (length.val + 578)) := by
+  unfold retained.prefix_capacity
+  rw [sizeOptionAdd]
+  rfl
+
 end
 end v13_kernel

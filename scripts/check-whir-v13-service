@@ -34,7 +34,7 @@ def lane_source(source):
     # extracted fork, claim, gate rounds and root draw on one proof.
     # Both public entry points share Rounds::run in this module.
     linear_driver = source / "pcs/src/v13/gate/registered.rs"
-    linear_digest = "27b79e08623b47b0069e7e3def5bf2e705846993e85223f9eeb6266ce620e853"
+    linear_digest = "3943e4c70a0388a7cd799006688295f7ea2fef3e87a849f6ed881f419215e897"
     if (hashlib.sha256(linear_driver.read_bytes()).hexdigest() != linear_digest or
             "modregistered;pubuseregistered::{Batched,Committed,FinalRound,FirstEvaluation,FirstFold,FirstNonce,FirstReply,FirstRoot,FirstShift,GateProof,GateStart,MiddleRound,Mixed,Opened,RegisteredVerifier,Shared,ShiftedRounds,};" not in gate):
         raise SystemExit("Review the installed gate driver and its slot binding")
@@ -4183,7 +4183,7 @@ def main():
                      "ArrayCut.onDevice", "ArrayCoverage.onDevice", "serialDeviceSubset",
                      "registeredDeviceSerial", "indexedDeviceSubset", "registeredDeviceIndexed",
                      "serialDeviceWithAdvice", "indexedDeviceWithAdvice", "sizeOptionSome",
-                     "sizeOptionNone", "sizeOptionAdd", "payloadPathLoop", "payloadPaths", "payloadBytes",
+                     "sizeOptionNone", "sizeOptionAdd", "retained.prefixCapacityExact", "payloadPathLoop", "payloadPaths", "payloadBytes",
                      "payloadFits", "payloadAdd", "payloadTimes", "payloadVec", "payloadVecBound",
                      "payloadRow", "payloadBaseBound", "payloadBase", "payloadOpeningBound",
                      "payloadOpening", "payloadSizeExact", "sizeOptionEq", "payloadSizeSome",
