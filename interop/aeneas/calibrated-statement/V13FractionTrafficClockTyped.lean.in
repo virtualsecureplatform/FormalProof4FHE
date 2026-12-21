@@ -25,7 +25,7 @@ theorem measuredExecute :
       carryResult (recordedStep (transferUnits m.log))
         (payloadContact f endpoint (.Execute tag slot cmd) m.inner) := by
   obtain ⟨sent,e,sized⟩ := typedPayloadExact cmd
-  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+  simp only [measuredContact,payloadContact,clock.dispatch,
     V13_kernelClockEndpoint.execute,e,bind_tc_ok]
   cases endpoint.execute m.inner slot cmd with
   | fail | div => rfl
@@ -44,7 +44,7 @@ theorem measuredPrepare :
     carryResult recorded (measuredContact f endpoint (.Prepare tag slot) m) =
       carryResult (recordedStep (transferUnits m.log))
         (payloadContact f endpoint (.Prepare tag slot) m.inner) := by
-  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+  simp only [measuredContact,payloadContact,clock.dispatch,
     V13_kernelClockEndpoint.prepare]
   cases endpoint.prepare m.inner slot with
   | fail | div => rfl

@@ -25,7 +25,7 @@ theorem measuredSubmit (x : retained.Pair) (y : retained.ClaimedOutput) (v : Vec
       carryResult (recordedStep (transferUnits m.log))
         (payloadContact f endpoint (.Submit tag slot x y v) m.inner) := by
   obtain ⟨sent,e,sized⟩ := typedPayloadHeader v.deref.len
-  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+  simp only [measuredContact,payloadContact,clock.dispatch,
     V13_kernelClockEndpoint.submit,bothCiphertexts,submissionWords,lift,e,bind_tc_ok]
   cases endpoint.submit m.inner slot ⟨x,y,v.deref⟩ with
   | fail | div => rfl
@@ -44,7 +44,7 @@ theorem measuredRead (x y : Vec U8) :
     carryResult recorded (measuredContact f endpoint (.Read tag x y) m) =
       carryResult (recordedStep (transferUnits m.log))
         (payloadContact f endpoint (.Read tag x y) m.inner) := by
-  simp only [measuredContact,payloadContact,clock.dispatch,V13_kernelClockEndpoint,
+  simp only [measuredContact,payloadContact,clock.dispatch,
     V13_kernelClockEndpoint.read,lift,bind_tc_ok]
   cases endpoint.read m.inner x.deref y.deref_mut.1 with
   | fail | div => rfl
