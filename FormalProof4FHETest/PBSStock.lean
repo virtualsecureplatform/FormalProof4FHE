@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSLevelSevenOrder
+import FormalProof4FHE.TFHE.PBSPostRank
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
 
 open FormalProof4FHE.TFHE.PBSCheck
@@ -2397,6 +2397,36 @@ example (ha : LevelSeven.fits rows bits t g 48) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
       g * (1/2^40) :=
   LevelSeven.certified rows bits t 48 (by decide) (by decide) g hn ha
+
+example : PostRank.risk rows bits t (chain g) ≤ ParityWalk.openRisk rows bits t (chain g) :=
+  PostRank.improves_openRisk rows bits t _
+
+include hg in
+example (hl : g ≤ 2^40) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+      PostRank.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  PostRank.probability rows bits t 42 Hybrid.budget42 g hg hl
+
+example (hl : g ≤ 2^40) (ha : PostRank.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  PostRank.certified rows bits t 48 (by decide) (by decide) g hl ha
+
+example {m d : ℕ} (cs : Fin m → Native.Cipher)
+    (q : Harmonic.Tuple m)
+    (h : LevelSeven.remains cs) (hd : 8 ≤ d) (hi : d ≤ 16)
+    (hr : q ∈ LevelSeven.finer cs) (hg' : Quarter.grid d q)
+    (hm : m ≤ QuarterMix.limit10 d) :
+    (OrderBand.orders q d).card < d :=
+  QuarterMix.levelSeven_all10 cs q h hd hi hr hg' hm
+
+example {m d : ℕ} (cs : Fin m → Native.Cipher)
+    (q : Harmonic.Tuple m)
+    (h : PostRank.remains cs) (hd : 7 ≤ d) (hi : d ≤ 16)
+    (hu : q ∈ TwoWeights.unpaid TwoWeights.tuned cs) (hg' : Quarter.grid d q)
+    (hm : m ≤ QuarterMix.limit19 d) :
+    (QuarterMix.orders19 q d).card < d :=
+  PostRank.all19 cs q h hd hi hu hg' hm
 
 example (d m : ℕ) (v : Batch (n+1)) {i j : ℕ} (hij : i < j)
     (he : SelfNandCycle.sampleOrbit bits t v i = SelfNandCycle.sampleOrbit bits t v j)

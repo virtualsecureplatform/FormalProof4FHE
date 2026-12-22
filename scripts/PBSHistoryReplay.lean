@@ -3,7 +3,7 @@ import Lean.Util.FoldConsts
 open Lean
 unsafe def main : IO Unit := do
   initSearchPath (← findSysroot)
-  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSLevelSevenOrder},
+  Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSPostRank},
       {module := `FormalProof4FHE.TFHE.PBSSelfNandCycle}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
@@ -23,7 +23,18 @@ unsafe def main : IO Unit := do
     IO.println s!"{roots.size} roots, {out.size} declarations"
     (← IO.getStdout).flush
     let checked ← (← mkEmptyEnvironment).toKernelEnv.replay out
-    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSeven.certified,
+    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.certified,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.probability,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.improves_openRisk,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.all10,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.all19,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.top_order_medium,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.PostRank.top_order_long,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.QuarterMix.levelSeven_all10,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.QuarterMix.levelSeven_all19,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.QuarterMix.frontier10,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.QuarterMix.frontier19,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSeven.certified,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSeven.improves,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSeven.probability,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.LevelSeven.unpaid_not_grid7,

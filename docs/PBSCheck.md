@@ -5120,6 +5120,54 @@ Separately, for fixed-key deterministic self-NAND orbits,
 proves that if a non-failing prefix repeats a `(Cipher × Bool)` state
 at steps $i<j$, then no failure occurs at any step $m\in\mathbb N$.
 
+##### Coupled quarter-wave order mixing and post-rank chains
+
+[Coupled quarter-wave blocks](../FormalProof4FHE/TFHE/PBSQuarterMixWalk.lean)
+pair adjacent dyadic orders $(j, j+1)$ on the $4\times4$ grid before
+applying the existing [`OrderBand.passes`](../FormalProof4FHE/TFHE/PBSOrderBandWitness.lean)
+certificate, so no additional union-bound charge is incurred. Four
+occurrences per half at order $2^{j+1}$ and five at order $2^{j+2}$
+($\ge10$ total per order, matching `OrderBand.orders`) give path cap
+$18{,}016$ and $9{,}601$ bits per pair ($4{,}800.5$ bits per order);
+three occurrences per half at order $2^{j+1}$ and five sign-agreed
+quarter-turn steps at order $2^{j+2}$ ($\ge19$ occurrences, `orders19`)
+give path cap $4{,}416$ and $9{,}796$ bits per pair ($4{,}898$ bits per
+order). [Disjoint block plans](../FormalProof4FHE/TFHE/PBSQuarterMixPlan.lean)
+mix single orders ($4{,}689$ bits) with either paired block, raising the
+[order-scarcity gate limits](../FormalProof4FHE/TFHE/PBSQuarterMixTable.lean)
+across $7\le d\le16$ on both `LevelSeven.remains` and post-rank
+histories:
+
+| Grid $d$ | Previous `limit d` | `limit10 d` ($\ge10$/order) | `limit19 d` ($\ge19$/order) |
+|---:|---:|---:|---:|
+| 7 | 5,517 | 5,892 | 5,924 |
+| 8 | 5,517 | 5,786 | 5,823 |
+| 9 | 5,517 | 5,698 | 5,730 |
+| 10 | 5,517 | 5,637 | 5,673 |
+| 11 | 5,517 | 5,581 | 5,614 |
+| 12 | 5,502 | 5,542 | 5,578 |
+| 13 | 5,466 | 5,503 | 5,536 |
+| 14 | 5,436 | 5,476 | 5,511 |
+| 15 | 5,411 | 5,448 | 5,480 |
+| 16 | 5,388 | 5,428 | 5,462 |
+
+To cross the $5{,}516$-column key-switching rank ceiling,
+[`PostRank.probability`](../FormalProof4FHE/TFHE/PBSPostRank.lean)
+decouples the order-band accounting from `LevelSix`'s $G\le5{,}517$
+restriction. For all $5{,}325\le G\le 2^{40}$ self-NANDs (and linked
+histories on `((0,0) : Op)`),
+
+$$
+ P_G\le r_{\text{post}}+G2^{-p}+231/2^{40},
+ \qquad r_{\text{post}}\le r_{\text{open}},
+$$
+
+strictly tightening `ParityWalk.openRisk` and its additive constant
+while retaining $\ge1{,}106$ top-order positions through $8{,}019$
+gates ($\ge136$ at arbitrary length) and certifying `< d` represented
+orders beyond $5{,}517$ gates on grids $7\le d\le12$ (`limit10`) and
+$7\le d\le13$ (`limit19`).
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

@@ -4438,6 +4438,10 @@ import FormalProof4FHE.TFHE.PBSLevelSevenCover
 import FormalProof4FHE.TFHE.PBSLevelSevenBatch
 import FormalProof4FHE.TFHE.PBSLevelSevenRisk
 import FormalProof4FHE.TFHE.PBSLevelSevenOrder
+import FormalProof4FHE.TFHE.PBSQuarterMixWalk
+import FormalProof4FHE.TFHE.PBSQuarterMixPlan
+import FormalProof4FHE.TFHE.PBSQuarterMixTable
+import FormalProof4FHE.TFHE.PBSPostRank
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid
