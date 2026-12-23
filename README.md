@@ -28,6 +28,49 @@ The optimized
 shared-randomness IKSK is proved to introduce no security assumption beyond the conventional
 full-size IKSK between independent keys.
 
+## Boolean programmable bootstrapping
+
+The [Lean parameter checker](docs/PBSCheck.md) checks a per-bootstrap
+failure budget for the conventional TFHEpp Boolean path. It can verify
+a lookup table, search for minimum key sizes and export a Lean proof.
+For stock `7 2 3 6`, run `scripts/pbs-check --tfhepp-proof stock`. The
+[stock proof](docs/PBSCheck.md#stock-parameters-without-gaussian-accumulated-noise)
+derives a per-call `2^-40` bound from independent uniform prefix and
+bootstrapping-key masks and independent primitive error words. It covers
+the signed rounding errors accumulated during all 630 CMUX rounds.
+The export includes a fully sampled Boolean refresh with the local FFT
+table and a general theorem for certified error laws.
+
+For [stock NAND and XOR](docs/PBSCheck.md#stock-nand-and-xor), run
+`scripts/pbs-check stock nand` or `scripts/pbs-check stock xor`.
+Add `--tfhepp-proof` before `stock` to export the full proof with the
+local transform table. For any fixed pair of bits, the two gates may
+share both fresh input ciphertexts and evaluation keys. The probability
+of a wrong result or a phase error of at least `1/44` turn is at most
+`2^-41` per gate and `2^-40` for the pair over the stock draws.
+The bound covers the output TLWE after extraction, with an inclusive
+limit of 97,612,893 word units. Lean counts the secret weights exactly
+and bounds the squared gadget digits of both the mask and body. With any admissible
+fixed secret, the certificate gives a `1/29`-turn radius.
+Use `scripts/pbs-check stock-key 315 578 51` for the example with 315
+nonzeros in the prefix and 578 in the full key. The joint radius for
+these exact weights is below `1/51` turn.
+
+[Two consecutive stock gates](docs/PBSCheck.md#two-consecutive-stock-gates)
+also share one `2^-40` budget when the second gate consumes one fresh
+encryption and the first output, with independent evaluation keys under
+the same secret. Feedback with a reused noisy key remains conditional.
+
+For arbitrary fixed masks, run `scripts/pbs-check search tfhepp 40 fresh rn45`.
+The worst-case rounding check selects `8 2 3 8`. Add `--tfhepp-proof` before
+`search` to capture the local transform coefficients and export a
+kernel-checked proof for the word program with ideal sampling. Add
+`--radius 90` before `search` to require that inputs within 1/90 of a turn
+produce outputs within the same tolerance, with independent evaluation-key
+errors for this call. This stronger test selects `4 4 7 4`. The guide
+explains how to use the [C++ adapter](interop/tfhepp/PBS40.hpp) and
+which assumptions remain when applying the proof to a compiled binary.
+
 ## Build
 
 Initialize the pinned proof-framework dependency and build the Singularity image:

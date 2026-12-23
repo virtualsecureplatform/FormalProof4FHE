@@ -1,0 +1,43 @@
+module
+public import FormalProof4FHE.TFHE.PBSPreciseCMUX
+@[expose] public section
+namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History
+open Words Words.Native Words.Fourier Words.Fourier.Stockham Projected Triple
+open scoped BigOperators Fin.CommRing
+noncomputable section
+open MeasureTheory ProbabilityTheory
+set_option synthInstance.maxSize 4096
+
+namespace Circuit.Precise
+open Triple.Dormant Energy
+private theorem product_mask (s : Setup stock) (x : Errors stock)
+    (a : AddressData stock) (i : RoundIdx) (old : Stored) (W : Block) (j : Index) :
+    product (decompose stock.bgBits stock.levels (difference a i old))
+      (fun b r => Words.extend (blockAt s x i W b r)) false j.val =
+      ∑ z, mulPoly (digits a i old z) (rowMask W z) j := by
+  rw [Fintype.sum_prod_type]
+  simp only [mulPoly_apply, convolution, value, digits, rowMask, product, Words.extend,
+    blockAt, encryptZero, Bool.false_eq_true, ite_false]
+
+theorem advance_mask (t : Twiddles) (s : Setup stock) (x : Errors stock)
+    (a : AddressData stock) (i : RoundIdx) (old : Stored) (W : Block) :
+    ∃ e : Poly, (∀ j, |e j| ≤ 13) ∧
+      Congr (advance t s x a i old W false) (Primitive.ideal a i old W + e) := by
+  let n := numerical t s
+  let rows := blockAt s x i W
+  refine ⟨n.cmux i a old (n.generated i rows) false, fun j => ?_, ?_⟩
+  · have h := n.cmux_bound i a old (n.generated i rows) false j
+    exact_mod_cast h
+  · intro j
+    have he : backend t s i a old (blockAt s x i W) false j =
+        n.cmux i a old (n.generated i rows) false j := by
+      change n.backend _ _ _ _ _ _ = _
+      simp [Numerical.backend, Words.contribution, product, Words.extend, bodies]
+      rfl
+    unfold advance cmuxStep
+    simp only [store, update, product_add, Pi.add_apply, extend_at, product_mask,
+      he, Primitive.ideal]
+    exact Int.emod_emod _ _
+end Circuit.Precise
+end
+end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

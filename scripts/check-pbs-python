@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Optional regression against Parameter-Selection's current Python formulas.
+
+Run after building the native Lean checker. Python is only the reference
+in this test. Acceptance and proof generation run entirely in Lean.
+"""
+
+from fractions import Fraction
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+from types import SimpleNamespace
+
+
+ROOT = Path(__file__).resolve().parent.parent
+if len(sys.argv) > 2:
+    raise SystemExit(f"Usage: {sys.argv[0]} [Parameter-Selection]")
+sys.path.insert(0, str(Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else ROOT.parent.parent))
+from python.noiseestimation.clpx import address_variance, _failure_log2, _union_log2
+from python.noiseestimation.keyvariation import brnoisecalc, iksnoisecalc
+from python.noiseestimation.params import clpx, λ128bit
+
+
+def estimates(params, subset, shape):
+    t, k, levels, bits = shape
+    low = params.lvl0param
+
+    class High(params.lvl1param):
+        l = lₐ = levels
+        ℬbit = ℬₐbit = bits
+        ℬ = ℬₐ = 1 << bits
+
+    class Switched(High):
+        n = params.lvl1param.n - (low.n if subset else 0)
+
+    # iksnoisecalc includes body narrowing once. Only the suffix takes
+    # table rows. The shared binary prefix incurs direct narrowing.
+    switch = SimpleNamespace(domainP=Switched, targetP=low, t=t, basebit=k)
+    rotation = SimpleNamespace(domainP=low, targetP=High)
+    iks = iksnoisecalc(switch) / low.q**2
+    if subset:
+        drop = High.q // low.q
+        iks += low.n * ((drop**2 - 1) / 12 + 1 / 4) / (2 * High.q**2)
+    return iks, address_variance(rotation) / low.q**2, brnoisecalc(rotation) / High.q**2
+
+
+def check(profile, params, shape, stock):
+    cli = ROOT / ".lake/build/bin/pbs-check"
+    overrides = [] if stock else list(map(str, shape))
+    report = subprocess.check_output([cli, profile, "1", "30", *overrides], text=True)
+    fields = tuple(map(int, re.findall(r"(?:ksRows|ksBits|levels|bgBits)=(\d+)", report)))
+    if fields != shape:
+        raise ValueError(f"{profile} expected {shape}, got {fields}")
+    line = next(s for s in report.splitlines() if s.startswith("Reference estimates,"))
+    printed = re.findall(r"≤ (\d+\.\d{12})", line)
+    if len(printed) != 3:
+        raise ValueError(line)
+    reference = estimates(params, profile == "tfhepp", shape)
+    for stage, rounded, value in zip(("IKS", "address", "BR"), printed, reference):
+        # The CLI rounds up to 12 decimal places. Allow for accumulation
+        # of the 630 or 636 binary64 CMUX terms in the reference.
+        gap = float(rounded) - value
+        if not -1e-14 <= gap <= 1e-12 + 1e-14:
+            raise ValueError(f"{profile} {shape} {stage} Lean {rounded}, Python {value:.17g}")
+
+    # Exercise both tails away from the certificate's rounding floor.
+    # These extra input and FFT variances are synthetic test values.
+    if stock:
+        report = subprocess.check_output(
+            [cli, "normal", "--calls", "2", "--fft-variance", "1", "6000",
+             "--bias", "500", "1000", profile, "40", "13"], text=True)
+        caps = [Fraction(q) for q in re.findall(r"tail ≤ ([0-9/]+)", report)]
+        total = Fraction(report.split("batch failure probability ≤ ")[1].splitlines()[0])
+        if len(caps) != 2 or total != 2 * sum(caps):
+            raise ValueError(report)
+        iks, address, br = reference
+        logs = [_failure_log2(1/8 - 500/2**32, iks + address + 1/8192),
+                _failure_log2(1/8 - 1000/2**32, br + 1/6000)]
+        for q, logp in zip(caps + [total], logs + [1 + _union_log2(logs)]):
+            # Mills' inequality, exp reduction and upward root rounding.
+            if not 0 <= math.log2(q) - logp <= 0.1:
+                raise ValueError(f"{profile} Lean log bound {math.log2(q)}, Python {logp}")
+
+
+for profile, params in (("python128", λ128bit), ("tfhepp-full", clpx), ("tfhepp", clpx)):
+    shapes = [(params.lvl10param.t, params.lvl10param.basebit, params.lvl1param.l,
+               params.lvl1param.ℬbit), (8, 2, 3, 8), (8, 2, 4, 6), (8, 2, 5, 5),
+              (4, 4, 7, 4), (2, 8, 9, 3), (4, 4, 14, 2), (2, 8, 15, 2)]
+    for index, shape in enumerate(shapes):
+        check(profile, params, shape, index == 0)
+    print(f"{profile} passed IKS, address and BR comparisons for {len(shapes)} decompositions and stock Gaussian tails")

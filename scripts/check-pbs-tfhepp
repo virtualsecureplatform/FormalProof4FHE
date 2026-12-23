@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Build the conventional TFHEpp path without changing its sources or CMake cache.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+mode=()
+if [[ ${1:-} == --twiddles ]]; then
+  mode=(--twiddles)
+  shift
+fi
+if (( $# > 1 )); then
+  echo "Usage: $0 [--twiddles] [TFHEpp]" >&2
+  exit 2
+fi
+src=${1:-"$root/../../../TFHEpp"}
+third=$src/thirdparties
+blake=$third/BLAKE3/c
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for f in blake3 blake3_dispatch blake3_portable; do
+  "${CC:-cc}" -O2 -DBLAKE3_NO_SSE2 -DBLAKE3_NO_SSE41 -DBLAKE3_NO_AVX2 \
+      -DBLAKE3_NO_AVX512 -c "$blake/$f.c" -o "$tmp/$f.o"
+done
+"${CXX:-c++}" -std=gnu++20 -O2 -march=native -DUSE_BLAKE3 \
+  -DUSE_INTERLEAVED_FORMAT -DUSE_SPQLIOS_INTL=1 \
+  -I"$src/include" -I"$third/spqlios-intl" -I"$third/cereal/include" -I"$blake" \
+  "$root/FormalProof4FHETest/PBSCheck.cpp" "$tmp"/*.o -o "$tmp/pbs"
+"$tmp/pbs" "${mode[@]}"

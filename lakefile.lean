@@ -25,3 +25,7 @@ lean_lib BEEP where
 lean_lib FormalProof4FHE
 
 lean_lib FormalProof4FHETest
+
+/-- Native parameter screening and Lean certificate generation. -/
+lean_exe «pbs-check» where
+  root := `scripts.PBSCheck
