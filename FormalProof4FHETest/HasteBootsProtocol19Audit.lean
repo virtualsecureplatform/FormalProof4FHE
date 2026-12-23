@@ -1,0 +1,36 @@
+import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
+
+/-! Axiom audit for **HasteBoots Protocol 19 (`BEEP v2` + `E_3` Classical-128 & `E_5` PQ-128 QROM)**:
+1. Direct vendored `BEEP.Scalar.Setup.main_thm` (Theorem 3.4, ZERO MCA) instantiation,
+2. Direct vendored `BEEP.IOR.Setup.beepSwitch_rbr` (Theorem 4.6/4.7, ZERO MCA) instantiation,
+3. Worst-case `E_3` (`2^192`) & `E_5` (`2^320`) `m = 5` DEEP sampling & folding bounds,
+4. End-to-end `v17` & `v18` Classical-128 (`E_3`, `≤ 2^(-129)` RBR) and PQ-128 QROM (`E_5`, `≤ 2^(-266)`
+   RBR -> `≤ 2^(-128)` adaptive straight-line Non-Programmable QROM) theorems. -/
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_theorem34_direct_concrete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_theorem34_direct_concrete
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_ior_switch_step_complete_and_rbr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_ior_switch_step_complete_and_rbr
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_e3_e5_round_bounds_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_e3_e5_round_bounds_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e3_classical_rbr_129' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e3_classical_rbr_129
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e5_pq128_rbr_266' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e5_pq128_rbr_266
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e5_pq128_qrom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_e5_pq128_qrom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_nprom_and_npqrom_summary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_nprom_and_npqrom_summary

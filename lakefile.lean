@@ -13,6 +13,14 @@ package FormalProof4FHE where
 require VCVio from "vendor/VCVio"
 require Arklib from "vendor/ArkLib"
 
+lean_lib BEEP where
+  srcDir := "vendor/BEEP/lean"
+  leanOptions := #[
+    ⟨`autoImplicit, false⟩,
+    ⟨`relaxedAutoImplicit, false⟩,
+    ⟨`warningAsError, false⟩
+  ]
+
 @[default_target]
 lean_lib FormalProof4FHE
 
