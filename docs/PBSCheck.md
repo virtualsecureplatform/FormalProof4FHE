@@ -5168,6 +5168,41 @@ gates ($\ge136$ at arbitrary length) and certifying `< d` represented
 orders beyond $5{,}517$ gates on grids $7\le d\le12$ (`limit10`) and
 $7\le d\le13$ (`limit19`).
 
+#### Post-rank low-order elimination
+
+[`PostLow.probability`](../FormalProof4FHE/TFHE/PBSPostLowOrder.lean)
+extends full low-order relation elimination past the $5{,}517$
+keyswitch rank ceiling across all grids $d=1,2,3,4,5$ while keeping
+the $5{,}325\le G\le 2^{40}$ reduction
+
+$$
+ P_G\le r_{\text{postLow}}+G2^{-p}+231/2^{40},
+ \qquad r_{\text{postLow}}\le r_{\text{post}}\le r_{\text{open}},
+$$
+
+with an additional batch charge of at most $5/2^{56}$
+([`PostLow.batch`](../FormalProof4FHE/TFHE/PBSPostLowBatch.lean)).
+Using a generic base-$2^{72}$ packed-row DP engine over
+$\mathbb Z/2^d\mathbb Z$
+([`PBSPostLowDP.lean`](../FormalProof4FHE/TFHE/PBSPostLowDP.lean)),
+integer Chernoff weights (`scale⁻¹` for $d=2,3,4$ and `scale⁻²` for
+$d=5$), and MGF outlier pools for low-diversity vectors
+([`PBSPostLowWeights.lean`](../FormalProof4FHE/TFHE/PBSPostLowWeights.lean)):
+
+| Grid / class | Excluded unpaid relations | Certified self-NAND range |
+|---|---|---:|
+| `Quarter.grid 5` (order $\le 32$, `2048 ∣ q_j`) | All unpaid relations (`strictly_finer5`) | $n \le 5{,}837$ (`+320` past 5,517) |
+| `Quarter.grid 4` (order $\le 16$, `4096 ∣ q_j`) | All unpaid relations (`strictly_finer4`) | $n \le 5{,}975$ (`+458` past 5,517) |
+| `Quarter.grid 1` (order 2, half-turn) | All unpaid relations (zero batch cost) | $n \le 5{,}975$ |
+| `Quarter.grid 4 \ Quarter.grid 1` | Non-half-turn order $\le 16$ | $n \le 6{,}100$ |
+| `Quarter.grid 3 \ Quarter.grid 1` | Non-half-turn order $\le 8$ | $n \le 6{,}422$ |
+| `Quarter.grid 2 \ Quarter.grid 1` | Non-half-turn order $\le 4$ | $n \le 6{,}780$ |
+
+Every surviving unpaid relation through $5{,}837$ self-NANDs must now
+carry a coefficient of order at least $64$ (`¬ 2048 ∣ (q j).val`), and
+every surviving unpaid relation through $5{,}975$ self-NANDs must carry
+a coefficient of order at least $32$ (`¬ 4096 ∣ (q j).val`).
+
 ##### One switch response in arbitrary NAND circuits
 
 Fix any input bits and any list of NAND gates before sampling. The

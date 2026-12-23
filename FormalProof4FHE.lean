@@ -4442,6 +4442,11 @@ import FormalProof4FHE.TFHE.PBSQuarterMixWalk
 import FormalProof4FHE.TFHE.PBSQuarterMixPlan
 import FormalProof4FHE.TFHE.PBSQuarterMixTable
 import FormalProof4FHE.TFHE.PBSPostRank
+import FormalProof4FHE.TFHE.PBSPostLowWalk
+import FormalProof4FHE.TFHE.PBSPostLowDP
+import FormalProof4FHE.TFHE.PBSPostLowWeights
+import FormalProof4FHE.TFHE.PBSPostLowBatch
+import FormalProof4FHE.TFHE.PBSPostLowOrder
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
 import FormalProof4FHE.TFHE.PBSGaussian
 import FormalProof4FHE.TFHE.PBSGrid

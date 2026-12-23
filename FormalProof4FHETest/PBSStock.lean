@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSPostRank
+import FormalProof4FHE.TFHE.PBSPostLowOrder
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
 
 open FormalProof4FHE.TFHE.PBSCheck
@@ -2427,6 +2427,38 @@ example {m d : ℕ} (cs : Fin m → Native.Cipher)
     (hm : m ≤ QuarterMix.limit19 d) :
     (QuarterMix.orders19 q d).card < d :=
   PostRank.all19 cs q h hd hi hu hg' hm
+
+example : PostLow.risk rows bits t (chain g) ≤ PostRank.risk rows bits t (chain g) :=
+  PostLow.improves rows bits t _
+
+include hg in
+example (hl : g ≤ 2^40) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 (chain g))) ≤
+      PostLow.risk rows bits t (chain g) + g * (1/2^190) + 231/2^40 :=
+  PostLow.probability rows bits t 42 Hybrid.budget42 g hg hl
+
+example (hl : g ≤ 2^40) (ha : PostLow.fits rows bits t g 48) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 48 (chain g))) ≤
+      g * (1/2^40) :=
+  PostLow.certified rows bits t 48 (by decide) (by decide) g hl ha
+
+example {m : ℕ} (cs : Fin m → Native.Cipher) (q : Harmonic.Tuple m)
+    (hm : m ≤ 5837) (h : PostLow.remains cs)
+    (hu : q ∈ TwoWeights.unpaid TwoWeights.tuned cs) :
+    (∃ j, ¬ 2048 ∣ (q j).val) ∧ q ∈ Harmonic.residual (Harmonic.requests cs) :=
+  PostLow.strictly_finer5 cs q hm h hu
+
+example {m : ℕ} (cs : Fin m → Native.Cipher) (q : Harmonic.Tuple m)
+    (hm : m ≤ 5975) (h : PostLow.remains cs)
+    (hu : q ∈ TwoWeights.unpaid TwoWeights.tuned cs) :
+    ¬ Quarter.grid 4 q :=
+  PostLow.unpaid_not_grid4 cs q hm h hu
+
+example {m : ℕ} (cs : Fin m → Native.Cipher) (q : Harmonic.Tuple m)
+    (hm : m ≤ 6780) (h : PostLow.remains cs)
+    (hu : q ∈ TwoWeights.unpaid TwoWeights.tuned cs) (hnot1 : ¬ Quarter.grid 1 q) :
+    ¬ Quarter.grid 2 q :=
+  PostLow.unpaid_not_grid2_of_not_grid1 cs q hm h hu hnot1
 
 example (d m : ℕ) (v : Batch (n+1)) {i j : ℕ} (hij : i < j)
     (he : SelfNandCycle.sampleOrbit bits t v i = SelfNandCycle.sampleOrbit bits t v j)
