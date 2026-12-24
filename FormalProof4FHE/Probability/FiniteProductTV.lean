@@ -33,16 +33,16 @@ theorem etvDist_bind_left_le (seed : PMF α) (left right : α → PMF β) :
       (∑' output, ∑' value, seed value * ENNReal.absDiff (left value output) (right value output)) / 2 := by
     simp only [PMF.etvDist, div_eq_mul_inv, ← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_left,
       mul_assoc]
-    exact ENNReal.tsum_comm
+    exact tsum_comm
   rw [hright]
   simp only [PMF.etvDist, PMF.bind_apply]
   apply ENNReal.div_le_div_right
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro output
   calc
     _ ≤ ∑' value, ENNReal.absDiff (seed value * left value output) (seed value * right value output) :=
       ENNReal.absDiff_tsum_le _ _
-    _ ≤ _ := ENNReal.tsum_le_tsum fun value ↦ by
+    _ ≤ _ := tsum_le_tsum fun value ↦ by
       simpa only [mul_comm] using
         ENNReal.absDiff_mul_right_le (left value output) (right value output) (seed value)
 
@@ -52,7 +52,7 @@ theorem etvDist_bind_left_le_const (seed : PMF α) (left right : α → PMF β) 
     (seed.bind left).etvDist (seed.bind right) ≤ bound := by
   calc
     _ ≤ ∑' value, seed value * (left value).etvDist (right value) := etvDist_bind_left_le seed left right
-    _ ≤ ∑' value, seed value * bound := ENNReal.tsum_le_tsum fun value ↦ mul_le_mul' le_rfl (hbound value)
+    _ ≤ ∑' value, seed value * bound := tsum_le_tsum fun value ↦ mul_le_mul' le_rfl (hbound value)
     _ = (∑' value, seed value) * bound := ENNReal.tsum_mul_right
     _ = bound := by rw [seed.tsum_coe, one_mul]
 

@@ -205,7 +205,7 @@ theorem probEvent_modular_tail_le (q width : ℕ) [NeZero q] (hwidth : 0 < width
   apply le_trans (b := Pr[(fun value : ℤ ↦ width ^ 2 < value.natAbs) |
     ModularGaussian.integerDistribution width 0 (Nat.cast_pos.mpr hwidth)])
   · rw [PMF.probEvent_eq_tsum_ite, PMF.probEvent_eq_tsum_ite]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro value
     change (if width ^ 2 < (LatticeCrypto.centeredRepr (value : ZMod q)).natAbs then _ else 0) ≤ _
     by_cases hbad : width ^ 2 < (LatticeCrypto.centeredRepr (value : ZMod q)).natAbs

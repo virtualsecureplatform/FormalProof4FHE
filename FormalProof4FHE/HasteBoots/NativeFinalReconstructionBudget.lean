@@ -35758,7 +35758,7 @@ private theorem ordered_score_sum_reindex
     (∑' pair : Fin 6 × Fin 6, ∑' position, ∑' first, score pair.1 pair.2 first position) =
       ∑' l, ∑' first, ∑' offset, ∑' r, score l r first (first + offset + 1) := by
   calc
-    _ = ∑' l, ∑' r, ∑' position, ∑' first, score l r first position := ENNReal.tsum_prod'
+    _ = ∑' l, ∑' r, ∑' position, ∑' first, score l r first position := tsum_prod'
     _ = _ := by
       apply tsum_congr
       intro l
@@ -36136,7 +36136,7 @@ theorem residual_ordered_quote_pair_scores_le_read {A : Type} (program : Program
   let sizeScore := fun r : Fin 6 => reconstructionQuoteReadScore
     (fun history late => (select history late).filter (fun support => support.card = 17 + r.val)) packet
   change (∑' pair : Fin 6 × Fin 6, ∑' first, score pair.1 pair.2 first) ≤ reconstructionQuoteReadScore select packet
-  rw [ENNReal.tsum_prod', ENNReal.tsum_comm]
+  rw [tsum_prod', ENNReal.tsum_comm]
   have each (r : Fin 6) : (∑' l, ∑' first, score l r first) ≤ sizeScore r := by
     by_cases existsLeft : ∃ l : Fin 6, quoteReadAdmitted (admit (17 + l.val) (17 + r.val)) packet
     · obtain ⟨l, accepted⟩ := existsLeft
@@ -77630,8 +77630,8 @@ theorem residual_positive_short_frame_tails_le_first_band_charge {A : Type}
         ∑' first, ∑ band : Fin 6, ∑ support : Fin 6, ∑ stratum ∈ strata, cost stratum (band, first, support) := by
     calc
       _ = ∑' band : Fin 6, ∑' first, ∑' support : Fin 6, ∑ stratum ∈ strata, cost stratum (band, first, support) := by
-        rw [ENNReal.tsum_prod']
-        simp_rw [ENNReal.tsum_prod']
+        rw [tsum_prod']
+        simp_rw [tsum_prod']
       _ = ∑' first, ∑' band : Fin 6, ∑' support : Fin 6, ∑ stratum ∈ strata, cost stratum (band, first, support) :=
         ENNReal.tsum_comm
       _ = _ := by simp_rw [tsum_fintype]
@@ -94455,7 +94455,7 @@ theorem residual_rank_tail_reveal_charges_paid_le_reserve {A : Type}
         (by intro i j equal; exact Subtype.ext equal) selected read)
   let payment := fun pair : ℕ × ℕ => min (score pair) (credit pair.2)
   have expand : (∑' pair, payment pair) = ∑' first : ℕ, ∑' reveal : ℕ, payment (first, reveal) :=
-    ENNReal.tsum_prod'
+    tsum_prod'
   change (∑' first : ℕ, ∑' reveal : ℕ, payment (first, reveal)) ≤ _
   rw [← expand]
   have sumEq : (∑' pair, payment pair) = ∑' pair : active, payment pair.val := by
@@ -96525,7 +96525,7 @@ theorem residual_rank_tail_reveal_excess_sum_le_later_position_debits {A : Type}
       ∑' first : ℕ, ∑' reveal : ℕ, ∑' l : Fin 6, ∑' index : ℕ × Fin 6,
         ∫⁻ world, debit (first, reveal, l, index) world ∂law := by
     unfold Index
-    simp only [ENNReal.tsum_prod']
+    simp only [tsum_prod']
   rw [← product, ← lintegral_tsum (fun i => (debitMeasured i).aemeasurable)]
   apply lintegral_mono
   intro world
@@ -100752,7 +100752,7 @@ theorem residual_rank_tail_gated_compatible_attempt_sum_le_suffix_rate {A : Type
   let score (attempt : Attempt) := if enabled attempt then raw attempt else 0
   let rate := NativeFinalNoNearbyColumns.rate (39 - (17 + l.val))
   change (∑' position, ∑' band : Fin 6, score (position, band)) ≤ _ * rate
-  rw [← ENNReal.tsum_prod', ENNReal.tsum_eq_iSup_sum]
+  rw [← tsum_prod', ENNReal.tsum_eq_iSup_sum]
   apply iSup_le
   intro attempts
   let live := attempts.filter (fun attempt => enabled attempt ∧ raw attempt ≠ 0)
@@ -101811,7 +101811,7 @@ theorem residual_rank_tail_post_cutoff_live_input_bytes_le_shared_request_bytes 
   have regroup : (∑' a : Attempt, selected a) =
       ∑' l : Fin 6, residualRankTailPostCutoffLiveInputBytes program world
         (residualRankTailPostCutoffJointCharge program dummy allocated origin size threshold world cut l) := by
-    rw [← order.tsum_eq selected, ENNReal.tsum_prod']
+    rw [← order.tsum_eq selected, tsum_prod']
     rfl
   exact regroup.symm.le.trans funded
 
@@ -115679,7 +115679,7 @@ private theorem residual_rank_tail_actual_deficit_le_tariff_add_straddler_allowa
       ∫⁻ world, ∑' a : Attempt, weighted a world ∂law := by
     conv at pool =>
       lhs
-      simp only [Attempt, ENNReal.tsum_prod']
+      simp only [Attempt, tsum_prod']
     rw [ENNReal.tsum_comm]
     refine le_trans ?_ pool
     apply tsum_le_tsum
@@ -115904,7 +115904,7 @@ theorem residual_rank_tail_actual_deficit_le_predecessor_price_add_confined_suff
         packet world
     else 0
   change (∑' a : Attempt, charge a) ≤ _
-  rw [← order.tsum_eq charge, ENNReal.tsum_prod']
+  rw [← order.tsum_eq charge, tsum_prod']
   apply tsum_le_tsum
   intro l
   exact residual_rank_tail_post_cutoff_joint_charge_le_confined_suffix program dummy allocated origin
@@ -117206,7 +117206,7 @@ theorem residual_rank_tail_actual_deficit_le_predecessor_price_add_normalized_ex
       ∑' attempt : ℕ × Fin 6 × ℕ,
         residualRankTailNormalizedPostCutoffJointCharge program dummy allocated origin size threshold world cut l attempt
     have charges : (∑' attempt : Attempt, charge attempt) = ∑' l : Fin 6, suffix l := by
-      rw [← order.tsum_eq charge, ENNReal.tsum_prod']
+      rw [← order.tsum_eq charge, tsum_prod']
       rfl
     have split : (∑' l : Fin 6, suffix l) ≤ window * allowance world + tail world := by
       unfold allowance residualRankTailJointStraddlerAllowance tail residualRankTailNormalizedExcessAfterWindow
@@ -150254,7 +150254,7 @@ theorem residual_rank_tail_late_joint_score_sum_le_suffix_add_realized_unpaid {A
         have regroup :
             (∑' first, ∑' l : Fin 6, ∑' position, ∑' band : Fin 6, score first l position band world) =
               ∑' a : ℕ × Fin 6 × ℕ × Fin 6, score a.1 a.2.1 a.2.2.1 a.2.2.2 world := by
-          simp only [ENNReal.tsum_prod']
+          simp only [tsum_prod']
         exact regroup.trans (order.tsum_eq (fun a => score a.1 a.2.1 a.2.2.1 a.2.2.2 world)).symm
       change (∑' first, ∑' l : Fin 6, ∑' position, ∑' band : Fin 6, score first l position band world) ≤ _
       rw [reindex]

@@ -1,5 +1,7 @@
 import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
 import FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge
+import FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor
+import FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep
 
 /-! Axiom audit for **HasteBoots Protocol 19 (`BEEP v2` + `E_3` Classical-128 & `E_5` PQ-128 QROM)**:
 1. Direct vendored `BEEP.Scalar.Setup.main_thm` (Theorem 3.4, ZERO MCA) instantiation,
@@ -163,3 +165,51 @@ import FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_top_level_hvzk_nprom_qrom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_top_level_hvzk_nprom_qrom
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.iorComp_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.iorComp_complete
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.iorComp_rbrKnowledgeSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.iorComp_rbrKnowledgeSound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_arklib_beepIor_batch_complete_and_rbr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_arklib_beepIor_batch_complete_and_rbr
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_arklib_beepIor_switch_complete_and_rbr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_arklib_beepIor_switch_complete_and_rbr
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_beepIor_two_row_pin_and_deep_bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.goldilocks_beepIor_two_row_pin_and_deep_bounds
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.whir_candidates_card_le_to_beep_listDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor.whir_candidates_card_le_to_beep_listDecodable
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_prefix_acc_telescope_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_prefix_acc_telescope_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_hypercube_ks_stacking_lwe_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_hypercube_ks_stacking_lwe_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_wired_dag_ciphertext_induction' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.v18_wired_dag_ciphertext_induction
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.zero_wire_dag_routing_soundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.zero_wire_dag_routing_soundness
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.protocol19_wave10_b32_batched_keys_and_zero_wire_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.protocol19_wave10_b32_batched_keys_and_zero_wire_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.protocol19_wave10_rust_lean_lockstep_and_qrom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep.protocol19_wave10_rust_lean_lockstep_and_qrom

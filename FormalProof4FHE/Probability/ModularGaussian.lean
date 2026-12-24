@@ -531,16 +531,16 @@ private theorem etvDist_bind_left_le {A B : Type}
         ∑' output, ∑' value,
           ENNReal.absDiff (p value * (left value) output)
             (p value * (right value) output) :=
-      ENNReal.tsum_le_tsum fun output ↦ ENNReal.absDiff_tsum_le _ _
+      tsum_le_tsum fun output ↦ ENNReal.absDiff_tsum_le _ _
     _ ≤ ∑' output, ∑' value,
         ENNReal.absDiff ((left value) output) ((right value) output) * p value :=
-      ENNReal.tsum_le_tsum fun output ↦ ENNReal.tsum_le_tsum fun value ↦ by
+      tsum_le_tsum fun output ↦ tsum_le_tsum fun value ↦ by
         simpa [mul_comm, mul_left_comm, mul_assoc] using
           ENNReal.absDiff_mul_right_le
             ((left value) output) ((right value) output) (p value)
     _ = ∑' value, ∑' output,
         ENNReal.absDiff ((left value) output) ((right value) output) * p value :=
-      ENNReal.tsum_comm
+      tsum_comm
     _ = ∑' value,
         (∑' output, ENNReal.absDiff ((left value) output) ((right value) output)) *
           p value := by
@@ -555,7 +555,7 @@ theorem tvDist_bind_left_le {A B : Type}
   refine le_trans (ENNReal.toReal_mono ?_ (etvDist_bind_left_le p left right)) ?_
   · exact ne_top_of_le_ne_top ENNReal.one_ne_top
       (le_trans
-        (ENNReal.tsum_le_tsum fun value ↦
+        (tsum_le_tsum fun value ↦
           mul_le_mul' (PMF.etvDist_le_one _ _) le_rfl)
         (by simp [p.tsum_coe]))
   · refine le_of_eq ?_
