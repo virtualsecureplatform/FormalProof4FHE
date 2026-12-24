@@ -46,3 +46,27 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_rust_descriptor_bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_rust_descriptor_bridge
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.shared_key_fold_soundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.shared_key_fold_soundness
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.batchfold_linear_combine_soundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.batchfold_linear_combine_soundness
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.sumcheck_round_soundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.sumcheck_round_soundness
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.batchfold_sparse_total_rbr_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.batchfold_sparse_total_rbr_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.mult_gkr_total_rbr_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.mult_gkr_total_rbr_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.beep_veil_zk_msample_vanishing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.beep_veil_zk_msample_vanishing

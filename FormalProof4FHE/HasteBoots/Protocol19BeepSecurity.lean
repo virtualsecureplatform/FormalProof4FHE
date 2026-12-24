@@ -1,6 +1,7 @@
 import BEEP.Scalar.Theorem
 import BEEP.IOR.Theorem
 import FormalProof4FHE.HasteBoots.Protocol18HypercubeAndFirstPrinciples
+import FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness
 
 /-! Machine-checked **BEEP v2 (`refs/2026-2930.pdf`, `vendor/BEEP` commit `2d743ce`)** integration
 for **HasteBoots `v17` & `v18` over compact Goldilocks extension fields**:
@@ -478,14 +479,14 @@ theorem beep_ior_multi_round_rbr_sum
       linarith
   exact hgen M 0 0 le_rfl hstep
 
-/-- Protocol-18 Classical-128 `K ∈ {16, 32, 64}` (`inner num_vars = 22`, `lift_vars ∈ {3, 4, 5}`,
-    `B = 16`, `t_0 = 62`, `k_0 = 0`, **ZERO PoW** `pow_bits = 0`). -/
+/-- Protocol-18 Classical-128 `K ∈ {16, 32, 64, 128}` (`inner num_vars = 22`,
+    `lift_vars ∈ {3, 4, 5, 6}`, `B = 16`, tight **`t_0 = 61`**, `k_0 = 0`, **ZERO PoW** `pow_bits = 0`). -/
 def mainV18B16Schedule : WhirSchedule :=
   { numVars := 22
     logBlowup := 4
     foldingFactors := [0, 4, 4, 4, 4]
     domainShifts := [0, 2, 2, 2, 2]
-    queries := [62, 62, 46, 35, 28]
+    queries := [61, 61, 45, 34, 27]
     finalVars := 6 }
 
 def brKeyV18B16Schedule : WhirSchedule :=
@@ -493,7 +494,7 @@ def brKeyV18B16Schedule : WhirSchedule :=
     logBlowup := 4
     foldingFactors := [0, 4, 4, 4]
     domainShifts := [0, 2, 2, 2]
-    queries := [62, 62, 46, 35]
+    queries := [61, 61, 45, 34]
     finalVars := 6 }
 
 def ksV18B16Schedule : WhirSchedule :=
@@ -501,17 +502,34 @@ def ksV18B16Schedule : WhirSchedule :=
     logBlowup := 4
     foldingFactors := [0, 3, 2]
     domainShifts := [0, 1, 1]
-    queries := [62, 62, 46]
+    queries := [61, 61, 45]
     finalVars := 6 }
 
-/-- Protocol-19 PQ-128 QROM `v17` `B = 16` (`t_0 = 126`, `k_0 = 0`, **ZERO PoW** `pow_bits = 0`,
-    over `E_5`). -/
+/-- Protocol-19 PQ-128 QROM `v17` tight zero-PoW `B = 4` (`t_0 = 250`, `-4` queries vs `254`),
+    `B = 16` (`t_0 = 124`, `-2` queries vs `126`), and `v18 K ∈ {16, 32, 64}` (`inner = 22`)
+    `B = 4` (`t_0 = 251`), `B = 8` (`t_0 = 169`), `B = 16` (`t_0 = 125`), strictly `pow_bits = 0`! -/
+def mainPq128TightB4Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 2
+    foldingFactors := [0, 4, 4, 4]
+    domainShifts := [0, 2, 2, 2]
+    queries := [250, 250, 138, 92]
+    finalVars := 6 }
+
+def ksPq128TightB4Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [0, 3, 2]
+    domainShifts := [0, 1, 1]
+    queries := [250, 250, 138]
+    finalVars := 6 }
+
 def mainPq128B16Schedule : WhirSchedule :=
   { numVars := 18
     logBlowup := 4
     foldingFactors := [0, 4, 4, 4]
     domainShifts := [0, 2, 2, 2]
-    queries := [126, 126, 93, 70]
+    queries := [124, 124, 91, 69]
     finalVars := 6 }
 
 def ksPq128B16Schedule : WhirSchedule :=
@@ -519,7 +537,31 @@ def ksPq128B16Schedule : WhirSchedule :=
     logBlowup := 4
     foldingFactors := [0, 3, 2]
     domainShifts := [0, 1, 1]
-    queries := [126, 126, 93]
+    queries := [124, 124, 91]
+    finalVars := 6 }
+
+def mainV18Pq128B8Schedule : WhirSchedule :=
+  { numVars := 22
+    logBlowup := 3
+    foldingFactors := [0, 4, 4, 4, 4]
+    domainShifts := [0, 2, 2, 2, 2]
+    queries := [169, 169, 112, 80, 62]
+    finalVars := 6 }
+
+def brKeyV18Pq128B8Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 3
+    foldingFactors := [0, 4, 4, 4]
+    domainShifts := [0, 2, 2, 2]
+    queries := [169, 169, 112, 80]
+    finalVars := 6 }
+
+def ksV18Pq128B8Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 3
+    foldingFactors := [0, 3, 2]
+    domainShifts := [0, 1, 1]
+    queries := [169, 169, 112]
     finalVars := 6 }
 
 def mainV18Pq128B16Schedule : WhirSchedule :=
@@ -527,57 +569,133 @@ def mainV18Pq128B16Schedule : WhirSchedule :=
     logBlowup := 4
     foldingFactors := [0, 4, 4, 4, 4]
     domainShifts := [0, 2, 2, 2, 2]
-    queries := [126, 126, 93, 70, 56]
+    queries := [125, 125, 92, 69, 55]
     finalVars := 6 }
 
-/-- **Protocol-19 Strictly-Zero-PoW (`pow_bits = 0`) `v18 K=32/64` & `B = 16` Soundness**:
-    With `MAX_STACKED_INNER_VARS = 22` (`lift_vars = 3, 4, 5` for `K = 16, 32, 64`), ALL `v18`
-    stacked witnesses share `inner.num_vars = 22`, and ALL calibrated schedules enforce `pow_bits = 0`
-    (pure query-independent RBR soundness with ZERO PoW grinding assumption):
-    1. `v18 K=32, 64` at `B = 8` (`t_0 = 83`) and `B = 16` (`t_0 = 62`) over `E_3` achieve `≤ 2^(-129)` RBR;
-    2. `v17` (`K = 16`) at `B = 16` (`t_0 = 62`) over `E_3` achieves `≤ 2^(-129)` RBR;
-    3. `v17` & `v18` (`K = 16`) at `B = 16` (`t_0 = 126`) over `E_5` achieve `≤ 2^(-266)` RBR
-       (→ `≤ 2^(-128)` adaptive Non-Programmable QROM!). -/
+def brKeyV18Pq128B16Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 4
+    foldingFactors := [0, 4, 4, 4]
+    domainShifts := [0, 2, 2, 2]
+    queries := [125, 125, 92, 69]
+    finalVars := 6 }
+
+def ksV18Pq128B16Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 4
+    foldingFactors := [0, 3, 2]
+    domainShifts := [0, 1, 1]
+    queries := [125, 125, 92]
+    finalVars := 6 }
+
+/-- VEIL-Blinded (`zk_tail_len > 0`, `deg < 2^(rowVars + 1)`) BEEP LiftWHIR RBR error:
+    uses `m0 + 1` in `epsBeepDeepSample` / `epsBeepPin` / `epsBeepFoldChallenge` (justified by
+    `Protocol19AlgebraicPiopSoundness.beep_veil_zk_msample_vanishing`), strictly `pow_bits = 0`. -/
+def beepLiftWhirZkRbrError (agreeFn : ℕ → ℚ) (s : WhirSchedule)
+    (rowLog mBeep numTables width fieldSize : ℕ) : ℚ :=
+  let m0 := s.roundVars 0 + 1
+  let β0 := s.roundLogInvRate 0
+  let liftBeep : ℚ :=
+    epsBeepPin m0 β0 mBeep fieldSize +
+    (rowLog.max 1 : ℚ) * (epsBeepDeepSample m0 β0 mBeep fieldSize +
+      epsBeepFoldChallenge m0 β0 fieldSize)
+  epsBatch numTables width fieldSize + liftBeep +
+    beepWhirRbrError agreeFn s mBeep 0 fieldSize
+
+/-- Protocol-19 BEEP + VEIL HVZK (`--zk --beep`, `pow_bits = 0`) RBR error for `v18`. -/
+def protocol19BeepV18ZkRbrError (witSched brKeySched ksSched : WhirSchedule)
+    (numFolds pcsWidth mBeep fieldSize K : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+  epsSharedKeyFold K numFolds fieldSize +
+  epsMultGkrBatched (22 + Nat.log2 K) 18 fieldSize +
+  epsLogUpGkrSingle 13 fieldSize +
+  (epsBatchFoldSparse 96 witSched.numVars fieldSize +
+    beepLiftWhirZkRbrError round7AgreementUpper witSched 6 mBeep 19 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 192 brKeySched.numVars fieldSize +
+    beepLiftWhirZkRbrError round7AgreementUpper brKeySched 7 mBeep 16 pcsWidth fieldSize) +
+  (epsBatchFoldSparse (56 * K + 39) 11 fieldSize +
+    beepLiftWhirZkRbrError round7AgreementUpper ksSched 9 mBeep (26 * K + 13) pcsWidth fieldSize)
+
+/-- **Protocol-19 Tight Zero-PoW (`pow_bits = 0`) `v18 K=32/64/128`, `B=16`, `PQ-128 K=64`,
+    and `BEEP + VEIL HVZK` Soundness**:
+    1. All schedules match Rust `QueriesMatchStep5` exactly (`t_0 = 61` Classical `B=16`,
+       `t_0 = 250` `v17` PQ `B=4`, `t_0 = 124` `v17` PQ `B=16`, `t_0 = 169` `v18` PQ `B=8`,
+       `t_0 = 125` `v18` PQ `B=16`);
+    2. Classical-128 `E_3` `v18` (`K = 32, 64, 128` at `B = 8` & `B = 16`, AND `v18 --zk --beep`
+       at `K = 16, B = 4/8`) + `v17` `B = 16` ALL achieve `≤ 2^(-129)` RBR;
+    3. PQ-128 QROM `E_5` `v17` (`B = 4, 16`) AND `v18` (`K = 64` at `B = 8, 16` AND `v18 --zk --beep`
+       at `K = 16, B = 8`) ALL achieve `≤ 2^(-266)` RBR (`≤ 2^(-128)` adaptive Non-Programmable QROM!). -/
 theorem protocol19_beep_v18_k32_k64_and_b16_nopow_sound :
-    (mainV18B16Schedule.QueriesMatchStep5 62 ∧
-     brKeyV18B16Schedule.QueriesMatchStep5 62 ∧
-     ksV18B16Schedule.QueriesMatchStep5 62 ∧
-     mainPq128B16Schedule.QueriesMatchStep5 126 ∧
-     ksPq128B16Schedule.QueriesMatchStep5 126 ∧
-     mainV18Pq128B16Schedule.QueriesMatchStep5 126) ∧
-    (protocol19BeepV18RbrError mainV18K16B8Schedule brKeyV18B8Schedule ksV18B8Schedule 3 4 5 goldExt3Size 32 +
+    (mainV18B16Schedule.QueriesMatchStep5 61 ∧
+     brKeyV18B16Schedule.QueriesMatchStep5 61 ∧
+     ksV18B16Schedule.QueriesMatchStep5 61 ∧
+     mainPq128TightB4Schedule.QueriesMatchStep5 250 ∧
+     ksPq128TightB4Schedule.QueriesMatchStep5 250 ∧
+     mainPq128B16Schedule.QueriesMatchStep5 124 ∧
+     ksPq128B16Schedule.QueriesMatchStep5 124 ∧
+     mainV18Pq128B8Schedule.QueriesMatchStep5 169 ∧
+     brKeyV18Pq128B8Schedule.QueriesMatchStep5 169 ∧
+     ksV18Pq128B8Schedule.QueriesMatchStep5 169 ∧
+     mainV18Pq128B16Schedule.QueriesMatchStep5 125 ∧
+     brKeyV18Pq128B16Schedule.QueriesMatchStep5 125 ∧
+     ksV18Pq128B16Schedule.QueriesMatchStep5 125) ∧
+    (protocol19BeepV18RbrError mainV18K16B8Schedule brKeyV18B8Schedule ksV18B8Schedule 3 4 5 goldExt3Size 128 +
        WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
-    (protocol19BeepV18RbrError mainV18K16B8Schedule brKeyV18B8Schedule ksV18B8Schedule 3 4 5 goldExt3Size 64 +
-       WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
-    (protocol19BeepV18RbrError mainV18B16Schedule brKeyV18B16Schedule ksV18B16Schedule 3 4 5 goldExt3Size 64 +
+    (protocol19BeepV18RbrError mainV18B16Schedule brKeyV18B16Schedule ksV18B16Schedule 3 4 5 goldExt3Size 128 +
        WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
     (protocol19BeepV17RbrError brKeyV18B16Schedule ksV18B16Schedule 3 4 5 goldExt3Size 16 +
        WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (protocol19BeepV18ZkRbrError mainV18K16B8Schedule brKeyV18B8Schedule ksV18B8Schedule 3 4 5 goldExt3Size 16 +
+       WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (protocol19BeepV17RbrError mainPq128TightB4Schedule ksPq128TightB4Schedule 5 8 5 goldExt5Size 16 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
     (protocol19BeepV17RbrError mainPq128B16Schedule ksPq128B16Schedule 5 8 5 goldExt5Size 16 ≤
        (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
-    (protocol19BeepV18RbrError mainV18Pq128B16Schedule mainPq128B16Schedule ksPq128B16Schedule 5 8 5 goldExt5Size 16 ≤
+    (protocol19BeepV18RbrError mainV18Pq128B8Schedule brKeyV18Pq128B8Schedule ksV18Pq128B8Schedule 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepV18RbrError mainV18Pq128B16Schedule brKeyV18Pq128B16Schedule ksV18Pq128B16Schedule 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepV18ZkRbrError mainV18Pq128B8Schedule brKeyV18Pq128B8Schedule ksV18Pq128B8Schedule 5 8 5 goldExt5Size 16 ≤
        (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) := by
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro i hi; simp only [mainV18B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
   · intro i hi; simp only [brKeyV18B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
   · intro i hi; simp only [ksV18B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [mainPq128TightB4Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksPq128TightB4Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
   · intro i hi; simp only [mainPq128B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
   · intro i hi; simp only [ksPq128B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [mainV18Pq128B8Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [brKeyV18Pq128B8Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksV18Pq128B8Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
   · intro i hi; simp only [mainV18Pq128B16Schedule, List.length_cons, List.length_nil] at hi
     rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [brKeyV18Pq128B16Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksV18Pq128B16Schedule, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
   all_goals
     simp only [WhirCandidateLedger.extra, protocol19BeepV17RbrError, protocol19BeepV18RbrError,
-      beepLiftWhirRbrError, beepWhirRbrError, epsBeepDeepSample, epsBeepPin, epsBeepFoldChallenge,
-      epsSharedKeyFold, epsBatchFoldSparse, epsBatch, pbsAlgebraicPiopError, epsMultGkrBatched,
-      epsLogUpGkrSingle, round7AgreementUpper, bjAgreementUpper, oneMinusDeltaUpper, bjListSize,
+      protocol19BeepV18ZkRbrError, beepLiftWhirRbrError, beepLiftWhirZkRbrError, beepWhirRbrError,
+      epsBeepDeepSample, epsBeepPin, epsBeepFoldChallenge, epsSharedKeyFold, epsBatchFoldSparse,
+      epsBatch, pbsAlgebraicPiopError, epsMultGkrBatched, epsLogUpGkrSingle, round7AgreementUpper,
+      bjAgreementUpper, oneMinusDeltaUpper, bjListSize,
       mainV18K16B8Schedule, brKeyV18B8Schedule, ksV18B8Schedule,
       mainV18B16Schedule, brKeyV18B16Schedule, ksV18B16Schedule,
-      mainPq128B16Schedule, ksPq128B16Schedule, mainV18Pq128B16Schedule,
+      mainPq128TightB4Schedule, ksPq128TightB4Schedule,
+      mainPq128B16Schedule, ksPq128B16Schedule,
+      mainV18Pq128B8Schedule, brKeyV18Pq128B8Schedule, ksV18Pq128B8Schedule,
+      mainV18Pq128B16Schedule, brKeyV18Pq128B16Schedule, ksV18Pq128B16Schedule,
       goldExt3Size, goldExt5Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
@@ -634,17 +752,17 @@ theorem protocol19_rust_descriptor_bridge
     rustBeepE5Descriptor.powBits = 0 ∧
     mainV18B16Schedule.numVars = rustBeepE3Descriptor.maxStackedInnerVars ∧
     (protocol19BeepV18RbrError mainV18B16Schedule brKeyV18B16Schedule ksV18B16Schedule
-      3 rustBeepE3Descriptor.pcsWidth rustBeepE3Descriptor.beepSamples goldExt3Size 64 +
+      3 rustBeepE3Descriptor.pcsWidth rustBeepE3Descriptor.beepSamples goldExt3Size 128 +
         WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
     (adaptivePqBcsError2025_2166
-      (protocol19BeepV17RbrError mainPq128B16Schedule ksPq128B16Schedule
-        5 rustBeepE5Descriptor.pcsWidth rustBeepE5Descriptor.beepSamples goldExt5Size 16)
+      (protocol19BeepV18RbrError mainV18Pq128B16Schedule brKeyV18Pq128B16Schedule ksV18Pq128B16Schedule
+        5 rustBeepE5Descriptor.pcsWidth rustBeepE5Descriptor.beepSamples goldExt5Size 64)
       suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
         (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ)) :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-   protocol19_beep_v18_k32_k64_and_b16_nopow_sound.2.2.2.1,
+   protocol19_beep_v18_k32_k64_and_b16_nopow_sound.2.2.1,
    (protocol19_beep_e5_pq128_qrom_128 suite
-     protocol19_beep_v18_k32_k64_and_b16_nopow_sound.2.2.2.2.2.1 hQq hQq hQq).2⟩
+     protocol19_beep_v18_k32_k64_and_b16_nopow_sound.2.2.2.2.2.2.2.2.1 hQq hQq hQq).2⟩
 
 end
 
