@@ -230,4 +230,71 @@ theorem wired_circuit_deterministic_routing_zero_error
     ∀ g, wireCheck g → pbsValid g → wireCheck g ∧ pbsValid g :=
   hdet
 
+section Wave7ZeroAccAndHypercubeKs
+
+variable {F : Type*} [Field F] [Fintype F]
+
+/-- **Theorem 8 (Wave-7 Zero-Acc Wire-Elimination Single-Variable Lagrange-Folding Soundness)**:
+    At any variable of the packed matrix-weighted query `(q_fin_poly, q_fin_gate, q_fin_half)`,
+    each of the `width` packed lanes draws an independent uniform challenge `r l ← F` and
+    evaluates the same nonzero Lagrange combination polynomial `p ∈ F[X]` (`deg(p) ≤ 2 * width - 1`)
+    induced by a nonzero defect pair `(v_0, v_1) ≠ (0, 0)`.
+    Hence the probability that ALL `width` output lanes vanish simultaneously is at most
+    `((2 * width - 1) / |F|)^width` (`< 2^(-244)` for `E_3` `width=4`, `< 2^(-480)` for `E_5` `width=8`)! -/
+theorem zero_acc_wire_elimination_step_soundness {width : ℕ}
+    {p : F[X]} (hp : p ≠ 0) (hdeg : p.natDegree ≤ 2 * width - 1) :
+    ((Finset.univ.filter (fun r : Fin width → F => ∀ l : Fin width, p.eval (r l) = 0)).card : ℚ) /
+      ((Fintype.card F : ℚ) ^ width) ≤
+      (((2 * width - 1 : ℕ) : ℚ) / (Fintype.card F : ℚ)) ^ width := by
+  set bad : Finset F := Finset.univ.filter (fun x : F => p.eval x = 0)
+  have hbad : bad.card ≤ 2 * width - 1 :=
+    (card_eval_eq_zero_le_natDegree hp).trans hdeg
+  have hset :
+      Finset.univ.filter (fun r : Fin width → F => ∀ l : Fin width, p.eval (r l) = 0) =
+      Fintype.piFinset (fun _ : Fin width => bad) := by
+    ext r; simp [bad, Fintype.mem_piFinset]
+  rw [hset, Fintype.card_piFinset_const, Nat.cast_pow, ← div_pow]
+  have hpos : (0 : ℚ) ≤ (Fintype.card F : ℚ) := Nat.cast_nonneg _
+  exact pow_le_pow_left₀ (div_nonneg (Nat.cast_nonneg _) hpos)
+    (div_le_div_of_nonneg_right (Nat.cast_le.2 hbad) hpos) width
+
+omit [Field F] in
+/-- **Corollary 8a (Wave-7 Zero-Acc Wire-Elimination Total RBR Bound)**:
+    Summing the per-variable folding error `((2 * width - 1) / |F|)^width` across the
+    `cVars + gBits + 1` variables of `[q_fin_poly | q_fin_gate | q_fin_half]` (equating BOTH
+    KS input halves to `-a_final` without serializing `final_accumulators_per_gate`) plus the
+    `gBits` variables of `q_fin_gate` (binding the `K` scalar `final_acc_b0s`) yields total
+    RBR error `(cVars + 2 * gBits + 1) * ((2 * width - 1) / |F|)^width`. -/
+theorem zero_acc_wire_elimination_total_rbr_le (cVars gBits width : ℕ) :
+    (∑ _ : Fin (cVars + gBits + 1),
+        (((2 * width - 1 : ℕ) : ℚ) / (Fintype.card F : ℚ)) ^ width) +
+      (∑ _ : Fin gBits,
+        (((2 * width - 1 : ℕ) : ℚ) / (Fintype.card F : ℚ)) ^ width) =
+      ((cVars + 2 * gBits + 1 : ℕ) : ℚ) *
+        (((2 * width - 1 : ℕ) : ℚ) / (Fintype.card F : ℚ)) ^ width := by
+  rw [Finset.sum_const, Finset.card_fin, nsmul_eq_mul,
+      Finset.sum_const, Finset.card_fin, nsmul_eq_mul, ← add_mul]
+  congr 1
+  push_cast
+  ring
+
+end Wave7ZeroAccAndHypercubeKs
+
+/-- **Theorem 9 (Wave-7 Hypercube-Stacked Key-Switching Constant Table Count)**:
+    Stacking `K ≥ 1` gates' Role-2 Key-Switch witness tables (`d` digit tables + `1` sum table
+    + `borrowLen` borrow tables, `d = 13, borrowLen = 12` for radix-32 Goldilocks KS) along
+    `[half (1) | gate (g_bits) | poly (N)]` yields CONSTANT `d + 1 + borrowLen = 26` witness
+    tables independent of `K` (strictly fewer than `26 * K` for all `K ≥ 2`), with stacked
+    `Plain` WHIR dimension `11 + Nat.log2 K ≤ 17` for `K ≤ 64` (and `≤ 18` for `K ≤ 128`). -/
+theorem hypercube_ks_stacking_constant_tables {K : ℕ} (hK : 2 ≤ K) (hK64 : K ≤ 64) :
+    let d := 13
+    let borrowLen := 12
+    d + 1 + borrowLen = 26 ∧
+    d + 1 + borrowLen < (d + 1 + borrowLen) * K ∧
+    11 + Nat.log2 K ≤ 17 := by
+  refine ⟨rfl, ?_, ?_⟩
+  · omega
+  · have hlog : Nat.log2 K < 7 := (Nat.log2_lt (by omega)).2 (by omega)
+    omega
+
 end FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness

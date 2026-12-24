@@ -82,3 +82,19 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_4c_ledger_free_rom_and_qrom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_4c_ledger_free_rom_and_qrom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.zero_acc_wire_elimination_step_soundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.zero_acc_wire_elimination_step_soundness
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.hypercube_ks_stacking_constant_tables' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness.hypercube_ks_stacking_constant_tables
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave7_v18_ks_zero_acc_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave7_v18_ks_zero_acc_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave7_v18_rom_and_qrom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave7_v18_rom_and_qrom_128

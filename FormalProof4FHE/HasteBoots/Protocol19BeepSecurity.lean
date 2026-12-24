@@ -1149,6 +1149,235 @@ theorem protocol19_beep_4c_ledger_free_rom_and_qrom_128
    (protocol19_beep_e5_pq128_qrom_128 suite
      protocol19_beep_4c_tight_nopow_sound.2.2.2.2.2.2.2.2.2.2.2.2 hQq hQq hQq).2⟩
 
+/-! ### Wave 7: Zero-Acc Wire Elimination & Hypercube-Stacked Key-Switching (`v18-KS`)
+
+Replaces `final_accumulators_per_gate` (`-16.0 KiB/gate`) with `final_acc_b0s` (`8 B/gate`) +
+`a_final_sum_eval` (`width * 8 B` total) bound via two Stage-6 queries, and collapses the
+`26 * K + 13` Role-2 KS tables into CONSTANT `26` stacked `Plain` WHIR witness tables
+(`numVars = 17` at `K = 64`, `foldingFactors = [0, 3, 3, 3, 2]`, `1` row/table) + CONSTANT `13`
+preprocessed `ks_key` tables (`numVars = 11`, `foldingFactors = [0, 3, 2]`). -/
+
+/-- Wave-7 Zero-Acc wire handoff soundness error (`zero_acc_wire_elimination_total_rbr_le`). -/
+def epsZeroAccWire (cVars gBits width baseFieldSize : ℕ) : ℚ :=
+  ((cVars + 2 * gBits + 1 : ℕ) : ℚ) *
+    (((2 * width - 1 : ℕ) : ℚ) / (baseFieldSize : ℚ)) ^ width
+
+/-- Wave-7 `v18` 4-opening total RBR error (`pow_bits = 0`, zero MCA, zero
+    `WhirCandidateLedger.extra` slack, CONSTANT `26` stacked KS witness tables + `13` KS key
+    tables, ZERO `K`-dependence in KS table count!). -/
+def protocol19BeepWave7V18RbrError
+    (witSched brKeySched ksWitSched ksKeySched : WhirSchedule)
+    (numFolds pcsWidth mBeep fieldSize K : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+  epsZeroAccWire 8 (Nat.log2 K) pcsWidth goldilocksPrime +
+  epsSharedKeyFold K numFolds fieldSize +
+  epsSharedKeyFold K numFolds fieldSize +
+  epsMultGkrBatched (22 + Nat.log2 K) 18 fieldSize +
+  epsMultGkrBatched (11 + Nat.log2 K) 25 fieldSize +
+  (epsBatchFoldSparse 115 witSched.numVars fieldSize +
+    beep4CLiftWhirRbrError witSched 6 mBeep 19 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 192 brKeySched.numVars fieldSize +
+    beep4CLiftWhirRbrError brKeySched 7 mBeep 16 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 140 ksWitSched.numVars fieldSize +
+    beep4CLiftWhirRbrError ksWitSched 1 mBeep 26 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 78 ksKeySched.numVars fieldSize +
+    beep4CLiftWhirRbrError ksKeySched 1 mBeep 13 pcsWidth fieldSize)
+
+-- Exact Wave-7 4-opening `v18` schedules (`pow_bits = 0`, matching Rust `with_extra_logical_vars(6)`):
+-- E3 Classical-128: B=4 (`t0=122`), B=8 (`t0=81`), B=16 (`t0=61`)
+-- E5 PQ-128 QROM:   B=4 (`t0=247`), B=8 (`t0=165`), B=16 (`t0=124`)
+def witW7E3B4Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 2, foldingFactors := [0, 4, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2, 2], queries := [122, 122, 68, 45, 34], finalVars := 6 }
+def keyW7E3B4Sched : WhirSchedule :=
+  { numVars := 18, logBlowup := 2, foldingFactors := [0, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2], queries := [122, 122, 68, 45], finalVars := 6 }
+def ksWitW7E3B4Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 2, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [122, 122, 68, 45, 34], finalVars := 6 }
+def ksKeyW7E3B4Sched : WhirSchedule :=
+  { numVars := 11, logBlowup := 2, foldingFactors := [0, 3, 2],
+    domainShifts := [0, 1, 1], queries := [122, 122, 68], finalVars := 6 }
+
+def ksWitW7E3B8Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 3, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [81, 81, 54, 39, 30], finalVars := 6 }
+def ksWitW7E3B16Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 4, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [61, 61, 45, 34, 27], finalVars := 6 }
+
+def witW7E5B4Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 2, foldingFactors := [0, 4, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2, 2], queries := [248, 248, 137, 91, 69], finalVars := 6 }
+def keyW7E5B4Sched : WhirSchedule :=
+  { numVars := 18, logBlowup := 2, foldingFactors := [0, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2], queries := [248, 248, 137, 91], finalVars := 6 }
+def ksWitW7E5B4Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 2, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [248, 248, 137, 91, 69], finalVars := 6 }
+def ksKeyW7E5B4Sched : WhirSchedule :=
+  { numVars := 11, logBlowup := 2, foldingFactors := [0, 3, 2],
+    domainShifts := [0, 1, 1], queries := [248, 248, 137], finalVars := 6 }
+
+def witW7E5B8Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 3, foldingFactors := [0, 4, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2, 2], queries := [165, 165, 109, 78, 61], finalVars := 6 }
+def keyW7E5B8Sched : WhirSchedule :=
+  { numVars := 18, logBlowup := 3, foldingFactors := [0, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2], queries := [165, 165, 109, 78], finalVars := 6 }
+def ksWitW7E5B8Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 3, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [165, 165, 109, 78, 61], finalVars := 6 }
+def ksKeyW7E5B8Sched : WhirSchedule :=
+  { numVars := 11, logBlowup := 3, foldingFactors := [0, 3, 2],
+    domainShifts := [0, 1, 1], queries := [165, 165, 109], finalVars := 6 }
+
+def witW7E5B16Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 4, foldingFactors := [0, 4, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2, 2], queries := [124, 124, 91, 69, 55], finalVars := 6 }
+def keyW7E5B16Sched : WhirSchedule :=
+  { numVars := 18, logBlowup := 4, foldingFactors := [0, 4, 4, 4],
+    domainShifts := [0, 2, 2, 2], queries := [124, 124, 91, 69], finalVars := 6 }
+def ksWitW7E5B16Sched : WhirSchedule :=
+  { numVars := 17, logBlowup := 4, foldingFactors := [0, 3, 3, 3, 2],
+    domainShifts := [0, 1, 1, 1, 1], queries := [124, 124, 91, 69, 55], finalVars := 6 }
+def ksKeyW7E5B16Sched : WhirSchedule :=
+  { numVars := 11, logBlowup := 4, foldingFactors := [0, 3, 2],
+    domainShifts := [0, 1, 1], queries := [124, 124, 91], finalVars := 6 }
+
+/-- **Wave-7 Hypercube-KS + Zero-Acc 4-Opening `v18` Soundness Theorem (Zero PoW, Zero MCA,
+    Zero `WhirCandidateLedger.extra`)**:
+    Certifies exact `QueriesMatchStep5` correspondence and strict RBR bounds (`≤ 2^(-129)`
+    Classical-128 `E_3`, `≤ 2^(-266)` PQ-128 QROM `E_5`) for all 6 Wave-7 4-opening `v18`
+    schedules (`K = 64`, `B ∈ {4, 8, 16}`, `m = 5`, `pow_bits = 0`). -/
+theorem protocol19_beep_wave7_v18_ks_zero_acc_sound :
+    (witW7E3B4Sched.QueriesMatchStep5 122 ∧ keyW7E3B4Sched.QueriesMatchStep5 122 ∧
+     ksWitW7E3B4Sched.QueriesMatchStep5 122 ∧ ksKeyW7E3B4Sched.QueriesMatchStep5 122 ∧
+     ksWitW7E3B8Sched.QueriesMatchStep5 81 ∧ ksWitW7E3B16Sched.QueriesMatchStep5 61 ∧
+     witW7E5B4Sched.QueriesMatchStep5 248 ∧ keyW7E5B4Sched.QueriesMatchStep5 248 ∧
+     ksWitW7E5B4Sched.QueriesMatchStep5 248 ∧ ksKeyW7E5B4Sched.QueriesMatchStep5 248 ∧
+     witW7E5B8Sched.QueriesMatchStep5 165 ∧
+     keyW7E5B8Sched.QueriesMatchStep5 165 ∧ ksWitW7E5B8Sched.QueriesMatchStep5 165 ∧
+     ksKeyW7E5B8Sched.QueriesMatchStep5 165 ∧ witW7E5B16Sched.QueriesMatchStep5 124 ∧
+     keyW7E5B16Sched.QueriesMatchStep5 124 ∧ ksWitW7E5B16Sched.QueriesMatchStep5 124 ∧
+     ksKeyW7E5B16Sched.QueriesMatchStep5 124) ∧
+    (0 ≤ protocol19BeepWave7V18RbrError witW7E3B4Sched keyW7E3B4Sched
+          ksWitW7E3B4Sched ksKeyW7E3B4Sched 3 4 5 goldExt3Size 64 ∧
+     protocol19BeepWave7V18RbrError witW7E3B4Sched keyW7E3B4Sched
+          ksWitW7E3B4Sched ksKeyW7E3B4Sched 3 4 5 goldExt3Size 64 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (0 ≤ protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+          ksWitW7E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 64 ∧
+     protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+          ksWitW7E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 64 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (0 ≤ protocol19BeepWave7V18RbrError mainV18B16Schedule brKeyV18B16Schedule
+          ksWitW7E3B16Sched ksV18B16Schedule 3 4 5 goldExt3Size 64 ∧
+     protocol19BeepWave7V18RbrError mainV18B16Schedule brKeyV18B16Schedule
+          ksWitW7E3B16Sched ksV18B16Schedule 3 4 5 goldExt3Size 64 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave7V18RbrError witW7E5B4Sched keyW7E5B4Sched
+          ksWitW7E5B4Sched ksKeyW7E5B4Sched 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave7V18RbrError witW7E5B8Sched keyW7E5B8Sched
+          ksWitW7E5B8Sched ksKeyW7E5B8Sched 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave7V18RbrError witW7E5B16Sched keyW7E5B16Sched
+          ksWitW7E5B16Sched ksKeyW7E5B16Sched 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) := by
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_, ?_⟩
+  · intro i hi; simp only [witW7E3B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [keyW7E3B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E3B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksKeyW7E3B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E3B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [witW7E5B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [keyW7E5B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E5B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksKeyW7E5B4Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [witW7E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [keyW7E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksKeyW7E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [witW7E5B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [keyW7E5B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW7E5B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksKeyW7E5B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  all_goals
+    simp only [protocol19BeepWave7V18RbrError, epsZeroAccWire,
+      beep4CLiftWhirRbrError, beep4CWhirRbrError, epsBeep4CDeepSample, epsBeep4CPin,
+      epsBeepFoldChallenge, epsSharedKeyFold, epsBatchFoldSparse, epsBatch,
+      pbsAlgebraicPiopError, epsMultGkrBatched, epsLogUpGkrSingle, beep4CAgreementUpper,
+      round7AgreementUpper, bjAgreementUpper, oneMinusDeltaUpper, beep4CListSize,
+      witW7E3B4Sched, keyW7E3B4Sched, ksWitW7E3B4Sched, ksKeyW7E3B4Sched,
+      wit4CE3B8V18Sched, key4CE3B8V18Sched, ksWitW7E3B8Sched, ks4CE3B8V18Sched,
+      mainV18B16Schedule, brKeyV18B16Schedule, ksWitW7E3B16Sched, ksV18B16Schedule,
+      witW7E5B4Sched, keyW7E5B4Sched, ksWitW7E5B4Sched, ksKeyW7E5B4Sched,
+      witW7E5B8Sched, keyW7E5B8Sched, ksWitW7E5B8Sched, ksKeyW7E5B8Sched,
+      witW7E5B16Sched, keyW7E5B16Sched, ksWitW7E5B16Sched, ksKeyW7E5B16Sched,
+      goldExt3Size, goldExt5Size, goldilocksPrime,
+      WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+      List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+      List.foldl_append, List.foldl_cons, List.foldl_nil]
+    norm_num
+
+/-- **Wave-7 End-to-End Classical-128 NPROM & PQ-128 Non-Programmable QROM Theorem for
+    Zero-Acc Hypercube-KS `v18` (`K = 64`, `pow_bits = 0`, ZERO MCA, ZERO `extra` Slack)**:
+    Directly couples `protocol19_beep_wave7_v18_ks_zero_acc_sound` into:
+    1. Unbounded-budget causal shared-RO prefix work (`2^128 * Pr[accept] ≤ Q`) for `E_3 B=8/16`,
+    2. Full 128-bit adaptive straight-line Non-Programmable QROM (`≤ 2^(-128)`) for `E_5 B=8/16`! -/
+theorem protocol19_beep_wave7_v18_rom_and_qrom_128
+    {S Tape : Type} [MeasurableSpace Tape] [Countable Tape] [MeasurableSingletonClass Tape]
+    (step : S → OracleMachine.Command S Bool) (good : S → Prop) (init : Tape → S)
+    (coins : MeasureTheory.Measure Tape) [MeasureTheory.IsProbabilityMeasure coins]
+    (Q : ℕ)
+    (initial : ∀ t, ¬ good (init t))
+    (noImmediate : ∀ t, step (init t) ≠ .done true)
+    (checks : WhirMachinePrefixes.Checks step good init Q
+      (protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+        ksWitW7E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 64))
+    (suite : PqIndiffHashSuite2026_128) {Qq : ℕ} (hQq : Qq ≤ 2 ^ 64) :
+    (2 : ENNReal) ^ 128 * (coins.prod InputIndexedOracle.law) (WhirMachinePrefixes.accepted step init Q) ≤
+      (Q : ENNReal) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave7V18RbrError witW7E5B8Sched keyW7E5B8Sched
+        ksWitW7E5B8Sched ksKeyW7E5B8Sched 5 8 5 goldExt5Size 64)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave7V18RbrError witW7E5B16Sched keyW7E5B16Sched
+        ksWitW7E5B16Sched ksKeyW7E5B16Sched 5 8 5 goldExt5Size 64)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  ⟨calibrated_rbr_prefix_work_128 _
+    protocol19_beep_wave7_v18_ks_zero_acc_sound.2.2.1.1
+    protocol19_beep_wave7_v18_ks_zero_acc_sound.2.2.1.2
+    step good init coins Q initial noImmediate checks,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave7_v18_ks_zero_acc_sound.2.2.2.2.2.1 hQq hQq hQq).2,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave7_v18_ks_zero_acc_sound.2.2.2.2.2.2 hQq hQq hQq).2⟩
+
 end
 
 end FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
