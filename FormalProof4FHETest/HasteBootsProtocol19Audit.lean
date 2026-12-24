@@ -34,3 +34,15 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_nprom_and_npqrom_summary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_nprom_and_npqrom_summary
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_ior_multi_round_rbr_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.beep_ior_multi_round_rbr_sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_v18_k32_k64_and_pow16_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_v18_k32_k64_and_pow16_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_rust_descriptor_bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_rust_descriptor_bridge
