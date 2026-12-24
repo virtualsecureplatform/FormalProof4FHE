@@ -1481,6 +1481,285 @@ theorem protocol19_beep_wave8_v18_k128_rom_and_qrom_128
    (protocol19_beep_e5_pq128_qrom_128 suite
      protocol19_beep_wave8_v18_k128_sound.2.2.2.2 hQq hQq hQq).2⟩
 
+/-! ### Wave 9: `K = 256` Hypercube-KS (`numVars = 19`, `[0, 3, 3, 3, 3, 1]`) & Top-Level
+    `ZkBatchFold + VEIL` Full-Transcript HVZK + NPROM/QROM Composition (`pow_bits = 0`, ZERO MCA) -/
+
+-- Exact `K = 256` stacked Role-2 KS schedules (`numVars = 11 + 8 = 19`, `Plain` WHIR
+-- `foldingFactors = [0, 3, 3, 3, 3, 1]`, `domainShifts = [0, 1, 1, 1, 1, 1]`, `finalVars = 6`):
+def ksWitW9K256E3B8Sched : WhirSchedule :=
+  { numVars := 19, logBlowup := 3, foldingFactors := [0, 3, 3, 3, 3, 1],
+    domainShifts := [0, 1, 1, 1, 1, 1], queries := [81, 81, 54, 39, 30, 25], finalVars := 6 }
+def ksWitW9K256E3B16Sched : WhirSchedule :=
+  { numVars := 19, logBlowup := 4, foldingFactors := [0, 3, 3, 3, 3, 1],
+    domainShifts := [0, 1, 1, 1, 1, 1], queries := [61, 61, 45, 34, 27, 23], finalVars := 6 }
+def ksWitW9K256E5B8Sched : WhirSchedule :=
+  { numVars := 19, logBlowup := 3, foldingFactors := [0, 3, 3, 3, 3, 1],
+    domainShifts := [0, 1, 1, 1, 1, 1], queries := [165, 165, 109, 78, 61, 50], finalVars := 6 }
+def ksWitW9K256E5B16Sched : WhirSchedule :=
+  { numVars := 19, logBlowup := 4, foldingFactors := [0, 3, 3, 3, 3, 1],
+    domainShifts := [0, 1, 1, 1, 1, 1], queries := [124, 124, 91, 69, 55, 46], finalVars := 6 }
+
+/-- **Wave-9 `K = 256` Zero-Acc Hypercube-KS 4-Opening `v18` Soundness Theorem (`pow_bits = 0`,
+    ZERO MCA, ZERO `WhirCandidateLedger.extra`)**:
+    Certifies exact `QueriesMatchStep5` correspondence for `numVars = 19` (`[0, 3, 3, 3, 3, 1]`)
+    and strict RBR bounds (`≤ 2^(-129)` Classical-128 `E_3`, `≤ 2^(-266)` PQ-128 QROM `E_5`)
+    for `K = 256` (`B ∈ {8, 16}`, `m = 5`, `pow_bits = 0`). -/
+theorem protocol19_beep_wave9_v18_k256_sound :
+    (ksWitW9K256E3B8Sched.QueriesMatchStep5 81 ∧
+     ksWitW9K256E3B16Sched.QueriesMatchStep5 61 ∧
+     ksWitW9K256E5B8Sched.QueriesMatchStep5 165 ∧
+     ksWitW9K256E5B16Sched.QueriesMatchStep5 124) ∧
+    (0 ≤ protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+          ksWitW9K256E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 256 ∧
+     protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+          ksWitW9K256E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 256 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (0 ≤ protocol19BeepWave7V18RbrError mainV18B16Schedule brKeyV18B16Schedule
+          ksWitW9K256E3B16Sched ksV18B16Schedule 3 4 5 goldExt3Size 256 ∧
+     protocol19BeepWave7V18RbrError mainV18B16Schedule brKeyV18B16Schedule
+          ksWitW9K256E3B16Sched ksV18B16Schedule 3 4 5 goldExt3Size 256 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave7V18RbrError witW7E5B8Sched keyW7E5B8Sched
+          ksWitW9K256E5B8Sched ksKeyW7E5B8Sched 5 8 5 goldExt5Size 256 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave7V18RbrError witW7E5B16Sched keyW7E5B16Sched
+          ksWitW9K256E5B16Sched ksKeyW7E5B16Sched 5 8 5 goldExt5Size 256 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) := by
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  · intro i hi; simp only [ksWitW9K256E3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9K256E3B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9K256E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9K256E5B16Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  all_goals
+    simp only [protocol19BeepWave7V18RbrError, epsZeroAccWire,
+      beep4CLiftWhirRbrError, beep4CWhirRbrError, epsBeep4CDeepSample, epsBeep4CPin,
+      epsBeepFoldChallenge, epsSharedKeyFold, epsBatchFoldSparse, epsBatch,
+      pbsAlgebraicPiopError, epsMultGkrBatched, epsLogUpGkrSingle, beep4CAgreementUpper,
+      round7AgreementUpper, bjAgreementUpper, oneMinusDeltaUpper, beep4CListSize,
+      wit4CE3B8V18Sched, key4CE3B8V18Sched, ksWitW9K256E3B8Sched, ks4CE3B8V18Sched,
+      mainV18B16Schedule, brKeyV18B16Schedule, ksWitW9K256E3B16Sched, ksV18B16Schedule,
+      witW7E5B8Sched, keyW7E5B8Sched, ksWitW9K256E5B8Sched, ksKeyW7E5B8Sched,
+      witW7E5B16Sched, keyW7E5B16Sched, ksWitW9K256E5B16Sched, ksKeyW7E5B16Sched,
+      goldExt3Size, goldExt5Size, goldilocksPrime,
+      WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+      List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+      List.foldl_append, List.foldl_cons, List.foldl_nil]
+    norm_num
+
+/-- **Wave-9 End-to-End Classical-128 NPROM & PQ-128 Non-Programmable QROM Theorem for
+    `v18 K = 256` (`pow_bits = 0`, ZERO MCA, ZERO `extra` Slack)**. -/
+theorem protocol19_beep_wave9_v18_k256_rom_and_qrom_128
+    {S Tape : Type} [MeasurableSpace Tape] [Countable Tape] [MeasurableSingletonClass Tape]
+    (step : S → OracleMachine.Command S Bool) (good : S → Prop) (init : Tape → S)
+    (coins : MeasureTheory.Measure Tape) [MeasureTheory.IsProbabilityMeasure coins]
+    (Q : ℕ)
+    (initial : ∀ t, ¬ good (init t))
+    (noImmediate : ∀ t, step (init t) ≠ .done true)
+    (checks : WhirMachinePrefixes.Checks step good init Q
+      (protocol19BeepWave7V18RbrError wit4CE3B8V18Sched key4CE3B8V18Sched
+        ksWitW9K256E3B8Sched ks4CE3B8V18Sched 3 4 5 goldExt3Size 256))
+    (suite : PqIndiffHashSuite2026_128) {Qq : ℕ} (hQq : Qq ≤ 2 ^ 64) :
+    (2 : ENNReal) ^ 128 * (coins.prod InputIndexedOracle.law) (WhirMachinePrefixes.accepted step init Q) ≤
+      (Q : ENNReal) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave7V18RbrError witW7E5B8Sched keyW7E5B8Sched
+        ksWitW9K256E5B8Sched ksKeyW7E5B8Sched 5 8 5 goldExt5Size 256)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave7V18RbrError witW7E5B16Sched keyW7E5B16Sched
+        ksWitW9K256E5B16Sched ksKeyW7E5B16Sched 5 8 5 goldExt5Size 256)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  ⟨calibrated_rbr_prefix_work_128 _
+    protocol19_beep_wave9_v18_k256_sound.2.1.1
+    protocol19_beep_wave9_v18_k256_sound.2.1.2
+    step good init coins Q initial noImmediate checks,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave9_v18_k256_sound.2.2.2.1 hQq hQq hQq).2,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave9_v18_k256_sound.2.2.2.2 hQq hQq hQq).2⟩
+
+/-- Tight ledger-free (`beep4CAgreementUpper`, ZERO MCA, ZERO `extra` slack) VEIL-blinded
+    (`deg < 2^(rowVars + 1)`) BEEP LiftWHIR RBR error for `v18 --zk --batchfold`. -/
+def beep4CLiftWhirZkRbrError (s : WhirSchedule)
+    (rowLog mBeep numTables width fieldSize : ℕ) : ℚ :=
+  let m0 := s.roundVars 0 + 1
+  let β0 := s.roundLogInvRate 0
+  let liftBeep : ℚ :=
+    epsBeep4CPin m0 β0 mBeep fieldSize +
+    (rowLog.max 1 : ℚ) * (epsBeep4CDeepSample m0 β0 mBeep fieldSize +
+      epsBeepFoldChallenge m0 β0 fieldSize)
+  epsBatch numTables width fieldSize + liftBeep +
+    beep4CWhirRbrError s mBeep fieldSize
+
+/-- Wave-9 Full-Transcript HVZK `ZkBatchFold` + `VEIL` + `BEEP(m=5)` RBR error for `v18 --zk --batchfold`
+    (covering Role-0 `LiftWHIR + ZkBatchFold`, Role-1 public `br_key`, Role-2 stacked `ks_wit`
+    `LiftWHIR + ZkBatchFold`, Role-3 public `ks_key`, CFS17 `1 / |F|` mask challenges, and
+    `m_vars = 8` ZK-WHIR mask openings; strictly `pow_bits = 0`, ZERO MCA, ZERO `extra` slack). -/
+def protocol19BeepWave9ZkBatchFoldRbrError
+    (witZkSched brKeySched ksWitZkSched ksKeySched zkMaskSched : WhirSchedule)
+    (numFolds pcsWidth mBeep fieldSize K : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+  epsSharedKeyFold K numFolds fieldSize +
+  epsMultGkrBatched (22 + Nat.log2 K) 18 fieldSize +
+  epsLogUpGkrSingle 13 fieldSize +
+  epsZeroAccWire 8 (Nat.log2 K) pcsWidth goldilocksPrime +
+  (epsBatchFoldSparse 96 witZkSched.numVars fieldSize +
+    (1 : ℚ) / (fieldSize : ℚ) +
+    beep4CWhirRbrError zkMaskSched mBeep fieldSize +
+    beep4CLiftWhirZkRbrError witZkSched 7 mBeep 19 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 192 brKeySched.numVars fieldSize +
+    beep4CLiftWhirRbrError brKeySched 7 mBeep 16 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 56 ksWitZkSched.numVars fieldSize +
+    (1 : ℚ) / (fieldSize : ℚ) +
+    beep4CWhirRbrError zkMaskSched mBeep fieldSize +
+    beep4CLiftWhirZkRbrError ksWitZkSched 5 mBeep 26 pcsWidth fieldSize) +
+  (epsBatchFoldSparse 39 ksKeySched.numVars fieldSize +
+    beep4CWhirRbrError ksKeySched mBeep fieldSize)
+
+-- Exact Rust `LiftParameters::new` (`first_folding = 1, next_folding = 4`) & `new_zk(8, B=8, t0, 0)`
+-- schedules for `v18 --zk --batchfold --beep` (`K ∈ {64, 128}`, `B = 8`, `pow_bits = 0`):
+def witW9ZkE3B8Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 3, foldingFactors := [1, 4, 4, 4, 3],
+    domainShifts := [1, 2, 2, 2, 1], queries := [81, 81, 54, 39, 30], finalVars := 6 }
+def ksWitW9ZkK64E3B8Sched : WhirSchedule :=
+  { numVars := 14, logBlowup := 3, foldingFactors := [1, 4, 3],
+    domainShifts := [1, 2, 1], queries := [81, 81, 54], finalVars := 6 }
+def ksWitW9ZkK128E3B8Sched : WhirSchedule :=
+  { numVars := 15, logBlowup := 3, foldingFactors := [1, 4, 4],
+    domainShifts := [1, 2, 2], queries := [81, 81, 54], finalVars := 6 }
+def zkMask8E3B8Sched : WhirSchedule :=
+  { numVars := 10, logBlowup := 3, foldingFactors := [2, 2],
+    domainShifts := [1, 1], queries := [81, 67], finalVars := 6 }
+
+def witW9ZkE5B8Sched : WhirSchedule :=
+  { numVars := 22, logBlowup := 3, foldingFactors := [1, 4, 4, 4, 3],
+    domainShifts := [1, 2, 2, 2, 1], queries := [165, 165, 109, 78, 61], finalVars := 6 }
+def ksWitW9ZkK64E5B8Sched : WhirSchedule :=
+  { numVars := 14, logBlowup := 3, foldingFactors := [1, 4, 3],
+    domainShifts := [1, 2, 1], queries := [165, 165, 109], finalVars := 6 }
+def ksWitW9ZkK128E5B8Sched : WhirSchedule :=
+  { numVars := 15, logBlowup := 3, foldingFactors := [1, 4, 4],
+    domainShifts := [1, 2, 2], queries := [165, 165, 109], finalVars := 6 }
+def zkMask8E5B8Sched : WhirSchedule :=
+  { numVars := 10, logBlowup := 3, foldingFactors := [2, 2],
+    domainShifts := [1, 1], queries := [165, 137], finalVars := 6 }
+
+/-- **Wave-9 `v18 --zk --batchfold` (`Role-0 + Role-2 ZkBatchFold + VEIL + BEEP(m=5)`) Soundness**:
+    Certifies exact `QueriesMatchStep5` for all Role-0 VEIL, Role-2 stacked VEIL (`K = 64, 128`),
+    and `m_vars = 8` CFS17 mask ZK-WHIR schedules, with strict RBR bounds `≤ 2^(-129)` (`E_3`)
+    and `≤ 2^(-266)` (`E_5`), strictly `pow_bits = 0`, ZERO MCA, ZERO `extra` slack. -/
+theorem protocol19_beep_wave9_zk_batchfold_sound :
+    (witW9ZkE3B8Sched.QueriesMatchStep5 81 ∧
+     ksWitW9ZkK64E3B8Sched.QueriesMatchStep5 81 ∧
+     ksWitW9ZkK128E3B8Sched.QueriesMatchStep5 81 ∧
+     zkMask8E3B8Sched.QueriesMatchStep5 81 ∧
+     witW9ZkE5B8Sched.QueriesMatchStep5 165 ∧
+     ksWitW9ZkK64E5B8Sched.QueriesMatchStep5 165 ∧
+     ksWitW9ZkK128E5B8Sched.QueriesMatchStep5 165 ∧
+     zkMask8E5B8Sched.QueriesMatchStep5 165) ∧
+    (0 ≤ protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE3B8Sched key4CE3B8V18Sched
+          ksWitW9ZkK64E3B8Sched ks4CE3B8V18Sched zkMask8E3B8Sched 3 4 5 goldExt3Size 64 ∧
+     protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE3B8Sched key4CE3B8V18Sched
+          ksWitW9ZkK64E3B8Sched ks4CE3B8V18Sched zkMask8E3B8Sched 3 4 5 goldExt3Size 64 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (0 ≤ protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE3B8Sched key4CE3B8V18Sched
+          ksWitW9ZkK128E3B8Sched ks4CE3B8V18Sched zkMask8E3B8Sched 3 4 5 goldExt3Size 128 ∧
+     protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE3B8Sched key4CE3B8V18Sched
+          ksWitW9ZkK128E3B8Sched ks4CE3B8V18Sched zkMask8E3B8Sched 3 4 5 goldExt3Size 128 ≤
+       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE5B8Sched keyW7E5B8Sched
+          ksWitW9ZkK64E5B8Sched ksKeyW7E5B8Sched zkMask8E5B8Sched 5 8 5 goldExt5Size 64 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) ∧
+    (protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE5B8Sched keyW7E5B8Sched
+          ksWitW9ZkK128E5B8Sched ksKeyW7E5B8Sched zkMask8E5B8Sched 5 8 5 goldExt5Size 128 ≤
+       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) := by
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  · intro i hi; simp only [witW9ZkE3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9ZkK64E3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9ZkK128E3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [zkMask8E3B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [witW9ZkE5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9ZkK64E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [ksWitW9ZkK128E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | _ | i <;> first | rfl | omega
+  · intro i hi; simp only [zkMask8E5B8Sched, List.length_cons, List.length_nil] at hi
+    rcases i with _ | _ | i <;> first | rfl | omega
+  all_goals
+    simp only [protocol19BeepWave9ZkBatchFoldRbrError, epsZeroAccWire,
+      beep4CLiftWhirZkRbrError, beep4CLiftWhirRbrError, beep4CWhirRbrError,
+      epsBeep4CDeepSample, epsBeep4CPin, epsBeepFoldChallenge, epsSharedKeyFold,
+      epsBatchFoldSparse, epsBatch, pbsAlgebraicPiopError, epsMultGkrBatched,
+      epsLogUpGkrSingle, beep4CAgreementUpper, round7AgreementUpper, bjAgreementUpper,
+      oneMinusDeltaUpper, beep4CListSize,
+      witW9ZkE3B8Sched, key4CE3B8V18Sched, ksWitW9ZkK64E3B8Sched, ksWitW9ZkK128E3B8Sched,
+      ks4CE3B8V18Sched, zkMask8E3B8Sched,
+      witW9ZkE5B8Sched, keyW7E5B8Sched, ksWitW9ZkK64E5B8Sched, ksWitW9ZkK128E5B8Sched,
+      ksKeyW7E5B8Sched, zkMask8E5B8Sched,
+      goldExt3Size, goldExt5Size, goldilocksPrime,
+      WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+      List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+      List.foldl_append, List.foldl_cons, List.foldl_nil]
+    norm_num
+
+/-- **Wave-9 Top-Level Full-Transcript HVZK + Classical-128 NPROM + PQ-128 Non-Programmable QROM
+    Composition Theorem for `v18 --zk --batchfold` (`Role-0 + Role-2 ZkBatchFold + VEIL + Mult-GKR`)**:
+    1. **Exact Measure-Theoretic Full-Transcript HVZK Perfect Hiding**: across all 5 masked stages
+       (Role-0 VEIL, Role-0 `ZkBatchFold`, Role-2 VEIL, Role-2 `ZkBatchFold`, HyperPlonk `Mult-GKR`),
+       the pushforward of the uniform blinding distribution equals the uniform product measure
+       (strictly witness-independent simulator distribution, zero RO programmability required);
+    2. **Classical-128 NPROM (`2^128 · Pr[accept] ≤ Q`)** for `K = 128` (`E_3 B = 8`, `pow_bits = 0`);
+    3. **PQ-128 Non-Programmable QROM (`≤ 2^(-128)`)** for BOTH `K = 64` and `K = 128` (`E_5 B = 8`, `pow_bits = 0`). -/
+theorem protocol19_beep_wave9_zk_batchfold_veil_hvzk_and_qrom_128
+    {F : Type} [Fintype F] [Field F] [MeasurableSpace F] [DiscreteMeasurableSpace F]
+    {n : Fin 5 → ℕ}
+    (w : ∀ s : Fin 5, Fin (n s) → F) (ρ : Fin 5 → F) (hρ : ∀ s, ρ s ≠ 0)
+    {S Tape : Type} [MeasurableSpace Tape] [Countable Tape] [MeasurableSingletonClass Tape]
+    (step : S → OracleMachine.Command S Bool) (good : S → Prop) (init : Tape → S)
+    (coins : MeasureTheory.Measure Tape) [MeasureTheory.IsProbabilityMeasure coins]
+    (Q : ℕ)
+    (initial : ∀ t, ¬ good (init t))
+    (noImmediate : ∀ t, step (init t) ≠ .done true)
+    (checks : WhirMachinePrefixes.Checks step good init Q
+      (protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE3B8Sched key4CE3B8V18Sched
+        ksWitW9ZkK128E3B8Sched ks4CE3B8V18Sched zkMask8E3B8Sched 3 4 5 goldExt3Size 128))
+    (suite : PqIndiffHashSuite2026_128) {Qq : ℕ} (hQq : Qq ≤ 2 ^ 64) :
+    (ProbabilityTheory.uniformOn (Set.univ : Set (∀ s : Fin 5, Fin (n s) → F))).map
+        (multiStageZkMaskMap w ρ) =
+      ProbabilityTheory.uniformOn (Set.univ : Set (∀ s : Fin 5, Fin (n s) → F)) ∧
+    (2 : ENNReal) ^ 128 * (coins.prod InputIndexedOracle.law) (WhirMachinePrefixes.accepted step init Q) ≤
+      (Q : ENNReal) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE5B8Sched keyW7E5B8Sched
+        ksWitW9ZkK64E5B8Sched ksKeyW7E5B8Sched zkMask8E5B8Sched 5 8 5 goldExt5Size 64)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
+    adaptivePqBcsError2025_2166
+      (protocol19BeepWave9ZkBatchFoldRbrError witW9ZkE5B8Sched keyW7E5B8Sched
+        ksWitW9ZkK128E5B8Sched ksKeyW7E5B8Sched zkMask8E5B8Sched 5 8 5 goldExt5Size 128)
+      suite.digestBits Qq Qq Qq 256 319 (2 ^ 21) 21 128 (2 ^ 14) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  ⟨protocol14_composed_zk_perfect_hiding w ρ hρ,
+   calibrated_rbr_prefix_work_128 _
+     protocol19_beep_wave9_zk_batchfold_sound.2.2.1.1
+     protocol19_beep_wave9_zk_batchfold_sound.2.2.1.2
+     step good init coins Q initial noImmediate checks,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave9_zk_batchfold_sound.2.2.2.1 hQq hQq hQq).2,
+   (protocol19_beep_e5_pq128_qrom_128 suite
+     protocol19_beep_wave9_zk_batchfold_sound.2.2.2.2 hQq hQq hQq).2⟩
+
 end
 
 end FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
