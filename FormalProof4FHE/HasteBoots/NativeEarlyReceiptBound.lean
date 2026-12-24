@@ -145,7 +145,7 @@ theorem lifetime_le {P S A : Type} {past : World → Execution P} (replay : Obse
   apply add_le_add le_rfl
   calc _ ≤ ∑' fuel : ℕ, law {world | event profile step (CausalExposureLifetime.history past initial step fuel world).run world} := measure_iUnion_le _
        _ ≤ ∑' fuel : ℕ, ∫⁻ world, risk step (CausalExposureLifetime.history past initial step fuel world).run ∂law :=
-          ENNReal.tsum_le_tsum (fun fuel => averaged_bound (CausalExposureLifetime.history_replay replay initial step fuel) profile step)
+          tsum_le_tsum (fun fuel => averaged_bound (CausalExposureLifetime.history_replay replay initial step fuel) profile step)
        _ = _ := (lintegral_tsum (fun fuel =>
           (OracleExecutionLaw.score_measurable (CausalExposureLifetime.history_replay replay initial step fuel) (risk step)).aemeasurable)).symm
 end

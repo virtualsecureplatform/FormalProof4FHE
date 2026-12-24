@@ -64,7 +64,7 @@ theorem eventual_halted_handoff_le (code : List Instruction) (publicData : Input
       ⋃ fuel, events fuel := by ext world; simp [events]
   change law {world | ∃ fuel, (packet fuel world).1.stopped = some .halt ∧ test world (packet fuel world)} ≤ bound
   rw [union, increasing.measure_iUnion]
-  exact iSup_le fun fuel => (measure_mono (fun _ h => h.2)).trans (fixed fuel)
+  exact iSup_le fun fuel => (measure_mono (s := events fuel) (fun _ h => h.2)).trans (fixed fuel)
 
 theorem prefixWork_measurable (code : List Instruction) (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) :
     Measurable (prefixWork code publicData privateData fuel) :=

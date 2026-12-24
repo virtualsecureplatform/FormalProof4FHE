@@ -25,7 +25,7 @@ open OracleSpec OracleComp BinaryTree MerkleTreeMultiExtractability
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
 noncomputable section
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- Coverage by an original raw job suffices at a position; converting that
 job does not change its position, root or checkpoint context. -/
@@ -83,7 +83,6 @@ def response (geometry : NativeBrakedownParameters.Geometry) (width height : ℕ
     (values : List GoldWord) (lane : Fin width) : Fin (2^height) → Fin geometry.blockWidth → Goldilocks :=
   fun position coordinate => NativeGoldColumnChecks.view values (lane.val*geometry.stride+position.val*geometry.blockWidth+coordinate.val)
 
-omit [SampleableType Digest] in
 /-- The exact native row sums give the existing semantic agreement predicate.
 Both response families use the same original draw function and frozen word. -/
 theorem agrees_of_equations (height : Cfg → ℕ) (tag : Cfg) (work : Prepared) (dummy : Digest)

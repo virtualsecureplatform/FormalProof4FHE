@@ -101,8 +101,7 @@ theorem polynomial_eq_zero_iff {n : ℕ} (values : Vector F n) :
     rw [← polynomial_coeff,zero,Polynomial.coeff_zero] at last
     exact last rfl
   · intro zero
-    apply Polynomial.ext
-    intro i
+    ext i
     rw [polynomial_coeff,Polynomial.coeff_zero]
     exact scan_above values.toList i (by simpa only [effectiveLength] using Nat.le_trans (Nat.le_of_eq zero) (Nat.zero_le i))
 

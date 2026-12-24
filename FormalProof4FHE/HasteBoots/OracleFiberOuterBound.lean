@@ -21,8 +21,9 @@ theorem sum_bound {T : Type} {past : World → Execution T} (replay : Observatio
     rw [← Set.iUnion_inter,OracleHistoryCharge.fibers_cover,Set.univ_inter]
   rw [cover]
   apply (measure_iUnion_le _).trans
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro history
+  dsimp only
   rw [← cond_mul_eq_inter (OracleHistoryCharge.fiber_measurable replay history) event law]
   exact mul_le_mul' (localBound history) le_rfl
 

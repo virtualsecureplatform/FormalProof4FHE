@@ -93,7 +93,6 @@ def program (ctx : Context C S B) (prepared : Prepared) (reader : NativeCheckpoi
   NativeCheckpointBoundary.program reader (head ctx prepared) (selected ctx prepared tag) (tail ctx prepared)
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
-variable [SampleableType Digest]
 
 theorem native_replay (ctx : Context C S B) (prepared : Prepared) (reader : NativeCheckpointProgram.Reader)
     (tag : Fin ctx.proof.roots.val.length → Cfg) (dummy : Digest) (shape : Cfg → Skeleton)

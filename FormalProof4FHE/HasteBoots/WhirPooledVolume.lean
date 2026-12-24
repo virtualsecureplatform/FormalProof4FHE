@@ -87,7 +87,7 @@ theorem adaptive (i : ℕ) :
   calc
     law e = law (⋃ h, fiber p h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber p h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber p h ∩ active step s i) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber p h ∩ active step s i) * b := tsum_le_tsum localBound
     _ = law (active step s i) * b := by
       have disj : Pairwise (fun h j => Disjoint (fiber p h ∩ active step s i) (fiber p j ∩ active step s i)) :=
         fun _ _ ne => (fibers_disjoint p ne).mono Set.inter_subset_left Set.inter_subset_left

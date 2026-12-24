@@ -171,8 +171,8 @@ private theorem funded_hazards_paid (coins : Measure Tape) (dummy : Digest) :
     rw [tsum_fintype]; simp [Fintype.card_prod,show Fintype.card OpeningKind = 2 by decide]
   unfold fundedHazards
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun n => (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum
-    (fun k => (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (each n k)))))).trans
+  apply (tsum_le_tsum (fun n => (measure_iUnion_le _).trans (tsum_le_tsum
+    (fun k => (measure_iUnion_le _).trans (tsum_le_tsum (each n k)))))).trans
   simp_rw [eight,←mul_assoc,ENNReal.tsum_mul_left]
   apply (mul_le_mul' le_rfl (site_sum ctx key decode a coins)).trans
   rw [←mul_assoc]

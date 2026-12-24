@@ -113,7 +113,7 @@ theorem restrict_eq_cached (seen : Finset Coordinate) (values : World) :
     law.restrict (assignment seen values) = law (assignment seen values) • law.map (override seen values) := by
   ext event measurable
   rw [Measure.restrict_apply measurable, Set.inter_comm,
-    assignment_event seen values event measurable, Measure.smul_apply,
+    assignment_event seen values event measurable, smul_apply,
     Measure.map_apply (override_measurable seen values) measurable, smul_eq_mul]
 
 /-- Only the finite cached values matter; the witness world's other bytes

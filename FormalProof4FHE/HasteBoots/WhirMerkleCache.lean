@@ -150,7 +150,7 @@ theorem charge (i n : ℕ) (t : World → Finset Digest)
   calc
     law e = law (⋃ h, fiber P h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber P h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber P h) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber P h) * b := tsum_le_tsum localBound
     _ = b := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint P)
                     (OracleHistoryCharge.fiber_measurable rp), fibers_cover, measure_univ, one_mul]
 
@@ -263,7 +263,7 @@ theorem safety (q depth : ℕ) (le : j ≤ q)
   refine (measure_mono ?_).trans (bound step s j (fun h c => targets c (root h c) depth)
     q _ le (fun _ => target_bound _ _ _))
   intro u h
-  by_contra! he
+  by_contra he
   exact h ⟨fun c => he (.inl c),fun c => he (.inr c)⟩
 
 /- Stop on the first matching machine prefix, defaulting to the last

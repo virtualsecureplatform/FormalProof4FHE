@@ -1,4 +1,5 @@
 import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
+import FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge
 
 /-! Axiom audit for **HasteBoots Protocol 19 (`BEEP v2` + `E_3` Classical-128 & `E_5` PQ-128 QROM)**:
 1. Direct vendored `BEEP.Scalar.Setup.main_thm` (Theorem 3.4, ZERO MCA) instantiation,
@@ -126,3 +127,39 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepSecurity
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave9_zk_batchfold_veil_hvzk_and_qrom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepSecurity.protocol19_beep_wave9_zk_batchfold_veil_hvzk_and_qrom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.rsDeepEvader_isErrorBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.rsDeepEvader_isErrorBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_firstOrder_to_beep_listDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_firstOrder_to_beep_listDecodable
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_lineProfile_to_beep_listDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_lineProfile_to_beep_listDecodable
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_uniformFirstOrder_to_beep_listDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_uniformFirstOrder_to_beep_listDecodable
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_uniformCapacity_to_beep_listDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.arklib_2026_2056_uniformCapacity_to_beep_listDecodable
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.goldilocks_arklib_2026_2056_listDecodable_all_whir_rates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.goldilocks_arklib_2026_2056_listDecodable_all_whir_rates
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.goldilocks_arklib_beep_theorem34_unconditional' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.goldilocks_arklib_beep_theorem34_unconditional
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_v18_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_v18_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_top_level_hvzk_nprom_qrom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge.protocol19_arklib_2026_2056_beep_top_level_hvzk_nprom_qrom

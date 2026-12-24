@@ -63,7 +63,7 @@ theorem first_uncovered_of_transmission (comparison : ConstructedGoldPbsMachineH
       (553/1024 : ENNReal) * expectedServiceWork bundle setup a (comparison.coins.prod law) := by
   apply (mul_le_mul_of_nonneg_left ((measure_mono cover).trans (measure_iUnion_le _)) (by positivity)).trans
   rw [←ENNReal.tsum_mul_left]
-  apply (ENNReal.tsum_le_tsum paid).trans
+  apply (tsum_le_tsum paid).trans
   rw [ENNReal.tsum_mul_left]
   exact mul_le_mul' le_rfl (total_transmission_le bundle setup a _)
 

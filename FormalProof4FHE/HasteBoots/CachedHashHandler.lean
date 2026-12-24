@@ -135,9 +135,9 @@ variable [SampleableType Digest]
 
 /-- One actual canonical cached hash query, with passive log and key-set tracking. -/
 def handler : QueryImpl (Input →ₒ Digest) (StateT (State Input Digest) ProbComp) :=
-  fun query => StateT.mk fun state =>
+  ⟨fun query => StateT.mk fun state =>
     (fun result => (result.1, observe state query result.1 result.2)) <$>
-      ((Input →ₒ Digest).randomOracle query).run state.cache
+      ((Input →ₒ Digest).randomOracle query).run state.cache⟩
 
 theorem run_cached (state : State Input Digest) (query : Input) (answer : Digest)
     (known : state.cache query = some answer) :

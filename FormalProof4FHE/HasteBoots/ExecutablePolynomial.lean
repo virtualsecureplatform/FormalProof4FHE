@@ -28,8 +28,9 @@ def ofCoefficients (length : ℕ) (values : ℕ → F) : F[X] :=
 
 @[simp] theorem coeff_ofCoefficients (length : ℕ) (values : ℕ → F) (i : ℕ) :
     (ofCoefficients length values).coeff i = if i < length then values i else 0 := by
-  simp only [ofCoefficients,Polynomial.coeff,vector_get_ofFn]
-  rfl
+  change (if h : i < length then (Vector.ofFn (fun j : Fin length => values j.val)).get ⟨i, h⟩ else 0) =
+    if i < length then values i else 0
+  split_ifs <;> simp
 
 def zero : F[X] := ofCoefficients 0 (fun _ => 0)
 def constant (value : F) : F[X] := ofCoefficients 1 (fun _ => value)

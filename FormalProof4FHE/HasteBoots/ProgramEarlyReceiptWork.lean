@@ -62,7 +62,7 @@ theorem low_bound {A : Type} (program : Program A) (threshold : ℕ) (profile : 
     _ ≤ ∑' position : ℕ, law {world | (runPrefix position program world).run.2.length < threshold ∧
         NativeEarlyReceiptBound.event profile OracleProgramMachine.step (runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, lowRisk threshold (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id
+      tsum_le_tsum (fun position => MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id
         (fun packet => packet.2.length < threshold)
         {world | NativeEarlyReceiptBound.event profile OracleProgramMachine.step (runPrefix position program world).run world}
         (NativeEarlyReceiptBound.risk OracleProgramMachine.step)

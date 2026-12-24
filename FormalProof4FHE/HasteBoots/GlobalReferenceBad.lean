@@ -61,6 +61,7 @@ theorem other_le {A : Type} (program : Program A) : law {world | OtherBad progra
 
 theorem bad_le {A : Type} (program : Program A) (dummy : Digest) : law {world | Bad program dummy world} ≤
     law {world | NativeRootFamilyLifetime.Bad dummy (run program world).run.2} + otherCharge program := by
+  simp only [Bad, Set.ofPred_or]
   exact (measure_union_le _ _).trans (add_le_add le_rfl (other_le program))
 
 end

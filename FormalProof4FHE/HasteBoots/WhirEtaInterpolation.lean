@@ -222,8 +222,7 @@ def system (d : MatrixP F n D A m B J) (Z : ℕ) :
     simp only [dot, pack, Pi.add_apply, map_add, add_mul, sum_add_distrib, coeff_add]
   map_smul' a b := by
     funext h
-    simp only [dot, pack, Pi.smul_apply, smul_eq_mul, map_mul, mul_assoc, ← mul_sum]
-    rw [← smul_eq_C_mul, coeff_smul]
+    simp only [dot, pack, Pi.smul_apply, smul_eq_mul, map_mul, mul_assoc, ← mul_sum, coeff_C_mul]
     rfl
 
 theorem solution (cert : bjPropC2CertValid n k A m B J Z = true)

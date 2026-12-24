@@ -49,7 +49,7 @@ theorem bound {A : Type} (program : Program A) (rate : ENNReal) (hazard : ℕ �
       ∫⁻ world, score rate (runPrefix position program world).run ∂law :=
     OracleFiberOuterBound.score_bound (ReceiptCandidateCompletion.replay (OracleProgram.prefix_replay position program))
       _ (fun packet => score rate packet.1.1) (conditional position)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   unfold score
   rw [← lintegral_tsum (fun position => ((OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
     (fun packet => (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal))).mul_const _).aemeasurable)]

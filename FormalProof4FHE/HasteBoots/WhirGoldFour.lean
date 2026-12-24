@@ -31,10 +31,10 @@ abbrev quad : Goldilocks[X] := X ^ 2 - C 7
 abbrev quartic : Goldilocks[X] := X ^ 4 - C 7
 
 theorem irreducible : Irreducible quartic := by
-  have base : Irreducible quad := X_pow_sub_C_irreducible_of_prime Nat.prime_two nonsquare
+  have base : Irreducible quad := irreducible_X_pow_sub_C_of_prime Nat.prime_two nonsquare
   let : Fact (Irreducible quad) := ⟨base⟩
   have next : Irreducible (X ^ 2 - C (AdjoinRoot.root quad)) := by
-    apply X_pow_sub_C_irreducible_of_prime Nat.prime_two
+    apply irreducible_X_pow_sub_C_of_prime Nat.prime_two
     intro b equal
     apply neg_nonsquare (Algebra.norm Goldilocks b)
     rw [← map_pow, equal]
@@ -42,7 +42,7 @@ theorem irreducible : Irreducible quartic := by
     rw [norm_root_X_pow_sub_C (by decide : (2 : ℕ) ≠ 0)]
     norm_num
   change Irreducible (X ^ (2 * 2) - C (7 : Goldilocks))
-  exact X_pow_mul_sub_C_irreducible base next
+  exact irreducible_X_pow_mul_sub_C base next
 
 instance : Fact (Irreducible quartic) := ⟨irreducible⟩
 abbrev K := AdjoinRoot quartic
@@ -303,7 +303,7 @@ theorem adaptive (limit : ℕ) (choose : Log (S ⊕ A) → Attempt) :
   calc
     law e = law (⋃ h, fiber past h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber past h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber past h) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber past h) * b := tsum_le_tsum localBound
     _ = b := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint past)
                     (OracleHistoryCharge.fiber_measurable replay), fibers_cover, measure_univ, one_mul]
 

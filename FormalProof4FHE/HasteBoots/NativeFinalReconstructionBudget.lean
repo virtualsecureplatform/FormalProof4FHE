@@ -2445,7 +2445,7 @@ theorem handoff_short_rank_budget_with_guard {Memory : Type}
       ENNReal.coe_div (by positivity : (2 : NNReal)^140 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
   have unionCharge (later : Bool) : (coins.prod law) (⋃ slot : Fin 3, long (start later + slot.val)) ≤
       work * (∑ slot : Fin 3, coefficient later slot) := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (bounded later)).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum (bounded later)).trans ?_)
     rw [tsum_fintype, Finset.mul_sum]
   let pairRate (slot : Fin 6) : ENNReal :=
     NativeFinalNoNearbyColumns.rate (17 + slot.val) *
@@ -2468,7 +2468,7 @@ theorem handoff_short_rank_budget_with_guard {Memory : Type}
       ENNReal.coe_div (by positivity : (2 : NNReal)^191 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
   have rankedBound : (coins.prod law) (⋃ slot, ranked slot) ≤
       work * ((101 / 2^5) * ((rank : ENNReal) * (1/2^191))) := by
-    refine (measure_iUnion_le ranked).trans ((ENNReal.tsum_le_tsum boundedRanked).trans ?_)
+    refine (measure_iUnion_le ranked).trans ((tsum_le_tsum boundedRanked).trans ?_)
     rw [tsum_fintype, ← Finset.mul_sum, ← Finset.mul_sum]
     apply mul_le_mul' le_rfl
     rw [mul_left_comm]
@@ -3763,7 +3763,7 @@ theorem byte_priced_first_read_lifetime {A : Type} (program : Program A)
         (test (runPrefix position program world).run key)).le.trans (uniform _ _)
   rw [split]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   apply lintegral_mono
@@ -3772,7 +3772,7 @@ theorem byte_priced_first_read_lifetime {A : Type} (program : Program A)
       score packet ≤ (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * coefficient := by
     cases read : CausalStreamExposure.firstRead OracleProgramMachine.step packet <;>
       simp [score, read, ScalarEquationWork.selectedBytes]
-  have total := ENNReal.tsum_le_tsum (fun position => paid (runPrefix position program world).run)
+  have total := tsum_le_tsum (fun position => paid (runPrefix position program world).run)
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at total
   exact total.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -4449,7 +4449,7 @@ theorem quote_support_family_byte_lifetime {A : Type} (program : Program A)
   change law {world | WorldPrefixByteTestHit program test world} ≤ _
   rw [union]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ score (each position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
@@ -6145,7 +6145,7 @@ theorem guarded_receipt_probability_le_observations {A : Type} (program : Progra
       ⋃ position, {world | let packet := (runPrefix position program world).run
         guard packet.2 ∧ (FreshReceiptTargetRisk.event OracleProgramMachine.step packet world ∨
           ReceiptCollisionRisk.event OracleProgramMachine.step packet world)} by ext world; simp [guard]]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum localBound).trans ?_)
   rw [← lintegral_tsum (fun position =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable),
     ← lintegral_mul_const _ (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
@@ -16149,7 +16149,7 @@ private theorem packet_gated_first_read_probability {A : Type} (program : Progra
   change law {world | ∃ position, event position world} ≤ _
   rw [splitEvent]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score position)).aemeasurable)]
   apply lintegral_mono
@@ -25099,7 +25099,7 @@ theorem root_family_of_distinct_input_cap {A : Type} (program : Program A) (dumm
       | hash input =>
         simpa only [event, rawScore, NativeRootFamilyMaskedRisk.packetEvent, NativeRootFamilyMaskedRisk.packetRisk, selected] using
           NativeRootFamilyHashStep.conditional_bound_for enc (OracleProgram.prefix_replay position program) dummy world input
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   calc
@@ -25207,7 +25207,7 @@ private theorem root_family_distinct_cutoff_le_charge {A : Type} (program : Prog
     MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id small
       {world | event (runPrefix position program world).run world} risk
       (NativeRootFamilyMaskedRisk.packet_conditional enc (OracleProgram.prefix_replay position program) dummy)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   apply lintegral_mono
@@ -25616,7 +25616,7 @@ private theorem subset_erasure_probability_of_observations {A Memory : Type}
     refine (measure_mono (t := ⋃ index, event index) ?_).trans ?_
     · rintro world ⟨_, _, index, position, hit⟩
       exact Set.mem_iUnion.mpr ⟨index, position, hit⟩
-    have bound := (measure_iUnion_le event (μ := law)).trans (ENNReal.tsum_le_tsum
+    have bound := (measure_iUnion_le event (μ := law)).trans (tsum_le_tsum
       (fun index => NativeGoldKeySwitchInputLifetime.lifetime_bound (Memory := Memory) program parameters.width
         width (decoders index) dummy))
     simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at bound
@@ -26895,7 +26895,7 @@ theorem small_support_long_request_probability (coins : Measure PrivateCoinRepla
     ext execution
     simp only [SmallSupportLongRequest, Set.mem_ofPred_eq, events, Set.mem_iUnion]
   rw [union]
-  refine (measure_iUnion_le events).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le events).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   rw [Fin.sum_univ_three]
@@ -26945,7 +26945,7 @@ theorem large_support_long_request_probability (coins : Measure PrivateCoinRepla
     ext execution
     simp only [LargeSupportLongRequest, Set.mem_ofPred_eq, events, Set.mem_iUnion]
   rw [union]
-  refine (measure_iUnion_le events).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le events).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   rw [Fin.sum_univ_three]
@@ -27217,7 +27217,7 @@ private theorem support_long_program_probability {A : Type} (program : Program A
   rw [show {world | SupportLongProgramHit program dummy allocated origin world} = ⋃ position, sliced position by
     ext world; simp only [SupportLongProgramHit, Set.mem_ofPred_eq, Set.mem_iUnion, sliced, trace, bytes]; exact exists_comm]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge (conditional position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) charge).aemeasurable)]
@@ -27229,7 +27229,7 @@ private theorem support_long_program_probability {A : Type} (program : Program A
     | some decoded =>
       simp only [charge, NativeFinalNoNearbyColumns.score, picked, Option.elim_some]
       exact support_long_read_limit_charge _
-  have sum := ENNReal.tsum_le_tsum (fun position => paid (trace position world))
+  have sum := tsum_le_tsum (fun position => paid (trace position world))
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at sum
   exact sum.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -27392,7 +27392,7 @@ theorem support_ranked_request_probability_of_rate (coins : Measure PrivateCoinR
     ext execution
     simp only [SmallerSupportRankedRequest, Set.mem_ofPred_eq, events, Set.mem_iUnion]
   rw [union]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   apply mul_le_mul' le_rfl
@@ -27716,7 +27716,7 @@ theorem small_total_ranked_request_probability (coins : Measure PrivateCoinRepla
     ext execution
     simp only [SmallTotalRankedRequest, Set.mem_ofPred_eq, events, Set.mem_iUnion]
   rw [union]
-  refine (measure_iUnion_le events).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le events).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   have numeric : (∑ slot : Fin 4, coefficient slot) ≤ 14/2^138 := by
@@ -27946,7 +27946,7 @@ theorem long_earlier_ranked_request_probability_of_rate (coins : Measure Private
     ext execution
     simp only [LongEarlierRankedRequest, Set.mem_ofPred_eq, events, Set.mem_iUnion]
   rw [union]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   have nonzero : (minimum : NNReal) ≠ 0 := by exact_mod_cast (Nat.ne_of_gt positive)
@@ -28163,7 +28163,7 @@ theorem joint_quote_lifetime_of_min_request_length {A : Type} (program : Program
   change law {world | ∃ position, minBytes ≤ bytes (trace position world) ∧ tests position world} ≤ _
   rw [union]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge (conditional position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) charge).aemeasurable)]
@@ -28181,7 +28181,7 @@ theorem joint_quote_lifetime_of_min_request_length {A : Type} (program : Program
         exact le_rfl
     · rw [show charge packet = 0 from ite_eq_right long]
       exact zero_le
-  have sum := ENNReal.tsum_le_tsum (fun position => paid (trace position world))
+  have sum := tsum_le_tsum (fun position => paid (trace position world))
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at sum
   exact sum.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -28373,7 +28373,7 @@ theorem priced_partial_quote_windows_lifetime {A I : Type} [Fintype I] (program 
     exact exists_comm
   rw [union]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ score (conditional position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
@@ -28569,7 +28569,7 @@ theorem calibrated_partial_quote_probability (coins : Measure PrivateCoinReplay.
     ext execution
     simp only [CalibratedPartialQuote, Set.mem_ofPred_eq, events, Set.mem_iUnion, ancestor]
   rw [union]
-  refine (measure_iUnion_le events).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le events).trans ((tsum_le_tsum bounded).trans ?_)
   rw [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   have total : (∑ slot : Fin 6, (weight slot : NNReal)/2^142) ≤ 1/2^134 := by
@@ -29794,7 +29794,7 @@ theorem reconstruction_quote_read_probability {A : Type} (program : Program A)
     simp only [WorldPrefixByteTestHit, Set.mem_ofPred_eq, Set.mem_iUnion, events, event, trace]
   change law {world | WorldPrefixByteTestHit program test world} ≤ _
   rw [union]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun position =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun position =>
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay position program)
       _ (reconstructionQuoteReadScore select) (localBound position))).trans ?_)
   rw [← lintegral_tsum (fun position =>
@@ -30165,7 +30165,7 @@ theorem ordered_confinement_quote_probability {A : Type} (program : Program A)
       exact ⟨position offset, by dsimp [position]; omega, rest⟩
   change law _ ≤ ∫⁻ world, (∑' offset, score (position offset) (runPrefix (position offset) program world).run) ∂law
   rw [union]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun offset =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun offset =>
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay (position offset) program)
       _ (score (position offset)) (localBound offset))).trans ?_)
   rw [← lintegral_tsum (fun offset => (OracleExecutionLaw.score_measurable
@@ -30246,7 +30246,7 @@ theorem ordered_confinement_quote_all_first_probability {A : Type} (program : Pr
         change first + a + 1 = first + b + 1 at eq
         omega) (fun position => score first position world)
   rw [cover]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum each).trans ?_)
   have measured (first position : ℕ) : Measurable (score first position) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (fun packet => orderedConfinementQuoteScore program dummy allocated origin size first left right position packet admit)
@@ -30369,7 +30369,7 @@ theorem ordered_read_weighted_union_bound {A : Type} (program : Program A)
     apply (lintegral_mono (localBound index)).trans
     exact (ordered_read_posterior_cost_integral program first (first + index + 1) (by omega)
       world earlyEvent (score index)).le
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum each).trans ?_)
   rw [← lintegral_tsum (fun index => (OracleExecutionLaw.score_measurable
     (OracleProgram.prefix_replay (first + index + 1) program) (score index)).aemeasurable)]
   apply le_trans (lintegral_mono_ae ?_) (by rw [lintegral_const, Measure.restrict_apply MeasurableSet.univ, Set.univ_inter])
@@ -30518,7 +30518,7 @@ theorem ordered_read_posterior_crossing_bound {A : Type} (program : Program A)
   calc
     _ ≤ threshold * ∑' offset, prior (onset offset) := mul_le_mul' le_rfl (measure_iUnion_le _)
     _ = ∑' offset, threshold * prior (onset offset) := ENNReal.tsum_mul_left.symm
-    _ ≤ ∑' offset, prior (onset offset ∩ event) := ENNReal.tsum_le_tsum each
+    _ ≤ ∑' offset, prior (onset offset ∩ event) := tsum_le_tsum each
     _ = prior (⋃ offset, onset offset ∩ event) :=
       (measure_iUnion disjoint (fun offset => (measurableOnset offset).inter measured)).symm
     _ ≤ _ := measure_mono (fun _ member => (Set.mem_iUnion.mp member).choose_spec.2)
@@ -32375,7 +32375,7 @@ theorem posterior_crossing_read_bytes_sum_le {A : Type} (program : Program A) (f
         unfold available
         rw [ite_eq_left ⟨max_le eligible.2.2.1 loggedMono, eligible.2.2.2⟩]
       · exact zero_le
-    refine (ENNReal.tsum_le_tsum each).trans ((ENNReal.tsum_comp_le_tsum_of_injective ?_ available).trans ?_)
+    refine (tsum_le_tsum each).trans ((ENNReal.tsum_comp_le_tsum_of_injective ?_ available).trans ?_)
     · intro a b same
       dsimp only [position] at same
       omega
@@ -33133,7 +33133,7 @@ theorem residual_quote_read_scores_le_capped_bytes {A : Type}
               rw [mul_one]
               exact fam.trans ((residual_frozen_family_rate_le left support.card (totalMin.trans totalLo) hi).trans
                 (mul_le_mul' (Nat.cast_le.mpr (show 1024 ≤ late.length by omega)) le_rfl))
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [ENNReal.tsum_mul_right]
   exact mul_le_mul' (windowed_first_read_bytes_le program world (referenceConflictRank * 256) cap) le_rfl
 
@@ -33484,7 +33484,7 @@ theorem residual_ordered_scores_le_posterior_weighted_bytes {A : Type} (program 
       residual_ordered_score_le_compatible_rate program dummy allocated origin size slot first left position packet r
     have rate : residualLaterRate left = (1024 : ENNReal) * (residualLaterRate left / 1024) := by
       rw [mul_comm, ENNReal.div_mul_cancel (by norm_num) (by simp)]
-    apply (ENNReal.tsum_le_tsum each).trans
+    apply (tsum_le_tsum each).trans
     rw [ENNReal.tsum_mul_right, tsum_fintype, ← residualLaterRate, residualContinuationByteCost,
       ScalarEquationWork.selectedBytes, read, ite_eq_left (And.intro floorPaid fits)]
     exact mul_le_mul' (rate.le.trans (mul_le_mul' (Nat.cast_le.mpr length) le_rfl)) le_rfl
@@ -33571,7 +33571,7 @@ theorem residual_ordered_continuation_cost_bound {A : Type} (program : Program A
         NativeFinalNoNearbyColumns.rate left := by
   let upper : ℕ := 2^((![76, 82, 93, 104, 115, 134] : Fin 6 → ℕ) slot)
   let cap := ((upper - referenceConflictRank * 256 : ℕ) : ENNReal) * (residualLaterRate left / 1024)
-  refine (lintegral_mono (fun current => ENNReal.tsum_le_tsum (fun offset =>
+  refine (lintegral_mono (fun current => tsum_le_tsum (fun offset =>
     residual_ordered_scores_le_posterior_weighted_bytes program dummy allocated origin size slot first left
       (first + offset + 1) (runPrefix (first + offset + 1) program current).run))).trans ?_
   exact confinement_posterior_weighted_cost_bound program dummy allocated origin size quota first left world
@@ -33627,7 +33627,7 @@ theorem residual_ordered_continuation_cost_integral_le {A : Type} (program : Pro
     (NativeFinalNoNearbyColumns.conditional_score program dummy allocated origin.primitive left size quota first)
   have measured := OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program)
     (NativeFinalNoNearbyColumns.score allocated left)
-  refine (lintegral_mono (fun current => ENNReal.tsum_le_tsum (fun offset =>
+  refine (lintegral_mono (fun current => tsum_le_tsum (fun offset =>
     residual_ordered_scores_le_posterior_weighted_bytes program dummy allocated origin size slot first left
       (first + offset + 1) (trace offset current).run))).trans ?_
   change (∫⁻ current, (∑' offset, weighted offset current) ∂law) ≤ _
@@ -33727,7 +33727,7 @@ private theorem residual_ordered_scores_le_keyed_weighted_bytes_of_prepaid {A : 
     subst late'
     simp only [selectResidualQuoteSupports, quoted, Option.elim_some, Finset.mem_filter] at member
     obtain ⟨_, _, prefixWork, _, fits, _, _, enough, _, _, _, _, _, _, _, _, rankFits, _, _⟩ := member
-    refine (ENNReal.tsum_le_tsum (fun r =>
+    refine (tsum_le_tsum (fun r =>
       residual_ordered_score_le_compatible_rate program dummy allocated origin size slot first left position packet r)).trans ?_
     have prepaidFloor : residualPrepaidRankFloor prepaid early.length ≤ ScalarLogWork.bytes packet.2 := by
       have replay := predecessor_logged_bytes_at_later_read program current first position early late ordered selected read
@@ -33820,7 +33820,7 @@ theorem residual_ordered_keyed_continuation_cost_bound_of_prepaid {A : Type} (pr
   have prepaidCurrent : prepaid ≤ ScalarLogWork.bytes (runPrefix first program current).run.2 + early.length := by
     change (runPrefix first program current).run = (runPrefix first program world).run at same
     rwa [same]
-  exact ENNReal.tsum_le_tsum (fun offset =>
+  exact tsum_le_tsum (fun offset =>
     residual_ordered_scores_le_keyed_weighted_bytes_of_prepaid program dummy allocated origin size slot first left
       (first + offset + 1) current early prepaid prepaidCurrent read)
 
@@ -35219,7 +35219,7 @@ theorem residual_crossing_qualified_rate_le_window {A : Type} (program : Program
           · rfl
         simp only [residualCrossingAdmittedRate, absent, Option.elim_none, zero_le, zero_min]
     · exact zero_le
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [ENNReal.tsum_mul_right]
   exact mul_le_mul' (posterior_crossing_qualified_bytes_le_window program first event qualifies
     threshold floor cap world) le_rfl
@@ -35305,7 +35305,7 @@ theorem residual_ordered_cost_le_of_prepaid {A : Type} (program : Program A)
     exact (by ac_rfl : window * (residualLaterRate (17 + l.val) * denom⁻¹) *
       NativeFinalNoNearbyColumns.rate (17 + l.val) =
       window * (NativeFinalNoNearbyColumns.rate (17 + l.val) * residualLaterRate (17 + l.val)) * denom⁻¹).le
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   simp only [div_eq_mul_inv]
   rw [ENNReal.tsum_mul_right, ENNReal.tsum_mul_left, tsum_fintype]
   exact mul_le_mul' (mul_le_mul' le_rfl residual_compatible_pair_rate_le) le_rfl
@@ -35375,7 +35375,7 @@ private theorem lintegral_le_packet_cost_of_conditional {A : Type} (program : Pr
       (OracleHistoryComposition.measure_sum_fibers replay law)
     simpa only [lintegral_sum_measure] using partition
   rw [split risk, split (fun world => score (trace world).run)]
-  exact ENNReal.tsum_le_tsum onFiber
+  exact tsum_le_tsum onFiber
 
 /-- Admit the residual quote if its predecessor pays the keyed continuation cost. -/
 def paidPredecessorQuoteAdmit (dummy : Digest) (allocated : Context)
@@ -35498,7 +35498,7 @@ theorem shared_paid_predecessor_ordered_cost_le {A : Type} (program : Program A)
   have paid := (max_paying_predecessor_band_spec early.length prepaid slot chosen).1
   have budget := (residual_ordered_cost_le_of_prepaid program dummy allocated origin size quota slot
     first world early prepaid le_rfl selected).trans paid
-  refine (ENNReal.tsum_le_tsum (fun (l : Fin 6) => ?_)).trans
+  refine (tsum_le_tsum (fun (l : Fin 6) => ?_)).trans
     budget
   apply lintegral_mono_ae
   filter_upwards [ae_cond_mem (μ := law)
@@ -35506,9 +35506,9 @@ theorem shared_paid_predecessor_ordered_cost_le {A : Type} (program : Program A)
   have read : CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program current).run = some early := by
     change (runPrefix first program current).run = (runPrefix first program world).run at same
     rwa [same]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro offset
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro r
   apply ordered_score_mono_on_matching_predecessor program dummy allocated origin size first (17 + l.val) (17 + r.val)
     (first + offset + 1) current early read
@@ -35558,11 +35558,11 @@ theorem paid_predecessor_integral_le {A : Type} (program : Program A)
         (fun later => orderedConfinementQuoteScore program dummy allocated origin size first (17 + l.val) (17 + r.val)
           (pos offset) later (paidPredecessorQuoteAdmit dummy allocated origin size slot (17 + l.val) (17 + r.val)))
     rw [lintegral_tsum (fun l => (measured l).aemeasurable)]
-    refine (ENNReal.tsum_le_tsum (fun l => ?_)).trans
+    refine (tsum_le_tsum (fun l => ?_)).trans
       (paid_predecessor_ordered_cost_le program dummy allocated origin size quota slot first world early enough selected |>.trans ?_)
     · apply lintegral_mono
       intro current
-      exact ENNReal.tsum_le_tsum (fun offset => ENNReal.tsum_le_tsum (fun r =>
+      exact tsum_le_tsum (fun offset => tsum_le_tsum (fun r =>
         ordered_confinement_quote_score_mono program dummy allocated origin size first (17 + l.val) (17 + r.val)
           (pos offset) (runPrefix (pos offset) program current).run _ _ (fun _ _ _ hit => hit.2)))
     · change _ ≤ (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * _
@@ -35705,7 +35705,7 @@ private theorem predecessor_program_score_of_integral_le {A : Type} (program : P
   rw [lintegral_tsum (fun first => (measured first).aemeasurable)]
   have each (first : ℕ) : (∫⁻ current, score first current ∂law) ≤ ∫⁻ current, charge first current ∂law :=
     integralBound first
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun first => (chargeMeasurable first).aemeasurable)]
   apply lintegral_mono
   intro current
@@ -35806,7 +35806,7 @@ private theorem predecessor_program_probability_of_integral_le {A : Type} (progr
         (17 + pair.2.val) position packet (admit (17 + pair.1.val) (17 + pair.2.val)))
   change law {world | ∃ pair, world ∈ events pair} ≤ _
   rw [show {world | ∃ pair, world ∈ events pair} = ⋃ pair, events pair by ext world; simp]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun (pair : Fin 6 × Fin 6) =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun (pair : Fin 6 × Fin 6) =>
     ordered_confinement_quote_all_first_probability program dummy allocated origin size quota
       (17 + pair.1.val) (17 + pair.2.val) (admit (17 + pair.1.val) (17 + pair.2.val)))).trans ?_)
   change (∑' pair : Fin 6 × Fin 6, ∫⁻ current, (∑' position, ∑' first, score pair.1 pair.2 first position current) ∂law) ≤ _
@@ -36091,9 +36091,9 @@ theorem residual_ordered_program_score_integral_le {A : Type} (program : Program
       ∫⁻ current, (∑' first, bytes first current * coefficient l) ∂law := by
     rw [lintegral_tsum (fun first => (measured l first).aemeasurable),
       lintegral_tsum (fun first => ((bytesMeasurable first).mul_const (coefficient l)).aemeasurable)]
-    exact ENNReal.tsum_le_tsum (fun first =>
+    exact tsum_le_tsum (fun first =>
       residual_ordered_continuation_cost_integral_le program dummy allocated origin size quota slot first (17 + l.val))
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun l => (Measurable.tsum
     (fun first => (bytesMeasurable first).mul_const (coefficient l))).aemeasurable)]
   apply lintegral_mono
@@ -36156,7 +36156,7 @@ theorem residual_ordered_quote_pair_scores_le_read {A : Type} (program : Program
         unfold score orderedConfinementQuoteScore
         exact ite_eq_right (fun witness => existsLeft ⟨l, witness.2⟩)
       simp only [zero, tsum_zero, zero_le]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   cases read : CausalStreamExposure.firstRead OracleProgramMachine.step packet with
   | none => simp only [sizeScore, reconstructionQuoteReadScore, read, Option.elim_none, tsum_zero, zero_le]
   | some late =>
@@ -36426,7 +36426,7 @@ theorem residual_weighted_unpaid_quote_crossings_le_confined_targets {A : Type} 
   have measured (target : Fin 1024 → InputIndexedOracle.Byte) : MeasurableSet (matched target) :=
     ((InputIndexedOracle.block_measurable early 0 1024) (MeasurableSet.singleton target)).inter
       (NativeFinalNoNearbyColumns.event_measurable program dummy allocated origin.primitive left first)
-  refine (ENNReal.tsum_le_tsum (fun target => mul_le_mul' le_rfl
+  refine (tsum_le_tsum (fun target => mul_le_mul' le_rfl
     (residual_fixed_quote_unpaid_crossing_bound program dummy allocated origin size first l world early target))).trans ?_
   change (∑' target, weight target * prior (matched target)) ≤ _
   let charge := fun target => (matched target).indicator (fun _ => weight target)
@@ -37306,8 +37306,8 @@ theorem residual_crossing_program_probability {A : Type} (program : Program A)
   change law {world | ∃ first l offset, world ∈ events first l offset} ≤ _
   rw [show {world | ∃ first l offset, world ∈ events first l offset} =
     ⋃ first, ⋃ l, ⋃ offset, events first l offset by ext world; simp]
-  refine (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun first =>
-    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun l => ?_))))
+  refine (measure_iUnion_le _).trans (tsum_le_tsum (fun first =>
+    (measure_iUnion_le _).trans (tsum_le_tsum (fun l => ?_))))
   let confined := {other | NativeFinalNoNearbyColumns.event dummy allocated origin.primitive (17 + l.val)
     OracleProgramMachine.step (runPrefix first program other).run other}
   let rate := fun offset => residualCrossingReadRate program dummy allocated origin size slot first offset l (threshold l)
@@ -37319,7 +37319,7 @@ theorem residual_crossing_program_probability {A : Type} (program : Program A)
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay (position offset) program)
       (events first l offset) (score offset)
       (residual_crossing_reads_conditional program dummy allocated origin size quota slot first offset l (threshold l))
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum each).trans ?_)
   have measurable (offset : ℕ) : Measurable (fun world => score offset (runPrefix (position offset) program world).run) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay (position offset) program) (score offset)
   rw [← lintegral_tsum (fun offset => (measurable offset).aemeasurable)]
@@ -37638,10 +37638,10 @@ theorem residual_local_crossing_gated_first_hit_le_conditional_charge {A : Type}
       exact Nat.find_min someHit before ⟨band, member⟩
     exact Set.mem_iUnion.mpr ⟨position, Set.mem_iUnion.mpr ⟨band, ⟨inside, fresh⟩, chosen⟩⟩
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   refine (measure_iUnion_le _).trans ?_
-  exact ENNReal.tsum_le_tsum fun band =>
+  exact tsum_le_tsum fun band =>
     residual_crossing_indexed_read_inter_le_charge program dummy allocated origin size quota band threshold
       (fun j _ _ packet => gate band j packet) position first l (within ∩ alive position)
 
@@ -37698,11 +37698,11 @@ theorem residual_local_crossing_gated_predecessor_probability_le_min {A : Type}
     refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
     change _ ≤ ∫⁻ world, (∑' position, ∑' band : Fin 6, score position band world) ∂law
     rw [lintegral_tsum (fun position => (Measurable.tsum (measured position)).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     refine (measure_iUnion_le _).trans ?_
     rw [lintegral_tsum (fun band => (measured position band).aemeasurable)]
-    exact ENNReal.tsum_le_tsum fun band =>
+    exact tsum_le_tsum fun band =>
       residual_crossing_indexed_read_le_charge program dummy allocated origin size quota band threshold (gate band)
         position first l
 
@@ -37735,10 +37735,10 @@ theorem residual_local_crossing_gated_probability_le_predecessor_sum {A : Type}
     rintro world ⟨band, first, offset, l, r, accepted, crossing⟩
     exact Set.mem_iUnion.mpr ⟨first, Set.mem_iUnion.mpr ⟨l, band, offset, r, accepted, crossing⟩⟩
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine (measure_iUnion_le _).trans ?_
-  exact ENNReal.tsum_le_tsum fun l =>
+  exact tsum_le_tsum fun l =>
     residual_local_crossing_gated_predecessor_probability_le_min program dummy allocated origin size quota threshold
       eligible first l
 
@@ -37809,9 +37809,9 @@ theorem residual_local_crossing_two_gate_predecessor_probability_le_min {A : Typ
       program dummy allocated origin size quota threshold tailGate first l).trans ((min_le_right _ _).trans ?_))
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro band
     let packet := (runPrefix position program world).run
     dsimp only
@@ -37868,11 +37868,11 @@ private theorem residual_crossing_program_probability_le_indexed_charge {A : Typ
   have atPosition (position : ℕ) :
       law (⋃ first, ⋃ l, event position first l) ≤
         ∫⁻ world, (∑' first, ∑' l : Fin 6, score position first l (runPrefix position program world).run) ∂law := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun first =>
-      (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (each position first)))).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun first =>
+      (measure_iUnion_le _).trans (tsum_le_tsum (each position first)))).trans ?_)
     simp_rw [← lintegral_tsum (fun l => (measured position _ l).aemeasurable)]
     rw [← lintegral_tsum (fun first => (Measurable.tsum (measured position first)).aemeasurable)]
-  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum atPosition).trans ?_))
+  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum atPosition).trans ?_))
   rw [lintegral_tsum (fun position => (Measurable.tsum (fun first => Measurable.tsum (measured position first))).aemeasurable)]
 
 open ProbabilityTheory in
@@ -37893,7 +37893,7 @@ theorem residual_crossing_program_probability_le_gated_later_charge {A : Type}
     size quota slot threshold (fun position _ _ packet => gate position packet)).trans ?_
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let score := fun first (l : Fin 6) =>
@@ -38410,9 +38410,9 @@ theorem residual_crossing_reference_any_activation_probability {A : Type}
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) residualCrossingActivationScore
   simp_rw [← ENNReal.tsum_mul_left]
   rw [lintegral_tsum (fun first => ((measured first).const_mul _).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun l =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun l =>
     residual_crossing_reference_activation_le_score program dummy allocated origin size quota slot first l)).trans ?_)
   rw [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
     lintegral_const_mul _ (measured first), Nat.cast_ofNat]
@@ -38433,7 +38433,7 @@ theorem residual_crossing_reference_any_activation_le_logged_bytes {A : Type}
   calc
     _ ≤ ∑' first, ((ScalarEquationWork.selectedBytes OracleProgramMachine.step
         (runPrefix first program world).run : ENNReal) * ((1 : ENNReal)/2^63)) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := (runPrefix first program world).run
       change residualCrossingActivationScore packet ≤ _
@@ -38566,7 +38566,7 @@ theorem residual_crossing_program_probability_le_matching_trace_charge {A : Type
   rw [lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (residualCrossingLaterCharge program dummy allocated origin size slot threshold position)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   have sumEq (world : World) :
       residualCrossingLaterCharge program dummy allocated origin size slot threshold position (runPrefix position program world).run =
@@ -38578,11 +38578,13 @@ theorem residual_crossing_program_probability_le_matching_trace_charge {A : Type
       Measurable (fun world => capped position first l (runPrefix position program world).run) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (capped position first l)
   rw [lintegral_tsum (fun first => (Measurable.tsum (measured first)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   rw [lintegral_tsum (fun l => (measured first l).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
+  dsimp only
   rw [← residual_crossing_joint_score_integral_eq_trace program dummy allocated origin size slot
     first position (17 + l.val) (weight position first l)]
   apply lintegral_mono
@@ -38975,7 +38977,7 @@ theorem residual_crossing_matching_positions_le_selected_bytes {A : Type} (progr
       residualSelectedPositionBytes program world positions * price := by
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside, Set.indicator_of_mem inside,
@@ -39464,7 +39466,7 @@ theorem residual_selected_position_bytes_le_after_floor {A : Type} (program : Pr
   let selected := fun position => ScalarEquationWork.selectedBytes OracleProgramMachine.step
     (runPrefix position program world).run
   unfold residualSelectedPositionBytes
-  refine (ENNReal.tsum_le_tsum (g := fun position => if floor ≤ logged position ∧
+  refine (tsum_le_tsum (g := fun position => if floor ≤ logged position ∧
       logged position + selected position < full + 1 then (selected position : ENNReal) else 0) ?_).trans ?_
   · intro position
     by_cases inside : position ∈ positions
@@ -40055,10 +40057,11 @@ theorem residual_crossing_matching_integral_of_selected_count_cap {A : Type}
   simp_rw [swapped]
   rw [lintegral_tsum (fun first => (Measurable.tsum (termsMeasured first)).aemeasurable)]
   refine le_trans (b := ∑' first, ∑' _ : Fin 6, ∫⁻ world, bytes first world * price ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
+    dsimp only
     rw [lintegral_tsum (fun l => (termsMeasured first l).aemeasurable)]
-    exact ENNReal.tsum_le_tsum (each first)
+    exact tsum_le_tsum (each first)
   · have summed (first : ℕ) : (∑' _ : Fin 6, ∫⁻ world, bytes first world * price ∂law) =
         ∫⁻ world, bytes first world * (6 * price) ∂law := by
       rw [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat]
@@ -40381,7 +40384,7 @@ theorem residual_crossing_matching_integral_of_unpaid_rank_window_tail_budget {A
       (add_le_add (calibrated world) le_rfl)
     unfold residualCrossingOutsideRankWindowCharge
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases inside : residualCrossingInRankWindow (runPrefix position program world).run
     · simp only [inside, ite_true, tsum_zero, zero_le]
@@ -40585,7 +40588,7 @@ theorem residual_crossing_attributed_bytes_in_window_le_logged_bytes {A : Type}
     if cutoff ≤ ScalarLogWork.bytes packet.2 ∧ residualCrossingInRankWindowBelow cap packet then
       (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) else 0) ?_
     (windowed_first_read_bytes_le program world cutoff cap)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -40655,7 +40658,7 @@ theorem residual_crossing_attributed_local_bytes_in_window_le_logged_bytes {A : 
     if cutoff ≤ ScalarLogWork.bytes packet.2 ∧ residualCrossingInRankWindowBelow cap packet then
       (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) else 0) ?_
     (windowed_first_read_bytes_le program world cutoff cap)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -40711,7 +40714,7 @@ theorem residual_crossing_matching_tail_le_framed_predecessor_bytes {A : Type}
   refine le_trans (b := (∑' position, pay position) * (rate / width)) ?_
     (mul_le_mul' (windowed_first_read_bytes_le program world floor cap) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change (if cutoff ≤ logged position ∧ residualCrossingInRankWindowBelow cap (packet position)
     then term position else 0) ≤ pay position * (rate / width)
@@ -40778,7 +40781,7 @@ theorem residual_crossing_matching_tail_le_size_rank_bytes {A : Type}
   refine le_trans (b := (∑' position, pay position) * (rate / width)) ?_
     (mul_le_mul' (windowed_first_read_bytes_le program world floor cap) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change (if cutoff ≤ logged position ∧ residualCrossingInRankWindowBelow cap (packet position) ∧ term position = rate
     then term position else 0) ≤ pay position * (rate / width)
@@ -41121,10 +41124,11 @@ theorem residual_crossing_matching_integral_below_framed_count_cutoff_le_prefix_
   simp_rw [swapped]
   rw [lintegral_tsum (fun first => (Measurable.tsum (termsMeasured first)).aemeasurable)]
   refine le_trans (b := ∑' first, ∑' l : Fin 6, ∫⁻ world, bytes first world * (price l) ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
+    dsimp only
     rw [lintegral_tsum (fun l => (termsMeasured first l).aemeasurable)]
-    exact ENNReal.tsum_le_tsum (each first)
+    exact tsum_le_tsum (each first)
   · have summed (first : ℕ) : (∑' l : Fin 6, ∫⁻ world, bytes first world * (price l) ∂law) =
         ∫⁻ world, bytes first world * (∑' l : Fin 6, price l) ∂law := by
       rw [← lintegral_tsum (fun l => ((bytesMeasured first).mul_const (price l)).aemeasurable)]
@@ -41858,7 +41862,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_packet_deficits_with_exc
     · rw [min_eq_left below, tsub_eq_zero_of_le below, add_zero]
     · rw [min_eq_right above, add_tsub_cancel_of_le above]
   have paidWithin (world : World) : paid world ≤ budget world := by
-    refine (ENNReal.tsum_le_tsum (fun position => min_le_right (score position world) (cost position world))).trans ?_
+    refine (tsum_le_tsum (fun position => min_le_right (score position world) (cost position world))).trans ?_
     unfold cost budget
     rw [ENNReal.tsum_mul_right]
     exact mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl
@@ -41939,7 +41943,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_positive_prefix_with_exc
   have paidBound : paid ≤ residualSelectedPositionBytes program world active * price := by
     unfold paid residualSelectedPositionBytes
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases live : position ∈ active
     · rw [Set.indicator_of_mem live]
@@ -42332,7 +42336,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_rank_byte_budget {A : Ty
     intro world
     change _ ≤ total world * price
     rw [← ENNReal.tsum_mul_right]
-    exact ENNReal.tsum_le_tsum (fun position => residual_crossing_packet_deficit_le_extra_bytes program
+    exact tsum_le_tsum (fun position => residual_crossing_packet_deficit_le_extra_bytes program
       dummy allocated origin size slot threshold position 22 _ (by decide) world (cover world position))
   · change (∫⁻ world, total world * price ∂law) ≤ ∫⁻ world, available world * price ∂law
     rw [lintegral_mul_const _ totalMeasured, lintegral_mul_const _ availableMeasured]
@@ -42364,7 +42368,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_first_active_byte_budget
   apply residual_crossing_matching_integral_le_bytes_of_first_active_funded_deficits program dummy allocated origin size slot threshold
   refine (lintegral_mono (fun world => ?_)).trans reserve
   rw [← ENNReal.tsum_mul_right]
-  exact ENNReal.tsum_le_tsum (fun position => residual_crossing_packet_deficit_le_extra_bytes program
+  exact tsum_le_tsum (fun position => residual_crossing_packet_deficit_le_extra_bytes program
     dummy allocated origin size slot threshold position 22 _ (by decide) world (cover world position))
 
 /-- The largest discounted byte deficit of an active crossing at this packet. -/
@@ -42521,7 +42525,7 @@ theorem residual_crossing_packet_shortfalls_le_post_rank_bytes_of_unread {A : Ty
     (mul_le_mul' le_rfl selectedBound)
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside]
@@ -42560,7 +42564,7 @@ theorem residual_crossing_packet_shortfalls_le_post_active_bytes_of_unread {A : 
     (mul_le_mul' le_rfl selectedBound)
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside]
@@ -42736,7 +42740,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_first_positive_shortfall
   apply residual_crossing_matching_integral_le_bytes_of_first_positive_funded_deficits program dummy allocated origin size slot threshold
   refine (lintegral_mono (fun world => ?_)).trans reserve
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply residual_crossing_packet_deficit_le_extra_bytes_of_positive program dummy allocated origin size slot threshold
     position 22 _ (by decide) world
@@ -43626,7 +43630,7 @@ theorem residual_local_crossing_window_charge_le_attributed_work {A : Type}
             (NativeFinalNoNearbyColumns.rate (39 - (17 + l.val)) / ((selected + 1024 : ℕ) : ENNReal))
       else 0 ∂law := by
   classical
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro band
   let gate := fun (_ : ℕ) (packet : (Program A ⊕ A) × List NativeTranscript.Observation) =>
     cutoff ≤ ScalarLogWork.bytes packet.2 ∧ residualCrossingInRankWindowBelow cap packet ∧
@@ -43635,14 +43639,14 @@ theorem residual_local_crossing_window_charge_le_attributed_work {A : Type}
     gate).symm.le.trans ?_
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases allowed : gate position (runPrefix position program world).run
   · have aligned : cutoff ≤ ScalarLogWork.bytes (runPrefix position program world).run.2 ∧
         residualCrossingInRankWindowBelow cap (runPrefix position program world).run ∧
           residualCrossingPacketInWorkBand band (runPrefix position program world).run := allowed
     simp only [ite_eq_left allowed, ite_eq_left aligned]
-    exact ENNReal.tsum_le_tsum fun first => ENNReal.tsum_le_tsum fun l =>
+    exact tsum_le_tsum fun first => tsum_le_tsum fun l =>
       residual_crossing_matching_term_le_attributed_bytes_charge program dummy allocated origin size band threshold
         world position first l
   · have absent : ¬ (cutoff ≤ ScalarLogWork.bytes (runPrefix position program world).run.2 ∧
@@ -43683,7 +43687,7 @@ theorem residual_direct_paid_window_bytes_le_logged {A : Type}
       ((min cap (ScalarLogWork.bytes (run program world).run.2) - cutoff : ℕ) : ENNReal) := by
   unfold residualDirectPaidWindowBytes
   refine le_trans ?_ (windowed_first_read_bytes_le program world cutoff cap)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs with eligible inside
@@ -43733,7 +43737,7 @@ theorem residual_local_crossing_directly_paid_window_le_paid_bytes {A : Type}
     rintro world ⟨band, first, offset, l, r, above, below, paid, hit⟩
     exact Set.mem_iUnion.mpr ⟨band, first, l, offset, r, ⟨above, below, hit.1, paid⟩, hit.2⟩
   refine ((measure_mono cover).trans ((measure_iUnion_le _).trans
-    (ENNReal.tsum_le_tsum fun band => residual_crossing_program_probability_le_indexed_charge program dummy allocated
+    (tsum_le_tsum fun band => residual_crossing_program_probability_le_indexed_charge program dummy allocated
       origin size quota band threshold (gate band)))).trans ?_
   have measured (band : Fin 6) (position first : ℕ) (l : Fin 6) : Measurable (term band position first l) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
@@ -43749,7 +43753,7 @@ theorem residual_local_crossing_directly_paid_window_le_paid_bytes {A : Type}
   rw [ENNReal.tsum_comm]
   unfold residualDirectPaidWindowBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let chosen := fun band : Fin 6 => ∑' first, ∑' l : Fin 6, term band position first l world
@@ -44374,7 +44378,7 @@ theorem residual_crossing_matching_tail_integral_le_sum_size_rank_charges {A : T
     have gateMeasured : MeasurableSet {world | gate position world} := predMeasured.inter laterMeasured
     exact Measurable.ite (gateMeasured.inter (measurableSet_eq_fun termMeasured measurable_const)) termMeasured measurable_const
   rw [lintegral_tsum (fun r => (Measurable.tsum (measured r)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro r
   have bound := residual_crossing_matching_tail_integral_le_size_rank_charge program dummy allocated origin
     size quota slot threshold first l r cutoff cap eligible
@@ -44453,7 +44457,7 @@ theorem residual_crossing_matching_tail_integral_le_band_size_rank_charges {A : 
     program dummy allocated origin size quota slot threshold first l cutoff cap eligible)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases eligibleNow : eligible (runPrefix first program world).run ∧
       cutoff ≤ ScalarLogWork.bytes (runPrefix position program world).run.2
@@ -44799,8 +44803,9 @@ theorem residual_crossing_post_cap_probability_le_stopped_payment_add_deficit {A
     program dummy allocated origin size slot threshold price
   change (∑' position, ∫⁻ world, payment position world ∂law) = _ at paidEq
   rw [firstEq, ← paidEq, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [← lintegral_add_left (measured position)]
   apply lintegral_mono
   intro world
@@ -44827,7 +44832,7 @@ theorem residual_crossing_stopped_post_cap_work_le_crossing_prefix {A : Type}
   let positions : Set ℕ := {position | cap ≤ logged position ∧ ∀ j < position, world ∉ raw j}
   change residualSelectedPositionBytes program world positions ≤ _
   unfold residualSelectedPositionBytes
-  refine (ENNReal.tsum_le_tsum (g := fun position =>
+  refine (tsum_le_tsum (g := fun position =>
     if cap ≤ logged position ∧ logged position + selected position < logged (stop + 1) + 1 then
       (selected position : ENNReal) else 0) ?_).trans ?_
   · intro position
@@ -44902,8 +44907,8 @@ theorem residual_crossing_post_cap_first_hit_conditional_le_survival_charge {A :
         · have empty : fixed first l = ∅ := Set.eq_empty_iff_forall_notMem.mpr (fun _ member => ordered member.1)
           rw [empty, measure_empty]
           exact zero_le
-      refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun first =>
-        (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (bounded first)))).trans ?_))
+      refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum (fun first =>
+        (measure_iUnion_le _).trans (tsum_le_tsum (bounded first)))).trans ?_))
       exact (residual_crossing_later_score_eq_sup program dummy allocated origin size slot threshold world position term
         (fun _ _ live zero => live (le_antisymm ((min_le_left _ _).trans (le_of_eq zero)) zero_le))).le
     · let fiber := {other | (runPrefix position program other).run = packet}
@@ -44947,7 +44952,7 @@ theorem residual_crossing_post_cap_probability_le_survival_charge {A : Type}
         min charge (prior {other | ∀ j < position, other ∉ raw j}) ∂law := by
   intro raw
   rw [residual_crossing_post_cap_probability_eq_conditional_first_hits program dummy allocated origin size slot threshold]
-  exact ENNReal.tsum_le_tsum (fun position => lintegral_mono (fun world =>
+  exact tsum_le_tsum (fun position => lintegral_mono (fun world =>
     residual_crossing_post_cap_first_hit_conditional_le_survival_charge program dummy allocated origin size quota slot
       threshold world position))
 
@@ -45020,7 +45025,7 @@ theorem residual_affordable_confinement_probability_le_predecessor_cost {A : Typ
         exact found ⟨l, fixed other same l eligible⟩)
       rw [empty, measure_empty]
       exact zero_le
-  refine (measure_mono included).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum each).trans ?_))
+  refine (measure_mono included).trans ((measure_iUnion_le _).trans ((tsum_le_tsum each).trans ?_))
   have measured (first : ℕ) : Measurable (fun world => cost (runPrefix first program world).run) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) cost
   rw [← lintegral_tsum (fun first => (measured first).aemeasurable)]
@@ -45371,11 +45376,11 @@ theorem residual_crossing_unpaid_post_cap_probability_le_short_predecessor_charg
     origin size quota slot threshold gate).trans ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   let packet := (runPrefix position program world).run
   change (if gate position first l packet then _ else 0) ≤ _
@@ -45433,10 +45438,10 @@ theorem residual_crossing_unpaid_post_cap_probability_le_saturated_predecessor_c
     rw [ScalarEquationWork.selectedBytes, read]
     exact small
   refine (measure_mono included).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine (measure_iUnion_le _).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply le_min
   · apply OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program) (event first l)
@@ -45480,12 +45485,12 @@ theorem residual_crossing_unpaid_post_cap_probability_le_saturated_predecessor_c
       simpa only [show position - first - 1 = offset by dsimp only [position]; omega] using crossing
     have measured (position : ℕ) : Measurable (fun world => score position (runPrefix position program world).run) :=
       OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score position)
-    refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun position =>
+    refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum (fun position =>
       residual_crossing_indexed_read_le_charge program dummy allocated origin size quota slot threshold gate position first l)).trans ?_))
     rw [← lintegral_tsum (fun position => (measured position).aemeasurable)]
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     change score position packet ≤ if 2^68 + 2^65 ≤ ScalarLogWork.bytes packet.2 ∧ short l (runPrefix first program world).run
@@ -45531,7 +45536,7 @@ theorem residual_crossing_rank_window_tail_paid_le_suffix_of_floor {A : Type}
   refine le_trans ?_ (mul_le_mul' suffix le_rfl)
   unfold paid residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases present : position ∈ positions
   · rw [Set.indicator_of_mem present]
@@ -45916,7 +45921,7 @@ theorem residual_crossing_matching_integral_of_exact_rank_window_tail_deficits {
         residualCrossingLaterCharge program dummy allocated origin size slot threshold position packet)
         ((ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * price))
   have paidWithin (world : World) : paid world ≤ budget world := by
-    refine (ENNReal.tsum_le_tsum (fun position => min_le_right (score position world) (cost position world))).trans ?_
+    refine (tsum_le_tsum (fun position => min_le_right (score position world) (cost position world))).trans ?_
     unfold cost budget
     rw [ENNReal.tsum_mul_right]
     exact (mul_le_mul' (ScalarLogWork.program_bytes program world) (le_rfl : price ≤ price)).trans le_self_add
@@ -46124,7 +46129,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_uncovered_shortfalls {A 
   apply residual_crossing_matching_integral_le_bytes_of_first_positive_funded_deficits program dummy allocated origin size slot threshold
   refine (lintegral_mono (fun world => ?_)).trans reserve
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let cost := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * ((22 : ENNReal)/2^136)
@@ -46269,7 +46274,7 @@ theorem residual_crossing_matching_integral_le_bytes_of_rounded_deficits {A : Ty
   apply residual_crossing_matching_integral_le_bytes_of_first_positive_funded_deficits program dummy allocated origin size slot threshold
   refine (lintegral_mono (fun world => ?_)).trans reserve
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   rw [← residual_crossing_later_charge_eq_packet_joint_sum program dummy allocated origin size slot threshold world position]
@@ -46301,7 +46306,7 @@ theorem residual_crossing_rounded_deficits_le_post_positive_bytes {A : Type}
     (mul_le_mul' le_rfl selectedBound)
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside]
@@ -46338,7 +46343,7 @@ theorem residual_crossing_matching_integral_le_bytes_add_rounded_excess {A : Typ
     threshold (upper - before)
   refine le_trans (b := upper) ((lintegral_mono (fun world => ?_)).trans estimate) le_add_tsub
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   rw [← residual_crossing_later_charge_eq_packet_joint_sum program dummy allocated origin size slot threshold world position]
@@ -46453,7 +46458,7 @@ theorem residual_crossing_matching_integral_of_rank_window_with_slack {A : Type}
         unfold rate
         rw [← mul_assoc, mul_comm (selected position : ENNReal)]
         exact mul_le_mul' castBound le_rfl
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [ENNReal.tsum_add, ENNReal.tsum_mul_right]
   refine (add_le_add straddleBound (mul_le_mul' selectedBound (le_rfl : rate ≤ rate))).trans ?_
   have excess : full - cap ≤ 2^13 := by
@@ -46537,7 +46542,7 @@ theorem residual_crossing_matching_integral_of_uncovered_discounted_tail_work {A
   change (∑' position, _) ≤ work world * price
   unfold work
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   change ((if residualCrossingInRankWindow packet then 0 else
@@ -46619,7 +46624,7 @@ theorem residual_crossing_matching_integral_of_extended_window_first_positive_re
       (add_le_add (add_le_add straddleBound paid) le_rfl)
     unfold residualSelectedPositionBytes deficit
     rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases live : position ∈ after
     · have startsAfter : cap ≤ ScalarLogWork.bytes (packet position).2 :=
@@ -46772,7 +46777,7 @@ theorem residual_crossing_matching_integral_of_uncovered_discounted_post_cap_wor
     change (∑' position, _) ≤ crossing world + work world * price
     unfold crossing work
     rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     let charge := residualCrossingLaterCharge program dummy allocated origin size slot threshold position packet
@@ -47044,7 +47049,7 @@ private theorem residual_crossing_program_probability_of_short_post_cap_excess {
       (∑' position, ∑' first, ∑' l : Fin 6, term position first l world) ≤
         (∑' position, cost position world) + (∑' position, excess position world) := by
     rw [← ENNReal.tsum_add]
-    exact ENNReal.tsum_le_tsum (localBound world)
+    exact tsum_le_tsum (localBound world)
   refine (lintegral_mono perWorld).trans ?_
   rw [lintegral_add_left costsMeasured]
   apply add_le_add ?_ budget
@@ -47262,7 +47267,7 @@ theorem residual_crossing_program_probability_of_integer_exceptional_quote_short
   apply residual_crossing_program_probability_of_discounted_exceptional_quote_excess_budget program dummy allocated origin
     size quota slot threshold
   refine (lintegral_mono (fun world => ?_)).trans budget
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply iSup_le
   intro first
@@ -47335,7 +47340,7 @@ theorem residual_crossing_program_probability_of_twenty_exceptional_post_cap_req
           (if low position l world then term position first l world else 0) ≤ capped first l := by
         unfold term capped
         split_ifs <;> first | exact le_rfl | exact zero_le
-      refine (ENNReal.tsum_le_tsum (fun first => ENNReal.tsum_le_tsum (localBound first))).trans ?_
+      refine (tsum_le_tsum (fun first => tsum_le_tsum (localBound first))).trans ?_
       rw [residual_crossing_later_score_eq_sup program dummy allocated origin size slot threshold world position capped (by
         intro first l live inactive
         apply live
@@ -47508,7 +47513,7 @@ theorem residual_crossing_program_probability_of_discounted_exceptional_quote_bu
   apply residual_crossing_program_probability_of_low_unread_short_predecessor_budget program dummy allocated origin
     size quota slot threshold
   refine (lintegral_mono (fun world => ?_)).trans budget
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change (∑' first, ∑' l : Fin 6, item position first l world) ≤ quoted position world
   rw [residual_crossing_later_score_eq_sup program dummy allocated origin size slot threshold world position
@@ -47603,7 +47608,7 @@ theorem residual_crossing_program_probability_of_uncovered_discounted_post_cap_w
         rw [ite_eq_right startsAfter]
         exact zero_le
     change (∑' position, charge position) ≤ suffixBudget world + (∑' position, discounted position) * price
-    refine (ENNReal.tsum_le_tsum each).trans ?_
+    refine (tsum_le_tsum each).trans ?_
     simp only [ENNReal.tsum_add, localCost, ENNReal.tsum_mul_right]
     apply add_le_add ?_ le_rfl
     unfold suffixBudget
@@ -47656,8 +47661,9 @@ theorem residual_crossing_program_probability_of_survival_capped_post_cap_work {
         (∑' position, ∫⁻ world, payment position world ∂law) + (∑' position, ∫⁻ world, excess position world ∂law) := by
     rw [residual_crossing_post_cap_probability_eq_conditional_first_hits program dummy allocated origin size slot threshold,
       ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [← lintegral_add_left (measured position)]
     apply lintegral_mono
     intro world
@@ -47789,7 +47795,7 @@ theorem residual_crossing_matching_integral_le_bytes_add_uncovered_discounted_ex
   apply lintegral_mono
   intro world
   apply mul_le_mul' ?_ le_rfl
-  exact ENNReal.tsum_le_tsum (fun position => Nat.cast_le.mpr
+  exact tsum_le_tsum (fun position => Nat.cast_le.mpr
     (residual_crossing_rounded_deficit_le_uncovered_discounted_work program dummy allocated origin size slot
       threshold world position))
 
@@ -47975,7 +47981,7 @@ theorem residual_crossing_matching_integral_of_discounted_selected_work {A : Typ
     (∫⁻ world, residualCrossingMatchingProgramCharge program dummy allocated origin size slot threshold world ∂law) ≤
       ∫⁻ world, (ScalarLogWork.bytes (run program world).run.2 : ENNReal) * ((22 : ENNReal)/2^136) ∂law := by
   apply residual_crossing_matching_integral_le_bytes_of_packet_shortfalls program dummy allocated origin size slot threshold
-  refine (lintegral_mono (fun world => ENNReal.tsum_le_tsum (fun position => ?_))).trans work
+  refine (lintegral_mono (fun world => tsum_le_tsum (fun position => ?_))).trans work
   exact Nat.cast_le.mpr (residual_crossing_packet_shortfall_le_discounted_selected_bytes program dummy allocated origin
     size slot threshold world position)
 
@@ -48049,13 +48055,13 @@ theorem residual_crossing_matching_integral_le_bytes_of_discounted_budget {A : T
         Measurable.tsum (byteMeasured pos first))).aemeasurable),
       lintegral_tsum (fun first => (Measurable.tsum (byteMeasured _ first)).aemeasurable),
       lintegral_tsum (fun l => (byteMeasured _ _ l).aemeasurable)]
-    exact ENNReal.tsum_le_tsum (fun pos => ENNReal.tsum_le_tsum (fun first => ENNReal.tsum_le_tsum (each pos first)))
+    exact tsum_le_tsum (fun pos => tsum_le_tsum (fun first => tsum_le_tsum (each pos first)))
   have bytes (world : World) :
       (∑' pos, ∑' first, ∑' l : Fin 6, byteTerm pos first l world) ≤
         residualSelectedPositionBytes program world (paidAt world) * coefficient := by
     unfold residualSelectedPositionBytes
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro pos
     by_cases inside : pos ∈ paidAt world
     · rw [Set.indicator_of_mem inside]
@@ -48327,7 +48333,7 @@ theorem residual_crossing_matching_integral_of_unpaid_discounted_work {A : Type}
       ∫⁻ world, (ScalarLogWork.bytes (run program world).run.2 : ENNReal) * ((22 : ENNReal)/2^136) ∂law := by
   classical
   apply residual_crossing_matching_integral_le_bytes_of_packet_shortfalls program dummy allocated origin size slot threshold
-  refine (lintegral_mono (fun world => ENNReal.tsum_le_tsum (fun position => ?_))).trans work
+  refine (lintegral_mono (fun world => tsum_le_tsum (fun position => ?_))).trans work
   apply Nat.cast_le.mpr
   let packet := (runPrefix position program world).run
   change residualCrossingPacketShortfall program dummy allocated origin size slot threshold position packet ≤
@@ -48588,8 +48594,8 @@ theorem small_posterior_residual_read_probability {A : Type} (program : Program 
   let replay := OracleProgram.prefix_replay position program
   rw [show {world | ∃ first l r, SmallPosteriorResidualRead program dummy allocated origin size first position l r world} =
     ⋃ first, ⋃ l, events first l by ext world; simp [events]]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun first =>
-    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun l =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun first =>
+    (measure_iUnion_le _).trans (tsum_le_tsum (fun l =>
       OracleFiberOuterBound.score_bound replay (events first l) (score first l)
         (small_posterior_residual_read_conditional program dummy allocated origin size quota first position l))))).trans ?_)
   have measured (first : ℕ) (l : Fin 6) :
@@ -48611,7 +48617,7 @@ private theorem small_posterior_residual_program_probability {A : Type} (program
     (runPrefix position program world).run : ENNReal) * ((1 : ENNReal)/2^134)
   change law {world | ∃ position, world ∈ events position} ≤ _
   rw [show {world | ∃ position, world ∈ events position} = ⋃ position, events position by ext world; simp]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun position =>
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun position =>
     small_posterior_residual_read_probability program dummy allocated origin size quota position)).trans ?_)
   change (∑' position, ∫⁻ world, charge position world ∂law) ≤ _
   have measured (position : ℕ) : Measurable (charge position) :=
@@ -48947,11 +48953,13 @@ private theorem residual_crossing_program_probability_le_charge {A : Type} (prog
       (NativeFinalNoNearbyColumns.event_measurable program dummy allocated origin.primitive (17 + l.val) first)
   change _ ≤ ∫⁻ world, (∑' first, ∑' l, charge first l world) ∂law
   rw [lintegral_tsum (fun first => (Measurable.tsum (measured first)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   rw [lintegral_tsum (fun l => (measured first l).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
+  dsimp only
   unfold charge
   rw [lintegral_indicator (NativeFinalNoNearbyColumns.event_measurable program dummy allocated origin.primitive (17 + l.val) first)]
   exact le_rfl
@@ -49015,9 +49023,9 @@ theorem residual_crossing_program_charge_le_window {A : Type} (program : Program
     (slot : Fin 6) (threshold : Fin 6 → Input → ENNReal) (world : World) :
     residualCrossingProgramCharge program dummy allocated origin size slot threshold world ≤
       residualCrossingProgramWindow program dummy allocated origin size slot threshold world := by
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   exact Set.indicator_le_indicator
     (residual_crossing_trace_charge_le_window program dummy allocated origin size slot first l (threshold l) world)
@@ -50065,7 +50073,7 @@ theorem private_reference_nonpaying_residual_le_observed_crossing_charge {Memory
     next dummy allocated origin size quota).trans (lintegral_mono (fun execution => ?_))
   apply iSup_mono
   intro fuel
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   exact residual_crossing_later_charge_le_observed
     (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
@@ -50246,7 +50254,7 @@ theorem residual_local_crossing_probability_le_later_charge {A : Type}
       if residualCrossingPacketInWorkBand band packet then
         residualCrossingLaterCharge program dummy allocated origin size band threshold position packet
       else 0)
-  refine ((measure_mono cover).trans ((measure_iUnion_le _).trans (ENNReal.tsum_le_tsum each))).trans ?_
+  refine ((measure_mono cover).trans ((measure_iUnion_le _).trans (tsum_le_tsum each))).trans ?_
   rw [← lintegral_tsum (fun band => (Measurable.tsum (measured band)).aemeasurable)]
   apply lintegral_mono
   intro world
@@ -50254,7 +50262,7 @@ theorem residual_local_crossing_probability_le_later_charge {A : Type}
     ∑' position, residualLocalCrossingScore program dummy allocated origin size threshold position
       (runPrefix position program world).run
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   by_cases selected : ∃ band, residualCrossingPacketInWorkBand band packet
@@ -50320,7 +50328,7 @@ theorem residual_local_crossing_first_band_window_charge_of_matching_bound {A : 
   refine le_trans ?_ (gated.symm.le.trans head)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   change (if residualCrossingInRankWindowBelow cap packet then
@@ -50427,8 +50435,9 @@ theorem residual_local_crossing_probability_of_extended_window_with_active_reser
   have splitCharge (world : World) : (∑' position, charge position world) ≤ head world + tail world := by
     unfold head tail
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     split_ifs
     · rw [add_zero]
       exact bounded position world
@@ -50475,7 +50484,7 @@ theorem residual_local_crossing_probability_of_extended_window_with_active_reser
         (add_le_add (add_le_add straddleBound paid) le_rfl)
       unfold residualSelectedPositionBytes deficit
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases live : position ∈ after
       · have startsAfter : cap ≤ ScalarLogWork.bytes (packet position).2 :=
@@ -50719,7 +50728,7 @@ private theorem residual_local_crossing_probability_le_suffix_add_deficit_of_flo
       (floor world) (fun _ member => member)) le_rfl)
     unfold residualSelectedPositionBytes
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases present : position ∈ positions
     · rw [Set.indicator_of_mem present]
@@ -50739,7 +50748,7 @@ private theorem residual_local_crossing_probability_le_suffix_add_deficit_of_flo
   refine le_trans (b := (∑' position, min (score position world) (cost position world)) +
       ∑' position, (score position world - cost position world)) ?_ (add_le_add (paid world) le_rfl)
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   rcases le_total (score position world) (cost position world) with covered | excess
   · rw [min_eq_left covered, tsub_eq_zero_of_le covered, add_zero]
@@ -51003,8 +51012,9 @@ theorem residual_local_crossing_shortfall_budget_of_weighted_count {A : Type}
     change _ ≤ (∑' position, (residualLocalCrossingShortfallWeight program dummy allocated origin size threshold
       position (runPrefix position program world).run : ENNReal)) * (2 : ENNReal)^15
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [mul_comm]
     exact_mod_cast residual_local_crossing_shortfall_le_weighted_bytes program dummy allocated origin size
       threshold position (runPrefix position program world).run
@@ -51766,7 +51776,7 @@ private theorem residual_first_read_test_le_logged_bytes {A : Type}
         score, ScalarEquationWork.selectedBytes]
       rw [NativeFinalColumnOverlapLifetime.raw_conditional program first world early read (test early)]
       exact priced early
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   apply lintegral_mono
@@ -52077,7 +52087,7 @@ theorem residual_local_crossing_keyed_shortfalls_le_window {A : Type}
   refine le_trans (b := (2 : ENNReal)^53 * ∑' position, payment position) ?_
     (mul_le_mul' le_rfl (windowed_first_read_bytes_le program world floor upper))
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let shortfall := residualLocalCrossingShortfall program dummy allocated origin size threshold position packet
@@ -52358,8 +52368,8 @@ theorem residual_crossing_hits_at_conditional_le_later_charge {A : Type}
     · have empty : fixed first l = ∅ := Set.eq_empty_iff_forall_notMem.mpr (fun _ member => ordered member.1)
       rw [empty, measure_empty]
       exact zero_le
-  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun first =>
-    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (bounded first)))).trans ?_))
+  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum (fun first =>
+    (measure_iUnion_le _).trans (tsum_le_tsum (bounded first)))).trans ?_))
   exact (residual_crossing_later_score_eq_sup program dummy allocated origin size slot threshold world position term
     (fun _ _ live zero => live (le_antisymm ((min_le_left _ _).trans (le_of_eq zero)) zero_le))).le
 
@@ -52956,7 +52966,7 @@ theorem residual_local_crossing_retained_excess_integral_le_frame_integral {A : 
   intro packet hits survival firstHit active
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -53411,7 +53421,7 @@ theorem residual_local_crossing_size17_one_unread_integral_le_window_price {A : 
   refine le_trans (b := (∑' position, window position) * ((1173 : ENNReal)/2^145)) ?_
     (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   by_cases active : eligible packet ∧ ResidualActiveQuoteUnreadCreditClass program dummy allocated origin size threshold
@@ -53493,7 +53503,7 @@ theorem residual_local_crossing_small_max_unread_integral_le_window_price {A : T
   refine le_trans (b := (∑' position, window position) * ((6891 : ENNReal)/2^145)) ?_
     (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   by_cases active : eligible packet ∧ covered position packet
@@ -53546,7 +53556,7 @@ theorem residual_local_crossing_small_max_unread_class_sum_le_window_price {A : 
   change (∑' position, term (0, 1) position (runPrefix position program world).run) +
     (∑' position, term (1, 2) position (runPrefix position program world).run) ≤ _
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let inGroup := fun (c : Fin 6 × Fin 7) => ResidualActiveQuoteUnreadCreditClass program dummy allocated origin size threshold position packet
@@ -53630,7 +53640,7 @@ theorem residual_local_crossing_affordable_unread_class_sum_le_window_price {A :
     (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
   change (∑' c, ∑' position, term c position (runPrefix position program world).run) ≤ _
   rw [ENNReal.tsum_comm, ← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let selected := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
@@ -53690,7 +53700,7 @@ theorem residual_local_crossing_paid_unread_class_sum_le_window_price {A : Type}
     (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
   change (∑' c, ∑' position, term c position (runPrefix position program world).run) ≤ _
   rw [ENNReal.tsum_comm, ← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let selected := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
@@ -53832,7 +53842,7 @@ theorem residual_local_crossing_shared_excess_in_band_le_slack_price {A : Type}
   refine le_trans (b := (∑' position, window position) * price) ?_
     (mul_le_mul' (windowed_first_read_bytes_le program world lower upper) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let bytes := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
@@ -53907,7 +53917,7 @@ theorem residual_crossing_indexed_packet_integral_le_fixed_size_rank_charge {A :
   refine le_trans ?_ (by simpa only [cost, ite_true] using rank)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let term := residualCrossingTraceWeight program dummy allocated origin size band threshold position first l packet *
@@ -54016,7 +54026,7 @@ theorem residual_local_crossing_shared_excess_in_band_le_confinement {A : Type}
       exact ENNReal.tsum_comm
     change _ ≤ ∑' first, ∑' l : Fin 6, ∑' position, score first l position (runPrefix position program world).run
     rw [commute]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     let bytes := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
@@ -54088,9 +54098,9 @@ theorem residual_local_crossing_shared_excess_in_band_le_confinement {A : Type}
       · exact zero_le
     · rw [ite_eq_right live]
       exact zero_le
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     by_cases permitted : compatible l
     · have confinement := residual_crossing_indexed_packet_integral_le_fixed_size_rank_charge program dummy allocated origin size
@@ -54172,7 +54182,7 @@ theorem residual_local_crossing_gated_probability_le_score {A : Type}
         rw [same] at passing
         exact allowed passing)
       simp only [cond_apply observed, empty, measure_empty, mul_zero, zero_le]
-  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum charge).trans ?_))
+  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum charge).trans ?_))
   have measured (position : ℕ) : Measurable (fun world => score position (packet position world)) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score position)
   rw [← lintegral_tsum (fun position => (measured position).aemeasurable)]
@@ -54242,7 +54252,7 @@ theorem residual_local_crossing_gated_probability_le_survival_score {A : Type}
       simp only [cond_apply observed, empty, measure_empty, mul_zero, zero_le]
   refine (measure_mono cover).trans ?_
   rw [← iUnion_disjointed, measure_iUnion (disjoint_disjointed hits) (MeasurableSet.disjointed measuredHits)]
-  refine (ENNReal.tsum_le_tsum charge).trans ?_
+  refine (tsum_le_tsum charge).trans ?_
   have measured (position : ℕ) : Measurable (fun world => score position (packet position world)) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score position)
   rw [← lintegral_tsum (fun position => (measured position).aemeasurable)]
@@ -54462,7 +54472,7 @@ theorem residual_local_crossing_stopped_window_bytes_le_logged {A : Type}
   classical
   unfold residualLocalCrossingStoppedWindowBytes residualSelectedPositionBytes
   refine le_trans ?_ (windowed_first_read_bytes_le program world cutoff cap)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   by_cases used : cutoff ≤ ScalarLogWork.bytes (runPrefix position program world).run.2 ∧
@@ -54580,7 +54590,7 @@ theorem residual_local_crossing_window_probability_le_stopped_payment_add_excess
     intro world
     change _ ≤ (∑' position, paid position world) + ∑' position, excess position world
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases active : eligible (packet position world)
     · simpa only [paid, excess, packet, active, ite_true] using
@@ -54723,7 +54733,7 @@ theorem residual_local_crossing_window_probability_on_le_stopped_payment_add_exc
     intro world
     change _ ≤ (∑' position, paid position world) + ∑' position, excess position world
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases active : eligible (packet position world)
     · simpa only [paid, excess, packet, active, ite_true] using
@@ -54797,7 +54807,7 @@ theorem residual_local_crossing_window_probability_le_direct_payment_add_excess 
     intro world
     change _ ≤ (∑' position, paid position world) + ∑' position, excess position world
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases active : eligible (packet position world)
     · simpa only [paid, excess, packet, active, ite_true] using
@@ -54856,7 +54866,7 @@ theorem residual_local_crossing_window_probability_le_direct_payment_add_quote_e
     size quota threshold cutoff cap ((3313 : ENNReal)/2^145)).trans (add_le_add le_rfl ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   by_cases inside : eligible packet
@@ -56196,10 +56206,10 @@ theorem residual_local_unpaid_post_cutoff_probability_le_grouped_charge {A : Typ
     rintro ⟨fits, enough⟩
     exact unpaid ⟨band, first, offset, l, r, fits, above, enough, crossing⟩
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine (measure_iUnion_le _).trans ?_
-  exact ENNReal.tsum_le_tsum fun l =>
+  exact tsum_le_tsum fun l =>
     residual_local_crossing_two_gate_predecessor_probability_le_min program dummy allocated origin size quota threshold
       (fun _ packet => cap ≤ ScalarLogWork.bytes packet.2) (fun index packet => ¬ prefixPaid index packet) first l
 
@@ -56505,7 +56515,7 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
     · rintro ⟨fits, enough⟩
       exact unpaid (Or.inl (Or.inl ⟨band, first, offset, l, r, fits, above, enough, crossing⟩))
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   apply le_min
   · refine (measure_mono ?_).trans
@@ -56517,7 +56527,7 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
     obtain ⟨_, _, _, _, _, confined, _, _, _⟩ := crossing.2
     exact ⟨within, l, allowed, trivial, confined⟩
   · refine (measure_iUnion_le _).trans ?_
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     let lateGate := fun position packet =>
       cap ≤ ScalarLogWork.bytes packet.2 ∧ residualCrossingInRankWindowBelow terminalCap packet ∧
@@ -56565,11 +56575,11 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
       rw [lintegral_tsum (fun position => (Measurable.tsum (fun band =>
         OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
           (attemptCharge position band))).aemeasurable)]
-      exact ENNReal.tsum_le_tsum fun position => by
+      exact tsum_le_tsum fun position => by
         rw [lintegral_tsum (fun band =>
           (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
             (attemptCharge position band)).aemeasurable)]
-        exact ENNReal.tsum_le_tsum fun _ => lintegral_mono fun _ => le_rfl
+        exact tsum_le_tsum fun _ => lintegral_mono fun _ => le_rfl
     have original := residual_local_crossing_two_gate_predecessor_probability_le_min program dummy allocated origin size quota
       residualQuoteCrossingThreshold lateGate eligible first l
     have includeOriginal : event first l ⊆ {world | eligible l (runPrefix first program world).run ∧
@@ -56579,8 +56589,8 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
     have bound := (measure_mono includeOriginal).trans original
     apply le_min
     · apply le_min (bound.trans (min_le_left _ _))
-      refine attemptBound.trans (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position =>
-        ENNReal.tsum_le_tsum fun band => ?_)
+      refine attemptBound.trans (lintegral_mono fun world => tsum_le_tsum fun position =>
+        tsum_le_tsum fun band => ?_)
       dsimp only
       by_cases active : attemptGate first l band position (runPrefix position program world).run
       · simp only [attemptCharge, capped, ite_eq_left active, le_rfl]
@@ -56608,8 +56618,8 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
       · exact (loosePresent ⟨present.2.2, present.1.1, present.1.2.1⟩).elim
       · exact zero_le
       · exact le_rfl
-    refine (lintegral_mono (fun world => ENNReal.tsum_le_tsum fun position =>
-      ENNReal.tsum_le_tsum fun band => dominate position band world)).trans ?_
+    refine (lintegral_mono (fun world => tsum_le_tsum fun position =>
+      tsum_le_tsum fun band => dominate position band world)).trans ?_
     have measured (band : Fin 6) (position : ℕ) : Measurable (loose band position) := by
       have pred : MeasurableSet {world | eligible l (runPrefix first program world).run} :=
         OracleProgramHistory.event_measurable (OracleProgram.prefix_replay first program) (fun packet _ => eligible l packet)
@@ -56629,7 +56639,7 @@ theorem residual_local_unpaid_bounded_work_probability_le_quoted_support_charge 
           ∑' band : Fin 6, ∑' position, loose band position world := ENNReal.tsum_comm
     simp_rw [swapped]
     rw [lintegral_tsum (fun band => (Measurable.tsum (measured band)).aemeasurable)]
-    exact ENNReal.tsum_le_tsum fun band =>
+    exact tsum_le_tsum fun band =>
       residual_crossing_packet_tail_integral_le_band_size_rank_charges program dummy allocated origin size quota band
         residualQuoteCrossingThreshold first l cap terminalCap (eligible l)
 
@@ -56680,10 +56690,10 @@ theorem residual_local_unpaid_post_cutoff_probability_le_activation_charge {A : 
     rintro ⟨fits, enough⟩
     exact unpaid ⟨band, first, offset, l, r, fits, above, enough, crossing⟩
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine (measure_iUnion_le _).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply le_min
   · let gate := fun world => ∃ offset, cap ≤ ScalarLogWork.bytes
@@ -56714,8 +56724,9 @@ theorem residual_local_crossing_probability_le_survival_charge {A : Type}
           (prior {other | ∀ j < position, other ∉ hits j}) ∂law := by
   intro hits
   rw [residual_local_crossing_probability_eq_first_hits program dummy allocated origin size threshold]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [measure_eq_lintegral_conditional_fiber (OracleProgram.prefix_replay position program)
     (disjointed hits position) (MeasurableSet.disjointed
       (residual_local_crossing_hits_at_measurable program dummy allocated origin size threshold) position)]
@@ -56816,8 +56827,9 @@ theorem residual_local_crossing_probability_le_stopped_payment_add_exact_deficit
     (∑' position, ∫⁻ world, payment position world ∂law) +
       ∑' position, ∫⁻ world, charge position world - payment position world ∂law
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [← lintegral_add_left (measured position)]
   apply lintegral_mono
   intro world
@@ -56860,8 +56872,9 @@ theorem residual_local_crossing_probability_le_full_payment_add_exact_deficit {A
   refine le_trans (b := (∑' position, ∫⁻ world, payment (packet position world) ∂law) +
     ∑' position, ∫⁻ world, deficit position world ∂law) ?_ ?_
   · rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [← lintegral_add_left (measured position)]
     exact lintegral_mono (fun world => le_add_tsub)
   · apply add_le_add _ le_rfl
@@ -56963,7 +56976,7 @@ theorem residual_local_crossing_probability_le_stopped_payment_add_first_hit_def
   intro hits alive cost payment charge
   refine (residual_local_crossing_probability_le_stopped_payment_add_exact_deficit program dummy allocated origin
     size threshold price).trans (add_le_add le_rfl ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -58149,7 +58162,7 @@ theorem residual_crossing_indexed_mixed_integral_le_confinement_count {A : Type}
   refine le_trans (b := ∫⁻ world, (∑' position, weighted position world) ∂law) ?_ ?_
   · apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     change (@ite ENNReal (gate position packet) (Classical.propDecidable _)
@@ -58309,7 +58322,7 @@ theorem residual_crossing_indexed_mixed_integral_le_framed_charge {A : Type}
     have window := windowed_first_read_bytes_le program world floor cap
     refine le_trans (b := (∑' position, pay position) * width⁻¹) ?_ ?_
     · rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := (runPrefix position program world).run
       by_cases active : gate position packet
@@ -58484,7 +58497,7 @@ theorem residual_local_crossing_shared_excess_in_band_le_mixed_byte_confinement 
       exact ENNReal.tsum_comm
     change _ ≤ ∑' first, ∑' l : Fin 6, ∑' position, score first l position (runPrefix position program world).run
     rw [commute]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     let bytes := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
@@ -58562,9 +58575,9 @@ theorem residual_local_crossing_shared_excess_in_band_le_mixed_byte_confinement 
       · exact zero_le
     · rw [ite_eq_right live]
       exact zero_le
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     by_cases permitted : compatible l
     · have confinement := residual_crossing_indexed_packet_integral_le_mixed_framed_charge program dummy allocated origin size
@@ -58694,7 +58707,7 @@ theorem residual_shared_unread_credit_integral_le_offlane_charge_add_remainder {
   intro offlane active excess lower upper compatible term
   rw [residual_shared_unread_credit_integral_eq_offlane_partition program dummy allocated origin size
     minimumUnread cutoff cap c survival charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro band
   apply add_le_add
   · have bandBound := residual_local_crossing_shared_excess_in_band_le_mixed_byte_confinement
@@ -58831,9 +58844,9 @@ theorem residual_shared_unread_credit_single_band_le_ranked_confinement_price {A
         (selected : ENNReal) * residualSharedUnreadCreditRankedConfinementPrice cutoff cap c band l
           (ScalarLogWork.bytes packet.2 + selected))
   refine le_trans (b := ∑' first, ∑' l : Fin 6, ∫⁻ world, bytes first world * price l first world ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     apply lintegral_mono
     intro world
@@ -59013,7 +59026,7 @@ theorem residual_shared_unread_credit_single_band_le_ranked_log_bytes {A : Type}
   intro world
   dsimp only
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply residual_selected_bytes_mul_antitone_price_le_log_sum
   intro i j ordered
@@ -59043,7 +59056,7 @@ theorem residual_shared_unread_credit_single_band_le_logged_confinement_price {A
   change (∑' l : Fin 6, ∑ byte ∈ Finset.range logged,
     residualSharedUnreadCreditRankedConfinementPrice cutoff cap c band l byte) ≤ (logged : ENNReal) * ∑' l, uniform l
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   calc
     _ ≤ ∑ _ ∈ Finset.range logged, uniform l := by
@@ -59159,7 +59172,7 @@ theorem residual_shared_unread_credit_integral_le_sum_band_min {A : Type}
     ite_eq_right (fun live => live.2.2.mp (present position packet live.1))
   rw [residual_shared_unread_credit_integral_eq_offlane_partition program dummy allocated origin size
     0 cutoff cap c survival charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro band
   change (∫⁻ world, (∑' position, let packet := (runPrefix position program world).run
     @ite ENNReal (active position packet ∧ residualCrossingPacketInWorkBand band packet ∧
@@ -59429,7 +59442,7 @@ theorem residual_shared_unread_credit_integral_le_retained_slack {A : Type}
   rw [residual_retained_request_cost_sum_eq_normalized program retained measurable excess bounded]
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases kept : world ∈ retained position
   · rw [Set.indicator_of_mem kept, Set.indicator_of_mem kept]
@@ -59506,7 +59519,7 @@ theorem residual_shared_unread_credit_integral_le_retained_work_above_posterior_
     refine le_trans (b := (∑' position, selected position) * (price / floor)) ?_
       (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases survives : world ∈ retained position
     · rw [Set.indicator_of_mem survives]
@@ -59778,7 +59791,7 @@ theorem residual_shared_unread_credit_integral_le_retained_work_by_payment_fract
     refine le_trans (b := (∑' position, selected position) * (fraction / 1273)) ?_
       (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases survives : world ∈ retained position
     · rw [Set.indicator_of_mem survives]
@@ -59928,7 +59941,7 @@ theorem residual_shared_unread_credit_integral_le_retained_request_fraction {A :
   rw [residual_retained_request_cost_sum_eq_normalized program retained measurable cost bounded]
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases kept : world ∈ retained position
   · rw [Set.indicator_of_mem kept, Set.indicator_of_mem kept]
@@ -60370,7 +60383,7 @@ theorem residualRetainedUnreadCreditShortfall_integral_eq_on_framed_runs {A : Ty
       ∫⁻ world in low ∩ {world | cutoff + 1273 ≤ ScalarLogWork.bytes (run program world).run.2}, shortfall world ∂law := by
   intro shortfall
   exact residualRetainedUnreadCreditIntegral_eq_on_framed_runs_of_le program dummy allocated origin size
-    threshold cutoff cap retained low measured included shortfall (fun _ => ENNReal.tsum_le_tsum fun _ => tsub_le_self)
+    threshold cutoff cap retained low measured included shortfall (fun _ => tsum_le_tsum fun _ => tsub_le_self)
 
 /-- Suffix bytes cover the paid part once. The remaining charge is the exact request-level shortfall. -/
 theorem residualRetainedUnreadCreditFractionWork_le_suffix_add_shortfall {A : Type}
@@ -60523,7 +60536,7 @@ theorem residual_shared_unread_credit_integral_sum_le_retained_request_fraction 
   have measured (c : Fin 6 × Fin 7) (position : ℕ) : Measurable (kept c position) :=
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (fraction c position)).indicator (measurable position)
-  refine (ENNReal.tsum_le_tsum fun c =>
+  refine (tsum_le_tsum fun c =>
     residual_shared_unread_credit_integral_le_retained_request_fraction
       program dummy allocated origin size threshold cutoff cap c retained measurable charge scoreBound survivalBound).trans ?_
   have filtered : residualRetainedUnreadCreditFractionIntegral program dummy allocated origin size threshold cutoff cap retained =
@@ -60557,7 +60570,7 @@ theorem residual_shared_unread_credit_integral_sum_le_retained_request_fraction 
   intro world
   change (∑' c, ∑' position, kept c position world) ≤ _
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases survives : world ∈ retained position
   · let packet := (runPrefix position program world).run
@@ -61515,7 +61528,7 @@ theorem residual_retained_byte_allocation_le_reserve_add_shortfall {A : Type}
   let debt := fun position => cost position - (bytes position : ENNReal) * rate
   calc
     _ ≤ ∑' position, (selected position * rate + debt position) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases inside : eligible position
       · rw [show selected position = (bytes position : ENNReal) from ite_eq_left inside]
@@ -62047,7 +62060,7 @@ theorem residual_adjusted_cost_le_retained_reserve_add_survival_window {A : Type
   intro rate
   refine (residual_adjusted_cost_le_retained_reserve_add_shortfall program dummy allocated origin size threshold cutoff cap
     retained price reserve reserveMeasured retainedMeasured low lowMeasured included).trans ?_
-  refine add_le_add le_rfl (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => ?_)
+  refine add_le_add le_rfl (lintegral_mono fun world => tsum_le_tsum fun position => ?_)
   by_cases survives : world ∈ retained position
   · simp only [Set.indicator_of_mem survives]
     exact residual_adjusted_retained_read_shortfall_le_survival_window program dummy allocated origin size
@@ -62121,7 +62134,7 @@ theorem residual_adjusted_cost_le_retained_reserve_add_survival_window_with_byte
   intro rate
   refine (residual_adjusted_cost_le_retained_reserve_add_survival_window program dummy allocated origin size
     threshold cutoff cap retained price reserve reserveMeasured retainedMeasured low lowMeasured included).trans ?_
-  refine add_le_add le_rfl (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => ?_)
+  refine add_le_add le_rfl (lintegral_mono fun world => tsum_le_tsum fun position => ?_)
   by_cases survives : world ∈ retained position
   · simp only [Set.indicator_of_mem survives]
     by_cases reached : cutoff ≤ ScalarLogWork.bytes (run program world).run.2
@@ -62226,12 +62239,12 @@ theorem residual_adjusted_cost_le_retained_reserve_add_survival_window_by_byte_b
         · exact Set.indicator_of_notMem survives _
     _ ≤ ∑' i, ∫⁻ world in band i, remaining world ∂law := lintegral_iUnion_le band remaining
     _ ≤ _ := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro i
       apply lintegral_mono_ae
       filter_upwards [ae_restrict_mem (bandMeasured i)] with world inBand
       unfold remaining
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases survives : world ∈ retained position
       · simp only [Set.indicator_of_mem survives]
@@ -62492,12 +62505,12 @@ theorem residual_adjusted_cost_le_retained_reserve_add_adjusted_work_bands {A I 
         · rw [show cost position world = 0 from Set.indicator_of_notMem survives _, zero_tsub]
     _ ≤ ∑' i, ∫⁻ world in band i, remaining world ∂law := lintegral_iUnion_le band remaining
     _ ≤ _ := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro i
       apply lintegral_mono_ae
       filter_upwards [ae_restrict_mem (bandMeasured i)] with world member
       unfold remaining
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases survives : world ∈ retained position
       · by_cases reached : cutoff ≤ ScalarLogWork.bytes (run program world).run.2
@@ -62934,7 +62947,7 @@ theorem residual_adjusted_packet_cost_sum_le_first_crossing_window {A : Type}
           (residualAdjustedQuotePosteriorThreshold c)
           (residualAdjustedQuoteWorkWindow cutoff cap c band).1 (residualAdjustedQuoteWorkWindow cutoff cap c band).2 world) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro offset
   let position := first + offset + 1
   let packet := (runPrefix position program world).run
@@ -63263,7 +63276,7 @@ theorem residual_adjusted_owned_sum_le_weighted_window {A : Type}
             (law[|{other | (runPrefix position program other).run = packet}]) confined := by
   classical
   intro confined owns qualifies coefficient
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro offset
   let position := first + offset + 1
   let packet := (runPrefix position program world).run
@@ -63692,7 +63705,7 @@ theorem residualRetainedUnreadCreditAdjustedCost_le_sum_decoded_predecessor_scor
     threshold cutoff cap retained price c]
   change (∫⁻ world, (∑' owner, ∑' offset, term owner offset world) ∂law) ≤ _
   rw [lintegral_tsum fun owner => (Measurable.tsum (measured owner)).aemeasurable]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   obtain ⟨band, first, l⟩ := owner
   split_ifs with compatible
@@ -64077,8 +64090,9 @@ theorem residualRetainedUnreadCreditAdjustedCost_le_integral_realized_reads {A :
   intro c _
   rw [← residual_sum_realized_confined_charges_eq_integral_by_read program dummy allocated origin size threshold cutoff cap
     retained price c]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
+  dsimp only
   split_ifs
   · exact min_le_left _ _
   · exact zero_le
@@ -64113,7 +64127,7 @@ theorem residualRetainedUnreadCreditAdjustedCost_le_selected_mixed_quote {A : Ty
   rw [residualRetainedUnreadCreditAdjustedCost_eq_selected_joint_quote]
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -64167,7 +64181,7 @@ theorem residual_retained_weighted_band_charges_le_live_sup {I : Type} [Countabl
   let largest := ⨆ i, ⨆ _ : 0 < share i, charge i
   calc
     _ ≤ ∑' i, largest * share i := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro i
       by_cases live : 0 < share i
       · exact mul_le_mul' (le_iSup_of_le i (le_iSup_of_le live le_rfl)) le_rfl
@@ -64285,7 +64299,7 @@ theorem residual_adjusted_retained_read_band_sum_eq_weighted_joint_quote {A I : 
             (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * ((3313 : ENNReal)/2^145) ≤ 1))
       · exact zero_le
     calc
-      _ ≤ ∑' i, joint * share i packet := ENNReal.tsum_le_tsum fun i => mul_le_mul' (bounded i) le_rfl
+      _ ≤ ∑' i, joint * share i packet := tsum_le_tsum fun i => mul_le_mul' (bounded i) le_rfl
       _ = joint * (∑' i, share i packet) := ENNReal.tsum_mul_left
       _ ≤ joint * 1 := mul_le_mul' le_rfl
         (residual_retained_band_share_sum_le_one (posterior packet) (retained position)
@@ -64400,7 +64414,7 @@ theorem residual_adjusted_retained_read_band_sum_le_mixed_quote_charge {A I : Ty
     cutoff cap retained price retainedMeasured band bandMeasured disjoint]
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -64842,7 +64856,7 @@ theorem residual_band_weighted_joint_quote_charge_le_share_weighted_mixed_cap {A
   dsimp only
   let cost := fun i => residualRetainedUnreadCreditAdjustedPacketCost program dummy allocated origin size threshold cutoff cap
     retained (price i) c position packet
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro i
   by_cases live : 0 < share i
   swap
@@ -64897,7 +64911,7 @@ theorem residual_adjusted_retained_read_band_sum_le_share_weighted_mixed_quote_c
     cutoff cap retained price retainedMeasured band bandMeasured disjoint]
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -65731,7 +65745,7 @@ theorem residual_band_prefix_spent_le_support_reserve {A I : Type} [Countable I]
       ∫⁻ world in low, reserve world ∂law := by
   unfold residualBandPrefixSpent
   refine le_trans (b := ∑' i, ∫⁻ world in band i, low.indicator reserve world ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro i
     apply lintegral_mono_ae
     filter_upwards [ae_restrict_mem (bandMeasured i)] with world member
@@ -65746,7 +65760,7 @@ theorem residual_band_prefix_spent_le_support_reserve {A I : Type} [Countable I]
         ((mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl).trans
           (funds i world member live))
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases survives : world ∈ retained position
       · rw [Set.indicator_of_mem survives]
@@ -65991,7 +66005,7 @@ theorem residual_adjusted_retained_read_band_sum_le_active_retained_quote {A I :
     cutoff cap retained price retainedMeasured band bandMeasured disjoint]
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let accept := fun (packet : (Program A ⊕ A) × List NativeTranscript.Observation) =>
     ¬ ResidualDecodedCoveredLongDraw packet ∧
@@ -66062,7 +66076,7 @@ theorem residual_adjusted_retained_read_band_sum_le_tariff_active_retained_quote
           retained (price i) c position packet) (runPrefix position program world).run ∂law
   calc
     _ ≤ ∑' i, ∑ c ∈ classes, ∑' position, quote i c position := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro i
       have singleton : Pairwise (fun j k : Unit => Disjoint (band i) (band i)) := by
         intro j k different
@@ -66301,7 +66315,7 @@ theorem residual_band_prefix_spending_and_quote_le_active_base_caps {A : Type}
   change (∑' slot, ∫⁻ world in band slot, (∑' position, spent slot position world) ∂law) +
     (∑' slot, ∫⁻ world in band slot, (∑' position, due slot position world) ∂law) ≤ _
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro slot
   have measured : Measurable (fun world => ∑' position, due slot position world) :=
     Measurable.tsum fun position =>
@@ -66312,7 +66326,7 @@ theorem residual_band_prefix_spending_and_quote_le_active_base_caps {A : Type}
   intro world
   dsimp only
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases live : world ∈ retained position
   · simpa only [spent, due, quote, classes, Set.indicator_of_mem live] using
@@ -66727,13 +66741,14 @@ theorem residual_prefix_paid_active_quote_add_credit_le_mixed_joint {A : Type}
   apply Finset.sum_le_sum
   intro c _
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [← ENNReal.tsum_add]
   calc
     _ ≤ ∑' slot, ∫⁻ world, let packet := (runPrefix position program world).run
           (event position packet).indicator (fun _ => amount slot c position packet) world ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro slot
       refine (residual_retained_quote_integral_add_credit_le_mixed_joint program dummy allocated origin size
         threshold cutoff cap retained (band slot) price (extra slot) c position
@@ -66863,14 +66878,15 @@ theorem residual_active_quote_credit_le_actual_prefix_spent {A : Type}
       exact ENNReal.tsum_comm
     _ ≤ _ := by
       unfold residualBandPrefixSpent
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro slot
+      dsimp only
       rw [residual_retained_lintegral_swap_class_and_read (law.restrict (band slot)) classes (credited slot)
         (fun c position => (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
           (awarded slot c position)).indicator (retainedMeasured position))]
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases survives : world ∈ retained position
       · simp only [credited, Set.indicator_of_mem survives]
@@ -67144,7 +67160,7 @@ theorem residual_active_joint_quote_owner_integral_le_live_discounted_window {A 
     refine le_trans (b := (∑' position, selected position) * (rate world / (width : ENNReal))) ?_
       (mul_le_mul' (windowed_first_read_bytes_le program world floor window.2) le_rfl)
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases member : world ∈ event position
     · rw [Set.indicator_of_mem member]
@@ -67507,11 +67523,11 @@ theorem residual_prefix_paid_active_band_retained_charge_antitone {A : Type}
   intro low high order
   unfold residualPrefixPaidActiveBandRetainedCharge
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro slot
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases member : world ∈ retained position
   · rw [Set.indicator_of_mem member, Set.indicator_of_mem member]
@@ -67546,11 +67562,11 @@ theorem residual_band_prefix_spent_mono {A I : Type}
     Monotone (residualBandPrefixSpent program dummy allocated origin size threshold cutoff cap retained price band) := by
   intro low high order
   unfold residualBandPrefixSpent
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro i
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases member : world ∈ retained position
   · rw [Set.indicator_of_mem member, Set.indicator_of_mem member]
@@ -67594,11 +67610,11 @@ theorem residual_prefix_paid_active_band_retained_charge_le_uncovered {A : Type}
         retained price prefixPrice := by
   unfold residualPrefixPaidActiveBandRetainedCharge residualPrefixPaidUncoveredBandRetainedCharge
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro slot
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases member : world ∈ retained position
   · rw [Set.indicator_of_mem member, Set.indicator_of_mem member]
@@ -67829,7 +67845,7 @@ theorem residual_active_read_allocation_le_reserve_add_shortfall
   let selected := fun position => if 0 < cost position then bytes position else 0
   calc
     _ ≤ ∑' position, (selected position * rate + (cost position - bytes position * rate)) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases active : 0 < cost position
       · rw [show selected position = bytes position from ite_eq_left active]
@@ -68049,7 +68065,7 @@ theorem residual_discounted_quote_owner_sum_le_prefix_charges {A : Type}
   · apply Finset.sum_le_sum
     intro c _
     rw [lintegral_tsum (fun owner => (measured c owner).aemeasurable)]
-    exact ENNReal.tsum_le_tsum fun owner =>
+    exact tsum_le_tsum fun owner =>
       residual_discounted_quote_owner_window_le_prefix_charge program dummy allocated origin size quota cutoff cap c owner
   · exact (lintegral_finsetSum classes (fun c _ => Measurable.tsum (measured c))).ge
 
@@ -68179,7 +68195,7 @@ theorem residual_discounted_quote_owner_sum_le_tail_budgets {A : Type}
         residualDiscountedQuoteOwnerTailBudget program allocated cutoff cap c owner := by
   apply Finset.sum_le_sum
   intro c _
-  exact ENNReal.tsum_le_tsum fun owner => residual_discounted_quote_owner_window_le_tail_budget
+  exact tsum_le_tsum fun owner => residual_discounted_quote_owner_window_le_tail_budget
     program dummy allocated origin size quota cutoff cap c owner
 
 open ProbabilityTheory in
@@ -68456,7 +68472,7 @@ theorem residual_discounted_quote_tail_sum_le_split_budgets {A : Type}
         residualDiscountedQuoteOwnerSplitBudget program allocated cutoff cap c owner (pivot c owner) := by
   apply Finset.sum_le_sum
   intro c _
-  exact ENNReal.tsum_le_tsum fun owner =>
+  exact tsum_le_tsum fun owner =>
     residual_discounted_quote_owner_tail_budget_le_split program allocated cutoff cap c owner (pivot c owner)
 
 /-- Count the compatible predecessor and continuation support pairs in each work band. -/
@@ -68688,7 +68704,7 @@ theorem residual_discounted_quote_owner_live_window_sum_le_live_tail_budgets {A 
           retained price prefixPrice c owner := by
   apply Finset.sum_le_sum
   intro c _
-  exact ENNReal.tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_live_tail_budget
+  exact tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_live_tail_budget
     program dummy allocated origin size quota threshold cutoff cap retained price prefixPrice c owner
 
 /-- Zeroing the work off the realized-quote event intersects each actual work tail with that event. -/
@@ -68883,7 +68899,7 @@ theorem residual_active_mixed_quote_bytes_le_read_window {A : Type}
       ((min cap (ScalarLogWork.bytes (run program world).run.2) - cutoff : ℕ) : ENNReal) := by
   classical
   refine le_trans ?_ (windowed_first_read_bytes_le program world cutoff cap)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let bytes := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal)
@@ -69084,7 +69100,7 @@ theorem residual_mixed_quote_owner_integral_le_realized_byte_price {A : Type}
   intro world
   dsimp only
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   by_cases member : world ∈ event position packet
@@ -69157,7 +69173,7 @@ theorem residual_realized_joint_quote_byte_price_le_live_window {A I : Type}
     apply mul_le_mul' _ le_rfl
     refine le_trans (b := ∑' position, selected position) ?_
       (windowed_first_read_bytes_le program world floor window.2)
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases pays : world ∈ event position ∧ 0 < amount position (packet position)
     · obtain ⟨indexed, i, positive⟩ := active position world pays.2
@@ -69391,7 +69407,7 @@ theorem residual_mixed_joint_class_budget_le_sum_best_owner_budgets {A : Type}
             (fun world => owned owner position (runPrefix position program world).run)) _
           exact ((OracleExecutionLaw.score_measurable replay (owned owner position)).indicator selectedMeasured).aemeasurable
   rw [partition]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   apply le_min
   swap
@@ -70708,7 +70724,7 @@ theorem residual_returned_byte_charge_le_summed_crossings {A : Type}
   intro confined committed bound
   rw [residual_returned_byte_charge_eq_summed_crossing_slices program dummy allocated origin first left threshold positive
     early occupied occupiedMeasured reaches charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   exact residual_returned_byte_crossing_charge_le_exact_occupancy program dummy allocated origin size quota
     first crossing.val left threshold crossing.property early occupied occupiedMeasured charge
@@ -70758,7 +70774,7 @@ theorem residual_short_first_read_charge_le_strict_crossings {A : Type}
       program world early first crossing threshold ordered selected (short world member) hit, hit⟩
   rw [residual_returned_byte_charge_eq_crossing_slices_of_cover program dummy allocated origin first left threshold
     early (Set.Ioi first) occupied occupiedMeasured cover charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   exact residual_returned_byte_crossing_charge_le_exact_occupancy program dummy allocated origin size quota
     first crossing.val left threshold crossing.property.le early occupied occupiedMeasured charge
@@ -70959,7 +70975,7 @@ theorem residual_mixed_quote_owner_realized_byte_budget_le_discounted_confinemen
           retained price prefixPrice c owner position packet * residualMixedQuoteUnreadDiscount packet ∂law := by
   intro confined
   rw [residual_mixed_quote_owner_realized_byte_budget_eq_continuation_posterior]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let cost := fun packet =>
     residualMixedQuoteOwnerContinuationPrice program dummy allocated origin size threshold cutoff cap
@@ -71525,14 +71541,16 @@ theorem residual_mixed_quote_literal_frame_charges_le_read_window {A : Type}
       (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) 0
   refine le_trans (b := (∑' position, ∑ c ∈ classes, ∑' owner, bytes c owner position) * rate) ?_ ?_
   · rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [Finset.sum_mul]
     apply Finset.sum_le_sum
     intro c _
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro owner
+    dsimp only
     unfold term bytes
     dsimp only
     split_ifs with paid
@@ -71698,14 +71716,16 @@ theorem residual_mixed_quote_joint_charges_le_literal_window_add_narrow {A : Typ
   refine le_trans (b := (∑' position, ∑ c ∈ classes, ∑' owner, selected c owner position) *
     ((units : ENNReal)/2^145)) ?_ ?_
   · rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [Finset.sum_mul]
     apply Finset.sum_le_sum
     intro c _
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro owner
+    dsimp only
     unfold selected affordable
     split_ifs with active
     · exact min_le_right _ _
@@ -71776,13 +71796,14 @@ theorem residual_mixed_quote_narrow_literal_frame_charge_le_confined_excess {A :
     ∑' position, ∑ c ∈ classes, ∑' owner, ∫⁻ world in confined owner, restricted c owner position world ∂law
   rw [lintegral_tsum fun position => (Finset.measurable_sum _ fun c _ =>
     Measurable.tsum fun owner => measured c owner position).aemeasurable]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [lintegral_finsetSum _ (fun c _ => Measurable.tsum fun owner => measured c owner position)]
   apply Finset.sum_le_sum
   intro c _
   rw [lintegral_tsum fun owner => (measured c owner position).aemeasurable]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   by_cases ordered : owner.2.1 < position
   · let cost := fun packet =>
@@ -72031,13 +72052,14 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_variable_allowance_ad
         ∑' position, ∑ c ∈ classes, ∑' owner, excess position c owner) ?_
         (add_le_add (mul_le_mul' priceBound le_rfl) le_rfl)
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
+      dsimp only
       rw [Finset.sum_mul, ← Finset.sum_add_distrib]
       apply Finset.sum_le_sum
       intro c _
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro owner
       by_cases member : world ∈ confined owner
       · rw [show cost c owner position world = charge c owner position (runPrefix position program world).run
@@ -72145,11 +72167,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_frame_cutoff_budget {
   intro world
   dsimp only
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   by_cases member : world ∈ confined owner ∩ {current | short c owner current}
   · rw [Set.indicator_of_mem member, Set.indicator_of_mem member]
@@ -72235,13 +72257,14 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_ex
       change _ ≤ (∑' position, ∑ c ∈ classes, ∑' owner, priced world position c owner) * allowance world +
         ∑' position, ∑ c ∈ classes, ∑' owner, excess position c owner
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
+      dsimp only
       rw [Finset.sum_mul, ← Finset.sum_add_distrib]
       apply Finset.sum_le_sum
       intro c _
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro owner
       by_cases member : world ∈ confined owner
       · rw [show cost c owner position world = charge c owner position (runPrefix position program world).run
@@ -72314,11 +72337,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_cu
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   by_cases member : world ∈ confined owner
   · rw [Set.indicator_of_mem member]
@@ -72382,11 +72405,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_mi
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   have fits := (residual_mixed_quote_frame_allowance_floor_le_iff_minimum_units_le c
     (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix owner.2.1 program world).run + 1024)
@@ -72445,11 +72468,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_in
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   by_cases member : world ∈ confined owner
   · rw [Set.indicator_of_mem member]
@@ -73031,13 +73054,14 @@ theorem residual_capped_posterior_continuation_le_read_window {A : Type}
       refine le_trans (b := (∑' position, ∑ c ∈ classes, ∑' owner, priced position c owner) *
         rate) ?_ (mul_le_mul' window le_rfl)
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
+      dsimp only
       rw [Finset.sum_mul]
       apply Finset.sum_le_sum
       intro c _
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro owner
       let packet := (runPrefix position program world).run
       by_cases eligible : admitted c owner position
@@ -73135,11 +73159,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_of
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   by_cases member : world ∈ confined owner
   · rw [Set.indicator_of_mem member]
@@ -73211,11 +73235,11 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_ta
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   apply mul_le_mul' le_rfl
   apply tsub_le_tsub_right
@@ -73272,13 +73296,14 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_active_reserve_add_sh
   unfold activeBytes shortBytes
   simp_rw [← ENNReal.tsum_mul_right]
   rw [← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable), ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [Finset.sum_mul, ← Finset.sum_add_distrib]
   apply Finset.sum_le_sum
   intro c _
   rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   let needed := (residualMixedQuoteFrameMinimumUnits c (width owner world) : ENNReal)/2^145
   have triangle : needed - allowance world ≤ (tariff - allowance world) + (needed - tariff) := by
@@ -73480,7 +73505,7 @@ theorem residual_priced_short_frame_bytes_le_conditional_work_tails {A : Type}
         monotone_nat_of_le_succ fun position =>
           (Nat.le_add_right _ _).trans (prefix_next_bytes_le program world position)
       refine le_trans ?_ (windowed_first_read_bytes_le program world (lower (past world).run) cap)
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases positive : 0 < amount position (runPrefix position program world).run
       · have details := residual_mixed_quote_owner_amount_pos_details program dummy allocated origin size threshold
@@ -73819,7 +73844,7 @@ theorem residual_priced_short_frame_bytes_le_conditional_occupancy {A : Type}
   apply lintegral_mono
   intro world
   apply mul_le_mul' le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs <;> exact le_rfl
@@ -73876,7 +73901,7 @@ theorem residual_priced_short_frame_bytes_le_offlane_occupancy {A : Type}
     · simp only [ite_eq_left small, one_mul]
       simp_rw [← ENNReal.tsum_mul_left]
       rw [← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := (runPrefix position program world).run
       by_cases active : 0 < amount position packet
@@ -74468,7 +74493,7 @@ theorem residual_short_first_read_offlane_occupancy_le_debit_weighted_crossings 
   intro first left thresholdBytes occupied confined committed
   rw [residual_short_first_read_offlane_occupancy_eq_strict_crossing_posteriors program dummy allocated origin
     size threshold cutoff cap retained price prefixPrice c owner early count byte charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   apply lintegral_mono
   intro world
@@ -74526,7 +74551,7 @@ theorem residual_short_first_read_offlane_occupancy_sum_le_debit_weighted_window
     exact residual_short_first_read_offlane_occupancy_le_debit_weighted_crossings program dummy allocated origin
       size threshold cutoff cap retained price prefixPrice c owner early count byte charge
   rw [← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   let projected := Classical.choose (OraclePrefixTrace.packet_projection program first crossing.val crossing.property.le)
   have projection (world : World) :
@@ -74609,7 +74634,7 @@ theorem residual_single_unread_short_first_read_1023_charge_le_exact_ranked_wind
       size threshold cutoff cap retained price prefixPrice c owner early byte single charge
   simp_rw [termEq]
   rw [← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   let projected := Classical.choose (OraclePrefixTrace.packet_projection program first crossing.val crossing.property.le)
   have projection (world : World) :
@@ -74681,7 +74706,7 @@ theorem residual_short_first_read_offlane_occupancy_le_strict_crossings {A : Typ
   intro first left thresholdBytes occupied confined committed bound
   rw [residual_short_first_read_offlane_occupancy_eq_strict_crossing_posteriors program dummy allocated origin
     size threshold cutoff cap retained price prefixPrice c owner early count byte charge]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro crossing
   apply lintegral_mono
   intro world
@@ -75655,7 +75680,7 @@ theorem residual_first_band_all_offlane_strata_le_run_work {A : Type}
   intro owner past confined selected charge occupied
   let rate : ENNReal := 11 / 2^136
   refine le_trans (b := ∑' first, ∫⁻ world, (selected (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · exact ENNReal.tsum_le_tsum fun first =>
+  · exact tsum_le_tsum fun first =>
       residual_first_band_all_offlane_strata_le_predecessor_work program dummy allocated origin size quota
         threshold cutoff cap retained price prefixPrice benchmark first upper continuation within total
         (strata first) (eligible first)
@@ -75711,7 +75736,7 @@ theorem residual_first_band_all_offlane_strata_le_committed_output_work {A : Typ
   have calibrated : (∑ support : Fin 6, pairRate support) ≤ rate :=
     residual_first_band_offlane_committed_output_coefficient_le_six
   refine le_trans (b := ∑' first, ∫⁻ world, (debit (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support : Fin 6, ∫⁻ world,
       (debit (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -75779,7 +75804,7 @@ theorem residual_first_band_multi_unread_offlane_strata_le_run_work {A : Type}
   have calibrated : (∑ support : Fin 6, pairRate support) ≤ rate :=
     residual_first_band_multi_unread_offlane_coefficient_le_three
   refine le_trans (b := ∑' first, ∫⁻ world, (selected (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support : Fin 6, ∫⁻ world,
       (selected (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -75847,7 +75872,7 @@ theorem residual_first_band_zero_offlane_four_unread_strata_le_run_work {A : Typ
   have calibrated : (∑ support ∈ (Finset.univ : Finset (Fin 6)).filter (fun support => support.val ≤ 2), pairRate support) ≤ rate :=
     residual_first_band_zero_offlane_four_unread_coefficient_le_one
   refine le_trans (b := ∑' first, ∫⁻ world, (selected (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support ∈ (Finset.univ : Finset (Fin 6)).filter (fun support => support.val ≤ 2), ∫⁻ world,
       (selected (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -75915,7 +75940,7 @@ theorem residual_first_band_endpoint_support_offlane_strata_le_run_work {A : Typ
   have calibrated : (∑ support ∈ ({0, 5} : Finset (Fin 6)), pairRate support) ≤ rate :=
     residual_first_band_endpoint_support_offlane_coefficient_le_two
   refine le_trans (b := ∑' first, ∫⁻ world, (selected (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support ∈ ({0, 5} : Finset (Fin 6)), ∫⁻ world,
       (selected (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -76005,7 +76030,7 @@ theorem residual_first_band_8192_byte_offlane_strata_le_run_work {A : Type}
     simpa only [pairRate, residualFirstBandOfflanePairCoefficient, castFrame] using
       residual_first_band_offlane_8192_byte_coefficient_le_one
   refine le_trans (b := ∑' first, ∫⁻ world, (selected (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support : Fin 6, ∫⁻ world,
       (selected (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -76074,7 +76099,7 @@ theorem residual_first_band_all_offlane_strata_le_committed_read_work {A : Type}
   have calibrated : (∑ support : Fin 6, pairRate support) ≤ rate :=
     residual_first_band_offlane_committed_read_coefficient_le_five
   refine le_trans (b := ∑' first, ∫⁻ world, (debit (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support : Fin 6, ∫⁻ world,
       (debit (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -76176,12 +76201,12 @@ theorem residual_first_band_large_or_multi_unread_offlane_strata_le_committed_re
     ∑ stratum ∈ strata first support, charge support stratum.1 stratum.2 (past first world).run *
       (law[|{other | (past first other).run = (past first world).run}])
         (confined first support ∩ occupied first support stratum byte) ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine (Finset.sum_subset (Finset.subset_univ supports) (fun support _ outside => ?_)).ge
     simp only [absent first support outside, Finset.sum_empty, lintegral_zero, Finset.sum_const_zero]
   refine le_trans (b := ∑' first, ∫⁻ world, (debit (past first world).run : ENNReal) * rate ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     refine le_trans (b := ∑ support ∈ supports, ∫⁻ world,
       (debit (past first world).run : ENNReal) * pairRate support ∂law) ?_ ?_
@@ -76637,8 +76662,9 @@ theorem residual_capped_offlane_tail_le_first_band_charge {A : Type}
     term first band support byte world ∂law) ≤ _
   unfold residualFirstBandOfflaneChargeBy
   simp only [and_true]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   rw [Finset.sum_eq_single_of_mem 0 (Finset.mem_univ _)]
   swap
   · intro band _ wrong
@@ -76791,7 +76817,7 @@ theorem residual_first_band_full_offlane_charge_le_descending_work {A : Type}
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (pairPrice support)
   refine le_trans (b := ∑' first, ∑ support : Fin 6, ∫⁻ world, pairPrice support (past first world).run ∂law) ?_ ?_
   · unfold residualFirstBandOfflaneChargeBy
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     apply Finset.sum_le_sum
     intro support _
@@ -76902,7 +76928,7 @@ theorem residual_first_band_full_offlane_charge_le_work_of_small_cap {A : Type}
   refine le_trans (b := ∑' first, ∫⁻ world,
       (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run : ENNReal) *
         coefficient ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     have bound := residual_first_band_all_offlane_strata_le_predecessor_work_of_coefficient program dummy allocated
       origin size quota threshold cutoff cap retained price prefixPrice benchmark first cap continuation coefficient
@@ -76981,7 +77007,7 @@ theorem residual_first_band_all_count_charge_le_work_of_window_coefficient {A : 
     if ScalarLogWork.bytes packet.2 + selected < cap then selected else 0
   refine le_trans (b := ∑' first, ∫⁻ world, (debit (runPrefix first program world).run : ENNReal) *
     coefficient ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     let lower := max cutoff (2^68)
     have bound := residual_first_band_all_count_strata_le_predecessor_work program dummy allocated
@@ -77445,7 +77471,7 @@ theorem residual_first_band_large_or_multi_unread_continuation_charge_le_offlane
       retained price prefixPrice ((benchmark : ENNReal)/2^145) strata includeEndpoints := by
   classical
   unfold residualFirstBandLargeOrMultiUnreadContinuationCharge residualFirstBandLargeOrMultiUnreadOfflaneCharge
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   apply Finset.sum_le_sum
   intro support _
@@ -77580,7 +77606,7 @@ theorem residual_positive_short_frame_tails_le_first_band_charge {A : Type}
       exact zero_le
   refine le_trans (b := ∑ c ∈ classes, ∑' owner : Fin 6 × ℕ × Fin 6,
       ∑ count ∈ Finset.Icc minimumCount c.2.val, cost (c, count) owner)
-    (Finset.sum_le_sum fun c _ => ENNReal.tsum_le_tsum (each c)) ?_
+    (Finset.sum_le_sum fun c _ => tsum_le_tsum (each c)) ?_
   rw [← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable)]
   have packed (owner) :
       (∑ c ∈ classes, ∑ count ∈ Finset.Icc minimumCount c.2.val, cost (c, count) owner) =
@@ -77758,13 +77784,14 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_reserve_max_read_wind
       unfold bytes
       rw [← ENNReal.tsum_mul_right, ← Summable.tsum_finsetSum (fun _ _ => ENNReal.summable),
         ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
+      dsimp only
       rw [Finset.sum_mul, ← Finset.sum_add_distrib]
       apply Finset.sum_le_sum
       intro c _
       rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro owner
       let needed := (residualMixedQuoteFrameRate c (width owner world) / (width owner world : ENNReal)) *
         (((1 : ENNReal)/8^c.2.val) * ((1 : ENNReal)/32^offlane position world))
@@ -77817,7 +77844,7 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_reserve_max_read_wind
   intro c _
   simp_rw [ENNReal.tsum_comm (f := fun position owner => term c owner position _)]
   rw [lintegral_tsum (fun owner => (Measurable.tsum fun position => measured c owner position).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   refine le_trans ?_ ((residual_priced_short_frame_bytes_le_offlane_occupancy program dummy allocated
     origin size threshold cutoff cap retained price prefixPrice c owner benchmark (surcharge c)).trans ?_)
@@ -77827,7 +77854,7 @@ theorem residual_mixed_quote_discounted_confinement_sum_le_reserve_max_read_wind
     simp_rw [term_eq]
     by_cases member : world ∈ confined owner
     · simp_rw [Set.indicator_of_mem member, ← ENNReal.tsum_mul_left]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only [positiveBytes, offlane, amount]
       split_ifs <;> exact le_rfl
@@ -77912,7 +77939,7 @@ theorem residual_mixed_quote_narrow_literal_frame_charge_le_conditional_tails {A
   apply Finset.sum_le_sum
   intro c _
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   let short := fun world => width owner world < residualMixedQuoteFrameAllowanceFloor c (benchmark * 256^c.2.val)
   let priced := fun position world =>
@@ -77952,7 +77979,7 @@ theorem residual_mixed_quote_narrow_literal_frame_charge_le_conditional_tails {A
       exact pastMeasured.mul measurable_const
   refine le_trans (b := ∑' position, ∫⁻ world in confined owner,
       (if short world then 1 else 0) * priced position world ∂law) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro position
     apply lintegral_mono
     intro world
@@ -78076,7 +78103,7 @@ theorem residual_prefix_spent_and_active_quote_le_net_spent_add_discounted_confi
   apply add_le_add le_rfl
   apply Finset.sum_le_sum
   intro c _
-  exact ENNReal.tsum_le_tsum fun owner => residual_mixed_quote_owner_realized_byte_budget_le_discounted_confinement
+  exact tsum_le_tsum fun owner => residual_mixed_quote_owner_realized_byte_budget_le_discounted_confinement
     program dummy allocated origin size quota threshold cutoff cap retained price prefixPrice c owner
 
 /-- The fraction of confinement probability remaining after the posterior cap. -/
@@ -78372,11 +78399,11 @@ theorem residual_mixed_quote_narrow_literal_frame_charge_le_decoded_charge {A : 
     residualMixedQuoteDecodedNarrowFrameCharge program dummy allocated origin size threshold cutoff cap
       retained price prefixPrice classes units world := by
   unfold residualMixedQuoteNarrowLiteralFrameCharge residualMixedQuoteDecodedNarrowFrameCharge
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   let packet := (runPrefix position program world).run
   let bytes := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal)
@@ -78443,13 +78470,14 @@ theorem residual_mixed_quote_narrow_literal_frame_charge_le_decoded_read_window 
   refine le_trans (b := (∑' position, ∑ c ∈ classes, ∑' owner, charged c owner position) * ceiling) ?_ ?_
   · unfold residualMixedQuoteDecodedNarrowFrameCharge
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [Finset.sum_mul]
     apply Finset.sum_le_sum
     intro c member
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro owner
     change bytes position * residualMixedQuoteDecodedNarrowFrameRate program dummy allocated origin size threshold cutoff cap
       retained price prefixPrice c owner position units world ≤ charged c owner position * ceiling
@@ -78498,7 +78526,7 @@ theorem residual_mixed_quote_decoded_charge_owner_le_ranked_window {A : Type}
     else 0
   refine le_trans (b := (∑' position, bytes position) * ceiling) ?_ ?_
   · rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases inside : window position
     · have paid : bytes position =
@@ -78546,7 +78574,7 @@ theorem residual_mixed_quote_decoded_charge_integral_le_ranked_windows {A : Type
   apply Finset.sum_le_sum
   intro c member
   rw [ENNReal.tsum_comm]
-  exact ENNReal.tsum_le_tsum fun owner =>
+  exact tsum_le_tsum fun owner =>
     residual_mixed_quote_decoded_charge_owner_le_ranked_window program dummy allocated origin size threshold cutoff cap
       retained price prefixPrice c owner units world (ceiling c owner world) (bounded world c member owner)
 
@@ -79029,9 +79057,9 @@ theorem residual_prefix_spent_and_active_quote_le_net_spent_add_posterior_excess
     apply add_le_add le_rfl
     apply Finset.sum_le_sum
     intro c _
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro owner
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     apply lintegral_mono
     intro world
@@ -79500,7 +79528,7 @@ theorem residual_prefix_spent_and_active_quote_le_net_spent_add_literal_first_ba
     threshold cutoff cap retained price prefixPrice classes benchmark within)
   apply Finset.sum_le_sum
   intro c _
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro owner
   apply Finset.sum_le_sum
   intro count member
@@ -79988,7 +80016,7 @@ theorem residual_mixed_joint_class_budget_le_sum_live_discounted_owner_windows {
   intro work band extra event posterior bound accept quote mixed score
   exact (residual_mixed_joint_class_budget_le_sum_best_owner_budgets program dummy allocated origin size
     threshold cutoff cap retained price prefixPrice c).trans
-    (ENNReal.tsum_le_tsum fun _ => min_le_left _ _)
+    (tsum_le_tsum fun _ => min_le_left _ _)
 
 open ProbabilityTheory in
 open scoped Classical in
@@ -80037,7 +80065,7 @@ theorem residual_prefix_spent_and_active_quote_le_net_spent_add_live_owner_windo
   intro work band extra classes event posterior bound accept quote payment credit spent
   refine (residual_prefix_spent_and_active_quote_le_net_spent_add_best_owner_budgets program dummy allocated
     origin size quota threshold cutoff cap retained price prefixPrice retainedMeasured).trans ?_
-  exact add_le_add le_rfl (Finset.sum_le_sum fun _ _ => ENNReal.tsum_le_tsum fun _ => min_le_left _ _)
+  exact add_le_add le_rfl (Finset.sum_le_sum fun _ _ => tsum_le_tsum fun _ => min_le_left _ _)
 
 open ProbabilityTheory in
 open scoped Classical in
@@ -80078,7 +80106,7 @@ theorem residual_mixed_joint_class_budget_le_sum_discounted_owner_windows {A : T
   intro work band extra event posterior bound accept quote mixed score
   refine (residual_mixed_joint_class_budget_le_sum_live_discounted_owner_windows program dummy allocated origin
     size threshold cutoff cap retained price prefixPrice c).trans ?_
-  exact ENNReal.tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_window
+  exact tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_window
     program dummy allocated origin size threshold cutoff cap retained price prefixPrice c owner
 
 open ProbabilityTheory in
@@ -80130,7 +80158,7 @@ theorem residual_prefix_spent_and_active_quote_le_net_spent_add_owner_windows {A
   apply add_le_add le_rfl
   apply Finset.sum_le_sum
   intro c _
-  exact ENNReal.tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_window
+  exact tsum_le_tsum fun owner => residual_discounted_quote_owner_live_window_le_window
     program dummy allocated origin size threshold cutoff cap retained price prefixPrice c owner
 
 open scoped Classical in
@@ -80159,7 +80187,7 @@ theorem residual_retained_quote_charged_bytes_le_after_predecessor_rank {A : Typ
       ((min (min cap ceiling) (ScalarLogWork.bytes (run program world).run.2) - max cutoff rankFloor : ℕ) : ENNReal) := by
   intro packet cost
   refine le_trans ?_ (windowed_first_read_bytes_le program world (max cutoff rankFloor) (min cap ceiling))
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases active : 0 < cost position
   · have member : world ∈ retained position := by
@@ -80215,7 +80243,7 @@ theorem residual_active_read_shortfall_le_of_bytes_le
       ∑' position, (cost position - bytes position * (reserve / fullWindow)) := by
   intro activeBytes
   have rate : reserve / fullWindow ≤ reserve / activeBytes := ENNReal.div_le_div_left fits reserve
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   exact tsub_le_tsub_left (mul_le_mul' le_rfl rate) _
 
@@ -80271,7 +80299,7 @@ theorem residual_prefix_paid_uncovered_band_retained_charge_le_reserve_add_short
         MeasurableSet.univ available (reserveMeasured.indicator lowMeasured) (cost slot) bytes costMeasured bytesMeasured
         (fun _ _ absent => (absent (Set.mem_univ _)).elim)
   change (∑' slot, ∫⁻ world in band slot, (∑' position, cost slot position world) ∂law) ≤ _
-  refine (ENNReal.tsum_le_tsum bound).trans ?_
+  refine (tsum_le_tsum bound).trans ?_
   rw [ENNReal.tsum_add]
   exact add_le_add (reconstruction_band_reserve_le_low_reserve work workMeasured low lowMeasured reserve) le_rfl
 
@@ -80430,11 +80458,11 @@ theorem residualRetainedUnreadCreditShortfall_integral_le_discounted_score {A : 
   intro posterior active payment
   refine (residualRetainedUnreadCreditShortfall_integral_eq_packet_cost program dummy allocated origin
     size threshold cutoff cap retained measurable price charge chargeEq).le.trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro c
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := (runPrefix position program world).run
   let bytes := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal)
@@ -80708,7 +80736,7 @@ theorem residual_local_crossing_retained_probability_le_budget_of_extended_windo
     refine le_trans (b := (∑' position, selected position) * ((6891 : ENNReal)/2^145)) ?_
       (mul_le_mul' (windowed_first_read_bytes_le program world cutoff cap) le_rfl)
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     by_cases active : eligible packet ∧ ResidualActiveQuoteUnreadCreditDeficit program dummy allocated origin size threshold
@@ -80803,7 +80831,7 @@ theorem residual_local_crossing_retained_probability_le_budget_of_extended_windo
     apply lintegral_mono
     intro world
     unfold deficit
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     have exactFilter : @ite ENNReal (eligible packet) (Classical.propDecidable _)
@@ -81078,7 +81106,7 @@ theorem residual_local_crossing_probability_of_low_work_tiered_stopped_window_ex
       (mul_le_mul' ((windowed_first_read_bytes_le program world cutoff cap).trans
         (Nat.cast_le.mpr (Nat.sub_le_sub_right (min_le_right _ _) _))) le_rfl)
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     by_cases active : eligible packet ∧ ResidualActiveQuoteUnreadCreditDeficit program dummy allocated origin size threshold
@@ -81167,7 +81195,7 @@ theorem residual_local_crossing_probability_of_low_work_tiered_stopped_window_ex
     · apply Or.inr
       have classBound : (∑' c, ∫⁻ world, otherClasses c world ∂law) ≤
           ∑' c, residualSharedUnreadCreditBandBound program allocated cutoff cap c :=
-        ENNReal.tsum_le_tsum fun c => residual_shared_unread_credit_integral_le_sum_band_min
+        tsum_le_tsum fun c => residual_shared_unread_credit_integral_le_sum_band_min
           program dummy allocated origin size quota cutoff cap c survival frameCharge frameBound
       rcases bands with bandBudget | floorBudget | retainedBudget
       · exact classBound.trans bandBudget
@@ -81342,7 +81370,7 @@ theorem residual_local_crossing_probability_of_low_work_tiered_stopped_window_ex
     apply lintegral_mono
     intro world
     unfold deficit
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     have exactFilter : @ite ENNReal (eligible packet) (Classical.propDecidable _)
@@ -82994,7 +83022,7 @@ theorem residual_local_crossing_probability_of_extended_window_unpaid_with_activ
       OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (fun packet =>
         (law[|{other | (runPrefix position program other).run = packet}]) (disjointed hits position))
     rw [lintegral_tsum (fun position => (measured position).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     exact (measure_eq_lintegral_conditional_fiber (OracleProgram.prefix_replay position program) (disjointed hits position)
       (MeasurableSet.disjointed (residual_local_crossing_hits_at_measurable program dummy allocated origin size threshold)
@@ -83003,7 +83031,7 @@ theorem residual_local_crossing_probability_of_extended_window_unpaid_with_activ
     threshold charge live captured (fun position world =>
       (residual_local_crossing_first_hit_conditional_le_survival_charge program dummy allocated origin size quota
         threshold world position).trans (min_le_left _ _)) total ?_
-  refine (lintegral_mono (fun world => ENNReal.tsum_le_tsum fun position => ?_)).trans funded
+  refine (lintegral_mono (fun world => tsum_le_tsum fun position => ?_)).trans funded
   let packet := (runPrefix position program world).run
   by_cases starts : cap ≤ ScalarLogWork.bytes packet.2
   · by_cases paid : ResidualFirstHitRequestPaid dummy allocated origin size packet
@@ -83171,7 +83199,7 @@ theorem residual_local_crossing_gated_deficit_integral_le_probability {A : Type}
       exact ⟨band, first, offset, l, r, allowed, crossing⟩
     · intro i j distinct
       exact (disjoint_disjointed hits distinct).mono Set.inter_subset_left Set.inter_subset_left
-  refine (lintegral_mono (fun world => ENNReal.tsum_le_tsum fun position => ?_)).trans upper
+  refine (lintegral_mono (fun world => tsum_le_tsum fun position => ?_)).trans upper
   let current := packet position world
   change (if eligible position current then
     (law[|{other | packet position other = current}]) (disjointed hits position) -
@@ -83276,7 +83304,7 @@ theorem residual_local_crossing_probability_of_extended_window_unused_payment_bu
         first offset l r (threshold l) world} ≤ ∫⁻ world, (∑' position, charge position (packet position world)) ∂law := by
     rw [residual_local_crossing_probability_eq_first_hits program dummy allocated origin size threshold,
       lintegral_tsum (fun position => (charged position).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     exact (measure_eq_lintegral_conditional_fiber (OracleProgram.prefix_replay position program) (disjointed hits position)
       (MeasurableSet.disjointed (residual_local_crossing_hits_at_measurable program dummy allocated origin size threshold)
@@ -83286,7 +83314,7 @@ theorem residual_local_crossing_probability_of_extended_window_unused_payment_bu
         head world + (boundary world + (paid world + deficit world)) := by
     unfold head boundary paid deficit
     rw [← ENNReal.tsum_add, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let current := packet position world
     change charge position current ≤
@@ -83350,7 +83378,7 @@ theorem residual_local_crossing_probability_of_extended_window_unused_payment_bu
       (mul_le_mul' (residual_selected_position_bytes_le_after_floor program world after cap (fun _ h => h)) le_rfl)
     unfold paid residualSelectedPositionBytes
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases eligible : position ∈ after
     · rw [Set.indicator_of_mem eligible, ite_eq_left (show cap ≤ ScalarLogWork.bytes (packet position world).2 from eligible)]
@@ -83439,7 +83467,7 @@ theorem residual_local_crossing_probability_of_extended_window_unpaid_byte_budge
     unfold work
     dsimp only
     rw [← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := (runPrefix position program world).run
     let gate := cap ≤ ScalarLogWork.bytes packet.2 ∧ ¬ ResidualFirstHitRequestPaid dummy allocated origin size packet
@@ -83519,7 +83547,7 @@ theorem residual_local_crossing_probability_of_unpaid_charge_bound_budget {A : T
       ∫⁻ world, (ScalarLogWork.bytes (run program world).run.2 : ENNReal) * price ∂law := by
   intro price deficit budget
   apply residual_local_crossing_probability_of_unpaid_case_budget program dummy allocated origin size messages threshold
-  refine (ENNReal.tsum_le_tsum (fun position => lintegral_mono ?_)).trans budget
+  refine (tsum_le_tsum (fun position => lintegral_mono ?_)).trans budget
   intro world
   let unpaid := {other | ¬ ResidualFirstHitRequestPaid dummy allocated origin size (runPrefix position program other).run}
   by_cases member : world ∈ unpaid
@@ -83892,7 +83920,7 @@ theorem residual_local_crossing_probability_of_first_score_shortfall_budget {A :
       change _ ≤ (∑' position, (residualLocalCrossingShortfall program dummy allocated origin size threshold
         position (runPrefix position program world).run : ENNReal)) * price
       rw [← ENNReal.tsum_mul_right]
-      exact ENNReal.tsum_le_tsum (fun position =>
+      exact tsum_le_tsum (fun position =>
         residual_local_crossing_deficit_le_shortfall program dummy allocated origin size threshold position world)
     · rw [lintegral_mul_const _ shortfallMeasured, lintegral_mul_const _ prefixMeasured]
       exact mul_le_mul' reserve le_rfl
@@ -85503,7 +85531,7 @@ theorem residual_rank_tail_first_hit_integral_le_suffix_add_deficit {A : Type}
   have split (world : World) : (∑' position, charge position world) ≤ paid world + deficit world := by
     unfold paid deficit
     rw [← ENNReal.tsum_add]
-    exact ENNReal.tsum_le_tsum fun _ => le_add_tsub
+    exact tsum_le_tsum fun _ => le_add_tsub
   have paidBound (world : World) : paid world ≤
       ((ScalarLogWork.bytes (run program world).run.2 - cap : ℕ) : ENNReal) * price := by
     unfold paid payment
@@ -85988,7 +86016,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_rank_tail_de
     exact tsub_le_tsub_right byteBound _
   have refundBound : refund ≤ ∫⁻ world, tail world ∂law :=
     lintegral_mono fun world =>
-      (ENNReal.tsum_le_tsum (g := fun position => payment position world) (fun _ => tsub_le_self)).trans (paidBound world)
+      (tsum_le_tsum (g := fun position => payment position world) (fun _ => tsub_le_self)).trans (paidBound world)
   have refundFinite : refund ≠ ⊤ :=
     ne_top_of_le_ne_top infinite (refundBound.trans (lintegral_mono fun _ => le_add_self))
   have paidMeasured : Measurable paid := Measurable.tsum fun position =>
@@ -86934,7 +86962,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_after_cap_qu
   refine le_trans ?_ (shortfall tape fuel)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs with after
@@ -87223,13 +87251,13 @@ theorem private_reference_reconstruction_failure_probability_128_of_after_cap_di
   refine le_trans ?_ ((budget tape fuel).trans (add_le_add le_rfl ?_))
   · apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
     · exact tsub_le_tsub_right (bound position world) _
     · exact le_rfl
-  · exact lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => tsub_le_tsub_left (bound position world) _
+  · exact lintegral_mono fun world => tsum_le_tsum fun position => tsub_le_tsub_left (bound position world) _
 
 open ProbabilityTheory in
 /-- Returned bytes provide a concrete lower bound for the unassigned suffix credit in the reconstruction budget. -/
@@ -87294,7 +87322,7 @@ theorem residual_rank_tail_selected_output_le_returned_credit {A : Type}
   intro log
   by_cases reached : cap ≤ ScalarLogWork.bytes log
   · rw [Nat.sub_eq_zero_of_le reached, Nat.sub_zero]
-    refine (ENNReal.tsum_le_tsum (g := fun position =>
+    refine (tsum_le_tsum (g := fun position =>
       (selectedOutputBytes OracleProgramMachine.step (runPrefix position program world).run.1 : ENNReal) * price) ?_).trans ?_
     · intro position
       dsimp only
@@ -87383,7 +87411,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_after_cap_ou
     (PrivateCoinByteWork.lifetimeWork code publicData privateData (tape, world)) - straddler world
   let refund := ∫⁻ world, ∑' position, (payment position world - bound position world) ∂law
   have usedFits (world : World) : used world ≤ returned world := by
-    refine (ENNReal.tsum_le_tsum (g := fun position =>
+    refine (tsum_le_tsum (g := fun position =>
       let packet := (runPrefix position program world).run
       if cap ≤ ScalarLogWork.bytes packet.2 then outputPayment position world else 0) ?_).trans
       (residual_rank_tail_selected_output_le_returned_credit program world cap price)
@@ -87594,7 +87622,7 @@ theorem residual_rank_tail_size_nineteen_three_unseen_deficit_le_selected_rate {
       ENNReal.coe_div (by positivity : (2 : NNReal)^134 ≠ 0)] using ENNReal.coe_le_coe.mpr real
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside, Set.indicator_of_mem inside]
@@ -87800,8 +87828,9 @@ theorem residual_rank_tail_tsum_le_positive_count_mul (deficit : ℕ → ENNReal
     (∑' position, deficit position) ≤
       (∑' position, if 0 < deficit position then (1 : ENNReal) else 0) * ceiling := by
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   split_ifs with live
   · simpa only [one_mul] using bounded position
   · rw [nonpos_iff_eq_zero.mp (le_of_not_gt live), zero_mul]
@@ -89077,7 +89106,7 @@ theorem residual_rank_tail_quote_excess_le_shared_suffix_of_raw_cap {A : Type}
     (fun position inside => (bounds position inside).1)) (le_refl gap))
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside, Set.indicator_of_mem inside]
@@ -89706,7 +89735,7 @@ theorem residual_rank_tail_after_cap_deficit_le_realized_quote_excess {A : Type}
   have localBound (position : ℕ) (world : World) : deficit position world ≤ localCharge position world :=
     residual_rank_tail_packet_deficit_le_realized_excess_mul_mass program dummy allocated origin size
       threshold cap retained position world
-  refine (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => localBound position world).trans_eq ?_
+  refine (lintegral_mono fun world => tsum_le_tsum fun position => localBound position world).trans_eq ?_
   have localMeasured (position : ℕ) : Measurable (localCharge position) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (fun p => excess position p * (law[|{other | packet position other = p}]) (event position p))
@@ -89920,7 +89949,7 @@ theorem residual_rank_tail_realized_excess_le_entropy_suffix {A : Type}
       obtain ⟨after, live, fresh, early, target, selected, quote, _, minLength, _⟩ := eligible position inside
       exact ⟨after, live, fresh, early, target, selected, quote, minLength⟩)
   refine le_trans ?_ budget
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside, Set.indicator_of_mem inside]
@@ -89987,8 +90016,9 @@ theorem residual_rank_tail_predecessor_minimum_bytes_le_logged_bytes {A : Type} 
   refine le_trans ?_ (ScalarLogWork.program_bytes program world)
   unfold residualRankTailPredecessorCount ScalarEquationWork.totalBytes
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   split_ifs with ready
   · rw [mul_one]
     exact_mod_cast ready
@@ -90140,7 +90170,7 @@ theorem residual_rank_tail_confinement_with_continuation_le_conditional_min {A :
     exact (measure_mono Set.inter_subset_left).trans
       (NativeFinalNoNearbyColumns.conditional_score program dummy allocated origin.primitive limit size quota position world)
   refine (measure_iUnion_le (fun position => confined position ∩ continuation position)).trans
-    ((ENNReal.tsum_le_tsum bound).trans ?_)
+    ((tsum_le_tsum bound).trans ?_)
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score position)).aemeasurable)]
 
@@ -90162,7 +90192,7 @@ theorem residual_rank_tail_eligible_confinement_probability_le_predecessor_count
   have each (position : ℕ) : law (event position) ≤ ∫⁻ world, score (runPrefix position program world).run ∂law :=
     residual_rank_tail_eligible_confinement_at_le_rate program dummy allocated origin size quota limit position
   change law (⋃ position, event position) ≤ _
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum each).trans ?_)
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable),
     ← lintegral_mul_const _ (residual_rank_tail_predecessor_count_measurable program)]
@@ -90172,8 +90202,9 @@ theorem residual_rank_tail_eligible_confinement_probability_le_predecessor_count
     residualRankTailPredecessorCount program world * NativeFinalNoNearbyColumns.rate limit
   unfold residualRankTailPredecessorCount
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   unfold score eligible
   split_ifs <;> simp
 
@@ -90317,7 +90348,7 @@ theorem residual_rank_tail_after_cap_deficit_le_run_excess_rate {A : Type}
   refine le_trans ?_ (mul_le_mul' (residual_selected_position_bytes_le_after_floor program world positions _ after) (le_refl rate))
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change (event position).indicator (fun _ => cost position) world ≤
     positions.indicator (fun position => (ScalarEquationWork.selectedBytes OracleProgramMachine.step (packet position) : ENNReal))
@@ -90969,9 +91000,9 @@ theorem residual_rank_tail_overflow_integral_le_sum_of_predecessor_shortfalls {A
   classical
   intro cut
   rw [residual_rank_tail_overflow_integral_eq_sum_by_predecessor program dummy allocated origin size threshold cap width]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -91058,7 +91089,7 @@ theorem residual_rank_tail_owned_first_hit_weight_le_confinement {A : Type}
         exact zero_le
     · rw [Set.indicator_of_notMem inside]
       exact zero_le
-  refine (ENNReal.tsum_le_tsum charge).trans ?_
+  refine (tsum_le_tsum charge).trans ?_
   rw [← measure_iUnion ?_ ownedMeasured]
   · apply measure_mono
     intro world inside
@@ -91183,7 +91214,7 @@ theorem residual_rank_tail_predecessor_overflow_probability_le_joint_score {A : 
     rintro world ⟨⟨⟨band, offset, l, r, eligible, crossing⟩, _⟩, _⟩
     exact Set.mem_iUnion.mpr ⟨l, band, offset, r, eligible, crossing⟩
   refine (measure_mono covered).trans ((measure_iUnion_le branch).trans ?_)
-  exact ENNReal.tsum_le_tsum fun l =>
+  exact tsum_le_tsum fun l =>
     residual_local_crossing_gated_predecessor_probability_le_min program dummy allocated origin size quota threshold
       guard first l
 
@@ -91251,7 +91282,7 @@ theorem residual_rank_tail_owned_actual_overflow_le_confinement {A : Type}
     · exact (positive rfl).elim
   refine le_trans ?_ (residual_rank_tail_owned_first_hit_weight_le_confinement
     program dummy allocated origin size threshold cap first retained retainedMeasured weight bounded owner guard reach supported)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -91401,7 +91432,7 @@ theorem residual_rank_tail_owned_first_hit_charge_le_pair_score {A : Type}
         size quota band first offset l (threshold l) world
     · simpa only [here] using residual_crossing_reads_conditional_le_joint_score program dummy allocated origin
         size quota band first offset l (threshold l) world
-  exact included.trans ((measure_iUnion_le pair).trans (ENNReal.tsum_le_tsum bounded))
+  exact included.trans ((measure_iUnion_le pair).trans (tsum_le_tsum bounded))
 
 private theorem residual_rank_tail_owned_actual_overflow_le_replay {A : Type}
     (program : Program A) (dummy : Digest) (allocated : Context)
@@ -91857,7 +91888,7 @@ theorem residual_rank_tail_owned_actual_overflow_le_min {A : Type}
       (law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size threshold cap cut first retained)) := by
   classical
   apply le_min
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro position
     apply lintegral_mono
     intro world
@@ -91868,7 +91899,7 @@ theorem residual_rank_tail_owned_actual_overflow_le_min {A : Type}
         cap cut first retained position world
   · refine le_trans ?_ (residual_rank_tail_owned_actual_overflow_le_confinement
       program dummy allocated origin size threshold cap cut first retained retainedMeasured)
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     apply lintegral_mono
     intro world
@@ -91931,7 +91962,7 @@ theorem residual_rank_tail_owned_actual_overflow_le_guarded_replay_min {A : Type
   classical
   apply le_min
   · unfold residualRankTailGuardedReplayOverflow
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     apply lintegral_mono
     intro world
@@ -91957,7 +91988,7 @@ theorem residual_rank_tail_guarded_replay_overflow_le_replay {A : Type}
         cap cut first position (runPrefix position program world).run ∂law := by
   classical
   unfold residualRankTailGuardedReplayOverflow
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono
   intro world
@@ -91984,7 +92015,7 @@ private theorem residual_rank_tail_actual_overflow_le_owned_sum {A : Type}
   classical
   let owned := residualRankTailOwnedActualOverflow program dummy allocated origin size threshold cap cut
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let hits := residualLocalCrossingHitsAt program dummy allocated origin size threshold
   let event := disjointed hits position ∩
@@ -92049,7 +92080,7 @@ theorem residual_rank_tail_actual_overflow_le_sum_of_guarded_predecessor_min {A 
       (law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size threshold cap cut first retained)) := by
   refine (residual_rank_tail_actual_overflow_le_owned_sum program dummy allocated origin size quota threshold cap cut
     retained).trans ?_
-  exact ENNReal.tsum_le_tsum fun first => residual_rank_tail_owned_actual_overflow_le_guarded_replay_min
+  exact tsum_le_tsum fun first => residual_rank_tail_owned_actual_overflow_le_guarded_replay_min
     program dummy allocated origin size quota threshold cap cut first retained retainedMeasured
 
 /-- Bound the actual overflow by taking the smaller bound separately for
@@ -92071,7 +92102,7 @@ theorem residual_rank_tail_actual_overflow_le_sum_of_predecessor_min {A : Type}
         cap cut first position (runPrefix position program world).run ∂law)
       (law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size threshold cap cut first retained)) := by
   refine (residual_rank_tail_actual_overflow_le_sum_of_guarded_predecessor_min program dummy allocated origin size
-    quota threshold cap cut retained retainedMeasured).trans (ENNReal.tsum_le_tsum fun first => ?_)
+    quota threshold cap cut retained retainedMeasured).trans (tsum_le_tsum fun first => ?_)
   exact min_le_min (residual_rank_tail_guarded_replay_overflow_le_replay program dummy allocated origin size
     threshold cap cut first retained) le_rfl
 
@@ -92386,7 +92417,7 @@ private theorem residual_rank_tail_actual_byte_share_le_frozen_events {A : Type}
   let excess := residualRankTailRealizedExcessAtPacket program dummy allocated origin size threshold cap
   have eventMeas (position : ℕ) (l : Fin 6) (p) : MeasurableSet (event position l p) :=
     residual_rank_tail_frozen_quote_event_measurable program dummy allocated origin size position l p
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   have transported (l : Fin 6) : (∫⁻ world, (event position l (packet position world)).indicator (fun _ => cost position l (packet position world)) world ∂law) =
       ∫⁻ world, cost position l (packet position world) *
@@ -92534,7 +92565,7 @@ private theorem residual_rank_tail_actual_head_le_compatible_pairs {A : Type}
           (residual_rank_tail_eligible_confinement_probability_le_predecessor_count program dummy allocated origin size quota _)).trans_eq ?_
         ac_rfl
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum each
+    exact tsum_le_tsum each
 
 open ProbabilityTheory in
 /-- Expected logged suffix weighted by the compatible fresh test rate for each
@@ -92576,8 +92607,9 @@ theorem residual_rank_tail_actual_overflow_le_compatible_suffix {A : Type}
   change (∑' position, ∑' l, ∫⁻ world, charge position l world ∂law) ≤ _
   unfold residualRankTailCompatibleSuffixCharge
   rw [ENNReal.tsum_comm]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
+  dsimp only
   rw [← lintegral_tsum (fun position =>
     (measurable_packet_event_indicator (OracleProgram.prefix_replay position program) (event position l)
       (residual_rank_tail_frozen_quote_event_measurable program dummy allocated origin size position l)
@@ -92586,7 +92618,7 @@ theorem residual_rank_tail_actual_overflow_le_compatible_suffix {A : Type}
   intro world
   by_cases present : world ∈ residualRankTailEligibleConfinementWorlds program dummy allocated origin (17 + l.val)
   · rw [Set.indicator_of_mem present]
-    refine (ENNReal.tsum_le_tsum (g := fun position =>
+    refine (tsum_le_tsum (g := fun position =>
       (residualRankTailRequestBytes cut (packet position world) : ENNReal) * rate l) ?_).trans ?_
     · intro position
       change (event position l (packet position world)).indicator
@@ -92602,7 +92634,7 @@ theorem residual_rank_tail_actual_overflow_le_compatible_suffix {A : Type}
     · rw [ENNReal.tsum_mul_right]
       exact mul_le_mul' (residual_rank_tail_request_bytes_le_suffix program world cut) le_rfl
   · rw [Set.indicator_of_notMem present]
-    refine (ENNReal.tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
+    refine (tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
     intro position
     change (event position l (packet position world)).indicator
       (fun _ => cost position l (packet position world)) world ≤ 0
@@ -92694,12 +92726,12 @@ theorem residual_rank_tail_after_cap_deficit_le_clip_add_request_overflow {A : T
           exact mul_le_mul' (residual_rank_tail_request_bytes_before_le_window program world positions floor width after) le_rfl
         · unfold head
           rw [Set.indicator_of_notMem activeWorld]
-          refine (ENNReal.tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
+          refine (tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
           intro position
           have outside : position ∉ positions := fun inside => activeWorld ⟨position, inside⟩
           unfold before
           rw [Set.indicator_of_notMem outside, zero_mul]
-      refine (ENNReal.tsum_le_tsum split).trans ?_
+      refine (tsum_le_tsum split).trans ?_
       rw [ENNReal.tsum_add]
       exact add_le_add_left headBound _
     _ = _ := by
@@ -92731,7 +92763,7 @@ theorem residual_rank_tail_overflow_charge_le_run_rate {A : Type}
   refine le_trans ?_ (mul_le_mul' bytes (le_refl rate))
   rw [← ENNReal.tsum_mul_right]
   unfold residualRankTailOverflowCharge
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply mul_le_mul' le_rfl
   unfold rate residualRankTailRunExcessRate
@@ -93053,7 +93085,7 @@ theorem residual_rank_tail_actual_deficit_le_calibrated_head_add_predecessor_min
   intro cut
   refine (residual_rank_tail_actual_deficit_le_calibrated_head_add_guarded_predecessor_min program dummy allocated
     origin size quota threshold cap retained retainedMeasured).trans (add_le_add le_rfl (min_le_min ?_ le_rfl))
-  exact ENNReal.tsum_le_tsum fun first => min_le_min
+  exact tsum_le_tsum fun first => min_le_min
     (residual_rank_tail_guarded_replay_overflow_le_replay program dummy allocated origin size threshold cap cut first
       retained) le_rfl
 
@@ -93172,7 +93204,7 @@ private theorem residual_rank_tail_actual_output_used_le_returned {A : Type}
   intro log
   refine le_trans ?_ (residual_rank_tail_selected_output_le_returned_credit program world cap ((11246 : ENNReal)/2^145))
   unfold residualRankTailActualAfterCapOutputUsed
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -93833,13 +93865,13 @@ theorem residual_rank_tail_overflow_probability_le_reveal_conditionals {A : Type
     threshold cap cut first reveal l retained
   have covered := residual_rank_tail_overflow_subset_reveal_union program dummy allocated origin size quota
     threshold cap cut first retained
-  refine (measure_mono covered).trans ((measure_iUnion_le _).trans (ENNReal.tsum_le_tsum fun l =>
+  refine (measure_mono covered).trans ((measure_iUnion_le _).trans (tsum_le_tsum fun l =>
     ?_))
   rw [measure_iUnion
     (residual_rank_tail_overflow_reveal_slices_disjoint program dummy allocated origin size threshold cap cut first l retained)
     (fun reveal => residual_rank_tail_overflow_reveal_slice_measurable program dummy allocated origin size
       threshold cap cut first reveal l retained retainedMeasured)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro reveal
   have measured := residual_rank_tail_overflow_reveal_slice_measurable program dummy allocated origin size
     threshold cap cut first reveal l retained retainedMeasured
@@ -93924,7 +93956,7 @@ theorem residual_rank_tail_overflow_probability_le_reveal_capped_scores {A : Typ
         residualRankTailRevealCappedScore program dummy allocated origin size threshold cap cut first reveal l retained world ∂law := by
   refine (residual_rank_tail_overflow_probability_le_reveal_conditionals program dummy allocated origin size quota
     threshold cap cut first retained retainedMeasured).trans ?_
-  exact ENNReal.tsum_le_tsum fun l => ENNReal.tsum_le_tsum fun reveal =>
+  exact tsum_le_tsum fun l => tsum_le_tsum fun reveal =>
     lintegral_mono (residual_rank_tail_overflow_reveal_conditional_le_capped_score program dummy allocated origin
       size quota threshold cap cut first reveal l retained)
 
@@ -94175,7 +94207,7 @@ theorem residual_rank_tail_owned_repeat_probability_le_reserve {A : Type}
   rw [sumEq]
   have existsRead (first : active) := witness first.val world first.property
   choose crossing offset count key selected read enough using existsRead
-  refine (ENNReal.tsum_le_tsum enough).trans ?_
+  refine (tsum_le_tsum enough).trans ?_
   exact residual_rank_tail_owned_repeat_credit_le_reserve program world cap Subtype.val crossing key offset
     (fun first => count first + 1)
     (fun i j equal => Subtype.val_injective (congrArg Prod.fst equal)) selected read
@@ -94246,7 +94278,7 @@ theorem residual_rank_tail_repeat_posterior_probability_le_reserve {A : Type}
   rw [sumEq]
   have existsRead (pair : active) := witness pair.val world pair.property
   choose offset count key selected read enough using existsRead
-  refine (ENNReal.tsum_le_tsum enough).trans ?_
+  refine (tsum_le_tsum enough).trans ?_
   exact residual_rank_tail_owned_repeat_credit_le_reserve program world cap
     (fun pair : active => pair.val.1) (fun pair => pair.val.2) key offset (fun pair => count pair + 1)
     (fun i j same => Subtype.ext (unique world i.val j.val i.property j.property (congrArg Prod.fst same))) selected read
@@ -94417,7 +94449,7 @@ theorem residual_rank_tail_reveal_charges_paid_le_reserve {A : Type}
   choose offset count key selected read using readWitness
   have paid : (∑' pair : active, min (score pair.val) (credit pair.val.2)) ≤
       residualRankTailUnusedInputCredit program world cap :=
-    (ENNReal.tsum_le_tsum (fun _ => min_le_right _ _)).trans
+    (tsum_le_tsum (fun _ => min_le_right _ _)).trans
       (residual_rank_tail_owned_repeat_credit_le_reserve program world cap
         (fun pair : active => pair.val.1) (fun pair => pair.val.2) key offset count
         (by intro i j equal; exact Subtype.ext equal) selected read)
@@ -94774,7 +94806,7 @@ theorem residual_rank_tail_owned_reveal_cost_le_later_joint_scores {A : Type}
     · rw [Set.indicator_of_notMem hit]
       exact zero_le
   · rw [lintegral_tsum (fun index => (measuredCharge index).aemeasurable)]
-    exact ENNReal.tsum_le_tsum bound
+    exact tsum_le_tsum bound
 
 /-- A nonzero debit exposes its owned predecessor, support size and work band. -/
 theorem residual_rank_tail_reveal_later_debit_nonzero_owner {A : Type}
@@ -95607,7 +95639,7 @@ theorem residual_rank_tail_owned_reveal_excess_le_later_joint_scores {A : Type}
   rw [fEq, lintegral_indicator (MeasurableSet.iUnion fun l =>
     residual_rank_tail_owned_reveal_slice_measurable program dummy allocated origin size
       threshold cap cut first reveal l retained retainedMeasured)]
-  refine (lintegral_iUnion_le owned costAt).trans (ENNReal.tsum_le_tsum fun l => ?_)
+  refine (lintegral_iUnion_le owned costAt).trans (tsum_le_tsum fun l => ?_)
   rw [← lintegral_indicator (residual_rank_tail_owned_reveal_slice_measurable program dummy allocated origin size
     threshold cap cut first reveal l retained retainedMeasured)]
   let filtered := residualRankTailSupportedRevealCost program first reveal l cost
@@ -95915,7 +95947,7 @@ theorem residual_rank_tail_expected_occupancy_cap_le_completed_draws {A : Type}
         (event reveal l) (residual_rank_tail_realized_occupancy_crossing_measurable program first reveal l)
         (fun _ => 1))
   refine le_trans (b := ∫⁻ world, ∑' reveal : ℕ, ∑' l : Fin 6, prior reveal l world ∂law) ?_ ?_
-  · exact lintegral_mono fun world => ENNReal.tsum_le_tsum fun reveal =>
+  · exact lintegral_mono fun world => tsum_le_tsum fun reveal =>
       residual_rank_tail_occupancy_cap_le_crossing_conditionals program first reveal world
   · rw [lintegral_tsum (fun reveal => (Measurable.tsum (meas reveal)).aemeasurable)]
     have commute (reveal : ℕ) : (∫⁻ world, ∑' l : Fin 6, prior reveal l world ∂law) =
@@ -95924,7 +95956,7 @@ theorem residual_rank_tail_expected_occupancy_cap_le_completed_draws {A : Type}
       exact tsum_congr (each reveal)
     simp_rw [commute]
     rw [ENNReal.tsum_comm]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     have apart : Pairwise (fun i j => Disjoint (event i l) (event j l)) := by
       intro i j distinct
@@ -96125,10 +96157,11 @@ theorem residual_rank_tail_reveal_excess_le_occupancy_budget {A : Type}
             ((11246 : ENNReal)/2^145)) ∂law := by
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro reveal
+  dsimp only
   rw [residual_rank_tail_unused_input_bytes_at_eq_committed,
     residual_rank_tail_reveal_charge_sum_eq_owned_mass program dummy allocated origin size threshold
       cap cut first reveal retained retainedMeasured world]
@@ -96487,7 +96520,7 @@ theorem residual_rank_tail_reveal_excess_sum_le_later_position_debits {A : Type}
       ∑' reveal : ℕ, ∫⁻ world, excess first reveal world ∂law :=
     lintegral_tsum (fun reveal => (excessMeasured first reveal).aemeasurable)
   simp_rw [swap]
-  refine (ENNReal.tsum_le_tsum fun first => ENNReal.tsum_le_tsum (each first)).trans ?_
+  refine (tsum_le_tsum fun first => tsum_le_tsum (each first)).trans ?_
   have product : (∑' i : Index, ∫⁻ world, debit i world ∂law) =
       ∑' first : ℕ, ∑' reveal : ℕ, ∑' l : Fin 6, ∑' index : ℕ × Fin 6,
         ∫⁻ world, debit (first, reveal, l, index) world ∂law := by
@@ -96498,7 +96531,7 @@ theorem residual_rank_tail_reveal_excess_sum_le_later_position_debits {A : Type}
   intro world
   change (∑' i : Index, debit i world) ≤ ∑' t : ℕ, ⨆ i : position ⁻¹' {t}, debit i.val world
   rw [← ENNReal.tsum_fiberwise (fun i => debit i world) position]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro t
   by_cases active : ∃ i : position ⁻¹' {t}, debit i.val world ≠ 0
   · obtain ⟨i, nonzero⟩ := active
@@ -96550,12 +96583,12 @@ theorem residual_rank_tail_reveal_excess_le_realized_joint_charges {A : Type}
     intro world
     change (∑' t : ℕ, ⨆ i : position ⁻¹' {t}, debit i.val world) ≤ ∑' i : Index, debit i world
     rw [← ENNReal.tsum_fiberwise (fun i => debit i world) position]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro t
     exact iSup_le fun i => ENNReal.le_tsum (f := fun j : position ⁻¹' {t} => debit j.val world) i
   · rw [lintegral_tsum (fun i => (OracleExecutionLaw.score_measurable
       (OracleProgram.prefix_replay (position i) program) _).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     rintro ⟨first, reveal, l, index⟩
     exact (residual_rank_tail_reveal_later_debit_integral_eq_realized_joint_charge program dummy allocated origin size threshold
       cap cut first reveal l retained (residualRankTailSupportedRevealCost program first reveal l (cost first reveal)) index).le
@@ -96616,7 +96649,7 @@ theorem residual_rank_tail_reveal_excess_le_realized_joint_charges_by_request {A
   intro world
   change (∑' i : Index, realized i world) ≤ ∑' t : ℕ, ⨆ i : position ⁻¹' {t}, realized i.val world
   rw [← ENNReal.tsum_fiberwise (fun i => realized i world) position]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro t
   by_cases existsCharge : ∃ i : position ⁻¹' {t}, realized i.val world ≠ 0
   · obtain ⟨i, nonzero⟩ := existsCharge
@@ -96941,7 +96974,7 @@ theorem residual_rank_tail_nonzero_credit_count_le_suffix {A : Type}
     (Or.inl (by norm_num : (1517 : ENNReal) ≠ ⊤))).mpr
   rw [← ENNReal.tsum_mul_right]
   refine le_trans ?_ (residual_rank_tail_request_bytes_le_suffix program world (cut - 1516))
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro t
   by_cases live : credit t world ≠ 0
   · rw [ite_eq_left live, one_mul]
@@ -97342,7 +97375,7 @@ theorem residual_rank_tail_reveal_excess_le_posterior_byte_allocation {A : Type}
     threshold cap cut retained retainedMeasured weight).trans ?_
   apply lintegral_mono
   intro world
-  exact ENNReal.tsum_le_tsum fun t =>
+  exact tsum_le_tsum fun t =>
     residual_rank_tail_posterior_byte_allocation_bounds_debits program dummy allocated origin size quota
       threshold cap cut retained weight credit quoteBytes covers useJoint allocation t world
 
@@ -97413,7 +97446,7 @@ theorem residual_rank_tail_weighted_overflow_le_weighted_predecessor_count {A : 
       (fun p => if 476 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step p then weight first else 0)
   calc
     _ ≤ ∑' first, weight first * ∫⁻ world, (if eligible first world then rate else 0) ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       exact mul_le_mul' le_rfl ((measure_mono (residual_rank_tail_predecessor_overflow_subset_eligible program dummy
         allocated origin size threshold cap cut first retained)).trans
@@ -97879,7 +97912,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_predecessor_
   let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
   let retained := residualRankTailRetained program dummy allocated origin size
   let cut := max cap (referenceConflictRank * 256) + 2^60
-  refine (min_le_min (ENNReal.tsum_le_tsum fun first => min_le_min ?_ le_rfl) le_rfl).trans localBudget
+  refine (min_le_min (tsum_le_tsum fun first => min_le_min ?_ le_rfl) le_rfl).trans localBudget
   exact residual_rank_tail_guarded_replay_overflow_le_replay program dummy allocated origin size
     residualQuoteCrossingThreshold cap cut first retained
 
@@ -98167,7 +98200,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_weighted_pre
   refine (min_le_left _ _).trans ?_
   refine le_trans (b := ∑' first, weight first * law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size
     residualQuoteCrossingThreshold cap cut first retained)) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     exact (residual_rank_tail_reveal_weight_mul_mass program dummy allocated origin size
       residualQuoteCrossingThreshold cap cut retained first).symm.le
@@ -98627,15 +98660,16 @@ theorem private_reference_reconstruction_failure_probability_128_of_excess_overf
     ((residual_rank_tail_predecessor_count_measurable program).mul_const _).mul_const _
   refine (min_le_left _ _).trans ?_
   refine le_trans (b := ∑' first, weight first * mass first) ?_ ?_
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     exact (residual_rank_tail_reveal_weight_mul_mass program dummy allocated origin size
       threshold cap cut retained first).symm.le
   have split : (∑' first, weight first * mass first) ≤
       (∑' first, limit * mass first) + ∑' first, (weight first - limit) * mass first := by
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
+    dsimp only
     rw [← add_mul, add_comm limit]
     exact mul_le_mul' le_tsub_add le_rfl
   have baseBound : (∑' first, limit * mass first) ≤ ∫⁻ world, base world ∂law := by
@@ -99881,9 +99915,9 @@ theorem private_reference_reconstruction_failure_probability_128_of_pooled_repla
       ScalarLogWork.bytes (run program world).run.2 < 2^134 := member.1.1.1.1
   have capLe (first : ℕ) := residual_rank_tail_predecessor_overflow_cap_le_replay_fiber_cap program dummy allocated
     origin size quota threshold cap cut first retained bounded
-  refine (ENNReal.tsum_le_tsum (fun first => tsub_le_tsub_right (capLe first) _)).trans (localBudget.trans ?_)
+  refine (tsum_le_tsum (fun first => tsub_le_tsub_right (capLe first) _)).trans (localBudget.trans ?_)
   apply add_le_add le_rfl
-  exact ENNReal.tsum_le_tsum (fun first => tsub_le_tsub_left (capLe first) _)
+  exact tsum_le_tsum (fun first => tsub_le_tsub_left (capLe first) _)
 
 /-- When the cap is below the event probability, a strict credit
 shortfall also requires spare credit to fit inside the unpaid count margin. -/
@@ -100073,7 +100107,7 @@ theorem residual_rank_tail_guarded_predecessor_residual_le_conditional_excess {A
           (min (NativeFinalNoNearbyColumns.score allocated 22 packet)
             ((law[|{other | (runPrefix first program other).run = packet}]) continued) - credit) 0 ∂law := by
   intro gate continued credit
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   have confined : law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size
       threshold cap cut first retained) ≤
@@ -101036,7 +101070,7 @@ theorem residual_rank_tail_expected_pooled_score_le_suffix_on_event {A : Type}
             dsimp only [raw] at positive
             simp only [confined, Set.mem_ofPred_eq] at hit
             simp [source, paid, Set.indicator, raw, confined, rate, gateOn, positive, hit]
-  refine (ENNReal.tsum_le_tsum transported).trans ?_
+  refine (tsum_le_tsum transported).trans ?_
   change (∑' attempt : Attempt, ∫⁻ world, paid attempt world ∂law) ≤ _
   rw [← lintegral_tsum (fun attempt => (paidMeas attempt).aemeasurable)]
   apply lintegral_mono
@@ -101605,7 +101639,7 @@ private theorem residual_rank_tail_post_cutoff_joint_charge_bounds {A : Type}
   constructor
   · unfold residualRankTailPostCutoffLiveInputBytes
     rw [div_eq_mul_inv, mul_assoc, ← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro attempt
     by_cases dead : charge attempt = 0
     · rw [dead]
@@ -101893,7 +101927,7 @@ private theorem residual_rank_tail_joint_straddler_allowance_integral_le_rate_pr
     _ ≤ _ := by
       let count := ∫⁻ world, residualRankTailPredecessorCount program world ∂law
       refine le_trans (b := ∑' l : Fin 6, count * (NativeFinalNoNearbyColumns.rate (17 + l.val) * rate l)) ?_ ?_
-      · apply ENNReal.tsum_le_tsum
+      · apply tsum_le_tsum
         intro l
         exact (mul_le_mul' le_rfl (residual_rank_tail_eligible_confinement_probability_le_predecessor_count program dummy
           allocated origin size quota (17 + l.val))).trans_eq (by
@@ -102361,7 +102395,7 @@ theorem residual_rank_tail_expected_owned_deficit_le_normalized_excess_after_ful
     · rw [ite_eq_right active]
       exact zero_le
   · rw [lintegral_tsum (fun l => (measured l).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro l
     convert (residual_rank_tail_expected_normalized_later_charge_eq_deficit program dummy allocated origin size
       threshold first position band l gate tariff share).symm.le using 1
@@ -102397,7 +102431,7 @@ theorem residual_rank_tail_expected_owned_deficit_le_joint_excess_after_full_tar
   intro gate tariff share
   refine (residual_rank_tail_expected_owned_deficit_le_normalized_excess_after_full_tariff program dummy allocated
     origin size quota threshold cap cut first position retained band).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   exact lintegral_mono fun world => mul_le_mul' le_rfl
     (residual_rank_tail_normalized_later_charge_le_realized_excess program dummy allocated origin size threshold
@@ -102702,7 +102736,7 @@ theorem residual_rank_tail_unpaid_selection_probability_le_predecessor_count {A 
         ObservationReplay.fiber_measurable (OracleProgram.prefix_replay first program) world
       rw [ProbabilityTheory.cond_apply measured, empty, measure_empty, mul_zero]
   change law (⋃ first, event first) ≤ _
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum each).trans ?_)
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable),
     ← lintegral_mul_const _ (residual_rank_tail_predecessor_count_measurable program)]
@@ -102711,8 +102745,9 @@ theorem residual_rank_tail_unpaid_selection_probability_le_predecessor_count {A 
   change (∑' first, score (runPrefix first program world).run) ≤ residualRankTailPredecessorCount program world * rate
   unfold residualRankTailPredecessorCount
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   unfold score eligible
   split_ifs <;> simp
 
@@ -102783,10 +102818,11 @@ theorem residual_rank_tail_normalized_live_bytes_le_suffix_from_first_unpaid {A 
   intro start
   refine le_trans ?_ (residual_rank_tail_post_cutoff_live_input_bytes_le_shared_suffix
     program dummy allocated origin size threshold world start)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
+  dsimp only
   unfold residualRankTailPostCutoffLiveInputBytes
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   let charge := residualRankTailNormalizedPostCutoffJointCharge program dummy allocated origin size threshold world cut l
   by_cases dead : charge a = 0
@@ -103123,7 +103159,7 @@ theorem residual_rank_tail_any_unpaid_selection_probability_le_predecessor_count
   let count := ∫⁻ world, residualRankTailPredecessorCount program world ∂law
   let coefficient := fun l : Fin 6 => NativeFinalNoNearbyColumns.rate (17 + l.val) /
     ((1517 : ENNReal) * ((11246 : ENNReal) / 2^145) / NativeFinalNoNearbyColumns.rate (39 - (17 + l.val)))
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (g := fun l => count * coefficient l) ?_).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum (g := fun l => count * coefficient l) ?_).trans ?_)
   · intro l
     exact residual_rank_tail_unpaid_selection_probability_le_predecessor_count program dummy allocated origin size
       quota threshold cut l
@@ -103213,7 +103249,7 @@ theorem residual_rank_tail_normalized_post_cutoff_sum_le_posterior_rate_mul_live
   intro charge rate
   unfold residualRankTailPostCutoffLiveInputBytes
   rw [div_eq_mul_inv, mul_assoc, ← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   by_cases dead : charge a = 0
   · rw [dead]
@@ -104050,7 +104086,7 @@ theorem residual_rank_tail_expected_restricted_later_deficit_le_quote_after_high
     _ ≤ _ := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       change weighted position packet ≤ if gate packet then
@@ -104306,7 +104342,7 @@ theorem residual_rank_tail_low_work_selected_prefix_probability_le_high {A : Typ
     measure_iUnion (fun a b different => (disjoint_disjointed active different).mono
       Set.inter_subset_right Set.inter_subset_right) (fun position => meas.inter (stopMeas position))
   rw [split below belowMeas, split belowᶜ belowMeas.compl, ← ENNReal.tsum_mul_left]
-  exact ENNReal.tsum_le_tsum step
+  exact tsum_le_tsum step
 
 open ProbabilityTheory in
 /-- A replay that ever selects a later prefix with low-work mass at most
@@ -104448,7 +104484,7 @@ theorem residual_rank_tail_restricted_deficit_le_selected_first_hit_probability 
     threshold cap retained below retainedMeas belowMeas active).le
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change (if cap ≤ ScalarLogWork.bytes (packetAt position world).2 then
     residualRankTailRestrictedFirstHitCharge program dummy allocated origin size threshold cap retained below position world -
@@ -105724,7 +105760,7 @@ theorem residual_rank_tail_multiple_deficits_le_bytes_after_rank_floor {A : Type
     (mul_le_mul' (residual_selected_position_bytes_le_after_floor program world positions _ after) le_rfl)
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases included : position ∈ positions
   · rw [Set.indicator_of_mem included, Set.indicator_of_mem included]
@@ -105835,7 +105871,7 @@ theorem residual_rank_tail_remaining_later_deficit_le_three_quarters_shortfalls 
   intro packetAt prior price active
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   simp only
   split_ifs with selected
@@ -105907,7 +105943,7 @@ theorem residual_rank_tail_restricted_two_unseen_multiple_deficits_le_selected_b
   intro price
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases included : position ∈ positions
   · rw [Set.indicator_of_mem included, Set.indicator_of_mem included]
@@ -106085,7 +106121,7 @@ theorem residual_rank_tail_high_posterior_two_unseen_deficit_le_predecessor_prob
       threshold cap 19 retained below))
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs with chosen large
@@ -106143,7 +106179,7 @@ theorem residual_rank_tail_multiple_deficit_le_pooled_probability {A : Type}
       threshold cap retained below retainedMeas belowMeas (fun _ packet => active packet)).le
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
@@ -106212,7 +106248,7 @@ private theorem residual_rank_tail_large_multiple_deficit_le_eligible_confinemen
       threshold cap retained below retainedMeas belowMeas (fun _ packet => active packet)).le
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
@@ -106318,7 +106354,7 @@ private theorem residual_rank_tail_eligible_confinement_seventeen_le_recovered_s
   let score := residualRankTailRecoveredPredecessorScore (A := A) dummy allocated
   have perPosition (position : ℕ) : law (event position) ≤ ∫⁻ world, score (runPrefix position program world).run ∂law :=
     residual_rank_tail_confinement_of_prefix_gate_le_rate program dummy allocated origin size quota 17 position eligible
-  refine (measure_mono eventSubset).trans ((measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_))
+  refine (measure_mono eventSubset).trans ((measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_))
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
 
@@ -106347,8 +106383,9 @@ theorem residual_rank_tail_eligible_confinement_seventeen_le_recovered_bytes {A 
   unfold residualRankTailRecoveredPredecessorBytes
   dsimp only
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   unfold residualRankTailRecoveredPredecessorScore
   split_ifs with ready
   · exact calibration.trans (mul_le_mul' (Nat.cast_le.mpr ready.1) le_rfl)
@@ -106382,7 +106419,7 @@ theorem residual_rank_tail_eligible_confinement_seventeen_le_long_byte_tariff {A
   refine (residual_rank_tail_eligible_confinement_seventeen_le_recovered_scores program dummy allocated origin size quota).trans ?_
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs with long
@@ -107942,7 +107979,7 @@ theorem residual_rank_tail_nineteen_multiple_conditional_separated_pair_and_long
       refine le_trans ?_ (residual_rank_tail_nineteen_multiple_separated_pair_and_long_reads_le_work program dummy allocated origin size
         below world (fun first => gate first (packetAt first world)) (fun first => extra first (packetAt first world))
           (fun first => wide first world) (fun first => separate first world))
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       dsimp only
       unfold actual payment prepaid Set.indicator
@@ -108009,7 +108046,7 @@ theorem residual_rank_tail_nineteen_multiple_conditional_full_pair_and_long_cost
       refine le_trans ?_ (residual_rank_tail_nineteen_multiple_full_pair_and_long_reads_le_work program dummy allocated origin size
         below world (fun first => gate first (packetAt first world)) (fun first => extra first (packetAt first world))
           (fun first => wide first world) (fun first => apart first world) (fun first => separate first world))
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       dsimp only
       unfold actual payment prepaid Set.indicator
@@ -108076,7 +108113,7 @@ theorem residual_rank_tail_nineteen_multiple_conditional_full_pair_and_immediate
       refine le_trans ?_ (residual_rank_tail_nineteen_multiple_full_pair_and_immediate_reads_le_work program dummy allocated origin size
         below world (fun first => gate first (packetAt first world)) (fun first => extra first (packetAt first world))
           (fun first => wide first world) (fun first => apart first world) (fun first => separate first world))
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       dsimp only
       unfold actual payment prepaid Set.indicator
@@ -108142,7 +108179,7 @@ theorem residual_rank_tail_nineteen_multiple_conditional_pair_and_prepaid_inputs
       refine le_trans ?_ (residual_rank_tail_nineteen_multiple_pair_and_prepaid_inputs_le_work program dummy allocated origin size
         below world (fun first => gate first (packetAt first world)) (fun first => extra first (packetAt first world))
           (fun first => separate first world))
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       dsimp only
       unfold actual payment prepaid Set.indicator
@@ -108250,7 +108287,7 @@ theorem residual_rank_tail_nineteen_multiple_conditional_adjusted_pair_and_prepa
   refine le_trans (add_le_add ?_ le_rfl) (residual_rank_tail_nineteen_multiple_adjusted_pair_and_prepaid_reads_le_key_work_with_reserve program dummy allocated origin size
     below world (fun first => gate first (packetAt first world)) (fun first => extra first (packetAt first world))
       (reserved world) (noAncestor world) (noQuote world) (fun first => separate first world))
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   dsimp only
   unfold actual payment prepaid Set.indicator
@@ -108556,7 +108593,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_add_spent_le_wide_r
   intro world
   dsimp only
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   change deficit position world + spent position world ≤
     if active (packetAt position world) then charge position world else 0
@@ -108627,7 +108664,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_le_continuation_eve
     size threshold cap retained below retainedMeas belowMeas)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -108766,8 +108803,9 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_work_add_rare_continuati
   have pointwise (world : World) : (∑' first, quote first world) ≤ tariff * paid world + ∑' first, rare first world := by
     unfold paid
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
+    dsimp only
     unfold rare
     split_ifs with low
     · exact le_add_self
@@ -108842,8 +108880,9 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_128_byte_tariff_add_rare
   have pointwise (world : World) : (∑' first, quote first world) ≤ tariff * paid world + ∑' first, rare first world := by
     unfold paid
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
+    dsimp only
     unfold rare
     split_ifs with low
     · exact le_add_self
@@ -109047,7 +109086,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_le_funded_work_add_
       exact (measure_mono Set.inter_subset_left).trans paid
   have fundedBound : law (⋃ first, funded first) ≤
       ∫⁻ world, ∑' first, score first (packetAt first world) ∂law := by
-    refine (measure_iUnion_le funded).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+    refine (measure_iUnion_le funded).trans ((tsum_le_tsum localBound).trans ?_)
     rw [← lintegral_tsum (fun first =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (score first)).aemeasurable)]
   exact (residual_rank_tail_nineteen_multiple_deficit_le_continuation_event program dummy allocated origin size threshold
@@ -109124,7 +109163,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_le_funded_work_add_
       exact (measure_mono Set.inter_subset_left).trans paid
   have fundedBound : law (⋃ first, funded first) ≤
       ∫⁻ world, ∑' first, score first (packetAt first world) ∂law := by
-    refine (measure_iUnion_le funded).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+    refine (measure_iUnion_le funded).trans ((tsum_le_tsum localBound).trans ?_)
     rw [← lintegral_tsum (fun first =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (score first)).aemeasurable)]
   exact (residual_rank_tail_nineteen_multiple_deficit_le_continuation_event program dummy allocated origin size threshold
@@ -109313,12 +109352,12 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_short_unpaid_add_long_re
   have longBound : law longEvent ≤ ∫⁻ world, ∑' first, let packet := packetAt first world
       if eligible first packet then (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * price
       else 0 ∂law := by
-    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((ENNReal.tsum_le_tsum each).trans ?_))
+    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((tsum_le_tsum each).trans ?_))
     rw [← lintegral_tsum (fun first =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (score first)).aemeasurable)]
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     dsimp only
     unfold score
@@ -109409,12 +109448,12 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_shared_work_add_short_un
   have longBound : law longEvent ≤ ∫⁻ world, ∑' first, let packet := packetAt first world
       if eligible first packet then tariff * 2345
       else 0 ∂law := by
-    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((ENNReal.tsum_le_tsum each).trans ?_))
+    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((tsum_le_tsum each).trans ?_))
     rw [← lintegral_tsum (fun first =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (score first)).aemeasurable)]
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     dsimp only
     unfold score
@@ -109483,7 +109522,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_shared_work_add_short_un
         (fun _ _ funded allowed => funded allowed.2.2) certificate)
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases paid : gate first (packetAt first world) <;>
       by_cases wide : eligible first (packetAt first world) <;>
@@ -109574,12 +109613,12 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_shared_work_add_small_im
   have longBound : law longEvent ≤ ∫⁻ world, ∑' first, let packet := packetAt first world
       if eligible first packet then tariff * 2345
       else 0 ∂law := by
-    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((ENNReal.tsum_le_tsum each).trans ?_))
+    refine (measure_mono included).trans ((measure_iUnion_le chosen).trans ((tsum_le_tsum each).trans ?_))
     rw [← lintegral_tsum (fun first =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (score first)).aemeasurable)]
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     dsimp only
     unfold score
@@ -109648,7 +109687,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_shared_work_add_small_im
         (fun _ _ funded allowed => funded allowed.2.2) certificate)
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases paid : gate first (packetAt first world) <;>
       by_cases wide : eligible first (packetAt first world) <;>
@@ -109791,7 +109830,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_prepaid_work_add_unpaid 
         program dummy allocated origin size below belowMeas eligible eligible certificate)
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases active : eligible first (packetAt first world) <;> simp [score, prior, active, packetAt, continuation]
     calc
@@ -109800,7 +109839,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_prepaid_work_add_unpaid 
         intro world
         dsimp only
         rw [← ENNReal.tsum_mul_left]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         by_cases paid : world ∈ unpaid first
         · rw [ite_eq_left paid]
@@ -109884,7 +109923,7 @@ theorem residual_rank_tail_nineteen_multiple_adjusted_credit_le_key_work_with_re
         program dummy allocated origin size below belowMeas eligible eligible reserved noAncestor noQuote certificate)
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases allowed : eligible first (packetAt first world) <;>
       simp [score, prior, residual, allowed, packetAt, continuation]
@@ -110020,7 +110059,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_adjusted_prepaid_work_ad
       below belowMeas)
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     change (if world ∈ unpaid first then 0 else credit first world) ≤ credit first world
     split <;> simp only [zero_le, le_rfl]
@@ -110295,7 +110334,7 @@ theorem residual_rank_tail_nineteen_multiple_charge_le_conditional_log_excess {A
       continuation).trans ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   have bounded := residual_rank_tail_nineteen_multiple_conditional_continuation_le_log_excess program dummy allocated origin size
     below belowMeas prepaid withinFloor first world
@@ -110338,7 +110377,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_eq_zero_of_log_ceiling {A :
     size threshold cap retained below ceiling retainedMeas belowMeas).le
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   split_ifs
@@ -110390,7 +110429,7 @@ theorem residual_rank_tail_nineteen_multiple_spent_add_unused_adjusted_credit_le
   change paid world + unused world ≤ ∑' first, credit first world
   unfold paid unused
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   by_cases funded : joint first world ≤ credit first world
   · rw [min_eq_left funded, add_tsub_cancel_of_le funded]
@@ -110453,7 +110492,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_spent_adjusted_credit_ad
       change (∑' first, joint first world) ≤ paid world + excess world
       unfold paid excess
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases funded : joint first world ≤ credit first world
       · rw [min_eq_left funded, tsub_eq_zero_of_le funded, add_zero]
@@ -110555,7 +110594,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_adjusted_prepaid_work_ad
     size threshold cap retained below retainedMeas belowMeas).trans (add_le_add le_rfl ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   apply tsub_le_tsub_right
   refine le_min (measure_mono Set.inter_subset_left) (le_min (measure_mono Set.inter_subset_right) ?_)
@@ -110704,7 +110743,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_adjusted_prepaid_work_ad
       ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   by_cases unpaid : credit first world < joint first world
   · let prior := law[|{other | packetAt first other = packetAt first world}]
@@ -110815,7 +110854,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_add_unused_credit_l
     change paid world + spare world ≤ ∑' first, credit first world
     unfold paid spare
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases funded : joint first world ≤ credit first world
     · rw [min_eq_left funded, add_tsub_cancel_of_le funded]
@@ -110823,7 +110862,7 @@ private theorem residual_rank_tail_nineteen_multiple_deficit_add_unused_credit_l
   have excessBound : (∫⁻ world, ∑' first, (joint first world - credit first world) ∂law) ≤ remainder := by
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases unpaid : credit first world < joint first world
     · rw [ite_eq_left unpaid]
@@ -110947,7 +110986,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_add_unused_credit_le_work_a
     change paid world + spare world ≤ ∑' first, credit first world
     unfold paid spare
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases funded : joint first world ≤ credit first world
     · rw [min_eq_left funded, add_tsub_cancel_of_le funded]
@@ -110955,7 +110994,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_add_unused_credit_le_work_a
   have excessBound : (∫⁻ world, ∑' first, (joint first world - credit first world) ∂law) ≤ remainder := by
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
     by_cases unpaid : credit first world < joint first world
     · rw [ite_eq_left unpaid]
@@ -111224,7 +111263,7 @@ private theorem residual_rank_tail_reserved_quote_deficit_le_work_add_excess {A 
       exact residual_rank_tail_restricted_packet_score_integral_eq_weighted (OracleProgram.prefix_replay position program)
         below belowMeas (score position)
     _ ≤ ∑' position, ∫⁻ world, combined position world ∂law :=
-      ENNReal.tsum_le_tsum fun position => lintegral_mono (weighted position)
+      tsum_le_tsum fun position => lintegral_mono (weighted position)
     _ = ∫⁻ world, ∑' position, combined position world ∂law :=
       (lintegral_tsum (fun position => (combinedMeas position).aemeasurable)).symm
     _ = ∫⁻ world, tariff * work world + ∑' position, excess position (packetAt position world) ∂law := by
@@ -111326,7 +111365,7 @@ private theorem residual_rank_tail_quote_deficit_add_refund_le_selected_work_add
         tariff * work world + ∑' position, excess position (packetAt position world)
       unfold work
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       change owed position packet + refund position packet ≤
@@ -111526,7 +111565,7 @@ theorem residual_rank_tail_covered_short_quote_charge_le_logged_reserve {A : Typ
         below belowMeas (score position)
     _ ≤ ∑' position, ∫⁻ world, tariff * (if active (packetAt position world) then
           (selectedReadWorkBytes OracleProgramMachine.step (packetAt position world).1 : ENNReal) else 0) ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       apply lintegral_mono
       intro world
@@ -111583,7 +111622,7 @@ theorem residual_rank_tail_short_two_unseen_multiple_charge_le_logged_reserve {A
     threshold cap retained below belowMeas)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   by_cases hit : active packet
@@ -111999,7 +112038,7 @@ theorem residual_rank_tail_saturated_top_singleton_excess_le_short_read_count {A
           selectedReadWorkBytes OracleProgramMachine.step packet.1 < 1792 then 1 else 0 := by
   intro packetAt tariff
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position
   by_cases shape : ResidualRankTailSingletonQuoteShape dummy allocated origin size packet 5 6
@@ -112464,8 +112503,9 @@ theorem residual_rank_tail_short_quotes_and_nineteen_multiple_deficit_le_shared_
     intro world
     change _ ≤ (∑' position, shortCharge position world) + (∑' position, largeDeficit position world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     unfold shortCharge
     by_cases present : short (packetAt position world)
     · rw [ite_eq_left present, ite_eq_left present]
@@ -112576,8 +112616,9 @@ theorem residual_rank_tail_two_unseen_and_nineteen_multiple_deficit_le_shared_re
     intro world
     change _ ≤ (∑' position, twoUnseenCharge position world) + (∑' position, largeDeficit position world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     unfold twoUnseenCharge
     by_cases present : twoUnseen (packetAt position world)
     · rw [ite_eq_left present, ite_eq_left present]
@@ -112696,8 +112737,9 @@ theorem residual_rank_tail_all_two_unseen_and_nineteen_multiple_deficit_le_share
     intro world
     change _ ≤ (∑' position, twoUnseenCharge position world) + (∑' position, largeDeficit position world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     unfold twoUnseenCharge
     by_cases present : twoUnseen (packetAt position world)
     · rw [ite_eq_left present, ite_eq_left present]
@@ -112768,7 +112810,7 @@ theorem residual_rank_tail_combined_unused_credit_le_read_work {A : Type}
     program dummy allocated origin size below belowMeas keys ?_ ?_)
   · apply lintegral_mono
     intro world
-    exact ENNReal.tsum_le_tsum (fun _ => tsub_le_self)
+    exact tsum_le_tsum (fun _ => tsub_le_self)
   · let work := fun world => ∑' position, if separated (packetAt position world) then
       (selectedReadWorkBytes OracleProgramMachine.step (packetAt position world).1 : ENNReal) else 0
     have workMeas : Measurable work := Measurable.tsum fun position =>
@@ -112781,7 +112823,7 @@ theorem residual_rank_tail_combined_unused_credit_le_read_work {A : Type}
       unfold work
       dsimp only
       rw [← ENNReal.tsum_mul_left]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases eligible : separated (packetAt position world)
       · rw [ite_eq_left eligible, ite_eq_left eligible]
@@ -112932,7 +112974,7 @@ theorem residual_rank_tail_restricted_first_hit_deficit_le_shared_read_budget_ad
     intro world
     change _ ≤ (∑' position, separatedCharge position world) + (∑' position, largeDeficit position world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     by_cases later : cap ≤ ScalarLogWork.bytes packet.2
@@ -113082,7 +113124,7 @@ theorem residual_rank_tail_restricted_later_deficit_le_wide_event_add_separated 
     intro world
     change _ ≤ (∑' position, separatedCharge position world) + (∑' position, largeDeficit position world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     by_cases later : cap ≤ ScalarLogWork.bytes packet.2
@@ -113213,7 +113255,7 @@ theorem residual_rank_tail_two_unseen_and_nineteen_deficit_le_shared_read_budget
     size quota prepaid withinFloor threshold cap retained below retainedMeas belowMeas).trans (add_le_add le_rfl ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   by_cases hit : twoUnseen packet
@@ -113412,7 +113454,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_adjusted_prepaid_work_ad
     (add_le_add le_rfl ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let prior := law[|{other | packetAt first other = packetAt first world}]
   let joint := prior (confined first ∩ continuation first)
@@ -113499,7 +113541,7 @@ theorem residual_rank_tail_nineteen_multiple_unpaid_probability_le_post_read_occ
     _ = ∫⁻ world, ∑' first, score first (packetAt (first + 1) world) ∂law :=
       (lintegral_tsum (fun first =>
         (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay (first + 1) program) (score first)).aemeasurable)).symm
-    _ ≤ _ := lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => scoreBound first world
+    _ ≤ _ := lintegral_mono fun world => tsum_le_tsum fun first => scoreBound first world
 
 open scoped Classical in
 open ProbabilityTheory in
@@ -113581,7 +113623,7 @@ theorem residual_rank_tail_nineteen_multiple_union_le_log_floor_and_post_read_oc
       _ = ∫⁻ world, ∑' first, score first (packetAt (first + 1) world) ∂law :=
         (lintegral_tsum (fun first =>
           (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay (first + 1) program) (score first)).aemeasurable)).symm
-      _ ≤ _ := lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => scoreBound first world
+      _ ≤ _ := lintegral_mono fun world => tsum_le_tsum fun first => scoreBound first world
 
 open scoped Classical in
 open ProbabilityTheory in
@@ -113798,7 +113840,7 @@ theorem residual_rank_tail_wide_retained_first_hits_le_averaged_occupancy_and_co
     threshold cap retained below gate retainedMeas belowMeas
   dsimp only at exactBound
   rw [exactBound.1]
-  exact lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => exactBound.2 first world
+  exact lintegral_mono fun world => tsum_le_tsum fun first => exactBound.2 first world
 
 open scoped Classical in
 noncomputable def residualRankTailMarkedPredecessorReadCost {A : Type}
@@ -114008,8 +114050,9 @@ theorem residual_rank_tail_wide_retained_first_hits_le_marked_work_add_shortfall
   intro world
   dsimp only [budget]
   rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   split_ifs with window
   · by_cases covered : score first world ≤ tariff * cost first world
     · rw [tsub_eq_zero_of_le covered, add_zero, add_comm, tsub_add_cancel_of_le covered]
@@ -114121,7 +114164,7 @@ theorem residual_rank_tail_wide_retained_first_hits_le_continuation_credit_add_s
   intro world
   dsimp only
   rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   by_cases enough : score first world ≤ credit first world
   · rw [tsub_eq_zero_of_le enough, add_zero, add_comm, tsub_add_cancel_of_le enough]
@@ -114202,7 +114245,7 @@ theorem residual_rank_tail_marked_and_separated_selected_work_le_read_work {A : 
   intro packetAt
   refine le_trans ?_ (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position
   unfold residualRankTailMarkedPredecessorReadCost
@@ -114478,7 +114521,7 @@ theorem residual_rank_tail_restricted_later_deficit_le_shared_marked_read_budget
   have excessBound : rawExcess ≤ separatedExcess := by
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases valid : separated (packetAt position world)
     · rw [ite_eq_left valid]
@@ -114606,8 +114649,9 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_adjusted_prepaid_work_ad
     exact Set.mem_iUnion.mpr ⟨first, hit, (gateEq first world).mpr selected⟩
   · apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
+    dsimp only
     split <;> exact le_rfl
 
 open ProbabilityTheory in
@@ -114757,8 +114801,9 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_high_continuation_work_a
   have pointwise (world : World) : (∑' first, quote first world) ≤ tariff * paid world + ∑' first, rare first world := by
     unfold paid
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro first
+    dsimp only
     unfold rare priceAt
     change quote first world ≤ tariff * (if mass first world < (13 : ENNReal)/14 then 0 else 2540 * mass first world) +
       (if mass first world < (13 : ENNReal)/14 then quote first world else 0)
@@ -114821,7 +114866,7 @@ theorem residual_rank_tail_nineteen_multiple_deficit_le_recovered_byte_shortfall
     ((residual_rank_tail_eligible_confinement_seventeen_le_recovered_scores program dummy allocated origin size quota).trans ?_)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   dsimp only
   unfold residualRankTailRecoveredPredecessorScore
@@ -114874,7 +114919,7 @@ theorem residual_rank_tail_one_unread_multiple_deficit_le_pooled_probability {A 
     threshold cap retained below retainedMeas belowMeas gate).le.trans ?_)
   · apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs with chosen large
@@ -115004,7 +115049,7 @@ theorem residual_rank_tail_restricted_deficit_le_unrestricted_add_high_refund {A
   intro world
   change _ ≤ (∑' position, deficit position world) + ∑' position, refund position world
   rw [← ENNReal.tsum_add]
-  exact ENNReal.tsum_le_tsum fun position =>
+  exact tsum_le_tsum fun position =>
     residual_rank_tail_weighted_packet_deficit_le_deficit_add_high_refund (runPrefix position program) world
       (event position) below belowMeas (payment position world)
 
@@ -115109,7 +115154,7 @@ theorem residual_rank_tail_high_refund_le_logged_work {A : Type}
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (payment position)
   calc
     _ ≤ ∫⁻ world, ∑' position, gross position world ∂law :=
-      lintegral_mono fun _ => ENNReal.tsum_le_tsum fun _ => tsub_le_self
+      lintegral_mono fun _ => tsum_le_tsum fun _ => tsub_le_self
     _ = ∫⁻ world in belowᶜ, ∑' position, payment position (packetAt position world) ∂law := by
       rw [lintegral_tsum (fun position => (grossMeas position).aemeasurable),
         lintegral_tsum (fun position => (paymentMeas position).aemeasurable)]
@@ -115241,7 +115286,7 @@ theorem residual_rank_tail_restricted_deficit_le_unrestricted_add_high_window_re
       intro world
       change _ ≤ (∑' position, deficit position world) + ∑' position, credit position world
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases fits : finish (packetAt position world) ≤ cut
       · have bound := residual_rank_tail_weighted_packet_deficit_le_deficit_add_high_refund (runPrefix position program)
@@ -115314,7 +115359,7 @@ theorem residual_rank_tail_restricted_deficit_le_unrestricted_add_high_window_re
   calc
     _ ≤ (∫⁻ world, ∑' position, deficit position world ∂law) + ∫⁻ world, ∑' position, credit position world ∂law :=
       residual_rank_tail_restricted_deficit_le_unrestricted_add_high_window_refund_capped program dummy allocated origin size threshold cap cut retained below belowMeas lowLog price
-    _ ≤ _ := add_le_add le_rfl (lintegral_mono fun _ => ENNReal.tsum_le_tsum fun _ => min_le_left _ _)
+    _ ≤ _ := add_le_add le_rfl (lintegral_mono fun _ => tsum_le_tsum fun _ => min_le_left _ _)
 
 open ProbabilityTheory in
 /-- The correction for restricting the deficit to low work needs only
@@ -115365,7 +115410,7 @@ theorem residual_rank_tail_restricted_deficit_le_unrestricted_add_high_window {A
       apply add_le_add le_rfl
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases fits : finish (packetAt position world) ≤ cut
       · simpa only [ite_eq_left fits, gross, gated, payment, packetAt] using
@@ -115509,9 +115554,9 @@ theorem residual_rank_tail_expected_owned_overflow_sum_le_full_tariff_normalized
           first position band l (gate first position band) tariff (runPrefix position program world).run world ∂law := by
   classical
   intro gate tariff share
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let actual := residualRankTailActualAfterCapDeficit program dummy allocated origin size threshold cap retained position
   let weighted := fun world => share (runPrefix position program world).run * actual world
@@ -115547,7 +115592,7 @@ theorem residual_rank_tail_expected_owned_overflow_sum_le_full_tariff_normalized
     · rw [ite_eq_right owner]
       exact zero_le
   · rw [lintegral_tsum (fun band => (measured band).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro band
     exact residual_rank_tail_expected_owned_deficit_le_normalized_excess_after_full_tariff program dummy allocated origin size
       quota threshold cap cut first position retained band
@@ -115637,8 +115682,9 @@ private theorem residual_rank_tail_actual_deficit_le_tariff_add_straddler_allowa
       simp only [Attempt, ENNReal.tsum_prod']
     rw [ENNReal.tsum_comm]
     refine le_trans ?_ pool
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
+    dsimp only
     rw [ENNReal.tsum_comm]
   refine (residual_rank_tail_actual_deficit_le_calibrated_head_add_full_tariff_normalized_charges program dummy allocated origin
     size quota threshold cap retained).trans (add_le_add le_rfl (pooled.trans ?_))
@@ -115650,8 +115696,9 @@ private theorem residual_rank_tail_actual_deficit_le_tariff_add_straddler_allowa
     by
       refine le_trans ?_ (residual_rank_tail_weighted_joint_straddler_sum_le_allowance
         program dummy allocated origin size threshold cut world tariff)
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro a
+      dsimp only
       unfold before weighted charge
       dsimp only
       split_ifs
@@ -115662,7 +115709,7 @@ private theorem residual_rank_tail_actual_deficit_le_tariff_add_straddler_allowa
   change (∑' a : Attempt, weighted a world) ≤ allowance world + ∑' a : Attempt, term a world
   refine le_trans ?_ (add_le_add small le_rfl)
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   let packet := (runPrefix a.1 program world).run
   by_cases after : cut ≤ ScalarLogWork.bytes packet.2
@@ -115706,13 +115753,13 @@ theorem residual_rank_tail_expected_owned_overflow_sum_le_full_tariff_joint_char
   intro gate tariff share
   refine (residual_rank_tail_expected_owned_overflow_sum_le_full_tariff_normalized_charges program dummy allocated
     origin size quota threshold cap cut retained).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro band
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   exact lintegral_mono fun world => mul_le_mul' le_rfl
     (residual_rank_tail_normalized_later_charge_le_realized_excess program dummy allocated origin size threshold
@@ -115777,7 +115824,7 @@ private theorem residual_rank_tail_actual_deficit_le_tariff_add_straddler_allowa
   apply lintegral_mono
   intro world
   apply add_le_add le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   exact residual_rank_tail_normalized_post_cutoff_charge_le_joint_charge program dummy allocated origin size threshold
     world cut a.2.2.2 (a.1, a.2.1, a.2.2.1)
@@ -115858,7 +115905,7 @@ theorem residual_rank_tail_actual_deficit_le_predecessor_price_add_confined_suff
     else 0
   change (∑' a : Attempt, charge a) ≤ _
   rw [← order.tsum_eq charge, ENNReal.tsum_prod']
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   exact residual_rank_tail_post_cutoff_joint_charge_le_confined_suffix program dummy allocated origin
     size threshold world cut l
@@ -115962,10 +116009,10 @@ theorem residual_rank_tail_first_unpaid_suffix_level_probability_le_conditional_
     exact (Nat.add_le_add_right (Nat.add_le_add_right begins _) _).trans_lt deep
   refine (measure_mono cover).trans ((measure_iUnion_le _).trans ?_)
   unfold residualRankTailUnpaidContinuationBudget
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   refine (measure_iUnion_le _).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program) (branch l first)
     (fun packet =>
@@ -116153,14 +116200,15 @@ theorem residual_rank_tail_confined_suffix_after_window_integral_le_fiber_budget
   classical
   intro cut price
   rw [residual_rank_tail_confined_suffix_after_window_integral_eq_levels]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply mul_le_mul' le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro level
+  dsimp only
   unfold residualRankTailConfinedSuffixLevel
   refine (measure_iUnion_le _).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine le_trans ?_ (residual_rank_tail_confined_continuation_le_fiber_budget program dummy allocated origin
     size quota (17 + l.val) first (fun p => 476 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step p)
@@ -116230,13 +116278,14 @@ theorem residual_rank_tail_confined_suffix_after_window_integral_le_first_fiber_
   classical
   intro cut price
   rw [residual_rank_tail_confined_suffix_after_window_integral_eq_levels]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply mul_le_mul' le_rfl
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro level
+  dsimp only
   rw [residual_rank_tail_confined_suffix_level_eq_first_continuations]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine le_trans ?_ (residual_rank_tail_confined_continuation_le_fiber_budget program dummy allocated origin
     size quota (17 + l.val) first (fun p => 476 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step p)
@@ -116351,10 +116400,10 @@ theorem residual_rank_tail_normalized_excess_after_window_le_realized {A : Type}
       residualRankTailRealizedExcessAfterWindow program dummy allocated origin size threshold cap world := by
   unfold residualRankTailNormalizedExcessAfterWindow residualRankTailRealizedExcessAfterWindow
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply tsub_le_tsub_right
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   exact residual_rank_tail_normalized_post_cutoff_charge_le_joint_charge program dummy allocated origin size threshold
     world _ l a
@@ -116378,7 +116427,7 @@ theorem residual_rank_tail_normalized_excess_after_window_le_posterior_rates {A 
   intro cut
   unfold residualRankTailNormalizedExcessAfterWindow
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   let charge := residualRankTailNormalizedPostCutoffJointCharge program dummy allocated origin size threshold world cut l
   let bytes := residualRankTailPostCutoffLiveInputBytes program world charge
@@ -116406,7 +116455,7 @@ theorem residual_rank_tail_normalized_excess_after_window_le_posterior_rates {A 
     have bytesLe : bytes ≤ residualRankTailPostCutoffLiveInputBytes program world
         (residualRankTailPostCutoffJointCharge program dummy allocated origin size threshold world cut l) := by
       unfold bytes residualRankTailPostCutoffLiveInputBytes
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro a
       by_cases dead : charge a = 0
       · rw [ite_eq_left dead]
@@ -116439,7 +116488,7 @@ theorem residual_rank_tail_realized_excess_after_window_le_live_input_bytes {A :
   intro cut price
   unfold residualRankTailRealizedExcessAfterWindow
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   obtain ⟨charge, total⟩ := residual_rank_tail_post_cutoff_joint_charge_bounds program dummy allocated origin
     size threshold world cut l
@@ -116521,7 +116570,7 @@ theorem residual_rank_tail_realized_excess_after_window_le_shared_suffix {A : Ty
   change (∑' l : Fin 6, (bytes l - window) / 1517 * rate l) ≤ _ * largest
   calc
     _ ≤ ∑' l : Fin 6, (bytes l - window) / 1517 * largest := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro l
       by_cases enough : window < bytes l
       · apply mul_le_mul' le_rfl
@@ -116573,7 +116622,7 @@ theorem residual_rank_tail_normalized_excess_above_cap_le_suffix_from_first_unpa
   change (∑' l : Fin 6, (bytes l - window) / 1517 * rate l) ≤ _ * largest
   calc
     _ ≤ ∑' l : Fin 6, (bytes l - window) / 1517 * largest := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro l
       by_cases enough : window < bytes l
       · apply mul_le_mul' le_rfl
@@ -116837,7 +116886,7 @@ theorem residual_rank_tail_expected_normalized_excess_above_cap_le_continuation_
   intro cut
   refine (residual_rank_tail_expected_normalized_excess_above_cap_le_unpaid_level_probabilities
     program dummy allocated origin size threshold cap).trans ?_
-  exact mul_le_mul' (ENNReal.div_le_div_right (ENNReal.tsum_le_tsum fun level =>
+  exact mul_le_mul' (ENNReal.div_le_div_right (tsum_le_tsum fun level =>
     residual_rank_tail_first_unpaid_suffix_level_probability_le program dummy allocated origin size quota threshold
       cut level) _) le_rfl
 
@@ -116859,7 +116908,7 @@ theorem residual_rank_tail_expected_normalized_excess_above_cap_le_conditional_c
   intro cut
   refine (residual_rank_tail_expected_normalized_excess_above_cap_le_unpaid_level_probabilities
     program dummy allocated origin size threshold cap).trans ?_
-  exact mul_le_mul' (ENNReal.div_le_div_right (ENNReal.tsum_le_tsum fun level =>
+  exact mul_le_mul' (ENNReal.div_le_div_right (tsum_le_tsum fun level =>
     le_min (residual_rank_tail_first_unpaid_suffix_level_probability_le_conditional_budget program dummy allocated
       origin size quota threshold cut level)
       (residual_rank_tail_first_unpaid_suffix_level_probability_le program dummy allocated origin size quota threshold
@@ -117101,7 +117150,7 @@ theorem residual_rank_tail_expected_normalized_excess_above_cap_le_first_unpaid_
   intro cut excess fits
   rw [residual_rank_tail_expected_normalized_excess_above_cap_eq_first_unpaid_expectation,
     ← residual_rank_tail_credit_at_first_unpaid_eq_restricted_integral program dummy allocated origin size threshold cut credit measured]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   apply lintegral_mono_ae
   filter_upwards [fits position] with world paid
@@ -117163,7 +117212,7 @@ theorem residual_rank_tail_actual_deficit_le_predecessor_price_add_normalized_ex
       unfold allowance residualRankTailJointStraddlerAllowance tail residualRankTailNormalizedExcessAfterWindow
       dsimp only
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      exact ENNReal.tsum_le_tsum fun _ => le_add_tsub
+      exact tsum_le_tsum fun _ => le_add_tsub
     change allowance world + (∑' attempt : Attempt, charge attempt) ≤ _
     refine (add_le_add le_rfl (charges.le.trans split)).trans_eq ?_
     change allowance world + (window * allowance world + tail world) =
@@ -117257,7 +117306,7 @@ theorem residual_rank_tail_realized_excess_after_window_le_confined_suffix {A : 
   let price := (11246 : ENNReal) / 2^145
   unfold residualRankTailRealizedExcessAfterWindow residualRankTailConfinedSuffixAfterWindow
   dsimp only
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   have bound := residual_rank_tail_post_cutoff_joint_charge_le_confined_suffix program dummy allocated origin
     size threshold world cut l
@@ -117713,7 +117762,7 @@ theorem residual_rank_tail_two_unseen_multiple_deficit_paid_at_four_unit_cutoff 
       else 0 ∂law := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       let payment := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) *
@@ -117784,7 +117833,7 @@ theorem residual_rank_tail_three_quarter_later_deficit_le_high_visit_probability
         residualRankTailRestrictedFirstHitCharge program dummy allocated origin size threshold cap retained below position world else 0 ∂law := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only
       split_ifs
@@ -117833,7 +117882,7 @@ theorem residual_rank_tail_half_mass_later_deficit_le_high_visit_probability {A 
         residualRankTailRestrictedFirstHitCharge program dummy allocated origin size threshold cap retained below position world else 0 ∂law := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only
       split_ifs
@@ -117949,7 +117998,7 @@ theorem residual_rank_tail_rare_later_deficit_le_high_visit_fraction {A : Type}
         residualRankTailRestrictedFirstHitCharge program dummy allocated origin size threshold cap retained below position world else 0 ∂law := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only
       split_ifs
@@ -118115,7 +118164,7 @@ theorem residual_rank_tail_rare_separated_quote_shortfall_le_high_visit_fraction
         if rare position packet then (prior position packet) (below ∩ event position) else 0 ∂law) := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only
       split_ifs
@@ -118266,8 +118315,9 @@ private theorem residual_rank_tail_separated_score_le_unselected_add_visit_payme
   intro world
   dsimp only
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   unfold selected
   by_cases live : active position (packetAt position world)
   · rw [ite_eq_left live, ite_eq_left live, zero_add]
@@ -118368,7 +118418,7 @@ theorem residual_rank_tail_selected_suffix_probability_le_high_surplus {A : Type
   rw [measure_iUnion (separate target) (fun position => (targetMeas position).inter (stopMeas position)),
     lintegral_iUnion (fun position => belowMeas.compl.inter (stopMeas position))
       (separate (fun _ => belowᶜ))]
-  exact ENNReal.tsum_le_tsum step
+  exact tsum_le_tsum step
 
 open ProbabilityTheory in
 theorem residual_rank_tail_selected_target_probability_le_high_surplus {A : Type}
@@ -118493,7 +118543,7 @@ theorem residual_rank_tail_selected_suffix_charge_le_high_surplus {A : Type}
     ← iUnion_disjointed (f := active), Set.inter_iUnion,
     lintegral_iUnion (fun position => belowMeas.compl.inter (stopMeas position))
       (fun _ _ different => (disjoint_disjointed active different).mono Set.inter_subset_right Set.inter_subset_right)]
-  exact ENNReal.tsum_le_tsum step
+  exact tsum_le_tsum step
 
 open ProbabilityTheory in
 /-- The unpaid fraction of a below-cutoff first hit after both read credits. -/
@@ -118702,7 +118752,7 @@ theorem residual_rank_tail_funded_first_hit_weights_le_surplus {A : Type}
       · obtain ⟨first, stopped⟩ := Set.mem_iUnion.mp visited
         refine le_trans ?_ (ENNReal.le_tsum first)
         rw [Set.indicator_of_mem stopped]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro position
         by_cases live : selected position (packetAt position world)
         · obtain ⟨earlier, earlierLe, certified⟩ :=
@@ -118777,7 +118827,7 @@ theorem residual_rank_tail_surplus_funded_separated_shortfall_le_high_surplus {A
   refine le_trans ?_ (bounded (fun _ _ member => member.2))
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   let joint := (prior position packet) (below ∩ event position)
@@ -118845,7 +118895,7 @@ theorem residual_rank_tail_joint_suffix_le_below_indicator {A : Type}
         (show world ∈ disjointed _ other from another.2.1.1) inside.2.1.1
   · have zero (position : ℕ) : world ∉ below ∩ event position := fun member => hasHit ⟨position, member⟩
     refine le_trans (b := 0) ?_ zero_le
-    refine (ENNReal.tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
+    refine (tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
     intro position
     rw [Set.indicator_of_notMem (zero position)]
 
@@ -118908,7 +118958,7 @@ theorem residual_rank_tail_joint_suffix_integral_le_eligible_hits {A : Type}
       · rw [Set.indicator_of_notMem member]
         unfold residualRankTailJointFirstHitSuffix residualRankTailWeightedFirstHitSuffix
         dsimp only
-        refine (ENNReal.tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
+        refine (tsum_le_tsum (g := fun _ : ℕ => (0 : ENNReal)) ?_).trans_eq tsum_zero
         intro position
         let event := residualRankTailRetainedFirstHitEvent program dummy allocated origin size threshold cap position retained
         let wide := residualRankTailGatedNineteenMultiplePacket (A := A) dummy allocated origin size
@@ -119076,7 +119126,7 @@ theorem residual_rank_tail_cutoff_input_and_returned_payments_le_work {A : Type}
   have outputLe : (∑' position, output position (packetAt position other)) ≤
       ((allReturnedBytes log - (cap - ScalarLogWork.bytes log) : ℕ) : ENNReal) * price := by
     refine le_trans ?_ (residual_rank_tail_selected_output_le_returned_credit program other cap price)
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases live : start ≤ position ∧ cap ≤ ScalarLogWork.bytes (packetAt position other).2 ∧
         selected position (packetAt position other)
@@ -119150,7 +119200,7 @@ theorem residual_rank_tail_cutoff_high_spend_and_refund_le_logged_work {A : Type
       intro other
       calc
         _ ≤ ∑' position, (residualRankTailRequestBytes cap (packetAt position other) : ENNReal) * price := by
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro position
           dsimp only [payment]
           split_ifs
@@ -119221,7 +119271,7 @@ theorem residual_rank_tail_cutoff_high_spend_and_refund_le_read_work {A : Type}
             (∑' position, if cap ≤ ScalarLogWork.bytes (packetAt position other).2 then
               (selectedOutputBytes OracleProgramMachine.step (packetAt position other).1 : ENNReal) * price else 0) := by
           rw [← ENNReal.tsum_add]
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro position
           by_cases live : start ≤ position ∧ cap ≤ ScalarLogWork.bytes (packetAt position other).2
           · dsimp only [payment]
@@ -119417,7 +119467,7 @@ theorem residual_rank_tail_joint_suffix_le_cutoff_averaged_quote_caps {A : Type}
   change prior (⋃ position, below ∩ (event position ∩ gate position)) ≤
     ∫⁻ other, ∑' position, score position other ∂prior
   rw [lintegral_tsum (fun position => (scoreMeas position).aemeasurable)]
-  refine (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum ?_)
+  refine (measure_iUnion_le _).trans (tsum_le_tsum ?_)
   intro position
   by_cases ordered : start ≤ position
   · have gateMeas : MeasurableSet (gate position) :=
@@ -119530,7 +119580,7 @@ theorem residual_rank_tail_joint_suffix_le_logged_bytes_add_unpaid_quote_caps {A
       intro other
       dsimp only
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position other
       let posterior := law[|{candidate | packetAt position candidate = packet}]
@@ -119579,7 +119629,7 @@ theorem residual_rank_tail_joint_suffix_le_logged_bytes_add_unpaid_quote_caps {A
       dsimp only
       calc
         _ ≤ ∑' position, (residualRankTailRequestBytes cap (packetAt position other) : ENNReal) * price := by
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro position
           dsimp only [cost]
           split_ifs
@@ -119675,7 +119725,7 @@ theorem residual_rank_tail_joint_suffix_le_work_add_quote_gaps_after_returned_cr
       (residual_rank_tail_cutoff_input_and_returned_payments_le_work program cap start world below belowMeas price
         work workBound (fun _ => wide))
     intro other
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only [cost]
     split_ifs
@@ -119689,7 +119739,7 @@ theorem residual_rank_tail_joint_suffix_le_work_add_quote_gaps_after_returned_cr
       intro other
       dsimp only
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position other
       let posterior := law[|{candidate | packetAt position candidate = packet}]
@@ -119823,7 +119873,7 @@ theorem residual_rank_tail_joint_suffix_add_high_spend_le_logged_bytes_add_quote
     intro other
     dsimp only
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases ordered : start ≤ position
     · by_cases wideHit : wide (packetAt position other)
@@ -119935,7 +119985,7 @@ theorem residual_rank_tail_joint_suffix_add_high_spend_le_work_add_returned_quot
         below belowMeas price work logged)
     · apply lintegral_mono
       intro other
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       change refund position other ≤ gross position other - highMass position other
       by_cases isWide : wide (packetAt position other)
@@ -119953,7 +120003,7 @@ theorem residual_rank_tail_joint_suffix_add_high_spend_le_work_add_returned_quot
     intro other
     dsimp only
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases ordered : start ≤ position
     · by_cases wideHit : wide (packetAt position other)
@@ -120237,7 +120287,7 @@ theorem residual_rank_tail_joint_demand_add_full_high_charge_le_logged_bytes_add
       (fun _ _ hit => hit.2.1))
     apply lintegral_mono
     intro other
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases selected : start ≤ position ∧ wide (packetAt position other)
     · dsimp only [gross, payment, rawPayment, highMass, posterior]
@@ -121012,7 +121062,7 @@ theorem residual_rank_tail_funded_wide_and_separated_le_surplus {A : Type}
   intro world
   dsimp only
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   let joint := (prior position packet) (below ∩ event position)
@@ -121650,8 +121700,9 @@ theorem residual_rank_tail_unpaid_joint_suffix_le_actual_high_charge_score {A : 
   change (∫⁻ world, ∑' position, (stop position).indicator (unpaid position) world ∂law) ≤ _
   rw [lintegral_tsum (fun position => ((unpaidMeas position).indicator (stopMeas position)).aemeasurable),
     lintegral_tsum (fun position => ((scoreMeas position).indicator (stopMeas position)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   rw [← residual_rank_tail_lintegral_conditional_packet_charge (OracleProgram.prefix_replay position program)
     (fun _ => (stop position).indicator (unpaid position))]
   apply lintegral_mono
@@ -121985,7 +122036,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_restricted_f
         (fun packet => (residualRankTailRequestBytes cap packet : ENNReal) * price))
   have coverFits (world : World) : covered world ≤ allowance world := by
     unfold covered
-    refine (ENNReal.tsum_le_tsum fun _ => min_le_right _ _).trans ?_
+    refine (tsum_le_tsum fun _ => min_le_right _ _).trans ?_
     unfold payment
     rw [ENNReal.tsum_mul_right]
     have logLe : (ScalarLogWork.bytes (run program world).run.2 : ENNReal) ≤ work world :=
@@ -122132,7 +122183,7 @@ theorem residual_rank_tail_later_augmented_payments_le_augmented_suffix {A : Typ
   let payment := fun position => (residualRankTailRequestBytes cap (runPrefix position program world).run : ENNReal)
   calc
     _ ≤ ∑' position, payment position * (price + markovPrice) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       dsimp only
       split_ifs with after
@@ -122677,7 +122728,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_augmented_la
           ((ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * (price + markovPrice)) else 0
   have coveredLe (world : World) : covered world ≤ payments world := by
     unfold covered payments
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
@@ -123284,7 +123335,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_three_quarte
     program dummy allocated origin size messages residualQuoteCrossingThreshold cap retained below belowMeas).trans localBudget)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   simp only
   split_ifs with remaining included
@@ -123371,7 +123422,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_augmented_la
   have split (world : World) : later world ≤ payments world + deficit world := by
     unfold later payments deficit
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
@@ -123525,7 +123576,7 @@ theorem residual_rank_tail_cutoff_packet_payments_le_work {A : Type} (program : 
     (selectedOutputBytes OracleProgramMachine.step (packetAt position other).1 : ENNReal) * price else 0
   have item : (∑' position, cost position other) ≤ (∑' position, inputs position) + ∑' position, outputs position := by
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases live : start ≤ position ∧ cap ≤ ScalarLogWork.bytes (packetAt position other).2
     · dsimp only [cost, residualRankTailCutoffPacketPayment, inputs, outputs]
@@ -124246,7 +124297,7 @@ theorem residual_rank_tail_cutoff_unpaid_sum_le_scalar_suffix_add_exceptions {A 
     rw [ENNReal.tsum_mul_right]
     exact mul_le_mul' (residual_rank_tail_request_bytes_le_suffix program world cap) le_rfl
   calc
-    _ ≤ ∑' position, (charged position + exceptional position) := ENNReal.tsum_le_tsum item
+    _ ≤ ∑' position, (charged position + exceptional position) := tsum_le_tsum item
     _ = (∑' position, charged position) + ∑' position, exceptional position := ENNReal.tsum_add
     _ ≤ _ := add_le_add bytesLe le_rfl
 
@@ -124324,7 +124375,7 @@ theorem residual_rank_tail_cutoff_joint_and_high_le_payments_add_single_quote_ga
   intro other
   dsimp only
   rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position other
   change lo position packet + hi position other ≤ cost position other + gap position other
@@ -124687,7 +124738,7 @@ theorem residual_rank_tail_cutoff_score_le_single_quote_gaps {A : Type}
   have highPaidLe : highPaid ≤ highScalar := by
     apply lintegral_mono
     intro other
-    refine (ENNReal.tsum_le_tsum fun position => min_le_left _ _).trans ?_
+    refine (tsum_le_tsum fun position => min_le_left _ _).trans ?_
     exact residual_rank_tail_cutoff_packet_payments_le_work program cap start other (work other)
       ((Nat.cast_le.mpr (scalar_log_add_returned_bytes_le_read_work _)).trans (logged other))
   have aboveEq : {other | (cap : ENNReal) + 10 * (2 : ENNReal)^128 ≤ work other} = belowᶜ := by
@@ -124740,7 +124791,7 @@ theorem residual_rank_tail_integrated_cutoff_score_le_quote_shortfall {A : Type}
   intro below packetAt prior stop tail
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases firstCutoff : world ∈ stop position
   · rw [Set.indicator_of_mem firstCutoff, Set.indicator_of_mem firstCutoff]
@@ -125034,7 +125085,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_augmented_de
   have split (world : World) : later world ≤ payments world + deficit world := by
     unfold later payments deficit
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     dsimp only
     split_ifs
@@ -125491,7 +125542,7 @@ theorem residual_rank_tail_shared_excess_le_realized_confined_quote {A : Type}
           mul_comm (mass position packet) (payment / mass position packet), ENNReal.div_mul_cancel empty finite]
     · rw [ite_eq_right chosen]
       exact zero_le
-  refine (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => item position world).trans_eq ?_
+  refine (lintegral_mono fun world => tsum_le_tsum fun position => item position world).trans_eq ?_
   have localMeas (position : ℕ) : Measurable (localCharge position) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (fun packet => realized position packet * mass position packet)
@@ -125620,7 +125671,7 @@ theorem residual_rank_tail_discounted_excess_le_realized_confined_quote {A : Typ
           mul_comm (mass position packet) (payment / mass position packet), ENNReal.div_mul_cancel empty finite]
     · rw [ite_eq_right chosen]
       exact zero_le
-  refine (lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => item position world).trans_eq ?_
+  refine (lintegral_mono fun world => tsum_le_tsum fun position => item position world).trans_eq ?_
   have localMeas (position : ℕ) : Measurable (localCharge position) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (fun packet => realized position packet * mass position packet)
@@ -126412,7 +126463,7 @@ theorem residual_rank_tail_realized_shared_excess_le_predecessor_suffix_of_posit
     (fun position inside => (bounds position inside).1)) (le_refl density))
   unfold residualSelectedPositionBytes
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases inside : position ∈ positions
   · rw [Set.indicator_of_mem inside, Set.indicator_of_mem inside]
@@ -126784,7 +126835,7 @@ theorem residual_rank_tail_stopped_shared_excess_le_realized_confined_quote {A :
     intro world
     by_cases stopped : world ∈ stop
     · rw [Set.indicator_of_mem stopped]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       dsimp only
@@ -126900,7 +126951,7 @@ theorem residual_rank_tail_realized_shared_active_probability_le_short_predecess
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program)
       (fun packet => if gate packet then (1 : ENNReal) else 0)
   rw [lintegral_tsum (fun first => (chargeMeas first).aemeasurable), ← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   have bound := residual_rank_tail_confinement_of_prefix_gate_le_rate program dummy allocated origin size quota 22 first gate
   refine bound.trans_eq ?_
@@ -126942,8 +126993,9 @@ theorem residual_rank_tail_short_predecessor_half_read_budget_le_marked {A : Typ
   intro world
   dsimp only [count]
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   split_ifs with chosen
   · rw [one_mul]
     obtain ⟨early, selected, marked, wide, _⟩ := chosen
@@ -126965,8 +127017,9 @@ theorem residual_rank_tail_short_predecessor_half_read_budget_le {A : Type} (pro
   apply lintegral_mono
   intro world
   refine le_trans ?_ (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   unfold residualRankTailMarkedPredecessorReadCost
   split_ifs
   · exact le_rfl
@@ -128012,7 +128065,7 @@ theorem residual_rank_tail_first_cutoffs_realized_near_cutoff_le_read_work_129 {
           Set.disjoint_left.mp (disjoint_disjointed active different) also stopped
         exact Set.indicator_of_notMem absent _
       dsimp only [charge]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       by_cases matched : world ∈ event position packet
@@ -128137,7 +128190,7 @@ theorem residual_rank_tail_first_cutoffs_realized_multiple_le_read_work_129_with
           Set.disjoint_left.mp (disjoint_disjointed active different) also stopped
         exact Set.indicator_of_notMem absent _
       dsimp only [charge]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       by_cases many : multiple packet
@@ -129131,7 +129184,7 @@ theorem residual_rank_tail_first_cutoffs_realized_two_windows_le_read_work_129 {
           Set.disjoint_left.mp (disjoint_disjointed active different) also stopped
         exact Set.indicator_of_notMem absent _
       dsimp only [charge]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       by_cases many : world ∈ wide → extendedPacket world packet
@@ -129329,8 +129382,9 @@ theorem residual_rank_tail_first_cutoffs_separated_excess_le_near_allowance_add_
     dsimp only [combined]
     rw [lintegral_tsum (fun start => ((excessMeas start).indicator (stopMeas start)).aemeasurable),
       lintegral_tsum (fun start => ((chargeMeas start).indicator (stopMeas start)).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro start
+    dsimp only
     rw [lintegral_congr (chargeStopped start)]
     exact residual_rank_tail_stopped_shared_excess_le_realized_confined_quote program dummy allocated origin size
       threshold cap start retained below belowMeas
@@ -129474,7 +129528,7 @@ theorem residual_rank_tail_selected_confined_charges_le_fractional_deficit {A : 
   intro world
   dsimp only
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   apply mul_le_mul' _ le_rfl
@@ -129529,7 +129583,7 @@ theorem residual_rank_tail_selected_confined_charges_le_matching_suffix_work {A 
     threshold cap start chosen chosenMeas included ceiling]
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   let matched := matching position packet
@@ -129846,8 +129900,9 @@ theorem residual_rank_tail_first_cutoffs_separated_excess_le_two_windows_add_rem
     dsimp only [combined]
     rw [lintegral_tsum (fun start => ((excessMeas start).indicator (stopMeas start)).aemeasurable),
       lintegral_tsum (fun start => ((chargeMeas start).indicator (stopMeas start)).aemeasurable)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro start
+    dsimp only
     rw [lintegral_congr (chargeStopped start)]
     exact residual_rank_tail_stopped_shared_excess_le_realized_confined_quote program dummy allocated origin size
       threshold cap start retained below belowMeas
@@ -129917,13 +129972,14 @@ theorem residual_rank_tail_first_cutoffs_separated_excess_le_two_windows_add_rem
           residualRankTailReadWindowLength, ite_eq_left ordinary]
         exact ordinary
       rw [Set.indicator_of_mem inWindow, Set.indicator_of_notMem (show world ∉ nearᶜ from fun far => far close), add_zero]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro start
       by_cases stopped : world ∈ stop start
       · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
         dsimp only [charge, covered]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro position
+        dsimp only
         rw [ite_eq_left (show world ∈ extended → extendedPacket world (packetAt position world) from fun chosen => (ordinary chosen).elim)]
       · rw [Set.indicator_of_notMem stopped, Set.indicator_of_notMem stopped]
     · have extendedWorld : world ∈ extended := Nat.lt_of_not_ge close
@@ -129932,13 +129988,13 @@ theorem residual_rank_tail_first_cutoffs_separated_excess_le_two_windows_add_rem
       rw [Set.indicator_of_mem far]
       by_cases inside : world ∈ wideWindow
       · rw [Set.indicator_of_mem (windowIff.mpr inside), ← ENNReal.tsum_add]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro start
         by_cases stopped : world ∈ stop start
         · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
           dsimp only [charge, covered, remaining]
           rw [← ENNReal.tsum_add]
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro position
           by_cases paid : extendedPacket world (packetAt position world)
           · rw [ite_eq_left (show world ∈ extended → extendedPacket world (packetAt position world) from fun _ => paid),
@@ -129950,12 +130006,12 @@ theorem residual_rank_tail_first_cutoffs_separated_excess_le_two_windows_add_rem
             · rw [ite_eq_right (fun covered => covered.elim (fun both => paid both.2) funded)]
         · rw [Set.indicator_of_notMem stopped, Set.indicator_of_notMem stopped, Set.indicator_of_notMem stopped, add_zero]
       · rw [Set.indicator_of_notMem (fun inWindow => inside (windowIff.mp inWindow)), zero_add]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro start
         by_cases stopped : world ∈ stop start
         · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
           dsimp only [charge, remaining]
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro position
           by_cases funded : residualRankTailPaidQuote dummy allocated origin size (packetAt position world)
           · rw [ite_eq_left (Or.inr funded), paidZero start position world funded]
@@ -130267,7 +130323,7 @@ theorem residual_rank_tail_charged_read_and_scalar_le_read_work_add_overlap {A :
       (∑' position, scalar position) ≤ _ + ∑' position, overlap position
   refine le_trans ?_ (add_le_add (selected_read_work_bytes_sum_le_all_read_work_bytes program world) le_rfl)
   rw [← ENNReal.tsum_add, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases counted : marked position ≠ 0 ∨ separated position
   · have readLe : marked position + (if separated position then reads position else 0) ≤ reads position := by
@@ -130368,7 +130424,7 @@ theorem residual_rank_tail_cutoff_and_separated_charges_le_logged_reads_add_exce
   have charges : ((∑' position, gap position) + (∑' position, net position)) + (∑' position, unused position) ≤
       tariff * (∑' position, selected position) + ∑' position, excess position := by
     rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-    exact ENNReal.tsum_le_tsum item
+    exact tsum_le_tsum item
   refine (add_le_add le_rfl charges).trans ?_
   rw [← add_assoc, ← mul_add]
   exact le_rfl
@@ -130470,7 +130526,7 @@ theorem residual_rank_tail_first_cutoff_averaged_charge_le_common_add_excess {A 
   intro world
   dsimp only [commonAt, excessAt]
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases stopped : world ∈ stop position
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
@@ -130600,13 +130656,13 @@ theorem residual_rank_tail_first_cutoff_saturated_top_excess_le_short_count {A :
   rw [splitCredit]
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   by_cases stopped : world ∈ stop start
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
     dsimp only [credit, excess, count]
     rw [← ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     by_cases chosen : selected packet
@@ -130684,13 +130740,13 @@ theorem residual_rank_tail_first_cutoff_saturated_top_excess_le_tenth_charge {A 
   intro world
   dsimp only
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   by_cases stopped : world ∈ stop start
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
     dsimp only [excess, charge]
     rw [← ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     by_cases chosen : selected packet
@@ -130776,11 +130832,11 @@ theorem residual_rank_tail_first_cutoff_unused_read_ge_multiple_count {A : Type}
   rw [transport]
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   by_cases stopped : world ∈ stop start
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped, ← ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases paid : qualifies (packetAt position world)
     · rw [ite_eq_left paid, mul_one]
@@ -130966,7 +131022,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_multiple_count_c
   refine le_trans ?_ bound
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   by_cases stopped : world ∈ stop start
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
@@ -131145,7 +131201,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_exact_separated_
   refine le_trans ?_ bound
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   by_cases stopped : world ∈ stop start
   · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
@@ -131207,7 +131263,7 @@ theorem residual_rank_tail_first_cutoff_nonseparated_gap_le_first_hits {A : Type
     by_cases reached : ∃ start, world ∈ stop start
     · obtain ⟨start, stopped⟩ := reached
       rw [tsum_eq_single start, Set.indicator_of_mem stopped]
-      · exact ENNReal.tsum_le_tsum (item world start)
+      · exact tsum_le_tsum (item world start)
       · intro other different
         exact Set.indicator_of_notMem (fun also =>
           Set.disjoint_left.mp (disjoint_disjointed active different) also stopped) _
@@ -131818,7 +131874,7 @@ theorem residual_rank_tail_wide_retained_first_hits_le_cutoff_marked_work_add_sh
   intro world
   dsimp only
   rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   by_cases covered : score first world ≤ credit first world
   · rw [tsub_eq_zero_of_le covered, add_zero, add_comm, tsub_add_cancel_of_le covered]
@@ -131906,8 +131962,9 @@ theorem residual_rank_tail_wide_first_witness_shortfall_le_four_fifths {A : Type
   intro world
   dsimp only
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
+  dsimp only
   split_ifs with short
   · have paid := paidFloor.trans (ENNReal.div_le_div_right short.1 2345)
     have unpaid : (1 : ENNReal) - cost first world / 2345 ≤ (4 : ENNReal) / 5 :=
@@ -132065,7 +132122,7 @@ theorem residual_rank_tail_wide_first_witness_shortfall_le_short_witness_mass {A
   intro world
   dsimp only
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   by_cases cheap : 477 ≤ cost first world ∧ cost first world < 2345
   · rw [ite_eq_left cheap, show masked first world = score first world from ite_eq_left cheap]
@@ -132229,7 +132286,7 @@ theorem residual_rank_tail_wide_shortfall_le_weighted_continuations {A : Type}
       exact mul_le_mul' le_rfl (residual_rank_tail_wide_predecessor_bound_le_conditional_continuation
         program dummy allocated origin size wide wideMeas first world)
     · exact zero_le
-  refine (lintegral_mono fun world => ENNReal.tsum_le_tsum (pointwise world)).trans_eq ?_
+  refine (lintegral_mono fun world => tsum_le_tsum (pointwise world)).trans_eq ?_
   rw [lintegral_tsum (fun first => (boundMeas first).aemeasurable),
     lintegral_tsum (fun first => ((weightMeas first).indicator (continuationMeas first)).aemeasurable)]
   apply tsum_congr
@@ -132300,7 +132357,7 @@ theorem residual_rank_tail_wide_shortfall_le_restricted_read_work_div_3175 {A : 
         domain world)
       dsimp only [charge]
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases completed : world ∈ continuation first
       · rw [Set.indicator_of_mem completed, ite_eq_left completed]
@@ -132386,7 +132443,7 @@ theorem residual_rank_tail_cutoff_wide_shortfall_le_outside_marked_add_short_quo
   intro world
   dsimp only
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let remaining := if 477 ≤ cost first world ∧ cost first world < 2345 then
     score first world - tariff * cost first world else 0
@@ -133022,7 +133079,7 @@ theorem residual_rank_tail_unpaid_off_window_charges_le_matching_suffix_work {A 
     by_cases stopped : world ∈ stop start
     · rw [Set.indicator_of_mem stopped]
       dsimp only [remaining]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       by_cases paid : (world ∈ window ∧ residualRankTailCutoffWindowPacket dummy allocated origin size cap (logged world) packet) ∨
@@ -133152,7 +133209,7 @@ theorem residual_rank_tail_pooled_unpaid_off_window_charges_le_matching_suffix_w
       rw [show gatedCeiling start position packet = 0 from ite_eq_right absent, mul_zero, min_eq_right zero_le, mul_zero]
   rw [lintegral_tsum (fun start => ((remainingMeas start).indicator (stopMeas start)).aemeasurable),
     lintegral_tsum (fun start => ((boundMeas start).indicator (stopMeas start)).aemeasurable)]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro start
   refine (residual_rank_tail_unpaid_off_window_charges_le_matching_suffix_work program dummy allocated origin size
     threshold cap start).trans_eq ?_
@@ -133239,11 +133296,11 @@ theorem residual_rank_tail_pooled_unpaid_off_window_charges_le_realized_suffix_w
     _ ≤ ∫⁻ world, ∑' start, ∑' position, expected start position world ∂law := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro start
       by_cases stopped : world ∈ stop start
       · rw [Set.indicator_of_mem stopped]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro position
         let packet := packetAt position world
         have finite : mass position packet ≠ ⊤ :=
@@ -133373,7 +133430,7 @@ theorem residual_rank_tail_pooled_unpaid_off_window_charges_le_post_cutoff_bytes
   rw [ENNReal.tsum_comm]
   dsimp only [density]
   rw [← ENNReal.tsum_mul_left]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   have stopped (start : ℕ) (live : eligible start position packet) : world ∈ stop start := by
@@ -133652,7 +133709,7 @@ theorem residual_rank_tail_reference_extension_match_le_early_work {A : Type}
   refine (measure_mono contained).trans (measure_iUnion_le _ |>.trans ?_)
   calc
     _ ≤ ∑' first, ∫⁻ world, score first world ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       exact residual_rank_tail_confinement_of_prefix_gate_le_rate program dummy allocated origin size
         quota 22 first eligible
@@ -133671,7 +133728,7 @@ theorem residual_rank_tail_reference_extension_match_le_early_work {A : Type}
       simp only [zero_le, true_and, Nat.sub_zero] at packed
       refine le_trans ?_ (mul_le_mul' packed le_rfl)
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := (runPrefix first program world).run
       change (if eligible packet then NativeFinalNoNearbyColumns.rate 22 else 0) ≤
@@ -133939,7 +133996,7 @@ theorem residual_rank_tail_pooled_unpaid_off_window_charges_le_half_tariff_add_l
         Set.indicator_of_mem atStop, Set.indicator_of_mem atStop]
       dsimp only [remaining, later]
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       let packet := packetAt position world
       by_cases late : cap + 7 * 2^26 < ScalarLogWork.bytes packet.2
@@ -134290,7 +134347,7 @@ theorem residual_rank_tail_matching_mass_crossing_count_le_window_work {A : Type
         rintro other ⟨same, enabled, _⟩
         exact live (same ▸ enabled)
       rw [empty, measure_empty, mul_zero]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   have bytesMeas : Measurable (fun world =>
@@ -134302,7 +134359,7 @@ theorem residual_rank_tail_matching_mass_crossing_count_le_window_work {A : Type
   intro world
   refine le_trans ?_ (mul_le_mul' (windowed_first_read_bytes_le program world floor limit) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let packet := (runPrefix first program world).run
   by_cases live : eligible packet
@@ -134352,7 +134409,7 @@ theorem residual_rank_tail_matching_mass_window_charge_le_confined_bytes {A : Ty
     premium coefficient floor limit)
   apply lintegral_mono
   intro current
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro offset
   let position := first + offset + 1
   let packet := (runPrefix position program current).run
@@ -134492,14 +134549,14 @@ theorem residual_rank_tail_pooled_matching_mass_window_charge_le_predecessor_wor
       simp only [ite_eq_right live, lintegral_zero, le_rfl]
   change (∫⁻ world, ∑' first, charge first world ∂law) ≤ _
   rw [lintegral_tsum (fun first => (chargeMeas first).aemeasurable)]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   apply lintegral_mono
   intro world
   refine le_trans ?_ (mul_le_mul' (windowed_first_read_bytes_le program world headFloor headLimit) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let packet := (runPrefix first program world).run
   by_cases live : eligible packet
@@ -134658,14 +134715,14 @@ theorem residual_rank_tail_adaptive_matching_windows_le_predecessor_half_tariff 
       simp only [charge, ite_eq_right live, lintegral_zero, le_rfl]
   change (∫⁻ world, ∑' first, charge first (runPrefix first program world).run world ∂law) ≤ _
   rw [lintegral_tsum (fun first => (chargeMeas first).aemeasurable)]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   apply lintegral_mono
   intro world
   refine le_trans ?_ (mul_le_mul' (windowed_first_read_bytes_le program world headFloor headLimit) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let packet := (runPrefix first program world).run
   by_cases live : eligible packet
@@ -134716,7 +134773,7 @@ theorem residual_rank_tail_rank_window_straddler_charge_le_predecessor_score {A 
       score offset packet * (law[|{other | (runPrefix position program other).run = packet}]) confined ∂prior := by
       apply lintegral_mono
       intro current
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro offset
       let position := first + offset + 1
       let packet := (runPrefix position program current).run
@@ -134884,14 +134941,14 @@ theorem residual_rank_tail_adaptive_rank_window_straddler_le_predecessor_work {A
       simp only [charge, ite_eq_right live, lintegral_zero, le_rfl]
   change (∫⁻ world, ∑' first, charge first (runPrefix first program world).run world ∂law) ≤ _
   rw [lintegral_tsum (fun first => (chargeMeas first).aemeasurable)]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   apply lintegral_mono
   intro world
   refine le_trans ?_ (mul_le_mul' (windowed_first_read_bytes_le program world headFloor headLimit) le_rfl)
   rw [← ENNReal.tsum_mul_right]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let packet := (runPrefix first program world).run
   by_cases live : eligible packet
@@ -135002,13 +135059,13 @@ theorem residual_rank_tail_rank_deposit_window_charges_le_half_tariff {A : Type}
     size quota threshold headFloor headLimit ((1 : ENNReal) / 2^48) window qualifies fits ancestry)
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   let head := (runPrefix first program world).run
   by_cases eligible : 0 < bytes head ∧ headFloor ≤ ScalarLogWork.bytes head.2 ∧
       ScalarLogWork.bytes head.2 + bytes head < headLimit
   · rw [ite_eq_left eligible, ite_eq_left eligible]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro offset
     have qualification : qualifies (runPrefix first program world).run first (first + offset + 1)
         (runPrefix (first + offset + 1) program world).run ↔
@@ -135076,12 +135133,12 @@ theorem residual_rank_tail_rank_deposit_position_charges_le_half_tariff {A : Typ
     else 0
   apply le_trans (b := ∑' first, ∑' offset, byFirst first offset)
   swap
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     by_cases ok : 0 < bytes (packetAt first world) ∧ headFloor ≤ ScalarLogWork.bytes (packetAt first world).2 ∧
         ScalarLogWork.bytes (packetAt first world).2 + bytes (packetAt first world) < headLimit
     · rw [ite_eq_left ok]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro offset
       simp only [byFirst, ite_eq_left ok, amount, bytes, packetAt, mass, le_rfl]
     · rw [ite_eq_right ok]
@@ -135196,12 +135253,12 @@ theorem residual_rank_tail_rank_deposit_straddler_positions_le_predecessor_work 
     else 0
   apply le_trans (b := ∑' first, ∑' offset, byFirst first offset)
   swap
-  · apply ENNReal.tsum_le_tsum
+  · apply tsum_le_tsum
     intro first
     by_cases ok : 476 ≤ bytes (packetAt first world) ∧ headFloor ≤ ScalarLogWork.bytes (packetAt first world).2 ∧
         ScalarLogWork.bytes (packetAt first world).2 + bytes (packetAt first world) < headLimit
     · rw [ite_eq_left ok]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro offset
       have qualification : qualifies (runPrefix first program world).run first (first + offset + 1)
           (runPrefix (first + offset + 1) program world).run ↔
@@ -135481,7 +135538,7 @@ theorem residual_rank_tail_rank_window_overflow_le_straddler_tariff_add_later_re
     change (∑' position, overflow position world) ≤
       (∑' position, full position world) + ∑' position, if straddles position world then 0 else overflow position world
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases across : straddles position world
     · rw [ite_eq_left across, add_zero,
@@ -135596,7 +135653,7 @@ theorem residual_rank_tail_rank_window_non_straddler_deficit_le_small_log_add_la
     overflow straddler straddles deposit low largeWork clipped
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   let packet := packetAt position world
   by_cases across : straddles position world
@@ -135926,7 +135983,7 @@ theorem residual_rank_tail_rank_window_non_straddler_deficit_eq_realized_charge 
         (residual_selected_position_bytes_le_after_floor program world positions floor after) le_rfl)
       unfold residualSelectedPositionBytes
       rw [← ENNReal.tsum_mul_right]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       by_cases present : position ∈ positions
       · rw [Set.indicator_of_mem present]
@@ -136017,7 +136074,7 @@ theorem residual_rank_tail_rank_window_non_straddler_deficit_eq_realized_charge 
     rw [show scalar world = _ from rfl, ← min_add_add_right]
     apply le_min (loggedBound world)
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases repeatHere : repeated position world
     · dsimp only [repeatCharge]
@@ -136309,7 +136366,7 @@ theorem residual_rank_tail_rank_window_non_straddler_deficit_eq_realized_charge 
         (∫⁻ world, ∑' position, shortfall price position world ∂law) ≤
           ∫⁻ world, ∑' position, repeatScore price position world ∂law := by
       rw [repeatedIntegral price]
-      exact lintegral_mono fun world => ENNReal.tsum_le_tsum fun position => conditionalBound price position world
+      exact lintegral_mono fun world => tsum_le_tsum fun position => conditionalBound price position world
     have suffixLe : (∫⁻ world, ∑' position, repeatCharge position world ∂law) ≤
         (∫⁻ world, ∑' position, repeatPaid position world ∂law) +
           ∫⁻ world, ∑' position, shortfall suffixPrice position world ∂law := by
@@ -136319,7 +136376,7 @@ theorem residual_rank_tail_rank_window_non_straddler_deficit_eq_realized_charge 
       change (∑' position, repeatCharge position world) ≤
         (∑' position, repeatPaid position world) + ∑' position, shortfall suffixPrice position world
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       have paid : repeatCharge position world =
           min (repeatCharge position world) (fee suffixPrice (packetAt position world)) +
@@ -136767,7 +136824,7 @@ theorem residual_rank_tail_later_packet_deficit_small_matching_mass_le_suffix {A
         ((logged world - endpoint : ℕ) : ENNReal) * tariff := by
     refine le_trans ?_ (mul_le_mul' (residual_rank_tail_request_bytes_le_suffix program world endpoint) le_rfl)
     rw [← ENNReal.tsum_add, ← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     dsimp only [coveredCharge, uncoveredCapacity]
@@ -137052,7 +137109,7 @@ theorem residual_rank_tail_pooled_unpaid_off_window_charges_le_sum_of_byte_rates
       simp only [zero, tsum_zero]
     rw [← confined, ENNReal.tsum_comm (f := gated),
       ENNReal.tsum_comm (f := fun byte position => byteRate world byte position)]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     by_cases hasStop : ∃ start, world ∈ stop start
@@ -137624,7 +137681,7 @@ theorem residual_rank_tail_later_off_window_charge_le_tariffs_add_rank_window_ov
       0 (deficit position (packetAt position world))) ≤
       (∑' position, full position world) + ∑' position, overflow position world
     rw [← ENNReal.tsum_add]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     let packet := packetAt position world
     change (@ite ENNReal (covered position packet) (Classical.propDecidable _) 0 (deficit position packet)) ≤ full position world + overflow position world
@@ -139261,7 +139318,7 @@ theorem ordered_quoted_target_windows_budget {A : Type} (program : Program A) (d
     unfold score
     cases SingleOpeningProfileColumnExposure.select ctx OracleProgramMachine.step (runPrefix first program w).run <;> simp
   refine (measure_mono (t := ⋃ target, tested target) ?_).trans
-    ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum bounded).trans ?_))
+    ((measure_iUnion_le _).trans ((tsum_le_tsum bounded).trans ?_))
   · rintro v ⟨target, off, gateHit, same, firstHit, laterHit⟩
     exact Set.mem_iUnion.mpr ⟨target, off, gateHit, ⟨same, firstHit⟩, laterHit⟩
   · rw [ENNReal.tsum_mul_left, ← measure_iUnion disjoint measured]
@@ -139311,7 +139368,7 @@ theorem native_pair_packet_cap_probability {A : Type} (program : Program A) (dum
   calc
     _ ≤ ∑' first, law {w | tested first (limit (trace first w)) w} := measure_iUnion_le _
     _ ≤ ∑' first, ∫⁻ w, charge (trace first w) ∂law :=
-      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
+      tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
         _ charge (localBound first)
     _ = ∫⁻ w, ∑' first, charge (trace first w) ∂law :=
       (lintegral_tsum fun first => (OracleExecutionLaw.score_measurable
@@ -139319,7 +139376,7 @@ theorem native_pair_packet_cap_probability {A : Type} (program : Program A) (dum
     _ ≤ _ := by
       apply lintegral_mono
       intro w
-      have counted := ENNReal.tsum_le_tsum fun first => affordable (trace first w)
+      have counted := tsum_le_tsum fun first => affordable (trace first w)
       apply counted.trans
       rw [ENNReal.tsum_mul_right]
       exact mul_le_mul' (ScalarLogWork.program_bytes program w) le_rfl
@@ -139365,7 +139422,7 @@ theorem native_quoted_packet_cap_probability {A : Type} (program : Program A) (d
   calc
     _ ≤ ∑' first, law {w | tested first (limit (trace first w)) (keyAt (trace first w)) w} := measure_iUnion_le _
     _ ≤ ∑' first, ∫⁻ w, charge (trace first w) ∂law :=
-      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
+      tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
         _ charge (localBound first)
     _ = ∫⁻ w, ∑' first, charge (trace first w) ∂law :=
       (lintegral_tsum fun first => (OracleExecutionLaw.score_measurable
@@ -139373,7 +139430,7 @@ theorem native_quoted_packet_cap_probability {A : Type} (program : Program A) (d
     _ ≤ _ := by
       apply lintegral_mono
       intro w
-      have counted := ENNReal.tsum_le_tsum fun first => affordable (trace first w)
+      have counted := tsum_le_tsum fun first => affordable (trace first w)
       apply counted.trans
       rw [ENNReal.tsum_mul_right]
       exact mul_le_mul' (ScalarLogWork.program_bytes program w) le_rfl
@@ -139651,8 +139708,8 @@ theorem native_ranked_crossing_literal_window_probability_tight {A : Type} (prog
   refine (measure_mono (t := ⋃ l, ⋃ r, events l r) ?_).trans ?_
   · rintro w ⟨f, o, l, r, chosen, hit⟩
     exact Set.mem_iUnion.mpr ⟨l, Set.mem_iUnion.mpr ⟨r, f, o, chosen, hit⟩⟩
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum fun l =>
-    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (each l))).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum fun l =>
+    (measure_iUnion_le _).trans (tsum_le_tsum (each l))).trans ?_)
   simp only [tsum_fintype, ← Finset.mul_sum]
   apply mul_le_mul' le_rfl
   exact repeat_trial_cap_price
@@ -142056,7 +142113,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     program dummy allocated origin size threshold headFloor headLimit
   have paidLe (world : World) : paidSuffix world ≤ availableSuffix world := by
     have paidLe : (∑' position, repeatPaid position world) ≤ ∑' position, uncoveredCapacity position world :=
-      ENNReal.tsum_le_tsum (quoteBudget.2.2.2.2.2.2.1 world)
+      tsum_le_tsum (quoteBudget.2.2.2.2.2.2.1 world)
     have suffixLe := (add_le_add (le_rfl : (∑' position, coveredCharge position world) ≤ _) paidLe).trans
       (suffix world)
     exact (add_le_add (min_le_left _ _) suffixLe).trans_eq (add_comm _ _)
@@ -142369,7 +142426,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     intro world
     change (∑' first, spentDebit first world) ≤ ((1 : ENNReal) / 2) * ∑' first, masked first world
     rw [← ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum fun first => (pointwise first world).1
+    exact tsum_le_tsum fun first => (pointwise first world).1
   have shortMeas (first : ℕ) : Measurable (shortfall first) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (fun packet =>
       let cost := residualRankTailMarkedPredecessorReadCost packet
@@ -142385,7 +142442,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     change (∑' first, shortfall first world) + (∑' first, spentDebit first world) ≤
       ((9 : ENNReal) / 10) * ∑' first, masked first world
     rw [← ENNReal.tsum_add, ← ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum fun first => (pointwise first world).2
+    exact tsum_le_tsum fun first => (pointwise first world).2
   have refundMeas (first : ℕ) : Measurable (refundAt first) :=
     OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (fun packet =>
       let cost := tariff * residualRankTailMarkedPredecessorReadCost packet
@@ -142464,7 +142521,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     calc
       (∑' first, min (halfDebit first world) (refundAt first world)) ≤
           ∑' first, fullCredit first world :=
-        ENNReal.tsum_le_tsum fun first => (min_le_left _ _).trans (debitLe first world)
+        tsum_le_tsum fun first => (min_le_left _ _).trans (debitLe first world)
       _ = marked world := by
         change (∑' first, tariff * residualRankTailMarkedPredecessorReadCost (packetAt first world)) = _
         rw [ENNReal.tsum_mul_left]
@@ -142775,7 +142832,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have shortLe : remainingOverlap ≤ shortOverlap := by
       apply lintegral_mono_ae
       filter_upwards [shortPoint] with world fits
-      exact ENNReal.tsum_le_tsum fits
+      exact tsum_le_tsum fits
     let extraRate := (32767 : ENNReal) / 2^147
     let bandScore := fun first world =>
       let cost := residualRankTailMarkedPredecessorReadCost (packetAt first world)
@@ -142843,7 +142900,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         (∑' first, separatedOverlap first world) +
           ((∑' first, bandScore first world) + extraRate * ∑' first, bandBytes first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       let cost := residualRankTailMarkedPredecessorReadCost packet
@@ -142962,7 +143019,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           calc
             (∑' first, paidOverlap first world) ≤
                 ∑' first, rate * (selectedReadWorkBytes OracleProgramMachine.step (packetAt first world).1 : ENNReal) := by
-              apply ENNReal.tsum_le_tsum
+              apply tsum_le_tsum
               intro first
               refine (paidLe first world).trans (mul_le_mul' le_rfl ?_)
               dsimp only [overlapAt]
@@ -143059,7 +143116,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have quoteResidualLe : remainingQuoteOverlap ≤ quoteOverlapBound := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       change separatedOverlap first world - usedQuoteCredit first world ≤
@@ -143199,11 +143256,11 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       rw [quoteLoadEq]
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro start
       by_cases stopped : world ∈ stop start
       · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         exact min_le_min le_rfl (adjustedQuoteLe start first world)
       · rw [Set.indicator_of_notMem stopped, Set.indicator_of_notMem stopped]
@@ -143253,11 +143310,11 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       rw [combinedEq]
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro start
       by_cases stopped : world ∈ stop start
       · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         let packet := packetAt first world
         let work : ENNReal := selectedReadWorkBytes OracleProgramMachine.step packet.1
@@ -143275,7 +143332,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       calc
         (∑' first, separatedOverlap first world) ≤
             ∑' first, rate * (selectedReadWorkBytes OracleProgramMachine.step (packetAt first world).1 : ENNReal) := by
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro first
           dsimp only [separatedOverlap, overlapAt]
           split_ifs
@@ -143369,7 +143426,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           fun present => Set.disjoint_left.mp (disjoint_disjointed active distinct) present stopped
         rw [tsum_eq_single start (fun other distinct => Set.indicator_of_notMem (otherStop other distinct) _),
           Set.indicator_of_mem stopped]
-        refine (ENNReal.tsum_le_tsum ?_).trans (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
+        refine (tsum_le_tsum ?_).trans (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
         intro first
         let packet := packetAt first world
         by_cases selected : separated packet
@@ -143439,7 +143496,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       dsimp only [stoppedQuote, realizedQuoteBudget]
       rw [lintegral_tsum (fun start => ((boundMeas start).indicator (stoppedMeas start)).aemeasurable),
         lintegral_tsum (fun start => (realizedMeas start).aemeasurable)]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro start
       let eligible := fun first packet => separated packet ∧ ∃ other ∈ stop start, packetAt first other = packet
       have transported := residual_rank_tail_discounted_excess_le_realized_confined_quote program dummy allocated origin size
@@ -143451,7 +143508,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       intro world
       by_cases stopped : world ∈ stop start
       · rw [Set.indicator_of_mem stopped]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         let packet := packetAt first world
         by_cases chosen : separated packet
@@ -143971,7 +144028,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         _ ≤ _ := by
           apply lintegral_mono
           intro world
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro first
           let packet := packetAt first world
           change expected first packet ≤ capAt first packet *
@@ -144159,7 +144216,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           (fun earlier => traceRepeatCap earlier (packetAt earlier world) ≠ 0) first world) ≤
         price * (∑' first, traceRawBytes first world)
       rw [← ENNReal.tsum_mul_left]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases inside : first ∈ positions
       · have live : traceRepeatCap first (packetAt first world) ≠ 0 := inside
@@ -144181,7 +144238,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           exact inside (ite_eq_right absent)
         exact sep.1
       refine le_trans ?_ (residual_selected_position_bytes_le_after_floor program world positions cap after)
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases inside : first ∈ positions
       · have live : traceRepeatCap first (packetAt first world) ≠ 0 := inside
@@ -144345,7 +144402,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           (fun earlier => traceRepeatCap earlier (packetAt earlier world) ≠ 0) first world) ≤
         price * (∑' first, traceScaledBytes first world) + (∑' first, small first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases scaled : traceScaled packet
@@ -144383,7 +144440,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, traceSelectedBytes classify first world) + (∑' first, traceSelectedBytes (fun packet => ¬ classify packet) first world) ≤ _
       rw [← ENNReal.tsum_add]
       refine le_trans ?_ (residual_selected_position_bytes_le_after_floor program world positions cap after)
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases live : traceRepeatCap first packet ≠ 0
@@ -144423,7 +144480,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, charge first world) + fee * (∑' first, sharedBytes first world) ≤
         tariff * (∑' first, sharedBytes first world) + (∑' first, other first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases shared : traceShared packet
@@ -144457,7 +144514,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         ∫⁻ world, readBytes world ∂law := by
       let charged := residualRankTailChargedReadBytes program dummy allocated origin size cap
       have fits (world : World) : (∑' first, use first world) ≤ charged world :=
-        (ENNReal.tsum_le_tsum (fun first => fitsAt first world)).trans (le_add_left (le_refl _))
+        (tsum_le_tsum (fun first => fitsAt first world)).trans (le_add_left (le_refl _))
       have partition : (∫⁻ world, ∑' first, use first world ∂law) +
           (∫⁻ world, charged world - (∑' first, use first world) ∂law) =
           ∫⁻ world, charged world ∂law := by
@@ -144662,7 +144719,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, traceExpectedQuote first world) + fee * (∑' first, sharedBytes first world) ≤
         tariff * (∑' first, sharedBytes first world) + (∑' first, other first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases shared : traceShared packet
@@ -144735,7 +144792,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, traceOtherRepeatAt first world) ≤
         price * (∑' first, traceMiddleBytes first world) + (∑' first, traceShortRepeatAt first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      exact ENNReal.tsum_le_tsum (middleRepeatAtLe world)
+      exact tsum_le_tsum (middleRepeatAtLe world)
     have middleDeferredLe : traceOtherRepeatAllowance ≤ ((9 : ENNReal) / 2^132) * traceMiddleWork +
         traceDeferredRepeat := by
       let price := (9 : ENNReal) / 2^132
@@ -144749,7 +144806,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, traceOtherRepeatAt first world) ≤
         price * (∑' first, traceMiddleBytes first world) + (∑' first, deferred first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      exact ENNReal.tsum_le_tsum fun _ => le_add_tsub
+      exact tsum_le_tsum fun _ => le_add_tsub
     have repeatFractionLe (world : World) (first : ℕ) : traceRepeatFraction first world ≤ 1 :=
       (ENNReal.div_le_div_right
         (unionLe world first (fun earlier => traceOtherCap earlier (packetAt earlier world) ≠ 0)) _).trans
@@ -145223,7 +145280,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
             rw [ENNReal.sub_mul (fun _ _ => massFinite), ENNReal.div_mul_cancel noMass massFinite, mul_comm raw]
       · rw [ite_eq_right reuse, ite_eq_right reuse, ite_eq_right reuse, mul_zero, tsub_zero]
     have reuseFundingLe : traceReuseDeferred ≤ traceReuseFunding :=
-      lintegral_mono fun world => ENNReal.tsum_le_tsum (reuseFundingAtLe world)
+      lintegral_mono fun world => tsum_le_tsum (reuseFundingAtLe world)
     have reuseDeferredAfterCredit (world : World) (first : ℕ)
         (scaled : traceScaled (packetAt first world)) (notShared : ¬ traceShared (packetAt first world))
         (live : traceRepeatCap first (packetAt first world) ≠ 0) :
@@ -145318,9 +145375,9 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           min_le_left _ _⟩
       · exact ⟨reuseFundingAtLe world first, le_rfl⟩
     have netReuseLe : traceReuseDeferred ≤ traceNetReuseWork :=
-      lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => (netReuseAtLe world first).1
+      lintegral_mono fun world => tsum_le_tsum fun first => (netReuseAtLe world first).1
     have netReuseFundingLe : traceNetReuseWork ≤ traceReuseFunding :=
-      lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => (netReuseAtLe world first).2
+      lintegral_mono fun world => tsum_le_tsum fun first => (netReuseAtLe world first).2
     have distinctReuseComponentZero (world : World) (first : ℕ) (key : Input)
         (target : Fin 1024 → InputIndexedOracle.Byte) (noReuse : ¬ traceOtherReuse first world)
         (decoded : ((CausalStreamExposure.firstRead OracleProgramMachine.step (packetAt first world)).bind
@@ -145443,11 +145500,11 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
             rw [scoreEq, ← mul_assoc]
             exact mul_le_mul' le_rfl fractionLe
     have distinctWorkLe : traceDistinctDeferred ≤ traceDistinctWork :=
-      lintegral_mono fun world => ENNReal.tsum_le_tsum (distinctWorkAtLe world)
+      lintegral_mono fun world => tsum_le_tsum (distinctWorkAtLe world)
     have jointRepeatLe : traceDeferredRepeat ≤ traceJointRepeat := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       apply le_min (weightedDeferredAtLe world first)
       by_cases reuse : traceOtherReuse first world
@@ -145464,11 +145521,11 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           ite_eq_right reuse
         exact chargeEq ▸ distinctWorkAtLe world first
     have jointRepeatWeightedLe : traceJointRepeat ≤ traceWeightedDeferred :=
-      lintegral_mono fun world => ENNReal.tsum_le_tsum fun first => min_le_left _ _
+      lintegral_mono fun world => tsum_le_tsum fun first => min_le_left _ _
     have weightedDeferredLe : traceDeferredRepeat ≤ traceWeightedDeferred := by
       apply lintegral_mono
       intro world
-      exact ENNReal.tsum_le_tsum (weightedDeferredAtLe world)
+      exact tsum_le_tsum (weightedDeferredAtLe world)
     have weightedLe : traceWeightedDeferred ≤ ((4 : ENNReal) / 2^132) * traceMiddleWork +
         traceShortRepeatAllowance := by
       let price := (4 : ENNReal) / 2^132
@@ -145483,7 +145540,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         traceMiddleBytes first world + traceShortRepeatAt first world)) ≤
         price * (∑' first, traceMiddleBytes first world) + (∑' first, traceShortRepeatAt first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       apply add_le_add _ le_rfl
       apply mul_le_mul' _ le_rfl
@@ -145562,7 +145619,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       let marked := ∑' first, residualRankTailMarkedPredecessorReadCost (packetAt first world)
       have usedFinite : used ≠ ⊤ := by
         apply ne_top_of_le_ne_top (ENNReal.natCast_ne_top (allReadWorkBytes (run program world).run.2))
-        refine (ENNReal.tsum_le_tsum fun first => (combinedReadFits first world).trans ?_).trans
+        refine (tsum_le_tsum fun first => (combinedReadFits first world).trans ?_).trans
           (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
         dsimp only [traceSeparatedReadAt]
         split_ifs
@@ -145579,7 +145636,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have smallWorkFitsRemaining : traceSmallWork ≤ traceUnusedSeparatedWork := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases small : traceRepeatCap first packet ≠ 0 ∧ ¬ traceScaled packet
@@ -145749,7 +145806,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         price * (∑' first, traceUnusedSeparatedAt first world) +
           ∑' first, (traceJointRepeatAt first world - price * traceUnusedSeparatedAt first world)
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      exact ENNReal.tsum_le_tsum fun first => le_add_tsub
+      exact tsum_le_tsum fun first => le_add_tsub
     have quoteFitsReadWorkOfUnpaidRepeat
         (covered : traceUnpaidRepeat ≤ ((9 : ENNReal) / 2^132) * (traceMarkedReadWork + unselectedBytes) +
           ((7 : ENNReal) / 2^132) * returnedReadWork) :
@@ -145784,7 +145841,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       change (∑' first, traceJointRepeatAt first world) ≤ (∑' first, traceLocalRepeatPaymentAt first world) +
         ∑' first, (traceJointRepeatAt first world - ((9 : ENNReal) / 2^132) * traceUnusedSeparatedAt first world)
       rw [← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       let price := (9 : ENNReal) / 2^132
@@ -146355,7 +146412,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       rw [highBudgetAfterReusePayments]
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases paid : traceDistinctPaidAt first world ∨ traceReusePaidAt first world
       · rw [ite_eq_left paid, ite_eq_left paid]
@@ -146655,7 +146712,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
             (traceReturnedReuseDebit first world) 0) ≤ fee * ((logged world - cap : ℕ) : ENNReal) := by
         refine le_trans ?_ (mul_le_mul' priceLe (middleBytesFitSuffix world))
         rw [← ENNReal.tsum_mul_left]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         by_cases scaled : traceScaled (packetAt first world)
         · rw [ite_eq_left scaled]
@@ -146795,7 +146852,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
             ← mul_add price selected, allReads, ← add_mul, rate]
     have shortReuseMatchesLeCount (world : World) : traceShortReuseMatchSum world ≤ traceShortReuseCount world := by
       dsimp only [traceShortReuseMatchSum, traceShortReuseCount]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases live : traceShortReuseLive first world
       · rw [ite_eq_left live, ite_eq_left live]
@@ -146814,7 +146871,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       · have restLe : (∑' first, rest first world) ≤ perQuote * traceShortReuseMatchSum world := by
           dsimp only [traceShortReuseMatchSum]
           rw [← ENNReal.tsum_mul_left]
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro first
           let packet := packetAt first world
           by_cases scaled : traceScaled packet
@@ -146972,7 +147029,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       have estimate : traceShortReuseMatchSum world ≤ ((1 : ENNReal) / 256) * traceShortReuseCount world := by
         dsimp only [traceShortReuseMatchSum, traceShortReuseCount]
         rw [← ENNReal.tsum_mul_left]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         by_cases live : traceShortReuseLive first world
         · rw [ite_eq_left live, ite_eq_left live, mul_one]
@@ -147020,7 +147077,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       refine le_trans (b := limit * (∑' first, unit first) + (∑' first, (debit first - limit))) ?_
         (add_le_add (mul_le_mul' (le_refl limit) (show (∑' first, unit first) ≤ _ from liveRepeatCountFitsSuffix world)) (le_refl (∑' first, (debit first - limit))))
       rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       let packet := packetAt first world
       by_cases live : traceRepeatCap first packet ≠ 0
@@ -147087,7 +147144,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have shortReuseCountFitsSuffix (world : World) :
         traceShortReuseCount world ≤ (((logged world - cap) / 1517 : ℕ) : ENNReal) := by
       dsimp only [traceShortReuseCount]
-      refine (ENNReal.tsum_le_tsum ?_).trans (liveRepeatCountFitsSuffix world)
+      refine (tsum_le_tsum ?_).trans (liveRepeatCountFitsSuffix world)
       intro first
       by_cases active : traceShortReuseLive first world
       · rw [ite_eq_left active, ite_eq_left active.2.2]
@@ -147119,7 +147176,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         (mul_le_mul' le_rfl (shortReuseCountFitsSuffix world))
       dsimp only [traceShortReuseMatchSum, traceShortReuseCount]
       rw [← ENNReal.tsum_mul_left]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases live : traceShortReuseLive first world
       · rw [ite_eq_left live, ite_eq_left live, mul_one]
@@ -147173,7 +147230,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       · rw [ite_eq_left crossed]
         refine le_trans ?_ (mul_le_mul' le_rfl (middleBytesFitSuffix world))
         rw [← ENNReal.tsum_mul_left]
-        apply ENNReal.tsum_le_tsum
+        apply tsum_le_tsum
         intro first
         by_cases eligible : traceHighUnreadDistinctAt floor first world
         · rw [ite_eq_left eligible]
@@ -147217,7 +147274,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         traceHighUnreadDistinctUnpaid floor ≤ traceUnreadPrefixBudget floor := by
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       by_cases eligible : traceHighUnreadDistinctAt floor first world
       · rw [ite_eq_left eligible]
@@ -147258,7 +147315,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       intro world
       refine le_trans ?_ (mul_le_mul' le_rfl (middleBytesFitSuffix world))
       rw [← ENNReal.tsum_mul_left]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       refine tsub_le_self.trans (mul_le_mul' ?_ le_rfl)
       have prefixWork := ScalarLogWork.bytes_mono (OracleProgramMachine.log_prefix_run first program world)
@@ -147282,7 +147339,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       let byteBudget := residualRankTailHighUnreadByteBudget floor
       let weighted := fun first =>
         residualRankTailHighUnreadRepeatPrice floor (loggedAt first - cap) * traceMiddleBytes first world
-      refine (ENNReal.tsum_le_tsum fun first =>
+      refine (tsum_le_tsum fun first =>
         (tsub_le_self : weighted first - _ ≤ weighted first)).trans ?_
       have partialFits (limit : ℕ) :
           (∑ first ∈ Finset.range limit, weighted first) ≤ byteBudget (loggedAt limit - cap) := by
@@ -147558,7 +147615,7 @@ theorem residual_rank_tail_separated_net_and_marked_le_read_work {A : Type}
       tariff * (∑' position, if separated (packetAt position) then
         (selectedReadWorkBytes OracleProgramMachine.step (packetAt position).1 : ENNReal) else 0) := by
     rw [← ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases live : separated (packetAt position)
     · unfold residualRankTailSeparatedNetCharge
@@ -148334,7 +148391,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_read_allowan
   have cutoffQuoteLe : cutoffScore ≤ cutoffQuote := by
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases stopped : world ∈ stop position
     · rw [Set.indicator_of_mem stopped, Set.indicator_of_mem stopped]
@@ -148355,7 +148412,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_read_allowan
   have quoteLe : separatedNet ≤ quoteBound := by
     apply lintegral_mono
     intro world
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     exact residual_rank_tail_separated_net_le_quote_bound program dummy allocated origin size
       threshold cap retained below belowMeas position world
@@ -148508,7 +148565,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_shared_marke
     rw [← lintegral_const_mul' _ _ tariffFinite]
     apply lintegral_mono
     intro world
-    refine (ENNReal.tsum_le_tsum fun position => bounded position world).trans ?_
+    refine (tsum_le_tsum fun position => bounded position world).trans ?_
     rw [ENNReal.tsum_mul_left]
     exact mul_le_mul' le_rfl (selected_read_work_bytes_sum_le_all_read_work_bytes program world)
   let gate := residualRankTailLaterWideGate (A := PrivateCoinByteMachine.State) dummy allocated origin size cap
@@ -148672,7 +148729,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_shared_marke
     · simp only [wideRefund, ite_eq_left use]
       refine ne_top_of_le_ne_top (ENNReal.mul_ne_top tariffFinite readFinite) ?_
       refine le_trans ?_ (residual_rank_tail_wide_continuation_credit_le_work program dummy allocated origin size below belowMeas)
-      exact lintegral_mono (fun _ => ENNReal.tsum_le_tsum (fun _ => tsub_le_self))
+      exact lintegral_mono (fun _ => tsum_le_tsum (fun _ => tsub_le_self))
     · simp only [wideRefund, ite_eq_right use]
       apply refundFinite
       intro first world
@@ -148942,7 +148999,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_restricted_l
         (fun packet => (residualRankTailRequestBytes cap packet : ENNReal) * price))
   have coverFits (world : World) : covered world ≤ spare world := by
     unfold covered
-    refine (ENNReal.tsum_le_tsum fun _ => min_le_right _ _).trans ?_
+    refine (tsum_le_tsum fun _ => min_le_right _ _).trans ?_
     unfold payment
     rw [ENNReal.tsum_mul_right]
     refine (mul_le_mul' ((residual_rank_tail_request_bytes_le_suffix program world cap).trans ?_) le_rfl).trans le_add_self
@@ -149697,7 +149754,7 @@ theorem residual_rank_tail_expected_unpaid_later_sum_le_realized_joint_sum {A : 
     by_cases active : enabled attempt (runPrefix attempt.1 program world).run
     · simp only [ite_eq_left active]
     · simp only [ite_eq_right active]
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [ENNReal.tsum_eq_iSup_sum]
   apply iSup_le
   intro attempts
@@ -149828,7 +149885,7 @@ theorem residual_rank_tail_late_overflow_probability_le_joint_score {A : Type}
       Classical.choose_spec (OraclePrefixTrace.packet_projection program first (first + offset + 1) ordered.le) world
     exact Set.mem_iUnion.mpr ⟨l, band, offset, r, ⟨eligible, ordered, projected.symm ▸ late⟩, crossing⟩
   refine (measure_mono covered).trans ((measure_iUnion_le branch).trans ?_)
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply le_min
   · let event := {world | cut < ScalarLogWork.bytes (runPrefix first program world).run.2 ∧
@@ -149909,7 +149966,7 @@ theorem residual_rank_tail_late_joint_score_le_predecessor_suffix {A : Type}
     ResidualRankTailActualOverflowGuard program dummy allocated origin size threshold cap cut position retained packet ∧
       ∃ ordered : first < position,
         cut < ScalarLogWork.bytes (NativeFinalColumnWork.earlierPacket program first position ordered.le packet).2
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   apply min_le_min le_rfl
   apply lintegral_mono
@@ -149935,9 +149992,9 @@ theorem residual_rank_tail_late_joint_score_le_predecessor_suffix {A : Type}
         monotone (fromGuard position active).1.le)
     rw [ite_eq_left late]
     refine le_trans ?_ bound
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro band
     dsimp only
     by_cases active : guard position (runPrefix position program world).run ∧
@@ -150000,9 +150057,9 @@ theorem residual_rank_tail_late_joint_score_sum_le_pooled_confined_suffix_from_s
         (residualCrossingLaterCappedScore program dummy allocated origin size band threshold position first l packet) 0)
   calc
     _ ≤ ∑' first, ∑' l : Fin 6, ∫⁻ world, ∑' position, ∑' band : Fin 6, score l first position band world ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro l
       exact min_le_right _ _
     _ = ∑' l : Fin 6, ∫⁻ world, ∑' position, ∑' (band : Fin 6), ∑' first, score l first position band world ∂law := by
@@ -150017,7 +150074,7 @@ theorem residual_rank_tail_late_joint_score_sum_le_pooled_confined_suffix_from_s
       intro position
       rw [ENNReal.tsum_comm]
     _ ≤ _ := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro l
       let event := {other | ∃ first, cut < ScalarLogWork.bytes (runPrefix first program other).run.2 ∧
         NativeFinalNoNearbyColumns.event dummy allocated origin.primitive (17 + l.val) OracleProgramMachine.step
@@ -150050,11 +150107,11 @@ theorem residual_rank_tail_late_joint_score_sum_le_pooled_confined_suffix_from_s
           threshold (start l) l gate after event covers)
       apply lintegral_mono
       intro world
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro band
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       dsimp only [score]
       by_cases active : gate position first (runPrefix position program world).run ∧
@@ -150175,9 +150232,9 @@ theorem residual_rank_tail_late_joint_score_sum_le_suffix_add_realized_unpaid {A
         (residualCrossingLaterCappedScore program dummy allocated origin size band threshold position first l packet) 0)
   calc
     _ ≤ ∑' first, ∑' l : Fin 6, ∫⁻ world, ∑' position, ∑' band : Fin 6, score first l position band world ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro l
       exact min_le_right _ _
     _ = ∫⁻ world, ∑' first, ∑' l : Fin 6, ∑' position, ∑' band : Fin 6, score first l position band world ∂law := by
@@ -150201,7 +150258,7 @@ theorem residual_rank_tail_late_joint_score_sum_le_suffix_add_realized_unpaid {A
         exact regroup.trans (order.tsum_eq (fun a => score a.1 a.2.1 a.2.2.1 a.2.2.2 world)).symm
       change (∑' first, ∑' l : Fin 6, ∑' position, ∑' band : Fin 6, score first l position band world) ≤ _
       rw [reindex]
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro attempt
       dsimp only [score]
       by_cases active : gate attempt.1 attempt.2.2.1 attempt.2.2.2 (runPrefix attempt.1 program world).run ∧
@@ -150224,7 +150281,7 @@ theorem residual_rank_tail_late_joint_score_sum_le_pooled_suffix {A : Type}
           NativeFinalNoNearbyColumns.rate (39 - (17 + l.val)) ∂law := by
   refine (residual_rank_tail_late_joint_score_sum_le_pooled_confined_suffix program dummy allocated origin size
     threshold cap cut retained).trans ?_
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro l
   exact lintegral_mono (fun world => Set.indicator_le_self' (fun _ _ => zero_le) world)
 
@@ -150564,7 +150621,7 @@ theorem residual_rank_tail_guarded_predecessor_sum_le_confined_long_log_count {A
       (law (residualRankTailPredecessorOverflowEvent program dummy allocated origin size threshold cap cut first retained))) ≤
       ∫⁻ world, residualRankTailConfinedLongLogCount program dummy allocated origin cut retained world ∂law := by
   rw [residual_rank_tail_confined_long_log_count_integral_eq_sum program dummy allocated origin cut retained measured]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro first
   refine (min_le_right _ _).trans (measure_mono ?_)
   intro world hit
@@ -150591,7 +150648,7 @@ theorem residual_rank_tail_confined_long_log_count_le_rate_mul_eligible_count {A
   rw [residual_rank_tail_confined_long_log_count_integral_eq_sum program dummy allocated origin cut retained measured]
   calc
     _ ≤ ∑' first, ∫⁻ world, score first world ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       refine (measure_mono (t := {world | 476 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step
         (runPrefix first program world).run ∧ NativeFinalNoNearbyColumns.event dummy allocated origin.primitive
@@ -150635,7 +150692,7 @@ theorem residual_rank_tail_guarded_predecessor_sum_le_long_log_count {A : Type}
   have countMeas (first : ℕ) : Measurable (count first) := measurable_const.indicator (gateMeas first)
   calc
     _ ≤ ∑' first, law (eligible first ∩ continued) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro first
       refine (min_le_right _ _).trans (measure_mono ?_)
       intro world hit
@@ -151243,7 +151300,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_reveal_exces
   refine (min_le_left _ _).trans ?_
   refine le_trans (b := ∑' first, weight first * law (residualRankTailPredecessorOverflowEvent program dummy allocated
     origin size residualQuoteCrossingThreshold cap cut first retained)) ?_ ?_
-  · exact ENNReal.tsum_le_tsum fun first => (scaled first).symm.le
+  · exact tsum_le_tsum fun first => (scaled first).symm.le
   rw [residual_rank_tail_weighted_overflow_probability_sum_eq_expected_paid_add_excess program dummy allocated
     origin size quota residualQuoteCrossingThreshold cap cut retained weight
     (residual_rank_tail_retained_measurable program dummy allocated origin size)]
@@ -151740,7 +151797,7 @@ theorem residual_rank_tail_unused_input_add_refund_eq_net_suffix {A : Type}
     intro position
     rw [add_comm, tsub_add_min]
   have finite : paid ≠ ⊤ := by
-    refine ne_top_of_le_ne_top ?_ ((ENNReal.tsum_le_tsum fun position =>
+    refine ne_top_of_le_ne_top ?_ ((tsum_le_tsum fun position =>
       min_le_left (payment position) (charge position)).trans paymentLe)
     unfold suffix price
     finiteness
@@ -151866,7 +151923,7 @@ theorem residual_rank_tail_expected_clipped_spend_le_paid_fraction {A : Type}
   refine le_trans (b := ∫⁻ world, ∑' position, (tail position).indicator (fun _ => fraction) world ∂law) ?_ ?_
   · apply lintegral_mono_ae
     filter_upwards [fits] with world paid
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro position
     by_cases hit : world ∈ tail position
     · rw [Set.indicator_of_mem hit, Set.indicator_of_mem hit]
@@ -152045,7 +152102,7 @@ theorem residual_rank_tail_expected_spend_add_underfunded_discount_le_crossing {
   change (∑' position, realized position world) + (∑' position, saved position world) ≤
     ∑' position, capped position world
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
   by_cases hit : world ∈ tail position
   · by_cases cheap : world ∈ short position
@@ -152169,8 +152226,9 @@ theorem residual_rank_tail_expected_spend_add_guarded_output_le_crossing {A : Ty
   change (∑' position, min (payment position world) (charge position world)) +
     (∑' position, output position world) ≤ ∑' position, charge position world
   rw [← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro position
+  dsimp only
   unfold output
   split_ifs with guard
   · have split := residual_rank_tail_actual_overflow_guard_unpaid_split program dummy allocated origin size threshold
@@ -152206,7 +152264,7 @@ theorem residual_rank_tail_expected_clipped_spend_le_crossing_probability {A : T
       law (((⋃ position, hits position) \ (⋃ position, hits position ∩ below position)) ∩ retained) := by
   intro price payment charge hits below
   refine le_trans (b := ∫⁻ world, ∑' position, charge position world ∂law) ?_ ?_
-  · exact lintegral_mono (fun world => ENNReal.tsum_le_tsum
+  · exact lintegral_mono (fun world => tsum_le_tsum
       (fun position => min_le_right (payment position world) (charge position world)))
   · exact (residual_rank_tail_probability_eq_first_hit_integral program dummy allocated origin size threshold cap
       retained measured).symm.le
@@ -153297,7 +153355,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_realized_con
   refine le_trans ?_ charged
   apply lintegral_mono
   intro world
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro i
   exact residual_rank_tail_realized_charge_le_confinement_charge _ dummy allocated origin size
     residualQuoteCrossingThreshold cap _ i.1 i.2.1 i.2.2.1 _ _ i.2.2.2 world
@@ -153571,9 +153629,9 @@ theorem residual_rank_tail_realized_charges_le_credit_of_reserve_capacity {A : T
   intro cost charge credit allocatedPayments
   obtain ⟨pay, covers, capacity⟩ := allocatedPayments
   calc
-    _ ≤ ∑' i, ∑' position, pay i position := ENNReal.tsum_le_tsum covers
+    _ ≤ ∑' i, ∑' position, pay i position := tsum_le_tsum covers
     _ = ∑' position, ∑' i, pay i position := ENNReal.tsum_comm
-    _ ≤ _ := ENNReal.tsum_le_tsum capacity
+    _ ≤ _ := tsum_le_tsum capacity
 
 /-- Comparing the cumulative charge and credit at each transcript prefix
 bounds the total, regardless of how individual payments are split. -/
@@ -153628,7 +153686,7 @@ theorem residual_rank_tail_realized_charges_le_credit_of_injective_assignment {A
     · have zero : charge i = 0 := not_not.mp live
       rw [Set.indicator_of_notMem live, zero]
   rw [← activeSum]
-  exact (ENNReal.tsum_le_tsum covers).trans (ENNReal.tsum_comp_le_tsum_of_injective unique credit)
+  exact (tsum_le_tsum covers).trans (ENNReal.tsum_comp_le_tsum_of_injective unique credit)
 
 /-- A live later debit cannot use its own observation as the source of
 reserve credit, because both portions of that observation are spent. -/
@@ -153949,7 +154007,7 @@ theorem residual_ordered_lifetime_score_le_sum_of_pair_scores
         (residualOrderedQuoteAdmit dummy allocated origin size slot (17 + pair.1.val) (17 + pair.2.val)) execution := by
   apply iSup_le
   intro fuel
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro pair
   exact le_iSup (fun horizon =>
     let program := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData horizon
@@ -154004,7 +154062,7 @@ theorem private_work_band_residual_probability_of_ordered_quote_scores {Memory :
         (admit (17 + pair.1.val) (17 + pair.2.val))
     change law {world | event attacker world} ≤ _
     rw [show {world | event attacker world} = ⋃ pair, events pair by ext world; simp [event, events]]
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum (fun (pair : Fin 6 × Fin 6) =>
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum (fun (pair : Fin 6 × Fin 6) =>
       ordered_confinement_quote_all_first_probability attacker dummy allocated origin size quota
         (17 + pair.1.val) (17 + pair.2.val) (admit (17 + pair.1.val) (17 + pair.2.val)))).trans ?_)
     change (∑' pair, ∫⁻ world, score pair world ∂law) ≤ _
@@ -154078,7 +154136,7 @@ theorem residual_ordered_lifetime_score_le_direct
       (residualOrderedQuoteAdmit dummy allocated origin size slot (17 + pair.1.val) (17 + pair.2.val))
   change (∑' pair, ∑' position, charge pair position) ≤ _
   rw [ENNReal.tsum_comm]
-  refine (ENNReal.tsum_le_tsum (fun position =>
+  refine (tsum_le_tsum (fun position =>
     residual_ordered_quote_pair_scores_le_read program dummy allocated origin size slot position execution.2)).trans ?_
   exact le_iSup (fun horizon => ∑' position, reconstructionQuoteReadScore
     (selectResidualQuoteSupports dummy allocated origin size slot)
@@ -154219,7 +154277,7 @@ theorem private_reference_reconstruction_failure_probability_128_of_work_bands_q
       (∫⁻ execution in {execution | (2 : ENNReal)^68 ≤ work execution ∧ work execution < (2 : ENNReal)^134},
         work execution ∂coins.prod law) * ((1 : ENNReal)/2^134)
   rw [← cover, Set.inter_iUnion]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum residual).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum residual).trans ?_)
   rw [ENNReal.tsum_mul_right, lintegral_iUnion measurable (reconstruction_work_bands_disjoint work)]
 
 theorem private_reference_reconstruction_failure_probability_128_of_exact_quote_residual {Memory : Type}

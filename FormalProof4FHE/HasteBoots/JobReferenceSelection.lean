@@ -29,7 +29,12 @@ theorem choose_or_cover {A : Type} (program : Program A) (position : ℕ) (input
       ∃ _ : Class program position input ordinal reference, Good program position reference dummy) ∨
     {other | (ParentFactorFiber.extend (runPrefix position program) other).run =
       (ParentFactorFiber.extend (runPrefix position program) world).run} ∩ event ⊆ {other | Bad program position dummy other} :=
-  AttainableReferenceBound.choose_or_cover _ event _ (Class program position input ordinal) (fun reference _ => Good program position reference dummy)
+  AttainableReferenceBound.choose_or_cover
+    {other | (ParentFactorFiber.extend (runPrefix position program) other).run =
+      (ParentFactorFiber.extend (runPrefix position program) world).run}
+    event
+    {other | Bad program position dummy other}
+    (Class program position input ordinal) (fun reference _ => Good program position reference dummy)
     witness (fun _ _ safe _ => Classical.not_not.mp safe)
 
 /-- Fixed-reference kernels can now be bounded separately and composed with
@@ -64,7 +69,8 @@ theorem conditional_le {A : Type} (program : Program A) (position : ℕ) (input 
         by_cases bad : Bad program position dummy other
         · exact Or.inl bad
         · exact Or.inr (covered reference same candidate good other fiber occurred bad))
-    exact included.trans ((measure_union_le _ _).trans (add_le_add le_rfl (bounded reference same candidate good)))
+    exact included.trans ((measure_union_le {other | Bad program position dummy other} (test reference candidate)).trans
+      (add_le_add le_rfl (bounded reference same candidate good)))
   · have included := FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event) (Bad program position dummy)
       (fun other fiber occurred => allBad ⟨fiber,occurred⟩)
     exact included.trans (le_add_of_nonneg_right (by exact zero_le))

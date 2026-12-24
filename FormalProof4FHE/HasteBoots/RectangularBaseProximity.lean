@@ -260,7 +260,7 @@ theorem shared_subspace_probability_le {I : Type} (code : I → Submodule F (Pos
   · rw [← count]
     apply prEvent_exists_le_card_mul draw covers
     intro line
-    have nonzero : line.rep.val ≠ 0 := fun h => line.rep_nonzero (Subtype.ext h)
+    have nonzero : line.rep.val ≠ 0 := fun h => line.rep_ne_zero (Subtype.ext h)
     have one := Module.Dual.finrank_ker_add_one_of_ne_zero nonzero
     rw [Module.finrank_fintype_fun_eq_card] at one
     change Pr{let mat ← $ᵗ (Fin width → Row → F)}[∀ lane, mat lane ∈ LinearMap.ker line.rep.val] ≤ _

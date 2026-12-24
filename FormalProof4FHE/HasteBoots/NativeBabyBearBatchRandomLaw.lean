@@ -459,7 +459,7 @@ private theorem packet_test_le_logged_bytes {A : Type}
         score, ScalarEquationWork.selectedBytes]
       rw [NativeFinalColumnOverlapLifetime.raw_conditional program first world early read (test packet early)]
       exact priced packet early
-  refine (ENNReal.tsum_le_tsum each).trans ?_
+  refine (tsum_le_tsum each).trans ?_
   rw [← lintegral_tsum (fun first =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) score).aemeasurable)]
   apply lintegral_mono

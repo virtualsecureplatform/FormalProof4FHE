@@ -176,7 +176,7 @@ theorem lifetime_le {P S A : Type} {past : World → Execution P} (replay : Obse
   apply add_le_add le_rfl
   apply lintegral_mono
   intro world
-  exact ENNReal.tsum_le_tsum (fun fuel => risk_bound dummy ctx primitive radius step _ large small)
+  exact tsum_le_tsum (fun fuel => risk_bound dummy ctx primitive radius step _ large small)
 
 end
 end FormalProof4FHE.HasteBoots.NativeGoldBatchFieldProximity

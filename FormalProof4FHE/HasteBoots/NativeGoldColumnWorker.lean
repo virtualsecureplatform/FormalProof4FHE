@@ -168,7 +168,7 @@ def program {Cfg Memory : Type} (geometry : Geometry) (width : ℕ) (random stru
     (fuel : ℕ) (memory : Memory) :=
   HashWorkerPool.program choose fuel (workers geometry width random structured test evaluation root jobs) memory
 
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- Actual pool acceptance establishes each original raw worker's replay and
 computed coordinates in the final shared cache, under arbitrary interleaving. -/

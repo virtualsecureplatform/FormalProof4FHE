@@ -397,14 +397,14 @@ open scoped Polynomial
 variable {D A m B J i : ℕ}
 variable {E : Type} [Field E]
 
-def pair (φ : F[X] →+* E) (a b : F[X]) : Fin 2 → E := ![φ a,φ b]
+def pair (φ : Polynomial F →+* E) (a b : Polynomial F) : Fin 2 → E := ![φ a,φ b]
 
-def equation (φ : F[X] →+* E) (a : Fixed D A m B J → F) (i : ℕ) : Plane E :=
+def equation (φ : Polynomial F →+* E) (a : Fixed D A m B J → F) (i : ℕ) : Plane E :=
   ∑ j, let v := j.2.1.1.val
-       C (φ ((v.choose i : F[X]) * Polynomial.monomial j.2.1.2.val (a j))) *
+       C (φ ((v.choose i : Polynomial F) * Polynomial.monomial j.2.1.2.val (a j))) *
          X 0 ^ (j.1.val-v) * X 1 ^ (v-i)
 
-theorem evaluate (φ : F[X] →+* E) (a : Fixed D A m B J → F) (i : ℕ) (p q : F[X]) :
+theorem evaluate (φ : Polynomial F →+* E) (a : Fixed D A m B J → F) (i : ℕ) (p q : Polynomial F) :
     eval (pair φ p q) (equation φ a i) =
       φ (((Polynomial.hasseDeriv i (jet a)).map (Polynomial.evalRingHom p)).eval q) := by
   simp only [equation,jet,map_sum,Polynomial.hasseDeriv_monomial,Polynomial.map_sum,
@@ -414,25 +414,27 @@ theorem evaluate (φ : F[X] →+* E) (a : Fixed D A m B J → F) (i : ℕ) (p q 
   intro j _
   simp only [pair,Matrix.cons_val_zero,Matrix.cons_val_one,mul_assoc]
 
-theorem equation_ne (φ : F[X] →+* E) (inj : Function.Injective φ)
-    (a : Fixed D A m B J → F) (i : ℕ) {p : F[X]} (h : Regular (jet a) i p) :
+theorem equation_ne (φ : Polynomial F →+* E) (inj : Function.Injective φ)
+    (a : Fixed D A m B J → F) (i : ℕ) {p : Polynomial F} (h : Regular (jet a) i p) :
     equation φ a i ≠ 0 := by
   intro zero
-  have all (x : F[X]) :
+  have all (x : Polynomial F) :
       (Polynomial.hasseDeriv i (jet a)).map (Polynomial.evalRingHom x) = 0 := by
     apply Polynomial.funext
     intro y
     apply inj
     rw [← evaluate,zero,map_zero,Polynomial.eval_zero,map_zero]
   have eq : Polynomial.hasseDeriv i (jet a) = 0 := by
-    ext1 j
+    apply AddMonoidAlgebra.ext
+    apply Finsupp.ext
+    intro j
     apply Polynomial.funext
     intro x
-    simpa using congrArg (fun r : F[X][X] => r.coeff j) (all x)
+    simpa using congrArg (fun r : Polynomial (Polynomial F) => r.coeff j) (all x)
   apply h.2
   simp [plug,eq]
 
-theorem equation_size (φ : F[X] →+* E) (a : Fixed D A m B J → F) (i : ℕ) :
+theorem equation_size (φ : Polynomial F →+* E) (a : Fixed D A m B J → F) (i : ℕ) :
     equation φ a i ∈ space E true (J-i) (B-i) := by
   apply Submodule.sum_mem
   intro j _
@@ -458,14 +460,14 @@ def second (D J B i : ℕ) := min (first D J i) ((2*D-3)*(B-i-1)+D)
 
 /-- Residual Taylor reconstruction. For each evaluation test find one
 bounded polynomial in the candidate's value and first derivative. -/
-def Reconstruct (φ : F[X] →+* E) (a : Fixed D A m B J → F) (i : ℕ) :=
+def Reconstruct (φ : Polynomial F →+* E) (a : Fixed D A m B J → F) (i : ℕ) :=
   ∀ x y : F, ∃ q : Plane E, q ∈ space E true (first D J i) (second D J B i) ∧
-    ∀ p : F[X], p.natDegree ≤ D → Regular (jet a) i p →
+    ∀ p : Polynomial F, p.natDegree ≤ D → Regular (jet a) i p →
       (p.eval x = y ↔ eval (pair φ p p.derivative) q = 0)
 
-theorem fixed_chart (φ : F[X] →+* E) (inj : Function.Injective φ)
+theorem fixed_chart (φ : Polynomial F →+* E) (inj : Function.Injective φ)
     (a : Fixed D A m B J → F) (i : ℕ) (recov : Reconstruct φ a i)
-    (s : Finset F[X]) (good : ∀ p ∈ s, p.natDegree ≤ D ∧ Regular (jet a) i p)
+    (s : Finset (Polynomial F)) (good : ∀ p ∈ s, p.natDegree ≤ D ∧ Regular (jet a) i p)
     (nonempty : s.Nonempty) :
     Chart s (fun p (t : F × F) => p.eval t.1 = t.2) E true
       (J-i) (B-i) (first D J i) (second D J B i) := by
@@ -481,7 +483,7 @@ theorem fixed_chart (φ : F[X] →+* E) (inj : Function.Injective φ)
   obtain ⟨q,hq,ok⟩ := recov x y
   exact ⟨q,hq,fun r hr => ok r (good r hr).1 (good r hr).2⟩
 
-theorem curve_cover (φ : F[X] →+* E) (inj : Function.Injective φ)
+theorem curve_cover (φ : Polynomial F →+* E) (inj : Function.Injective φ)
     (a : Fixed D A m B J → F) (i : ℕ) (pos : 0 < D) (recov : Reconstruct φ a i) :
     WhirCounting.CurveCover (jet a) (D+1) i (WhirCounting.fiber D J B i) := by
   intro s good
@@ -504,11 +506,11 @@ theorem curve_cover (φ : F[X] →+* E) (inj : Function.Injective φ)
 open WhirClassicalRounds
 variable {n k : ℕ} {agr : ℚ}
 
-def Taylor (φ : F[X] →+* E) (c : Certificate n k agr) :=
+def Taylor (φ : Polynomial F →+* E) (c : Certificate n k agr) :=
   ∀ a : Fixed (k-1) c.A c.m c.B c.J → F, a ≠ 0 →
     ∀ i < (jet a).natDegree, Reconstruct φ a i
 
-theorem geometry (φ : F[X] →+* E) (inj : Function.Injective φ)
+theorem geometry (φ : Polynomial F →+* E) (inj : Function.Injective φ)
     (c : Certificate n k agr) (h : Taylor φ c) : WhirCounting.Geometry F c := by
   intro a nz i hi
   have hk := c.degree
@@ -518,7 +520,7 @@ theorem geometry (φ : F[X] →+* E) (inj : Function.Injective φ)
 
 open WhirGoldFour (K)
 
-theorem gold_scalar (φ : K[X] →+* E) (inj : Function.Injective φ)
+theorem gold_scalar (φ : Polynomial K →+* E) (inj : Function.Injective φ)
     (c : Certificate n k agr) (xs : Fin n → K)
     (distinct : Function.Injective xs) (size : WhirIncidence.fits c) (big : WhirFiber.large c)
     (limit : c.B ≤ 21) (recov : Taylor φ c) (res : WhirFiber.Residual c xs) :

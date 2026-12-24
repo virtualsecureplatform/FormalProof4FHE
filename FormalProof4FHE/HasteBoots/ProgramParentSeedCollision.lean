@@ -46,7 +46,7 @@ theorem bad_le {A : Type} (program : Program A) :
   rw [union]
   calc _ ≤ ∑' position : ℕ, law {world | ParentSeedCollisionRisk.event OracleProgramMachine.step (runPrefix position program world).run world} := measure_iUnion_le _
        _ ≤ ∑' position : ℕ, ∫⁻ world, ParentSeedCollisionRisk.risk OracleProgramMachine.step (runPrefix position program world).run ∂law :=
-         ENNReal.tsum_le_tsum (fun position => ParentSeedCollisionRisk.averaged_bound OracleProgramMachine.step (OracleProgram.prefix_replay position program))
+         tsum_le_tsum (fun position => ParentSeedCollisionRisk.averaged_bound OracleProgramMachine.step (OracleProgram.prefix_replay position program))
        _ = _ := (lintegral_tsum (fun position =>
          (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (ParentSeedCollisionRisk.risk OracleProgramMachine.step)).aemeasurable)).symm
 

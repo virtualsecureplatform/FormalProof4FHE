@@ -28,7 +28,7 @@ theorem opening_excess_le_meter (μ : Measure (Tape × InputIndexedOracle.World)
   rw [←lintegral_tsum (fun n => (measured n).aemeasurable),←lintegral_const_mul' _ _ (by finiteness)]
   apply lintegral_mono
   intro e
-  apply (ENNReal.tsum_le_tsum (fun n => (tsub_le_self :
+  apply (tsum_le_tsum (fun n => (tsub_le_self :
     openingExcess ctx key decode a n e ≤ openingReads ctx key decode a n e).trans
       (openingReads_le_observations ctx key decode a n e))).trans
   rw [ENNReal.tsum_mul_left]

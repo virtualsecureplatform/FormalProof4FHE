@@ -21,7 +21,7 @@ def power (base : GoldWord) (exponent : ℕ) : GoldWord := run base exponent 1
 theorem run_value (base : GoldWord) (exponent : ℕ) (result : GoldWord) :
     goldValue (run base exponent result) = goldValue result*goldValue base^exponent := by
   induction exponent using Nat.strong_induction_on generalizing base result with
-  | h exponent ih =>
+  | ind exponent ih =>
       cases exponent with
       | zero => simp only [run,pow_zero,mul_one]
       | succ exponent =>

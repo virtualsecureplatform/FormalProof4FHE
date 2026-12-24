@@ -100,7 +100,7 @@ theorem event_le_packetCharge {A : Type} {past : World → Execution A}
       conv_lhs => rw [cover]
       exact measure_iUnion_le _
     _ ≤ ∑' history : Histories past,
-        ∫⁻ world, charge (past world).run ∂measure.restrict (fiber past history) := ENNReal.tsum_le_tsum charged
+        ∫⁻ world, charge (past world).run ∂measure.restrict (fiber past history) := tsum_le_tsum charged
     _ = _ := by rw [← lintegral_sum_measure, ← measure_sum_fibers replay measure]
 
 /-- A later full history determines the earlier one. Conditioning on the
@@ -226,7 +226,7 @@ theorem refinement_union_mul_le {A B : Type}
         intro current
         by_cases yes : current ∈ first
         · rw [Set.indicator_of_mem yes]
-          refine (ENNReal.tsum_le_tsum fun index => ?_).trans (count current)
+          refine (tsum_le_tsum fun index => ?_).trans (count current)
           by_cases selected : current ∈ eligible index
           · have both : current ∈ first ∩ eligible index := ⟨yes, selected⟩
             simp only [indicator, Set.indicator_of_mem both, Set.indicator_of_mem selected, le_refl]
@@ -237,7 +237,7 @@ theorem refinement_union_mul_le {A B : Type}
       _ = _ := lintegral_indicator_const firstMeasurable _
   calc
     _ ≤ ∑' index, posterior (event index) := measure_iUnion_le _
-    _ ≤ ∑' index, risk * posterior (first ∩ eligible index) := ENNReal.tsum_le_tsum each
+    _ ≤ ∑' index, risk * posterior (first ∩ eligible index) := tsum_le_tsum each
     _ = risk * ∑' index, posterior (first ∩ eligible index) := ENNReal.tsum_mul_left
     _ ≤ _ := by rw [mul_assoc]; exact mul_le_mul' le_rfl sum
 

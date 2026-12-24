@@ -38,10 +38,10 @@ theorem funded_batch_lifetime (coins : Measure Tape) (quota : ℕ) (role : Fin 4
   have tick (n : ℕ) : μ (⋃ k, gate n k ∩ {e | batchAt ctx key decode a e n k role dummy}) ≤
       (rate * quota) * ∫⁻ e, (paidWork ctx key decode a n e : ENNReal) ∂μ := by
     apply (measure_iUnion_le _).trans
-    apply (ENNReal.tsum_le_tsum (fun k => funded_batch_probability ctx key decode a coins quota role n k dummy)).trans
+    apply (tsum_le_tsum (fun k => funded_batch_probability ctx key decode a coins quota role n k dummy)).trans
     rw [ENNReal.tsum_mul_left,mul_assoc]
     exact mul_le_mul' le_rfl (mass n)
-  apply (ENNReal.tsum_le_tsum tick).trans
+  apply (tsum_le_tsum tick).trans
   have workMeas (n : ℕ) : Measurable (fun e => (paidWork ctx key decode a n e : ENNReal)) :=
     measurable_from_nat.comp (paidWork_measurable ctx key decode a n)
   rw [ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (workMeas n).aemeasurable)]

@@ -233,7 +233,7 @@ theorem adaptive_noPow {A : Type} {pastExec : World → Execution A} (replay : R
     law e = law (⋃ h, fiber pastExec h ∩ e) := by
       rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber pastExec h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber pastExec h) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber pastExec h) * b := tsum_le_tsum localBound
     _ = b := by
       rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint pastExec)
         (OracleHistoryCharge.fiber_measurable replay), fibers_cover, measure_univ, one_mul]

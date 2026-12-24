@@ -1043,7 +1043,7 @@ theorem covered_pair_budget {A : Type} (program : Program A) (dummy : Digest) (c
       calc
         _ ≤ ∑' offset, ({other | eligible offset (tail offset other)}.indicator (fun _ => (1 : ENNReal)) current) *
             rate right := by
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro offset
           by_cases counted : current ∈ selected offset
           · have fits : current ∈ {other | eligible offset (tail offset other)} := counted.1
@@ -1064,7 +1064,7 @@ theorem covered_pair_budget {A : Type} (program : Program A) (dummy : Digest) (c
   calc
     _ ≤ posterior (⋃ offset, selected offset ∩ second offset) := measure_mono source
     _ ≤ ∑' offset, posterior (selected offset ∩ second offset) := measure_iUnion_le _
-    _ ≤ ∑' offset, ∫⁻ current, charge offset current ∂posterior := ENNReal.tsum_le_tsum byOffset
+    _ ≤ ∑' offset, ∫⁻ current, charge offset current ∂posterior := tsum_le_tsum byOffset
     _ = ∫⁻ current, ∑' offset, charge offset current ∂posterior := by
       rw [lintegral_tsum]
       intro offset
@@ -1092,7 +1092,7 @@ theorem lifetime_score {A : Type} (program : Program A) (dummy : Digest) (ctx : 
   calc
     _ ≤ ∑' position, law {world | event dummy ctx primitive limit step (runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, score ctx limit (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+      tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
         (OracleProgram.prefix_replay position program) _ (score ctx limit) (conditional_score program dummy ctx primitive limit size quota position))
     _ = ∫⁻ world, ∑' position : ℕ, score ctx limit (runPrefix position program world).run ∂law :=
       (lintegral_tsum (fun position =>
@@ -1244,7 +1244,7 @@ theorem joint_quote_lifetime {A : Type} (program : Program A) (ancestor : Input 
       ⋃ position, {world | JointQuoteEvent ancestor dummy ctx primitive (runPrefix position program world).run world} by
     ext world; simp]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge
     (joint_quote_conditional program ancestor dummy ctx primitive size quota 9 _ quoted_opening_nine_rate position)).trans
   rw [← lintegral_tsum (fun position =>

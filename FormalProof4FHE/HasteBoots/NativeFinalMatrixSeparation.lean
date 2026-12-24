@@ -79,7 +79,7 @@ theorem lifetime {A : Type} (program : Program A) (dummy : Digest) (ctx : Contex
   calc
     _ ≤ ∑' position, law {world | event (runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, risk (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => SingleOpeningFieldExposure.averaged_event_le ctx.transcript.profile
+      tsum_le_tsum (fun position => SingleOpeningFieldExposure.averaged_event_le ctx.transcript.profile
         OracleProgramMachine.step test (OracleProgram.prefix_replay position program))
     _ = ∫⁻ world, ∑' position : ℕ, risk (runPrefix position program world).run ∂law :=
       (lintegral_tsum (fun position =>

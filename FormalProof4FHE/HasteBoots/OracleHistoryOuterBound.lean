@@ -43,7 +43,7 @@ theorem average {A : Type} {past : World → Execution A} (replay : ObservationR
   calc
     law event = law (⋃ history : Histories past, fiber past history ∩ event) := congrArg law covered
     _ ≤ ∑' history : Histories past, law (fiber past history ∩ event) := measure_iUnion_le _
-    _ ≤ ∑' history : Histories past, law (fiber past history) * risk history.val := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' history : Histories past, law (fiber past history) * risk history.val := tsum_le_tsum localBound
     _ = ∑' history : Histories past, ∫⁻ world, risk (past world).run ∂law.restrict (fiber past history) :=
       tsum_congr (fun history => (integral history).symm)
     _ = _ := by rw [←lintegral_sum_measure,←OracleHistoryCharge.law_sum_fibers replay]

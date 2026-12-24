@@ -122,7 +122,7 @@ theorem lifetime_le {P S A : Type} {past : World → Execution P} (replay : Obse
   calc
     _ ≤ ∑' fuel : ℕ, law {world | event dummy ctx primitive profile step (history past initial step fuel world).run radius world} := measure_iUnion_le _
     _ ≤ ∑' fuel : ℕ, ∫⁻ world, risk dummy ctx primitive step (history past initial step fuel world).run radius ∂law :=
-      ENNReal.tsum_le_tsum (fun fuel => averaged_bound (history_replay replay initial step fuel) dummy ctx primitive profile step radius)
+      tsum_le_tsum (fun fuel => averaged_bound (history_replay replay initial step fuel) dummy ctx primitive profile step radius)
     _ = _ := (lintegral_tsum (fun fuel =>
       (OracleExecutionLaw.score_measurable (history_replay replay initial step fuel) (fun packet => risk dummy ctx primitive step packet radius)).aemeasurable)).symm
 end

@@ -10857,7 +10857,7 @@ theorem compression_collisions_le_first_read_charge {A : Type} (program : Progra
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 
@@ -10993,7 +10993,7 @@ theorem reciprocal_exceptions_le_first_read_charge {A : Type} (program : Program
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 
@@ -11225,7 +11225,7 @@ theorem equality_misses_le_first_read_charge {A : Type} (program : Program A) (n
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 

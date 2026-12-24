@@ -50,8 +50,7 @@ def system (d : MatrixP F n D A m B J) (Z : ℕ) :
     simp only [dot, pack, Pi.add_apply, map_add, add_mul, sum_add_distrib, coeff_add]
   map_smul' a b := by
     funext h
-    simp only [dot, pack, Pi.smul_apply, smul_eq_mul, map_mul, mul_assoc, ← mul_sum]
-    rw [← smul_eq_C_mul, coeff_smul]
+    simp only [dot, pack, Pi.smul_apply, smul_eq_mul, map_mul, mul_assoc, ← mul_sum, coeff_C_mul]
     rfl
 
 def Solution (d : MatrixP F n D A m B J) (Z : ℕ) (p : VectorP F D A m B J) :=
@@ -94,7 +93,7 @@ theorem normalize (d : MatrixP F n D A m B J) (p : VectorP F D A m B J)
     this _ p hp hi le_rfl
   intro l
   induction l using Nat.strong_induction_on with
-  | h l ih =>
+  | ind l ih =>
     intro v hv hn le
     by_cases ok : ∀ z : F, (fun j => (v j).eval z) ≠ 0
     · exact ⟨v,hv,ok⟩

@@ -59,7 +59,7 @@ theorem invariant_step (n c t r : F) (valid : Invariant n c t r) (exponent : ℕ
 theorem loop_sound (m : ℕ) (n c t r answer : F) (valid : Invariant n c t r)
     (returned : loop m c t r = some answer) : answer*answer = n := by
   induction m using Nat.strong_induction_on generalizing c t r with
-  | h m ih =>
+  | ind m ih =>
     rw [loop] at returned
     split at returned
     · rename_i zero

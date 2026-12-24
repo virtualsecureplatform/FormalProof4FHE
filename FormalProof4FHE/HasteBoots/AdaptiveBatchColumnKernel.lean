@@ -84,7 +84,7 @@ theorem safe_lifetime_bound {A : Type} (program : Program A) (profile dummy : Di
   calc
     _ ≤ ∑' position : ℕ, law {world | Event program position profile dummy world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, score (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => position_bound program position profile dummy)
+      tsum_le_tsum (fun position => position_bound program position profile dummy)
     _ = _ := (lintegral_tsum (fun position =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)).symm
 

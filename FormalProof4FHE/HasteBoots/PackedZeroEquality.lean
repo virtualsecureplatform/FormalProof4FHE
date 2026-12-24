@@ -3,7 +3,7 @@ module
 public import FormalProof4FHE.HasteBoots.PackedZeroMixing
 public import ArkLib.Data.MvPolynomial.Multilinear
 public import ArkLib.Data.MvPolynomial.Degrees
-public import ArkLib.Data.MvPolynomial.SchwartzZippelCounting
+public import ArkLib.ToMathlib.MvPolynomial.SchwartzZippel
 
 @[expose] public section
 
@@ -62,12 +62,43 @@ theorem point_bound [Fintype F] [SampleableType F] [SampleableType (Fin n → F)
     obtain ⟨cell, nonzero⟩ := nonzero
     exact nonzero ((MvPolynomial.MLE_eq_zero_iff values).mp equal cell)
   rw [SampleableType.prEvent_uniformSample]
-  apply ENNReal.div_le_div_of_mul_le Fintype.card_pos Fintype.card_pos
-  have count := schwartz_zippel_counting (MvPolynomial.MLE values) polynomialNonzero
-    (fun _ => Finset.univ) n (Fintype.card F) (mle_degree values) Fintype.card_pos
-      (fun _ => by simp)
-  simpa only [weighted_sum, Fintype.piFinset_univ, Finset.card_univ, Finset.prod_const,
-    Fintype.card_fin, Fintype.card_fun] using count
+  cases n with
+  | zero =>
+      obtain ⟨cell, hcell⟩ := nonzero
+      have hempty : (Finset.univ.filter fun point : Fin 0 → F =>
+          (∑ c : Cell 0, equality point c * values c) = 0) = ∅ := by
+        rw [Finset.filter_eq_empty_iff]
+        intro point _
+        have hsum : (∑ c : Cell 0, equality point c * values c) = values cell := by
+          rw [Finset.sum_eq_single cell
+            (fun c _ hne => absurd (funext fun i => Fin.elim0 i) hne)
+            (fun h => absurd (Finset.mem_univ cell) h)]
+          rw [equality_prod]
+          simp
+        rw [hsum]
+        exact hcell
+      rw [hempty]
+      simp
+  | succ m =>
+      have hcount := MvPolynomial.card_filter_eval_eq_zero_le polynomialNonzero (Finset.univ : Finset F)
+      have hdeg := mle_degree values
+      have hnat : (Finset.univ.filter fun point : Fin (m + 1) → F =>
+          (∑ cell, equality point cell * values cell) = 0).card ≤
+          (m + 1) * Fintype.card F ^ m := by
+        simpa only [weighted_sum, Fintype.piFinset_univ, Finset.card_univ] using
+          hcount.trans (Nat.mul_le_mul_right _ hdeg)
+      have hcard_ne : (Fintype.card F : ENNReal) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+      have hcard_top : (Fintype.card F : ENNReal) ≠ ⊤ := ENNReal.natCast_ne_top _
+      have hpow_ne : ((Fintype.card F : ENNReal) ^ (m + 1)) ≠ 0 := pow_ne_zero _ hcard_ne
+      have hpow_top : ((Fintype.card F : ENNReal) ^ (m + 1)) ≠ ⊤ := ENNReal.pow_ne_top hcard_top
+      rw [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, ENNReal.div_le_iff hpow_ne hpow_top]
+      calc
+        ((Finset.univ.filter fun point : Fin (m + 1) → F =>
+            (∑ cell, equality point cell * values cell) = 0).card : ENNReal)
+          ≤ (((m + 1) * Fintype.card F ^ m : ℕ) : ENNReal) := Nat.cast_le.mpr hnat
+        _ = ((m + 1 : ℕ) : ENNReal) / Fintype.card F * (Fintype.card F : ENNReal) ^ (m + 1) := by
+          rw [Nat.cast_mul, Nat.cast_pow, pow_succ, mul_comm ((Fintype.card F : ENNReal) ^ m),
+            ← mul_assoc, ENNReal.div_mul_cancel hcard_ne hcard_top]
 
 /-- Repeated equality points remain k independent draws; no distinctness of
 the sampled points is required. -/

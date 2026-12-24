@@ -514,7 +514,7 @@ theorem lifetime_le_work (code : List Instruction) (publicData : Input) (private
   calc
     _ ≤ ∑' fuel, law {world | event dummy step candidate (past fuel world).run world} := measure_iUnion_le _
     _ ≤ ∑' fuel, ∫⁻ world, charge step candidate (past fuel world).run ∂law :=
-      ENNReal.tsum_le_tsum averaged
+      tsum_le_tsum averaged
     _ = ∫⁻ world, (∑' fuel, charge step candidate (past fuel world).run) ∂law :=
       (lintegral_tsum (fun fuel =>
         (OracleExecutionLaw.score_measurable (replay fuel) (charge step candidate)).aemeasurable)).symm
@@ -524,7 +524,7 @@ theorem lifetime_le_work (code : List Instruction) (publicData : Input) (private
       calc
         _ ≤ ∑' fuel, rate * (tickCost code publicData
           (run (take code publicData fuel (initialise code privateData)) world).run.1 : ENNReal) :=
-            ENNReal.tsum_le_tsum (fun fuel => localCharge fuel world)
+            tsum_le_tsum (fun fuel => localCharge fuel world)
         _ = _ := ENNReal.tsum_mul_left
         _ ≤ _ := mul_le_mul' le_rfl (ClosedByteMachineWork.stepCost_tsum_le code publicData privateData world)
     _ = _ := lintegral_const_mul _ (ClosedByteMachineWork.lifetimeWork_measurable code publicData privateData)
@@ -848,7 +848,7 @@ theorem verifier_lifetime_le_roleCharge_using {A B : Type} {past : World → Exe
   rw [union]
   calc
     _ ≤ ∑' offset, law (tested offset) := measure_iUnion_le _
-    _ ≤ ∑' offset, ∫⁻ world, roleCharge step candidate (packet offset world).run ∂law := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' offset, ∫⁻ world, roleCharge step candidate (packet offset world).run ∂law := tsum_le_tsum localBound
     _ = _ := (lintegral_tsum (fun offset =>
       (OracleExecutionLaw.score_measurable (replayAt offset) (roleCharge step candidate)).aemeasurable)).symm
 
@@ -887,7 +887,7 @@ theorem verifier_lifetime_le_count {A B : Type} {past : World → Execution A}
   calc
     _ ≤ ∑' offset, charge OracleProgramMachine.step (fromRequest dummy (verifierCandidate profile))
         ((past world >>= fun value => OracleProgram.runPrefix offset (verify value) world).run) :=
-      ENNReal.tsum_le_tsum (fun _ => roleCharge_le_charge _ _ _)
+      tsum_le_tsum (fun _ => roleCharge_le_charge _ _ _)
     _ = _ := by
       simp only [verifierCharge_eq]
       rw [tsum_eq_sum (s := verifierPositions past verify dummy profile world) (fun offset outside => ite_eq_right outside)]

@@ -89,8 +89,9 @@ theorem bind {left right : ProbComp A} {complete : A → Prop} (ordered : LE lef
     LE (left >>= leftNext) (right >>= rightNext) finished := by
   intro event
   rw [prEvent_bind_eq_tsum, prEvent_bind_eq_tsum]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro value
+  dsimp only
   by_cases done : complete value
   · exact mul_le_mul' (singleton ordered value done) (next_ordered value done event)
   · have zero : Pr{let result ← leftNext value}[finished result ∧ event result] = 0 := by

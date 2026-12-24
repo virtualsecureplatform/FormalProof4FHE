@@ -25,7 +25,7 @@ theorem safe_bound {A : Type} (program : Program A) (dummy : Digest) :
     simp only [Event,FirstCompressionWorkPosition.SafeEvent,Set.mem_ofPred_eq,Set.mem_iUnion,exists_and_right]
   rw [union]
   have included := (measure_iUnion_le (fun position : ℕ => {world | FirstCompressionWorkPosition.SafeEvent program position dummy world}) (μ := law)).trans
-    (ENNReal.tsum_le_tsum (fun position => FirstCompressionWorkPosition.bound program position dummy))
+    (tsum_le_tsum (fun position => FirstCompressionWorkPosition.bound program position dummy))
   unfold OffsetLifetimeWork.totalCharge
   rw [lintegral_tsum (fun position => (OffsetWorkPosition.charge_measurable program position).aemeasurable)]
   exact included

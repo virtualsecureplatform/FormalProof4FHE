@@ -425,7 +425,7 @@ theorem sparse_lifetime_le_charge {A : Type} (program : Program A) (profile dumm
     _ ≤ ∑' position, law {world | sparseEventAt program profile dummy role position world} := measure_iUnion_le _
     _ ≤ ∑' position, ∫⁻ world, charge OracleProgramMachine.step role
         (OracleProgram.runPrefix position program world).run ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       exact OracleHistoryComposition.event_le_packetCharge (OracleProgram.prefix_replay position program)
         law _ _ (conditional_sparseEventAt program profile dummy role position)

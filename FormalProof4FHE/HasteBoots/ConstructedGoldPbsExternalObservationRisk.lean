@@ -45,7 +45,7 @@ theorem expected_observations_of_verifier_length (coins : Measure Tape) (factor 
   rw [total n,Nat.cast_add,Nat.cast_sum]
   apply add_le_add le_rfl
   apply (ENNReal.sum_le_tsum (Finset.range n)).trans
-  apply (ENNReal.tsum_le_tsum per).trans
+  apply (tsum_le_tsum per).trans
   rw [ENNReal.tsum_mul_left]
   exact mul_le_mul' le_rfl (paidWork_total ctx key decode a e)
 

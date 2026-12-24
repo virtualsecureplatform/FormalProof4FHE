@@ -40,7 +40,7 @@ theorem family (guard : ∀ i, Guarded (proxy i)) (hq : q ≤ 2^128) :
         by_contra out
         exact wrong (safe i w out short a hit)⟩
     _ ≤ ∑' i, law (E i) := measure_iUnion_le _
-    _ ≤ ∑' _i : ι, price pow18 q b n := ENNReal.tsum_le_tsum small
+    _ ≤ ∑' _i : ι, price pow18 q b n := tsum_le_tsum small
     _ = _ := by simp [tsum_fintype]
 
 /-- Only the selection and the cost comparison must agree for one family member. -/

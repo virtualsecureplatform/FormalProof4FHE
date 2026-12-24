@@ -291,7 +291,7 @@ theorem lifetime_bound {A Memory : Type} (program : Program A) (width : NativeUs
     simp
   rw [union]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (position_bound program width widthFour decoder dummy)).trans
+  apply (tsum_le_tsum (position_bound program width widthFour decoder dummy)).trans
   rw [←lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   apply lintegral_mono
@@ -350,7 +350,7 @@ theorem finite_family_bound {A Memory I : Type} [Fintype I] (program : Program A
   have work : law event ≤ (Fintype.card I : ENNReal) *
       (∫⁻ world, ((run program world).run.2.length : ENNReal) * ((1 : ENNReal)/2^244) ∂law) := by
     have bound := (measure_iUnion_le localEvent (μ := law)).trans
-      (ENNReal.tsum_le_tsum (fun index => lifetime_bound program width widthFour (decoders index) dummy))
+      (tsum_le_tsum (fun index => lifetime_bound program width widthFour (decoders index) dummy))
     simpa only [tsum_fintype, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] using bound
   rw [union]
   exact (ProgramReceiptCollision.combined_le program event).trans (add_le_add (add_le_add work le_rfl) le_rfl)

@@ -88,7 +88,7 @@ theorem cached_external_work_of_tick_means (coins : Measure Tape) (dummy : Diges
         exact (mul_le_mul' le_rfl (calls n)).trans_eq (by rw [←mul_assoc]; norm_num [μ])
   have measured (n : ℕ) : Measurable fun e => (paidWork ctx key decode a n e : ENNReal) :=
     measurable_from_nat.comp (paidWork_measurable ctx key decode a n)
-  have total := ENNReal.tsum_le_tsum excess
+  have total := tsum_le_tsum excess
   rw [ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (measured n).aemeasurable)] at total
   have budget : (∑' n, ∫⁻ e, openingExcess ctx key decode a n e ∂μ) ≤
       3520 * expectedServiceWork ctx.bundle pre a μ := total.trans (mul_le_mul' le_rfl (lintegral_mono (paidWork_total ctx key decode a)))

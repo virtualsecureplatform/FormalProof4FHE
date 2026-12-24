@@ -1004,7 +1004,7 @@ theorem receiptQuote_lifetime_le {P : Type} (past : ℕ → World → NativeTran
   calc
     _ ≤ ∑' fuel, law {world | receiptQuoteEvent select (past fuel world).run world} := measure_iUnion_le _
     _ ≤ ∑' fuel, ∫⁻ world, receiptQuoteCharge select (past fuel world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun fuel => averaged_receiptQuoteEvent (replay fuel) select)
+      tsum_le_tsum (fun fuel => averaged_receiptQuoteEvent (replay fuel) select)
     _ = _ := (lintegral_tsum (fun fuel =>
       (OracleExecutionLaw.score_measurable (replay fuel) (receiptQuoteCharge select)).aemeasurable)).symm
 
@@ -1833,7 +1833,7 @@ theorem receiptQuote_lifetime_le_work {P : Type}
       intro world
       calc
         _ ≤ ∑' fuel, receiptQuoteRate threshold * (tickCost (past fuel world).run.1 : ENNReal) :=
-          ENNReal.tsum_le_tsum (fun fuel => localCharge fuel world)
+          tsum_le_tsum (fun fuel => localCharge fuel world)
         _ = _ := ENNReal.tsum_mul_left
         _ ≤ _ := mul_le_mul' le_rfl (cost_le world)
     _ = _ := by

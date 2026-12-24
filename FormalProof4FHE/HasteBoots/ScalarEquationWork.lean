@@ -63,7 +63,7 @@ theorem charge_eq {A : Type} (program : Program A) (world : World) :
   simp only [ScalarLifetimeComposition.totalCharge,ScalarPositionKernel.charge,score_eq,totalEquations,ENNReal.tsum_mul_right]
 
 theorem total_equations_le_bytes {A : Type} (program : Program A) (world : World) : totalEquations program world ≤ totalBytes program world :=
-  ENNReal.tsum_le_tsum (fun position => Nat.cast_le.mpr (equations_le_bytes OracleProgramMachine.step (runPrefix position program world).run))
+  tsum_le_tsum (fun position => Nat.cast_le.mpr (equations_le_bytes OracleProgramMachine.step (runPrefix position program world).run))
 
 theorem charge_le_bytes {A : Type} (program : Program A) (world : World) :
     ScalarLifetimeComposition.totalCharge program world ≤ totalBytes program world * rate := by

@@ -39,7 +39,7 @@ def base (i : Lane p) : Linear m :=
 theorem read_base (i : Lane p) : value a g (base (m := m) x i) = lift (clear x a i) := by
   simp only [value,base,WhirAuxLinear.Equation.value,eval,List.map_cons,List.map_nil,
     List.sum_cons,List.sum_nil,add_zero,clear,map_sub,Algebra.smul_def,mul_neg,mul_one]
-  rfl
+  exact (sub_eq_add_neg _ _).symm
 
 variable (q : Query p h)
 def projected (i : Lane p) : Linear m :=

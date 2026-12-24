@@ -164,7 +164,7 @@ theorem comparisonProfiled_radixStops_le_work {A : Type} (queries : Fin 4 → Us
     let ctx := checks check
     exact comparisonProfiled_linearStops_le_work queries key code publicData privateData fuel ctx.fieldFuel verify
       dummy ctx.sourceRole ctx.isSource ctx.parent ctx.roots ctx.relations ctx.framed ctx.trusted ctx.fits budget
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum bounded).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum bounded).trans ?_)
   simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
     Nat.cast_ofNat, div_eq_mul_inv, one_mul, mul_assoc, le_refl]
 

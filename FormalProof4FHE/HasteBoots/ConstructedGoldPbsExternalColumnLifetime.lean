@@ -90,7 +90,7 @@ theorem selected_columns_lifetime (tick fuel : ℕ → ℕ) (select : ℕ → Ex
     ⋃ i, {w | selectedMiss (select i) (past i w).run w} by ext; simp]
   apply (measure_iUnion_le _).trans
   rw [←ENNReal.tsum_mul_left]
-  exact ENNReal.tsum_le_tsum (fun i => selected_columns_bound bundle setup a t (tick i) (fuel i) (select i))
+  exact tsum_le_tsum (fun i => selected_columns_bound bundle setup a t (tick i) (fuel i) (select i))
 
 end
 end FormalProof4FHE.HasteBoots.ConstructedGoldPbsExternalVerifier

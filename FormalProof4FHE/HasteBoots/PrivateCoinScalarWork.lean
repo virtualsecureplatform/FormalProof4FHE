@@ -54,8 +54,9 @@ theorem charge_le_work (code : List Instruction) (publicData : Input) (privateDa
   unfold totalCharge
   calc
     _ ≤ ∑' fuel : ℕ, (tickCost code publicData (OracleProgram.run (take code publicData tape fuel (initialise code privateData)) world).run.1 : ENNReal) * ScalarEquationWork.rate := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro fuel
+      dsimp only
       rw [PrivateCoinByteFixed.history_run]
       exact mul_le_mul' (Nat.cast_le.mpr (equations_le_cost code publicData tape _ _)) le_rfl
     _ = _ := ENNReal.tsum_mul_right

@@ -26,7 +26,6 @@ def program (ctx : Context C S B) (reader : NativeCheckpointProgram.Reader)
     NativeSharedLookupChildCheckpoints.program ctx packet.1 reader helperTag
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
-variable [SampleableType Digest]
 
 theorem origin (ctx : Context C S B) (reader : NativeCheckpointProgram.Reader)
     (sourceTag : Fin ctx.registry.val.length → Cfg) (helperTag : Fin ctx.proof.roots.val.length → Cfg)
