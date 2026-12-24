@@ -297,4 +297,56 @@ theorem hypercube_ks_stacking_constant_tables {K : ℕ} (hK : 2 ≤ K) (hK64 : K
   · have hlog : Nat.log2 K < 7 := (Nat.log2_lt (by omega)).2 (by omega)
     omega
 
+section Wave8ZkBatchFold
+
+variable {F : Type*} [Field F] [Fintype F]
+
+/-- **Theorem 10 (Wave-8 `ZkBatchFold` CFS17 / HyperPlonk Degree-2 Masking Soundness & HVZK)**:
+    Combining a claimed sumcheck defect `Δ_F ≠ 0` with a pre-committed degree-2 univariate-sum
+    mask defect `Δ_M` via a uniform random challenge `α ← F`:
+    1. **Soundness**: the linear polynomial `Δ_F + α · Δ_M` vanishes at most once over `F`, so
+       `Pr_{α ← F}[Δ_F + α · Δ_M = 0] ≤ 1 / |F|`, and
+    2. **Perfect HVZK Masking Bijection**: for every `α ≠ 0` and any fixed sumcheck round
+       coefficients `(c_0, c_2) ∈ F × F`, the affine shift
+       `(m_0, m_2) ↦ (c_0 + α · m_0, c_2 + α · m_2)` is a bijection on `F × F`, so fresh uniform
+       mask coefficients `(a_i, b_i)` render every round polynomial uniformly distributed! -/
+theorem zk_batchfold_mask_soundness_and_hvzk (ΔF ΔM : F) (hΔ : ΔF ≠ 0)
+    (c0 c2 α : F) (hα : α ≠ 0) :
+    ((Finset.univ.filter (fun r : F => ΔF + r * ΔM = 0)).card : ℚ) / (Fintype.card F : ℚ) ≤
+      (1 : ℚ) / (Fintype.card F : ℚ) ∧
+    Function.Bijective (fun p : F × F => (c0 + α * p.1, c2 + α * p.2)) := by
+  constructor
+  · let p : F[X] := Polynomial.C ΔF + Polynomial.C ΔM * Polynomial.X
+    have hp_ne : p ≠ 0 := by
+      intro hzero
+      have h0 : p.coeff 0 = 0 := by rw [hzero]; simp
+      simp [p] at h0
+      exact hΔ h0
+    have hp_deg : p.natDegree ≤ 1 := by
+      refine (Polynomial.natDegree_add_le _ _).trans (max_le (by simp) ?_)
+      exact (Polynomial.natDegree_mul_le).trans (by simp)
+    have hfilt :
+        Finset.univ.filter (fun r : F => ΔF + r * ΔM = 0) =
+        Finset.univ.filter (fun r : F => p.eval r = 0) := by
+      ext r
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, p,
+        Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X]
+      rw [mul_comm]
+    rw [hfilt]
+    exact (eval_zero_prob_le_natDegree hp_ne).trans
+      (div_le_div_of_nonneg_right (Nat.cast_le.2 hp_deg) (Nat.cast_nonneg _))
+  · refine ⟨?_, ?_⟩
+    · intro ⟨x1, y1⟩ ⟨x2, y2⟩ h
+      simp only [Prod.mk.injEq] at h
+      have hx : x1 = x2 := mul_left_cancel₀ hα (add_left_cancel h.1)
+      have hy : y1 = y2 := mul_left_cancel₀ hα (add_left_cancel h.2)
+      exact Prod.ext hx hy
+    · intro ⟨u, v⟩
+      refine ⟨(α⁻¹ * (u - c0), α⁻¹ * (v - c2)), ?_⟩
+      simp only [Prod.mk.injEq]
+      exact ⟨by rw [← mul_assoc, mul_inv_cancel₀ hα, one_mul, add_sub_cancel],
+             by rw [← mul_assoc, mul_inv_cancel₀ hα, one_mul, add_sub_cancel]⟩
+
+end Wave8ZkBatchFold
+
 end FormalProof4FHE.HasteBoots.Protocol19AlgebraicPiopSoundness
