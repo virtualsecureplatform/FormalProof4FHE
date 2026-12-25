@@ -1,6 +1,7 @@
 import FormalProof4FHE.TFHE.PBSPairs
 import FormalProof4FHE.TFHE.PBSPostLowOrder
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
+import FormalProof4FHE.TFHE.PBSFringeWideCheck
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -1893,6 +1894,97 @@ example : Fringe.whole 86 2531 2531 = false := by decide +kernel
 example : Fringe.whole 77 2505 1 := by decide +kernel
 example : Fringe.whole 77 2506 1 = false := by decide +kernel
 example : Fringe.whole 78 2503 1 := by decide +kernel
+
+-- Stage 3 (`Circuit.FringeWide`): unrestricted arbitrary-wiring 3,000-gate certification and multi-cone corollary.
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 3000) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 82 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FringeWide.per82 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 3000) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 84 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FringeWide.per84 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2997) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 85 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FringeWide.per85 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2985) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 86 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FringeWide.per86 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 3000) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤
+      (Cone.distinct n os).length * (1/2^40) :=
+  FringeWide.arbitrary bits t rows os (by decide) (by decide) h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2941) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 77 os)) ≤ 1/2^40 :=
+  FringeWide.joint77 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2938) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 78 os)) ≤ 1/2^40 :=
+  FringeWide.joint78 bits t rows os h
+
+example {n : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock)
+    (t : Stockham.Twiddles) (os : List Op) (h : (Cone.distinct n os).length ≤ 2941) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤ 1/2^40 :=
+  FringeWide.joint bits t rows os (by decide) (by decide) h
+
+example : FringeWide.eachWide Compensated.at84 3000 ≤ 1/2^40 ∧
+    ¬(FringeWide.eachWide Compensated.at84 3001 ≤ 1/2^40) := by decide +kernel
+example : FringeWide.eachWide Compensated.at85 2997 ≤ 1/2^40 ∧
+    ¬(FringeWide.eachWide Compensated.at85 2998 ≤ 1/2^40) := by decide +kernel
+example : FringeWide.eachWide Compensated.at86 2985 ≤ 1/2^40 ∧
+    ¬(FringeWide.eachWide Compensated.at86 2986 ≤ 1/2^40) := by decide +kernel
+example : FringeWide.costWide Compensated.at77 2941 ≤ 1/2^40 ∧
+    ¬(FringeWide.costWide Compensated.at77 2942 ≤ 1/2^40) := by decide +kernel
+example : FringeWide.costWide Compensated.at78 2938 ≤ 1/2^40 ∧
+    ¬(FringeWide.costWide Compensated.at78 2939 ≤ 1/2^40) := by decide +kernel
+
+example : FringeWide.whole 84 3000 3000 := by decide +kernel
+example : FringeWide.whole 84 3001 3001 = false := by decide +kernel
+example : FringeWide.whole 85 2997 2997 := by decide +kernel
+example : FringeWide.whole 86 2985 2985 := by decide +kernel
+example : FringeWide.whole 77 2941 1 := by decide +kernel
+example : FringeWide.whole 77 2942 1 = false := by decide +kernel
+example : FringeWide.whole 78 2938 1 := by decide +kernel
+
+example {n d : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (B : ℕ) (g : List Op) (h : FringeWide.Passed (n+1) d B g) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t d g)) ≤ (B : ℝ) / 2^40 :=
+  FringeWide.certified bits rows t B g h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g) (h : g.length ≤ 3000) :
+    FringeWide.checkProgram (n+1) 84 g.length g = true :=
+  FringeWide.gate84 g hv h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g) (h : g.length ≤ 2997) :
+    FringeWide.checkProgram (n+1) 85 g.length g = true :=
+  FringeWide.gate85 g hv h
+
+example {n : ℕ} (g : List Op) (hv : Program.valid (n+1) g) (h : g.length ≤ 2985) :
+    FringeWide.checkProgram (n+1) 86 g.length g = true :=
+  FringeWide.gate86 g hv h
+
+example {N d B : ℕ} (g : List Op) (h : Fringe.checkProgram N d B g = true) :
+    FringeWide.checkProgram N d B g = true :=
+  FringeWide.preserved g h
+
+example {n d : ℕ} (bits : Fin (n+1) → Bool) (rows : RowLaws stock) (t : Stockham.Twiddles)
+    (hd : 42 ≤ d) (hu : d ≤ 77) (os : List Op) (h : FringeWide.allPaidWide n os = true) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤ os.length * (1/2^40) :=
+  FringeWide.cone_cover_per77 bits rows t hd hu os h
 
 example (s : Setup stock) (p : Z) (u : Vector) (i : RoundIdx) :
     (Finset.univ.image (SliceCell.read s p u i)).card ≤ 4096 := SliceCell.count s p u i

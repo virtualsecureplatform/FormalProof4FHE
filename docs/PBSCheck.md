@@ -3084,6 +3084,63 @@ count after caching. [The checker](../FormalProof4FHE/TFHE/PBSFringeCheck.lean)
 also retains the previous shape-specific tests. The size limits
 above are sufficient conditions. A larger circuit can still pass.
 
+##### Arbitrary-wiring 3,000-gate certification (`Circuit.FringeWide`)
+
+[`Circuit.FringeWide`](../FormalProof4FHE/TFHE/PBSFringeWideCheck.lean)
+extends the unrestricted arbitrary-wiring stock TFHEpp NAND DAG
+certificate from 2,539 to **3,000 distinct gates** under the exact
+unchanged `stockLaw` and one shared evaluation key, with arbitrary
+fan-out, reconvergence, and repeated operands.
+
+| Maximum $G$ | Strict output radius | Joint failure |
+|---:|---:|---:|
+| 3,000 | $1/82$ turn | $G/2^{40}$ |
+| 3,000 | $1/84$ turn | $G/2^{40}$ |
+| 2,997 | $1/85$ turn | $G/2^{40}$ |
+| 2,985 | $1/86$ turn | $G/2^{40}$ |
+| 2,941 | $1/77$ turn | $2^{-40}$ |
+| 2,938 | $1/78$ turn | $2^{-40}$ |
+
+[The endpoint proofs](../FormalProof4FHE/TFHE/PBSFringeWideTable.lean)
+(`per82`, `per84`, `per85`, `per86`, `joint77`, `joint78`) use exact
+rational comparisons, and `arbitrary` (`42 ≤ d ≤ 84`, `G ≤ 3000`) and
+`joint` (`42 ≤ d ≤ 77`, `G ≤ 2941`) cover the full radius ranges.
+[The verifier module](../FormalProof4FHE/TFHE/PBSFringeWideCheck.lean)
+provides `verify`, `certified`, `preserved` (strictly extending
+`Fringe.checkProgram`), and a standalone multi-cone covering corollary
+`cone_cover_per77`: any arbitrary-size DAG `os` fails with probability
+at most `os.length / 2^40` for `42 ≤ d ≤ 77` whenever every gate's
+covered ancestor cone has at most 2,941 distinct gates.
+
+Three structural refinements produce the +461-gate expansion:
+
+1. **Seven-category Legendre-Fenchel low-weight bounds**
+   ([`PBSFringeWideBranchLF`](../FormalProof4FHE/TFHE/PBSFringeWideBranchLF.lean),
+   [`PBSFringeWideBranchLF2`](../FormalProof4FHE/TFHE/PBSFringeWideBranchLF2.lean),
+   [`PBSFringeWideACLoop`](../FormalProof4FHE/TFHE/PBSFringeWideACLoop.lean)):
+   every nonempty subset $u \subseteq \mathrm{high}(s, a)$ with
+   $|u \setminus \{(a,a)\}| \le 3$ is bounded directly in the Walsh-Fourier
+   domain (`loop0`, `r1`, `case3`, `case4`, `r3`, `case5`, `r3_loop`) with
+   total telescoping LF potential capped at $8 \cdot 2^{-e}$
+   (`lfWidePotential_le_eight`).
+2. **Higher-order $r$-fold autocorrelation truncation ($r = 4, 5, \ge 6$)**
+   ([`PBSFringeWideACSym`](../FormalProof4FHE/TFHE/PBSFringeWideACSym.lean),
+   [`PBSFringeWideBranchAC`](../FormalProof4FHE/TFHE/PBSFringeWideBranchAC.lean)):
+   remaining subsets with $|u \setminus \{(a,a)\}| \ge 4$ use $r$-fold
+   exposure and truncation with $2^{-3311}$, $2^{-3407}$, and $2^{-3504}$
+   per-subset volumes (`Fine4G_sample`, `Fine5_sample`, `Fine6G_sample`),
+   a tighter density cutoff constant `1117/1600`, and the binomial cap
+   $\binom{n}{4} \le \frac{35}{128} 2^n$ (`card_erase_loop_eq_four`).
+3. **Dual-slope `8`/`5` tariff and geometric series**
+   ([`PBSFringeWideTariff`](../FormalProof4FHE/TFHE/PBSFringeWideTariff.lean),
+   [`PBSFringeWidePeel`](../FormalProof4FHE/TFHE/PBSFringeWidePeel.lean),
+   [`PBSFringeWideTable`](../FormalProof4FHE/TFHE/PBSFringeWideTable.lean)):
+   telescoping the tariff balance ($\le 245 \cdot 2^{-e}$) plus LF
+   potential ($\le 8 \cdot 2^{-e}$) yields the global $253 \cdot 2^{-e}$
+   cap for $b + 5e \le 3201$ and $b + 8e \le 3368$, feeding a piecewise
+   slope-8 ($m \le 2921$) / slope-5 ($2921 < m \le 3025$) geometric
+   surcharge `surchargeWide`.
+
 ##### Charging rare histories at each cutoff
 
 The [arbitrary wiring bounds](../FormalProof4FHE/TFHE/PBSStrataTable.lean)
