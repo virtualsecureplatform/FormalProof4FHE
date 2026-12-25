@@ -2,6 +2,8 @@ import FormalProof4FHE.TFHE.PBSPairs
 import FormalProof4FHE.TFHE.PBSPostLowOrder
 import FormalProof4FHE.TFHE.PBSSelfNandCycle
 import FormalProof4FHE.TFHE.PBSFringeWideCheck
+import FormalProof4FHE.TFHE.PBSBlockCDF
+import FormalProof4FHE.TFHE.PBSReuseCircuit
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2557,6 +2559,50 @@ example (d m : ℕ) (v : Batch (n+1)) {i j : ℕ} (hij : i < j)
     (hf : ¬ Tilt.failure bits t d (chain j) v) :
     ¬ Tilt.failure bits t d (chain m) v :=
   SelfNandCycle.no_failure_of_repeat bits t d v hij he hf m
+
+-- Stage 4 unconditional weighted AM-GM, Direct-L1 QuarterMix (>5,517), and min-CDF checks
+example : BlockCDF.fitsL1 5697 16 (8 * 9812) = true := by decide +kernel
+example : BlockCDF.fitsL1 5698 16 (8 * 9812) = false := by decide +kernel
+example : BlockCDF.fitsL1 7149 7 (3 * 9812 + 4699) = true := by decide +kernel
+example : BlockCDF.fitsL1 7150 7 (3 * 9812 + 4699) = false := by decide +kernel
+
+example (k : Response.Fixed) (f : Hybrid.Registers) (bs : List Op)
+    (h : OrderMixWeighted.coolTight (secret k.1) t k.2.2 k.2.1)
+    (hb : ∀ o ∈ bs, o = ((0, 0) : Op)) (hg : bs.length ≤ 5695) :
+    (2 : ℝ) ^ bs.length *
+      ∑ b : Fin bs.length → Fin (2 ^ 16),
+        flag ((QuarterMix.orders19 (OrderBand.spell 16 b) 16).card = 16) *
+          (𝔼 u, flag (OrderBand.spell 16 b ∈
+            Harmonic.residual (Harmonic.requests (Sparse.issued t k f bs u)))) *
+          (TwoWeights.scale BlockCDF.unitWeight (OrderBand.spell 16 b))⁻¹ ≤ 1 / 2 ^ 110 :=
+  BlockCDF.directL1_full19_eliminated k t f bs h hb (by decide) le_rfl hg
+
+-- Stage 4 arbitrary-size, arbitrary-wiring conditional KSK-reuse reductions over stockLaw
+example (os : List Op)
+    (hm : (Cone.distinct n os).length ≤ 2 ^ 149)
+    (hadv : Reuse.distinguish t 42 bits rows (Cone.distinct n os) ≤ 1 / 2 ^ 41) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 42 os)) ≤ 1 / 2 ^ 40 :=
+  Reuse.joint40_42 t bits rows os hm hadv
+
+example (os : List Op)
+    (hm : (Cone.distinct n os).length ≤ 2 ^ 61)
+    (hadv : Reuse.distinguish t 55 bits rows (Cone.distinct n os) ≤ 1 / 2 ^ 41) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t 55 os)) ≤ 1 / 2 ^ 40 :=
+  Reuse.joint40_55 t bits rows os hm hadv
+
+example (d : ℕ) (hd : 42 ≤ d) (hu : d ≤ 72) (os : List Op)
+    (hadv : Reuse.distinguish t 72 bits rows (Cone.distinct n os) ≤
+      (Cone.distinct n os).length * (1 / 2 ^ 41)) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤
+      (Cone.distinct n os).length * (1 / 2 ^ 40) :=
+  Reuse.perGate40_range t bits rows d hd hu os hadv
+
+example (gs : List Op) (hv : Program.valid (n+1) gs)
+    (hm : (Cone.distinct n (Program.program (n+1) gs)).length ≤ 2 ^ 149)
+    (hadv : Reuse.distinguish t 42 bits rows (Cone.distinct n (Program.program (n+1) gs)) ≤
+      1 / 2 ^ 41) :
+    (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 42 gs)) ≤ 1 / 2 ^ 40 :=
+  Reuse.program_joint40_42 t bits rows gs hv hm hadv
 end
 end Conventional
 

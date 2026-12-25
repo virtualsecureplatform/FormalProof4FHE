@@ -5,7 +5,9 @@ unsafe def main : IO Unit := do
   initSearchPath (← findSysroot)
   Lean.withImportModules #[{module := `FormalProof4FHE.TFHE.PBSPostLowOrder},
       {module := `FormalProof4FHE.TFHE.PBSSelfNandCycle},
-      {module := `FormalProof4FHE.TFHE.PBSFringeWideCheck}] {} fun env => do
+      {module := `FormalProof4FHE.TFHE.PBSFringeWideCheck},
+      {module := `FormalProof4FHE.TFHE.PBSBlockCDF},
+      {module := `FormalProof4FHE.TFHE.PBSReuseCircuit}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
       if [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History].any (·.isPrefixOf n) then
@@ -24,7 +26,18 @@ unsafe def main : IO Unit := do
     IO.println s!"{roots.size} roots, {out.size} declarations"
     (← IO.getStdout).flush
     let checked ← (← mkEmptyEnvironment).toKernelEnv.replay out
-    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per82,
+    for n in [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.OrderMixWeighted.fixed_weighted,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BlockCDF.direct_compare,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BlockCDF.min_cdf_product,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BlockCDF.letterChar_norm_sq,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BlockCDF.directL1_full19_eliminated,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.stock_le,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.compact_le,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.joint40_42,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.perGate40_range,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.program_joint40_42,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.program_perGate40,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per82,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per84,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per85,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per86,

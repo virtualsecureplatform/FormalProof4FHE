@@ -4099,6 +4099,10 @@ import FormalProof4FHE.TFHE.PBSFringeWideBranchAC
 import FormalProof4FHE.TFHE.PBSFringeWidePeel
 import FormalProof4FHE.TFHE.PBSFringeWideTable
 import FormalProof4FHE.TFHE.PBSFringeWideCheck
+import FormalProof4FHE.TFHE.PBSOrderMixWeighted
+import FormalProof4FHE.TFHE.PBSBlockCDF
+import FormalProof4FHE.TFHE.PBSReuseDistinguish
+import FormalProof4FHE.TFHE.PBSReuseCircuit
 import FormalProof4FHE.TFHE.PBSSliceCellWord
 import FormalProof4FHE.TFHE.PBSSliceCellMove
 import FormalProof4FHE.TFHE.PBSSliceCellCoordinate
