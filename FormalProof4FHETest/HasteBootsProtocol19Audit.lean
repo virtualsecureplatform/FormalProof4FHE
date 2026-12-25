@@ -288,3 +288,23 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_vcvio_quantumComp_npqrom_bcs_composed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_vcvio_quantumComp_npqrom_bcs_composed
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.negacyclic_ntt_constant_term_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.negacyclic_ntt_constant_term_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.negacyclic_ntt_rotation_mul_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.negacyclic_ntt_rotation_mul_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.private_lut_zero_wire_dual_blinding_hvzk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.private_lut_zero_wire_dual_blinding_hvzk
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.multiRound_beepIor_vcvio_bcs_compiler_reduction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.multiRound_beepIor_vcvio_bcs_compiler_reduction
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_v18_multiRound_bcs_compiled_qrom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_v18_multiRound_bcs_compiled_qrom_128

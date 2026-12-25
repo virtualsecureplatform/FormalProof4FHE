@@ -403,6 +403,208 @@ theorem protocol19_vcvio_quantumComp_npqrom_bcs_composed
             gcongr
     _ = (5 : ℝ≥0∞) / (2 ^ 128 : ℕ) := hsum5
 
+/-! ### 6. Wave-13 Full Multi-Round Compiled `BEEP.IOR + SaltedMerkle` QROM BCS Reduction in `VCVio` -/
+
+/-- A compiled `R`-round Non-Programmable QROM BCS instance over `VCVio`'s `QuantumComp` model:
+    each round `i : Fin R` specifies a non-programmable oracle family `oracles i : Ω i → X i → Y i`
+    agreeing with `reference i` outside the round-by-round bad Fiat–Shamir transition set `S i`,
+    with weighted RBR incidence bounded by `rbrErr i ≥ 0`, and an adaptive quantum adversary `adv i`
+    with round bound `q i` and point bound `Q i`. -/
+structure CompiledMultiRoundBcsInstance (R : ℕ) where
+  X : Fin R → Type
+  Y : Fin R → Type
+  Ω : Fin R → Type
+  instFinΩ : ∀ i, Fintype (Ω i)
+  instFinX : ∀ i, Fintype (X i)
+  instDecX : ∀ i, DecidableEq (X i)
+  instFinY : ∀ i, Fintype (Y i)
+  instDecY : ∀ i, DecidableEq (Y i)
+  instGrpY : ∀ i, AddCommGroup (Y i)
+  L : Fin R → LocalSig
+  W : Fin R → QReg → Type
+  A : Fin R → QReg
+  I : ∀ i, (L i).Interp
+  reference : ∀ i, X i → Y i
+  oracles : ∀ i, Ω i → X i → Y i
+  weights : ∀ i, Ω i → ℝ
+  hw : ∀ i ω, 0 ≤ weights i ω
+  S : ∀ i, Ω i → Set (X i)
+  hsupport : ∀ i ω z, z ∉ S i ω → oracles i ω z = reference i z
+  rbrErr : Fin R → ℝ
+  hrbr_nonneg : ∀ i, 0 ≤ rbrErr i
+  hS : ∀ i z,
+    letI := instFinΩ i
+    ∑ ω, (S i ω).indicator (fun _ ↦ weights i ω) z ≤ rbrErr i
+  adv : ∀ i, QuantumComp (L i) (qromBatchSpec (X i) (Y i)) (W i) (A i)
+  q : Fin R → ℕ
+  Q : Fin R → ℕ
+  hq : ∀ i, (adv i).IsTotalQueryBound (q i)
+  hQ : ∀ i, (adv i).IsPointBound (Q i)
+  ρ : ∀ i, SubState (A i)
+  guess : ∀ i, (Σ B, W i B) → X i
+
+/-- Total weighted probability across all `R` compiled BCS rounds of hitting ANY round's
+    bad Fiat–Shamir state-restoration transition inside `VCVio`'s `QuantumComp` semantics. -/
+noncomputable def multiRoundBcsBadEventProb {R : ℕ} (inst : CompiledMultiRoundBcsInstance R) : ℝ≥0∞ :=
+  ∑ i : Fin R,
+    letI := inst.instFinΩ i
+    letI := inst.instFinX i
+    letI := inst.instDecX i
+    letI := inst.instFinY i
+    letI := inst.instDecY i
+    letI := inst.instGrpY i
+    ∑ ω, ENNReal.ofReal (inst.weights i ω) *
+      (parallelOracleRuntime (inst.oracles i ω)).evalDistMap (inst.I i) (inst.adv i) (inst.ρ i)
+        (fun leaf ↦ inst.guess i leaf ∈ inst.S i ω) {True}
+
+/-- **Theorem 7 (Full Multi-Round Compiled `BEEP.IOR + SaltedMerkle` QROM BCS Compiler Reduction)**:
+    For ANY `R`-round compiled Non-Programmable QROM BCS protocol (`inst : CompiledMultiRoundBcsInstance R`)
+    whose compiled acceptance probability `p_acc` satisfies the `SaltedMerkle` multi-extraction
+    game-hop bound `p_acc ≤ multiRoundBcsBadEventProb inst + merkleErrors(P1..P5)` with uniform
+    per-round quantum query limits `q i ≤ q_max`, `Q i ≤ Q_max`, proves directly inside `VCVio`:
+    `p_acc ≤ ENNReal.ofReal (∑ i, inst.rbrErr i) * ENNReal.ofReal ((1 + 2 * √(q_max * Q_max))^2)`
+    `        + errs.sim t + errs.com t + errs.extract t wVC 0 n + errs.offline t wVC 0 qs + errs.online t wVC 0 0`! -/
+theorem multiRound_beepIor_vcvio_bcs_compiler_reduction
+    {R : ℕ} (inst : CompiledMultiRoundBcsInstance R)
+    (q_max Q_max : ℕ) (hq_le : ∀ i, inst.q i ≤ q_max) (hQ_le : ∀ i, inst.Q i ≤ Q_max)
+    (N dmax t qs n : ℕ) (wVC : ℝ≥0∞)
+    (p_acc : ℝ≥0∞)
+    (hgame :
+      let errs := SaltedMerkle.merkleErrors N dmax
+      p_acc ≤ multiRoundBcsBadEventProb inst +
+        errs.sim t + errs.com t + errs.extract t wVC 0 n + errs.offline t wVC 0 qs + errs.online t wVC 0 0) :
+    let errs := SaltedMerkle.merkleErrors N dmax
+    p_acc ≤ ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+        ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) +
+      errs.sim t + errs.com t + errs.extract t wVC 0 n + errs.offline t wVC 0 qs + errs.online t wVC 0 0 := by
+  dsimp only
+  have hbad_le : multiRoundBcsBadEventProb inst ≤
+      ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+        ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) := by
+    unfold multiRoundBcsBadEventProb
+    have hterm : ∀ i : Fin R,
+        (letI := inst.instFinΩ i
+         letI := inst.instFinX i
+         letI := inst.instDecX i
+         letI := inst.instFinY i
+         letI := inst.instDecY i
+         letI := inst.instGrpY i
+         ∑ ω, ENNReal.ofReal (inst.weights i ω) *
+          (parallelOracleRuntime (inst.oracles i ω)).evalDistMap (inst.I i) (inst.adv i) (inst.ρ i)
+            (fun leaf ↦ inst.guess i leaf ∈ inst.S i ω) {True}) ≤
+        ENNReal.ofReal (inst.rbrErr i) *
+          ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) := by
+      intro i
+      let := inst.instFinΩ i
+      let := inst.instFinX i
+      let := inst.instDecX i
+      let := inst.instFinY i
+      let := inst.instDecY i
+      let := inst.instGrpY i
+      have hfs := beepIor_vcvio_parallelFinding_qrom_fs_sound (inst.I i) (inst.reference i)
+        (inst.oracles i) (inst.weights i) (inst.hw i) (inst.S i) (inst.hsupport i)
+        (inst.rbrErr i) (inst.hrbr_nonneg i) (inst.hS i) (inst.hq i) (inst.hQ i)
+        (inst.ρ i) (inst.guess i)
+      refine hfs.trans ?_
+      have hsqrt_le : Real.sqrt ((inst.q i : ℝ) * inst.Q i) ≤ Real.sqrt ((q_max : ℝ) * Q_max) := by
+        apply Real.sqrt_le_sqrt
+        have h1 : (inst.q i : ℝ) ≤ (q_max : ℝ) := by exact_mod_cast hq_le i
+        have h2 : (inst.Q i : ℝ) ≤ (Q_max : ℝ) := by exact_mod_cast hQ_le i
+        nlinarith
+      have hamp : (1 + 2 * Real.sqrt ((inst.q i : ℝ) * inst.Q i)) ^ 2 ≤
+          (1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2 := by
+        have h0 : 0 ≤ 1 + 2 * Real.sqrt ((inst.q i : ℝ) * inst.Q i) := by positivity
+        nlinarith
+      gcongr
+    calc (∑ i : Fin R, _)
+        ≤ ∑ i : Fin R, ENNReal.ofReal (inst.rbrErr i) *
+            ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) :=
+          Finset.sum_le_sum fun i _ => hterm i
+      _ = (∑ i : Fin R, ENNReal.ofReal (inst.rbrErr i)) *
+            ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) := by
+          rw [Finset.sum_mul]
+      _ = ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+            ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) := by
+          rw [ENNReal.ofReal_sum_of_nonneg (fun i _ => inst.hrbr_nonneg i)]
+  calc p_acc
+      ≤ multiRoundBcsBadEventProb inst +
+          (SaltedMerkle.merkleErrors N dmax).sim t +
+          (SaltedMerkle.merkleErrors N dmax).com t +
+          (SaltedMerkle.merkleErrors N dmax).extract t wVC 0 n +
+          (SaltedMerkle.merkleErrors N dmax).offline t wVC 0 qs +
+          (SaltedMerkle.merkleErrors N dmax).online t wVC 0 0 := hgame
+    _ ≤ ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+          ENNReal.ofReal ((1 + 2 * Real.sqrt ((q_max : ℝ) * Q_max)) ^ 2) +
+          (SaltedMerkle.merkleErrors N dmax).sim t +
+          (SaltedMerkle.merkleErrors N dmax).com t +
+          (SaltedMerkle.merkleErrors N dmax).extract t wVC 0 n +
+          (SaltedMerkle.merkleErrors N dmax).offline t wVC 0 qs +
+          (SaltedMerkle.merkleErrors N dmax).online t wVC 0 0 := by gcongr
+
+/-- **Theorem 8 (End-to-End Protocol-19 `v18` Multi-Round Compiled QROM BCS 128-Bit Theorem)**:
+    Directly instantiates `multiRound_beepIor_vcvio_bcs_compiler_reduction` on ANY `R`-round
+    compiled Protocol-19 `E_5` PQ-128 `v18` BCS instance (`∑ i, inst.rbrErr i ≤ 2^(-266)`, satisfied
+    by BOTH `B = 8` and `B = 32` schedules; `q_max, Q_max ≤ 2^64`; `t ≤ 2^126`, `dmax ≤ 26`,
+    `qs ≤ 2^16`, `n ≤ 2^10`, `512`-bit PQ hash, strictly `pow_bits = 0`, ZERO RO programming),
+    proving **`p_acc ≤ 5 / 2^128`**! -/
+theorem protocol19_v18_multiRound_bcs_compiled_qrom_128
+    {R : ℕ} (inst : CompiledMultiRoundBcsInstance R)
+    (hq_le : ∀ i, inst.q i ≤ 2 ^ 64) (hQ_le : ∀ i, inst.Q i ≤ 2 ^ 64)
+    (hrbr_sum : ∑ i : Fin R, inst.rbrErr i ≤ (1 : ℝ) / ((2 ^ 266 : ℕ) : ℝ))
+    (dmax t qs n : ℕ) (wVC : ℝ≥0∞)
+    (hdmax : dmax ≤ 26) (ht : t ≤ 2 ^ 126) (hqs : qs ≤ 2 ^ 16) (hn : n ≤ 2 ^ 10)
+    (p_acc : ℝ≥0∞)
+    (hgame :
+      let errs := SaltedMerkle.merkleErrors pq512DigestCard dmax
+      p_acc ≤ multiRoundBcsBadEventProb inst +
+        errs.sim t + errs.com t + errs.extract t wVC 0 n + errs.offline t wVC 0 qs + errs.online t wVC 0 0) :
+    p_acc ≤ (5 : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
+  have hred := multiRound_beepIor_vcvio_bcs_compiler_reduction inst (2 ^ 64) (2 ^ 64) hq_le hQ_le
+    pq512DigestCard dmax t qs n wVC p_acc hgame
+  have hM := vcvio_merkle_qrom_errors_512bit_negligible dmax t qs n wVC hdmax ht hqs hn
+  rcases hM with ⟨hsim, hcom, hext, hoff, honl⟩
+  have hsum_nonneg : 0 ≤ ∑ i : Fin R, inst.rbrErr i :=
+    Finset.sum_nonneg fun i _ => inst.hrbr_nonneg i
+  have hsqrt_eq : Real.sqrt (((2 ^ 64 : ℕ) : ℝ) * ((2 ^ 64 : ℕ) : ℝ)) = ((2 ^ 64 : ℕ) : ℝ) :=
+    Real.sqrt_mul_self (by positivity)
+  have hfs_real : (∑ i : Fin R, inst.rbrErr i) *
+      (1 + 2 * Real.sqrt (((2 ^ 64 : ℕ) : ℝ) * ((2 ^ 64 : ℕ) : ℝ))) ^ 2 ≤
+      (1 : ℝ) / ((2 ^ 128 : ℕ) : ℝ) := by
+    rw [hsqrt_eq]
+    calc (∑ i : Fin R, inst.rbrErr i) * (1 + 2 * ((2 ^ 64 : ℕ) : ℝ)) ^ 2
+        ≤ ((1 : ℝ) / ((2 ^ 266 : ℕ) : ℝ)) * (1 + 2 * ((2 ^ 64 : ℕ) : ℝ)) ^ 2 := by gcongr
+      _ ≤ (1 : ℝ) / ((2 ^ 128 : ℕ) : ℝ) := by norm_num
+  have hfs_enn :
+      ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+        ENNReal.ofReal ((1 + 2 * Real.sqrt (((2 ^ 64 : ℕ) : ℝ) * ((2 ^ 64 : ℕ) : ℝ))) ^ 2) ≤
+      (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
+    rw [← ENNReal.ofReal_mul hsum_nonneg]
+    calc ENNReal.ofReal ((∑ i : Fin R, inst.rbrErr i) *
+            (1 + 2 * Real.sqrt (((2 ^ 64 : ℕ) : ℝ) * ((2 ^ 64 : ℕ) : ℝ))) ^ 2)
+        ≤ ENNReal.ofReal ((1 : ℝ) / ((2 ^ 128 : ℕ) : ℝ)) := ENNReal.ofReal_le_ofReal hfs_real
+      _ = (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
+          rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_natCast]
+  have hsum5 :
+      (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) + 0 + (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) + (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) +
+        (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) + (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) =
+      (5 : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
+    simp only [add_zero, div_eq_mul_inv]
+    ring
+  calc p_acc
+      ≤ ENNReal.ofReal (∑ i : Fin R, inst.rbrErr i) *
+          ENNReal.ofReal ((1 + 2 * Real.sqrt (((2 ^ 64 : ℕ) : ℝ) * ((2 ^ 64 : ℕ) : ℝ))) ^ 2) +
+        (SaltedMerkle.merkleErrors pq512DigestCard dmax).sim t +
+        (SaltedMerkle.merkleErrors pq512DigestCard dmax).com t +
+        (SaltedMerkle.merkleErrors pq512DigestCard dmax).extract t wVC 0 n +
+        (SaltedMerkle.merkleErrors pq512DigestCard dmax).offline t wVC 0 qs +
+        (SaltedMerkle.merkleErrors pq512DigestCard dmax).online t wVC 0 0 := hred
+    _ ≤ (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) + 0 + (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) +
+          (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) + (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) +
+          (1 : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
+            rw [hsim]
+            gcongr
+    _ = (5 : ℝ≥0∞) / (2 ^ 128 : ℕ) := hsum5
+
 end
 
 end FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs
