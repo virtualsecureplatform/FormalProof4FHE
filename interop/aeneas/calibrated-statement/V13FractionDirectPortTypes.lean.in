@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+structure DirectService (T : Type) where
+  client : Raw
+  cache : Prepared StoredRecord
+  prover : T
+
+def OwnedService.direct : DirectService T :=
+  ⟨clientImage pack s.client,cacheImage LocalJob.store s.cache,s.prover⟩
+
+abbrev DirectPort (T : Type) := Prepared StoredRecord → Raw → Usize → T →
+  Result ((Option WireRequest × T) × Prepared StoredRecord)
+
+def serialRecords (key : Key) : DirectPort R := fun cache client index seed =>
+  Prepared.serial key cache client index () seed
+
+def indexedRecords (key : Key) : DirectPort (Slice R) := fun cache client index bank =>
+  Prepared.bank (control.callerBank R) key cache client index () bank
+
+def visibleInstall (x : (Option ServiceRequest × T) × Prepared LocalJob) :
+    (Option WireRequest × T) × Prepared StoredRecord :=
+  ((x.1.1.map ServiceRequest.publicFields,x.1.2),cacheImage LocalJob.store x.2)
+
+structure DirectPort.Refines (src : ProvingPort T) (dest : DirectPort T) : Prop where
+  exactCall : ∀ a b j t, dest (cacheImage LocalJob.store a) (clientImage pack b) j t =
+    carryResult visibleInstall (src a b j t)
+  growth : ∀ a b j t o u cache, src a b j t = ok ((o,u),cache) →
+    CacheGrowth a.entries.deref cache.entries.deref
+
+theorem combineInstall (z : Result ((Option ServiceRequest × T) × Prepared LocalJob)) :
+    carryResult (fun x => (x.1,cacheImage LocalJob.store x.2))
+      (carryResult (fun x => ((x.1.1.map ServiceRequest.publicFields,x.1.2),x.2)) z) =
+      carryResult visibleInstall z := by
+  cases z <;> rfl
+end
+end v13_kernel

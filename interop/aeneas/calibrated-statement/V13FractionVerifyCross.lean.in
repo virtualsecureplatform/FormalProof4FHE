@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag foldTag betaTag)
+open WhirAuxWire (multFrame crossFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+theorem crossLoop (x : MatrixCells) (out : Vec Four) (i : Usize)
+    (n : ℕ) (rem : i.val+n = 12) (filled : out.val = x.val.take i.val) :
+    whir_cross_loop x out i = ok (matrixVec x) := by
+  induction n generalizing out i with
+  | zero =>
+    have same : out = matrixVec x := by
+      apply Subtype.ext
+      rw [filled,List.take_of_length_le (by rw [Array.length_eq];change 12 ≤ _; omega)]
+      rfl
+    have ge : ¬ i < 12#usize := Nat.not_lt.mpr (show 12 ≤ i.val by omega)
+    rw [whir_cross_loop,loop]
+    simp only [whir_cross_loop.body,ite_eq_right ge,same]
+  | succ n ih =>
+    have pos : i.val < 12 := by omega
+    have space : 12 ≤ Usize.max := by scalar_tac
+    have live : i < 12#usize := pos
+    let y := getArray id x ⟨i.val,pos⟩
+    obtain ⟨b,step,eq⟩ := WP.spec_imp_exists (Vec.push_spec out y
+      (by rw [filled,List.length_take];omega))
+    obtain ⟨j,inc,add⟩ := openInc i (by omega)
+    have next : b.val = x.val.take j.val := by
+      rw [eq,filled,add,List.take_succ_eq_append_getElem (by rw [Array.length_eq];exact pos)]
+      rfl
+    unfold y at step
+    rw [whir_cross_loop,loop]
+    simp only [whir_cross_loop.body,ite_eq_left live,verifyAccess i x pos,bind_tc_ok,step,inc]
+    exact ih b j (by omega) next
+
+theorem verifyCross (x : MatrixCells) :
+    whir_cross x = ok (matrixVec x) :=
+  crossLoop x _ 0#usize 12 rfl rfl
+
+end
+end v13_kernel

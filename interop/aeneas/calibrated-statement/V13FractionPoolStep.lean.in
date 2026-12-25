@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+    (f : FracForest s) (j : Index s)
+    (fit : slots s.keys ≤ Usize.max)
+
+open WhirNativeFractionCost (pairs)
+variable (i : Fin (j.val+1)) (ts : FracPool s)
+
+def FracSampleWork (ws : Slice Four) :=
+  ∀ u : Row s, FracSamplePath (fracBlock (ts u) (fracLeafMode j)) ws
+    (fracSamples (fracRoundValues c p j i u)) (pairs j.val i.val)
+
+def FracBindWork (ws : Slice Four) (out : FracPool s) :=
+  ∀ u : Row s, FracBindPath ws.len (bankCell ((c.layers j).rho i))
+    (fracBlock (ts u) (fracLeafMode j)) (fracBlock (out u) (fracLeafMode j)) (pairs j.val i.val)
+
+variable (current : FracCurrent c p j i.val ts)
+    (ws : Slice Four) (weights : ws.val = fracWeightList (point c j) i)
+
+include current weights
+
+theorem fractionPoolSample :
+    ∃ vs, (fracWorkers fit).samples ts (fracLeafMode j) ws = ok vs ∧
+      vs.val = List.ofFn (fun u => fracSamples (fracRoundValues c p j i u)) ∧
+      FracSampleWork c p j i ts ws := by
+  have each : FracSampleWork c p j i ts ws := by
+    intro u
+    have h := current u
+    rw [min_eq_left (by omega)] at h
+    exact fractionSamplePath (point c j) _ _ i u _ h ws weights
+  let g := fun u => fracSamples (fracRoundValues c p j i u)
+  have collected := fracCollectExact g fun u =>
+    fractionTreeSamples (ts u) (fracLeafMode j) ws (each u)
+  exact ⟨fracVector g fit,by simp only [fracWorkers,collected,bind_tc_ok],rfl,each⟩
+
+theorem fractionPoolBind (stored : FracForestRep c p f) (kept : FracKeep f (j.val+1) ts) :
+    ∃ out, (fracWorkers fit).bind ts (fracLeafMode j) ws.len (bankCell ((c.layers j).rho i)) =
+        ok out ∧ FracKeep f (j.val+1) out ∧ FracCurrent c p j (i.val+1) out ∧
+      FracBindWork c j i ts ws out := by
+  have last (u : Row s) : fracLeafMode j = true → (f.trees u).levels.val.length < j.val+1 := by
+    intro mode
+    have len := (stored u).2.len
+    have h := of_decide_eq_true mode
+    omega
+  have step (u : Row s) := fractionBindPath (point c j) (c.layers j).rho (fracLevel c p j) i u _
+    (by have h := current u; rw [min_eq_left (by omega)] at h; exact h) ws weights
+  choose next path live using step
+  choose out run preserve eq using fun u =>
+    fractionTreeBind (ts u) _ (kept u) (last u) (path u)
+  refine ⟨out,fracCollectExact out run,preserve,fun u => ?_,fun u => ?_⟩
+  · rw [eq]; exact live u
+  · rw [eq]; exact path u
+
+omit current weights in
+theorem fractionPoolChild (copies : Copies (leaves c p))
+    (done : FracCurrent c p j (j.val+1) ts) (slot : Usize) (u : Row s) (loc : slot.val = u.val) :
+    (fracWorkers fit).child ts slot (fracLeafMode j) =
+      ok (sentWords (halves (fracLevel c p j) u (c.layers j).rho)) := by
+  have get := done u
+  rw [min_eq_right (by omega)] at get
+  have okAt : slot.val < slots s.keys := loc.symm ▸ u.isLt
+  simp only [fracWorkers,dite_eq_left okAt,show (⟨slot.val,okAt⟩ : Row s) = u from Fin.ext loc,
+    fractionTreeChild]
+  exact fractionFinalChild _ _ (WhirNativeFractionTree.copiesTree _ copies _ _) _ get
+
+end
+end v13_kernel

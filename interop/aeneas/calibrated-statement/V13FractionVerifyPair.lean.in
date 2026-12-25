@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+def verifyScale : WhirScale Unit where
+  scale _ := lanes.gate_scale
+  square _ x := lanes.lane_mac 0#u64 x x
+
+theorem rawDifference (x y : Four) :
+    lanes.gate_difference x y = ok (bankCell (fromColumn x - fromColumn y)) := by
+  let limb (i : Fin 4) := laneMacExact (item4 x i) (item4 y i) 18446744069414584320#u64
+  obtain ⟨a,ea,va⟩ := limb 0
+  obtain ⟨b,eb,vb⟩ := limb 1
+  obtain ⟨c,ec,vc⟩ := limb 2
+  obtain ⟨d,ed,vd⟩ := limb 3
+  simp only [lanes.gate_difference,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ea,eb,ec,ed,bind_tc_ok,canonicalCellExact]
+  apply congrArg Result.ok
+  apply canonicalDot
+  rw [map_sub,fromColumn,fromColumn,LinearEquiv.apply_symm_apply,LinearEquiv.apply_symm_apply]
+  simp only [gateMinusOne,mul_neg,mul_one,← sub_eq_add_neg] at va vb vc vd
+  funext i
+  fin_cases i
+  · exact va
+  · exact vb
+  · exact vc
+  · exact vd
+
+theorem halfInverse : ((9223372034707292161#u64).val : K) = (2 : K)⁻¹ := by
+  apply eq_inv_of_mul_eq_one_left
+  change ((9223372034707292161 : ℕ) : K) * 2 = 1
+  rw [← Nat.cast_ofNat (R := K) (n := 2),← Nat.cast_mul]
+  change ((goldilocksModulus+1 : ℕ) : K) = 1
+  rw [Nat.cast_add,CharP.cast_eq_zero K goldilocksModulus,Nat.cast_one,zero_add]
+
+theorem pairExact (a b alpha : Four) (inv : U64) :
+    whir_pair whirField verifyScale () a b alpha inv =
+      ok (bankCell (pair (inv.val : K) (fromColumn a) (fromColumn b) (fromColumn alpha))) := by
+  simp only [whir_pair,whirField,verifyScale,gateScaleExact,gateProductExact,
+    gateAddExact,rawDifference,bind_tc_ok,decodeGateWord,halfInverse,pair]
+  congr 2
+  ring
+
+end
+end v13_kernel

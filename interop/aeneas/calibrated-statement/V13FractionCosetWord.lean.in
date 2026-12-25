@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N)
+
+def indexBytes (j : ℕ) (h : j+8 ≤ N.val) :=
+  Array.make 8#usize [
+    a.val[j+0]'(by rw [Array.length_eq];omega),a.val[j+1]'(by rw [Array.length_eq];omega),
+    a.val[j+2]'(by rw [Array.length_eq];omega),a.val[j+3]'(by rw [Array.length_eq];omega),
+    a.val[j+4]'(by rw [Array.length_eq];omega),a.val[j+5]'(by rw [Array.length_eq];omega),
+    a.val[j+6]'(by rw [Array.length_eq];omega),a.val[j+7]'(by rw [Array.length_eq];omega)]
+
+theorem indexSpelling (j : ℕ) (h : j+8 ≤ N.val) :
+    octets (indexBytes a j h).val = ((octets a.val).drop j).take 8 := by
+  have len : (((octets a.val).drop j).take 8).length = 8 := by
+    rw [List.length_take,List.length_drop,octets,List.length_map,Array.length_eq]
+    omega
+  apply List.ext_getElem
+  · exact (show (octets (indexBytes a j h).val).length = 8 by rfl).trans len.symm
+  intro i hi hj
+  rw [len] at hj
+  simp only [List.getElem_take,List.getElem_drop,octets,List.getElem_map]
+  interval_cases i <;> rfl
+
+theorem indexRead (x : Array U8 8#usize) :
+    (core.num.U64.from_le_bytes x).val = TranscriptFrame.fromLittleEndian (octets x.val) := by
+  have eq := decode (x.val.map U8.bv)
+  rw [List.map_map] at eq
+  exact eq.symm
+
+variable (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+include bits field in
+theorem queryMask (x : U64) :
+    (UScalar.cast .Usize (x &&& mask)).val = x.val &&& (2^b-1) := by
+  have value : (x &&& mask).val = x.val &&& mask.val := by
+    change (x.bv &&& mask.bv).toNat = _
+    rw [BitVec.toNat_and]
+    rfl
+  rw [UScalar.cast_val_eq,value,field]
+  have lt : 2^b ≤ (2:ℕ)^15 := Nat.pow_le_pow_right (by decide) bits
+  have big : 32768 ≤ Usize.max := by scalar_tac
+  rw [Usize.max,Usize.numBits] at big
+  have hi : x.val &&& (2^b-1) ≤ 2^b-1 := Nat.and_le_right
+  exact Nat.mod_eq_of_lt (by omega)
+
+end
+end v13_kernel

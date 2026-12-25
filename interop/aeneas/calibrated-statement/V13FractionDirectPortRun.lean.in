@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S) (call : DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+include law len in
+theorem ServiceConfig.directRunExact :
+    c.directRun ops program dest fuel state s.direct =
+      carryResult (fun x => (x.1,OwnedService.direct x.2))
+        (c.portHost ops (projectHost program) src fuel state s) := by
+  induction fuel generalizing state s with
+  | zero => rfl
+  | succ k ih =>
+    rw [directRun,portHost]
+    refine carryBindAt (c.directStepExact ops s (program state) law len) ?_
+    rintro ⟨_|next,mid⟩ hit
+    · rfl
+    have grows := law.preserve c ops _ s hit
+    exact ih next mid (grows.width.trans len)
+
+include law in
+theorem ServiceConfig.directBeginExact (size : width.val = n) :
+    c.directBegin ops fuel state initial entropy balance width policy program dest =
+      carryResult (fun x => (x.1,OwnedService.direct x.2))
+        (c.portBegin ops (projectHost program) fuel state initial entropy balance width policy src) := by
+  unfold directBegin portBegin
+  refine carryBindAt (cacheImageNew width LocalJob.store policy) ?_
+  intro entries made
+  refine carryBind (clientImageNew pack width balance entropy) ?_
+  intro records
+  exact c.directRunExact ops fuel state ⟨records,entries,initial⟩ program law
+    ((openedWidth _ _ _ made).trans size)
+end
+end v13_kernel

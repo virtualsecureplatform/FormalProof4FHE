@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+variable {events added remaining : List (Sum Pair (LocalTry n))}
+local notation "Calls" => List (Sum Pair (LocalTry n))
+local notation "Executed" => ServiceConfig.runHost c (limited maker) host
+local notation "Memory" => HostMemory (Capped T)
+local notation "Actual" => BookAt c maker retry b first
+
+open work (TransformWork NativeNttWork)
+variable {r : TransformWork} {bill : NativeNttWork} {blind switch bs sw : Slice ProductPair}
+    {pairs : List Pair} {log : List TableCall}
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Native" => dispatchedEngine Built Cpu
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Public" => control.Account.work (ClientMemory.account (HostMemory.client mem))
+local notation "Inputs" => List.map evaluationInput events
+
+/-- Resource reports for the same ordered run. The remote report
+covers prepaid work and public traffic. The local reports include
+the invocations which terminate before publishing any output. -/
+structure OrderedReport (b : U128) (first : T) (mem : Memory)
+    (events : Calls) (blind switch : Slice ProductPair) : Prop where
+  issued : mem.client.account.work.installations.val = (enrolledList events).length
+  localCalls : LocalCharges c maker b retry first mem (attemptList events)
+  remote : ∃ remote, RemoteReport mem.client.account.work remote ∧
+    mem.client.account.balance.val + remote.prepaid.val = b.val
+  transforms : ∃ bs sw r bill, OrderedTransforms c mem.client.account.work retry
+    blind switch bs sw (events.map evaluationInput) r bill
+  mining : MiningCoverage c mem.client.account.work retry (attemptList events)
+
+variable (entropy : List Bytes32)
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Start
+  entropy (Account.mk b false emptyMeter)
+
+theorem OrderedRun.report (path : OrderedRun c maker host fuel state Initial last mem events)
+    (input : CoefficientKey Key blind switch) :
+    OrderedReport c maker retry b first mem events blind switch := by
+  have run : c.beginHost b (limited maker) host Start entropy fuel state = ok (last,mem) :=
+    (c.orderedIff maker host retry entropy).mpr
+      ⟨events,path,fun _ other => (other.unique c maker host path).2.2⟩
+  obtain ⟨l,other,count,charges⟩ := c.orderedInputs maker host retry entropy run
+  cases (path.unique c maker host other).2.2
+  exact ⟨count,charges,charges.paid.remote,charges.inOrder c maker retry count input,
+    charges.mining retry c maker⟩
+
+theorem ServiceConfig.orderedReport
+    (run : c.beginHost b (limited maker) host Start entropy fuel state = ok (last,mem)) :
+    ∃! events, OrderedRun c maker host fuel state Initial last mem events ∧
+      OrderedReport c maker retry b first mem events (rawControl Key) (rawSwitch Key) := by
+  obtain ⟨l,h,unique⟩ := (c.orderedIff maker host retry entropy).mp run
+  exact ⟨l,⟨h,h.report c maker host retry entropy (canonicalCoefficientKey _)⟩,
+    fun _ other => unique _ other.1⟩
+
+end
+end v13_kernel

@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+def ServiceConfig.published (p : Pair) (code : body.Fields) : ServiceRequest :=
+  ⟨pack p,packOutput (nativePBS c.built c.cpu c.trusted.key p),code⟩
+
+def ServiceConfig.reusable (d : Registry n) :=
+  ∀ k, d k ≠ none →
+    ∃ p f q code, z k = .ready p f q code ∧ d k = entry (c.pads k) (c.cell k p) ∧
+      WhirConcreteV13Protocol.prove c.trusted (c.pads k) p (c.slot k) = some q ∧
+      (∃ price ids trials, PayloadCost code q price ids trials) ∧
+      ∀ a credit rem (j : Usize) unused, PreservesReady z a → c.consistent a → j.val = k.val →
+        U128.checked_sub credit 110580000000001#u128 = some rem →
+        dispatch (c.backend a) c.trusted credit (image c.small (c.slots a)) j unused
+          (.Submit (c.published p code)) =
+          ok (some (.Decision true),rem,image c.small (c.slots a))
+
+theorem ServiceConfig.reusableAll (d : Registry n)
+    (same : c.represents z d) (known : c.consistent z) (done : NotWaiting z Finset.univ) :
+    c.reusable z d := by
+  intro k occupied
+  have eq := c.agreesAt z k d same
+  have now := known k
+  cases h : z k with
+  | vacant =>
+    rw [ServiceConfig.slots,h] at eq
+    exact (occupied eq.symm).elim
+  | bound p => exact (done k (Finset.mem_univ _) p h).elim
+  | ready p f q code =>
+    rw [h,ServiceConfig.valid] at now
+    rw [ServiceConfig.slots,h] at eq
+    refine ⟨p,f,q,code,rfl,eq.symm,now.sent,now.paid,?_⟩
+    intro a credit rem j unused keep live sameIdx paid
+    exact (c.replay a k j sameIdx credit rem unused p f q code live (keep k p f q code h) paid).1
+
+def ServiceConfig.implementable (d : Registry n) :=
+  ∃ a, c.represents a d ∧ c.consistent a ∧ c.verifiers a = (fun _ => none) ∧
+    ∀ credit, ∃ finalState l, SessionHistory c a credit l finalState credit 0 ∧
+      c.represents finalState d ∧ c.consistent finalState ∧ c.reusable finalState d ∧
+      DeliveryTotals l
+
+theorem ServiceConfig.implement (d : Registry n) (key : FixedPublic c.trusted)
+    (ready : c.canPrepare d) : c.implementable d := by
+  obtain ⟨a,same,good,empty⟩ := c.waiting d ready
+  refine ⟨a,same,good,empty,?_⟩
+  intro credit
+  obtain ⟨y,l,path,eq,consistent,done⟩ := c.prepareSet a credit d key ready same good Finset.univ
+  exact ⟨y,l,path,eq,consistent,c.reusableAll y d eq consistent done,SessionHistory.delivery c path⟩
+
+end
+end v13_kernel

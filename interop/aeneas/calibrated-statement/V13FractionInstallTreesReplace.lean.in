@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+include fr in
+theorem SpongeSpec.Frame.installsTrees (v : RecordedRows) :
+    installTrees tmp dst ops state (withRecordedTrees WorldAt tmp.transforms v) =
+      carryResult (Option.map (addInstalled WorldAt tmp.transforms))
+        (installRecorded WorldAt tmp dst v) := by
+  unfold installTrees installRecorded
+  apply carrySame
+  rintro (_|gates)
+  · rfl
+  apply carrySame
+  rintro ⟨_|_,row⟩
+  · rfl
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, readBaseBufferExact, fr.takeBase, bind_tc_ok]
+  apply carrySame
+  intro finish
+  simp only [rustPure,carryOk,Option.map_some,addInstalled,attachTrees]
+  exact congrArg (fun trees => ok (some (ActiveRows.mk v gates row finish,trees)))
+    (replaceFourth (w := WorldAt) tmp.transforms ⟨v,gates,row,finish⟩)
+end
+end v13_kernel

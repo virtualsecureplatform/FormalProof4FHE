@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def ServiceMove.price : ServiceMove S → ℕ
+  | .read .. | .execute _ (.Register _) _ => 2
+  | .execute _ (.Submit _) _ => 110580000000001
+  | .prepare .. => 0
+
+def ServiceMove.returnedTraffic : ServiceMove S → ℕ
+  | .read x len off _ _ => x.val.length + (len.val-off)
+  | _ => 0
+
+def ServiceMove.skipped : ServiceMove S → ℕ
+  | .read _ _ off _ _ => off
+  | _ => 0
+
+def ServiceMove.offered : ServiceMove S → ℕ
+  | .execute _ (.Submit (.encoded m)) _ => m.fields.val.length
+  | _ => 0
+
+def PaidCall.offered : PaidCall → ℕ
+  | .submit (some len) => len.val
+  | _ => 0
+
+theorem ClientCall.priced {cmd : ServiceMove S} {op : ClientAction S} {ev : ClientEvent n}
+    (pick : cmd.invoke = .client op) (call : ClientCall c a b op ev last y rem) :
+    cmd.price = ev.paid.fee ∧ cmd.returnedTraffic + cmd.skipped = ev.paid.traffic ∧
+      cmd.offered = ev.paid.offered := by
+  cases cmd with
+  | read x len off fit f =>
+    cases pick
+    cases call
+    refine ⟨rfl,?_,rfl⟩
+    change x.val.length + (len.val-off) + off = x.val.length + len.val
+    omega
+  | execute idx request f =>
+    cases pick
+    cases call
+    cases request with
+    | Register => exact ⟨rfl,rfl,rfl⟩
+    | Submit q => cases q <;> exact ⟨rfl,rfl,rfl⟩
+  | prepare => cases pick
+
+theorem paidOffered (batch : List PaidCall) :
+    paidCounts batch .offered = (batch.map PaidCall.offered).sum := by
+  induction batch with
+  | nil => rfl
+  | cons e l ih =>
+    simp only [paidCounts,List.map_cons,List.sum_cons,Pi.add_apply] at *
+    rw [ih]
+    cases e with
+    | submit len => cases len <;> rfl
+    | _ => rfl
+
+end
+end v13_kernel

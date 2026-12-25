@@ -1,0 +1,61 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : T) (entropy : List Bytes32) (b : U128) (advice : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+    (streams : Streams P)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+variable (pack : T → Streams P)
+    (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+
+def ServiceConfig.packsSource : Prop :=
+  ∀ l r, Restores pack (c.batchCall ops l r engine fft scratch inspect factory)
+    (Journal.advance (c.ownerStorage ops l r engine fft scratch) (sources l r)
+      (spongeRaw ops) (MachineFn Q) (InspectFn) (ResumeFn PacketWords))
+
+variable (restore : c.packsSource ops engine fft scratch inspect factory pack sources)
+    (width : Usize) (fit : BatchWidthOK advice (batchBankWidth (pack p)) width)
+    {j : Journal BatchState} {out : OwnerPort T} {final : T}
+
+include valid restore fit in
+theorem ServiceConfig.driveOwned
+    (run : c.ownerBatch ops p entropy b advice engine fft scratch asks blind switch inspect
+      (batchBankWidth (pack p)) sources = ok (some (.Ready (some (j,out)))))
+    (last : out.«private» = some final) :
+    c.runOwned ops entropy b advice engine fft scratch asks blind switch inspect factory (pack p) =
+      ok (some (.Ready (mountedBatch j out.store (pack final)))) := by
+  obtain ⟨l,r,prepared⟩ := valid.prepare c.built c.cpu engine
+  have aligned := (journalBatch advice _ width _).mpr ⟨fit,rfl⟩
+  simp only [ownerBatch,aligned,bind_tc_ok,c.withKeyExact l r engine blind switch _ prepared,
+    carryReadySome] at run
+  simp only [runOwned,streamJournal,aligned,bind_tc_ok,c.withKeyExact l r engine blind switch _ prepared,
+    carryReadySome]
+  unfold openOwner at run
+  cases live : installRegistry ops 0#u64 entropy b width l r fft scratch with
+  | fail | div => rw [live] at run; contradiction
+  | ok setup =>
+    rw [live,bind_tc_ok] at run
+    rw [bind_tc_ok]
+    cases setup with
+    | none => contradiction
+    | some state =>
+      simp only [owner.install,device.Port.new,runner.Session.begin,bind_tc_ok] at run ⊢
+      exact driveBatchExact pack _ _ (restore l r) asks _ p _ run last
+end
+end v13_kernel

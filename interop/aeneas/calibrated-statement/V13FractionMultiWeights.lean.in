@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (r : Registration) (s n : Usize) (p : K) (off : s.val = r.off) (len : n.val = r.length)
+
+include off len in
+theorem multWeightsRun (x : SparseWords)
+    (room : (sparseTerms x).length+n.val+4 ≤ Usize.max) :
+    ∃ y t, lanes.ledger.mult_weights x s (bankCell p) (shortWeights r n) = ok y ∧
+      WriterLoop (multWeightsBody r s n p) (x,0#usize) t n.val ∧
+      LedgerEmit t y (limb (r.off+r.length) p) 4 ∧
+      sparseTerms y = sparseTerms x ++ weights r p := by
+  have aux (k : ℕ) (t : SparseWords) (i : Usize)
+      (eq : i.val+k = n.val) (size : (sparseTerms t).length + k ≤ Usize.max) :
+      ∃ u, WriterLoop (multWeightsBody r s n p) (t,i) u k ∧
+        sparseTerms u = sparseTerms t ++ (scaled p (terms r r.off)).drop i.val := by
+    induction k generalizing t i with
+    | zero =>
+      have no : ¬ i < n := by change ¬ i.val < n.val; omega
+      refine ⟨t,.stop ?_,?_⟩
+      · simp only [multWeightsBody,lanes.ledger.mult_weights_loop.body,no,ite_false]
+      · rw [List.drop_eq_nil_of_le (by
+          simp only [scaled,List.length_map,terms,List.length_ofFn]
+          omega),List.append_nil]
+    | succ k ih =>
+      have lt : i.val < n.val := by omega
+      obtain ⟨y,j,step,pos,part⟩ := multWeightsStep r s n p off len t i lt (by omega)
+      obtain ⟨u,path,rest⟩ := ih y j (by omega)
+        (by rw [part,List.length_append,List.length_singleton]; omega)
+      refine ⟨u,.more step path,?_⟩
+      rw [rest,pos,part,List.append_assoc,multWeightsNext r p (lt.trans_le len.le)]
+      rfl
+  obtain ⟨t,path,done⟩ := aux n.val x 0#usize (Nat.zero_add _) (by omega)
+  rw [show (0#usize).val = 0 by rfl,List.drop_zero] at done
+  have cap : r.off+r.length+4 ≤ 32264 := r.capacity
+  obtain ⟨o,eo,vo⟩ := fracOffset s n (by omega)
+  obtain ⟨y,ey,part⟩ := auxPush t o p (by omega) (by
+    rw [done,List.length_append,scaled,List.length_map,terms,List.length_ofFn]; omega)
+  rw [vo,off,len] at part
+  refine ⟨y,t,?_,path,part,by rw [part.terms,done,List.append_assoc,weights]⟩
+  have run : lanes.ledger.mult_weights_loop x s (bankCell p) (shortWeights r n) 0#usize = ok t :=
+    path.run
+  simp only [lanes.ledger.mult_weights,run,eo,ey,bind_tc_ok]
+
+theorem multWeightsFit : Fits usable (weights r p) := by
+  apply fits_append _ (fits_scaled _ (fits_block r.capacity))
+  apply fits_scaled
+  intro x hx
+  obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hx
+  change r.off+i.val < usable
+  have := r.capacity
+  omega
+
+end
+end v13_kernel

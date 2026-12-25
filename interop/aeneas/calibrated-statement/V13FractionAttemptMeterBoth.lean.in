@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+variable (roots : Roots) (buf : List SavedRound) (f : LookupFrames)
+local notation "Engine" => comparisonEngine (WhirDriver.Refines.stream law)
+  (WhirDriver.Refines.layout law)
+theorem comparisonStageCounts {a b : ProvenComparison}
+    (h : proveComparisons t p roots law.stream law.layout built cpu dst buf e.fork f =
+      ok (some (a,b))) :
+    planDraws a.response.stage = 190 ∧ planDraws b.response.stage = 29 := by
+  unfold proveComparisons at h
+  obtain ⟨l,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|x,one,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨r,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|y,two,h⟩ := (returnedBind ..).mp h
+  · cases h
+  cases h
+  exact ⟨comparisonFoldCount _ _ _ _ _ _ _ _ one,comparisonFoldCount _ _ _ _ _ _ _ _ two⟩
+
+end
+end v13_kernel

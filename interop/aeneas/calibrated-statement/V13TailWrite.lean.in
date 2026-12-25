@@ -1,0 +1,164 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open scoped Classical
+noncomputable section
+
+variable {N : Usize}
+
+private theorem canonicalLane (x : U64) :
+    gold_arithmetic.to_canonical_u64 x = ok (encodeWord (laneField x)) := by
+  obtain ⟨out,run,val⟩ := gold_arithmetic.to_canonical_exact x
+  rw [run]
+  apply congrArg Result.ok
+  apply UScalar.eq_of_val_eq
+  rw [encodeWord,U64.ofNatCore_val_eq,val,← NativeFieldRepresentation.goldValue_val]
+  rfl
+
+theorem canonicalCellExact (v : Four) : lanes.canonical_cell v = ok (canonicalFour v) := by
+  simp only [lanes.canonical_cell,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,canonicalLane,bind_tc_ok]
+  apply congrArg Result.ok
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj _
+  rw [Array.length_eq] at hj
+  change j < 4 at hj
+  interval_cases j <;> rfl
+
+section
+variable (ws : Array Four N) (mem : WhirOtp.Memory) (rows : Option (Array U64 5700#usize))
+
+def tailStep (k : Fin 228) : Result Four :=
+  let acc := bankCell (WhirOtp.pad mem (4*k.val))
+  match rows with
+  | none => ok acc
+  | some r => lanes.weighted_column acc ws r 228#usize (switchIndex k)
+
+private theorem readTailWord (k : Fin 228) (l : Fin 4) (j : Usize) (eq : j.val = 4*k.val+l.val) :
+    Array.index_usize (bankMemory mem 912#usize) j =
+      ok (item4 (bankCell (WhirOtp.pad mem (4*k.val))) l) := by
+  obtain ⟨v,run,val⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec (bankMemory mem 912#usize) j (by
+      rw [Array.length,Array.length_eq]; change j.val < 912; omega))
+  rw [run,val]
+  simp only [item4,bankMemory,bankCell,List.getElem_ofFn,WhirOtp.pad,
+    LinearEquiv.apply_symm_apply,eq]
+
+theorem tailEntryExact (k : Fin 228) (p : Usize) (eq : p.val = k.val)
+    (cell : Four) (step : tailStep ws mem rows k = ok cell) :
+    lanes.tail_entry ws (bankMemory mem 912#usize) rows p = ok (canonicalFour cell) := by
+  have cap : 912 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 4#usize) (y := p) (by change 4*p.val ≤ _; omega))
+  change i.val = 4*p.val at vi
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 2#usize) (by change i.val+2 ≤ _; omega))
+  obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 3#usize) (by change i.val+3 ≤ _; omega))
+  change a.val = i.val+1 at va
+  change b.val = i.val+2 at vb
+  change c.val = i.val+3 at vc
+  have r0 := readTailWord mem k 0 i (by change i.val = 4*k.val+0; omega)
+  have r1 := readTailWord mem k 1 a (by change a.val = 4*k.val+1; omega)
+  have r2 := readTailWord mem k 2 b (by change b.val = 4*k.val+2; omega)
+  have r3 := readTailWord mem k 3 c (by change c.val = 4*k.val+3; omega)
+  have col : p = switchIndex k := UScalar.eq_of_val_eq (by rw [switchIndex,Usize.ofNatCore_val_eq,eq])
+  have pack (x : Four) : Array.make 4#usize [item4 x 0,item4 x 1,item4 x 2,item4 x 3] = x := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    intro j hj _
+    rw [Array.length_eq] at hj
+    change j < 4 at hj
+    interval_cases j <;> rfl
+  simp only [lanes.tail_entry,ei,ea,eb,ec,r0,r1,r2,r3,bind_tc_ok,pack]
+  rw [col]
+  cases rows with
+  | none =>
+    have eq := Result.ok.inj (show ok (bankCell (WhirOtp.pad mem (4*k.val))) = ok cell from step)
+    simp only [eq,canonicalCellExact]
+  | some r =>
+    simp only [tailStep] at step
+    simp only [step,bind_tc_ok,canonicalCellExact]
+
+/-- A continuing transition appends one canonical coefficient. -/
+inductive TailWritePath : Vec Four → Usize → Vec Four → ℕ → Prop
+  | stop {v i} (halt : lanes.bank_tail_loop.body ws (bankMemory mem 912#usize) rows v i = ok (done v)) :
+      TailWritePath v i v 0
+  | more {v i u j out n}
+      (step : lanes.bank_tail_loop.body ws (bankMemory mem 912#usize) rows v i = ok (cont (u,j)))
+      (tail : TailWritePath u j out n) : TailWritePath v i out (n+1)
+
+theorem tailWriteRun {v out : Vec Four} {i n} (path : TailWritePath ws mem rows v i out n) :
+    lanes.bank_tail_loop ws (bankMemory mem 912#usize) rows v i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.bank_tail_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.bank_tail_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem tailWriteLoop (cells : Fin 228 → Four)
+    (step : ∀ k, tailStep ws mem rows k = ok (cells k))
+    (v : Vec Four) (i : Usize) (le : i.val ≤ 228) (len : v.val.length = i.val)
+    (prev : ∀ k : Fin 228, k.val < i.val → v.val[k.val]? = some (canonicalFour (cells k))) :
+    TailWritePath ws mem rows v i (tailWords cells) (228-i.val) := by
+  have cap : 228 ≤ Usize.max := by scalar_tac
+  induction rem : 228-i.val generalizing i v with
+  | zero =>
+    have stop : ¬ i < 228#usize := by change ¬ i.val < 228; omega
+    have doneEq : v = tailWords cells := by
+      apply Subtype.ext
+      apply List.ext_getElem
+      · simp only [tailWords,List.length_ofFn]; omega
+      intro k hk _
+      have lt : k < 228 := by omega
+      have h := prev ⟨k,lt⟩ (by dsimp; omega)
+      rw [List.getElem?_eq_getElem hk,Option.some.injEq] at h
+      simpa only [tailWords,List.getElem_ofFn] using h
+    subst v
+    exact .stop (by simp only [lanes.bank_tail_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    have lt : i < 228#usize := by change i.val < 228; omega
+    let k : Fin 228 := ⟨i.val,lt⟩
+    have get := tailEntryExact ws mem rows k i rfl (cells k) (step k)
+    obtain ⟨u,push,hu⟩ := WP.spec_imp_exists (Vec.push_spec v (canonicalFour (cells k)) (by omega))
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change next.val = i.val+1 at vn
+    have size : u.val.length = next.val := by rw [hu,List.length_append,len,vn]; rfl
+    refine .more (u := u) (j := next) ?_ (ih _ _ (by omega) size ?_ (by omega))
+    · simp only [lanes.bank_tail_loop.body,ite_eq_left lt,get,push,en,bind_tc_ok]
+    intro j hj
+    rw [hu]
+    by_cases same : j.val = i.val
+    · rw [List.getElem?_append_right (by omega),show j.val-v.val.length = 0 by omega,
+        show j = k from Fin.ext same]
+      rfl
+    rw [List.getElem?_append_left (by omega)]
+    exact prev j (by omega)
+
+theorem bankTailExact (cells : Fin 228 → Four)
+    (step : ∀ k, tailStep ws mem rows k = ok (cells k)) :
+    lanes.bank_tail ws (bankMemory mem 912#usize) rows = ok (tailWords cells) ∧
+    TailWritePath ws mem rows (Vec.with_capacity Four 228#usize) 0#usize (tailWords cells) 228 := by
+  have path := tailWriteLoop ws mem rows cells step (Vec.with_capacity Four 228#usize) 0#usize
+    (by decide) rfl (fun k h => False.elim ((Nat.not_lt_zero _) h))
+  exact ⟨tailWriteRun _ _ _ path,path⟩
+
+end
+
+end
+end v13_kernel

@@ -133,7 +133,6 @@ theorem freeze_independent (ctx : Context C S B) (tag : Fin ctx.registry.val.len
     (NativeSharedLookupHashPrefix.prepare ctx.row ctx.registry ctx.helper ctx.parent ctx.requests) (selected ctx tag) left right
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
-variable [SampleableType Digest]
 
 theorem native_replay (ctx : Context C S B) (reader : NativeCheckpointProgram.Reader) (tag : Fin ctx.registry.val.length → Cfg) (dummy : Digest)
     (shape : Cfg → Skeleton)

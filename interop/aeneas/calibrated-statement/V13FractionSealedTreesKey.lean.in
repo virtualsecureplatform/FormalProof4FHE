@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+
+/-- Produce only the wire request and its stored record. All openings
+come from the trees kept by the individual proof stages. -/
+def ServiceConfig.treeKey :
+    ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord where
+  produce _ source id raw s entry :=
+    let frame := spec.chosen ops (.Online id s)
+    control.sampled_attempt (wordSource m)
+      (frame.treeRecords c.trusted (unpack raw) c.built c.cpu tmp dst id s entry) source ()
+
+theorem ServiceConfig.treeKeyExact :
+    c.treeKey tmp dst m ops spec = c.recordKey tmp dst m ops spec := by
+  apply congrArg ProvingKey.mk
+  funext key source id raw s entry
+  exact (spec.chosen ops (.Online id s)).sendSample
+    c.trusted (unpack raw) c.built c.cpu tmp dst id s entry (wordSource m) source ()
+
+theorem ServiceConfig.treeProduce :
+    (c.treeKey tmp dst m ops spec).produce () r idx (pack p) salt packet =
+      carryResult (moveAttempt messageRecord)
+        ((c.retainedKey tmp dst m ops spec).produce () r idx p salt packet) := by
+  rw [c.treeKeyExact,c.recordProduce]
+end
+end v13_kernel

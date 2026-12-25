@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def countedBase (a : body.Base) :=
+  32 * cellTotal a.rows.val + 128 * a.masks.val.length + 8 * a.paths.val.length +
+    64 * cellTotal a.paths.val + 64 * a.mask_path.val.length
+
+def countedOpening {N : Usize} (b : body.Opening N) :=
+  32 * N.val * b.blocks.val.length + 64 * b.path.val.length
+
+def countedBody (v : body.Body) :=
+  5674 + countedBase v.proof.first_path + countedOpening v.proof.second_path +
+    countedOpening v.proof.third_path + countedOpening v.proof.last.opening
+
+
+theorem wireVecLength (c : Representation A B) (v : Vec B) :
+    ((vectorRep c).read v).length = v.val.length := List.length_map _
+
+theorem wireVecTotal (c : Representation A B) (v : Vec (Vec B)) :
+    ((vectorRep (vectorRep c)).read v).flatten.length = cellTotal v.val := by
+  rw [List.length_flatten]
+  change ((v.val.map (vectorRep c).read).map List.length).sum = _
+  rw [List.map_map]
+  simp only [Function.comp_def,wireVecLength,cellTotal]
+
+theorem totalPaths (a : body.Base) :
+    (baseRep.read a).paths.flatten.length = cellTotal a.paths.val := by
+  exact wireVecTotal hashRep a.paths
+
+theorem totalRows (a : body.Base) :
+    cellTotal a.rows.val = ((baseRep.read a).rows 0).length +
+      ((baseRep.read a).rows 1).length + ((baseRep.read a).rows 2).length +
+      ((baseRep.read a).rows 3).length := by
+  have atRow (i : Fin 4) :
+      ((baseRep.read a).rows i).length = (wireAtFour a.rows i).val.length := by
+    change ((wireAtFour a.rows i).val.map scalarRep.read).length = _
+    rw [List.length_map]
+  rw [wireFourItems a.rows,atRow,atRow,atRow,atRow]
+  simp only [cellTotal,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero,Nat.add_assoc]
+
+
+theorem baseShapeBytes (a : body.Base) :
+    countedBase a =
+      let p := baseRep.read a
+      32 * ((p.rows 0).length + (p.rows 1).length + (p.rows 2).length + (p.rows 3).length) +
+        128 * p.masks.length + 8 * p.paths.length + 64 * p.paths.flatten.length +
+        64 * p.maskPath.length := by
+  rw [countedBase,totalRows,← totalPaths,
+    ← wireVecLength (arrayRep 16#usize rawRep) a.masks,
+    ← wireVecLength (vectorRep hashRep) a.paths,← wireVecLength hashRep a.mask_path]
+  rfl
+
+theorem openingShapeBytes (k : ℕ) (n : Usize) (eq : n.val = 2^k) (a : body.Opening n) :
+    countedOpening a =
+      let p := (openingRep k n eq).read a
+      32 * n.val * p.blocks.length + 64 * p.path.length := by
+  rw [countedOpening,← wireVecLength (widthRep k n eq) a.blocks,
+    ← wireVecLength hashRep a.path]
+  rfl
+
+theorem wireCountedBody (v : body.Body) :
+    (bodyBytes (bodyRep.read v)).length = countedBody v := by
+  rw [bodyBytesExact,countedBody,baseShapeBytes,
+    openingShapeBytes 3 8#usize rfl,openingShapeBytes 3 8#usize rfl,
+    openingShapeBytes 1 2#usize rfl]
+  simp only [variableBytes,bodyRep,proofRep,finalRep]
+  change 5674 + _ = 5674 + _ + (32 * 8 * _ + _) + (32 * 8 * _ + _) + (32 * 2 * _ + _)
+  omega
+
+end
+end v13_kernel

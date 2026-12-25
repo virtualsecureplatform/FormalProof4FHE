@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+def ledgerLayerPow (z : K) (i : ℕ) :=
+  z^(c.stage.loc.eqBase + 3*slots s.keys + 2*i + 1 + 1)
+
+def ledgerLayerRows (z : K) (j : Index s) := joined fun i : Row s =>
+  let a := ledgerLayerPow c z j.val * eqValue c j * (c.layers j).alpha^(2*i.val)
+  layerRow (c.stage.loc.gateBase + 5*slots s.keys + 3*WhirGkrLayout.ordinal j i)
+    a (a * (c.layers j).alpha)
+
+def ledgerLayerBody (base width : Usize) (z : K) := fun (v : LedgerState) =>
+  lanes.ledger.branch_loop.body base width u.fst V (bankCell (z*z)) v.1 v.2.1 v.2.2
+
+theorem ledgerLayerOffset (base width a : Usize) (d : ℕ) (lt : a.val < d)
+    (fit : base.val + 5*width.val + 3*(d*width.val) ≤ 2048) :
+    ∃ h u v w o, 5#usize*width = ok h ∧ base+h = ok u ∧ a*width = ok v ∧
+      3#usize*v = ok w ∧ u+w = ok o ∧ o.val = base.val + 5*width.val + 3*(a.val*width.val) ∧
+      o.val + 3*width.val ≤ 2048 := by
+  have rem := Nat.mul_le_mul_right width.val (show a.val+1 ≤ d from lt)
+  rw [Nat.succ_mul] at rem
+  obtain ⟨h,u,eh,eu,vu⟩ := fracScaledAdd base 5#usize width (by change base.val+5*width.val ≤ _; omega)
+  change u.val = base.val + 5*width.val at vu
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨v,ev,vv⟩ := WP.spec_imp_exists (Usize.mul_spec (x := a) (y := width) (by omega))
+  obtain ⟨w,o,ew,eo,vo⟩ := fracScaledAdd u 3#usize v (by change u.val + 3*v.val ≤ _; omega)
+  change o.val = u.val + 3*v.val at vo
+  exact ⟨h,u,v,w,o,eh,eu,ev,ew,eo,by omega,by omega⟩
+
+theorem ledgerLayerShape (z : K) (j : Index s) (o : Usize)
+    (off : o.val = c.stage.loc.gateBase + 5*slots s.keys + 3*(j.val*slots s.keys)) :
+    joined (ledgerInnerRows o (c.layers j).alpha
+      (ledgerLayerPow c z j.val * eqValue c j) (n := slots s.keys)) =
+      ledgerLayerRows c z j := by
+  unfold ledgerLayerRows
+  apply congrArg joined
+  funext i
+  simp only [ledgerInnerRows,ledgerInnerPow,WhirGkrLayout.ordinal,off,
+    Nat.mul_add,Nat.add_assoc]
+
+end
+end v13_kernel

@@ -33,7 +33,7 @@ theorem loop_eq (state : State) (correct : Correct state) (m c t r : ℕ)
     (mBound : m ≤ 64) (cFits : c < radix) (tFits : t < radix) (rFits : r < radix) :
     loop state m c t r = ConcreteNTTWordSquareRoot.loop state.divisor.val m c t r := by
   induction m using Nat.strong_induction_on generalizing c t r with
-  | h m ih =>
+  | ind m ih =>
     rw [loop,ConcreteNTTWordSquareRoot.loop]
     by_cases zero : t = 0
     · simp only [zero,ite_true]

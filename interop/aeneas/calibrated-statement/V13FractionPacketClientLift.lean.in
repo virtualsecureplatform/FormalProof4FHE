@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (convert : D → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+def packetCell : Option (P × Bytes32 × X) :=
+  cur.map fun x => (x.1,x.2.1,convert x.2.2)
+
+def packetTable : Slice (Option (P × Bytes32 × X)) :=
+  ⟨slots.val.map (packetCell convert),by rw [List.length_map]; exact slots.property⟩
+
+def packetClient : Client R P X where
+  rng := client.rng
+  account := client.account
+  slots := ownedVector (packetTable convert client.slots.deref)
+
+def packetNotice : Response D → Response X
+  | .Issued s d => .Issued s (convert d)
+  | .Invalid => .Invalid
+  | .Decision b => .Decision b
+
+def packetReply (v : Option (Response D)) := v.map (packetNotice convert)
+end
+end v13_kernel

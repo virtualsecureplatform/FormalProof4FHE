@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wirePartition (prior rest : Slice U8) (data : Input) :
+    octets rest.val = octets prior.val ++ data ↔
+      rest.val.take prior.val.length = prior.val ∧
+      octets (rest.val.drop prior.val.length) = data := by
+  have len : (octets prior.val).length = prior.val.length := by rw [octets,List.length_map]
+  constructor
+  · intro h
+    constructor
+    · apply octetsInj
+      rw [octets,List.map_take]
+      change (octets rest.val).take _ = _
+      rw [h,← len,List.take_left]
+    · rw [octets,List.map_drop]
+      change (octets rest.val).drop _ = _
+      rw [h,← len,List.drop_left]
+  · rintro ⟨eq,rfl⟩
+    conv => rhs; lhs; rw [← eq]
+    simp only [octets,← List.map_append,List.take_append_drop]
+
+def readInstalled (prior rest : Slice U8) : Result (Option body.Body) := do
+  let hit ← same_prefix rest prior
+  if hit then
+    let (_,s) ← core.slice.Slice.split_at rest (Slice.len prior)
+    transport.complete boundedStore s
+  else ok none
+
+theorem wireRemainder (prior rest : Slice U8) :
+    Recognizes (readInstalled prior rest)
+      (fun b => octets rest.val = octets prior.val ++ bodyBytes (bodyRep.read b)) := by
+  simp only [readInstalled,samePrefixExact,bind_tc_ok]
+  by_cases eq : rest.val.take prior.val.length = prior.val
+  · have le : prior.val.length ≤ rest.val.length := by
+      have h := congrArg List.length eq
+      rw [List.length_take] at h
+      omega
+    obtain ⟨u,s,cut,_,suffix⟩ := splitCursor rest (Slice.len prior) le
+    simp only [flagYes eq,ite_true,cut,bind_tc_ok]
+    apply (wireComplete boundedStoreEmpty s).congr
+    intro b
+    rw [wirePartition,suffix]
+    exact ⟨fun h => ⟨eq,h⟩,fun h => h.2⟩
+  · simp only [flagNo eq,Bool.false_eq_true,↓reduceIte]
+    apply Recognizes.no
+    exact fun b h => eq ((wirePartition prior rest _).mp h).1
+
+end
+end v13_kernel

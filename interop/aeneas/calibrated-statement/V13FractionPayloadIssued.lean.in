@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+theorem returnedPublicationSize {q : RetainedFinal}
+    (call : publishStored w tmp idx salt (sharedAt,q) res = ok (some (proof,entry))) :
+    (fieldsBytes proof.fields).length ≤ 5682 + entry.frozen.prior.val.length + 409184 := by
+  unfold publishStored at call
+  obtain ⟨raw,emit,call⟩ := (returnedBind ..).mp call
+  obtain ⟨_|job,_,call⟩ := (returnedBind ..).mp call
+  · cases call
+  obtain ⟨_,made,call⟩ := (returnedBind ..).mp call
+  cases call
+  cases made
+  have size := returnedProofSize emit
+  exact (SentHead.bytes (sharedAt.header job.prior) raw).trans_le (Nat.add_le_add_left size _)
+
+theorem guardedSize
+    (run : GuardedIssue w tmp dst (recordSource t p a b v built cpu w d tmp)
+      (publishStored w tmp idx salt) history (proof,entry)) :
+    (fieldsBytes proof.fields).length ≤ 532009 := by
+  have h := (guardedBinding t p a b v built cpu d tmp dst idx salt history run).length
+  obtain ⟨_,_,_,_,_,_,_,_,published⟩ := run
+  have room := returnedPublicationSize tmp idx salt published
+  omega
+end
+end v13_kernel

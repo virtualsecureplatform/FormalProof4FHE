@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirHonestNativePhysical (base route)
+open lift_budget
+noncomputable section
+
+theorem rotationBaseExact (i : Fin 18) (k : Usize) (idx : k.val = i.val) :
+    ∃ j, lanes.rotation_base k = ok j ∧ j.val = base i ∧ j.val+2 < 186 := by
+  unfold lanes.rotation_base base
+  by_cases h : i.val < 16
+  · have lt : k < 16#usize := by change k.val < 16; omega
+    rw [ite_eq_left lt,ite_eq_left h]
+    obtain ⟨j,run,val⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 3#usize) (y := k) (by scalar_tac))
+    change j.val = 3*k.val at val
+    exact ⟨j,run,by omega,by omega⟩
+  have ge : ¬ k < 16#usize := by change ¬ k.val < 16; omega
+  rw [ite_eq_right ge,ite_eq_right h]
+  obtain ⟨a,ra,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := k) (y := 16#usize) (by scalar_tac))
+  change a.val = k.val-16 at va
+  obtain ⟨b,rb,vb⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 3#usize) (y := a) (by scalar_tac))
+  change b.val = 3*a.val at vb
+  obtain ⟨c,rc,vc⟩ := WP.spec_imp_exists (Usize.add_spec (x := 180#usize) (y := b) (by scalar_tac))
+  change c.val = 180+b.val at vc
+  exact ⟨c,by simp only [ra,rb,rc,bind_tc_ok],by omega,by omega⟩
+
+def highRow (i : Fin 18) (j : Fin 3) : Fin 186 :=
+  ⟨base i + j.val,by unfold base; split <;> omega⟩
+
+def highTable (rows : Fin 186 → Four) (i : Fin 18) (u : MatrixFold.Cube 3) : K :=
+  match route i (FlatMatrixFold.index 3 u) with
+  | none => 0
+  | some j => fromColumn (rows j)
+
+private def blend (a b z : K) := (1-z)*a + z*b
+
+private theorem highReduction (rows : Fin 186 → Four) (i : Fin 18) (p : Fin 3 → K) :
+    ExtensionQuery.evaluate 3 p (highTable rows i) =
+      blend (blend (fromColumn (rows (highRow i 0))) (fromColumn (rows (highRow i 1))) (p 0))
+        (blend (fromColumn (rows (highRow i 2))) 0 (p 0)) (p 1) := by
+  let v := fun j => fromColumn (rows (highRow i j))
+  let b := blend (blend (v 0) (v 1) (p 0)) (blend (v 2) 0 (p 0)) (p 1)
+  change (1-p 2)*b + p 2*b = b
+  ring
+
+theorem rotationHighExact (rows : Fin 186 → Four) (i : Fin 18) (p : Fin 3 → K) :
+    lanes.rotation_high (rows (highRow i 0)) (rows (highRow i 1)) (rows (highRow i 2))
+      (bankCell (p 0)) (bankCell (p 1)) =
+    ok (bankCell (ExtensionQuery.evaluate 3 p (highTable rows i))) := by
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  simp only [lanes.rotation_high,canonicalCellExact,coreCanon,zero,gateLineExact,
+    bind_tc_ok,highReduction]
+  apply congrArg Result.ok
+  apply congrArg bankCell
+  unfold blend
+  ring
+
+theorem rotationFoldExact (rows : Fin 186 → Four) (i : Fin 18) (p : Fin 3 → K) :
+    ∃ out, lanes.rotation_high (rows (highRow i 0)) (rows (highRow i 1)) (rows (highRow i 2))
+      (bankCell (p 0)) (bankCell (p 1)) = ok out ∧
+    cellField out = (ExtensionQuery.coefficients (padding := 0) basis 3 p).fold
+      (fun u => PaddedExtension.encode basis (highTable rows i u)) := by
+  rw [ExtensionQuery.coefficients_encoded]
+  refine ⟨_,rotationHighExact rows i p,?_⟩
+  rw [bankCellField]
+  funext j
+  exact (PaddedExtension.encode_left (padding := 0) basis _ j).symm
+
+end
+end v13_kernel

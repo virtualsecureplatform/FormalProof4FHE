@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+abbrev LinearWords := Vec U8 × Four × Usize
+
+structure RecordedClaims where
+  installed : ActiveRows
+  br : Array Four 1534#usize
+  ks : Array Four 255#usize
+  bl : Four
+  dr : Four
+
+def shortPair (a : Array Four 2#usize) (i : Fin 2) : Four :=
+  a.val[i.val]'(by rw [a.property]; exact i.isLt)
+
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+def startRecorded (a : ActiveRows) : Result (Option (RecordedClaims × LinearWords)) := do
+  let v := a.data
+  let child ← fork_child (E).fork (E).domain v.pre a.finish (gameFrames profile)
+  let some (br,ks) ← groupedColumns v.l.groups v.r.groups v.l.delta v.r.delta tmp.blind tmp.switch
+    | ok none
+  let pair ← lanes.lookup_claims (a.words 1) (a.words 2) br ks
+  let bl := shortPair pair 0
+  let dr := shortPair pair 1
+  let some receipt ← gate_linear (E).live (E).domain child (E).desc 9#usize bl dr | ok none
+  return some (⟨a,br,ks,bl,dr⟩,receipt)
+
+def gateRecorded (x : RecordedClaims × LinearWords) : Result (Option (RecordedClaims × GatePackage)) := do
+  let a := x.1.installed
+  let some g ← installedGate (E).live (E).domain (E).desc (a.words 0) a.gs.deref (a.words 3)
+    a.data.l a.data.r (some x.2) tmp.equality tmp.core | ok none
+  return some (x.1,g)
+
+def openRecorded (x : RecordedClaims × GatePackage) : Result (Option (RecordedClaims × OpenResult)) := do
+  let a := x.1.installed
+  let v := a.data
+  let some r ← installedOpen (E).live (E).domain (E).desc v.p v.l v.r v.pl v.pr x.1.br x.1.ks
+    v.rot v.sw a.gs.deref a.words tmp.a tmp.b (some x.2) | ok none
+  return some (x.1,r)
+
+end
+end v13_kernel

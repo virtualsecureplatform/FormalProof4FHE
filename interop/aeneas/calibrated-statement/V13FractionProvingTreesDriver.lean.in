@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (packet : Packet)
+local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+abbrev OwnedTreeStages :=
+  control.ProofStages (Unit × ProofCoins) SavedRecord OutputWords SavedInstallation
+    (RecordedGate × TreeRow) (GateRecord × TreeRow) (OpenedRecord × TreeRow)
+    (PostedBatch × TreeRow) (PreMasked × MaskedTrees) (SharedColumn × MaskedTrees)
+    (MixedStep × MaskedTrees) (PendingFold × MaskedTrees)
+    (FirstOwner (PackedRoot 2)) (FirstOwner (PackedPoint 2)) (FirstOwner (PackedNonce 2))
+    (FirstOwner (PackedReply 2 shape1.T)) (FirstOwner FirstLive) TailOwner FinalOwner
+    OutputWords Published
+
+/-- Tree ownership follows the proof stages. The final emitter receives
+only the surviving trees. It reads their blocks and authentication paths. -/
+def SpongeSpec.Frame.treeStages : OwnedTreeStages where
+  «record» := fr.receiveTrees t p built cpu tmp packet
+  install := installTrees tmp dst ops state
+  begin_gate := preserveTrees ((Online).beginWith tmp)
+  prove := preserveTrees ((Online).proveWith tmp)
+  «open» := keepMode tmp Online
+  batch := preserveTrees batchRecorded
+  commit_mask := commitMaskTree tmp ops state
+  sample_eta := preserveTrees (Online).etaWith
+  mix := preserveTrees mixRecorded
+  first_fold := preserveTrees (carryPacked (fun z => checkPacked Online z shape1))
+  commit := commitStoredFirst Online ops state
+  evaluate := preserveTrees (carryPacked (pointPacked Online shape1))
+  mine := preserveTrees (carryPacked (guardedNonce Online 4#u8 3#u8))
+  draw := preserveTrees (carryPacked (replyPacked Online shape1))
+  shift := shiftSavedFirst
+  remaining_shifts := storedRemaining Online ops state
+  finish := preserveTrees (carryPacked (guardedFinish Online))
+  emit := publishTrees idx salt
+end
+end v13_kernel

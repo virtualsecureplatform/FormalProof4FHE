@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open batch_client (BatchState)
+open ledger (Ledger RunStatus)
+open journal
+open resources (CappedResources ResourceWeights)
+noncomputable section
+
+variable {S : Type} (advice : Slice U8) (book : Ledger S)
+    (amount : U128) (snapshot : CappedResources) (rates : ResourceWeights)
+
+variable {C R O Q T Packet Salt Key Back Job : Type}
+    (storage : device.Storage C Packet Salt Key Back Job) (source : device.Source R C)
+    (oracle : control.Oracle O) (code : clock.Machine S Q (clock.Request T))
+    (inspect : device.Inspect Q Key S) (resume : clock.Resume T S Packet)
+    (store : C) (stream : R) (fresh : O) (ask : U128)
+    {out : device.Port C R O}
+local notation "Port" => device.Port.mk store (some stream) fresh
+
+/-- Every returning segment reports the status of its successor. This
+also holds for an interrupted journal and a failed receipt merge. -/
+theorem journalReturnsStatus (j next : Journal S) (code' : RunStatus)
+    (ran : Journal.advance storage source oracle code inspect resume j store stream fresh ask =
+      ok ((code',out),next)) : next.status = ok code' := by
+  obtain ⟨bytes,entry⟩ := j
+  cases entry with
+  | none =>
+    rw [journalInterrupted] at ran
+    cases ran
+    rfl
+  | some log =>
+    simp only [Journal.advance,device.Port.new,core.option.Option.take,bind_tc_ok] at ran
+    cases paid : Ledger.advance storage source oracle code inspect resume log Port ask with
+    | fail | div => rw [paid] at ran; contradiction
+    | ok value =>
+      obtain ⟨record,after⟩ := value
+      rw [paid,bind_tc_ok] at ran
+      cases result : Journal.status (⟨bytes,record⟩ : Journal S) with
+      | fail | div => rw [result] at ran; contradiction
+      | ok reported =>
+        rw [result,bind_tc_ok] at ran
+        cases ran
+        exact result
+end
+end v13_kernel

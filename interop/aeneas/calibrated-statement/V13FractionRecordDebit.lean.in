@@ -1,0 +1,143 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirHonestFourRoots (Roots)
+
+open InputIndexedOracle (World)
+open WhirHonestAdaptivePlan (cost value)
+open WhirHonestLoop (Run)
+open WhirHonestNativeReplies (replies)
+open WhirSharedMachine (shared)
+
+theorem stageRunExists {A : Type} (p : OracleProgram.Program (Option A)) (w : World)
+    (good : (value p w).isSome = true) :
+    ∃ a log, Run w p a log := by
+  unfold value at good
+  unfold Run
+  generalize (OracleProgram.run p (shared w)).run = o at good ⊢
+  cases o with
+  | mk a xs =>
+    cases a with
+    | none => simp at good
+    | some a => exact ⟨a,xs,rfl⟩
+
+theorem stageTapeCharge {A : Type} {p : OracleProgram.Program (Option A)}
+    {w : World} {a : A} {log : SeedLog} {n : ℕ} {t : ReplyTape}
+    (hit : Run w p a log) (tape : StageRecording log n t) :
+    octets t.bytes.val = replies p (shared w) ∧ t.commands.val = cost p w ∧
+      ∀ limit : U64, t.commands.val ≤ limit.val →
+        ∃ rem, localRun p (octets t.bytes.val) limit = ok (some (some a),rem) ∧
+          rem.val + t.commands.val = limit.val := by
+  have read : octets t.bytes.val = replies p (shared w) := by
+    unfold replies
+    rw [hit]
+    exact tape.replies
+  have bill : t.commands.val = cost p w := by
+    unfold cost
+    rw [hit]
+    exact tape.debit
+  refine ⟨read,bill,?_⟩
+  intro limit le
+  obtain ⟨rem,e,s⟩ := replayHonest p w limit (by rwa [← bill])
+  rw [show value p w = some a from congrArg Prod.fst hit] at e
+  exact ⟨rem,by rw [read,e],by rw [bill,s]⟩
+
+section
+
+open WhirNativeFractionRootMeter (meter)
+open InputIndexedOracle (World)
+variable (w : World) (g : OracleProgram.Program Roots) (c s : ReplyTape) (n : ℕ)
+
+structure RecordTraffic : Prop where
+  trials : 2264 ≤ n ∧ n ≤ 5094
+  requests : c.starts.val + s.starts.val = 1140
+  debit : c.commands.val + s.commands.val = 1712 + n
+  commands : cost g w + c.commands.val + s.commands.val = 263852 + n
+  sent : meter w id g + c.absorbed.val + s.absorbed.val = 128313426 + 8*n
+  received : meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length = 16813568 + 8*n
+  blocks : meter w (fun n => 1+(42+n)/136) g + c.blocks.val + s.blocks.val ≤ 1224759
+  bytes : recordSize c s = 36864 + 8*n
+  room : 94458 ≤ 39437 + recordExtent (recordSize c s) ∧
+    39437 + recordExtent (recordSize c s) ≤ 117143
+
+theorem recordTrafficExact {log obs : SeedLog} {i j : ℕ}
+    (ic : cost g w = 262140)
+    (is : meter w id g = 33291752)
+    (ir : meter w (fun _ => 64) g = 16776960)
+    (ib : meter w (fun n => 1+(42+n)/136) g = 524280)
+    (bounds : FracMeter obs i)
+    (cmp : FracRecording obs i c) (stg : StageRecording log j s) :
+    RecordTraffic w g c s (i+j) := by
+  have low := bounds.lower
+  have high := bounds.upper
+  have a := stg.trials
+  have size : recordSize c s = 36864 + 8*(i+j) := by
+    rw [recordSize,cmp.width,stg.width]
+    omega
+  refine ⟨by omega,?_,?_,?_,?_,?_,?_,size,?_⟩
+  · rw [cmp.starts,stg.starts]
+  · rw [cmp.commands,stg.commands]
+    omega
+  · rw [ic,cmp.commands,stg.commands]
+    omega
+  · rw [is,cmp.sent,stg.sent]
+    omega
+  · rw [ir,cmp.width,stg.width]
+    omega
+  · rw [ib]
+    have c0 := cmp.bound
+    have s0 := stg.bound
+    omega
+  · rw [size,recordExtent]
+    split <;> omega
+
+end
+
+open WhirHonestPhaseReplay (exec)
+open WhirHonestNativeReplies (replies)
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+variable (p : OracleProgram.Program (SeedLog × SeedLog)) (w : World) (obs log : SeedLog)
+    (c s : ReplyTape)
+
+structure RecordDebit : Prop where
+  phases : exec p w = ((obs,log),obs ++ log)
+  wire : recordPayload c s = replies p (shared w)
+  charge : cost p w = c.commands.val + s.commands.val
+  bound : cost p w ≤ 6806
+  replay : ∀ limit : U64, cost p w ≤ limit.val →
+    ∃ rem, localRun p (recordPayload c s) limit = ok (some (obs,log),rem) ∧
+      rem.val + (c.commands.val + s.commands.val) = limit.val
+
+theorem recordDebitExact {i j : ℕ} (bounds : FracMeter obs i)
+    (cmp : FracRecording obs i c) (stg : StageRecording log j s)
+    (both : exec p w = ((obs,log),obs ++ log)) : RecordDebit p w obs log c s := by
+  have eq : (OracleProgram.run p (shared w)).run = ((obs,log),obs ++ log) := both
+  have wire : recordPayload c s = replies p (shared w) := by
+    rw [recordPayload,cmp.replies,stg.replies,replies,eq]
+    exact (List.flatMap_append).symm
+  have paid : cost p w = c.commands.val + s.commands.val := by
+    rw [cost,eq,cmp.commands,stg.debit]
+    exact List.length_append.trans (congrArg (· + log.length) bounds.events)
+  have limit : cost p w ≤ 6806 := by
+    rw [paid,cmp.commands,stg.commands]
+    have a := bounds.upper
+    have b := stg.trials
+    omega
+  refine ⟨both,wire,paid,limit,?_⟩
+  intro budget le
+  obtain ⟨rem,h,e⟩ := replayHonest p w budget le
+  rw [value,eq] at h
+  exact ⟨rem,by rw [wire]; exact h,by rwa [← paid]⟩
+
+end
+end v13_kernel

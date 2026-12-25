@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirHonestNativeBook (Allocation shape cfg)
+open WhirHonestStageSampler (generate)
+open WhirHonestNativeBlinding (Blinding)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+open WhirStageReader (Message)
+open WhirStageWire (rowFrame crossFrame)
+variable {T : Type} (source : VeilSource T) (s : T)
+    {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0) (src : Values r)
+    (mem : Memory) (blind : Blinding r) (preBytes : Vec U8)
+local notation "Head" => octets preBytes.val
+local notation "Cfg" => veilCfg a q Head
+local notation "Sampler" => generate Cfg pr 9 mem (veilInput a q src blind Head)
+local notation "Fun" => installedVeil a q src mem blind Head
+local notation "Frm" => rowFrame (shape a) (nativeValues a q src mem)
+local notation "Cross" => WhirStageWire.crossFrame (shape a) (nativeCross a)
+local notation "Tree" => veilTree Fun Frm Cross [] r
+local notation "Machine" => VeilPlan.Insts.V13_kernelDrawPlan source
+
+structure StageSuccess (ops : LiveXof D S) (d : D) (desc : Array U8 1158#usize)
+    (stage : StagePlan) (len : ℕ) (w : World) (msg : Message Cfg) (out : SampledStage)
+    (l : SeedLog) : Prop where
+  live : StageLive pr source s a q src mem blind preBytes ops d desc stage len w (some out) l
+  answer : StageAnswer out msg.out
+  traffic : ∃ t, Traffic l (r+4) t (stageFee preBytes.val.length len r)
+
+include stream layout in
+theorem liveVeilSuccess {stage : StagePlan} {k : Usize} {len : ℕ} (count : k.val = r)
+    (plan : FracPlan a q src mem (ok stage) k len)
+    (fit : preBytes.val.length + stageGrow len r ≤ Usize.max)
+    (compute : VeilComputation source s Fun r)
+    {msg : Message Cfg} {log : SeedLog} (run : Run w Sampler msg log) :
+    ∃ out, StageSuccess pr source s a q src mem blind preBytes ops d desc stage len w msg out log := by
+  obtain ⟨out,l,live⟩ := liveVeilExact stream layout pr source s a q src mem blind preBytes
+    count plan fit compute
+  obtain ⟨pair,rfl,rfl,answer⟩ :=
+    stageAnswerExact pr source s a q src mem blind preBytes live run
+  exact ⟨pair,live,answer,live.charge rfl⟩
+
+theorem liveVeilFailed {stage : StagePlan} {len : ℕ} {out : FoldRaw} {l log : SeedLog}
+    (live : StageLive pr source s a q src mem blind preBytes ops d desc stage len w out l)
+    (failed : SeedRun w Sampler none log) : out = none ∧ l = log := by
+  have h := live.history
+  unfold SeedRun at h failed
+  rw [OracleProgram.run_bind,ObservationReplay.run_bind,failed] at h
+  simp only [veilAnswer,OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil] at h
+  obtain ⟨eq,logs⟩ := Prod.mk.inj h
+  rcases out with _|⟨v,xs⟩
+  · exact ⟨rfl,logs.symm⟩
+  · cases eq
+
+end
+end v13_kernel

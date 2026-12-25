@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+def productFinish (acc inc : Acc) : NativePublic.Ciphertext goldilocksModulus 728 :=
+  ⟨fun i => if _h : i.val = 0 then inc false 0 else
+     -inc false ⟨1024-i.val,by clear buf; omega⟩,
+   acc true 0 + (goldilocksModulus / 8 : ℕ) + inc true 0⟩
+
+def productPBS : Result (NativePublic.Ciphertext goldilocksModulus 728 × SavedState) := do
+  let (acc,trace,digit) ← blind_rounds (productRounds built cpu e) (key,pair)
+    (pairedState (blankTrace pair) buf)
+  let (increment,_) ← runProduct built cpu e (switchingLayout key.switching (acc false)) digit
+  ok (productFinish acc increment,(acc,trace))
+
+local notation "Trace" => capturedTrace built cpu key pair
+local notation "Mask" => Prod.fst Trace false
+
+structure ProductCalls : Prop where
+  sequenced : ∃ mid last,
+    ProductChain built cpu e key pair (List.finRange 728) (blankTrace pair) buf mid ∧
+    ProductRun built cpu e (switchingLayout key.switching Mask) mid last
+      (switchProduct built cpu key.switching Mask)
+
+theorem productFinishExact (k : SwitchKey) (acc : Acc) :
+    productFinish acc (switchProduct built cpu k (acc false)) = finalExtract built cpu k acc :=
+  rfl
+
+theorem productOutput :
+    productFinish (Trace).1 (switchProduct built cpu key.switching Mask) =
+      CanonicalPBS.evaluate 8 5 1 (by decide) key pair := by
+  rw [productFinishExact,capturedTrace,capturedAccumulator]
+  exact nativePBSExact built cpu key pair
+
+theorem productPBSExact :
+    productPBS built cpu e key pair buf =
+      ok (CanonicalPBS.evaluate 8 5 1 (by decide) key pair,Trace) ∧
+    ProductCalls built cpu e key pair buf := by
+  obtain ⟨s,go,order⟩ := sweepRecorded built cpu e key pair buf
+  obtain ⟨last,finish,work⟩ := productRunExact built cpu e (switchingLayout key.switching Mask) s
+  rw [switchingSum] at finish work
+  refine ⟨?_,⟨s,last,order,work⟩⟩
+  rw [productPBS,go,bind_tc_ok]
+  simp only [pairedState,bind_tc_ok,finish,productOutput]
+
+end
+end v13_kernel

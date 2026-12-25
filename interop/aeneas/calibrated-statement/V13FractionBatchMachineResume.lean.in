@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open WhirHonestNativePublic (Trusted)
+open control (Response)
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+def batchResume : ArrayResume BatchPosition BatchState where
+  read p _ := batchStep p .Failed
+  response p reply :=
+    match reply with
+    | .Issued _ _ => batchStep p .Prepare
+    | .Decision true => batchAdvance p
+    | _ => batchStep p .Failed
+  prepared p value :=
+    match value with
+    | some msg => batchStep p (.Submit msg)
+    | none => batchStep p .Failed
+
+theorem batchReplyExact (reply : Response PacketWords) :
+    (ResumeFn PacketWords).response pos reply = ok (batchResume.response pos reply) := by
+  cases reply with
+  | Invalid | Issued _ _ => rfl
+  | Decision result =>
+    cases result
+    · rfl
+    exact batchAdvanceExact pos
+
+theorem batchPreparationExact (proof : Option WireRequest) :
+    (ResumeFn PacketWords).prepared pos proof = ok (batchResume.prepared pos proof) := by
+  cases proof <;> rfl
+
+theorem batchCallbacks :
+    ResumeFn PacketWords = batchResume.callbacks := by
+  have reply : (ResumeFn PacketWords).response = batchResume.callbacks.response :=
+    funext fun p => funext (batchReplyExact p)
+  have call : (ResumeFn PacketWords).prepared = batchResume.callbacks.prepared :=
+    funext fun p => funext (batchPreparationExact p)
+  exact congrArg₂ (fun r f =>
+    clock.Resume.mk (ResumeFn PacketWords).read r f) reply call
+
+def batchMachine : ArrayMachine BatchState Q BatchPosition where
+  code := batchDecode Q
+  read := inspect
+  resume := batchResume
+  valid := batchCodeValid Q
+
+theorem batchMachineCode :
+    MachineFn Q = instructionSource (batchMachine Q inspect).code :=
+  congrArg clock.Machine.mk (funext (batchDecodeExact Q))
+
+def batchProgram (coins : WhirConcreteV13Key.Coins) :
+    ArrayProgram BatchState Q BatchPosition :=
+  ⟨coins,batchMachine Q inspect,data,batchBegin⟩
+
+theorem batchProgramStart (coins : WhirConcreteV13Key.Coins) :
+    BatchState.begin data = ok (batchProgram data Q inspect coins).initial := rfl
+end
+end v13_kernel

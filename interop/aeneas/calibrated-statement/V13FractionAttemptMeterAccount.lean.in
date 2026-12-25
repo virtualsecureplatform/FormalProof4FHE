@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def RequestMark.Valid : RequestMark → Prop
+  | .scalar i j t _ => i ≤ Usize.max ∧ j ≤ Usize.max ∧ t ≤ 9
+  | .child i => i ≤ Usize.max
+  | .coset i j => i ≤ Usize.max ∧ j ≤ 848
+  | _ => True
+
+structure Within (a : OracleLimits) (log : List RequestMark) : Prop where
+  valid : ∀ v ∈ log, v.Valid
+  used : granted log ≤ a
+
+theorem Within.nil (a : OracleLimits) : Within a [] := by
+  constructor
+  · simp
+  · intro k
+    simp [granted]
+
+theorem Within.one {v : RequestMark} (h : v.Valid) : Within (unitLimit v.kind) [v] := by
+  constructor
+  · simpa using h
+  · simp [granted]
+
+theorem Within.mono (h : Within a x) (upper : a ≤ b) : Within b x :=
+  ⟨h.valid,h.used.trans upper⟩
+
+theorem Within.append (h : Within a x) (k : Within b y) : Within (a+b) (x++y) := by
+  constructor
+  · intro v mem
+    rcases List.mem_append.mp mem with one|two
+    · exact h.valid v one
+    · exact k.valid v two
+  · rw [grantedAppend]
+    exact add_le_add h.used k.used
+
+/-- A run and its instrumented version. Only a successful Rust return
+is assumed here. Returning `none` still supplies the complete trace. -/
+structure Charged (a : OracleLimits) (A : Type) where
+  run : Result A
+  record : Result (A × List RequestMark)
+  valid : ∀ {out}, run = ok out → ∃ log, record = ok (out,log) ∧ Within a log
+
+end
+end v13_kernel

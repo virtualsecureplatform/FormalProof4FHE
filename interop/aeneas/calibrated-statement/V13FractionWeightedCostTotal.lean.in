@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+variable (q : CappedResources) (rates : ResourceWeights)
+
+def addResources : WeightedCost → List ResourceLine → Result WeightedCost
+  | s, [] => ok s
+  | s, h :: t => do
+    let next ← h.add s
+    addResources next t
+
+theorem addedResources (ls : List ResourceLine) (room : cost.units + 2^224 * ls.length < 2^229) :
+    ∃ out, addResources cost ls = ok out ∧ out.units = cost.units + (ls.map ResourceLine.amount).sum ∧
+      out.units < 2^229 := by
+  induction ls generalizing cost with
+  | nil =>
+    simp only [List.length_nil,Nat.mul_zero,Nat.add_zero] at room
+    exact ⟨cost,rfl,(Nat.add_zero _).symm,room⟩
+  | cons line ls ih =>
+    have le := line.space
+    have smallCost : cost.units < 2^229 := Nat.lt_of_le_of_lt (Nat.le_add_right _ _) room
+    obtain ⟨next,add,eq⟩ := line.exact cost (smallCost.trans (by decide))
+    rw [List.length_cons,Nat.mul_succ,Nat.add_comm (2^224 * ls.length),← Nat.add_assoc] at room
+    have bound : next.units + 2^224 * ls.length < 2^229 := by
+      rw [eq]
+      exact Nat.lt_trans (Nat.add_lt_add_right (Nat.add_lt_add_left le _) _) room
+    obtain ⟨out,sum,price,small⟩ := ih next bound
+    refine ⟨out,?_,?_,small⟩
+    · rw [addResources,add,bind_tc_ok,sum]
+    rw [List.map_cons,List.sum_cons,price,eq,Nat.add_assoc]
+end
+end v13_kernel

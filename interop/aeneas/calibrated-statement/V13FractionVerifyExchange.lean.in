@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+variable {D S : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (v : Vec U8) (st : body.Stage H)
+local notation "MsgAt" => WhirProofLoop.Stage.msg (Representation.read (stageRep H) st)
+local notation "RootAt" => body.Stage.next_root st
+local notation "ValueAt" => body.Stage.ood st
+local notation "NonceAt" => body.Stage.nonce st
+local notation "PointAt" => roundKey r MsgAt (octets (Subtype.val v))
+local notation "OnePoint" => whir_point live domain v desc 9#usize i RootAt
+local notation "StageX" => whir_exchange N T live ops fork domain v desc i st mask
+local notation "ExchangeAt" => exchange profile r 9 b (UScalar.val T) 18 MsgAt (octets (Subtype.val v))
+
+open WhirProofRounds (draw)
+open WhirHonestSiblings (Shape)
+variable (positive : 0 < T.val)
+    (x : LiveTriple) (z : Input × K) (data : QueryPair T) (q : Queries)
+local notation "AtPoint" => afterPoint profile r MsgAt (Prod.fst z)
+local notation "SelectAt" => draw AtPoint (nonceOf NonceAt) 18 b (UScalar.val T)
+local notation "PostAt" => NativeTranscript.Transcript.input (Queries.post q)
+local notation "ReceiptAt" => verifierPositions N T ops fork domain mask i st x
+local notation "PriorSize" => List.length (Subtype.val v)
+
+local notation "Got" => ReplyRead b PriorSize
+local notation "Pack" => (fun g : Input × K => WhirProofRounds.Reply.mk (Prod.snd z) q
+  (Prod.snd g) (Prod.fst g))
+local notation "ReadGamma" => WhirForkExecution.next (scalar profile 9 gammaTag PostAt)
+  (fun g => OracleProgram.Program.pure (some (Pack g)))
+local notation "FinishAt" => afterPositions live domain desc x data
+local notation "Post" => afterChallenge N T live ops fork domain desc mask i st x
+local notation "GammaCap" => scalarCap (PriorSize+1749+UScalar.val N)
+
+def exchangeCap (n m : ℕ) : VerifyCap :=
+  ⟨29,4*n+7757+m,368+m,4*n+8910+2*m⟩
+
+theorem exchangePrice (n m : ℕ) :
+    ((scalarCap (n+117)).plus ((queriesCap (n+1497) m).plus (scalarCap (n+1749+m)))).Leq
+      (exchangeCap n m) := by
+  simp only [VerifyCap.Leq,VerifyCap.plus,scalarCap,queriesCap,exchangeCap]
+  omega
+
+set_option maxHeartbeats 130000 in
+include stream layout access spec bits field width hr ord positive in
+theorem alignedExchange (fit : v.val.length+3064+N.val ≤ Usize.max) :
+    Aligned w ExchangeAt StageX Got (exchangeCap v.val.length N.val) := by
+  have point := alignedPoint stream layout i r hr ord v st (by omega)
+  apply Aligned.raise _ (exchangePrice _ _)
+  rw [exchangeSteps,exchange]
+  refine Aligned.more point ?_
+  intro first z hit
+  have before := alignedPositions access spec mask b bits field width i r hr ord v st positive first z
+    hit (by omega)
+  refine Aligned.more before ?_
+  intro d a pick
+  exact alignedFinish stream layout b width v first z d a hit pick fit
+
+end
+end v13_kernel

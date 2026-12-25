@@ -50,10 +50,10 @@ def compile {A : Type} (past : List Observation) : OracleProgram.Program A → N
       compile (past++[.hash input (List.ofFn answer)]) (next answer)
 
 /-- Erase only checkpoint annotations; private and hash queries remain literal queries. -/
-def erase : QueryImpl Spec (OracleComp Spec) := fun query => match query with
+def erase : QueryImpl Spec (OracleComp Spec) := ⟨fun query => match query with
   | .inl privateQuery => liftM (Spec.query (.inl privateQuery))
   | .inr (.inl hashQuery) => liftM (Spec.query (.inr (.inl hashQuery)))
-  | .inr (.inr _) => pure ()
+  | .inr (.inr _) => pure ()⟩
 
 theorem erase_byte (key : NativeShakeCache.Key) (cache : NativeShakeCache.Cache) :
     simulateQ erase ((NativeShakeCache.byte (Cfg := Digest) key).run cache) =
@@ -77,7 +77,9 @@ theorem erase_roots (roots : List NativeCanonicalLookupWire.Source) :
   induction roots with
   | nil => rfl
   | cons root roots ih =>
-    simp only [RecordRoots.program,simulateQ_bind,simulateQ_spec_query,erase,pure_bind,ih]
+    simp only [RecordRoots.program, simulateQ_bind, simulateQ_spec_query]
+    change pure () >>= (fun _ => simulateQ erase (RecordRoots.program roots)) = pure ()
+    simp only [pure_bind, ih]
 
 /-- Erasing annotations recovers the original compiled computation and owned cache exactly. -/
 theorem erase_compile {A : Type} (past : List Observation) (program : OracleProgram.Program A)
@@ -93,8 +95,9 @@ theorem erase_compile {A : Type} (past : List Observation) (program : OracleProg
         erase_roots,simulateQ_pure,pure_bind,erase_read,ih]
     · simp only [StateT.run_bind,simulateQ_bind,StateT.run_map,simulateQ_map,erase_read,ih]
   | hash input next ih =>
-    simp only [compile,NativeLazyProgram.compile,StateT.run_bind,StateT.run_liftM,simulateQ_bind,simulateQ_map,
-      simulateQ_spec_query,erase,StateT.run_map,ih,simulateQ_pure]
+    simp only [compile, NativeLazyProgram.compile, StateT.run_bind, StateT.run_liftM,
+      simulateQ_bind, simulateQ_map, simulateQ_spec_query, StateT.run_map, ih, simulateQ_pure]
+    rfl
 
 
 theorem canonical_erase {A : Type} (program : OracleComp Spec A) :

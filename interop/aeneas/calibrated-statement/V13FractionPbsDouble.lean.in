@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+def halfRow (x : ProductPair) (b : Bool) : Slice U64 :=
+  Vec.deref (x.val[b.toNat]?.getD (productVec (packProduct 0)))
+
+theorem halfLeft (a b : Slice U64) : halfRow (productPair a b) false = a := rfl
+theorem halfRight (a b : Slice U64) : halfRow (productPair a b) true = b := rfl
+
+theorem ProductRows.half (h : ProductRows old acc) (b : Bool) :
+    ProductRow (halfRow old b) (acc b) := by
+  obtain ⟨_,_,rfl,l,r⟩ := h
+  cases b
+  · exact l
+  · exact r
+
+def BothWritten (f : Bool → ProductBody) (work out : ProductPair) :=
+  ∀ b, WriterLoop (f b) (halfRow work b,0#usize) (halfRow out b) 1024
+
+def Differences (x : ProductPair) (angle : Usize) :=
+  BothWritten (fun b => differencePass (halfRow x b) angle)
+
+def Additions (x y : ProductPair) :=
+  BothWritten (fun b => combinePass (halfRow x b) (halfRow y b))
+
+theorem pbsDifferences (read : ProductRows old acc) (available : ProductRows work buf) :
+    ∃ out, pbs.difference accWord old Theta work = ok out ∧
+      Differences old Theta work out ∧ ProductRows out (productDelta pair acc t) := by
+  obtain ⟨x,y,rfl,l,r⟩ := read
+  obtain ⟨u,v,rfl,g,h⟩ := available
+  obtain ⟨a,ra,wa,pa⟩ := differenceWritten l (accAngleBound (pair.1.mask t + pair.2.mask t)) g.length
+  obtain ⟨b,rb,wb,pb⟩ := differenceWritten r (accAngleBound (pair.1.mask t + pair.2.mask t)) h.length
+  refine ⟨productPair a b,?_,?_,_,_,rfl,pa,pb⟩
+  · simp only [pbs.difference,(productLeft ..).1,(productLeft ..).2,(productRight ..).1,
+      (productRight ..).2,(productVector _).1,(productVector _).2,lift,bind_tc_ok,ra,rb,
+      productSetLeft,productSetRight]
+  · intro side
+    cases side
+    · exact wa
+    · exact wb
+
+theorem pbsCombine (read : ProductRows old acc) (extra : ProductRows term inc)
+    (available : ProductRows work buf) :
+    ∃ out, pbs.combine accWord old term work = ok out ∧
+      Additions old term work out ∧ ProductRows out (acc + inc) := by
+  obtain ⟨x,y,rfl,l,r⟩ := read
+  obtain ⟨c,d,rfl,xl,xr⟩ := extra
+  obtain ⟨u,v,rfl,g,h⟩ := available
+  obtain ⟨a,ra,wa,pa⟩ := combineWritten l xl g.length
+  obtain ⟨b,rb,wb,pb⟩ := combineWritten r xr h.length
+  refine ⟨productPair a b,?_,?_,_,_,rfl,pa,pb⟩
+  · simp only [pbs.combine,(productLeft ..).1,(productLeft ..).2,(productRight ..).1,
+      (productRight ..).2,(productVector _).1,(productVector _).2,lift,bind_tc_ok,ra,rb,
+      productSetLeft,productSetRight]
+  · intro side
+    cases side
+    · exact wa
+    · exact wb
+
+end
+end v13_kernel

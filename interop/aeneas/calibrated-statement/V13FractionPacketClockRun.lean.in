@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable {M N C : Type} (code : S → clock.Instruction S Q C) (read : Q → Trusted → S)
+    (issue : C → M → Result (Option S × M)) (other : C → N → Result (Option S × N))
+    (embed : M → N) (device : M)
+theorem clockReceiptInjective :
+    Function.Injective (clockReceipt (S := S) (M := M)) := by
+  rintro ⟨⟨s,⟨a,b,c⟩⟩,m⟩ ⟨⟨t,⟨x,y,z⟩⟩,n⟩ h
+  obtain ⟨hs,hr⟩ := Prod.mk.inj h
+  obtain ⟨ht,hm⟩ := Prod.mk.inj hr
+  obtain ⟨hx,hy,hz⟩ := Ticks.mk.inj ht
+  have hx' : a = x := UScalar.eq_of_val_eq hx
+  have hy' : b = y := UScalar.eq_of_val_eq hy
+  have hz' : c = z := UScalar.eq_of_val_eq hz
+  rw [show s = t from hs,hx',hy',hz',show m = n from hm]
+
+theorem carryInjective {f : M → N} (h : Function.Injective f) :
+    Function.Injective (carryResult f) := by
+  intro a b eq
+  cases a with
+  | ok x =>
+    cases b with
+    | ok y => exact congrArg Result.ok (h (Result.ok.inj eq))
+    | fail | div => contradiction
+  | fail e =>
+    cases b with
+    | fail d => exact congrArg Result.fail (Result.fail.inj eq)
+    | ok | div => contradiction
+  | div => cases b <;> first | rfl | contradiction
+
+theorem IssuesMatch.run (h : IssuesMatch embed issue other) :
+    clock.run (instructionSource code) (accessDevice key read other) (embed device) state budget =
+      carryResult (mapRun embed)
+        (clock.run (instructionSource code) (accessDevice key read issue) device state budget) := by
+  apply carryInjective clockReceiptInjective
+  rw [rustClockExact,h.loop key state Ticks.zero _ _ _ device (liftInstruction code read),
+    ← rustClockExact key code read issue]
+  cases clock.run (instructionSource code) (accessDevice key read issue) device state budget <;> rfl
+end
+end v13_kernel

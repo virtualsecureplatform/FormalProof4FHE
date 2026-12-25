@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (array raw_len array_len Quartic quartic quartic_len)
+open TranscriptFrame (littleEndian_length)
+open WhirHonestSiblings (Layer)
+open WhirOtp (Memory)
+
+def StandaloneWork.join (a b : StandaloneWork) : StandaloneWork :=
+  ⟨a.leaves+b.leaves,a.parents+b.parents,a.inputBytes+b.inputBytes,
+    a.outputBytes+b.outputBytes,a.rateBlocks+b.rateBlocks⟩
+
+def StandaloneWork.bill (a : StandaloneWork) : SenderBill :=
+  ⟨a.leaves+a.parents,a.inputBytes-42*(a.leaves+a.parents),a.outputBytes,a.rateBlocks⟩
+
+def baseTreeWork : StandaloneWork :=
+  let one := uniformWork 15 120
+  (one.join one).join (one.join one)
+
+def standaloneExtension {b k d t : ℕ} (s : RoundShape b k d t) :=
+  uniformWork s.height (88+s.W.val*40)
+
+/-- Four recorded WHB1 roots, the mask and three folded roots.
+The installed gate row has its own charge in `InstalledMeter`. -/
+def proofTreeWork : StandaloneWork :=
+  (((baseTreeWork.join (uniformWork 15 212)).join (standaloneExtension shape1)).join
+    (standaloneExtension shape2)).join (standaloneExtension shape3)
+
+theorem proofTreeCounts :
+    proofTreeWork = ⟨184320,184312,69245568,23592448,761840⟩ ∧
+    proofTreeWork.bill = ⟨368632,53763024,23592448,761840⟩ ∧
+    baseTreeWork.bill = ⟨262140,33291752,16776960,524280⟩ ∧
+    (uniformWork 15 212).bill = ⟨65535,11337594,4194240,131070⟩ ∧
+    (standaloneExtension shape1).bill = extensionPrice 13 3 ∧
+    (standaloneExtension shape2).bill = extensionPrice 12 3 ∧
+    (standaloneExtension shape3).bill = extensionPrice 13 1 := by
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+end
+end v13_kernel

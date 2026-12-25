@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {H R : Type} (ops : xof.Sponge H R) (state : H)
+    {w : World} {dom : Domain} {spec : SpongeSpec ops w}
+    (backend : FFTBackend) (fft : MaskFFT)
+    {b k d t : ℕ} (shape : RoundShape b k d t) (depth : Usize)
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+theorem fromFoldWordsExact (p : PackedWords) (n : Usize) (size : n.val = 2^d)
+    (h : depth.val = shape.height) :
+    fromFoldWords ops state fft shape depth p n = buildHeld Fork (foldMapper ops shape.W) state
+      depth (heldExtensionInput shape fft (foldedCells p)) := by
+  rw [fromFoldWords,transform_input.extension,(runFoldColumns fft shape p size h).symbols,
+    bind_tc_ok]
+  rfl
+
+theorem fromWrittenWords (p : PackedWords) (n : Usize) (a : ℕ → K)
+    (size : n.val = 2^d) (h : depth.val = shape.height) (writes : sumCells p a (2^d)) :
+    fromFoldWords ops state fft shape depth p n = buildHeld Fork (foldMapper ops shape.W) state
+      depth (heldExtensionInput shape fft a) := by
+  rw [fromFoldWords,transform_input.extension,
+    (runWrittenColumns fft shape p a size h writes).symbols,bind_tc_ok]
+  rfl
+
+/-- Even the saved blocks and every intermediate layer are independent
+of the inactive suffix of the input. -/
+theorem foldWordsPrefix (p q : PackedWords) (n : Usize)
+    (same : p.val.take n.val = q.val.take n.val) :
+    fromFoldWords ops state fft shape depth p n =
+      fromFoldWords ops state fft shape depth q n := by
+  have eq : columnPrefix p n = columnPrefix q n := Subtype.ext same
+  rw [fromFoldWords,fromFoldWords,eq]
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem ScheduledRun.host (run : Running) :
+    HostRun c maker Schedule fuel state a b prv (machineEvents history)
+      last y rem final closed := by
+  induction run with
+  | pause => exact .pause _ _ _ _
+  | quiet stop => exact .halt ((scheduledStop key prog).mpr stop)
+  | close first pick stop => exact .close ((first.scheduled key prog).trans pick) stop
+  | paid first pick call _ ih => exact .paid ((first.scheduled key prog).trans pick) call ih
+  | skip first pick no _ ih => exact .skip ((first.scheduled key prog).trans pick) no ih
+  | prepare first pick idx ok made _ ih =>
+    exact .prepare ((first.scheduled key prog).trans pick) idx ok made ih
+
+theorem HostRun.scheduled
+    (run : HostRun c maker Schedule fuel state a b prv l last y rem final closed) :
+    ∃ log, ScheduledRun key prog c maker fuel state a b prv log last y rem final closed ∧
+      machineEvents log = l := by
+  induction run with
+  | pause => exact ⟨[],.pause _ _ _ _,rfl⟩
+  | halt stop => exact ⟨[],.quiet ((scheduledStop key prog).mp stop),rfl⟩
+  | close chosen stop =>
+    obtain ⟨v,h,pick⟩ := (scheduledMove key prog (by
+      intro eq
+      cases HostAction.client.inj eq
+      cases stop)).mp chosen
+    exact ⟨_,.close h pick stop,rfl⟩
+  | paid chosen call _ ih =>
+    obtain ⟨v,h,pick⟩ := (scheduledMove key prog (by
+      intro eq
+      cases HostAction.client.inj eq
+      cases call)).mp chosen
+    obtain ⟨rest,tail,rfl⟩ := ih
+    exact ⟨_,.paid h pick call tail,rfl⟩
+  | skip chosen no _ ih =>
+    obtain ⟨v,h,pick⟩ := (scheduledMove key prog (by simp)).mp chosen
+    obtain ⟨rest,tail,rfl⟩ := ih
+    exact ⟨_,.skip h pick no tail,rfl⟩
+  | prepare chosen idx ok made _ ih =>
+    obtain ⟨v,h,pick⟩ := (scheduledMove key prog (by simp)).mp chosen
+    obtain ⟨rest,tail,rfl⟩ := ih
+    exact ⟨_,.prepare h pick idx ok made tail,rfl⟩
+
+end
+end v13_kernel

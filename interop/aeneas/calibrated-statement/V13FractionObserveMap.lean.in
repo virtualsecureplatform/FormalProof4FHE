@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+def WithSearches.mapValue (first : WithSearches e lo hi A) (f : A → B) :
+    WithSearches e lo hi B :=
+  WithSearches.follow e first (fun a => WithSearches.simple e hi (ok (some (f a)))) le_rfl
+
+def WithSearches.returnNone (lo hi : U8) (A : Type) (room : hi.val ≤ lo.val := by decide) :
+    WithSearches e lo hi A where
+  run := ok none
+  trace := ok (none,[],⟨lo⟩)
+  valid := by
+    intro out h
+    cases Result.ok.inj h
+    exact ⟨[],⟨lo⟩,rfl,rfl,by simp,by simpa using room⟩
+
+def WithSearches.carry (one : A → WithSearches e lo hi B) (val : SharedColumn × A) :
+    WithSearches e lo hi (SharedColumn × B) :=
+  WithSearches.mapValue e (one val.2) (fun b => (val.1,b))
+
+theorem WithSearches.carryRun (one : A → WithSearches e lo hi B)
+    (plain : A → Result (Option B)) (same : ∀ a, (one a).run = plain a)
+    (val : SharedColumn × A) :
+    (WithSearches.carry e one val).run = carryPacked plain val := by
+  simp only [carry,mapValue,follow,simple,carryPacked,same]
+  congr 1
+  funext x
+  cases x <;> rfl
+
+def inspectNonce (lo hi : U8) (debit : hi.val + 1 = lo.val)
+    (o : PackedPoint k) : WithSearches e lo hi (PackedNonce k) :=
+  WithSearches.mapValue e (WithSearches.seek e lo hi o.point.dst.post debit)
+    (fun (after,seed,id) => ⟨o,after,seed,id⟩)
+
+theorem inspectNonceRun (debit : hi.val + 1 = lo.val) (o : PackedPoint k) :
+    (inspectNonce e lo hi debit o).run = guardedNonce e lo hi o := by
+  simp only [inspectNonce,WithSearches.mapValue,WithSearches.follow,WithSearches.simple,
+    WithSearches.seek,guardedNonce]
+  congr 1
+  funext x
+  cases x with
+  | none => rfl
+  | some z => obtain ⟨a,b,d⟩ := z; rfl
+
+end
+end v13_kernel

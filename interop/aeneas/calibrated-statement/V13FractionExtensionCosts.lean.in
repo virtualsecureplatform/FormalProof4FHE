@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+theorem extensionCosts1 :
+    rowTransformBudget 13 3 13 2097152 212992 ∧
+    extensionPrice 13 3 = ⟨16383,4439930,1048512,49150⟩ ∧
+    fee 13 3 (fun n => 42+n) = 5128016 := by
+  exact ⟨⟨by decide +kernel,by decide +kernel⟩,rfl,by decide +kernel⟩
+
+theorem extensionCosts2 :
+    rowTransformBudget 12 3 10 983040 20480 ∧
+    extensionPrice 12 3 = ⟨8191,2219898,524224,24574⟩ ∧
+    fee 12 3 (fun n => 42+n) = 2563920 := by
+  exact ⟨⟨by decide +kernel,by decide +kernel⟩,rfl,by decide +kernel⟩
+
+theorem extensionCosts3 :
+    rowTransformBudget 13 1 7 458752 1792 ∧
+    extensionPrice 13 1 = ⟨16383,2473850,1048512,32766⟩ ∧
+    fee 13 1 (fun n => 42+n) = 3161936 := by
+  exact ⟨⟨by decide +kernel,by decide +kernel⟩,rfl,by decide +kernel⟩
+
+end
+end v13_kernel

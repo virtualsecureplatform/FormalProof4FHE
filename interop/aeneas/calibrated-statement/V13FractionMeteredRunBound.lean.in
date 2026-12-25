@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+/-- The payload metric allows an unrepresentable structural length.
+Every representable amount in a single direction fits in 65 bits. -/
+def boundedPayload (n : Option ℕ) := ∀ v, n = some v → v ≤ 2^65
+
+def PayloadStep.bounded (u : PayloadStep) :=
+  boundedPayload u.sent ∧ boundedPayload u.received
+
+theorem payloadAtMost {n : ℕ} (bound : n ≤ 2^65) : boundedPayload (some n) := by
+  intro v eq
+  cases eq
+  exact bound
+
+theorem proofPayloadBound (n : ℕ) (tiny : n ≤ 17496) (v : body.Fields) :
+    boundedPayload (proofPayload n v) := by
+  rw [proofPayloadSized]
+  cases sizeOption (fieldsBytes v).length with
+  | none => intro a e; cases e
+  | some k =>
+    have := workUsizeSmall k
+    exact payloadAtMost (n := n + k.val) (by omega)
+
+theorem outboundBound : boundedPayload (outbound req) := by
+  cases req with
+  | Read tag input output =>
+    have := payloadVecBound input
+    exact payloadAtMost (by omega)
+  | Execute tag i command =>
+    cases command with
+    | Register => exact payloadAtMost (by decide)
+    | Submit => exact proofPayloadBound _ (by decide) _
+  | Submit tag i x y v =>
+    have := workUsizeSmall v.len
+    exact payloadAtMost (by unfold offeredBytes; omega)
+  | Prepare => exact payloadAtMost (by decide)
+
+theorem preparedPayloadBound : boundedPayload (preparedPayload proof) := by
+  cases proof with
+  | none => exact payloadAtMost (by decide)
+  | some => exact proofPayloadBound _ (by decide) _
+
+theorem replyPayloadBound : boundedPayload (some (replyPayload answer)) := by
+  rcases answer with _|⟨_,_⟩|_|_ <;> exact payloadAtMost (by simp only [replyPayload]; decide)
+end
+end v13_kernel

@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+def negLane (i : Fin 4) : Four := ⟨List.ofFn fun j : Fin 4 =>
+  if i = j then 18446744069414584320#u64 else 0#u64, by simp⟩
+
+theorem negLaneEq (i : Fin 4) : negLane i = bankCell (-1 * basis i) := by
+  apply Subtype.ext
+  simp only [bankCell,negLane,neg_one_mul,map_neg,Pi.neg_apply,Module.Basis.equivFun_self]
+  apply congrArg List.ofFn
+  funext j
+  fin_cases i <;> fin_cases j <;> rfl
+
+def installedOperand (x : K) (off : ℕ) : Expr := ⟨x,scaled (-1) (block off)⟩
+
+theorem installedOperandExact (x : Four) (off : Usize) (le : off.val ≤ 32260) :
+    ∃ y, lanes.installed.operand x off = ok y ∧
+      ExprRep y (installedOperand (fromColumn x) off.val) ∧ y.terms.val.length = 4 := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨p,hp,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := 1#usize)
+    (by change off.val + 1 ≤ _; omega))
+  obtain ⟨q,hq,vq⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := 2#usize)
+    (by change off.val + 2 ≤ _; omega))
+  obtain ⟨r,hr,vr⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := 3#usize)
+    (by change off.val + 3 ≤ _; omega))
+  let start := Vec.with_capacity (Usize × Four) 4#usize
+  obtain ⟨a,ha,ea⟩ := emitOne start off (-1 * basis 0)
+    (by change 0 + 1 ≤ _; omega)
+  obtain ⟨b,hb,eb⟩ := emitOne a p (-1 * basis 1) (by
+    have := congrArg List.length ea
+    simp only [sparseTerms,List.length_map,List.length_append] at this
+    change a.val.length = 0+1 at this
+    omega)
+  have size : (sparseTerms b).length = 2 := by rw [eb,ea]; rfl
+  obtain ⟨c,hc,ec⟩ := emitOne b q (-1 * basis 2) (by
+    simp only [sparseTerms,List.length_map] at size
+    omega)
+  have len : (sparseTerms c).length = 3 := by rw [ec,eb,ea]; rfl
+  obtain ⟨d,hd,ed⟩ := emitOne c r (-1 * basis 3) (by
+    simp only [sparseTerms,List.length_map] at len
+    omega)
+  rw [← negLaneEq] at ha hb hc hd
+  refine ⟨⟨x,d⟩,?_,⟨rfl,?_⟩,?_⟩
+  · change (do
+      let t ← Vec.push start (off,negLane 0)
+      let i ← off + 1#usize
+      let t ← Vec.push t (i,negLane 1)
+      let j ← off + 2#usize
+      let t ← Vec.push t (j,negLane 2)
+      let k ← off + 3#usize
+      let t ← Vec.push t (k,negLane 3)
+      ok (lanes.GateExpr.mk x t)) = _
+    simp only [ha,hp,hb,hq,hc,hr,hd,bind_tc_ok]
+  · change sparseTerms d = _
+    rw [ed,ec,eb,ea,vp,vq,vr]; rfl
+  · have h : (sparseTerms d).length = 4 := by rw [ed,ec,eb,ea]; rfl
+    simpa only [sparseTerms,List.length_map] using h
+
+end
+end v13_kernel

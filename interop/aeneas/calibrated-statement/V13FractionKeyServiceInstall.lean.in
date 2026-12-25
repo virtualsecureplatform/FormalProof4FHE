@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+variable {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "Init" => ServiceConfig.measuredDevice c ops state limit budget prover
+  entropy balance width source p
+abbrev InstalledKey := tree_fold.Installation (List Bytes32) StoredRecord AuthHash
+
+def installRegistry : Result (Option InstalledKey) :=
+  tree_fold.start StoredRecord AuthHash accWord ops
+    (orderedWorkers fft (ForkOracle.Blanket ops)
+      (row_access.Blind.Insts.V13_kernelRow_accessRows accWord))
+    (orderedWorkers fft (ForkOracle.Blanket ops)
+      (row_access.Switch.Insts.V13_kernelRow_accessRows accWord))
+    scratch bs sw entropy width balance (some limit)
+
+def ServiceConfig.freshRegistry : InstalledKey :=
+  let initial := freshDevice limit () entropy balance width
+  ⟨savedGroups c.trusted,initial.store.2,initial.store.1⟩
+
+include spec loaded built in
+theorem ServiceConfig.installRegistryExact :
+    installRegistry ops limit entropy balance width bs sw fft scratch =
+      ok (some (c.freshRegistry limit entropy balance width)) := by
+  have fit : width.val ≤ Usize.max := by scalar_tac
+  have good := c.initializeRegistryExact fft ops scratch built spec loaded
+  unfold initializeRegistry at good
+  simp only [installRegistry,tree_fold.start,Prepared.new,Client.new,
+    limitedCache _ width fit limit rfl,openedRegistry width fit _ _ balance rfl,good,bind_tc_ok]
+  rfl
+end
+end v13_kernel

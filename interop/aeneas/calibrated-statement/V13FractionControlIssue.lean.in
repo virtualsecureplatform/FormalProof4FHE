@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable {P D Q B : Type} (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (tab : Slice (Option (P × Bytes32 × D))) (size : Option Usize)
+    (tail : List Bytes32) (rep : Reply)
+
+/-- A deterministic tape makes the calls to the private RNG explicit.
+Only a funded first registration consumes a block. -/
+def saltSupply : control.Entropy (List Bytes32) where
+  draw
+    | [] => fail .panic
+    | a::t => ok (a,t)
+
+def isRegistration : Command P Q → Bool
+  | .Register _ => true
+  | .Submit _ => false
+
+def needSalt (fresh : Bool) (s : Bytes32) (tail : List Bytes32) :=
+  if fresh then s::tail else tail
+
+def useSalt (fresh : Bool) (s : Bytes32) := if fresh then s else unusedSalt
+
+def publicCharge (m : Command P Q) (rep : Reply) (size : Option Usize) : PaidCall :=
+  if isRegistration m then .register (firstRegistration rep) else .submit size
+
+theorem controlStopped :
+    control.issue be saltSupply key tail Closed tab j m size =
+      ok (none,tail,Closed,tab) := by simp only [control.issue,↓reduceIte]
+
+theorem controlNoReply
+    (empty : control.new_slot b tab j (isRegistration m) = ok false)
+    (call : dispatch be key b tab j unusedSalt m = ok (none,b,tab)) :
+    control.issue be saltSupply key tail Credit tab j m size =
+      ok (none,tail,Closed,tab) := by
+  have zero : Array.repeat 32#usize 0#u8 = unusedSalt := rfl
+  cases m <;> simp only [isRegistration] at empty <;>
+    simp only [control.issue,zero,empty,Bool.false_eq_true,call,bind_tc_ok,↓reduceIte]
+
+theorem controlReply (fresh : Bool)
+    (next : Slice (Option (P × Bytes32 × D))) (more : ServiceWork)
+    (slot : control.new_slot b tab j (isRegistration m) = ok fresh)
+    (call : dispatch be key b tab j (useSalt fresh s) m = ok (some rep,r,next))
+    (counts : (publicCharge m rep size).update w = ok more) :
+    control.issue be saltSupply key (needSalt fresh s tail) Credit tab j m size =
+      ok (some rep,tail,⟨r,false,more⟩,next) := by
+  have zero : Array.repeat 32#usize 0#u8 = unusedSalt := rfl
+  cases m <;> cases rep <;> cases fresh <;>
+    simp only [isRegistration,publicCharge,firstRegistration,PaidCall.update,useSalt,
+      Bool.false_eq_true,↓reduceIte] at slot call counts <;>
+    simp only [control.issue,zero,slot,needSalt,Bool.false_eq_true,↓reduceIte,
+      bind_tc_ok,saltSupply,call,counts]
+
+end
+end v13_kernel

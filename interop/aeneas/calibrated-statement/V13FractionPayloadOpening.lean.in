@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem payloadOpeningBound {n : Usize} (v : body.Opening n) (limit : n.val ≤ 8) :
+    countedOpening v < 320 * 2^64 := by
+  have x := payloadVecBound v.blocks
+  have y := payloadVecBound v.path
+  have n8 := Nat.mul_le_mul_right v.blocks.val.length (show 32*n.val ≤ 256 by omega)
+  unfold countedOpening
+  omega
+
+theorem payloadOpening {n : Usize} (v : body.Opening n) (limit : n.val ≤ 8) :
+    WideLength (traffic.opening_bytes v) (countedOpening v) := by
+  have bound := payloadOpeningBound v limit
+  unfold countedOpening at bound ⊢
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  obtain ⟨_,e1,n1⟩ := payloadTimes (show (32#u128).val = 32 from rfl) (workWide n) (by omega)
+  obtain ⟨_,e2,n2⟩ := payloadTimes n1 (payloadVec v.blocks) (by omega)
+  obtain ⟨_,e3,n3⟩ := payloadTimes (show (64#u128).val = 64 from rfl)
+    (payloadVec v.path) (by omega)
+  simp only [traffic.opening_bytes,lift,bind_tc_ok,e1,e2,e3]
+  exact payloadAdd n2 n3 (by omega)
+end
+end v13_kernel

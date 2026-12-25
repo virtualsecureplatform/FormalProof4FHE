@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+/-- One shared sponge supplies the binding and verifier phases.
+Its initial world parameter supplies the already specified tree roots. -/
+def spongeRegistry (w : World) : retained.Registry Trusted Pair Packet LocalJob where
+  StoredBodyInst := spongeBody ops ha hg true true
+  packet_for t d p := do
+    let state ← xof.framed ops d
+    bindPacket Fork state t p (tape w d)
+  pair_words p := ok (pack p)
+  entries _ := ok (verifierSlots small db)
+
+include spec in
+theorem SpongeSpec.registry :
+    spongeRegistry ops ha hg small db w = boundRegistry w ha hg small db := by
+  unfold spongeRegistry boundRegistry
+  rw [spec.stored ops ha hg]
+  congr 1
+  funext t d p
+  obtain ⟨s,run,hs⟩ := spec.framed ops d
+  have read := spec.fork ops hs
+  rw [tapeAsPrefix] at read
+  rw [run,bind_tc_ok,bindPacketExact read,bindPacketExact (gameForkExact _)]
+
+include spec in
+theorem SpongeSpec.typed :
+    Backend.Blanket offerView (spongeRegistry ops ha hg small db w) =
+      preparedBackend w ha hg small db := by
+  rw [spec.registry ops]
+  exact boundTypedExact w ha hg small db
+
+include spec in
+theorem SpongeSpec.encoded :
+    BackendTPDSubmitted.Blanket (spongeRegistry ops ha hg small db w) =
+      wireBackend w ha hg small db := by
+  rw [spec.registry ops]
+  exact boundBytesExact w ha hg small db
+
+end
+end v13_kernel

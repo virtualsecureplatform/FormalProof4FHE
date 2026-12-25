@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+theorem fractionTreeBind {v : FracTree} {used : ℕ} (t : lanes.chain.Tree) (leaf : Bool)
+    (kept : FracRetained v used t) (last : leaf = true → v.levels.val.length < used)
+    {count x post n} (path : FracBindPath count x (fracBlock t leaf) post n) :
+    ∃ out, t.bind leaf count x = ok out ∧ FracRetained v used out ∧ fracBlock out leaf = post := by
+  cases leaf
+  · simp only [fracBlock,Bool.false_eq_true,ite_false] at path
+    cases path with
+    | @full _ updated _ run _ =>
+      refine ⟨{t with rows := ⟨updated.val,updated.property⟩},?_,⟨kept.pairs,kept.size,kept.row⟩,rfl⟩
+      simp only [lanes.chain.Tree.bind,Bool.false_eq_true,ite_false,lift,bind_tc_ok,
+        Vec.deref_mut]
+      unfold Vec.deref at run
+      rw [run]
+      rfl
+  · simp only [fracBlock,ite_true] at path
+    cases path with
+    | @leaf _ updated _ run _ =>
+      refine ⟨{t with leaves := ⟨updated.val,updated.property⟩},?_,
+        ⟨fun le => (Nat.not_le_of_lt (last rfl) le).elim,kept.size,kept.row⟩,rfl⟩
+      simp only [lanes.chain.Tree.bind,ite_true,lift,bind_tc_ok,Vec.deref_mut]
+      unfold Vec.deref at run
+      rw [run]
+      rfl
+
+end
+end v13_kernel

@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+theorem ThroughRounds.output {first second : RetainedFinal}
+    (a : ThroughRounds e w src first) (b : ThroughRounds e w src second) : first = second := by
+  obtain ⟨_,_,_,_,_,_,_,a1,a2,a3,a4,a5,a6,a7,a8⟩ := a
+  obtain ⟨_,_,_,_,_,_,_,b1,b2,b3,b4,b5,b6,b7,b8⟩ := b
+  cases Option.some.inj (Result.ok.inj (a1.symm.trans b1))
+  cases Result.ok.inj (a2.symm.trans b2)
+  cases Option.some.inj (Result.ok.inj (a3.symm.trans b3))
+  cases Option.some.inj (Result.ok.inj (a4.symm.trans b4))
+  cases Option.some.inj (Result.ok.inj (a5.symm.trans b5))
+  cases Option.some.inj (Result.ok.inj (a6.symm.trans b6))
+  cases Option.some.inj (Result.ok.inj (a7.symm.trans b7))
+  exact Option.some.inj (Result.ok.inj (a8.symm.trans b8))
+
+end
+end v13_kernel

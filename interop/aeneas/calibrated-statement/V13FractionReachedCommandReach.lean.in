@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+include spec in
+theorem APIReach.transport
+    (model : port = installerPort maker count)
+    (fixed : BankInvariant maker count)
+    (slots : width.val = n)
+    (enough : ∀ i, count initial = some i → width ≤ i)
+    (seen : APIReach c ops host limit port width balance initial entropy fuel state here atStep) :
+    ∃ view, atStep = (StoredAt view) ∧
+      Visited c maker host fuel state (c.cappedStart limit balance initial entropy) here view := by
+  obtain ⟨start,opened,path⟩ := seen
+  rw [c.portInitial ops host limit slots] at opened
+  cases Result.ok.inj opened
+  apply path.transport c ops host maker count limit spec model fixed rfl
+  intro j h
+  have fits := enough j h
+  change (List.ofFn (fun _ : Fin n => (none : Option LocalJob))).length ≤ j.val
+  rw [List.length_ofFn,← slots]
+  exact fits
+end
+end v13_kernel

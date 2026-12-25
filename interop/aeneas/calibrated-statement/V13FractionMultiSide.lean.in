@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirNativeFractionMultiTerms (column)
+
+variable {N M : ℕ} {a : Setup} (c : Chain a N M) (rot : Bool) (f w s n : Usize)
+  (p : K) (x : SparseWords)
+
+structure MultiSide (v : SparseWords) : Prop where
+  sumAndWeights : ∃ y t,
+    lanes.ledger.mult_sums x rot f w (bankCell p) (bankCell c.stage.delta) = ok y ∧
+    WriterLoop (multSumBody rot f w p c.stage.delta) (x,0#usize) y w.val ∧
+    LedgerEmit x y (sums rot f.val w.val p c.stage.delta) (w.val*4) ∧
+    lanes.ledger.mult_weights y s (bankCell p) (shortWeights (reg c) n) = ok v ∧
+    WriterLoop (multWeightsBody (reg c) s n p) (y,0#usize) t n.val ∧
+    LedgerEmit t v (limb ((reg c).off+(reg c).length) p) 4
+  written : sparseTerms v = sparseTerms x ++ column c rot p
+  fit : Fits usable (column c rot p)
+  count : (sparseTerms v).length = (sparseTerms x).length + (w.val*4+n.val+4)
+
+theorem multiSideRun (first : f.val = WhirTopFraction.start a)
+    (width : w.val = slots a.keys) (fits : f.val+28*w.val ≤ 32264)
+    (off : s.val = (reg c).off) (len : n.val = (reg c).length)
+    (room : (sparseTerms x).length + (w.val*4+n.val+4) ≤ Usize.max) :
+    ∃ v, MultiSide c rot f w s n p x v := by
+  obtain ⟨y,run,path,part⟩ := multSumRun rot f w p c.stage.delta fits x (by omega)
+  obtain ⟨v,t,exec,walk,tail,done⟩ := multWeightsRun (reg c) s n p off len y
+    (by rw [part.length]; omega)
+  refine ⟨v,⟨y,t,run,path,part,exec,walk,tail⟩,?_,?_,?_⟩
+  · rw [done,part.terms,List.append_assoc,first,width,column]
+  · rw [column,← first,← width]
+    exact fits_append part.fits (multWeightsFit _ _)
+  · rw [done,List.length_append,part.length,weights,List.length_append,limb,
+      scaled,scaled,List.length_map,List.length_map,terms,WhirOtp.block,
+      List.length_ofFn,List.length_ofFn,len]
+    omega
+
+end
+end v13_kernel

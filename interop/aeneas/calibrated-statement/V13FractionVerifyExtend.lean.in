@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+
+theorem Aligned.extend {A X Y : Type} {w : World} {p : Check A}
+    {call : Result (Option X)} {rel : X → A → Prop} {other : Y → A → Prop}
+    {s : VerifyCap} (h : Aligned w p call rel s) (f : X → Result (Option Y))
+    (done : ∀ x a, rel x a → ∃ y, f x = ok (some y) ∧ other y a) :
+    Aligned w p (onSuccess call f) other s := by
+  obtain ⟨x,a,ls,run,eq,corr,limit⟩ := h
+  cases corr with
+  | none =>
+    exact ⟨Option.none,Option.none,ls,by simp only [onSuccess,run,bind_tc_ok],eq,.none,limit⟩
+  | @some x a pass =>
+    obtain ⟨y,yes,good⟩ := done x a pass
+    exact ⟨some y,some a,ls,by simp only [onSuccess,run,bind_tc_ok,yes],eq,.some good,limit⟩
+
+end
+end v13_kernel

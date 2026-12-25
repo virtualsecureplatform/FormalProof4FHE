@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (fft : Row → FFTBackend) (buf : List SavedRound)
+
+variable {D X : Type} (e : WhirDriver D X) (history : Roots → SeedLog × SeedLog)
+open WhirHonestRootSelector.Row (selector)
+abbrev SavedRecord := RecordedRows × TreeRow
+abbrev RecordedTreePair := SavedRecord × OutputWords
+
+def attachWork (trees : TreeRow) (record : AttemptRecord) : RecordedTreePair :=
+  ((record.1,trees),record.2)
+
+theorem finishWithTrees (acc : Acc) (init : InitialRows)
+    (branches : ProvenComparison × ProvenComparison) :
+    carryResult (Option.map (attachWork (withInitialTrees w fft (v 0) init).2))
+      (e.finishIncremental t p a b v built cpu d acc init branches (history init.roots)) =
+    carryResult (Option.map (withWorkTrees w fft))
+      (e.finishIncremental t p a b v built cpu d acc init branches (history init.roots)) := by
+  simp only [WhirDriver.finishIncremental,carryResult,bind_assoc]
+  apply bind_congr
+  intro prior
+  apply bind_congr
+  rintro (_|⟨l,r⟩)
+  · simp only [bind_tc_ok, Option.map_none]
+  simp only [bind_assoc]
+  apply bind_congr
+  rintro (_|pre)
+  · simp only [bind_tc_ok, Option.map_none]
+  simp only [bind_assoc]
+  apply bind_congr
+  intro rot
+  apply bind_congr
+  intro sw
+  simp only [rustPure,bind_tc_ok,Option.map_some]
+  rfl
+end
+end v13_kernel

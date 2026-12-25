@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+/-- The pointwise work of one key row is exactly two 1024-way
+multiplication and addition loops, one for each output half. -/
+def MacLoops (x : ProductPair) (digit : Slice U64) (key result : ProductPair) :=
+  ∃ a b u v y z, x = productPair a b ∧ key = productPair u v ∧ result = productPair y z ∧
+    WriterLoop (multiplyBody digit u) (a,0#usize) y 1024 ∧
+    WriterLoop (multiplyBody digit v) (b,0#usize) z 1024
+
+theorem productAdded {x table : ProductPair} {v w : Acc}
+    (acc : ProductRows x v) (d : ProductRow digit p) (stored : ProductRows table w) :
+    ∃ out, product.add_row productWord x digit table = ok out ∧
+      ProductRows out (fun b => v b + p * w b) ∧ MacLoops x digit table out := by
+  obtain ⟨a,b,rfl,left,right⟩ := acc
+  obtain ⟨f,g,rfl,u,s⟩ := stored
+  obtain ⟨y,first,one,vy⟩ := accumulateWritten left d u
+  obtain ⟨z,last,two,vz⟩ := accumulateWritten right d s
+  refine ⟨productPair y z,?_,⟨y,z,rfl,vy,vz⟩,a,b,f,g,y,z,rfl,rfl,rfl,one,two⟩
+  simp only [product.add_row,(productLeft ..).2,(productLeft ..).1,
+    (productRight ..).2,(productRight ..).1,(productVector _).1,(productVector _).2,lift,
+    bind_tc_ok,first,last,productSetLeft,productSetRight]
+
+end
+end v13_kernel

@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+local notation "Live" => ServiceConfig.straight c tmp dst m
+
+theorem PrivateDraws.join {s r t : R} {a b : List PrivateChunk}
+    (h : PrivateDraws m s a r) (more : PrivateDraws m r b t) :
+    PrivateDraws m s (a ++ b) t := by
+  induction h with
+  | nil => exact more
+  | cons one _ ih => exact .cons one (ih more)
+
+/-- Successful local attempts, in invocation order, on one generator.
+Each piece includes the failed candidates before every accepted word. -/
+inductive JobDraws (m : lanes.PrivateWords R) : R → List (List PrivateChunk) → R → Prop where
+  | nil (s : R) : JobDraws m s [] s
+  | step {s r t ys jobs v}
+      (first : SampledCoins m s ys r (some v))
+      (more : JobDraws m r jobs t) : JobDraws m s (ys::jobs) t
+
+theorem JobDraws.used {jobs : List (List PrivateChunk)} (h : JobDraws m u jobs v) :
+    PrivateDraws m u jobs.flatten v ∧ 2334052 * jobs.length ≤ jobs.flatten.length ∧
+      jobs.flatten.length ≤ 14004312 * jobs.length := by
+  induction h with
+  | nil => exact ⟨.nil _,by simp⟩
+  | step first _ ih =>
+    refine ⟨PrivateDraws.join m first.calls ih.1,?_⟩
+    obtain ⟨_,lo,hi⟩ := ih
+    have low := PrivateBatch.minWords m _ first.batch (by simp)
+    rw [allPrivateWords] at low
+    have high := first.work
+    simp only [List.length_cons,List.flatten_cons,List.length_append]
+    omega
+
+theorem ServiceConfig.straightDraw (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (result : ServiceRequest × LocalJob)
+    (ran : (Live).make u idx p salt packet = ok (some result,v)) :
+    ∃ ys ch, SampledCoins m u ys v (some ch) := by
+  obtain ⟨ys,r,w,h⟩ := sampledCoins m u total
+  simp only [straight,provingKey,h.extracted,bind_tc_ok] at ran
+  cases w with
+  | none => simp at ran
+  | some ch =>
+    obtain ⟨_,_,eq⟩ := (returnedBind ..).mp ran
+    have same : r = v := congrArg Prod.snd (Result.ok.inj eq)
+    exact ⟨ys,ch,same ▸ h⟩
+
+end
+end v13_kernel

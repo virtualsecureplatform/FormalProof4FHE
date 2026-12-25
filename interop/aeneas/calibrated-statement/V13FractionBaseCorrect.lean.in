@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad)
+open WhirHonestMultiplicity (prepare setBlind)
+open WhirStageWeights (blind)
+open WhirGoldFour (basis)
+
+theorem baseMemory {row : AuxWords} {f : Memory} (h : HistogramRow row f) :
+    row = bankMemory f 32768#usize := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj ht
+  have lt : j < 32768 := by rw [Array.length_eq] at hj; exact hj
+  have same : laneAt row j = laneAt (bankMemory f 32768#usize) j :=
+    (h j lt).trans ((histogramMemory _ j lt).symm)
+  simpa only [laneAt,List.getElem?_eq_getElem hj,List.getElem?_eq_getElem ht,Option.getD_some] using same
+
+def baseSlot (rot : Bool) : Fin 4 := if rot then 1 else 2
+def baseOffset (rot : Bool) : ℕ := if rot then 0 else 21504
+def baseArgs (rot : Bool) : Usize × Usize × Usize :=
+  if rot then (1534#usize,1534#usize,32268#usize) else (21759#usize,255#usize,32272#usize)
+
+theorem balanceLookupExact (rot : Bool) (a m : Memory) (aux row : AuxWords)
+    (va : HistogramRow aux a) (vm : HistogramRow row m) :
+    let (src,len,dest) := baseArgs rot
+    let out := bankMemory (prepare (baseSlot rot) a m (baseOffset rot) len.val) 32768#usize
+    lanes.balance_lookup aux row rot = ok out ∧
+      HistogramPath (lanes.balance_lookup_loop.body aux src len dest) row 0#usize out 4 := by
+  have data :
+      let (src,len,dest) := baseArgs rot
+      src.val ≤ 32260 ∧ len.val ≤ 32260 ∧ (32264 ≤ dest.val ∧ dest.val ≤ 32276) ∧
+      src.val = baseOffset rot + len.val ∧ dest.val = blind (baseSlot rot) := by
+    cases rot <;> decide +kernel
+  obtain ⟨src,len,dest,eq⟩ : ∃ x y z, baseArgs rot = (x,y,z) := ⟨_,_,_,rfl⟩
+  rw [eq] at data ⊢
+  dsimp only at data ⊢
+  obtain ⟨pa,pl,pd,ps,pb⟩ := data
+  have initial : basePrefix a m src.val len.val dest.val (0#usize).val = m := by
+    funext j
+    exact ite_eq_right (show ¬ (dest.val ≤ j ∧ j < dest.val + 0) by omega)
+  obtain ⟨z,path,vz⟩ := baseBalancePath a m aux row src len dest pa pl pd 0#usize
+    (by scalar_tac) va (by rwa [initial])
+  rw [ps,pb,baseCompleted] at vz
+  rw [baseMemory vz] at path
+  refine ⟨?_,path⟩
+  have run := histogramRun path
+  cases rot <;> simp only [baseArgs,ite_true,Bool.false_eq_true,ite_false,Prod.mk.injEq] at eq <;>
+    obtain ⟨rfl,rfl,rfl⟩ := eq <;> exact run
+
+end
+end v13_kernel

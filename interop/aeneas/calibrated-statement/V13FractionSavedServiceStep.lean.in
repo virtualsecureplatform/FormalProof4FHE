@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+theorem ServiceConfig.savedCallExact :
+    c.savedCall ops maker op (savedMemory cap mem) =
+      (do let (answer,mid) ← c.spongeCall ops (limited maker) op mem
+          ok (answer,savedMemory cap mid)) := by
+  cases op with
+  | client x =>
+    simp only [savedCall,spongeCall,savedMemory,bind_assoc,bind_tc_ok]
+  | prepare idx f =>
+    simp only [savedCall,spongeCall,savedMemory,retryInstallExact,savedAttempt,bind_assoc,bind_tc_ok]
+
+theorem ServiceConfig.savedHostExact :
+    c.savedHost ops maker host fuel state (savedMemory cap mem) =
+      (do let (final,after) ← c.spongeHost ops (limited maker) host fuel state mem
+          ok (final,savedMemory cap after)) := by
+  induction fuel generalizing state mem with
+  | zero => rfl
+  | succ k ih =>
+    rw [savedHost,spongeHost,c.savedCallExact ops maker cap]
+    simp only [bind_assoc,bind_tc_ok]
+    apply stepEq
+    rintro ⟨_|next,mid⟩ _
+    · rfl
+    exact ih next mid
+end
+end v13_kernel

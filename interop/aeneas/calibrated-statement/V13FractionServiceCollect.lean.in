@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+def candidateAt : Option (FrozenJob × body.Fields × ServiceRequest) :=
+  match z i,cmd with
+  | .ready p f _ code,.Submit req => if pack p = req.inputs then some (f,code,req) else none
+  | _,_ => none
+
+def checksAt := (candidateAt z i cmd).toList.length
+
+def submissions : Cmd ServiceRequest → ℕ
+  | .Register _ => 0
+  | .Submit _ => 1
+
+theorem checksAt_le : checksAt z i cmd ≤ submissions cmd := by
+  cases cmd
+  · cases h : z i <;> simp [checksAt,candidateAt,submissions,h]
+  · unfold checksAt
+    cases candidateAt z i _ <;> simp [submissions]
+
+def ServiceConfig.audit (rep : Reply) (ls : SeedLog) :=
+  match candidateAt z i cmd with
+  | none => ls = []
+  | some (job,code,req) => ∃ d, rep = Reply.Decision d ∧
+      RecordedResponse NowAt job code (responseAt NowAt c.ha c.hg job)
+        req.output req.fields d ls
+
+theorem ServiceConfig.auditCost (rep : Reply) (ls : SeedLog)
+    (h : c.audit z i cmd rep ls) : ResponseAllowance (checksAt z i cmd) ls := by
+  unfold ServiceConfig.audit at h
+  unfold checksAt
+  rcases e : candidateAt z i cmd with _|⟨f,code,req⟩ <;> rw [e] at h
+  · rw [show ls = [] from h]
+    exact noResponses _
+  · obtain ⟨_,_,run⟩ := h
+    exact RecordedResponse.budget _ _ _ _ _ _ run
+
+theorem ServiceConfig.collect (rep : Reply) (obs : c.observation z i cmd rep) :
+    ∃ ls, c.audit z i cmd rep ls := by
+  unfold ServiceConfig.audit candidateAt
+  cases h : z i <;> cases cmd <;> try exact ⟨[],rfl⟩
+  rename_i p f plan code req
+  simp only [ServiceConfig.observation,h] at obs
+  obtain ⟨d,eq,run⟩ := obs
+  by_cases pair : pack p = req.inputs
+  · simp only [ite_eq_left pair]
+    obtain ⟨ls,recorded⟩ := ResponseRun.record _ _ _ _ _ _ (run.measured pair)
+    exact ⟨ls,d,eq,recorded⟩
+  · simp only [ite_eq_right pair]
+    exact ⟨[],rfl⟩
+
+end
+end v13_kernel

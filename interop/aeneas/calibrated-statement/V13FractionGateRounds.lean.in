@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run parts done join pure_run)
+open WhirConcreteV13Profile (profile)
+open WhirForkExecution (next scalar gate Check)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirHonestGate (generate)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Memory)
+open WhirNativeFractionGateTraffic renaming gate → gateFee, root → rootFee
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+variable (c : Circuit equations gates 11) (a : Memory)
+    (gs : Slice lanes.Gate) (rep : GatesRep c gs) (off : c.gm = 28000)
+    (z : K) (v : Vec U8) (first : Usize)
+
+include spec layout rep off in
+theorem installedRoundsExact (size : v.val.length = 3183) (prior : first.val ≤ 9)
+    (weights : EqWords) (table : CoreTable) :
+    ∃ out log, installedRounds ops d desc (bankMemory a 32768#usize) gs
+      (bankMemory (balanced c a) 32768#usize) v (bankCell (y c a z)) first weights table =
+        ok out ∧ SenderRounds c a z v w first out log := by
+  have room : 37623 ≤ Usize.max := by scalar_tac
+  obtain ⟨u,l,run,rel⟩ := gateCheckedExact c a z gs rep 28000#usize off.symm spec desc
+    layout 9#usize profile weights table v (by omega) (by scalar_tac) (by scalar_tac)
+  simp only [installedRounds,run,bind_tc_ok]
+  rcases u with _|⟨s,t,tbl⟩
+  · obtain ⟨fail,commands,output⟩ := rel
+    refine ⟨none,l,rfl,.stop ?_ ?_ ?_⟩
+    · unfold afterLinear
+      exact seedStop fail
+    · exact le_trans commands (by decide)
+    · exact le_trans output (by decide)
+  obtain ⟨b,gen,proof,verify,point,rho,fold,nz,width,cap,count,bytes,last⟩ := rel
+  have valid : Run w (generate profile 9 c a z (octets v.val)) (octets t.post.val,b) l := gen
+  obtain ⟨length,n,bill⟩ := gateFee (by rw [octets,List.length_map,size]) valid
+  have same : n = t.trials.val := by have := bill.commands; omega
+  have limit : t.trials.val ≤ 207 := cap
+  obtain ⟨_,used,_,_,add,vu⟩ := seedAdd first t.trials (by omega)
+  obtain ⟨o,r,step,result⟩ := rootDraw spec desc layout 9#usize profile t.post (by omega)
+    (by scalar_tac)
+  simp only [add,step,bind_tc_ok]
+  cases result with
+  | stop fail charge =>
+    have lc : r.length ≤ 12 := charge.1
+    have lo : (r.map liveOutput).sum ≤ 136 := charge.2
+    refine ⟨none,l ++ r,rfl,.stop ?_ ?_ ?_⟩
+    · unfold afterLinear
+      exact seedJoin valid (seedStop fail)
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  | @ok post g k r root len okK cmd sent =>
+    have safe : k.val ≤ 9 := okK
+    have passed : Run w (scalar profile 9 WhirAuxBatch.foldTag (octets t.post.val))
+        (octets post.val,g) r := root
+    obtain ⟨endLen,m,cost⟩ := rootFee length passed
+    have endEq : post.val.length = 37623 := by rwa [octets,List.length_map] at endLen
+    have equal : m = k.val := by have := cost.commands; omega
+    obtain ⟨_,total,_,_,more,vt⟩ := seedAdd used k (by omega)
+    simp only [endEq,ne_eq,not_true_eq_false,ite_false,more,bind_tc_ok]
+    refine ⟨_,l ++ r,rfl,.success (b := b) (g := g) (t := n+m) ?_ ?_ ?_ ?_
+      (WhirNativeFractionMeter.append bill cost) ?_⟩
+    · unfold afterLinear
+      apply join valid
+      rw [← List.append_nil r]
+      exact join passed (pure_run _ _)
+    · unfold afterLinear
+      apply join verify
+      rw [← List.append_nil r]
+      exact join passed (pure_run _ _)
+    · exact ⟨rfl,proof,rfl,(WhirHonestGate.accepted _ _ _ _ _ valid).2.2,
+        point,rho,fold,nz,endEq,last⟩
+    · change total.val = _
+      omega
+    · rw [List.map_append,List.sum_append]
+      omega
+
+end
+end v13_kernel

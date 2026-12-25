@@ -1,0 +1,60 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open resources (ResourceWeights CappedResources)
+open work (ServiceWork RemoteWork)
+variable {c : ServiceConfig n} {input : Slice U8} {granted : ℕ}
+    {b rem : U128} {last : BatchState} {closed : Bool} {w : ServiceWork} {report : RemoteWork}
+    {width : Usize} {final : T} {j : Journal BatchState} {out : OwnerPort T}
+    {book : Ledger BatchState} {payload : List PayloadStep} {q : CappedResources}
+
+open execution (ExecutionCost)
+open resources (WeightedCost)
+open traffic (SessionCost)
+variable {live : OwnedBatch P} {calls : ℕ} {rates : ResourceWeights}
+    {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {base : WeightedCost} {service : SessionCost} {bytes : ℕ}
+
+/-- With enough funding and fuel the prices have a closed form
+in terms of the total submitted proof bytes. -/
+structure FinishedExecution (n granted bytes : ℕ) (book : Ledger BatchState)
+    (live : OwnedBatch P) (q : CappedResources) (rates : ResourceWeights)
+    (service : SessionCost) (bill : ExecutionCost) : Prop where
+  invoice : FinishedPrice n granted bytes book live.book q rates service
+  controller : bill.session.controller.units = finishedController n granted bytes + bill.overhead.units
+  program : bill.program.units =
+    finishedController n granted bytes + batchDebitPerPair*n + bill.overhead.units
+  small : bill.program.units < 2^161
+  session : bill.session.total.units =
+    finishedController n granted bytes + q.counts.price rates + bill.overhead.units
+
+theorem HostSurcharge.finished
+    (paid : HostSurcharge calls fee extra base service bill)
+    (charged : runner.SessionAKJRDPBatchState.program live = ok (some base))
+    (finish : FinishedPrice n granted bytes book live.book q rates service) :
+    FinishedExecution n granted bytes book live q rates service bill := by
+  obtain ⟨amount,⟨issued,value,room⟩,_⟩ := finish.program
+  have same : base = amount := by
+    unfold runner.SessionAKJRDPBatchState.program at charged
+    cases active : live.live with
+    | none => simp only [active,Result.ok.injEq,reduceCtorEq] at charged
+    | some _ =>
+      rw [active] at charged
+      exact Option.some.inj (Result.ok.inj (charged.symm.trans issued))
+  refine ⟨finish,paid.controller.trans (by rw [finish.controller]),?_,?_,
+    paid.total.trans (by rw [finish.session])⟩
+  · rw [paid.program,same,value]
+  · have := paid.fits
+    rw [paid.program,same]
+    omega
+end
+end v13_kernel

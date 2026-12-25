@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : Unit} {l : List (ClientEvent n)} {closed : Bool}
+
+/-- Every successful adaptive prefix has a preparation order without
+duplicates. Replaying the same jobs in that order preserves all public
+observations, the installed verifier array, and the remaining credit. -/
+theorem HostRun.route (known : c.consistent a)
+    (h : HostRun c Maker host fuel state a balance prv l last y rem final closed) :
+    ∃ js : List (Fin n), js.Nodup ∧ (∀ k ∈ js, c.verifiers a k = none) ∧
+      occupancy SessionState.proved y = occupancy SessionState.proved a + js.length ∧
+      ∀ {U : Type} (d : Installer U Pair Packet ServiceRequest LocalJob) {r t : U},
+        Follows c tmp dst d js r t →
+        HostRun c d host fuel state a balance r l last y rem t closed := by
+  induction h with
+  | pause =>
+    refine ⟨[],.nil,by simp,rfl,?_⟩
+    intro U d r t path
+    cases path
+    exact .pause ..
+  | halt stop =>
+    refine ⟨[],.nil,by simp,rfl,?_⟩
+    intro U d r t path
+    cases path
+    exact .halt stop
+  | close chosen stop =>
+    refine ⟨[],.nil,by simp,rfl,?_⟩
+    intro U d r t path
+    cases path
+    exact .close chosen stop
+  | paid chosen call _ ih =>
+    obtain ⟨js,unique,first,len,replay⟩ := ih (ClientCall.keeps c _ _ _ known call)
+    have same := ClientCall.sameVerifiers c _ _ _ known call
+    rw [same] at first
+    rw [unchangedJobs c _ same] at len
+    exact ⟨js,unique,first,len,fun {_} d {_ _} path => .paid chosen call (replay d path)⟩
+  | skip chosen no _ ih =>
+    obtain ⟨js,unique,first,len,replay⟩ := ih known
+    exact ⟨js,unique,first,len,fun {_} d {_ _} path => .skip chosen no (replay d path)⟩
+  | @prepare _ _ a _ _ _ _ j p job q code _ _ _ _ _ _ _ chosen index prep made _ ih =>
+    obtain ⟨next,_,write,_⟩ := Preparation.install c _ _ _ _ _ _ prep known
+    obtain ⟨js,unique,first,len,replay⟩ := ih next
+    rw [write] at first
+    have no : j ∉ js := by
+      intro mem
+      have bad := first j mem
+      rw [Function.update_self] at bad
+      contradiction
+    refine ⟨j::js,List.nodup_cons.mpr ⟨no,unique⟩,?_,?_,?_⟩
+    · intro k mem
+      rcases List.mem_cons.mp mem with rfl | tail
+      · simp only [ServiceConfig.verifiers,prep.waiting]
+      · have h := first k tail
+        rwa [Function.update_of_ne (show k ≠ j from fun e => no (e ▸ tail))] at h
+    · have add := occupancyUpdate a j SessionState.proved (.ready p job q code)
+      rw [prep.waiting] at add
+      simp only [SessionState.proved,Nat.add_zero] at add
+      rw [len,add,List.length_cons]
+      omega
+    · intro U d r t path
+      cases path with
+      | step jobs more =>
+        exact .prepare chosen index prep (jobs _ _ _ _ made) (replay d more)
+
+end
+end v13_kernel

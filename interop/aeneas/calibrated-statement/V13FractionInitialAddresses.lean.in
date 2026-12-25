@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses entry)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+theorem initialAddressesExact (i : Usize) :
+    lanes.initial_addresses i = ok ((addresses i.val).map initialTriple) := by
+  simp only [lanes.initial_addresses,addresses,
+    show i < 90#usize ↔ i.val < 90 from Iff.rfl,
+    show i < 1170#usize ↔ i.val < 1170 from Iff.rfl,
+    show i < 1235#usize ↔ i.val < 1235 from Iff.rfl,
+    show i < 1625#usize ↔ i.val < 1625 from Iff.rfl]
+  split_ifs
+  · obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.div_spec i (y := 5#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec i (y := 5#usize) (by decide))
+    change r.val = i.val / 5 at vr
+    change j.val = i.val % 5 at vj
+    have run := initialTopExact 4138#usize 4642#usize r j
+      (by decide) (by decide) (by omega) (by omega)
+    simp only [er,ej,run,bind_tc_ok,vr,vj]
+    rfl
+  · obtain ⟨k,ek,vk,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := i) (y := 90#usize) (by change 90 ≤ i.val; omega))
+    change k.val = i.val - 90 at vk
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 3#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 3#usize) (by decide))
+    change r.val = k.val / 3 at vr
+    change j.val = k.val % 3 at vj
+    have run := initialInnerExact 5002#usize r j
+      (by change 5002+28*r.val+28 ≤ _; omega) (by omega)
+    simp only [ek,er,ej,run,bind_tc_ok,vr,vj,vk]
+    rfl
+  · obtain ⟨k,ek,vk,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := i) (y := 1170#usize) (by change 1170 ≤ i.val; omega))
+    change k.val = i.val - 1170 at vk
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 5#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 5#usize) (by decide))
+    change r.val = k.val / 5 at vr
+    change j.val = k.val % 5 at vj
+    have run := initialTopExact 22463#usize 22827#usize r j
+      (by decide) (by decide) (by omega) (by omega)
+    simp only [ek,er,ej,run,bind_tc_ok,vr,vj,vk]
+    rfl
+  · obtain ⟨k,ek,vk,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := i) (y := 1235#usize) (by change 1235 ≤ i.val; omega))
+    change k.val = i.val - 1235 at vk
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 3#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 3#usize) (by decide))
+    change r.val = k.val / 3 at vr
+    change j.val = k.val % 3 at vj
+    have run := initialInnerExact 23087#usize r j
+      (by change 23087+28*r.val+28 ≤ _; omega) (by omega)
+    simp only [ek,er,ej,run,bind_tc_ok,vr,vj,vk]
+    rfl
+  · rfl
+
+end
+end v13_kernel

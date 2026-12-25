@@ -104,7 +104,7 @@ theorem charge (i : ℕ) :
   calc
     law e = law (⋃ h, fiber past h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber past h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber past h) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber past h) * b := tsum_le_tsum localBound
     _ = b := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint past)
                     (OracleHistoryCharge.fiber_measurable replay), fibers_cover, measure_univ, one_mul]
 

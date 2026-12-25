@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionVerifyLedger (Ordered binarySteps limits entries exactValue increasing)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Term Terms)
+open Aeneas.Std.alloc.vec (Vec)
+variable (z : K) (src : Slice (Usize × Four))
+local notation "Sum" => WhirNativeFractionVerifyLedger.evaluate z
+
+local notation "Body" => ledgerStepBody z src
+local notation "State" => ledgerPoint z
+
+inductive LedgerConstantPath : K → Usize → Usize → Terms → K → Prop
+  | stop {a j i} (halt : Body (State a j i) = ok (done (some (bankCell a)))) :
+      LedgerConstantPath a j i [] a
+  | more {a j i pos v n k xs out}
+      (get : Slice.index_usize src i = ok (pos,v))
+      (charge : ChargeStep z j pos)
+      (step : Body (State a j i) = ok (cont
+        (State (z^(pos.val+1) * fromColumn v + a) n k)))
+      (tail : LedgerConstantPath (z^(pos.val+1) * fromColumn v + a) n k xs out) :
+      LedgerConstantPath a j i (gateTerm (pos,v) :: xs) out
+
+theorem LedgerConstantPath.steps {a j i xs out} (path : LedgerConstantPath z src a j i xs out) :
+    WriterLoop Body (State a j i) (some (bankCell out)) xs.length := by
+  induction path with
+  | stop halt => exact .stop halt
+  | more get charge step tail ih => exact .more step ih
+
+theorem ledgerWalk (a : K) (j i : Usize) (xs : Terms)
+    (input : (src.val.drop i.val).map gateTerm = xs) (ord : Ordered j.val xs) :
+    LedgerConstantPath z src a j i xs (Sum xs + a) := by
+  induction xs generalizing a j i with
+  | nil =>
+    have len := congrArg List.length input
+    rw [List.length_map,List.length_drop,List.length_nil] at len
+    have ge : ¬i < Slice.len src := by change ¬ i.val < src.val.length; omega
+    rw [WhirNativeFractionVerifyLedger.evaluate,List.map_nil,List.sum_nil,zero_add]
+    exact .stop (by
+      rw [ledgerStepBody,ledgerPoint,lanes.ledger.public_constant_loop.body]
+      exact ite_eq_right ge)
+  | cons t xs ih =>
+    have len := congrArg List.length input
+    rw [List.length_map,List.length_drop,List.length_cons] at len
+    have lt : i.val < src.val.length := by omega
+    obtain ⟨⟨pos,v⟩,get,eq⟩ := WP.spec_imp_exists (Slice.index_usize_spec src i lt)
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,← eq,List.cons.injEq] at input
+    obtain ⟨rfl,rest⟩ := input
+    obtain ⟨lo,hi,tail⟩ := WhirNativeFractionVerifyLedger.split ord
+    obtain ⟨n,k,hn,hk,charge,step⟩ := constantVisit z src a j i pos v lt get lo hi
+    have run := ih (z^(pos.val+1) * fromColumn v + a) n k (by rw [hk];exact rest) (by
+      rw [hn]
+      exact tail)
+    have move : Sum (gateTerm (pos,v)::xs) + a = Sum xs + (z^(pos.val+1) * fromColumn v + a) := by
+      simp only [WhirNativeFractionVerifyLedger.evaluate,gateTerm,List.map_cons,List.sum_cons]
+      ac_rfl
+    rw [move]
+    exact .more get charge step run
+
+structure ConstantPrice (xs : Terms) : Prop where
+  run : lanes.ledger.public_constant (bankCell z) src = ok (some (bankCell (Sum xs)))
+  steps : LedgerConstantPath z src 0 0#usize 0#usize xs (Sum xs)
+  rows : xs.length ≤ equations
+  powers : binarySteps 0 xs ≤ min (23*xs.length) equations
+
+theorem sparseConstant (xs : Terms) (input : src.val.map gateTerm = xs) (ord : Ordered 0 xs) :
+    ConstantPrice z src xs := by
+  have path := ledgerWalk z src 0 0#usize 0#usize xs input ord
+  rw [add_zero] at path
+  have le := limits (Nat.zero_le _) ord
+  rw [zero_add,Nat.sub_zero] at le
+  refine ⟨?_,path,le.1,le.2⟩
+  have work := (LedgerConstantPath.steps z src path).run
+  rw [ledgerPoint,show (0#usize).val = 0 from rfl,pow_zero] at work
+  have emp : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  rw [lanes.ledger.public_constant,emp,gateOne]
+  exact work
+
+end
+end v13_kernel

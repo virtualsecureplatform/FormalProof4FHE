@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+variable {other : List (MachineEntry n S)} {done : S} {z : Sessions n}
+    {r : U128} {out : T} {shut : Bool}
+
+theorem ScheduledRun.unique (known : c.consistent a) (run : Running)
+    (second : ScheduledRun key prog c maker fuel state a b prv other done z r out shut) :
+    history = other ∧ last = done ∧ y = z ∧ rem = r ∧ final = out ∧ closed = shut := by
+  induction run generalizing other done z r out shut with
+  | pause => cases second; exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  | quiet stop =>
+    cases second with
+    | quiet => exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+    | close h | paid h | skip h | prepare h => exact (stop ⟨_,h⟩).elim
+  | close first chosen no =>
+    cases second with
+    | quiet stop => exact (stop ⟨_,first⟩).elim
+    | skip h p | prepare h p => cases (first.sameAction key prog chosen h p).2
+    | paid h p call _ =>
+      obtain ⟨rfl,eq⟩ := first.sameAction key prog chosen h p
+      cases eq
+      exact (call.enabled c _ _ _ known no).elim
+    | close h p stop =>
+      cases first.unique key prog h
+      exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  | paid first chosen call _ ih =>
+    cases second with
+    | quiet stop => exact (stop ⟨_,first⟩).elim
+    | skip h p | prepare h p => cases (first.sameAction key prog chosen h p).2
+    | close h p no =>
+      cases (first.sameAction key prog chosen h p).2
+      exact (call.enabled c _ _ _ known no).elim
+    | paid h p one tail =>
+      obtain ⟨rfl,eq⟩ := first.sameAction key prog chosen h p
+      cases eq
+      obtain ⟨rfl,rfl,rfl,rfl⟩ := call.same c _ _ _ one
+      obtain ⟨rfl,rest⟩ := ih (call.keeps c _ _ _ known) tail
+      exact ⟨rfl,rest⟩
+  | skip first chosen no _ ih =>
+    cases second with
+    | quiet stop => exact (stop ⟨_,first⟩).elim
+    | close h p | paid h p => cases (first.sameAction key prog chosen h p).2
+    | prepare h p idx ok _ _ =>
+      cases (first.sameAction key prog chosen h p).2
+      exact (no _ _ idx ok.waiting).elim
+    | skip h p _ tail =>
+      obtain ⟨rfl,eq⟩ := first.sameAction key prog chosen h p
+      cases eq
+      obtain ⟨rfl,rest⟩ := ih known tail
+      exact ⟨rfl,rest⟩
+  | prepare first chosen index prep made _ ih =>
+    cases second with
+    | quiet stop => exact (stop ⟨_,first⟩).elim
+    | close h p | paid h p => cases (first.sameAction key prog chosen h p).2
+    | skip h p no _ =>
+      cases (first.sameAction key prog chosen h p).2
+      exact (no _ _ index prep.waiting).elim
+    | prepare h p idx ok same tail =>
+      obtain ⟨rfl,eq⟩ := first.sameAction key prog chosen h p
+      cases eq
+      obtain ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩ := prep.sameJob c maker index made idx ok same
+      obtain ⟨rfl,rest⟩ := ih (prep.install c _ _ _ _ _ _ known).1 tail
+      exact ⟨rfl,rest⟩
+
+end
+end v13_kernel

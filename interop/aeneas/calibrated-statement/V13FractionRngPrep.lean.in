@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (job : FrozenJob) (q : PlanMessage) (code : body.Fields)
+local notation "Wrote" => Function.update z i (SessionState.ready p job q code)
+local notation "ChosenSalt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Branch" => ServiceConfig.packetAt c i p
+local notation "Output" => (ServiceConfig.published c p code,LocalJob.mk AtSlot ChosenSalt job)
+
+theorem Preparation.indexed (provided : Supplied m start c.pads traces out)
+    (known : c.consistent z) (prep : Preparation c z i p job q code)
+    (exec : (Maker).make () AtSlot p ChosenSalt Branch = ok (some Output,())) :
+    (Drive).make (c.bank start out z) AtSlot p ChosenSalt Branch =
+      ok (some Output,c.bank start out Wrote) := by
+  obtain ⟨v,draw,full⟩ := provided i
+  rw [prep.advanceBank c start i p out z job q code known]
+  apply ServiceConfig.indexedRun c tmp dst m (c.streams start out z) i p _ _ (out i) v (traces i)
+    _ _ full exec
+  rwa [prep.selected c start i p out z job q code]
+
+end
+end v13_kernel

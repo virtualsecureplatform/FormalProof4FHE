@@ -223,8 +223,9 @@ theorem cycle_mean (grind : b = 17 ∨ b = 18) (s : Seed) :
   have inf : ∑' _ : ℕ, law (passed (scan b (cycle s)) (.inl 0) b)ᶜ = ⊤ :=
     ENNReal.tsum_const_eq_top_of_ne_zero (ne_of_gt (positive b grind s))
   rw [← inf]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro q
+  dsimp only
   rw [← tail b _ grind,never_eq]
   exact measure_mono (Set.iInter_subset _ q)
 

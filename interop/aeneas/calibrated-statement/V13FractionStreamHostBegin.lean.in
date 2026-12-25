@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+theorem registeredWidths
+    (start : ServiceConfig.registeredStart initial entropy balance width policy = ok m) :
+    m.installed.len = width ∧ m.prover.1 = initial := by
+  have small : width.val ≤ Usize.max := by scalar_tac
+  cases policy with
+  | none =>
+    simp only [ServiceConfig.registeredStart,openCache _ width small rfl,
+      openedRegistry width small _ _ balance rfl,bind_tc_ok] at start
+    cases Result.ok.inj start
+    exact ⟨UScalar.eq_of_val_eq (List.length_ofFn),rfl⟩
+  | some k =>
+    simp only [ServiceConfig.registeredStart,limitedCache _ width small k rfl,
+      openedRegistry width small _ _ balance rfl,bind_tc_ok] at start
+    cases Result.ok.inj start
+    exact ⟨UScalar.eq_of_val_eq (List.length_ofFn),rfl⟩
+
+theorem ServiceConfig.streamBeginExact (fixed : BankInvariant maker bank) :
+    c.streamBegin ops maker host fuel state initial entropy balance width policy bank =
+      c.registeredBegin ops maker (streamHostAt host width (bank initial)) fuel state
+        initial entropy balance width policy := by
+  unfold streamBegin registeredBegin
+  apply stepEq
+  intro m run
+  obtain ⟨size,e⟩ := registeredWidths initial entropy balance width policy m run
+  exact c.streamHostExact ops maker host fuel state width bank _ m fixed size (congrArg bank e)
+
+theorem ServiceConfig.fullBegin (fixed : BankInvariant maker bank)
+    (enough : ∀ i, bank initial = some i → width ≤ i) :
+    c.streamBegin ops maker host fuel state initial entropy balance width policy bank =
+      c.registeredBegin ops maker host fuel state initial entropy balance width policy := by
+  rw [c.streamBeginExact ops maker host fuel state initial entropy balance width policy bank fixed,
+    streamHostSame host width _ enough]
+end
+end v13_kernel

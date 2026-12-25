@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupTop (Top frame)
+open WhirGateWire (ordinal four)
+open WhirMultiProof (Quartic extValue)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+open WhirGkrExecution (maskFrame Wires)
+open WhirGkrLayout (Index)
+open WhirLookupRegistration (Setup)
+private def gkrMasksLabel := Array.make 36#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,104#u8,118#u8,122#u8,107#u8,32#u8,108#u8,97#u8,121#u8,101#u8,114#u8,32#u8,109#u8,97#u8,115#u8,107#u8,115#u8,32#u8,111#u8,102#u8,102#u8,115#u8,101#u8,116#u8,32#u8,118#u8,49#u8]
+private def gkrPolyLabel := Array.make 26#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,115#u8,117#u8,109#u8,99#u8,104#u8,101#u8,99#u8,107#u8,32#u8,112#u8,111#u8,108#u8,121#u8,32#u8,118#u8,49#u8]
+private def gkrChildrenLabel := Array.make 29#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,104#u8,118#u8,122#u8,107#u8,32#u8,99#u8,104#u8,105#u8,108#u8,100#u8,32#u8,101#u8,118#u8,97#u8,108#u8,115#u8,32#u8,118#u8,49#u8]
+
+private theorem gkrOrdinal (n : Usize) :
+    Writes (fun out => stage_length out (UScalar.cast .U64 n))
+      (ordinal n.val).length (ordinal n.val) :=
+  stageLengthExact _ ⟨n.val % 2^64,Nat.mod_lt _ (by decide)⟩ (by rw [UScalar.cast_val_eq]; rfl)
+
+variable {s : Setup}
+
+theorem gkrMasksExact (offset : Usize)
+    (eq : offset.val = s.off + WhirLookupLayout.length s.keys + 4) :
+    ∃ out, gkr_masks offset = ok out ∧ octets out.val = maskFrame s := by
+  have bound : (ordinal offset.val).length ≤ 9 := NativeUsizeMessage.encode_length _
+  obtain ⟨out,run,msg⟩ := gateFrameBytes gkrMasksLabel _ (gkrOrdinal offset)
+    (by change 17+36+_ ≤ _; scalar_tac)
+  refine ⟨out,by simpa only [gkr_masks,gkrMasksLabel,lift,bind_tc_ok] using run,?_⟩
+  rw [msg,eq,show octets gkrMasksLabel.val = WhirGkrExecution.masksTag by decide +kernel]
+  rfl
+
+variable (wire : Wires s) (j : Index s) (depth : Usize) (hd : depth.val = j.val+1)
+
+include hd in
+theorem gkrPolyExact (round : Usize) (i : Fin (j.val+1)) (hr : round.val = i.val)
+    (p : Square) (hp : (arrayRep 4#usize scalarRep).read p = (wire j).poly i) :
+    ∃ out, gkr_poly depth round p = ok out ∧ octets out.val = (WhirGkrExecution.step wire j i).extra := by
+  have a : (ordinal depth.val).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have b : (ordinal round.val).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have w := ((gkrOrdinal depth).seq (gkrOrdinal round)).seq (gateFourBytes p)
+  obtain ⟨out,run,msg⟩ := gateFrameBytes gkrPolyLabel _ w
+    (by change 17+26+_ ≤ _; scalar_tac)
+  refine ⟨out,by simpa only [gkr_poly,gkrPolyLabel,lift,bind_tc_ok,bind_assoc] using run,?_⟩
+  rw [msg,hd,hr,hp,show octets gkrPolyLabel.val = WhirGkrExecution.polyTag by decide +kernel]
+  rfl
+
+include hd in
+theorem gkrChildrenExact (v : Vec Square) (len : v.val.length = WhirLookupLayout.slots s.keys)
+    (hv : topVector (arrayRep 4#usize scalarRep).read v len = (wire j).children)
+    (fit : 64 + 132*v.val.length ≤ Usize.max) :
+    ∃ out, gkr_children depth v = ok out ∧ octets out.val = WhirGkrExecution.frame wire j := by
+  have a : (ordinal depth.val).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have b : (ordinal (WhirLookupLayout.slots s.keys)).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have children := topVectorWriter (arrayRep 4#usize scalarRep).read four
+    ArrayArrayU6444.Insts.V13_kernelStageWrite v len (fun x => (gateFourBytes x).emits)
+  unfold Emits at children
+  rw [hv] at children
+  obtain ⟨out,run,msg⟩ := gateFrameBytes gkrChildrenLabel _ ((gkrOrdinal depth).seq children)
+    (by
+      change 17+29+_ ≤ _
+      rw [List.length_append]
+      have size : (WhirMultiProof.array four (wire j).children).length =
+          WhirLookupLayout.slots s.keys * 132 :=
+        WhirMultiProof.array_len four WhirGateWire.four_size (wire j).children
+      change 17 + 29 + ((ordinal depth.val).length + ((ordinal (WhirLookupLayout.slots s.keys)).length +
+        (WhirMultiProof.array four (wire j).children).length)) ≤ Usize.max
+      rw [size]
+      omega)
+  refine ⟨out,by simpa only [gkr_children,gkrChildrenLabel,lift,bind_tc_ok,bind_assoc] using run,?_⟩
+  rw [msg,hd,← List.append_assoc,
+    show octets gkrChildrenLabel.val = WhirGkrExecution.childTag by decide +kernel]
+  rfl
+
+end
+end v13_kernel

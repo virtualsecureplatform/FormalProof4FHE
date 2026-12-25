@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+open WhirNativeFractionVerifyLedger (entries increasing)
+open WhirMultiplicity (Lookup publicData circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirOtp (Memory)
+variable (look : Parent → Lookup equations gates 11) (par : Parent)
+    (gs : Slice lanes.Gate) (a b e : Memory) (rows : Fin 4 → AuxWords)
+local notation "At" => look par
+local notation "Pub" => publicData aux look
+local notation "C" => circuit At
+local notation "CS" => constantWords (entries C) (increasing C le_rfl)
+local notation "Loaded" => OpeningInputs p l r pl pr x y u v At a b e gs rows
+
+theorem recoverShorts (given : Loaded) : PublicShort par Pub x.1 y.1 := by
+  refine ⟨given.rotation ▸ given.left, given.switching ▸ given.right, ?_, ?_⟩
+  · exact congrArg (fun z => WhirMultiplicity.vector z 1) given.rotation
+  · exact congrArg (fun z => WhirMultiplicity.vector z 2) given.switching
+
+theorem recoverCircuit (given : Loaded) (ledger : SenderLedger C a l r) :
+    ∃ z d, RegisteredCircuit p l r pl pr x y u v z gs CS d Pub par := by
+  obtain ⟨z,angle,_⟩ := pbsAnglesExact p
+  obtain ⟨d,plan,built,_⟩ := ledger.derivation
+  exact ⟨z,d,constantSource C le_rfl,angle,given.aux,given.gates,given.gm,given.size,
+    plan,built,recoverShorts p l r pl pr x y u v look par gs a b e rows given⟩
+
+end
+end v13_kernel

@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript Observation absorb)
+open InputIndexedOracle (Input World bytes)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+variable {S D : Type} {ops : LiveXof D S} {d : D} {world : World}
+  (spec : StreamSpec ops d world) (label : Slice U8) (fuel : Usize) (pending : Vec U8)
+  (pr : Digest)
+
+private def liveRun (n : ℕ) (st : State) (pr : Digest) (world : World) :=
+  (OracleProgram.run (OracleProgram.bind (drive goldilocksModulus n st) (returned pr)) world).run
+
+private def LiveRefines (s : S) (w : Four) (j u : Usize) (st : State) (n : ℕ) :=
+  ∃ out log trials, LivePath ops d label fuel pending s w j u out log trials ∧
+    LiveCanonical out ∧ liveRun n st pr world = (liveValue out,log)
+
+private theorem liveFinish {s w j u st n}
+    (space : 8*fuel.val ≤ Usize.max)
+    (fit : pending.val.length + label.val.length + 97 ≤ Usize.max)
+    (inv : LiveInv spec label fuel pending pr s w j u st n) (done : st.remaining = 0) :
+    LiveRefines (ops := ops) (d := d) (world := world) label fuel pending pr s w j u st n := by
+  obtain ⟨msg,tag,prof,cur,budget,left,vals,can,stream⟩ := inv
+  have full : j.val = 4 := by omega
+  have all : w.val.take j.val = w.val := List.take_of_length_le (by rw [Array.length_eq]; exact full.ge)
+  rw [all] at vals can
+  obtain ⟨a,digest,va⟩ := spec.finish stream
+  obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 8#usize) (y := u) (by change 8*u.val ≤ _; omega))
+  change i.val = 8*u.val at vi
+  obtain ⟨z,run,eq⟩ := goldFinish pending label (Array.to_slice a) i (Array.length_eq _) fit
+  change octets z.val = octets pending.val ++ TranscriptFrame.encode
+    ⟨5,octets label.val,TranscriptFrame.littleEndian 16 i.val ++ octets a.val⟩ at eq
+  rw [msg,tag,vi,cur,va] at eq
+  let key := domain ++ st.phase.consumed
+  refine ⟨some (z,w,u),[.start key,.output key 0 (bytes world key 0 64)],0,
+    .finish ?_ (InputIndexedOracle.bytes_length _ _ _ _) (by omega),can,?_⟩
+  · have stop : ¬ j < 4#usize := Nat.not_lt.mpr full.ge
+    simp only [live_scalar_loop.body,ite_eq_right stop,digest,ei,lift,run,bind_tc_ok]
+  have halt : collect goldilocksModulus n st = .pure st := by
+    cases n with
+    | zero => rfl
+    | succ n => rw [collect,ite_eq_left done]
+  simp only [liveRun,drive,halt,OracleProgram.bind,finalize,ite_eq_left done,
+    NativeTranscriptProgram.finishField,NativeTranscriptProgram.receipt,
+    NativeTranscriptProgram.query,returned,WhirForkExecution.guard,absorb,prof,ite_true,
+    liveValue,eq,vals]
+  rfl
+
+private theorem liveLoop {s w j u st n}
+    (space : 8*fuel.val ≤ Usize.max)
+    (fit : pending.val.length + label.val.length + 97 ≤ Usize.max)
+    (inv : LiveInv spec label fuel pending pr s w j u st n) :
+    LiveRefines (ops := ops) (d := d) (world := world) label fuel pending pr s w j u st n := by
+  induction n generalizing s w j u st with
+  | zero =>
+    by_cases done : st.remaining = 0
+    · exact liveFinish spec label fuel pending pr space fit inv done
+    have lt : j < 4#usize := by
+      have left := inv.left
+      change j.val < 4
+      omega
+    have spent : u = fuel := UScalar.eq_of_val_eq inv.budget
+    refine ⟨none,[],0,.stop ?_ spent,True.intro,?_⟩
+    · simp only [live_scalar_loop.body,ite_eq_left lt,spent,ite_true]
+    rw [liveRun,drive,collect,OracleProgram.bind,finalize,ite_eq_right done]
+    rfl
+  | succ n ih =>
+    by_cases done : st.remaining = 0
+    · exact liveFinish spec label fuel pending pr space fit inv done
+    obtain ⟨a,mid,t,v,k,l,step,read,feed,inc,va,next⟩ :=
+      liveAdvance spec label fuel pending pr inv done
+    obtain ⟨out,log,trials,path,can,eq⟩ := ih next
+    refine ⟨out,_,trials+1,.more step read feed inc path,can,?_⟩
+    rw [inv.msg,inv.cursor,va]
+    rw [va] at eq
+    rw [liveRun,drive,goldStep st done,OracleProgram.bind,OracleProgram.bind,
+      OracleProgram.run,ObservationReplay.run_bind]
+    let a0 := bytes world st.phase.pending.input st.phase.consumed.length 8
+    change ((liveRun n (advanceDraw st a0) pr world).1, _ ::
+      (liveRun n (advanceDraw st a0) pr world).2) = _
+    unfold a0
+    rw [eq]
+
+end
+end v13_kernel

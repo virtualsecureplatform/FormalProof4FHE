@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+def extensionCells (i : ℕ) (j : Fin (2^k)) : Quartic :=
+  if h : i < 2^b then
+    fun l => WhirClaimWords.word
+      (rowOutput (fft l) d (b+k) fit bits (lane a l) (addr (b := b) ⟨i,h⟩ j)) false
+  else 0
+
+theorem extensionCellsExact : extensionCells fft b k d fit bits a = code b k d a := by
+  funext i j
+  by_cases h : i < 2^b
+  · rw [extensionCells,code,dite_eq_left h,dite_eq_left h]
+    funext l
+    rw [rowOutputExact,fftCellExact d (b+k) fit (bits.trans (by decide)),
+      transformedExact,← project,map_pow]
+    rfl
+  · rw [extensionCells,code,dite_eq_right h,dite_eq_right h]
+
+def extensionLeaves (i : ℕ) : Digest :=
+  digest w (extensionFrame r (trunc64 i) (extensionCells fft b k d fit bits a i))
+
+def extensionTree := reduceLayers w b 0 (extensionLeaves fft b k d r fit bits a w)
+
+include fit bits in
+theorem extensionTreeExact (height : b ≤ 19) :
+    WhirHonestAdaptivePlan.value (commit b k d r.val a) w = extensionTree fft b k d r fit bits a w := by
+  unfold commit WhirHonestAdaptivePlan.value
+  rw [(computed w _ _ _).1]
+  unfold extensionTree WhirHonestTree.root
+  symm
+  apply merkleExact _ _ _ _ _ (by omega)
+  intro i hi
+  have small : 2^k < (2:ℕ)^64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have cap : i < 2^64 := hi.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
+  simp only [extensionLeaves,extensionCellsExact,extensionFrameExact _ _ small,
+    trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt cap]
+  rfl
+
+end
+end v13_kernel

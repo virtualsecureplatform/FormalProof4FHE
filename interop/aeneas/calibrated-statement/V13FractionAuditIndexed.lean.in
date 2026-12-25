@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (u : R) (start : Fin n → R)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (host : S → HostAction S) (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+
+/-- Stable physical indices and the same prepaid report, including a
+read trace for every generator and every finite retry allowance. -/
+def ServiceConfig.indexedChecked :=
+  Supplied m start c.pads traces out ∧
+  ∃ slots log stop z credit closed meter events k rest bill,
+    let installed := (c.forSalts slots).bank start out z
+    HostExecution (c.forSalts slots) Indexed host b Initial fuel state log stop z credit
+      installed closed meter events k ∧
+    PrivateLedger m traces z meter events ∧
+    ∀ retry : U64, CappedPrefix c Indexed host meter fuel state stop z b credit Initial
+      installed log closed events k retry slots seq rest bill ∧
+      ∃ js final, LocalCharges c Indexed b retry Initial
+        ((c.forSalts slots).liveMemory z (tickets c.small (tried z) retry installed)
+          (rest ++ []) ⟨credit,closed,meter⟩) js ∧
+        installed = rngBank c.small final ∧
+        StreamReport m (fun i => i) retry start js final meter
+
+include total in
+theorem ServiceConfig.checkIndexed
+    (run : c.provisioned tmp dst m start traces out host b seq fuel state) :
+    c.indexedChecked tmp dst m start traces out host b seq fuel state := by
+  obtain ⟨supply,s,l,last,y,r,h,w,t,k,rest,bill,path,paid,words,bytes,salts,_⟩ := run
+  refine ⟨supply,s,l,last,y,r,h,w,t,k,rest,bill,path,words,?_⟩
+  intro retry
+  have issued := HostExecution.prefixReport c Indexed host w retry seq path paid bytes salts
+  exact ⟨issued,c.cappedIndexed tmp dst m total host retry _ (issued.executed [])⟩
+
+end
+end v13_kernel

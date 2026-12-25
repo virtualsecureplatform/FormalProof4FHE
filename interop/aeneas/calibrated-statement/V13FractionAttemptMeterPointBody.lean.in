@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+abbrev GateVector := Array Four 11#usize
+abbrev PointState := Vec U8 × GateVector × Usize × Usize
+abbrev GatePointResult := Option (Vec U8 × GateVector × Usize)
+
+def chargedPointBody (s : PointState) :
+    Charged (unitLimit .scalar) (ControlFlow PointState GatePointResult) :=
+  let (buf,xs,used,i) := s
+  Charged.branch (i < 11#usize)
+    (.after (lift (Array.to_slice
+    (Array.make 27#usize [
+      65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+      104#u8, 32#u8, 103#u8, 97#u8, 116#u8, 101#u8, 32#u8, 122#u8, 101#u8,
+      114#u8, 111#u8, 99#u8, 104#u8, 101#u8, 99#u8, 107#u8, 32#u8, 114#u8
+      ]))) fun label =>
+      (chargedScalar live d label fuel buf desc cap).endWith fun
+      | none => ok (done none)
+      | some (post,x,n) => do
+        let room ← core.num.Usize.MAX - used
+        if n > room then ok (done none) else
+          let next ← used + n
+          let a ← Array.update xs i x
+          let j ← i + 1#usize
+          ok (cont (post,a,next,j)))
+    (.liftRun (ok (done (some (buf,xs,used)))) _)
+
+theorem chargedPointBodyRun (xs : GateVector) (i : Usize) :
+    (chargedPointBody live d desc fuel cap (input,xs,spent,i)).run =
+      gate_point_loop.body live d desc fuel input xs spent i := by
+  simp only [chargedPointBody,Charged.branch,Charged.after,Charged.reserve,Charged.step,
+    Charged.liftRun,Charged.endWith,chargedScalarRun,gate_point_loop.body]
+  split
+  · apply stepEq
+    intro label _
+    apply stepEq
+    rintro (_|⟨post,x,n⟩) _ <;> rfl
+  · rfl
+end
+end v13_kernel

@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open clock (Access Endpoint Machine)
+noncomputable section
+
+variable {M N S Q T C D : Type} (embed : M → N) (device : M)
+    (code : Machine S Q C) {left : Access M S Q C} {right : Access N S Q C}
+    (state : S) (fuel i j k : U128)
+
+/-- A change of device representation. This includes arbitrary
+key inspections and all request outcomes at the matching states. -/
+structure LiftAccess (embed : M → N) (left : Access M S Q C) (right : Access N S Q C) :
+    Prop where
+  inspect : ∀ d q, right.public_key (embed d) q = left.public_key d q
+  issue : ∀ d req, right.issue (embed d) req =
+    carryResult (fun y => (y.1,embed y.2)) (left.issue d req)
+
+abbrev TickState (M S : Type) := M × S × U128 × U128 × U128 × U128
+abbrev TickReturn (M S : Type) := Option S × U128 × U128 × U128 × M
+
+def tickAfter (access : Access M S Q C) :
+    ControlFlow (TickState M S) (TickReturn M S) → Result (TickReturn M S)
+  | .done out => ok out
+  | .cont (d,s,g,x,y,z) => clock.run_loop code access d s g x y z
+
+theorem clockUnroll (access : Access M S Q C) :
+    clock.run_loop code access device state fuel i j k =
+      (clock.run_loop.body code access device state fuel i j k >>= tickAfter code access) := by
+  unfold clock.run_loop
+  rw [loop]
+  simp only
+  cases clock.run_loop.body code access device state fuel i j k with
+  | ok next => cases next <;> rfl
+  | fail | div => rfl
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+theorem inVec (read : Vec.index_usize data i = ok v) :
+    i.val < data.val.length := by
+  unfold Vec.index_usize at read
+  change (match data.val[i.val]? with
+    | none => fail Error.arrayOutOfBounds
+    | some x => ok x) = ok v at read
+  split at read
+  · cases read
+  rename_i e
+  exact (List.getElem?_eq_some_iff.mp e).choose
+
+theorem gatherRange (left : ids.val.drop i.val = xs)
+    (run : whir_gather_loop data ids pre i = ok actual) :
+    (∀ j ∈ xs, j.val < data.val.length) ∧ actual.val.length = pre.val.length + xs.length := by
+  induction xs generalizing pre i with
+  | nil =>
+    have size := congrArg List.length left
+    rw [List.length_drop,List.length_nil] at size
+    have ge : ¬ i < Vec.len ids := by change ¬ i.val < ids.val.length; omega
+    unfold whir_gather_loop at run
+    rw [loop] at run
+    simp only [whir_gather_loop.body,ite_eq_right ge] at run
+    cases run
+    simp
+  | cons x xs ih =>
+    obtain ⟨lt,read⟩ := openHead ids i left
+    obtain ⟨j,inc,_,next⟩ := openNext ids i left
+    unfold whir_gather_loop at run
+    rw [loop] at run
+    dsimp only at run
+    cases one : whir_gather_loop.body data ids pre i with
+    | div => rw [one] at run; cases run
+    | fail _ => rw [one] at run; cases run
+    | ok q =>
+      rw [one] at run
+      simp only [whir_gather_loop.body,ite_eq_left lt,Vec.index_slice_index,read,bind_tc_ok] at one
+      obtain ⟨z,found,one⟩ := (returnedBind ..).mp one
+      obtain ⟨ys,add,one⟩ := (returnedBind ..).mp one
+      rw [inc,bind_tc_ok] at one
+      cases one
+      obtain ⟨small,len⟩ := ih next run
+      refine ⟨List.forall_mem_cons.mpr ⟨inVec found,small⟩,?_⟩
+      unfold Vec.push at add
+      dsimp only at add
+      split at add
+      · cases add
+        rw [len]
+        simp only [List.length_concat,List.length_cons]
+        omega
+      cases add
+end
+end v13_kernel

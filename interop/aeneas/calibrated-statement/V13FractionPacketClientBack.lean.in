@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+variable {n : ℕ} {H L : Type} (c : ServiceConfig n)
+    (f : xof.Sponge H L) (spec : SpongeSpec f c.x.2)
+    (d : Domain) (msg : retained.Pair) (cache : Slice (Option StoredRecord))
+
+open control (Client)
+variable (j : Usize) (cmd : PublicCall) (client : Client (List Bytes32) retained.Pair Packet)
+local notation "Direct" => directRegistry f (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (Prod.snd (ServiceConfig.x c)) cache
+def ServiceConfig.packetRegistry :
+    retained.Registry Trusted retained.Pair PacketWords StoredRecord where
+  StoredBodyInst := directBody f c.ha c.hg true true
+  packet_for key dom pair := c.packetWords f dom pair key
+  pair_words := retained.Pair.words
+  entries _ := ok cache
+
+include spec in
+theorem ServiceConfig.packetForArrays :
+    (c.packetRegistry f cache).packet_for t d msg =
+      carryResult rawPacket ((Direct).packet_for t d msg) := by
+  rw [c.packetDirect t f spec d msg cache,c.packetWordsExact t f spec]
+  simp only [packetRegistry,c.packetWordsExact t f spec,carryOk,viewPacketExact]
+
+include spec in
+theorem ServiceConfig.packetTyped {Q W : Type} (view : retained.Offer Q W) :
+    PacketBackend rawPacket (Backend.Blanket view Direct)
+      (Backend.Blanket view (c.packetRegistry f cache)) where
+  packet := fun t dom pair => c.packetForArrays t f spec dom pair cache
+  same := by intros; rfl
+  check := by intros; rfl
+
+include spec in
+theorem ServiceConfig.packetBytes :
+    PacketBackend rawPacket (BackendTPDSubmitted.Blanket Direct)
+      (BackendTPDSubmitted.Blanket (c.packetRegistry f cache)) where
+  packet := fun t dom pair => c.packetForArrays t f spec dom pair cache
+  same := by intros; rfl
+  check := by intros; rfl
+end
+end v13_kernel

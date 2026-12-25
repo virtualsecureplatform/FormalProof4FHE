@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+theorem accPackedAngle (bound : i.val ≤ 728) :
+    accumulator.angle accWord (pack pair) i = ok (angle
+      (atWord pair ⟨i.val,by omega⟩ + atWord pair ⟨729 + i.val,by omega⟩)) := by
+  obtain ⟨u,add,idx⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 729#usize) (y := i) (by scalar_tac))
+  change u.val = 729 + i.val at idx
+  let lhs : Position := ⟨i.val,by omega⟩
+  let rhs : Position := ⟨729 + i.val,by omega⟩
+  have same : (⟨u.val,by omega⟩ : Position) = rhs := Fin.ext idx
+  obtain ⟨z,sum,val⟩ := accSum (laneOfEncoded (atWord pair lhs)) (laneOfEncoded (atWord pair rhs))
+  obtain ⟨r,go,_⟩ := switched (encodeWord (atWord pair lhs + atWord pair rhs))
+  have raw (x : U64) : accWord.from_word x = ok x := rfl
+  simp only [accumulator.angle,lookup _ i (by omega),lookup _ u (by omega),packedWord,add,
+    raw,same,bind_tc_ok]
+  change (do let s ← accWord.plus (encodeWord (atWord pair lhs)) (encodeWord (atWord pair rhs))
+             let w ← accWord.to_word s
+             let v ← rotation w
+             ok (UScalar.cast .Usize v)) = _
+  simp only [sum,accWordCanonical,val,go,bind_tc_ok]
+  change _ = ok (angle (atWord pair lhs + atWord pair rhs))
+  rw [angle,go]
+
+theorem accBodyAngle :
+    accumulator.angle accWord (pack pair) 728#usize = ok (angle (pair.1.body + pair.2.body)) := by
+  rw [accPackedAngle pair (by decide)]
+  rfl
+
+theorem accMaskAngle (t : Fin 728) (pos : i.val = t.val) :
+    accumulator.angle accWord (pack pair) i = ok (angle (pair.1.mask t + pair.2.mask t)) := by
+  rw [accPackedAngle pair (by omega)]
+  have left : atWord pair ⟨i.val,by omega⟩ = pair.1.mask t := by
+    simp only [atWord]
+    rw [dite_eq_left (by omega),show (⟨i.val,by omega⟩ : Fin 728) = t from Fin.ext pos]
+  have right : atWord pair ⟨729 + i.val,by omega⟩ = pair.2.mask t := by
+    simp only [atWord]
+    rw [dite_eq_right (by omega),ite_eq_right (by omega),dite_eq_left (by omega)]
+    apply congrArg pair.2.mask
+    exact Fin.ext (by dsimp; omega)
+  rw [left,right]
+
+theorem accAngleBound (x : Goldilocks) : (angle x).val < 2048 := by
+  rw [angleExact]
+  exact NativePublic.roundModulus_lt _ _ _ (by decide)
+
+end
+end v13_kernel

@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+structure NonMiningLimits (x : List RequestMark) : Prop where
+  trials : trialSum x ≤ 5472
+  commands : (nonMining x).commands ≤ 436020 + trialSum x
+  input : (nonMining x).absorbed ≤ 80443258 + pendingSum x
+  output : (nonMining x).squeezed ≤ 27828296 + 8 * trialSum x
+  rate : 136 * (nonMining x).blocks ≤ 121721277 + pendingSum x
+  prefixes : pendingSum x ≤ 618 * peakInput x
+  address : peakInput x ≤ Usize.max
+
+theorem Within.nonMiningLimits (h : Within attemptCeiling x) (bytes : positionBytes x ≤ 2120) :
+    NonMiningLimits x := by
+  obtain ⟨_,t,c,i,o,r⟩ := tariffTotals
+  have bound (f : NonceFreeRate → ℕ) :
+      tariffSum x f ≤ priceByClass (fun k => f k.tariff) attemptCeiling :=
+    h.price (fun k => f k.tariff)
+  obtain ⟨t₁,c₁,i₁,o₁,r₁⟩ := h.tariffs
+  refine ⟨t₁.trans ((bound _).trans t.le),?_,?_,?_,?_,h.pendingBound,h.peakBound⟩
+  · exact c₁.trans (Nat.add_le_add_right ((bound _).trans c.le) _)
+  · exact i₁.trans (Nat.add_le_add_right ((bound _).trans i.le) _)
+  · have le : tariffSum x NonceFreeRate.output ≤ 27826176 := (bound _).trans o.le
+    omega
+  · exact r₁.trans (Nat.add_le_add_right ((bound _).trans r.le) _)
+end
+end v13_kernel

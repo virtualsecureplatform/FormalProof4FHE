@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+def gateTrees (w : World) (fft : Row → FFTBackend) (a : RecordedGate) :=
+  attachTrees (installedForest w fft a.claims.installed) a
+
+def provenTrees (w : World) (fft : Row → FFTBackend) (x : GateRecord) :=
+  attachTrees (installedForest w fft x.1.installed) x
+
+def openedTrees (w : World) (fft : Row → FFTBackend) (x : OpenedRecord) :=
+  attachTrees (installedForest w fft x.1.installed) x
+
+def batchTrees (w : World) (fft : Row → FFTBackend) (x : PostedBatch) :=
+  attachTrees (installedForest w fft x.claims.installed) x
+
+variable (driver : WhirDriver A B)
+
+set_option maxHeartbeats 50000 in
+theorem startTrees (a : ActiveRows) :
+    preserveTrees (driver.beginWith tmp) (addInstalled w fft a) =
+      carryResult (Option.map (gateTrees w fft)) (driver.beginWith tmp a) := by
+  unfold preserveTrees addInstalled attachTrees
+  apply carrySomeEq
+  intro x run
+  change (x,installedForest w fft a) = (x,installedForest w fft x.claims.installed)
+  rw [WhirDriver.beginInstalled tmp run]
+
+set_option maxHeartbeats 50000 in
+theorem proveTrees (v : RecordedGate) :
+    preserveTrees (driver.proveWith tmp) (gateTrees w fft v) =
+      carryResult (Option.map (provenTrees w fft)) (driver.proveWith tmp v) := by
+  unfold preserveTrees gateTrees attachTrees
+  apply carrySomeEq
+  intro x run
+  change (x,installedForest w fft v.claims.installed) =
+    (x,installedForest w fft x.1.installed)
+  rw [WhirDriver.proveInstalled tmp run]
+
+set_option maxHeartbeats 50000 in
+theorem postTrees (r : OpenedRecord) :
+    preserveTrees batchRecorded (openedTrees w fft r) =
+      carryResult (Option.map (batchTrees w fft)) (batchRecorded r) := by
+  unfold preserveTrees openedTrees attachTrees
+  apply carrySomeEq
+  intro x run
+  change (x,installedForest w fft r.1.installed) =
+    (x,installedForest w fft x.claims.installed)
+  rw [batchInstalled run]
+end
+end v13_kernel

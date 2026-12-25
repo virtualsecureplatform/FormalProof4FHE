@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+include access in
+theorem baseLeafHash (idx : U64) (v : Array U64 4#usize)
+    (words : Array PackedOctets 6#usize) (made : base_leaf idx v = ok words) :
+    leaf_hash.base ops domain idx v = ok (baseArray (digest w (baseBytes words))) := by
+  let buf := Array.repeat 48#usize 0#u8
+  obtain ⟨b,i,run,_,_,text⟩ := octetArrayFull buf words rfl
+  have call := octetDigest access (buf.from_slice b).to_slice
+  rw [Array.to_slice,text] at call
+  unfold buf at run call
+  simp only [leaf_hash.base,Array.to_slice_mut,made,lift,bind_tc_ok,run]
+  exact call
+
+include access in
+theorem maskLeafHash (idx : U64) (v : Array U64 16#usize)
+    (words : Array PackedOctets 18#usize) (made : mask_leaf idx v = ok words) :
+    leaf_hash.mask ops domain idx v = ok (baseArray (digest w (maskBytes words))) := by
+  let buf := Array.repeat 144#usize 0#u8
+  obtain ⟨b,i,run,_,_,text⟩ := octetArrayFull buf words rfl
+  have call := octetDigest access (buf.from_slice b).to_slice
+  rw [Array.to_slice,text] at call
+  unfold buf at run call
+  simp only [leaf_hash.mask,Array.to_slice_mut,made,lift,bind_tc_ok,run]
+  exact call
+
+end
+end v13_kernel

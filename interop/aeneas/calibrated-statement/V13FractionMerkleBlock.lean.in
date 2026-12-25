@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+structure LeafValues (words : merkle.Word T) (values : Slice T) (data : Fin width → Raw) : Prop where
+  size : values.val.length = width
+  entry : ∀ j : Fin width, ∃ x, words.canonical (values.val[j.val]'(by rw [size]; exact j.isLt)) = ok x ∧
+    x.val = (data j).val
+
+def blockBody (words : merkle.Word T) (values : Slice T) : LeafCursor →
+    Result (ControlFlow LeafCursor (Usize × Slice U8)) :=
+  fun (b,i,j) => merkle.block_loop.body words values b i j
+
+variable {values : Slice T} {data : Fin width → Raw}
+
+theorem leafBlockStep (h : LeafValues words values data) (buf : Slice U8)
+    (pos j k : Usize) (lt : j.val < width) (move : j + 1#usize = ok k)
+    (room : pos.val + 8 ≤ buf.val.length) :
+    ∃ b i, blockBody words values (buf,pos,j) = ok (cont (b,i,k)) ∧
+      b.val.length = buf.val.length ∧ i.val = pos.val + 8 ∧
+      octets (b.val.take i.val) = octets (buf.val.take pos.val) ++ raw (data ⟨j.val,lt⟩) := by
+  have fit : j.val < values.val.length := h.size ▸ lt
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec values j fit)
+  obtain ⟨x,read,wordAt⟩ := h.entry ⟨j.val,lt⟩
+  change words.canonical values.val[j.val] = ok x at read
+  let src := (core.num.U64.to_le_bytes x).to_slice
+  have size : src.val.length = 8 := Array.length_eq _
+  obtain ⟨i,b,put,jump,len,pre⟩ := putSlice buf pos src _ rfl (size.symm ▸ room)
+  refine ⟨b,i,?_,len,by rwa [size] at jump,?_⟩
+  · simp only [blockBody,merkle.block_loop.body,ite_eq_left (show j < values.len from fit),
+      get,bind_tc_ok,read,lift,move,src] at *
+    simp only [put,bind_tc_ok]
+  · have bytes : octets src.val = raw (data ⟨j.val,lt⟩) := by
+      rw [raw,← wordAt]
+      exact word x
+    rwa [bytes] at pre
+
+theorem blockWritten (h : LeafValues words values data)
+    (init : Slice U8) (start : Usize) (room : start.val + width*8 ≤ init.val.length) :
+    ∃ b i, merkle.block words values init start = ok (i,b) ∧
+      WriterLoop (blockBody words values) (init,start,0#usize) (i,b) width ∧
+      b.val.length = init.val.length ∧ i.val = start.val + width*8 ∧
+      octets (b.val.take i.val) =
+        octets (init.val.take start.val) ++ WhirMultiProof.array raw data := by
+  have small : width ≤ Usize.max := h.size ▸ values.property
+  have stop : ∀ (buf : Slice U8) (pos j : Usize), j.val = width →
+      blockBody words values (buf,pos,j) = ok (done (pos,buf)) := by
+    intro buf pos j eq
+    have last : ¬ j < values.len :=
+      Nat.not_lt.mpr (show values.val.length ≤ j.val from (h.size.trans eq.symm).le)
+    simp only [blockBody,merkle.block_loop.body,ite_eq_right last]
+  obtain ⟨b,i,path,rest⟩ := leafWriteLoop data raw 8 (blockBody words values) (fun b i => (i,b))
+    small (leafBlockStep h) stop init start room
+  exact ⟨b,i,path.run,path,rest⟩
+
+end
+end v13_kernel

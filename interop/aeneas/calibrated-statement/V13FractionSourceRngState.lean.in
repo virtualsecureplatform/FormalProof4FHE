@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+/-- Resolve one draw using the extracted controller. The result has
+no dependence on the registered pair or the current oracle. -/
+def sampledJob (s : R) : Option ProofCoins :=
+  match control.proof_buffers (wordSource m) s with
+  | .ok (v,_) => v
+  | _ => none
+
+def jobPads : Option ProofCoins → Pads
+  | none => 0
+  | some v => ProofCoins.asPads v
+
+def samplesMissing := ∃ i, sampledJob m (start i) = none
+
+theorem activeSupply (total : ∀ u, ∃ x t, m.word u = ok (x,t))
+    (good : ¬samplesMissing m start) :
+    ∃ xs after, Supplied m start (fun i => jobPads (sampledJob m (start i))) xs after := by
+  have each (i : Fin n) : ∃ xs t v, SampledCoins m (start i) xs t (some v) ∧
+      AlignedCoins v (jobPads (sampledJob m (start i))) := by
+    obtain ⟨xs,t,v,h⟩ := sampledCoins m (start i) total
+    rw [show sampledJob m (start i) = v by rw [sampledJob,h.extracted]]
+    cases v with
+    | none => exact (good ⟨i,by rw [sampledJob,h.extracted]⟩).elim
+    | some v => exact ⟨_,_,v,h,h.aligned m _⟩
+  choose xs after h using each
+  exact ⟨xs,after,h⟩
+
+abbrev PadBank (n : ℕ) := Fin n → PadTape
+def initialWords (bank : PadBank n) := fun i => (bank i).words
+
+theorem idealSupply (bank : PadBank n) (good : ∀ i, (bank i).complete) :
+    Supplied privateTape (initialWords bank) (fun i => (bank i).pads)
+      (initialWords bank) (fun _ => []) := by
+  intro i
+  obtain ⟨v,h,full,_⟩ := good i
+  exact ⟨v,h,full⟩
+
+end
+end v13_kernel

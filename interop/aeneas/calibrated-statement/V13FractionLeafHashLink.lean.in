@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (array raw_len array_len Quartic quartic quartic_len)
+open TranscriptFrame (littleEndian_length)
+open WhirHonestSiblings (Layer)
+open WhirOtp (Memory)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirGoldFour (K)
+
+theorem registeredExtensionBill (b k d : ℕ) (r : U8) (a : ℕ → K) (w : World) :
+    SenderBill.trees w (WhirNativeFractionExtensionCode.commit b k d r.val a) =
+      extensionPrice b k := by
+  have h : WhirHonestAdaptivePlan.cost (WhirNativeFractionExtensionCode.commit b k d r.val a) w =
+      2^(b+1)-1 :=
+    (WhirHonestRootProgram.computed w (fun i => WhirMultiProof.ext WhirConcreteV13Profile.aux r.val i)
+      (WhirNativeFractionExtensionCode.code b k d a) b).2
+  simp only [SenderBill.trees,h,WhirNativeFractionExtensionCode.measure,extensionPrice]
+
+theorem registeredTreeBill {t : Trusted} {p : Pair} {a : Fin 18 → Digest} {b : Fin 25 → Digest}
+    {bd : WhirHonestNativeSources.Bound t p.1 p.2 a b} {v : Pads}
+    {fft : WhirGroupSlots.Row → FFTBackend} (base : BaseMeter t p a b bd v w fft)
+    {mf : MaskFFT} {m : Memory} (mask : MaskCommitment w mf m)
+    (x y z : ℕ → K) :
+    let roots := SenderBill.trees w (baseStart t p a b bd v)
+    let masked := SenderBill.trees w (WhirNativeFractionMaskMeter.commit m)
+    let first := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 13 3 13 (1#u8).val x)
+    let second := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 12 3 10 (2#u8).val y)
+    let third := SenderBill.trees w (WhirNativeFractionExtensionCode.commit 13 1 7 (3#u8).val z)
+    (((roots.join masked).join first).join second).join third = proofTreeWork.bill := by
+  have total : SenderBill.trees w (baseStart t p a b bd v) = baseTreeWork.bill := by
+    rw [SenderBill.trees,base.commands,base.sent,base.received,base.blocks]
+    rfl
+  dsimp only
+  rw [total,mask.work,registeredExtensionBill,registeredExtensionBill,registeredExtensionBill]
+  rfl
+
+end
+end v13_kernel

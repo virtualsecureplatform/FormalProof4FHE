@@ -176,7 +176,7 @@ theorem risk_of_submission_rate {M : Type} (bundle : Bundle) (setup : Program (D
     μ {e | ∃ n, badAt bundle setup a e n} ≤ rate * expectedServiceWork bundle setup a μ := by
   rw [show {e | ∃ n, badAt bundle setup a e n} = ⋃ n, {e | badAt bundle setup a e n} by ext; simp]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum perCall).trans
+  apply (tsum_le_tsum perCall).trans
   rw [ENNReal.tsum_mul_left]
   exact mul_le_mul' le_rfl (submissions_le bundle setup a μ)
 
@@ -200,7 +200,7 @@ theorem work_128_of_uncovered_rate {M : Type} (bundle : Bundle) (setup : Program
     rw [cover]
     apply (mul_le_mul_of_nonneg_left (measure_iUnion_le _) (by positivity)).trans
     rw [←ENNReal.tsum_mul_left]
-    apply (ENNReal.tsum_le_tsum fresh).trans
+    apply (tsum_le_tsum fresh).trans
     rw [ENNReal.tsum_mul_left]
     exact mul_le_mul' le_rfl (submissions_le bundle setup a μ)
   apply (external_risk bundle setup a comparison auth).trans

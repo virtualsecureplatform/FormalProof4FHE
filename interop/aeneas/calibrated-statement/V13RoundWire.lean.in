@@ -1,0 +1,162 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+/-- Start with the claim and the balanced row already installed. -/
+def gateChecked {D S : Type} (ops : LiveXof D S) (d : D)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (v : Vec U8)
+    (aux : AuxWords) (gates : Slice lanes.Gate) (gm : Usize) (y : Four)
+    (row : AuxWords) (weights : EqWords) (table : CoreTable) :
+    Result (Option (GateSeeds × GateTrace × EqWords)) := do
+  let some s ← gate_seeds ops d v descriptor fuel y | ok none
+  let (some trace,last) ← runGateRounds gm ops d descriptor fuel aux gates row weights table s
+    | ok none
+  ok (some (s,trace,last.2))
+
+/-- Composition of the entry points called by the registered Rust driver.
+The caller owns both scratch buffers and discards them on failure. -/
+def gateExecution {D S : Type} (ops : LiveXof D S) (d : D)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (v : Vec U8)
+    (aux : AuxWords) (gates : Slice lanes.Gate) (ledger : Slice lanes.GateExpr)
+    (gm : Usize) (lin : Four) (row : AuxWords) (weights : EqWords) (table : CoreTable) :
+    Result (Option (Four × GateSeeds × GateTrace)) := do
+  let (some y,balancedRow) ← lanes.gate_claim aux gates ledger lin row | ok none
+  let some (s,trace,_) ← gateChecked ops d descriptor fuel v aux gates gm y balancedRow
+    weights table | ok none
+  ok (some (y,s,trace))
+
+section
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
+    (gs : Slice lanes.Gate) (rep : GatesRep c gs) (gm : Usize) (off : gm.val = c.gm)
+    {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include rep off spec prefixEq in
+/-- Prove the eleven gate rounds for any represented array of gates.
+The exact final equality table is retained for the cross openings. -/
+theorem gateCheckedExact (weights : EqWords) (table : CoreTable) (v : Vec U8)
+    (fit : v.val.length + 33086 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 23*fuel.val ≤ Usize.max) :
+    ∃ out log, gateChecked ops d descriptor fuel v (bankMemory a 32768#usize)
+        gs gm (bankCell (WhirGateBalance.y c a lin)) (bankMemory (balanced c a) 32768#usize)
+        weights table = ok out ∧
+      let full := (OracleProgram.run (WhirHonestGate.generate pr fuel.val c a lin
+        (octets v.val)) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 23*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 23*(8*fuel.val+64)
+      | some (s,t,tbl) => ∃ b : WhirGateLoop.Batch 11,
+          full = (some (octets t.post.val,b),log) ∧
+          gateRep.read ⟨bankCell (WhirGateBalance.y c a lin),t.polys,t.sent⟩ = WhirHonestGate.proof b ∧
+          WhirHonestLoop.Run w (WhirForkExecution.gate pr fuel.val
+            (gateRep.read ⟨bankCell (WhirGateBalance.y c a lin),t.polys,t.sent⟩) (octets v.val)) (octets t.post.val,b) log ∧
+          s.point = gatePoints b.rs ∧ s.rho = bankCell b.rho ∧ t.z = gatePoints b.zs ∧
+          b.rho ≠ 0 ∧ t.post.val.length = v.val.length + 33086 ∧
+          t.trials.val ≤ 23*fuel.val ∧ log.length = t.trials.val + 69 ∧
+          (log.map liveOutput).sum = 8*t.trials.val + 1472 ∧ EqTableRep b.zs tbl := by
+  obtain ⟨seeds,l,first,rel⟩ := gateSeedAt spec descriptor prefixEq fuel pr c a lin
+    v (by omega) space (by omega)
+  simp only [gateChecked,first,bind_tc_ok]
+  cases seeds with
+  | none =>
+    obtain ⟨eq,cmd,cost⟩ := rel
+    exact ⟨none,l,rfl,eq,by omega,by omega⟩
+  | some s =>
+    obtain ⟨r,rho,point,mask,nz,len,cap,cmd,cost,full⟩ := rel
+    obtain ⟨trace,last,tail,run,valid,retained⟩ := roundSchedule c a lin r rho gs rep gm off ops d descriptor fuel
+      spec prefixEq pr weights table s point mask cap (by omega) space budget
+    simp only [run,bind_tc_ok]
+    cases valid with
+    | stop fail limit =>
+      have h : SeedRun w (gateRemainder fuel pr c a lin (octets s.input.val) r rho)
+          none tail := seedStop fail
+      unfold SeedRun at h
+      simp only [h] at full
+      refine ⟨none,l ++ tail,rfl,full,?_,?_⟩
+      · rw [List.length_append]
+        have := limit.1
+        omega
+      · rw [List.map_append,List.sum_append]
+        have := limit.2
+        omega
+    | @ok t _ xs suffix done fields length limit commands output =>
+      let b := batch c a lin r rho xs
+      have h : SeedRun w (gateRemainder fuel pr c a lin (octets s.input.val) r rho)
+          (some (suffix ++ WhirGateWire.endFrame b.sent,b)) tail := by
+        unfold gateRemainder
+        rw [← List.append_nil tail]
+        exact seedJoin done rfl
+      unfold SeedRun at h
+      obtain ⟨z,ps,sent,post⟩ := fields
+      change octets t.post.val = suffix ++ WhirGateWire.endFrame b.sent at post
+      simp only [h,← post] at full
+      have wire : gateRep.read ⟨bankCell (WhirGateBalance.y c a lin),t.polys,t.sent⟩ = WhirHonestGate.proof b := by
+        change (⟨scalarRep.read (bankCell (WhirGateBalance.y c a lin)),(arrayRep 11#usize fourRep).read t.polys,fourRep.read t.sent⟩ :
+          WhirForkExecution.Gate 11) = _
+        rw [bankCellClaims,ps,sent]
+        rfl
+      refine ⟨some (s,t,last.2),l ++ tail,rfl,b,full,wire,?_,point,mask,z,nz,by omega,limit,?_,?_,
+        retained t rfl b.zs z⟩
+      · rw [wire]
+        have generated : WhirHonestLoop.Run w (WhirHonestGate.generate pr fuel.val c a lin
+          (octets v.val)) (octets t.post.val,b) (l ++ tail) := full
+        exact (WhirHonestGate.accepted pr fuel.val c a lin generated).1
+      · rw [List.length_append]
+        omega
+      · rw [List.map_append,List.sum_append]
+        omega
+
+end
+
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
+    (gs : GateSizes c) (ls : LedgerSizes c) (gm : Usize) (off : gm.val = c.gm)
+    {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include off spec prefixEq in
+/-- Exact gate proof, terminal transcript, challenge values and oracle log
+for the honest registered circuit. Failure includes the last attempted draw. -/
+theorem gateExecutionExact (row : AuxWords) (weights : EqWords) (table : CoreTable) (v : Vec U8)
+    (fit : v.val.length + 33086 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 23*fuel.val ≤ Usize.max) :
+    ∃ out log, gateExecution ops d descriptor fuel v (bankMemory a 32768#usize)
+        (circuitWords c gs) (ledgerWords c ls) gm (bankCell lin) row weights table = ok out ∧
+      let full := (OracleProgram.run (WhirHonestGate.generate pr fuel.val c a lin
+        (octets v.val)) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 23*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 23*(8*fuel.val+64)
+      | some (y,s,t) => ∃ b : WhirGateLoop.Batch 11,
+          full = (some (octets t.post.val,b),log) ∧
+          gateRep.read ⟨y,t.polys,t.sent⟩ = WhirHonestGate.proof b ∧
+          WhirHonestLoop.Run w (WhirForkExecution.gate pr fuel.val
+            (gateRep.read ⟨y,t.polys,t.sent⟩) (octets v.val)) (octets t.post.val,b) log ∧
+          s.point = gatePoints b.rs ∧ s.rho = bankCell b.rho ∧ t.z = gatePoints b.zs ∧
+          b.rho ≠ 0 ∧ t.post.val.length = v.val.length + 33086 ∧
+          t.trials.val ≤ 23*fuel.val ∧ log.length = t.trials.val + 69 ∧
+          (log.map liveOutput).sum = 8*t.trials.val + 1472 := by
+  obtain ⟨out,log,run,rel⟩ := gateCheckedExact c a lin _ (circuitWordsExact c gs) gm off
+    spec descriptor prefixEq fuel pr weights table v fit space budget
+  simp only [gateExecution,gateClaimExact c a lin gs ls row,bind_tc_ok,run]
+  rcases out with _|⟨s,t,tbl⟩
+  · exact ⟨none,log,rfl,rel⟩
+  obtain ⟨b,full,wire,valid,point,mask,z,nz,len,cap,cmd,bytes,_⟩ := rel
+  exact ⟨some (_,s,t),log,rfl,b,full,wire,valid,point,mask,z,nz,len,cap,cmd,bytes⟩
+
+end
+end v13_kernel

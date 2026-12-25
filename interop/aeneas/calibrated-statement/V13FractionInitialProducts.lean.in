@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+variable {n k : ℕ} (c : Circuit n 1744 k) (a : Memory)
+local notation "Ax" => bankMemory a 32768#usize
+local notation "Row0" => bankMemory (memory c a) 32768#usize
+local notation "Final" => bankMemory (balanced c a) 32768#usize
+local notation "Zeroes" => bankMemory (0 : Memory) 32768#usize
+
+structure InitialProducts : Prop where
+  run : lanes.initial_gate_row Ax Zeroes = ok (true,Final)
+  products : HistogramPath (lanes.initial_gate_row_loop.body Ax) Zeroes 0#usize Row0 1745
+  correct : HistogramPath (lanes.balance_gate_loop.body Ax 6976#usize 1744#usize) Row0 0#usize Final 4
+  work : ((List.range 1745).filter (fun i => (addresses i).isSome)).length = 1625
+
+theorem initialProductsExact (equal : InitialLayout c) : InitialProducts c a := by
+  have path := initialProductLoop c a equal Zeroes 0#usize (Nat.zero_le _) (by
+    intro j hj h
+    change j < 0*4 ∨ 6980 ≤ j at h
+    rw [histogramMemory _ j hj,memory,dite_eq_right (by omega)]
+    rfl)
+  have run : lanes.initial_gate_row_loop Ax Zeroes 0#usize = ok Row0 := histogramRun path
+  obtain ⟨off,last,vo,vl,balance,correct⟩ := balanceGateBank c a
+  rw [initialMask c equal] at vo
+  have e : off = 6976#usize := UScalar.eq_of_val_eq vo
+  have f : last = 1744#usize := UScalar.eq_of_val_eq vl
+  subst off last
+  refine ⟨?_,path,correct,WhirNativeFractionGateProduct.price⟩
+  simp only [lanes.initial_gate_row,run,bind_tc_ok,balance]
+
+end
+end v13_kernel

@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+variable {n : ℕ} (c : ServiceConfig n) (db : Fin n → Option LocalJob)
+    (i : Fin n) (p : Pair)
+local notation "Server" => boundRegistry (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "KeyDomain" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "SetupAt" => Domain.Setup (ServiceConfig.id c i) SaltAt
+local notation "SetupDomain" => tape (Prod.snd (ServiceConfig.x c)) SetupAt
+
+theorem ServiceConfig.groupKey (a : WhirConcreteV13Key.Coins)
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1) :
+    bindKey c.trusted gameFork KeyDomain KeyDomain = ok (some (publishedGroups c.trusted)) ∧
+      ∀ q : Pair, KeyWork gameFork KeyDomain c.trusted q KeyDomain := by
+  constructor
+  · rw [built,key]
+    exact bindKeyExact (gameForkExact _) a
+  · exact keyWorkExact (gameForkExact _) _
+
+theorem ServiceConfig.groupPacket :
+    (Server).packet_for c.trusted SetupAt p = ok (c.packetAt i p) ∧
+      JobWork gameFork SetupDomain c.trusted p SetupDomain := by
+  refine ⟨?_,jobWorkExact (gameForkExact _) _ _⟩
+  rw [boundRegistryExact]
+  change ok (cachedPacket c.trusted p SetupDomain) = _
+  rw [setupTape c.fit c.x i (c.id i) (c.idVal i)]
+  exact congrArg ok (slotData c.fit c.x i c.trusted p (c.pads i)).2.2.2
+
+def ServiceConfig.boundInvoke (j : Usize) (cmd : Cmd ClientRequest)
+    (entries : Fin n → Option LocalJob) (m : ClientMemory) :=
+  let typed := boundTyped c.x.2 c.ha c.hg c.small entries
+  match cmd with
+  | .Register q =>
+    control.execute typed saltSupply c.trusted m.entropy m.account m.records j (.Register q)
+  | .Submit (.typed a) =>
+    control.execute typed saltSupply c.trusted m.entropy m.account m.records j (.Submit a)
+  | .Submit (.encoded a) =>
+    control.submit (boundBytes c.x.2 c.ha c.hg c.small entries) saltSupply c.trusted
+      m.entropy m.account m.records j a
+
+/-- Extensional equality permits replacing the call on any adaptive history,
+    even on unfunded inputs, invalid indices and failed verifications. -/
+theorem ServiceConfig.boundInvokeExact : c.boundInvoke = c.invoke := by
+  funext j cmd entries m
+  simp only [boundInvoke,boundTypedExact,boundBytesExact]
+  cases cmd with
+  | Register => rfl
+  | Submit a => cases a <;> rfl
+
+end
+end v13_kernel

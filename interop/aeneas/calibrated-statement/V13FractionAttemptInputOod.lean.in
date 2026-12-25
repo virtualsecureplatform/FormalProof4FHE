@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem inputOod (small : src.post.val.length + 1430 ≤ budget) :
+    InputSpec (chargedOod eng src r rt) budget
+      (OnValue (fun o => o.dst.post.val.length = src.post.val.length + 1497)) := by
+  unfold chargedOod
+  apply InputSpec.last (inputWhirPoint _ _ _ _ _ _ _ _ small)
+  rintro ⟨post,x,used⟩ _ size out eq
+  unfold computeOod at eq
+  obtain ⟨⟨_|y,row⟩,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  obtain ⟨cursor,written,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨t,_,eq⟩ := (returnedBind ..).mp eq
+  cases eq
+  change cursor.val.length = _
+  change post.val.length = _ at size
+  rw [returnedEvaluationSize written,size,Nat.add_assoc]
+
+theorem inputPoint (small : root.checks.dst.post.val.length + 1430 ≤ budget) :
+    InputSpec (chargedPoint shape eng root) budget
+      (OnValue (fun v => v.point.dst.post.val.length =
+        root.checks.dst.post.val.length + 1497)) := by
+  unfold chargedPoint
+  apply InputSpec.last (inputOod _ _ _ _ small)
+  intro val _ size out eq
+  cases eq
+  exact size
+end
+end v13_kernel

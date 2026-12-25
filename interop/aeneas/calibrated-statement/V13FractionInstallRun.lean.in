@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+
+open WhirNativeFractionActivationGame (View Schedule)
+
+variable (p : Pair) (req : ServiceRequest) (frozen : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "BoundAt" => LocalSpec TrustedAt p Coins Current (ServiceConfig.built c)
+    (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) frozen plan code
+local notation "CheckView" => decisionView TrustedAt p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+open control (Account Installer)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (state after : T) (acct : Account)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) Db
+local notation "Apply" => control.prepare maker acct Image Cache j state
+local notation "Updated" => Function.update z i (SessionState.ready p frozen plan code)
+local notation "Installed" => LocalJob.mk (ServiceConfig.id c i) SaltAt frozen
+
+theorem prepareOutside (bad : n ≤ j.val) :
+    Apply = ok (none,Cache,state) :=
+  installOutside c.small Db j maker state acct Image bad
+
+include hj in
+theorem prepareVacant (empty : z i = .vacant) :
+    Apply = ok (none,Cache,state) := by
+  apply installEmpty c.small Db i j hj maker state acct Image
+  · simp only [ServiceConfig.verifiers,empty]
+  · simp only [installed,inBounds i c.small Slots j hj,↓reduceIte,readable i c.small Slots j hj,
+      ServiceConfig.slots,empty,store,bind_tc_ok]
+
+include hj in
+theorem prepareTaken (taken : z i = .ready p frozen plan code) :
+    Apply = ok (none,Cache,state) := by
+  apply installOccupied c.small Db i j hj maker state acct Image Installed
+  simp only [ServiceConfig.verifiers,taken]
+
+include hj in
+theorem Preparation.written (known : c.consistent z) (prep : Preparation c z i p frozen plan code)
+    (live : acct.stopped = false)
+    (made : maker.make state (c.id i) p SaltAt (c.packetAt i p) =
+      ok (some (c.published p code,Installed),after)) :
+    Apply = ok (some (c.published p code),verifierSlots c.small (c.verifiers Updated),after) := by
+  obtain ⟨empty,taken,_⟩ := Preparation.lookup c z i j hj p frozen plan code prep
+  rw [c.idCast i j hj] at taken
+  rw [(Preparation.install c z i p frozen plan code prep known).2.2.1]
+  exact installOnce c.small Db i j hj maker state after acct Image live empty (c.id i)
+    p SaltAt (c.packetAt i p) taken (c.published p code) Installed made
+
+end
+end v13_kernel

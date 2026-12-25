@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirNativeFractionSaltPublic (sequential preserved ordered)
+open WhirConcreteV13ClassicalRandom (ideal mix)
+variable (g : Interaction n S)
+
+theorem streamFailureMono : Monotone (failedStream b fit small g) := by
+  intro i j le x bad later
+  let t := configuredKey g.key x.2
+  exact bad ((g.service fit small x).earlierStream b (g.host t) (state := g.start t) x.1 i le later)
+
+def everStream := {x : Raw n | ∃ fuel, ¬g.driven b fit small x fuel}
+
+/-- One bound for *every* finite stopping point, including adaptively
+stopped runs. Each horizon may have a different permutation.
+We use monotonicity on the common space of input streams. -/
+theorem allStreamPrefixes :
+    experiment n (everStream b fit small g) ≤ (b.val : ENNReal) / 2^128 := by
+  have same : everStream b fit small g = ⋃ fuel, failedStream b fit small g fuel := by
+    ext x
+    rw [Set.mem_iUnion]
+    rfl
+  rw [same,(streamFailureMono b fit small g).measure_iUnion]
+  exact iSup_le (streamWindow b fit small g)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+
+def streamFailure := {x : Ω × Raw n | x.2 ∈ everStream b fit small (f x.1)}
+
+theorem streamSecurity :
+    ideal μ n (streamFailure b fit small f) ≤ (b.val : ENNReal) / 2^128 :=
+  mix μ (fun o => everStream b fit small (f o)) _ (fun o => allStreamPrefixes b fit small (f o))
+
+end
+end v13_kernel

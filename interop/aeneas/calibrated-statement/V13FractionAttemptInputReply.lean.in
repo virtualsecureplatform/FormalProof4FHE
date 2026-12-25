@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem inputNonce (lo hi : U8) (o : PackedPoint k) :
+    InputSpec (chargedNonce eng lo hi o) budget
+      (OnValue (fun result => result.after.val.length ≤ 68778)) := by
+  unfold chargedNonce
+  apply InputSpec.last (inputSeek _ _ _ _)
+  rintro ⟨after,seed,id⟩ _ size out ret
+  cases ret
+  exact size
+
+theorem inputGamma (spent : Usize) (small : post.val.length ≤ 69753) :
+    InputSpec (chargedGamma eng post spent) 80000
+      (OnValue (fun z => z.post.val.length ≤ 72000)) := by
+  unfold chargedGamma chargedWhirGamma
+  refine InputSpec.last (inputTagged _ _ _ _ _ post _ ?_) _ ?_
+  · change post.val.length + 19 + 1199 ≤ 80000
+    omega
+  rintro ⟨after,z,n⟩ _ size out ret
+  obtain ⟨total,_,ret⟩ := (returnedBind ..).mp ret
+  cases ret
+  change after.val.length = post.val.length + 2*19 + 1296 at size
+  change after.val.length ≤ 72000
+  omega
+
+theorem inputReply (bound : shape.N.val ≤ 848) (nonce : PackedNonce k)
+    (small : nonce.after.val.length ≤ 68778) :
+    InputSpec (chargedReply shape eng bound nonce) 80000
+      (OnValue (fun r => r.gamma.post.val.length ≤ 72000)) := by
+  unfold chargedReply
+  apply InputSpec.next (inputIndices _ _ _ _ _ _ _ small)
+  rintro ⟨buf,ls⟩ _ le
+  apply InputSpec.last (inputGamma eng buf _ le)
+  intro z _ size out ret
+  cases ret
+  exact size
+end
+end v13_kernel

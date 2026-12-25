@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+local notation "Online" => Domain.Online (ServiceConfig.id c (LocalTry.index job)) (LocalTry.salt job)
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Fork" => ForkOracle.Blanket ops
+
+
+open work (OracleWork WorkBound)
+variable {framed : H} {marks more : List RequestMark}
+    {rows : List (List RequestMark)} {fees : OracleWork}
+local notation "Oracles" => packetEvents (ServiceConfig.trusted c) (LocalTry.pair job)
+    v (miningTape c job) (LocalTry.packet job)
+
+inductive BilledPath (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2) (start : K → R) :
+    List (LocalTry n) → List (K × List PrivateChunk) → (K → R) →
+      List SearchCalls → List MiningEvent → List (List RequestMark) → Prop where
+  | empty : BilledPath c tmp dst m which ops spec start [] [] start [] [] []
+  | next {prior tape mid batch history rows} {item : LocalTry n} {ys t calls log marks}
+      (past : BilledPath c tmp dst m which ops spec start prior tape mid batch history rows)
+      (step : BilledJob c tmp dst m ops spec (mid (which item.index)) item ys t calls log marks) :
+      BilledPath c tmp dst m which ops spec start (prior ++ [item]) (tape ++ [(which item.index,ys)])
+        (Function.update mid (which item.index) t) (batch++[calls]) (history++log) (rows++[marks])
+
+theorem billedPathExact :
+    SpongePath c tmp dst m which ops spec start jobs chunks finish batch log ↔
+      ∃ rows, BilledPath c tmp dst m which ops spec start jobs chunks finish batch log rows := by
+  constructor
+  · intro path
+    induction path with
+    | empty => exact ⟨[],.empty⟩
+    | next _ job ih =>
+      obtain ⟨_,past⟩ := ih
+      obtain ⟨_,step⟩ := (billedJobExact c tmp dst m ops spec).mp job
+      exact ⟨_,.next past step⟩
+  · rintro ⟨_,path⟩
+    induction path with
+    | empty => exact .empty
+    | next _ job ih => exact .next ih ((billedJobExact c tmp dst m ops spec).mpr ⟨_,job⟩)
+end
+end v13_kernel

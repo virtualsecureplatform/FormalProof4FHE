@@ -1,0 +1,145 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit)
+open WhirGateCubic (Vec)
+open WhirGateSteps (Msg horner)
+open WhirGateMessages (message claim)
+open lift_budget
+noncomputable section
+
+theorem gatePairExact (acc lo hi : Msg) :
+    lanes.gate_pair (gatePositive acc) (sentWords lo) (sentWords hi) =
+      ok (gatePositive (pairCoeffs lo hi + acc)) := by
+  have zero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := gateZero
+  simp only [lanes.gate_pair,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,readPositive acc 0#usize 0 rfl,
+    readPositive acc 1#usize 1 rfl,readPositive acc 2#usize 2 rfl,bind_tc_ok,
+    gateDifferenceExact,gateProductExact,decodeGateWord,zero,add_zero]
+  let q0 := lo 0*lo 1-lo 2
+  let q2 := (hi 0-lo 0)*(hi 1-lo 1)
+  let q1 := (hi 0*hi 1-hi 2)-q0-q2
+  let de := hi 3-lo 3
+  have lin : (pairCoeffs lo hi + acc) 1 = lo 3*q1+(de*q0+acc 1) :=
+    add_assoc (lo 3*q1) (de*q0) (acc 1)
+  have quad : (pairCoeffs lo hi + acc) 2 = lo 3*q2+(de*q1+acc 2) :=
+    add_assoc (lo 3*q2) (de*q1) (acc 2)
+  rw [gatePositive,lin,quad]
+  rfl
+
+abbrev CoreTable := Array Square 2048#usize
+abbrev CoreAcc := Array Four 3#usize
+
+theorem coreRead (t : CoreTable) (j : Usize) (x : Square) (eq : t.val[j.val]? = some x) :
+    Array.index_usize t j = ok x := by
+  have fit := List.getElem?_eq_some_iff.mp eq
+  obtain ⟨y,run,vy⟩ := WP.spec_imp_exists (Array.index_usize_spec t j fit.choose)
+  rw [List.getElem?_eq_getElem fit.choose,Option.some.injEq,← vy] at eq
+  exact eq ▸ run
+
+theorem coreShift (i : Fin 11) (round : Usize) (idx : round.val = i.val) :
+    ∃ count : Usize, (1024#usize >>> round) = ok count ∧ count.val = coreCount i := by
+  have cap : 32 ≤ System.Platform.numBits := by
+    rcases System.Platform.numBits_eq with h | h <;> omega
+  obtain ⟨count,run,vc,_⟩ := WP.spec_imp_exists
+    (Usize.ShiftRight_spec (x := 1024#usize) (y := round) (by omega))
+  refine ⟨count,run,?_⟩
+  rw [vc,idx,Nat.shiftRight_eq_div_pow]
+  fin_cases i <;> rfl
+
+theorem coreSize (i : Fin 11) : 2^(11-i.val) = 2 * coreCount i := by
+  rw [coreCount,← pow_succ',show 10-i.val+1 = 11-i.val by omega]
+
+theorem coreBound (i : Fin 11) : coreCount i ≤ 1024 :=
+  Nat.pow_le_pow_right (by decide : 0 < 2) (Nat.sub_le 10 i.val)
+
+theorem coreZero : bankCell 0 = emptyColumn := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 4 at hi
+  simp only [bankCell,List.getElem_ofFn,map_zero,Pi.zero_apply]
+  interval_cases i <;> rfl
+
+inductive PositivePath (table : CoreTable) (count : Usize) : CoreAcc → Usize → CoreAcc → ℕ → Prop
+  | stop {v j} (halt : lanes.gate_positive_loop.body table count v j = ok (done v)) :
+      PositivePath table count v j v 0
+  | more {v j u k out n}
+      (step : lanes.gate_positive_loop.body table count v j = ok (cont (u,k)))
+      (tail : PositivePath table count u k out n) : PositivePath table count v j out (n+1)
+
+theorem positivePathRun {table count v j out n} (path : PositivePath table count v j out n) :
+    lanes.gate_positive_loop table count v j = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_positive_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.gate_positive_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r z : Vec 11)
+
+def CoreRep (l : ℕ) (t : CoreTable) : Prop :=
+  ∀ j < 2^(11-l), t.val[j]? = some (sentWords (coreRow c a r z l j))
+
+variable (i : Fin 11) (t : CoreTable) (count : Usize)
+
+private theorem positiveLoop (rep : CoreRep c a r z i.val t) (vc : count.val = coreCount i)
+    (j : Usize) (le : j.val ≤ count.val) :
+    PositivePath t count (gatePositive (pairSum c a r z i j.val)) j
+      (positiveInput c a r z i) (count.val-j.val) := by
+  induction rem : count.val-j.val generalizing j with
+  | zero =>
+    have eq : j.val = count.val := by omega
+    rw [eq,vc,positiveFromPairs]
+    apply PositivePath.stop
+    simp only [lanes.gate_positive_loop.body,ite_eq_right (show ¬ j < count from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : j.val < count.val := by omega
+    have room : 2048 ≤ Usize.max := by scalar_tac
+    have bound := coreBound i
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 2#usize) (y := j) (by change 2*j.val ≤ _; omega))
+    change p.val = 2*j.val at vp
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 1#usize) (by change p.val+1 ≤ _; omega))
+    change q.val = p.val+1 at vq
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    have lo := coreRead t p _ (rep _ (by rw [coreSize]; omega))
+    have hi := coreRead t q _ (rep _ (by rw [coreSize]; omega))
+    refine .more ?_ (ih k (by omega) (by omega))
+    simp only [lanes.gate_positive_loop.body,ite_eq_left (show j < count from lt),ep,eq,ek,
+      lo,hi,bind_tc_ok,gatePairExact,vk,vq,vp,pairSum,Finset.sum_range_succ]
+    rw [add_comm]
+    rfl
+
+theorem gatePositiveExact (rep : CoreRep c a r z i.val t) (round : Usize)
+    (idx : round.val = i.val) :
+    lanes.gate_positive t round = ok (some (positiveInput c a r z i)) ∧
+      ∃ count : Usize, count.val = coreCount i ∧
+        PositivePath t count (Array.repeat 3#usize emptyColumn) 0#usize
+          (positiveInput c a r z i) (coreCount i) := by
+  obtain ⟨u,run,vu⟩ := coreShift i round idx
+  have path := positiveLoop c a r z i t u rep vu 0#usize (Nat.zero_le _)
+  have zero : gatePositive (pairSum c a r z i 0) = Array.repeat 3#usize emptyColumn := by
+    simp only [gatePositive,pairSum,Finset.range_zero,Finset.sum_empty,Pi.zero_apply,coreZero]
+    rfl
+  rw [show (0#usize).val = 0 by rfl,zero,Nat.sub_zero,vu] at path
+  refine ⟨?_,u,vu,path⟩
+  have fit : ¬ round ≥ 11#usize := by change ¬ round.val ≥ 11; omega
+  simp only [lanes.gate_positive,ite_eq_right fit,run,bind_tc_ok]
+  have done := positivePathRun path
+  unfold emptyColumn at done
+  simp only [done,bind_tc_ok]
+
+end
+end v13_kernel

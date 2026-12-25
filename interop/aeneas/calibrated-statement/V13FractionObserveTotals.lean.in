@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+local notation "Executions" => SearchPath c tmp dst m which start jobs chunks finish batch log
+local notation "Metrics" => List.filterMap visibleSearch (List.flatten batch)
+
+theorem SearchPath.bounds (h : Executions) :
+    batch.length = jobs.length ∧
+    log.map MiningEvent.measure = Metrics ∧
+    4 * jobs.countP LocalTry.done ≤ log.length ∧
+    log.length ≤ batch.flatten.length ∧
+    batch.flatten.length ≤ 4 * jobs.length ∧
+    ∀ e ∈ log, MiningEvent.Valid e := by
+  induction h with
+  | empty => exact ⟨rfl,rfl,le_rfl,le_rfl,le_rfl,by simp⟩
+  | @next prior tape mid series history item ys t calls log _ step ih =>
+    obtain ⟨eq,lo,used,upper,guard⟩ := step.bounds c tmp dst m
+    obtain ⟨len,known,x,y,z,old⟩ := ih
+    refine ⟨by simp only [List.length_append,len,List.length_singleton],?_,?_,?_,?_,?_⟩
+    · simp only [List.map_append,known,eq,List.flatten_append,List.flatten_cons,List.flatten_nil,
+        List.append_nil,List.filterMap_append]
+    · rw [List.countP_append,List.countP_singleton,List.length_append]
+      rw [show (if item.done then 1 else 0) = item.done.toNat by cases item.done <;> rfl]
+      omega
+    · simp only [List.flatten_append,List.flatten_cons,List.flatten_nil,List.append_nil,
+        List.length_append]
+      omega
+    · simp only [List.flatten_append,List.flatten_cons,List.flatten_nil,List.append_nil,
+        List.length_append,List.length_singleton]
+      omega
+    · intro e present
+      exact (List.mem_append.mp present).elim (old e) (guard e)
+
+end
+end v13_kernel

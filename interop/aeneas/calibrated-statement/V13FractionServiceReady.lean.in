@@ -1,0 +1,128 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+variable {D E : Type} (engine : WhirDriver D E)
+    (backend : engine.Refines ((slot.2 slot.1).2))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (frames : ForkFrames) (weights : EqWords) (table : CoreTable) (left right : PackedWords)
+    (packet : WhirHonestStreamDesign.Request)
+local notation "Path" => RegisteredFields t p A B
+
+local notation "ResultAt" => RequestBuilt t p v built cpu fft slot engine backend
+  (f := f) frames weights table left right
+
+
+open WhirMultiCompose (Verifier)
+open WhirHonestParentChecked (accepted)
+open WhirDynamicScript (bit)
+open WhirConcreteV13Protocol (job)
+local notation "Full" => job v p
+local notation "DecoderAt" => WhirDynamicLocal.decoder t config Full Pkt
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "Configure" => WhirMultiNative.configured t (Prod.fst p) (Prod.snd p)
+    A B config (v 0) (v 1) (v 2) (NativeJob.m Full) (NativeJob.tail Full) (NativeJob.u Full)
+variable (ha hg : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+
+local notation "Driver" => SourceAtSlot t p v built cpu fft slot engine backend (f := f)
+    frames weights table left right
+
+local notation "PreparedAt" => CacheAtSlot t p v built cpu fft slot engine backend (f := f)
+    frames weights table left right
+local notation "Validate" => checkVerifier (WhirDriver.live engine) (WhirDriver.challenge engine)
+  (WhirDriver.fork engine) (WhirDriver.domain engine) (WhirDriver.desc engine) frames ha hg
+
+
+variable (mf : MaskFFT)
+local notation "CheckEngine" => gameDriver SlotW mf
+local notation "Eff" => gameBackend SlotW mf
+local notation "Registered" => VerifiedAt t p v built cpu fft slot CheckEngine Eff
+  (f := gameLookup profile) (gameFrames profile) weights table left right
+
+def ReadyJob :=
+  ∃ job plan code, LocalSpec t p v slot built cpu ha hg job plan code
+
+set_option maxRecDepth 4096 in
+theorem installedSpec
+    (h : IssuedTogether t p v built cpu fft slot weights table left right ha hg br ks mf) :
+    ReadyJob t p v built cpu slot ha hg := by
+  obtain ⟨good,plan,job,code,price,ids,trials,proof⟩ := h
+  have run := VerifiedAt.certified t p v built cpu fft slot CheckEngine Eff
+    (f := gameLookup profile) (gameFrames profile) weights table left right plan ha hg br ks
+    job code price ids trials good proof
+  exact ⟨job,plan,code,proof.sent,⟨price,ids,trials,proof.paid⟩,proof.output,proof.report,
+    proof.accepts,run⟩
+
+include fft weights table left right br ks mf in
+theorem installedSpecBound (key : FixedPublic t) :
+    (InputIndexedOracle.law.prod InputIndexedOracle.law)
+      {z | ¬ ReadyJob t p v built cpu (tapesAt slot z) ha hg} ≤ 1 / 2^128 := by
+  refine (MeasureTheory.measure_mono ?_).trans (issuedTogetherBound t p v built cpu fft slot
+    weights table left right ha hg br ks mf key)
+  intro z bad success
+  exact bad (installedSpec t p v built cpu fft (tapesAt slot z)
+    weights table left right ha hg br ks mf success)
+
+end
+end v13_kernel

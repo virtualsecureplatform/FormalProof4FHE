@@ -1,0 +1,112 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+variable {v : SumStep} {z : K} {ls rest : SeedLog} {t u : ℕ} {p : QuadPacket k}
+    {out : WhirHonestExecute.Result k} {v' : Option (QuadPacket k)}
+    (read : Run w (WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)) (octets v.state.post.val,z) ls)
+    (work : AlphaWork s q n z v)
+    (len : v.state.post.val.length = pre.length + 1479)
+    (bill : Traffic ls 1 t (pre.length+1394))
+    (words : (ls.map liveOutput).sum = 8*t+64)
+local notation "A" => octets (Subtype.val (SumState.post (SumStep.state v)))
+local notation "X" => (octets (Subtype.val (SumState.post (SumStep.state v))),z)
+
+set_option maxHeartbeats 55000 in
+include correct size read work len bill words in
+theorem quadAttach (tail : QuadReceipt w r (j+1) (Next z) A (trials+t) p out rest u) :
+    QuadReceipt w r j s pre trials (quadCons v p) (cons s X out) (ls ++ rest) (t+u) := by
+  have replay := WhirNativeFractionQuadReplay.step w r (s := s) (p := X) (j := j) (a := pre)
+    (out := out) (by omega : 2*(s.size/2) = s.size)
+    correct read tail.both
+  have width : (A).length = pre.length+1479 := by rw [octets,List.length_map,len]
+  refine ⟨replay,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · intro i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · simp only [quadCons,cons,Fin.cons_zero,work.poly,quadSpelling]
+      rfl
+    · simp only [quadCons,cons,Fin.cons_succ,tail.checks]
+      rfl
+  · intro i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · simp only [quadCons,cons,Fin.cons_zero,work.point]
+    · simp only [quadCons,cons,Fin.cons_succ,tail.points]
+  · simp only [quadCons,cons,post,advance,Fin.cons_zero,Fin.tail_cons,← Nat.add_assoc]
+    exact tail.state
+  · simp only [cons,advance,Fin.cons_zero,Fin.tail_cons]
+    exact tail.valid
+  · simp only [cons,advance,Fin.cons_zero,Fin.tail_cons,tail.finalSize]
+    rw [pow_succ',← Nat.div_div_eq_div_mul]
+    rfl
+  · have := tail.length
+    change p.dst.post.val.length = _
+    omega
+  · have b := WhirNativeFractionMeter.append bill tail.bill
+    rw [width,Nat.add_comm 1 k] at b
+    exact b
+  · rw [List.map_append,List.sum_append,words,tail.bytes]; omega
+
+set_option maxHeartbeats 55000 in
+include correct size read work len bill words in
+theorem quadPrepend (tail : QuadRun w r (j+1) (Next z) A (trials+t) k v' rest) :
+    QuadRun w r j s pre trials (k+1) (v'.map (quadCons v)) (ls ++ rest) := by
+  cases tail with
+  | stop fail bound =>
+    refine .stop ?_ ?_
+    · rw [program]
+      exact seedJoin (x := X) read (seedStop fail)
+    · obtain ⟨a,b⟩ := bound
+      change rest.length ≤ k*(9+3) at a
+      change (rest.map liveOutput).sum ≤ k*(8*9+64) at b
+      have limit := bill.high
+      have calls := bill.commands
+      unfold seedLimit
+      rw [List.length_append,List.map_append,List.sum_append]
+      change _ ≤ (k+1)*(9+3) ∧ _ ≤ (k+1)*(8*9+64)
+      omega
+  | full receipt =>
+    exact .full (quadAttach s q n correct size r j read work len bill words receipt)
+
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+variable {small : Backend T P D Q} {large : Backend T X D Q} (t : T)
+    (draw : control.Entropy R) (rng : R) (acct : Account) (size : Option Usize)
+/-- Backends operate on the same public data and request. Only the
+representation used for a stored pair changes. -/
+structure BackendImage (image : P → X) (small : Backend T P D Q)
+    (large : Backend T X D Q) : Prop where
+  packet : ∀ t dom p, large.packet t dom (image p) = small.packet t dom p
+  same : ∀ t p q, large.matches_pair t (image p) q = small.matches_pair t p q
+  check : ∀ t dom p d q, large.verify t dom (image p) d q = small.verify t dom p d q
+
+theorem BackendImage.step (h : BackendImage image small large) :
+    v13_kernel.step large t bal i salt (slotImage image cur) (commandImage image cmd) =
+      carryResult (fun x => (x.1,slotImage image x.2))
+        (v13_kernel.step small t bal i salt cur cmd) := by
+  cases cmd with
+  | Register p =>
+    simp only [commandImage,v13_kernel.step]
+    apply carrySame
+    rintro (_|b)
+    · rfl
+    cases cur with
+    | some => rfl
+    | none =>
+      simp only [slotImage,Option.map_none,h.packet]
+      apply carrySame
+      intro packet
+      rfl
+  | Submit q =>
+    simp only [commandImage,v13_kernel.step]
+    apply carrySame
+    rintro (_|b)
+    · rfl
+    cases cur with
+    | none => rfl
+    | some x =>
+      rcases x with ⟨pair,saved,data⟩
+      simp only [slotImage,Option.map_some,h.same,h.check]
+      apply carrySame
+      intro same
+      split
+      · apply carrySame
+        intro result
+        rfl
+      · rfl
+end
+end v13_kernel

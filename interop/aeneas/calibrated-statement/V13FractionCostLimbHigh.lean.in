@@ -1,0 +1,24 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+theorem priceHigh (center : U128) (room : cost.units < 2^255) :
+    ∃ a p b t high, v.high >>> 64#i32 = ok a ∧ a * UScalar.cast .U128 price = ok p ∧
+      center >>> 64#i32 = ok b ∧ p + b = ok t ∧ cost.high + t = ok high ∧
+      high.val = cost.high.val + (v.high.val / 2^64 * price.val + center.val / 2^64) := by
+  obtain ⟨a,shift,ea⟩ := upperWord v.high
+  have : v.high.val < 2^128 := v.high.bv.isLt
+  obtain ⟨p,mul,ep,le⟩ := pricedWord price a (by omega)
+  obtain ⟨b,get,eb⟩ := upperWord center
+  have : center.val < 2^128 := center.bv.isLt
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  obtain ⟨t,add,et⟩ := workSum p b (by omega)
+  unfold resources.WeightedCost.units at room
+  obtain ⟨high,plus,eq⟩ := workSum cost.high t (by omega)
+  exact ⟨a,p,b,t,high,shift,mul,get,add,plus,by rw [eq,et,ep,ea,eb]⟩
+end
+end v13_kernel

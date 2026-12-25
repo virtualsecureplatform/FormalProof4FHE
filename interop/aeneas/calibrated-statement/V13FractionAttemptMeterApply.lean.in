@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (aux : AuxWords) (gs : Slice lanes.Gate) (gm : Usize) (row : AuxWords)
+    (weights : EqWords) (table : CoreTable) (seed : GateSeeds)
+def chargedRunRounds :
+    Charged (11 • unitLimit .scalar) (Option GateTrace × RoundState) :=
+  .after (lanes.gate_initial aux gm seed.rho) fun c =>
+  .optionAt c (ok (none,(table,weights))) fun claim =>
+  .after (lanes.gate_weights seed.point weights) fun w =>
+  .after (lanes.gate_start aux gs w table) fun (valid,t) =>
+  .branch valid (chargedGateRounds live d desc fuel cap claim seed.input seed.trials
+    (roundEngine aux gs row gm seed.rho) (t,w)) (.liftRun (ok (none,(t,w))) _)
+
+theorem chargedRunRoundsRun :
+    (chargedRunRounds live d desc fuel cap aux gs gm row weights table seed).run =
+      runGateRounds gm live d desc fuel aux gs row weights table seed := by
+  simp only [chargedRunRounds,Charged.after,Charged.optionAt,Charged.reserve,Charged.step,
+    Charged.liftRun,Charged.branch,chargedGateRoundsRun,runGateRounds]
+  apply stepEq
+  rintro (_|claim) _ <;> rfl
+
+def chargedChecked :
+    Charged ((11 • unitLimit .scalar + unitLimit .scalar) + 11 • unitLimit .scalar)
+      (Option (GateSeeds × GateTrace × EqWords)) :=
+  (chargedSeeds live d desc fuel cap y input).inspect (ok none) fun s =>
+    (chargedRunRounds live d desc fuel cap aux gs gm row weights table s).endWith fun
+    | (some trace,last) => ok (some (s,trace,last.2))
+    | _ => ok none
+
+theorem chargedCheckedRun :
+    (chargedChecked live d desc fuel cap y input aux gs gm row weights table).run =
+      gateChecked live d desc fuel input aux gs gm y row weights table := by
+  simp only [chargedChecked,Charged.inspect,Charged.optionAt,Charged.reserve,Charged.step,
+    Charged.endWith,Charged.liftRun,chargedSeedsRun,chargedRunRoundsRun,gateChecked]
+  apply stepEq
+  rintro (_|s) _
+  · rfl
+  apply stepEq
+  rintro ⟨_|trace,last⟩ _ <;> rfl
+end
+end v13_kernel

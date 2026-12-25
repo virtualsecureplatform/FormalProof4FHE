@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (Output)
+open WhirSharedSumcheck (State)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+structure CarryRead {H T : Usize} (bits : Usize)
+    (c : WhirCarry H T) (a : WhirProofLoop.Output H.val) : Prop where
+  saved : SavedRead bits c.saved (savedReply (T := T) bits a.reply)
+  alphas : c.alphas.val = List.ofFn fun i => bankCell (challenges a.trace i)
+  checks : c.checks.val ≤ 9*H.val
+  exchange : c.exchange.val ≤ 18
+  count : c.distinct.val = a.reply.queries.unique.length
+  bound : c.distinct.val ≤ T.val
+
+structure StepRead {H T : Usize} (bits : Usize) (n : ℕ)
+    (sigma : WhirProofLoop.Output H.val → K)
+    (x : WhirStep H T) (a : WhirProofLoop.Output H.val) : Prop where
+  post : octets x.post.val = a.reply.post
+  len : x.post.val.length ≤ n+1479*H.val+3064+8*T.val
+  claim : x.claim = bankCell (sigma a)
+  carry : CarryRead bits x.carry a
+
+variable {H T : Usize} {n : ℕ} (bits : Usize) (height : bits.val ≤ 32)
+    (st : body.Stage H) (state : State K) (u : WhirRound H T) (a : WhirProofLoop.Output H.val)
+    (pass : RoundRead bits.val n st state u a)
+
+def stepResult (claim : Result (Option Four)) :=
+  onSuccess claim fun value => do
+    let x ← whir_step u value
+    ok (some x)
+
+include height pass in
+theorem stepExact (sigma : WhirProofLoop.Output H.val → K)
+    (claim : Result (Option Four)) (hit : claim = ok (some (bankCell (sigma a)))) :
+    ∃ x, stepResult u claim = ok (some x) ∧ StepRead bits n sigma x a := by
+  obtain ⟨run,saved⟩ := saveVerifierReply bits a.reply u.reply pass.reply height
+  let c : WhirCarry H T := ⟨u.alphas,saveReply u.reply,u.check_trials,u.reply.trials,Vec.len u.unique⟩
+  have len : u.unique.val.length = a.reply.queries.unique.length := by
+    rw [← pass.indices,locationsOf,List.length_map]
+  have cap := pass.sched.len
+  rw [locationsOf,List.length_map] at cap
+  refine ⟨⟨u.reply.post,bankCell (sigma a),c⟩,?_,pass.reply.post,pass.reply.len,rfl,
+    saved,pass.alphas,pass.trials,pass.reply.trials,len,cap⟩
+  simp only [stepResult,onSuccess,hit,whir_step,run,bind_tc_ok,c]
+
+end
+end v13_kernel

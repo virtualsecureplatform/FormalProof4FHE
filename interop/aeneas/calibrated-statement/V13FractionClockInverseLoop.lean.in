@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+def loopReceipt (x : Option S × U128 × U128 × U128 × M) : Option S × Ticks × M :=
+  (x.1,ticksOf x.2.1 x.2.2.1 x.2.2.2.1,x.2.2.2.2)
+
+/-- Equality of the two computations also covers any failed or divergent
+operation on the device. -/
+theorem unrollClock (length : budget.val = n)
+    (space : i.val + j.val + k.val + n ≤ U128.max) :
+    carryResult loopReceipt (loop Body (device,state,budget,i,j,k)) =
+      Loop n state (ticksOf i j k) device := by
+  induction n generalizing budget i j k state device with
+  | zero =>
+    have e : budget = 0#u128 := UScalar.eq_of_val_eq length
+    rw [loop]
+    subst budget
+    rfl
+  | succ n ih =>
+    obtain ⟨fuel,dec,rest,nonempty⟩ := clockDecrement length
+    have test := bne_iff_ne.mpr nonempty
+    rw [loop,runClock,liftInstruction]
+    cases h : code state with
+    | Halt =>
+      simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,instructionSource,h]
+      rfl
+    | Local next =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := i) (by omega)
+      have ticks : (ticksOf i j k).add 1 0 0 = ticksOf a j k := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+        instructionSource,h,inc,ticks]
+      exact ih (i := a) (j := j) (k := k) rest (by omega)
+    | PublicKey q =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := j) (by omega)
+      have ticks : (ticksOf i j k).add 0 1 0 = ticksOf i a k := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+        instructionSource,h,inc,accessDevice,ticks]
+      exact ih (i := i) (j := a) (k := k) rest (by omega)
+    | Issue cmd =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := k) (by omega)
+      have ticks : (ticksOf i j k).add 0 0 1 = ticksOf i j a := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+        instructionSource,h,inc,accessDevice,ticks]
+      cases issue cmd device with
+      | fail | div => rfl
+      | ok pair =>
+        obtain ⟨r,d⟩ := pair
+        cases r with
+        | none => rfl
+        | some t => exact ih (state := t) (device := d) (i := i) (j := j) (k := a) rest (by omega)
+end
+end v13_kernel

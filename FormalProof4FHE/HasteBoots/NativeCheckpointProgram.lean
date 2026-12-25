@@ -55,7 +55,7 @@ theorem world_hash (reader : Reader) (cache : (Input →ₒ Digest).QueryCache)
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
-variable {Cfg A Payload : Type} [SampleableType Digest]
+variable {Cfg A Payload : Type}
 
 /-- One actual shared hash step records precisely the returned native digest,
 including cache hits and repeated calls. -/

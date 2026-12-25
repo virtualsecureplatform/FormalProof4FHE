@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key prog k
+
+theorem ScheduledRun.timedInvoice
+    (invoices : ServiceInvoicing c maker slots seq tmp dst m which widthOf first embed S prv)
+    (run : ScheduledRun key prog D maker fuel state Fresh b prv history last y rem final closed)
+    (price : MachineInvoice history b rem w report)
+    (salts : saltStream seq = (D).consumedSalts (machineEvents history) ++ rest)
+    (le : k ≤ fuel) :
+    TimedInvoice key prog c maker slots seq rest tmp dst m which widthOf first embed
+      advice k b rem prv state history w report := by
+  obtain ⟨early,s,z,r,out,stop,u,events,issues,q,endAt,i,j,pre,path,clock,paid,elapsed⟩ :=
+    run.timed key prog D maker advice k le
+  obtain ⟨late,rfl⟩ := pre
+  obtain ⟨quote,billed⟩ := clock.reported D maker Clock u
+  refine ⟨early,late,s,z,r,out,stop,u,events,issues,q,endAt,i,j,quote,rfl,path,clock,
+    paid,paid.increment price,elapsed,fun retry => ?_⟩
+  refine ⟨path.capped key prog D maker retry (D).initial,?_⟩
+  apply invoices
+  apply HostExecution.prefixReport c maker Clock u retry seq clock billed
+  · rw [clock.counted]
+    exact congrArg ModelWork.salts billed.equality
+  rw [machineEvents_append,(D).salts_append,List.append_assoc] at salts
+  exact salts
+end
+end v13_kernel

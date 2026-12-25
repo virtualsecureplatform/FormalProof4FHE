@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+
+open scoped Classical
+theorem amountsAppend (left right : List PayloadStep) :
+    sentBytes (left++right) = sentBytes left + sentBytes right ∧
+    receivedBytesCount (left++right) = receivedBytesCount left + receivedBytesCount right ∧
+    (LengthsAvailable (left++right) ↔ LengthsAvailable left ∧ LengthsAvailable right) := by
+  simp only [sentBytes,receivedBytesCount,List.map_append,List.sum_append,LengthsAvailable,
+    List.forall_mem_append,and_self]
+
+def combineTransfers (first second : Option Transfers) : Result (Option Transfers) :=
+  match first,second with
+  | some x,some y => x.checked_sum y
+  | _,_ => ok none
+
+theorem joinPayloads (left right : List PayloadStep) (x y : Option Transfers)
+    (a : transferUnits x = payloadTotals left) (b : transferUnits y = payloadTotals right)
+    (small : sentBytes (left++right) < 2^256) (short : receivedBytesCount (left++right) < 2^256) :
+    ∃ out, combineTransfers x y = ok out ∧ transferUnits out = payloadTotals (left++right) := by
+  obtain ⟨ls,lr,lp⟩ := amountsAppend left right
+  rw [payloadTotals,lp,ls,lr]
+  by_cases both : LengthsAvailable left ∧ LengthsAvailable right
+  · obtain ⟨u,rfl,us,ur⟩ := (payloadReport x left a).2 both.1
+    obtain ⟨v,rfl,vs,vr⟩ := (payloadReport y right b).2 both.2
+    obtain ⟨w,m,h,g⟩ := transferSum u v (by omega) (by omega)
+    refine ⟨some w,m,?_⟩
+    rw [ite_eq_left both,transferUnits,Option.map_some,h,g,us,ur,vs,vr]
+  · rw [ite_eq_right both]
+    rcases not_and_or.mp both with bad|bad
+    · have no := (payloadReport x left a).1.mpr bad
+      rw [no]
+      exact ⟨none,rfl,rfl⟩
+    · have no := (payloadReport y right b).1.mpr bad
+      rw [no]
+      cases x <;> exact ⟨none,rfl,rfl⟩
+end
+end v13_kernel

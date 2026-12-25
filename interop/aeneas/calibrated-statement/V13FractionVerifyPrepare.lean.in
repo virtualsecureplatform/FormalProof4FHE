@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (pair : Inputs) (expected : OutputWords) (pre : Vec U8) (f : ForkFinish)
+    (l r : FracResponse) (pl pr : SampledStage)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (gs : Slice lanes.Gate) (mem rot sw row : AuxWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (ha hg : PackedWords)
+
+
+/-- The domain is fixed by the registered slot and salt. This is the rest of
+the owned verifier. No tape, private rows or Merkle tree are retained. -/
+structure FrozenJob where
+  output : OutputWords
+  prior : Vec U8
+  finish : ForkFinish
+  left : Four
+  right : Four
+  br : Array Four 1534#usize
+  ks : Array Four 255#usize
+  gates : Slice lanes.Gate
+  ledger : LedgerAt
+
+/-- Source composition for linear_draw and into_verifier. -/
+def prepareVerifier : Result (Option FrozenJob) := do
+  let child ← fork_child fork domain pre f frames
+  let some (i,j,left,right) ← shortInputs l r rot sw br ks | ok none
+  let some (_,lin,_) ← gate_linear ops domain child desc 9#usize left right | ok none
+  let angles ← ledger_angles pair
+  let src := serviceSource l r pl pr u v gs angles i j mem row
+  let some ledger ← lanes.ledger.ledger_at lin src | ok none
+  ok (some ⟨expected,pre,f,left,right,i,j,gs,ledger⟩)
+
+/-- Source composition for RegisteredVerifier::verify_response. -/
+def checkVerifier (job : FrozenJob) (submitted : OutputWords) (fields : body.Fields) :
+    Result (Option WhirReport) := do
+  let .true ← whir_matches job.output (Vec.deref job.prior) submitted fields | ok none
+  reportResult (whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+    verifyWeights whirMatrix cachedBuilder domain () desc frames job.prior job.finish
+    fields.body job.left job.right job.br job.ks (job.gates,job.ledger) ha hg)
+
+end
+end v13_kernel

@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (array raw_len array_len Quartic quartic quartic_len)
+open TranscriptFrame (littleEndian_length)
+open WhirHonestSiblings (Layer)
+open WhirOtp (Memory)
+
+theorem baseFrameLength (i : U64) (v : Fin 4 → Raw) :
+    (baseFrame i v).length = 120 := by
+  rw [baseFrameExact,WhirMultiProof.plain,ite_eq_left (rfl : (1:ℕ) = 1),List.length_append,
+    array_len (array raw) (array_len raw raw_len)]
+  simp only [WhirMultiProof.header,List.length_append,List.length_ofFn,littleEndian_length]
+  rfl
+
+theorem maskFrameLength (i : U64) (v : Fin 4 → Fin 4 → Raw) :
+    (maskFrame i v).length = 212 := by
+  rw [maskFrameExact,WhirMultiProof.plain,ite_eq_right (by decide : (4 : ℕ) ≠ 1),
+    List.length_append,array_len (array raw) (array_len raw raw_len)]
+  simp only [List.length_append,List.length_ofFn,littleEndian_length]
+  rfl
+
+theorem extensionFrameLength (r : U8) (i : U64) (v : Fin width → Quartic)
+    (small : width ≤ 8) :
+    (extensionFrame r i v).length = 88 + width*40 := by
+  rw [extensionFrameExact r i (by omega),WhirMultiProof.ext,List.length_append,
+    array_len quartic quartic_len]
+  simp only [WhirMultiProof.header,List.length_append,List.length_ofFn,littleEndian_length]
+  rfl
+
+theorem joinFrameLength (l : U8) (i : U32) (a b : Digest) : (joinFrame l i a b).length = 134 := by
+  obtain ⟨_,_,call,text⟩ := parentExact l i a b
+  simp only [joinFrame,call,text,WhirMultiProof.node_length]
+
+end
+end v13_kernel

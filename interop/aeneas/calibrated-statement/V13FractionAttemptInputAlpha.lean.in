@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+theorem inputAlpha (round index : U8) (poly : Array Four 3#usize)
+    (small : input.val.length + 1479 ≤ limit) :
+    InputSpec (chargedAlphaStep live d desc fuel cap input round index poly) limit
+      (OnValue (fun o => o.1.val.length = input.val.length + 1479)) := by
+  unfold chargedAlphaStep
+  apply InputSpec.branch
+  · exact fun _ => .exit _
+  intro _
+  apply InputSpec.branch
+  · exact fun _ => .exit _
+  intro _
+  apply InputSpec.after
+  intro data init
+  apply InputSpec.after
+  intro a _
+  apply InputSpec.after
+  intro b₁ one
+  apply InputSpec.after
+  intro a₁ _
+  apply InputSpec.after
+  intro b₂ two
+  apply InputSpec.after
+  intro a₂ _
+  apply InputSpec.after
+  intro b₃ three
+  apply InputSpec.after
+  intro frame encoded
+  apply InputSpec.after
+  intro buf sent
+  have h : data.val.length = 2 := returnedEmitSize init
+  have k₁ := returnedFourSize one (by rw [h]; scalar_tac)
+  have k₂ := returnedFourSize two (by rw [k₁,h]; scalar_tac)
+  have k₃ := returnedFourSize three (by rw [k₂,k₁,h]; scalar_tac)
+  have growth : buf.val.length = input.val.length + 139 := by
+    rw [returnedAppendSize sent,returnedStageSize encoded,k₃,k₂,k₁,h]
+    rfl
+  refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+  · change buf.val.length + 22 + 1199 ≤ limit
+    omega
+  intro val _ eq
+  change val.1.val.length = buf.val.length + 2*22 + 1296 at eq
+  omega
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+/-- A checkpoint with a returned continuation. Every locally produced
+proof has a known structural size. For a canonical funded batch the
+cursor position and phase count precisely the executed calls. -/
+structure BatchCheckpoint (well : Prop) (s : BatchState) (ticks : Ticks) : Prop where
+  size : BatchSized s
+  phase : well → s.phase ≠ .Failed
+  count : well → batchIndex s = ticks.total
+
+def BatchPrefixes (well : Prop) (endpoint : clock.Endpoint E PacketWords) (key : Trusted)
+    (fuel : ℕ) (s : BatchState) (r : Ticks) (d : E) : Prop :=
+  ∀ k ≤ fuel, ∃ result ticks out rows,
+    PayloadTrace batchResume endpoint key (client) k s r d result ticks out rows ∧
+    ∀ t, result = some t → BatchCheckpoint well t ticks
+
+theorem BatchPrefixes.start
+    (all : BatchPrefixes Q inspect well endpoint key fuel s r d) :
+    BatchCheckpoint well s r := by
+  obtain ⟨_,_,_,_,seen,post⟩ := all 0 (Nat.zero_le _)
+  cases seen
+  exact post _ rfl
+
+theorem BatchPrefixes.tail
+    (all : BatchPrefixes Q inspect well endpoint key (fuel+1) s r d)
+    (send : (client) s = .contact req)
+    (step : payloadContact batchResume endpoint req d = ok ((some t,mid),u)) :
+    BatchPrefixes Q inspect well endpoint key fuel t (r.add 0 0 1) mid := by
+  intro k le
+  obtain ⟨result,ticks,out,rows,seen,post⟩ := all (k+1) (Nat.succ_le_succ le)
+  cases seen with
+  | halt stop | step stop _ | lookup stop _ =>
+    rw [send] at stop
+    contradiction
+  | denied issue denied =>
+    cases Instruction.contact.inj (issue.symm.trans send)
+    cases Result.ok.inj (denied.symm.trans step)
+  | contact issue used rest =>
+    cases Instruction.contact.inj (issue.symm.trans send)
+    cases Result.ok.inj (used.symm.trans step)
+    exact ⟨_,_,_,_,rest,post⟩
+end
+end v13_kernel

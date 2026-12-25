@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+
+local notation "Live" => ServiceConfig.straight c tmp dst m
+variable {a : Sessions n} {prv final : R}
+
+theorem HostRun.jobDraws (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (known : c.consistent a)
+    (h : HostRun c Live host fuel state a balance prv l last y rem final closed) :
+    ∃ jobs, JobDraws m prv jobs final ∧
+      occupancy SessionState.proved y = occupancy SessionState.proved a + jobs.length := by
+  induction h with
+  | pause | halt | close => exact ⟨[],.nil _,rfl⟩
+  | paid chosen call _ ih =>
+    obtain ⟨jobs,used,len⟩ := ih (ClientCall.keeps c _ _ _ known call)
+    rw [unchangedJobs c _ (ClientCall.sameVerifiers c _ _ _ known call)] at len
+    exact ⟨jobs,used,len⟩
+  | skip chosen no _ ih => exact ih known
+  | @prepare _ _ a _ _ _ _ j p job q code _ _ _ _ _ _ _ _ _ prep made _ ih =>
+    obtain ⟨jobs,used,len⟩ := ih (Preparation.install c _ _ _ _ _ _ prep known).1
+    obtain ⟨ys,ch,h⟩ := ServiceConfig.straightDraw c tmp dst m _ _ _ _ _ _ total _ made
+    refine ⟨ys::jobs,.step h used,?_⟩
+    have add := occupancyUpdate a j SessionState.proved (.ready p job q code)
+    rw [prep.waiting] at add
+    simp only [SessionState.proved,Nat.add_zero] at add
+    rw [len,add,List.length_cons]
+    omega
+
+/-- The raw trace and generator transition are private witnesses.
+The observable estimate depends only on registration counts and the
+caller's bound on extra attempts. -/
+def SerialLedger (m : lanes.PrivateWords R) (first after : R)
+    (w : ServiceWork) (events : List (SessionEvent n)) :=
+  ∃ jobs, JobDraws m first jobs after ∧
+    jobs.length = sessionSum SessionEvent.proofs events ∧
+    PrivateDraws m first jobs.flatten after ∧
+    2334052 * jobs.length ≤ jobs.flatten.length ∧
+    jobs.flatten.length ≤ 14004312 * jobs.length ∧
+    ∀ retry : U64, ∃ b, PrivateReport w retry b ∧
+      ∀ extra, Additional m extra → extra.length ≤ retry.val →
+        DrawAllowance (jobs.length + extra.length)
+          (jobs.flatten.length + (extra.map List.length).sum) b
+
+theorem HostExecution.serialLedger (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (h : HostExecution c Live host balance prv fuel state l last y rem final closed finish t count) :
+    SerialLedger m prv final finish t := by
+  obtain ⟨jobs,used,len⟩ := HostRun.jobDraws c tmp dst m host total c.initial h.trace
+  have same := Nat.add_left_cancel (len.symm.trans (SessionHistory.tally c h.history).2)
+  have cap := h.capacity.1
+  rw [← same] at cap
+  obtain ⟨words,lo,hi⟩ := used.used m prv final
+  refine ⟨jobs,used,same,words,lo,hi,?_⟩
+  intro extra
+  obtain ⟨bill,valid⟩ := BudgetFits.privateReport finish extra (h.fits c Live host finish)
+  exact ⟨bill,valid,PrivateReport.covers m finish extra bill valid _ _ cap hi⟩
+
+end
+end v13_kernel

@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p)))
+local notation "Running" => ScheduledRun key (projectedCode (RustMachine.direct (ArrayMachine.view p))) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p))) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k (RustMachine.direct (ArrayMachine.view p))
+
+variable (budget : U128)
+
+variable (input : Slice U8)
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr dest)
+
+variable (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (sameKey : c.trusted = key)
+
+open traffic (Measurement)
+variable {start finish : Device T} {receipt piece : Measurement} {events : List PayloadStep}
+    {rs : Receipts} {r : clock.Ticks} (extra : U128)
+
+variable {aReply : Option S}
+local notation "Returned" => ServiceConfig.measurePort c ops state budget source p start
+local notation "Transcript" => ServiceConfig.PortReport c ops state budget aReply source p
+  start finish receipt events
+
+include spec linked in
+theorem TimeReceipt.meteredReplay
+    (tracked : MachineInvoice history b rem w report)
+    (elapsed : TimeReceipt key Impl Bytes budget.val history last closed w report ending i j)
+    (ticks : receipt.ticks.toCounts = billTicks Ticks.zero history i j)
+    (credit : deviceCredit start = b) (debit : deviceCredit finish = rem)
+    (zero : deviceVolume start = 0) (endVol : deviceVolume finish = serviceBytes w)
+    (run : Returned = ok ((aReply,receipt),finish)) (trace : Transcript) :
+    CalibratedMeasurement input (machineCharge Bytes history i j) w report receipt events ∧
+      MeteredReplay p c ops budget input source start finish state aReply receipt events
+        (machineCharge Bytes history i j) w report := by
+  refine ⟨elapsed.calibrated key p budget input tracked ticks credit debit zero endVol
+    (trace.trace c ops _ _ _ _ _ _ _ _ _),?_⟩
+  intro costs res final steps fit
+  obtain ⟨reply,same,total,bill,sum⟩ := steps.same p c ops spec budget arr source linked fit run trace
+  have eq : total.ticks.toCounts = billTicks Ticks.zero history i j := by
+    rw [sum.ticks,ticks]
+  refine ⟨reply,same,total,sum,bill,
+    elapsed.calibrated key p budget input tracked eq credit debit zero endVol bill,?_⟩
+  have count := sum.checks
+  have done := trace.paid.counts
+  unfold measurementExtra
+  rw [sum.ticks]
+  omega
+end
+end v13_kernel

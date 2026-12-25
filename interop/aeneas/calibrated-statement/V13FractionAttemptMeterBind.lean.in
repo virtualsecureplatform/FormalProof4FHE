@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def Charged.liftRun (val : Result A) (cap : OracleLimits := 0) :
+    Charged cap A where
+  run := val
+  record := do
+    let x ← val
+    ok (x,[])
+  valid := by
+    intro out h
+    exact ⟨[],by rw [h]; rfl,.nil _⟩
+
+def Charged.reserve (cap : OracleLimits) (x : Charged a A) (le : a ≤ cap) :
+    Charged cap A where
+  run := x.run
+  record := x.record
+  valid := by
+    intro out h
+    obtain ⟨t,eq,small⟩ := x.valid h
+    exact ⟨t,eq,small.mono le⟩
+
+def Charged.step (first : Charged a A) (more : A → Charged b B) : Charged (a + b) B where
+  run := do
+    let x ← first.run
+    (more x).run
+  record := do
+    let (x,xs) ← first.record
+    let (y,ys) ← (more x).record
+    ok (y,xs++ys)
+  valid := by
+    intro out h
+    obtain ⟨x,one,last⟩ := (returnedBind ..).mp h
+    obtain ⟨xs,l,s⟩ := first.valid one
+    obtain ⟨ys,r,t⟩ := (more x).valid last
+    exact ⟨xs++ys,by rw [l,bind_tc_ok]; simp only [r,bind_tc_ok],s.append t⟩
+
+end
+end v13_kernel

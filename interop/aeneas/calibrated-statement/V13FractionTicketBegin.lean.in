@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+theorem BookAt.initial (entropy : List Bytes32) :
+    BookAt c maker retry b first (c.liveMemory (fun _ => .vacant) Start entropy ⟨b,false,emptyMeter⟩) [] := by
+  refine ⟨fun _ => none,fun _ => false,rfl,rfl,?_,.empty,le_rfl,?_,?_,?_⟩
+  · exact ⟨fun _ => none,rfl,FundedPrefix.empty b,by
+      change occupied (fun _ : Fin n => (none : Stored)) = 0
+      simp [occupied,activeCount],fun _ => by simp⟩
+  · simp [activeCount]
+    rfl
+  · simp
+  · simp [occupied,activeCount]
+
+theorem ProtectedRun.initial (entropy : List Bytes32) :
+    Limited (c.liveMemory (fun _ => .vacant) Start entropy ⟨b,false,emptyMeter⟩) := by
+  obtain ⟨v,flags,cache,mask,more⟩ :=
+    BookAt.initial c maker retry (b := b) (first := first) entropy
+  exact ⟨v,flags,[],cache,mask,more⟩
+
+/-- Every returning finite execution, including failed, exhausted or
+unavailable local calls, with arbitrary public and private responses. -/
+theorem ServiceConfig.returnsProtected (entropy : List Bytes32)
+    (run : c.beginHost b (limited maker) host Start entropy fuel state = ok (last,mem)) :
+    Limited mem := by
+  rw [beginHost,serviceStart,bind_tc_ok] at run
+  exact ProtectedRun.preserve c maker host retry (ProtectedRun.initial c maker retry entropy) run
+
+end
+end v13_kernel

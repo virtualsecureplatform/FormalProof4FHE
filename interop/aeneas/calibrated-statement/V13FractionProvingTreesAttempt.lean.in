@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (packet : Packet)
+local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+local notation "Own" => SpongeSpec.Frame.treeStages fr t p built cpu tmp dst idx salt packet
+/-- The complete result includes both failure paths and the published
+bytes on success. No successful transcript is assumed. -/
+theorem SpongeSpec.Frame.treeAttempt (x : Unit × ProofCoins) :
+    control.attempt Own x = control.attempt Stages x := by
+  unfold control.attempt
+  apply carryThrough (fr.treeGates t p built cpu tmp dst idx salt packet x)
+  rintro (_|⟨g,out⟩)
+  · rfl
+  apply carryThroughAt (fr.treeCombine t p built cpu tmp dst idx salt packet g out)
+  rintro (_|⟨folded,mode⟩) hit
+  · rfl
+  have live := combinedLength Online tmp dst _ _ hit
+  apply carryThrough (fr.treeRounds t p built cpu tmp dst idx salt packet folded live)
+  rintro (_|finalRound)
+  · rfl
+  exact publishedTrees (w := WorldAt) tmp idx salt finalRound mode
+end
+end v13_kernel

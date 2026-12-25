@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair)
+
+def builtKey (w : World) : groups.Key :=
+  ⟨groupArray t p .Blind w 16#usize, groupArray t p .Switch w 13#usize⟩
+
+def builtJob (w : World) : groups.Job :=
+  ⟨planGroups t p w, groupArray t p .Rotation w 18#usize, groupArray t p .Switching w 25#usize⟩
+
+def groupRoot (w : World) (k : Tree) := baseArray (trees t p w k)
+
+structure KeyWork {D : Type} (ops : ForkOracle D) (domain : D)
+    (t : Trusted) (p : Pair) (w : World) : Prop where
+  blind : GroupRun ops domain t p w (keyGroups t p w) .Blind noGroups 16#usize 183 16
+  switch : GroupRun ops domain t p w (keyGroups t p w) .Switch noGroups 13#usize 179 13
+
+structure JobWork {D : Type} (ops : ForkOracle D) (domain : D)
+    (t : Trusted) (p : Pair) (w : World) : Prop where
+  plan : GroupRun ops domain t p w (jobGroups t p w) .Plan noGroups 23#usize 183 23
+  rotation : GroupRun ops domain t p w (jobGroups t p w) .Rotation (planPrefix t p w) 18#usize 183 2
+  switching : GroupRun ops domain t p w (jobGroups t p w) .Switching noGroups 25#usize 179 25
+
+include access in
+theorem keyWorkExact : KeyWork ops domain t p w := by
+  obtain ⟨blind,switch,_⟩ := allGroupSources (w := w) t p
+  exact ⟨groupEmpty (n := 16#usize) access blind,groupEmpty (n := 13#usize) access switch⟩
+
+include access in
+theorem jobWorkExact : JobWork ops domain t p w := by
+  obtain ⟨_,_,plan,rotation,switching⟩ := allGroupSources (w := w) t p
+  have run := groupRun (n := 18#usize) access rotation (planPrefixAgrees t p)
+  rw [planPrefixLength] at run
+  exact ⟨groupEmpty (n := 23#usize) access plan,run,groupEmpty (n := 25#usize) access switching⟩
+
+variable {t p}
+
+theorem KeyWork.built (h : KeyWork ops domain t p w) :
+    groups.key ops domain groupHeaders (groupRoot t p w .Blind) (groupRoot t p w .Switch) =
+      ok (some (builtKey t p w)) := by
+  have b := h.blind.fill
+  have s := h.switch.fill
+  unfold keyGroups at b s
+  simp only [groups.key,groupRoot,Array.to_slice_mut,lift,bind_tc_ok,← groupBlank.eq_def,← noGroups.eq_def,b,s,
+    ↓reduceIte,groupRestore]
+  rfl
+
+theorem JobWork.built (h : JobWork ops domain t p w) :
+    groups.job ops domain groupHeaders (groupRoot t p w .Witness) (groupRoot t p w .Flags)
+      (groupRoot t p w .Coefficients) (groupRoot t p w .Borrows) = ok (some (builtJob t p w)) := by
+  have a := h.plan.fill
+  have b := h.rotation.fill
+  have c := h.switching.fill
+  unfold jobGroups at a b c
+  have cut := planPrefixAccess (w := w) t p
+  unfold planGroups at cut
+  simp only [groups.job,groupRoot,Array.to_slice_mut,lift,bind_tc_ok,← groupBlank.eq_def,← noGroups.eq_def,
+    a,b,c,↓reduceIte,groupRestore,cut]
+  rfl
+
+end
+end v13_kernel

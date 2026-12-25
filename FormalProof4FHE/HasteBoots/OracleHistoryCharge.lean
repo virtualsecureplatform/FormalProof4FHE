@@ -75,7 +75,7 @@ theorem average_bound {A : Type} {past : World → Execution A} (replay : Replay
       funext history
       rw [Measure.restrict_apply measurable, Set.inter_comm]
     _ ≤ ∑' history : Histories past, rate * ∫⁻ world, score world ∂law.restrict (fiber past history) :=
-      ENNReal.tsum_le_tsum localBound
+      tsum_le_tsum localBound
     _ = rate * ∫⁻ world, score world ∂law := by
       rw [ENNReal.tsum_mul_left, ← lintegral_sum_measure, ← law_sum_fibers replay]
 
@@ -96,9 +96,9 @@ theorem average_risk_bound {A : Type} {past : World → Execution A} (replay : R
       funext history
       rw [Measure.restrict_apply measurable, Set.inter_comm]
     _ ≤ ∑' history : Histories past, (risk history + rate * ∫⁻ world, score world ∂law.restrict (fiber past history)) :=
-      ENNReal.tsum_le_tsum localBound
+      tsum_le_tsum localBound
     _ = _ := by
-      rw [ENNReal.tsum_add, ENNReal.tsum_mul_left, ← lintegral_sum_measure, ← law_sum_fibers replay]
+      rw [Summable.tsum_add CompleteLattice.summable CompleteLattice.summable, ENNReal.tsum_mul_left, ← lintegral_sum_measure, ← law_sum_fibers replay]
 
 /-- Measurability of a continuation selected from the entire past follows
 from the countable partition and each branch's replay certificate. -/

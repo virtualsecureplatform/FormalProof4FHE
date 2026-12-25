@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirOtp (Memory)
+noncomputable section
+
+/-- Count continuing updates. Each invocation also makes one terminating check. -/
+inductive HistogramPath {B : Type}
+    (body : AuxWords → Usize → Result (ControlFlow (AuxWords × Usize) B)) :
+    AuxWords → Usize → B → ℕ → Prop
+  | stop {row i out} (halt : body row i = ok (done out)) : HistogramPath body row i out 0
+  | more {row i next j out n} (step : body row i = ok (cont (next,j)))
+      (tail : HistogramPath body next j out n) : HistogramPath body row i out (n+1)
+
+theorem histogramRun {B : Type}
+    {body : AuxWords → Usize → Result (ControlFlow (AuxWords × Usize) B)}
+    {row i out n} (path : HistogramPath body row i out n) :
+    loop (fun (a,b) => body a b) (row,i) = ok out := by
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+def HistogramRow (row : AuxWords) (f : Memory) :=
+  ∀ j < 32768, laneAt row j = encodeWord (f j)
+
+theorem histogramMemory (f : Memory) : HistogramRow (bankMemory f 32768#usize) f := by
+  intro j lt
+  simp only [laneAt,bankMemory,List.getElem?_ofFn,dite_eq_left (show j < (32768#usize).val from lt),
+    Option.getD_some]
+
+private theorem histogramRead {row : AuxWords} {f : Memory} (valid : HistogramRow row f)
+    (i : Usize) (lt : i.val < 32768) :
+    Array.index_usize row i = ok (encodeWord (f i.val)) := by
+  have fit : i.val < row.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨x,run,value⟩ := WP.spec_imp_exists (Array.index_usize_spec row i fit)
+  rw [run,value,← valid i.val lt,laneAt,List.getElem?_eq_getElem fit,Option.getD_some]
+
+private theorem histogramWrite {row : AuxWords} {f : Memory} (valid : HistogramRow row f)
+    (i : Usize) (lt : i.val < 32768) (g : Memory) (same : ∀ j, i.val ≠ j → g j = f j) :
+    ∃ out, Array.update row i (encodeWord (g i.val)) = ok out ∧ HistogramRow out g := by
+  have fit : i.val < row.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨out,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec row i (encodeWord (g i.val)) fit)
+  refine ⟨_,run,?_⟩
+  intro j hj
+  rw [laneAt,Array.set_val_eq,List.getElem?_set]
+  by_cases eq : i.val = j
+  · subst j
+    rw [ite_eq_left rfl,ite_eq_left fit,Option.getD_some]
+  rw [ite_eq_right eq,same j eq]
+  exact valid j hj
+
+def histogramStart (mem tail : Memory) (off width j : ℕ) :=
+  if j < width then mem (off+j) else tail j
+
+private theorem histogramPrefix (mem tail : Memory) (aux : AuxWords) (read : HistogramRow aux mem)
+    (off width : Usize) (bound : off.val + width.val ≤ 32768)
+    (row : AuxWords) (i : Usize) (le : i.val ≤ width.val)
+    (inv : HistogramRow row (histogramStart mem tail off.val i.val)) :
+    ∃ out, HistogramPath (histogram_init_loop.body aux off width) row i out (width.val-i.val) ∧
+      HistogramRow out (histogramStart mem tail off.val width.val) := by
+  induction rem : width.val-i.val generalizing i row with
+  | zero =>
+    have eq : i.val = width.val := by omega
+    rw [eq] at inv
+    refine ⟨row,.stop ?_,inv⟩
+    simp only [histogram_init_loop.body,ite_eq_right (show ¬ i < width from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : i.val < width.val := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := i) (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨u,eu,vu⟩ := histogramWrite inv i (by omega) (histogramStart mem tail off.val j.val)
+      (by intro k ne; unfold histogramStart; simp only [show (k < j.val) = (k < i.val) by apply propext; omega])
+    obtain ⟨out,path,post⟩ := ih u j (by omega) vu (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    have readp := histogramRead read p (by omega)
+    rw [histogramStart,ite_eq_left (show i.val < j.val by omega),← vp] at eu
+    simp only [histogram_init_loop.body,ite_eq_left (show i < width from lt),ep,readp,eu,ej,bind_tc_ok]
+
+theorem histogramInitExact (mem tail : Memory) (off width : Usize)
+    (bound : off.val + width.val ≤ 32768) :
+    let aux := bankMemory mem 32768#usize
+    let row := bankMemory tail 32768#usize
+    ∃ out, histogram_init row aux off width = ok out ∧
+      HistogramPath (histogram_init_loop.body aux off width) row 0#usize out width.val ∧
+      HistogramRow out (histogramStart mem tail off.val width.val) := by
+  have start : histogramStart mem tail off.val (0#usize).val = tail := by
+    funext j
+    exact ite_eq_right (Nat.not_lt_zero _)
+  obtain ⟨out,path,post⟩ := histogramPrefix mem tail _ (histogramMemory mem) off width bound
+    (bankMemory tail 32768#usize) 0#usize (Nat.zero_le _) (by rw [start]; exact histogramMemory tail)
+  rw [show (0#usize).val = 0 by rfl,Nat.sub_zero] at path
+  exact ⟨out,histogramRun path,path,post⟩
+
+end
+end v13_kernel

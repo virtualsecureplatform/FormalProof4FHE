@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable (pending : S) (left right : U128) (item : Measurement)
+include spec linked in
+/-- If a prefix exhausted its fuel, resuming gives the exact same
+receipt as the uninterrupted run. In particular the checked sum succeeds. -/
+theorem ServiceConfig.measuredSplit
+    (width : left.val + right.val = budget.val)
+    (full : lhs.ticks.toCounts.total = left.val)
+    (before : c.measurePort ops state left source p start = ok ((some pending,lhs),mid))
+    (whole : BillPort = ok ((answer,receipt),finish)) :
+    ∃! invoice, c.measurePort ops pending right source p mid = ok ((answer,invoice),finish) ∧
+      lhs.checked_sum invoice = ok (some receipt) := by
+  obtain ⟨invoice,step⟩ := c.measuredSuffix ops spec state budget answer arr source linked p
+    start finish receipt mid lhs pending left right width before whole
+  refine ⟨invoice,⟨step,?_⟩,?_⟩
+  · have chain : MeasuredCalls c ops source p start state [(left,lhs),(right,invoice)]
+        answer finish := .more before (.last step)
+    obtain ⟨actual,total,_,got,record,_,joined⟩ := chain.combined c ops spec budget arr
+      source linked p (by rw [receiptFuelCons,receiptFuelOne,width])
+    have eq : actual = receipt := congrArg (fun z => z.1.2) (Result.ok.inj (got.symm.trans whole))
+    subst actual
+    obtain ⟨_,prior,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ before
+    obtain ⟨_,later,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ step
+    exact joined.fullPrefix budget receipt lhs invoice left right total answer.isSome width
+      full prior.paid.decoded later.paid.decoded record.paid.decoded
+  intro other h
+  exact congrArg (fun z => z.1.2) (Result.ok.inj (h.1.symm.trans step))
+end
+end v13_kernel

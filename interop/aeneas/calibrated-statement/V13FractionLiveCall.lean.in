@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+variable {op : ClientAction S} {e : ClientEvent n} {last : S} {y : Sessions n}
+    (next : S → Roster n → MonitorTree n)
+
+theorem ClientCall.spend (known : c.consistent z)
+    (call : ClientCall c z b op e last y r) :
+    r.val + e.paid.fee = b.val ∧ r.val + 2 ≤ b.val := by
+  obtain ⟨f,same,h⟩ := ClientCall.project c z b op known call
+  have p := SessionStep.debit c known (RemoteCall.step _ _ _ _ h)
+  rw [← (paidCorrespondence same).1] at p
+  have lb : 2 ≤ e.paid.fee := by cases e.paid <;> simp only [PaidCall.fee] <;> decide
+  exact ⟨p,(Nat.add_le_add_left lb _).trans_eq p⟩
+
+include hj in
+theorem monitorRemote (act : Cmd ClientRequest) (k : PeerReply → S) :
+    observeAction D (roster z) (.client (.execute j act k)) next =
+      remotePlan i D (roster z) (clientCommand act) (fun val => next (k val)) := by
+  have hi : j.val < n := hj.symm ▸ i.isLt
+  simp only [observeAction,dite_eq_left hi,show (⟨j.val,hi⟩ : Fin n) = i from Fin.ext hj]
+
+include hj in
+theorem monitorPrepare (k : Option ServiceRequest → S) :
+    observeAction D (roster z) (.prepare j k) next =
+      localPlan i D (roster z) (fun val => next (k val)) := by
+  have hi : j.val < n := hj.symm ▸ i.isLt
+  simp only [observeAction,dite_eq_left hi,show (⟨j.val,hi⟩ : Fin n) = i from Fin.ext hj]
+
+theorem ClientCall.observed (key : FixedPublic c.trusted) (known : c.enabled z)
+    (call : ClientCall c z b op e last y r)
+    (h : c.coveredBy z v b (observeAction D (roster z) (.client op) next)) :
+    c.enabled y ∧ c.coveredBy y v r (next last (roster y)) := by
+  have billed := (ClientCall.spend c z b r known.1 call).2
+  cases call with
+  | ask msg size k rem paid =>
+    exact ⟨known,c.observeRead z v b r (octets msg.val) size.val
+      (fun val => next (k val) (roster z)) h billed⟩
+  | execute idx slot eq act k rem rep paid =>
+    rw [monitorRemote c z slot idx eq next act k] at h
+    have obs := c.paidObservation z slot idx eq b r act rep known.1 paid
+    exact c.hostRemote z slot v b r (fun val => next (k val)) rep
+      (clientCommand act) key known obs h billed
+
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+
+structure CoefficientRows (original : Fin n → Acc) (rows : Slice ProductPair) : Prop where
+  length : rows.val.length = n
+  cells : ∀ j, ∃ x, rows.val[j.val]? = some x ∧ ProductRows x (original j)
+
+structure CoefficientKey (pk : Key) (blind switch : Slice ProductPair) : Prop where
+  blind : CoefficientRows (flatControl pk) blind
+  switching : CoefficientRows (flatSwitch pk) switch
+
+def coefficientCell (rows : Slice ProductPair) (j : ℕ) : ProductPair :=
+  rows.val[j]?.getD (packPair 0)
+
+theorem coefficientAt {j : ℕ} (lt : j < rows.val.length) :
+    rows.val[j]? = some (coefficientCell rows j) := by
+  simp only [coefficientCell,List.getElem?_eq_getElem lt,Option.getD_some]
+
+theorem CoefficientRows.shape (known : CoefficientRows original rows) : KeyMatrix rows n := by
+  refine ⟨known.length,fun j _ x get => ?_⟩
+  have lt : j < n :=
+    (List.getElem?_eq_some_iff.mp get).choose.trans_eq known.length
+  obtain ⟨w,atJ,a,b,rfl,l,r⟩ := known.cells ⟨j,lt⟩
+  have eq : x = productPair a b := Option.some.inj (get.symm.trans atJ)
+  exact ⟨a,b,eq,l.length,r.length⟩
+
+theorem KeyShape.coefficients (valid : KeyShape pair) : ProductRows pair (pairValue pair) := by
+  obtain ⟨a,b,rfl,l,r⟩ := valid
+  exact ⟨a,b,rfl,productRowOfLength l,productRowOfLength r⟩
+
+theorem KeyMatrix.read (known : KeyMatrix rows n) :
+    CoefficientRows (fun i : Fin n => pairValue (coefficientCell rows i.val)) rows := by
+  refine ⟨known.1,fun j => ?_⟩
+  have get := coefficientAt (rows := rows) (j := j.val) (j.isLt.trans_eq known.1.symm)
+  exact ⟨_,get,(known.2 _ (Nat.zero_le _) _ get).coefficients⟩
+
+theorem CoefficientRows.value (known : CoefficientRows original rows) (j : Fin n) :
+    pairValue (coefficientCell rows j.val) = original j := by
+  obtain ⟨x,get,h⟩ := known.cells j
+  rw [coefficientCell,get,Option.getD_some,h.value]
+
+end
+end v13_kernel

@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (Req Rep heights rep baseAt)
+open WhirHonestEntries (Input)
+open WhirOtp (Memory)
+open scoped Classical
+noncomputable section
+
+abbrev LookupCell (s : Setup) := Req s.keys × MatrixFold.Cube (s.layers+1)
+variable {s : Setup} (x : Input s)
+
+def lookupActive (c : LookupCell s) :=
+  (FlatMatrixFold.index _ c.2).val < x.logical c.1
+
+def lookupBin (c : LookupCell s) :=
+  baseAt (heights s.keys) (rep s.keys c.1) +
+    (s.keys.get c.1).table.idxOf (x.raw c.1 c.2)
+
+def activeCells := (Finset.univ : Finset (LookupCell s)).filter (lookupActive x)
+def lookupBins := (activeCells x).toList.map (lookupBin x)
+
+private theorem lookupPick (c : LookupCell s) (live : lookupActive x c) :
+    (s.keys.get c.1).table.idxOf (x.raw c.1 c.2) < heights s.keys (rep s.keys c.1) := by
+  rw [heights,WhirLookupLayout.matched]
+  exact List.idxOf_lt_length_of_mem (x.member c.1 c.2 live)
+
+theorem lookupBinBound (j : ℕ) (h : j ∈ lookupBins x) :
+    j < WhirLookupLayout.length s.keys := by
+  obtain ⟨c,mem,rfl⟩ := List.mem_map.mp h
+  have live := (Finset.mem_filter.mp (Finset.mem_toList.mp mem)).2
+  exact (Nat.add_lt_add_left (lookupPick x c live) _).trans_le (WhirLookupLayout.within _ _)
+
+private theorem lookupBinEq (c : LookupCell s) (live : lookupActive x c)
+    (g : Rep s.keys) (k : Fin (heights s.keys g)) :
+    lookupBin x c = baseAt (heights s.keys) g + k.val ↔
+      rep s.keys c.1 = g ∧ (s.keys.get c.1).table.idxOf (x.raw c.1 c.2) = k.val := by
+  constructor
+  · intro eq
+    let e := finSigmaFinEquiv (n := heights s.keys)
+    let a : Σ i, Fin (heights s.keys i) := ⟨rep s.keys c.1,⟨_,lookupPick x c live⟩⟩
+    have same : a = ⟨g,k⟩ := by
+      apply e.injective
+      apply Fin.ext
+      rw [show e = finSigmaFinEquiv from rfl,finSigmaFinEquiv_apply,finSigmaFinEquiv_apply]
+      exact eq
+    exact ⟨congrArg Sigma.fst same,congrArg (fun z => z.2.val) same⟩
+  rintro ⟨group,idx⟩
+  rw [lookupBin,group,idx]
+
+theorem lookupBinCount (g : Rep s.keys) (k : Fin (heights s.keys g)) :
+    binCount (lookupBins x) (baseAt (heights s.keys) g + k.val) =
+      WhirHonestCounts.count s.keys
+        (fun r u => lookupActive x (r,u))
+        (fun r u => (s.keys.get r).table.idxOf (x.raw r u)) g k.val := by
+  rw [binCount,lookupBins,List.map_map,← List.sum_toFinset _ (Finset.nodup_toList _),
+    Finset.toList_toFinset,activeCells,Finset.sum_filter,← Finset.univ_product_univ,
+    Finset.sum_product,WhirHonestCounts.count]
+  apply Finset.sum_congr rfl
+  intro r _
+  apply Finset.sum_congr rfl
+  intro u _
+  by_cases live : lookupActive x (r,u)
+  · simp only [Function.comp_apply,ite_true,lookupBinEq x _ live,live,true_and]
+  simp only [live,false_and,and_false,ite_false]
+
+theorem lookupRowExact (mem : Memory) :
+    addBins (histogramStart mem x.tail s.off (WhirLookupLayout.length s.keys)) (lookupBins x) =
+      WhirHonestEntries.row x mem := by
+  funext i
+  by_cases fit : i < WhirLookupLayout.length s.keys
+  · let e := finSigmaFinEquiv (n := heights s.keys)
+    obtain ⟨⟨g,k⟩,eq⟩ := e.surjective ⟨i,fit⟩
+    have atIndex : baseAt (heights s.keys) g + k.val = i := by
+      have same := congrArg Fin.val eq
+      rw [show e = finSigmaFinEquiv from rfl,finSigmaFinEquiv_apply] at same
+      exact same
+    subst i
+    rw [addBins,histogramStart,ite_eq_left fit,lookupBinCount]
+    have cell := WhirHonestCounts.cell s.keys
+      (fun r u => lookupActive x (r,u)) (fun r u => (s.keys.get r).table.idxOf (x.raw r u))
+      mem x.tail s.off g k
+    rw [← cell,add_comm,sub_add_cancel]
+    rfl
+  have zero : binCount (lookupBins x) i = 0 := by
+    unfold binCount
+    apply List.sum_eq_zero
+    intro v hv
+    obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hv
+    exact ite_eq_right (show j ≠ i by rintro rfl; exact fit (lookupBinBound x j hj))
+  rw [addBins,histogramStart,ite_eq_right fit,zero,add_zero,
+    WhirHonestEntries.row,WhirHonestCounts.memory,dite_eq_right fit]
+
+end
+end v13_kernel

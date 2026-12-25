@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open work (ServiceWork PrivateWork TransformWork OracleWork WorkBound)
+open mining (MiningWork)
+
+variable {T : Type} {cap : U64} (st : Capped T)
+    {w : ServiceWork} {pr : PrivateWork} {tr : TransformWork}
+    {mn : MiningWork} {fees : OracleWork} {invoice : WorkBound}
+
+theorem noCapReports (w : ServiceWork) :
+    retry.capped_work none w = ok none ∧
+    retry.capped_mining_work none w = ok none ∧
+    retry.capped_oracle_work none w = ok none ∧
+    retry.capped_work_bound none w = ok none := ⟨rfl,rfl,rfl,rfl⟩
+
+theorem samePublicReports {a b : Option RetryLimit} (h : retry.allowance a = retry.allowance b)
+    (w : ServiceWork) :
+    retry.capped_work a w = retry.capped_work b w ∧
+    retry.capped_mining_work a w = retry.capped_mining_work b w ∧
+    retry.capped_oracle_work a w = retry.capped_oracle_work b w ∧
+    retry.capped_work_bound a w = retry.capped_work_bound b w := by
+  simp only [retry.capped_work,retry.capped_mining_work,retry.capped_oracle_work,
+    retry.capped_work_bound,h,and_self]
+end
+end v13_kernel

@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (x : Raw n)
+  (t : Trusted) (v : Pads)
+  {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+  (cpu : PBSBackend) (ha hg : PackedWords) (db : Fin n → Option LocalJob)
+  (i : Fin n) (idx : U64) (hi : idx.val = i.val) (s : Bytes32)
+  (p : Pair) (req : ServiceRequest) (b r : U128)
+local notation "SlotAt" => session fit x i
+local notation "Online" => Prod.snd (Prod.snd SlotAt (Prod.fst SlotAt))
+local notation "SaltAt" => saltBytes (Prod.fst SlotAt)
+local notation "Svc" => preparedBackend (Prod.snd x) ha hg small db
+local notation "Issued" => some (p,Prod.fst SlotAt,register t v p SlotAt)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "SubmitCall" => step Svc t b idx s (store Issued) (Command.Submit req)
+
+variable (frozen : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+
+local notation "JobAt" => LocalSpec t p v SlotAt built cpu ha hg frozen plan code
+
+/-- A call on the wrong pair stops at the input check. A matching pair
+enters the bounded response verifier, even when its result is negative. -/
+structure DecisionSpec (decision : Bool) : Prop where
+  measured : pack p = req.inputs → ResponseRun Online frozen code
+    (responseAt Online ha hg frozen) req.output req.fields decision
+  verdict : decision = true ↔
+    pack p = req.inputs ∧ Envelope code frozen.finish Expected req.output req.fields ∧
+      ∃ q, reattach plan req.fields = some q ∧ WhirConcreteV13Protocol.verify t v p SlotAt q = bit true ∧
+        ExactRequest t p v SlotAt built cpu q req.fields
+
+include hi in
+theorem preparedSubmit (known : JobAt)
+    (taken : db i = some ⟨idx,SaltAt,frozen⟩)
+    (paid : U128.checked_sub b 110580000000001#u128 = some r) :
+    ∃ decision, SubmitCall = ok (some (r,.Decision decision),store Issued) ∧
+      DecisionSpec fit x t v built cpu ha hg i p req frozen plan code decision := by
+  by_cases eq : pack p = req.inputs
+  · obtain ⟨d,call,run,ok⟩ := LocalSpec.test t p v SlotAt built cpu ha hg frozen plan code known req
+    refine ⟨d,preparedDecision fit small x t v ha hg db i idx s p req b r d paid
+      (fun _ => ?_) (fun ne => (ne eq).elim),fun _ => run,?_⟩
+    · exact (installedCall fit small x db i idx hi req ha hg frozen taken).trans call
+    · exact ok.trans ⟨fun h => ⟨eq,h⟩,fun h => h.2⟩
+  · exact ⟨false,preparedDecision fit small x t v ha hg db i idx s p req b r false paid
+      (fun h => (eq h).elim) (fun _ => rfl),fun h => (eq h).elim,
+      fun h => (Bool.false_ne_true h).elim,fun h => (eq h.1).elim⟩
+
+end
+end v13_kernel

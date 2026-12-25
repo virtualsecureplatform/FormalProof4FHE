@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N) (base : Usize)
+  (z : K) (k : ℕ) (size : N.val = b.size) (off : base.val = b.off)
+  (small : b.size ≤ 25) (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+aliasRows b i))
+
+inductive AliasPath : SparseWords → Four → Usize → SparseWords → Four → ℕ → ℕ → Prop
+  | stop {x p i} (halt : aliasBody v base z (x,p,i) = ok (done (p,x))) :
+      AliasPath x p i x p 0 0
+  | more {t p i u q j x w n r h}
+      (step : aliasBody v base z (t,p,i) = ok (cont (u,q,j)))
+      (cost : AliasCharge z t u p q h)
+      (rest : AliasPath u q j x w n r) :
+      AliasPath t p i x w (n+1) (h+r)
+
+theorem AliasPath.run {x p i y q n r} (path : AliasPath v base z x p i y q n r) :
+    WriterLoop (aliasBody v base z) (x,p,i) (q,y) n := by
+  induction path with
+  | stop h => exact .stop h
+  | more h _ _ ih => exact .more h ih
+
+theorem aliasVisits (x : SourceId b) :
+    aliasRows b (x.val+1) = aliasRows b x.val + WhirUsedSources.arity b x := by
+  rw [aliasNext,WhirUsedSources.arity,Nat.zero_add]
+
+theorem aliasSmall (x : SourceId b) : WhirUsedSources.arity b x ≤ 4 := by
+  rw [WhirUsedSources.arity]
+  split <;> decide
+
+end
+end v13_kernel

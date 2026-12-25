@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed blocks)
+variable {S : Type} {ops : PrefixState S} {domain : S} {feed : S → U8 → S}
+
+def sameBytes (old msg : List U8) : ℕ :=
+  if msg.take old.length = old then old.length else 0
+
+def comparedBytes (old msg : List U8) : ℕ :=
+  if old.length ≤ msg.length then old.length else 0
+
+theorem byteSliceEq (x y : Slice U8) :
+    ∃ b, core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 x y = ok b ∧
+      (b = true ↔ x.val = y.val) := by
+  obtain ⟨b,run,okb⟩ := WP.spec_imp_exists (core.slice.cmp.PartialEqSlice.eq_homo_spec
+    core.cmp.PartialEqU8 x y (by
+      intro u v
+      change ok (decide (¬ u = v)) ⦃ b => b = true ↔ ¬ u = v ⦄
+      rw [WP.spec_ok]
+      exact decide_eq_true_iff))
+  refine ⟨b,run,okb.trans ?_⟩
+  constructor
+  · exact fun h => congrArg (fun z : Slice U8 => z.val) h
+  · intro h
+    cases x; cases y
+    congr
+
+theorem retainedExact (old msg : Slice U8) :
+    ∃ k, retained_prefix old msg = ok k ∧ k.val = sameBytes old.val msg.val ∧
+      k.val ≤ msg.val.length ∧ (k ≠ 0#usize → msg.val.take k.val = old.val) := by
+  by_cases too : Slice.len old > Slice.len msg
+  · have ne : msg.val.take old.val.length ≠ old.val := by
+      intro eq
+      have len := congrArg List.length eq
+      rw [List.length_take] at len
+      change old.val.length > msg.val.length at too
+      omega
+    refine ⟨0#usize,by rw [retained_prefix,ite_eq_left too],?_,Nat.zero_le _,by simp⟩
+    rw [sameBytes,ite_eq_right ne]; rfl
+  have le : old.val.length ≤ msg.val.length := le_of_not_gt too
+  obtain ⟨s,z,hs,es,_⟩ := splitCursor msg (Slice.len old) le
+  obtain ⟨b,hb,eq⟩ := byteSliceEq s old
+  change s.val = msg.val.take old.val.length at es
+  rw [es] at eq
+  cases b
+  · have ne := mt eq.mpr (by decide)
+    refine ⟨0#usize,?_,?_,Nat.zero_le _,by simp⟩
+    · simp only [retained_prefix,ite_eq_right too,hs,hb,bind_tc_ok,Bool.false_eq_true,ite_false]
+    · rw [sameBytes,ite_eq_right ne]; rfl
+  · have yes := eq.mp rfl
+    refine ⟨Slice.len old,?_,?_,le,fun _ => yes⟩
+    · simp only [retained_prefix,ite_eq_right too,hs,hb,bind_tc_ok,ite_true]
+    · rw [sameBytes,ite_eq_left yes]; rfl
+
+end
+end v13_kernel

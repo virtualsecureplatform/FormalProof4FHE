@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type} (publish : Q → B)
+    {src : Installer T P D Q V} {dst : Installer T X D B V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+theorem InstallerImage.prepare (h : InstallerImage image publish src dst) :
+    control.prepare dst account (registryImage image slots) entries j prover =
+      carryResult (fun x => (x.1.map publish,x.2))
+        (control.prepare src account slots entries j prover) := by
+  simp only [control.prepare]
+  split
+  · rfl
+  split
+  · rfl
+  apply carrySame
+  rintro ⟨entry,save⟩
+  split
+  · rfl
+  refine carryBind (installedImage image j slots) ?_
+  rintro (_|⟨i,p,s,d⟩)
+  · rfl
+  simp only [registrationImage,Option.map_some]
+  refine carryBind (h prover i p s d) ?_
+  rintro ⟨_|⟨q,v⟩,r⟩ <;> rfl
+
+theorem InstallerImage.install (h : InstallerImage image publish src dst) :
+    retry.install dst account (registryImage image slots) entries j policy prover =
+      carryResult (fun x => ((x.1.1.map publish,x.1.2),x.2))
+        (retry.install src account slots entries j policy prover) := by
+  cases policy with
+  | none =>
+    simp only [retry.install]
+    refine carryBind (h.prepare image j slots publish account entries prover) ?_
+    rintro ⟨_,_,_⟩
+    rfl
+  | some limit =>
+    simp only [retry.install,core.mem.replace]
+    have bound := h.capped image publish
+    refine carryBind (bound.prepare image j slots publish account entries
+      ⟨limit.used,limit.remaining,prover⟩) ?_
+    rintro ⟨_,_,_⟩
+    rfl
+end
+end v13_kernel

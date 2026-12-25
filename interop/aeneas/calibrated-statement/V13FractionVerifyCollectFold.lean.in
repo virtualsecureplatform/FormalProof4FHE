@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+
+
+open WhirProofRounds (Reply Queries)
+open WhirProofLoop (indexAt)
+
+open WhirSharedSumcheck (Shift State)
+open WhirProofLoop (advance)
+open WhirNativeFractionShiftTotals (claim claimZero claimStep claimEnd)
+
+variable {T H W : Usize} {b n : ℕ} (st : body.Stage H)
+    (state : State K) (u : WhirRound H T) (a : WhirProofLoop.Output H.val)
+    (pass : RoundRead b n st state u a) (small : T.val < 2^7)
+    (w : K) (d : ℕ) (f : Fin (2^b) → K)
+    (bits : Usize) (read : Usize → Result (Array Four W))
+local notation "Tr" => WhirProofLoop.Output.trace a
+local notation "Rep" => WhirProofLoop.Output.reply a
+local notation "Pkt" => (Representation.read (stageRep H) st)
+local notation "PostC" => advance (UScalar.val H) (WhirProofLoop.Stage.checks Pkt) Tr state
+local notation "Update" => WhirProofLoop.update w b (UScalar.val H) d (UScalar.val T)
+  (WhirProofLoop.Stage.msg Pkt) Rep f PostC
+local notation "Unique" => Queries.unique (WhirProofRounds.Reply.queries Rep)
+local notation "AtDraw" => indexAt b (UScalar.val T) (Queries.ordered (WhirProofRounds.Reply.queries Rep))
+local notation "G" => WhirProofRounds.Reply.gamma Rep
+
+local notation "IdsAt" => WhirRound.unique u
+local notation "Alphas" => WhirRound.alphas u
+local notation "ResultC" => bankCell (State.sigma (Shift.next Update G))
+
+def replyBody (ev : Four) (x : Vec Four × Usize) :
+    Result (ControlFlow (Vec Four × Usize) (Option Four)) := do
+  if x.2 < Vec.len IdsAt then
+    let cells ← read x.2
+    let pos ← Vec.index_usize IdsAt x.2
+    let value ← whir_fold whirField verifyScale whirDomain () cells bits pos Alphas
+    match value with
+    | none => ok (done none)
+    | some value =>
+      let v ← Vec.push x.1 value
+      let j ← x.2 + 1#usize
+      ok (cont (v,j))
+  else
+    let result ← whir_shift_claim whirField () u ev x.1
+    ok (done result)
+
+def PricedFolds (js : List ℕ) :=
+  ∀ j : Usize, j.val < js.length → ∃ cells pos,
+    read j = ok cells ∧ Vec.index_usize IdsAt j = ok pos ∧
+    whir_fold whirField verifyScale whirDomain () cells bits pos Alphas =
+      ok (some (replyCell f js j.val)) ∧
+    FoldCharges bits pos Alphas (cells,W,0#usize) (replyCell f js j.val) H.val (2^H.val-1)
+
+include pass in
+theorem collectFold (paid : PricedFolds u f bits read Unique)
+    (j : Usize) (v : Vec Four) (lt : j.val < (Unique).length)
+    (prior : v.val = writerList j.val (replyCell f Unique)) :
+    ∃ i y, i.val = j.val+1 ∧ replyBody u bits read st.ood (v,j) = ok (cont (y,i)) ∧
+      y.val = writerList i.val (replyCell f Unique) := by
+  obtain ⟨cells,pos,block,loc,run,_⟩ := paid j lt
+  have len : (IdsAt).val.length = (Unique).length := by
+    rw [← pass.indices,locationsOf,List.length_map]
+  have go : j < Vec.len IdsAt := lt.trans_eq len.symm
+  have room := lt_of_lt_of_le (show j.val < (IdsAt).val.length from go)
+    (show (IdsAt).val.length ≤ Usize.max from (IdsAt).property)
+  obtain ⟨y,push,eq⟩ := writerAppend v prior room
+  obtain ⟨i,inc,iv⟩ := openInc j room
+  refine ⟨i,y,iv,?_,by rw [iv]; exact eq⟩
+  simp only [replyBody,ite_eq_left go,block,loc,run,bind_tc_ok,push,inc]
+
+end
+end v13_kernel

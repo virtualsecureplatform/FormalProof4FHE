@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar loop cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {A B : Type} {w : World} {p : Check A} {s t : VerifyCap}
+    {prop : A → Prop} {prop' : B → Prop}
+
+/-- An oracle cost limit with a postcondition for successful runs.
+The limit includes all rejected prefixes. -/
+def RunCap (w : World) (p : Check A) (prop : A → Prop) (s : VerifyCap) :=
+  ∃ a ls, SeedRun w p a ls ∧ s.Within ls ∧ ∀ x, a = some x → prop x
+
+theorem RunCap.pure {x : A} (h : prop x) : RunCap w (.pure (some x)) prop s :=
+  ⟨_,[],rfl,⟨Nat.zero_le _,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _⟩,
+    fun _ eq => Option.some.inj eq ▸ h⟩
+
+theorem RunCap.none : RunCap w (.pure Option.none) prop s :=
+  ⟨_,[],rfl,⟨Nat.zero_le _,Nat.zero_le _,Nat.zero_le _,Nat.zero_le _⟩,
+    fun _ eq => nomatch eq⟩
+
+theorem RunCap.more {f : A → Check B} (first : RunCap w p prop s)
+    (tail : ∀ x, prop x → RunCap w (f x) prop' t) :
+    RunCap w (next p f) prop' (s.plus t) := by
+  obtain ⟨a,ls,run,limit,h⟩ := first
+  cases a with
+  | none => exact ⟨Option.none,ls,seedStop run,
+      BelowBill.raise limit (Nat.le_add_right ..) (Nat.le_add_right ..)
+        (Nat.le_add_right ..) (Nat.le_add_right ..),fun _ eq => nomatch eq⟩
+  | some x =>
+    obtain ⟨b,us,later,cost,good⟩ := tail x (h x rfl)
+    exact ⟨b,ls++us,seedJoin run later,BelowBill.add limit cost,good⟩
+
+theorem RunCap.bill {z ls} (h : RunCap w p prop s) (run : SeedRun w p z ls) :
+    s.Within ls := by
+  obtain ⟨a,k,eq,cost,_⟩ := h
+  have same : k = ls := congrArg Prod.snd (eq.symm.trans run)
+  exact same ▸ cost
+
+theorem scalarLimit (w : World) (pre tag : Input) :
+    RunCap w (scalar profile 9 tag pre)
+      (fun x => x.1.length = pre.length + (1296 + 2*tag.length))
+      (scalarCap (pre.length+tag.length)) := by
+  obtain ⟨z,ls,run⟩ : ∃ z ls, SeedRun w (scalar profile 9 tag pre) z ls := ⟨_,_,Prod.eta _ |>.symm⟩
+  have h : SeedRun w (scalar profile 9 tag pre) z ls := run
+  refine ⟨z,ls,h,scalarFee h,?_⟩
+  rintro ⟨u,x⟩ rfl
+  exact WhirNativeFractionTraffic.grow h
+
+end
+end v13_kernel

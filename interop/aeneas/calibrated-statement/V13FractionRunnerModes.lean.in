@@ -1,0 +1,54 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (l r : Slice ProductPair)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+local notation "API" => ServiceConfig.ownerStorage c ops l r engine fft scratch
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+def ServiceConfig.batchCall : BatchCall P := fun live fuel =>
+  runner.Session.advance (spongeRaw ops) (InspectFn) (MachineFn Q)
+    (ResumeFn PacketWords) saltSupply (c.ownerRegistry ops l r engine fft scratch)
+    (attachedKey factory) live () fuel
+
+local notation "Live" => ServiceConfig.batchCall c ops l r engine fft scratch inspect factory
+local notation "Old" => fun src => Journal.advance (API) src (spongeRaw ops)
+  (MachineFn Q) (InspectFn) (ResumeFn PacketWords)
+local notation "Straight" => ServiceConfig.ownerSerial c ops l r engine fft scratch factory
+local notation "Separate" => ServiceConfig.ownerIndexed c ops l r engine fft scratch factory
+
+theorem ServiceConfig.serialRestores :
+    Restores Streams.Serial (Live) ((Old) (Straight)) := by
+  rintro j owner stream fuel status ⟨store,t,reader⟩ next after paid last
+  change t = some after at last
+  subst t
+  unfold batchCall
+  simp only [runner.Session.advance,mountedBatch,core.option.Option.take]
+  simp only [ownerSerial,ownerStorage] at paid
+  erw [paid,bind_tc_ok]
+  rfl
+
+theorem ServiceConfig.indexedRestores :
+    Restores (fun s : Slice P => Streams.Indexed s) (Live) ((Old) (Separate)) := by
+  rintro j owner stream fuel status ⟨store,t,reader⟩ next after paid last
+  change t = some after at last
+  subst t
+  unfold batchCall
+  simp only [runner.Session.advance,mountedBatch,core.option.Option.take]
+  simp only [ownerIndexed,ownerStorage] at paid
+  erw [paid,bind_tc_ok]
+  rfl
+end
+end v13_kernel

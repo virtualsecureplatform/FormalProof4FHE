@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirNativeFractionSamples (sample)
+open Finset
+
+def fracTally (w : ℕ → K) (f : ℕ → Msg) (n : ℕ) : Samples :=
+  fun a l => ∑ j ∈ range n, w j * sample (f (2*j)) (f (2*j+1)) a l
+
+private theorem fracTallyStep (w : ℕ → K) (f : ℕ → Msg) (n : ℕ) :
+    fracTally w f (n+1) =
+      fun a l => w n * sample (f (2*n)) (f (2*n+1)) a l + fracTally w f n a l := by
+  funext a l
+  rw [fracTally,sum_range_succ,add_comm]
+  rfl
+
+private theorem fracAccumulate (p : Fin 2 → K) (w : K) (v : Fin 2 → K) :
+    lanes.fractions.accumulate (fracPair p) (bankCell w) (fracPair v) =
+      ok (fracPair (fun l => w*v l + p l)) := by
+  simp only [lanes.fractions.accumulate,fracPair,gateProductExact,decodeGateWord,bind_tc_ok]
+
+abbrev FracSampleState := FracPair × FracPair × FracPair × Usize
+
+def fracSampleState (v : Samples) (i : Usize) : FracSampleState :=
+  (fracPair (v 0),fracPair (v 1),fracPair (v 2),i)
+
+def fracSamplesBody (rows : Slice Square) (ws : Slice Four) (st : FracSampleState) :=
+  lanes.fractions.samples_loop.body rows ws st.1 st.2.1 st.2.2.1 st.2.2.2
+
+variable (rows : Slice Square) (ws : Slice Four) (f : ℕ → Msg) (w : ℕ → K)
+  (rep : WriterSlice rows (2*ws.val.length) (sentWords ∘ f))
+  (weights : WriterSlice ws ws.val.length (bankCell ∘ w))
+
+include rep weights
+
+private theorem fracSamplesLoop (i : Usize) (le : i.val ≤ ws.val.length) :
+    WriterLoop (fracSamplesBody rows ws) (fracSampleState (fracTally w f i.val) i)
+      (fracSamples (fracTally w f ws.val.length)) (ws.val.length-i.val) := by
+  induction rem : ws.val.length-i.val generalizing i with
+  | zero =>
+    have eq : i.val = ws.val.length := by omega
+    have last : ¬ i < Slice.len ws := by change ¬ i.val < ws.val.length; omega
+    apply WriterLoop.stop
+    simp only [fracSamplesBody,fracSampleState,lanes.fractions.samples_loop.body,
+      ite_eq_right last,eq]
+    rfl
+  | succ n ih =>
+    have cap : ws.val.length ≤ Usize.max := ws.property
+    have lt : i.val < ws.val.length := by omega
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨u,v,eu,lo,ev,hi⟩ := rep.both i (by omega)
+    refine .more ?_ (ih j (by omega) (by omega))
+    rw [vj,fracTallyStep]
+    simp only [fracSamplesBody,fracSampleState,lanes.fractions.samples_loop.body,
+      ite_eq_left (show i < Slice.len ws from lt),weights.read i lt,eu,lo,ev,hi,ej,
+      bind_tc_ok,Function.comp_apply,fractionNodeExact,fractionDifferenceExact,fracAccumulate]
+    rfl
+
+theorem fractionSamplesExact :
+    lanes.fractions.samples rows ws = ok (fracSamples (fracTally w f ws.val.length)) ∧
+    WriterLoop (fracSamplesBody rows ws) (fracSampleState 0 0#usize)
+      (fracSamples (fracTally w f ws.val.length)) ws.val.length := by
+  have path := fracSamplesLoop rows ws f w rep weights 0#usize (Nat.zero_le _)
+  have zero : fracTally w f (0#usize).val = 0 := by
+    funext a l
+    change fracTally w f 0 a l = (0:K)
+    simp [fracTally]
+  rw [zero] at path
+  refine ⟨?_,path⟩
+  have z : fracPair 0 = (emptyColumn,emptyColumn) := by
+    change (bankCell 0,bankCell 0) = _
+    rw [coreZero]
+  have st : fracSampleState 0 0#usize =
+      ((emptyColumn,emptyColumn),(emptyColumn,emptyColumn),(emptyColumn,emptyColumn),0#usize) :=
+    by simp only [fracSampleState,Pi.zero_apply,z]
+  rw [st] at path
+  exact path.run
+
+end
+end v13_kernel

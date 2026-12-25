@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open NativeTranscript (utf8)
+open TranscriptFrame (littleEndian)
+open WhirMultiProof (Raw Quartic raw quartic plain ext header)
+open WhirConcreteV13Profile (aux)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+variable {width : Usize} (r : U8) (i : U64)
+
+theorem readMapping {A B : Type} (c : Representation A B) (x : Array B width) :
+    List.ofFn ((arrayRep width c).read x) = x.val.map c.read := by
+  apply List.ext_getElem
+  · rw [List.length_ofFn,List.length_map,Array.length_eq]
+  · intro j _ _; rw [List.getElem_ofFn,List.getElem_map]; rfl
+
+theorem wordSeries (a : Array U64 width) :
+    Writes (fun v => emit_words v a 0#usize width) (width.val*8)
+      (WhirMultiProof.array raw ((arrayRep width rawRep).read a)) := by
+  have run := emitWordsExact a 0#usize width (Nat.zero_le _) le_rfl
+  rw [List.take_of_length_le (Array.length_eq a).le] at run
+  rw [WhirMultiProof.array,readMapping,List.flatMap_map]
+  exact run
+
+theorem quarticSeries (a : Four) :
+    Writes (fun v => do
+      let w ← emit_block v (core.num.U64.to_le_bytes 4#u64)
+      emit_words w a 0#usize 4#usize) 40 (quartic (scalarRep.read a)) := by
+  have run := (emitBlockExact (core.num.U64.to_le_bytes 4#u64)).seq (wordSeries a)
+  rw [word] at run
+  exact run
+
+theorem extensionSeries (v : Array Four width) :
+    Writes (fun z => ArrayArrayU644N.Insts.V13_kernelWhirLeaf.frame_loop v z 0#usize)
+      (width.val*40) (WhirMultiProof.array quartic ((arrayRep width scalarRep).read v)) := by
+  let part := fun a : Four => quartic (scalarRep.read a)
+  let action := ArrayArrayU644N.Insts.V13_kernelWhirLeaf.frame_loop.body v
+  have go : ∀ m p, ¬ p < width → action m p = ok (done m) := by
+    intro m p ge
+    simp only [action,ArrayArrayU644N.Insts.V13_kernelWhirLeaf.frame_loop.body,ite_eq_right ge]
+  have total := emitRange v width le_rfl 40 part action go
+  unfold WhirMultiProof.array
+  erw [readMapping,List.flatMap_map]
+  suffices h : Writes (fun z => loop (fun (w,p) => action w p) (z,0#usize)) ((width.val - (0#usize).val)*40)
+      (((v.val.take width.val).drop (0#usize).val).flatMap part) by
+    rw [List.take_of_length_le (Array.length_eq v).le] at h
+    exact h
+  refine total ?_ 0#usize (Nat.zero_le _)
+  intro j k lt next
+  let a := v.val[j.val]'(by rw [Array.length_eq]; exact lt)
+  refine ⟨_,quarticSeries a,?_⟩
+  intro b z step
+  obtain ⟨tmp,run,eq⟩ := WP.spec_imp_exists (Array.index_usize_spec v j
+    (by rw [Array.length,Array.length_eq]; exact lt))
+  have val : tmp = a := eq
+  rw [val] at run
+  simp only [action,ArrayArrayU644N.Insts.V13_kernelWhirLeaf.frame_loop.body,
+    ite_eq_left (show j < width from lt),lift,bind_tc_ok,run]
+  have pass := congrArg (fun x : Result (Vec U8) => do
+    let y ← x
+    let q ← j + 1#usize
+    ok (cont (y,q) : ControlFlow (Vec U8 × Usize) (Vec U8))) step
+  simp only [bind_assoc,bind_tc_ok,next] at pass
+  simp only [next,bind_tc_ok]
+  exact pass
+
+end
+end v13_kernel

@@ -1,0 +1,341 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript utf8 absorb)
+open TranscriptFrame (littleEndian)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open GoldRequest.Insts (V13_kernelPhaseMachine)
+noncomputable section
+
+private theorem goldCount (n : Usize) :
+    octets (core.num.U64.to_le_bytes (UScalar.cast .U64 n)).val = littleEndian 8 n.val := by
+  have small : n.val ≤ Usize.max := by scalar_tac
+  rw [word,UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U64.numBits by
+    rcases Usize.bounds_eq with h|h <;> rw [h] at small <;> scalar_tac)]
+
+private theorem goldLabel (label : Slice U8) :
+    Writes (fun v => Vec.extend_from_slice core.clone.CloneU8 v label)
+      label.val.length (octets label.val) := by
+  refine ⟨by rw [octets,List.length_map],?_⟩
+  intro v cap
+  obtain ⟨z,run,eq⟩ := appendCursor v label cap
+  exact ⟨z,run,by rw [eq]; simp only [octets,List.map_append]⟩
+
+private def goldPhase (t : Transcript) (label : Input) (count : ℕ) : NativeTranscript.FieldPhase :=
+  ⟨absorb t 4 label (littleEndian 16 goldilocksModulus ++ littleEndian 8 count),label,[]⟩
+
+theorem goldPending (v : Vec U8) (t : Transcript) (h : octets v.val = t.input)
+    (label : Slice U8) (count : Usize) (fit : v.val.length + label.val.length + 41 ≤ Usize.max) :
+    ∃ z, gold_pending v label count = ok z ∧
+      octets z.val = (goldPhase t (octets label.val) count.val).pending.input := by
+  have a := emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 count))
+  have b := (emitBlockExact (core.num.U128.to_le_bytes 18446744069414584321#u128)).seq a
+  have c := (emitBlockExact (core.num.U64.to_le_bytes 24#u64)).seq b
+  have d := (goldLabel label).seq c
+  have e := (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 (Slice.len label)))).seq d
+  have f := (emitBlockExact (Array.make 1#usize [4#u8])).seq e
+  obtain ⟨z,run,eq⟩ := f.2 v (by
+    change v.val.length + (1 + (8 + (label.val.length + (8 + (16 + 8))))) ≤ _
+    omega)
+  refine ⟨z,run,?_⟩
+  have modulus : octets (core.num.U128.to_le_bytes 18446744069414584321#u128).val =
+      littleEndian 16 goldilocksModulus := by decide +kernel
+  rw [eq,h,goldCount,goldCount,modulus,word]
+  simp only [goldPhase,absorb,TranscriptFrame.encode,TranscriptFrame.sized,
+    List.length_append,TranscriptFrame.littleEndian_length,List.append_assoc]
+  rw [show (octets label.val).length = label.val.length by rw [octets,List.length_map]]
+  rfl
+
+private def domain := utf8 "HasteBoots consumed field bytes v1"
+
+private theorem domainLength : domain.length = 34 := by decide +kernel
+
+private def receiptTag := Array.make 34#usize [
+  72#u8, 97#u8, 115#u8, 116#u8, 101#u8, 66#u8, 111#u8, 111#u8,
+  116#u8, 115#u8, 32#u8, 99#u8, 111#u8, 110#u8, 115#u8, 117#u8,
+  109#u8, 101#u8, 100#u8, 32#u8, 102#u8, 105#u8, 101#u8, 108#u8,
+  100#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 32#u8,
+  118#u8, 49#u8]
+
+private theorem tagExact : octets receiptTag.val = domain := by decide +kernel
+
+private theorem goldInit (v : Vec U8) (t : Transcript) (h : octets v.val = t.input)
+    (label : Slice U8) (count fuel : Usize)
+    (fit : v.val.length + label.val.length + 41 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max) :
+    ∃ z receipt, GoldRequest.new v label count fuel =
+      ok (some (.Begin ⟨z,0#usize,count,fuel⟩ receipt)) ∧
+      octets z.val = (goldPhase t (octets label.val) count.val).pending.input ∧
+      octets receipt.val = domain := by
+  have max : core.num.Usize.MAX.val = Usize.max := rfl
+  obtain ⟨a,ha,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 41#usize) (by rw [max]; change 41 ≤ _; omega))
+  rw [max] at va
+  change a.val = Usize.max - 41 at va
+  have small : (Slice.len label).val ≤ a.val := by change label.val.length ≤ _; omega
+  obtain ⟨b,hb,vb,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := a) (y := Slice.len label) small)
+  change b.val = a.val - label.val.length at vb
+  have room : ¬ Vec.len v > b := by change ¬ v.val.length > b.val; omega
+  obtain ⟨c,hc,vc,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 34#usize) (by rw [max]; change 34 ≤ _; omega))
+  rw [max] at vc
+  change c.val = Usize.max - 34 at vc
+  obtain ⟨d,hd,vd⟩ := WP.spec_imp_exists (Usize.div_spec c (y := 8#usize) (by decide))
+  change d.val = c.val / 8 at vd
+  have bound : ¬ fuel > d := by change ¬ fuel.val > d.val; omega
+  obtain ⟨z,go,eq⟩ := goldPending v t h label count fit
+  obtain ⟨r,run,tag⟩ := (emitBlockExact receiptTag).2 (Vec.new U8)
+    (by change 0 + 34 ≤ _; omega)
+  refine ⟨z,r,?_,eq,?_⟩
+  · unfold GoldRequest.new
+    simp only [ha,hb,hc,hd,bind_tc_ok,ite_eq_right (show ¬ Slice.len label > a from
+      Nat.not_lt.mpr small),room,bound,↓reduceIte,go]
+    change emit_block (Vec.new U8) receiptTag = ok r at run
+    change (do let x ← emit_block (Vec.new U8) receiptTag
+               ok (some (GoldRequest.Begin ⟨z,0#usize,count,fuel⟩ x))) = _
+    rw [run]
+    rfl
+  · rw [tag,tagExact]; rfl
+
+private theorem goldEnd (st : State) (r : GoldReads) (receipt : Vec U8)
+    (zero : r.remaining = 0#usize) (done : st.remaining = 0)
+    (msg : octets receipt.val = domain ++ st.phase.consumed) (n : ℕ) :
+    PhaseModel V13_kernelPhaseMachine (.Collect r receipt) (finalize st) (n+2) := by
+  simp only [finalize,done,↓reduceIte,NativeTranscriptProgram.finishField,
+    NativeTranscriptProgram.receipt,NativeTranscriptProgram.query,OracleProgram.bind]
+  unfold domain at msg
+  rw [← msg]
+  refine PhaseModel.issue (q := .Start receipt) (pending := .Digest receipt)
+    (k := fun _ => .read (octets receipt.val) 0 64 _) ?_ (fun _ => .Digest receipt)
+    (by intros; rfl) ?_
+  · simp only [V13_kernelPhaseMachine.next,zero,↓reduceIte,goldClone,bind_tc_ok]
+  intro v len
+  refine PhaseModel.issue (q := .Read receipt 0#usize 64#usize) (pending := .Done)
+    (k := _) rfl (fun _ => .Done) (by intros; rfl) ?_
+  intro a size
+  exact .finish rfl
+
+private theorem consumedStep (st : State) (a : Input) :
+    (advanceDraw st a).phase.consumed = st.phase.consumed ++ a := by
+  unfold advanceDraw
+  split <;> rfl
+
+private theorem goldDrive (n : ℕ) (st : State) (r : GoldReads) (receipt : Vec U8)
+    (rep : ValidDraw r st n) (msg : octets receipt.val = domain ++ st.phase.consumed)
+    (space : receipt.val.length + 8 * n ≤ Usize.max) :
+    PhaseModel V13_kernelPhaseMachine (.Collect r receipt)
+      (drive goldilocksModulus n st) (n+2) := by
+  induction n generalizing st r receipt with
+  | zero =>
+    rw [drive,collect,OracleProgram.bind]
+    by_cases done : st.remaining = 0
+    · exact goldEnd st r receipt (UScalar.eq_of_val_eq (rep.2.2.1.trans done)) done msg 0
+    have hr : r.remaining ≠ 0#usize := fun h => done (rep.2.2.1.symm.trans (congrArg UScalar.val h))
+    have hf : r.fuel = 0#usize := UScalar.eq_of_val_eq rep.2.2.2.1
+    rw [finalize,ite_eq_right done]
+    apply PhaseModel.finish
+    simp only [V13_kernelPhaseMachine.next,hr,↓reduceIte,
+      GoldReads.Insts.V13_kernelPhaseMachine.next,hf,bind_tc_ok]
+  | succ n ih =>
+    by_cases done : st.remaining = 0
+    · rw [drive,collect,ite_eq_left done,OracleProgram.bind]
+      exact goldEnd st r receipt (UScalar.eq_of_val_eq (rep.2.2.1.trans done)) done msg (n+1)
+    have hr : r.remaining ≠ 0#usize := fun h => done (rep.2.2.1.symm.trans (congrArg UScalar.val h))
+    have hf : r.fuel ≠ 0#usize := fun h => by
+      have eq := rep.2.2.2.1
+      rw [h] at eq
+      change 0 = _ at eq
+      omega
+    have advance (v : Vec U8) (len : v.val.length = 8) :
+        ∃ t w, V13_kernelPhaseMachine.resume (.Collect r receipt) (Vec.deref v) =
+          ok (.Collect t w) ∧ ValidDraw t (advanceDraw st (octets v.val)) n ∧
+          octets w.val = domain ++ (advanceDraw st (octets v.val)).phase.consumed ∧
+          w.val.length + 8 * n ≤ Usize.max := by
+      obtain ⟨t,go,valid⟩ := goldAdvance r st n rep done v len
+      obtain ⟨w,add,eq⟩ := appendCursor receipt (Vec.deref v)
+        (by change receipt.val.length + v.val.length ≤ _; omega)
+      change w.val = receipt.val ++ v.val at eq
+      refine ⟨t,w,?_,valid,?_,?_⟩
+      · simp only [V13_kernelPhaseMachine.resume,add,go,bind_tc_ok]
+      · rw [consumedStep,eq,← List.append_assoc,← msg]; exact List.map_append
+      · rw [eq,List.length_append]; omega
+    let _ : Nonempty GoldReads := ⟨r⟩
+    let _ : Nonempty (Vec U8) := ⟨receipt⟩
+    choose! step write run valid message room using advance
+    rw [drive,goldStep st done,OracleProgram.bind,← rep.1,← rep.2.1]
+    refine PhaseModel.issue (q := .Read r.message r.offset 8#usize)
+      (k := fun a => drive goldilocksModulus n (advanceDraw st a))
+      (pending := GoldRequest.Collect r receipt) ?_ (fun v => .Collect (step v) (write v)) ?_ ?_
+    · simp only [V13_kernelPhaseMachine.next,hr,↓reduceIte,
+        GoldReads.Insts.V13_kernelPhaseMachine.next,hf,goldClone,bind_tc_ok]
+    · intro v len; exact run v len
+    · intro v len
+      exact ih _ _ _ (valid v len) (message v len) (room v len)
+
+/-- The start and optional two-command receipt cost at most three
+commands beyond the trial fuel, even with arbitrary eight-byte replies. -/
+theorem goldRequest (v : Vec U8) (t : Transcript) (h : octets v.val = t.input)
+    (label : Slice U8) (count fuel : Usize)
+    (fit : v.val.length + label.val.length + 41 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max) :
+    ∃ r, GoldRequest.new v label count fuel = ok (some r) ∧
+      PhaseModel V13_kernelPhaseMachine r
+        (NativeFieldVector.request goldilocksModulus fuel.val t (octets label.val) count.val)
+        (fuel.val + 3) := by
+  obtain ⟨z,w,init,eq,tag⟩ := goldInit v t h label count fuel fit space
+  let st := NativeFieldVector.initial (goldPhase t (octets label.val) count.val) count.val
+  let reads : GoldReads := ⟨z,0#usize,count,fuel⟩
+  refine ⟨_,init,?_⟩
+  change PhaseModel _ _ (.start st.phase.pending.input (drive goldilocksModulus fuel.val st)) _
+  change octets z.val = st.phase.pending.input at eq
+  rw [← eq]
+  refine PhaseModel.issue (pending := .Begin reads w) (q := .Start z)
+    (k := fun _ => drive goldilocksModulus fuel.val st) ?_ (fun _ => .Collect reads w)
+    (by intros; rfl) ?_
+  · simp only [V13_kernelPhaseMachine.next,goldClone,bind_tc_ok]; rfl
+  intro a len
+  have size := congrArg List.length tag
+  rw [octets,List.length_map,domainLength] at size
+  exact goldDrive fuel.val st reads w
+    ⟨eq,rfl,rfl,rfl,by change 0 + 8 * fuel.val ≤ _; omega⟩
+    (by rw [tag]; exact (List.append_nil domain).symm) (by omega)
+
+private theorem pureTail {A B P : Type} {m : PhaseMachine P} {s : P}
+    {p : OracleProgram.Program A} {n : ℕ} (rel : PhaseModel m s p n)
+    (f : A → OracleProgram.Program B) (pure : ∀ a, ∃ b, f a = .pure b) :
+    PhaseModel m s (OracleProgram.bind p f) n := by
+  induction rel with
+  | @finish s a n done =>
+    obtain ⟨b,eq⟩ := pure a
+    rw [OracleProgram.bind,eq]
+    exact .finish done
+  | @issue s pending q k n ask advance go next ih =>
+    have eq : OracleProgram.bind (commandProgram q k) f =
+        commandProgram q (fun a => OracleProgram.bind (k a) f) := by
+      cases q <;> rfl
+    rw [eq]
+    exact .issue ask advance go ih
+
+open NativeRootMessage (Digest)
+
+def scalarPrefix : Input :=
+  (NativeExtensionRequest.prepare
+    (TypedFieldRequest.prepare ⟨[],fun _ => 0⟩ .scalar) 4 7).input
+
+/-- The fixed descriptor is supplied by the Lean fixture. Only the oracle
+queries and their observations are in scope here, not the returned scalar. -/
+theorem goldScalar (v : Vec U8) (pr : Digest) (label : Slice U8) (fuel : Usize)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fit : v.val.length + label.val.length + 1199 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max) :
+    ∃ r, gold_scalar v descriptor label fuel = ok (some r) ∧
+      PhaseModel V13_kernelPhaseMachine r
+        (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val))
+        (fuel.val + 3) := by
+  let t := NativeExtensionRequest.prepare
+    (TypedFieldRequest.prepare ⟨octets v.val,pr⟩ .scalar) 4 7
+  obtain ⟨a,ha,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 1158#usize) (by change 1158 ≤ Usize.max; omega))
+  change a.val = Usize.max - 1158 at va
+  have room : ¬ Vec.len v > a := by change ¬ v.val.length > a.val; omega
+  obtain ⟨w,run,eq⟩ := (emitBlockExact descriptor).2 v (by change v.val.length + 1158 ≤ _; omega)
+  have size := congrArg List.length eq
+  simp only [octets,List.length_map,List.length_append,Array.length_eq] at size
+  change w.val.length = v.val.length + 1158 at size
+  have prepared : octets w.val = t.input := by
+    rw [eq,prefixEq]
+    simp only [t,scalarPrefix,NativeExtensionRequest.prepare_input,TypedFieldRequest.prepare,
+      NativeTranscript.appendBytes,absorb,List.nil_append,List.append_assoc]
+  obtain ⟨r,start,model⟩ := goldRequest w t prepared label 4#usize fuel (by omega) space
+  refine ⟨r,?_,?_⟩
+  · change emit_block v descriptor = ok w at run
+    simp only [gold_scalar,ha,bind_tc_ok,room,↓reduceIte,run,start]
+  · unfold WhirForkExecution.scalar
+    apply pureTail model
+    intro x
+    cases x with
+    | suspended => exact ⟨_,rfl⟩
+    | finished =>
+      dsimp only [WhirForkExecution.guard]
+      split <;> exact ⟨_,rfl⟩
+
+open WhirHonestPhaseReplay (Log)
+open WhirLookupRegistration (monitor)
+open WhirSharedMachine (asDigest)
+
+private theorem vectorAnswer (bs : Input) (n : Usize) (size : bs.length = n.val) :
+    ∃ v : Vec U8, v.val.length = n.val ∧ octets v.val = bs := by
+  let data := bs.map (fun b => (⟨⟨b⟩⟩ : U8))
+  have len : data.length = n.val := by simp only [data,List.length_map,size]
+  refine ⟨⟨data,by rw [len]; scalar_tac⟩,len,?_⟩
+  change octets data = bs
+  simp only [octets,data,List.map_map]
+  exact List.map_id _
+
+/-- A phase bound covers every path through arbitrary record bytes,
+including the first truncated command. -/
+theorem phaseWork {P A : Type} {m : PhaseMachine P} {s : P} {p : OracleProgram.Program A}
+    {n : ℕ} (model : PhaseModel m s p n) (bs : Input) (record : Log → A → Log) :
+    replayWork (monitor p record) bs ≤ n := by
+  induction model generalizing bs record with
+  | finish => simp only [monitor,replayWork,Nat.zero_le]
+  | @issue s pending q k n ask advance go next ih =>
+    cases q with
+    | Start x =>
+      rw [commandProgram,monitor,replayWork]
+      exact Nat.succ_le_succ (ih (Vec.new U8) rfl bs (fun l => record (.start (octets x.val) :: l)))
+    | Read x i w =>
+      rw [commandProgram,monitor,replayWork]
+      apply Nat.succ_le_succ
+      split
+      · rename_i enough
+        obtain ⟨v,len,eq⟩ := vectorAnswer (bs.take w.val) w
+          (by rw [List.length_take,Nat.min_eq_left enough])
+        rw [← eq]
+        exact ih v len _ _
+      · exact Nat.zero_le _
+    | Hash x =>
+      rw [commandProgram,monitor,replayWork]
+      apply Nat.succ_le_succ
+      split
+      · obtain ⟨v,len,eq⟩ := vectorAnswer (List.ofFn (asDigest (bs.take 64))) 64#usize
+          (by rw [List.length_ofFn]; rfl)
+        rw [← eq]
+        exact ih v len _ _
+      · exact Nat.zero_le _
+
+open Monitor.Insts (V13_kernelCollectorUsizeVecU8L)
+
+/-- On a separate scalar record the extracted monitor spends at most
+fuel plus three commands and preserves the observed log on success. -/
+theorem goldScalarReplay {B : Type} (v : Vec U8) (pr : Digest) (label : Slice U8)
+    (fuel : Usize) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix)
+    (fit : v.val.length + label.val.length + 1199 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (r : GoldRequest) (init : gold_scalar v descriptor label fuel = ok (some r))
+    (reserveOne : Entries → Result (Option Entries))
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B)
+    (available : ∀ xs : Entries, xs.val.length < fuel.val + 3 → reserveOne xs = ok (some xs))
+    (empty : Entries) (start : empty.val = []) (b left : U64) (out : Option Entries)
+    (hit : replay_payload (V13_kernelCollectorUsizeVecU8L V13_kernelPhaseMachine
+      (reserveEntries reserveOne)) alloc suffix buf (.Ready r empty) b = ok (out,left)) :
+    let p := WhirHonestPhaseReplay.log
+      (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val))
+    left.val ≤ b.val ∧ b.val - left.val ≤ fuel.val + 3 ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map observations,left) ∧ left.val = b.val - replayWork p bs) := by
+  obtain ⟨t,go,model⟩ := goldScalar v pr label fuel descriptor prefixEq fit space
+  have same := Option.some.inj (Result.ok.inj (init.symm.trans go))
+  subst t
+  have run := monitoredReplay V13_kernelPhaseMachine reserveOne alloc reliable mem
+    s pub suffix roots rs bs opened buf r _ _ model (by omega) available empty start b
+  rw [hit] at run
+  exact monitoredDebits observations _ bs reliable b left out _ (phaseWork model bs (fun xs _ => xs)) run
+
+end
+end v13_kernel

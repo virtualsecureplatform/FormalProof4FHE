@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+/-- Oracle input, next unread offset, receipt input. All three
+dictionaries below consult the very same world. -/
+structure GameStream where
+  input : Input
+  offset : ℕ
+  receipt : Input
+
+def gameXof : LiveXof World GameStream where
+  «open» _ msg tag := ok ⟨octets msg.val,0,octets tag.val⟩
+  trial w s := ok (oracleArray 8#usize w s.input s.offset,{ s with offset := s.offset + 8 })
+  absorb _ s a := ok { s with receipt := s.receipt ++ octets a.val }
+  digest w s := ok (oracleArray 64#usize w s.receipt 0)
+
+def gameStreamSpec (w : World) : StreamSpec gameXof w w where
+  tracks s input off data := s = ⟨input,off,data⟩
+  start _ _ := ⟨_,rfl,rfl⟩
+  read := by
+    rintro _ key off data rfl
+    exact ⟨_,_,rfl,oracleArrayExact ..,rfl⟩
+  append := by
+    rintro _ key off data rfl _
+    exact ⟨_,rfl,rfl⟩
+  finish := by
+    rintro _ key off data rfl
+    exact ⟨_,rfl,oracleArrayExact ..⟩
+
+end
+end v13_kernel

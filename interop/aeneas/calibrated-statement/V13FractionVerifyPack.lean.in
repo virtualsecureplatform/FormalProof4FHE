@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+variable {D S : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (v : Vec U8) (st : body.Stage H)
+local notation "MsgAt" => WhirProofLoop.Stage.msg (Representation.read (stageRep H) st)
+local notation "RootAt" => body.Stage.next_root st
+local notation "ValueAt" => body.Stage.ood st
+local notation "NonceAt" => body.Stage.nonce st
+local notation "PointAt" => roundKey r MsgAt (octets (Subtype.val v))
+local notation "OnePoint" => whir_point live domain v desc 9#usize i RootAt
+local notation "StageX" => whir_exchange N T live ops fork domain v desc i st mask
+local notation "ExchangeAt" => exchange profile r 9 b (UScalar.val T) 18 MsgAt (octets (Subtype.val v))
+
+open WhirProofRounds (draw)
+open WhirHonestSiblings (Shape)
+variable (positive : 0 < T.val)
+    (x : LiveTriple) (z : Input × K) (data : QueryPair T) (q : Queries)
+local notation "AtPoint" => afterPoint profile r MsgAt (Prod.fst z)
+local notation "SelectAt" => draw AtPoint (nonceOf NonceAt) 18 b (UScalar.val T)
+local notation "PostAt" => NativeTranscript.Transcript.input (Queries.post q)
+local notation "ReceiptAt" => verifierPositions N T ops fork domain mask i st x
+local notation "PriorSize" => List.length (Subtype.val v)
+
+local notation "Got" => ReplyRead b PriorSize
+local notation "Pack" => (fun g : Input × K => WhirProofRounds.Reply.mk (Prod.snd z) q
+  (Prod.snd g) (Prod.fst g))
+local notation "ReadGamma" => WhirForkExecution.next (scalar profile 9 gammaTag PostAt)
+  (fun g => OracleProgram.Program.pure (some (Pack g)))
+local notation "FinishAt" => afterPositions live domain desc x data
+local notation "Post" => afterChallenge N T live ops fork domain desc mask i st x
+local notation "GammaCap" => scalarCap (PriorSize+1749+UScalar.val N)
+
+def freeCap : VerifyCap := ⟨0,0,0,0⟩
+
+theorem alignedPack (atPoint : ScalarRead (v.val.length+1430) x z)
+    (picked : QueryRead b (v.val.length+1497) data q)
+    (g : LiveTriple) (u : Input × K) (done : ScalarRead (data.1.val.length+1334) g u) :
+    Aligned w (.pure (some (Pack u))) (verifierReply x data g) Got freeCap := by
+  have a := atPoint.used
+  have b' := done.used
+  have safe : x.2.2.val + g.2.2.val ≤ Usize.max := by
+    have bound : 18 ≤ Usize.max := by scalar_tac
+    omega
+  obtain ⟨n,h,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := x.2.2) (y := g.2.2) safe)
+  simp only [verifierReply,h,bind_tc_ok]
+  apply Aligned.pure
+  exact ⟨atPoint.word,done.word,done.post,by
+    change g.1.val.length ≤ _
+    have := done.len
+    have := picked.picked.size
+    omega,
+    by change n.val ≤ _; omega,picked.picked.ordered,picked.valid⟩
+
+include stream layout width in
+theorem alignedFinish (atPoint : ScalarRead (v.val.length+1430) x z)
+    (picked : QueryRead b (v.val.length+1497) data q)
+    (fit : v.val.length+3064+N.val ≤ Usize.max) :
+    Aligned w ReadGamma FinishAt Got GammaCap := by
+  have bound := picked.picked.size
+  have first := alignedGamma stream layout data.1 (by omega)
+  rw [picked.picked.post] at first
+  have cap : ((scalarCap (data.1.val.length+19)).plus freeCap).Leq GammaCap := by
+    simp only [scalarCap,VerifyCap.Leq,VerifyCap.plus,freeCap]
+    omega
+  apply Aligned.raise _ cap
+  exact Aligned.more (f := fun g => .pure (some (Pack g))) (g := verifierReply x data)
+    first (alignedPack b v x z data q atPoint picked)
+
+end
+end v13_kernel

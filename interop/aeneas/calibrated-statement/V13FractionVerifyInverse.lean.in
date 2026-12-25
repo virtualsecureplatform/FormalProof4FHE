@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+structure InverseWork (b i : Usize) (x : U64) : Prop where
+  root : ∃ r z, WriterLoop rootSquaring (8554224884056360729#u64,b) r (32-b.val) ∧
+    WriterLoop (pointPower r) (i,1#u64,b) (0#usize,z) b.val ∧ x = encodeWord (laneField z)
+  execute : lanes.opening.inverse_point i b = ok (some x)
+  inverse : (x.val : K) = (generator b.val ^ reversedWord b.val i.val)⁻¹
+  canonical : x.val < goldilocksModulus
+
+theorem convertLane (x : U64) : (x.val : K) = algebraMap Goldilocks K (laneField x) := by
+  rw [laneField,map_natCast]
+
+theorem inverseWork (b i : Usize) (width : b.val ≤ 32) (lt : i.val < 2^b.val) :
+    ∃ x, InverseWork b i x := by
+  obtain ⟨r,root,hr⟩ := rootExact (32-b.val) b 8554224884056360729#u64 (by omega)
+  obtain ⟨z,loop,hz⟩ := powerExact r b.val b i 1#u64 rfl width lt
+  refine ⟨encodeWord (laneField z),⟨r,z,root,loop,rfl⟩,?_,?_,?_⟩
+  · have e : lanes.opening.coset_power_loop0 8554224884056360729#u64 b = ok r := root.run
+    have f : lanes.opening.coset_power_loop1 i r 1#u64 b = ok (0#usize,z) := loop.run
+    simp only [lanes.opening.inverse_point,lanes.opening.coset_power,ite_eq_right
+      (show ¬ b > 32#usize from Nat.not_lt.mpr width),e,f,bind_tc_ok,bne_self_eq_false,
+      Bool.false_eq_true,ite_false,canonicalCellExact,read4 _ 0#usize 0 rfl]
+    rfl
+  · have one : laneField 1#u64 = 1 := by change ((1 : ℕ) : Goldilocks) = 1; simp
+    have top : laneField 8554224884056360729#u64 = goldilocksTop⁻¹ := by
+      change ((8554224884056360729 : ℕ) : Goldilocks) = _
+      rw [Nat.cast_ofNat];exact reciprocalRoot
+    rw [convertLane,show laneField (encodeWord (laneField z)) = laneField z by
+      simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]]
+    rw [hz,one,one_pow,one_mul,hr,top,inv_pow,inv_pow,map_inv₀,map_pow,generator,
+      WhirDomain.shrink_eq]
+  · rw [encodeWord,U64.ofNatCore_val_eq]
+    exact (laneField z).val_lt
+
+end
+end v13_kernel

@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem emitWirePutStage2 :
+    EmitsWire body.Stage2.Insts.V13_kernelTransportEmit
+      (fun x => wireStage ((stageRep 2#usize).read x)) := by
+  intro x
+  have emitted := (emitWirePolys 2#usize x.checks).thenWrite
+      ((emitWireDigest x.next_root).thenWrite
+      ((emitWireWords 4#usize x.ood).thenWrite
+      (emitWireU64 x.nonce)))
+  simp only [wireStage,stageRep,List.append_assoc]
+  exact emitted
+
+theorem emitWirePutStage3 :
+    EmitsWire body.Stage3.Insts.V13_kernelTransportEmit
+      (fun x => wireStage ((stageRep 3#usize).read x)) := by
+  intro x
+  have emitted := (emitWirePolys 3#usize x.checks).thenWrite
+      ((emitWireDigest x.next_root).thenWrite
+      ((emitWireWords 4#usize x.ood).thenWrite
+      (emitWireU64 x.nonce)))
+  simp only [wireStage,stageRep,List.append_assoc]
+  exact emitted
+
+theorem emitWirePutGate :
+    EmitsWire body.Gate.Insts.V13_kernelTransportEmit
+      (fun x => wireGate (gateRep.read x)) := by
+  intro x
+  have emitted := (emitWireWords 4#usize x.y).thenWrite
+      ((emitWireCubics 11#usize x.polys).thenWrite
+      (emitWireScalars 4#usize x.sent))
+  simp only [wireGate,gateRep,List.append_assoc]
+  exact emitted
+
+theorem emitWirePutBase :
+    EmitsWire body.Base.Insts.V13_kernelTransportEmit
+      (fun x => wireBase (baseRep.read x)) := by
+  intro x
+  have emitted := (emitWireBaseRows x.rows).thenWrite
+      ((emitWireMasks x.masks).thenWrite
+      ((emitWirePaths x.paths).thenWrite
+      (emitWireNodes x.mask_path)))
+  simp only [wireBasePartsEq,wireBaseParts,baseRep]
+  exact emitted
+
+theorem emitWirePutOpening2 :
+    EmitsWire body.Opening2.Insts.V13_kernelTransportEmit
+      (fun x => wireOpening ((openingRep 1 2#usize rfl).read x)) := by
+  intro x
+  have emitted := (emitWireBlocks2 x.blocks).thenWrite
+      (emitWireNodes x.path)
+  simp only [wireOpening,openingRep]
+  exact emitted
+
+theorem emitWirePutOpening8 :
+    EmitsWire body.Opening8.Insts.V13_kernelTransportEmit
+      (fun x => wireOpening ((openingRep 3 8#usize rfl).read x)) := by
+  intro x
+  have emitted := (emitWireBlocks8 x.blocks).thenWrite
+      (emitWireNodes x.path)
+  simp only [wireOpening,openingRep]
+  exact emitted
+
+end
+end v13_kernel

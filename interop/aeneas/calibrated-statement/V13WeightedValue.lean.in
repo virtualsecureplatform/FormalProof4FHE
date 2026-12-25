@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory)
+open WhirHonestMatrix (dot)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Protocol (Pads Pair)
+open NativeRootMessage (Digest)
+open lift_budget
+noncomputable section
+
+def lookupWeights (u : ℕ → K) : Array Four 32768#usize :=
+  bankWeights (N := 32768#usize) (fun j => u j.val)
+
+def DotWork (row : AuxWords) (u : ℕ → K) (value : K) :=
+  lanes.multiplicity_dot row (lookupWeights u) = ok (bankCell value) ∧
+    ∃ raw, ColumnPath (lookupWeights u) row 1#usize 0#usize emptyColumn 0#usize raw 32768 ∧
+      canonicalFour raw = bankCell value
+
+private theorem canonicalDot (out : Four) (value : K)
+    (eq : cellField out = basis.equivFun value) :
+    canonicalFour out = bankCell value := by
+  rw [canonicalFour,eq,bankCell]
+
+private theorem dotSum (mem : Memory) (u : ℕ → K) :
+    dot mem u = ∑ j ∈ Finset.range (32768#usize).val, mem j • u j := by
+  rw [dot,Fin.sum_univ_eq_sum_range (fun j => mem j • u j),show (32768#usize).val = 2^15 by rfl]
+
+theorem multiplicityDotExact (row : AuxWords) (mem : Memory)
+    (valid : HistogramRow row mem) (u : ℕ → K) : DotWork row u (dot mem u) := by
+  have init : cellField emptyColumn = 0 := by
+    funext j
+    have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : NativeFields.Goldilocks) = 0; simp
+    fin_cases j <;> exact zero
+  have read (j : ℕ) (lt : j < (32768#usize).val) :
+      laneField (laneAt row j) = mem j := by
+    rw [valid j lt,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  obtain ⟨out,path,val⟩ := columnLoop (lookupWeights u) row 1#usize 0#usize u mem
+    (by intro j lt; change j*1+0 < _; simpa using lt)
+    (bankWeightsExact (N := 32768#usize) (fun j => u j.val)) read
+    0 emptyColumn 0#usize (Nat.zero_le _)
+    (by simp only [show (0#usize).val = 0 from rfl,Finset.range_zero,Finset.sum_empty,
+      add_zero,init,map_zero])
+  have canonical : canonicalFour out = bankCell (dot mem u) := by
+    apply canonicalDot
+    rw [dotSum]
+    simpa only [show (1#usize).val = 1 by rfl,show (0#usize).val = 0 by rfl,
+      mul_one,add_zero,zero_add] using val
+  refine ⟨?_,out,path,canonical⟩
+  have run : lanes.weighted_column emptyColumn (lookupWeights u) row 1#usize 0#usize = ok out :=
+    columnPathRun _ _ _ _ path
+  unfold emptyColumn at run
+  simp only [lanes.multiplicity_dot,run,bind_tc_ok,canonicalCellExact,canonical]
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : WhirHonestNativeSources.Bound t p.1 p.2 a b) (v : Pads)
+
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+/-- The same capture yields both masked rows, independently of the later
+opening weights. Each diagonal claim takes four lane products per row entry. -/
+theorem capturedDiagonal :
+    ∃ (buf : List SavedRound) (l r : AuxWords),
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      (∃ init, histogram_init (bankMemory (L).tail 32768#usize) (bankMemory (v 0) 32768#usize)
+          0#usize 1534#usize = ok init ∧
+        lookup_histogram (lookupReads t p built cpu) buf true init = ok (true,l)) ∧
+      (∃ init, histogram_init (bankMemory (R).tail 32768#usize) (bankMemory (v 0) 32768#usize)
+          21504#usize 255#usize = ok init ∧
+        lookup_histogram (lookupReads t p built cpu) buf false init = ok (true,r)) ∧
+      ∀ u w : ℕ → K, DotWork l u (dot (WhirHonestEntries.row L (v 0)) u) ∧
+        DotWork r w (dot (WhirHonestEntries.row R (v 0)) w) := by
+  obtain ⟨buf,run,len,left,right⟩ := capturedLookupWork t p a b bd v built cpu
+  obtain ⟨li,l,el,_,hl,_,vl⟩ := left
+  obtain ⟨ri,r,er,_,hr,_,vr⟩ := right
+  exact ⟨buf,l,r,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
+    fun u w => ⟨multiplicityDotExact l _ vl u,multiplicityDotExact r _ vr w⟩⟩
+
+end
+end v13_kernel

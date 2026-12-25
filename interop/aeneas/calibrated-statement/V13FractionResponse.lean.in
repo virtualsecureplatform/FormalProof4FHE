@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+open WhirDeltaExecution (beginChild)
+variable (fit : slots s.keys ≤ Usize.max)
+
+abbrev FracDelivery := Four → Vec Four → Vec Four → StagePlan → Prop
+
+def FracTerminal (deliver : FracDelivery) :=
+  ∀ mu (rho : Vec Four), Retained (gkrEvents (draws c)) mu (Vec.deref rho) →
+    rho.val.length = s.layers →
+    ∃ vs stage, deliver mu rho vs stage ∧
+      ∃ len : vs.val.length = d.bank.size, TerminalValues vs d width len p c
+
+/-- Data returned for a completed Rust branch. The terminal reads
+reuse the retained final point and the same physical stage bank. -/
+structure FracResponse where
+  finish : FracCursor
+  pairs : OrderedPairs
+  groups : LookupGroups
+  top : LookupTop
+  frame : Vec U8
+  delta : Four
+  fst : Four
+  zk : Four
+  layers : Vec lanes.chain.LayerProof
+  stage : StagePlan
+
+def fracDrawCount (s : Setup) (k : ℕ) := count s.keys + k + layerDraws s + 1
+
+structure FracBranch (reader : LookupTrace T) (tr : T) (rot : Bool)
+    (v : OrderedRows (rows s.keys)) (deliver : FracDelivery)
+    (out : FracResponse) (delta : K) (post : Input) (log : SeedLog) (k : ℕ) : Prop where
+  ordered : FracOrdered rot s.keys v
+  sequence : ∃ first mid l m n cur shape z mu rho vs,
+    log = l ++ m ++ n ∧
+    FracRetries c e attempts pre v first l cur out.pairs out.groups k ∧
+    FracFront c a p aux e fit reader tr rot out.groups out.top shape cur z mu rho mid m ∧
+    deliver mu rho vs out.stage ∧
+    FracFinal c a p aux e d vs z.cursor out.frame out.finish delta post n ∧
+    out.fst = z.writer.first ∧ out.zk = z.writer.zk ∧ out.layers = z.writer.layers
+  tablePairs : out.pairs.val = orderedPairs c.stage.draws
+  tableGroups : out.groups.val = orderedGroups v c.stage.draws
+  first : out.fst = bankCell c.mu
+  mask : out.zk = bankCell c.zk
+  header : ∃ shape : TopShape out.top (slots s.keys),
+    topMeaning out.top shape = (fracWrite c a p (fracFlags s)).stage.top
+  count : out.layers.val.length = s.layers
+  layers : FracHistory c a p aux s.layers out.layers
+  terminalFrame : octets out.frame.val = U
+  challenge : out.delta = bankCell delta
+  finalBytes : octets out.finish.1.val = post
+  retries : N ≤ k ∧ k ≤ N*attempts.val
+  trials : out.finish.2.val ≤ fracDrawCount s k*e.fuel.val
+  commands : log.length = out.finish.2.val + 3*fracDrawCount s k
+  output : (log.map liveOutput).sum = 8*out.finish.2.val + 64*fracDrawCount s k
+
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+variable {o : Vec U8}
+theorem inputSeeds (small : input.val.length ≤ 5000) :
+    InputSpec (chargedSeeds live d desc fuel cap y input) 80000
+      (OnValue (fun x => x.input.val.length ≤ 23000)) := by
+  unfold chargedSeeds
+  apply InputSpec.after
+  intro frame write
+  apply InputSpec.after
+  intro buf append
+  have len : buf.val.length = input.val.length + 74 := by
+    rw [returnedAppendSize append,gateYSize y write]
+  apply InputSpec.optionStep (inputGatePoint live d desc fuel cap buf (by omega))
+  rintro ⟨post,point,n⟩ _ size
+  change post.val.length ≤ 21400 at size
+  apply InputSpec.after
+  intro lab eq
+  have labLen : lab.val.length = 29 := labelSize _ eq
+  apply InputSpec.last (shortScalar live d desc fuel cap post (by omega) lab (by omega))
+  rintro ⟨next,rho,used⟩ _ h out run
+  change next.val.length ≤ post.val.length + 1400 at h
+  obtain ⟨room,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · cases run
+  simp only [lift,bind_tc_ok] at run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · cases run
+  obtain ⟨total,_,run⟩ := (returnedBind ..).mp run
+  cases run
+  change next.val.length ≤ 23000
+  omega
+end
+end v13_kernel

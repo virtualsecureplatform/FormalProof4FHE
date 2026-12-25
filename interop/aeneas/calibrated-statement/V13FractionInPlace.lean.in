@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+variable {T : Type}
+
+private def fracMixed (f g : ℕ → T) (i j : ℕ) := if j < i then g j else f j
+
+private theorem fracUpdate {rows : Slice T} {n : ℕ} {f g : ℕ → T} {i : Usize}
+    (h : WriterSlice rows n (fracMixed f g i.val)) (lt : i.val < n) :
+    ∃ next, Slice.update rows i (g i.val) = ok next ∧ next.val.length = rows.val.length ∧
+      WriterSlice next n (fracMixed f g (i.val+1)) := by
+  obtain ⟨_,put,rfl⟩ := WP.spec_imp_exists
+    (Slice.update_spec rows i (g i.val) (lt.trans_le h.room))
+  have len : (rows.set i (g i.val)).val.length = rows.val.length := Slice.set_length _ _ _
+  refine ⟨_,put,len,len.symm ▸ h.room,?_⟩
+  intro j hj
+  change (rows.val.set i.val (g i.val))[j]'_ = _
+  erw [List.getElem_set]
+  split
+  · next eq => subst j; exact (ite_eq_left (by omega)).symm
+  · next ne =>
+    rw [h.entry j hj]
+    simp only [fracMixed,show (j < i.val+1) = (j < i.val) by apply propext; omega]
+
+/-- In each iteration the source indices are at least the destination
+index, so all unread entries remain intact. The length is preserved. -/
+private theorem fracInPlace (body : Slice T × Usize → Result (ControlFlow (Slice T × Usize) (Slice T)))
+    (n : ℕ) (f g : ℕ → T)
+    (step : ∀ (rows next : Slice T) (i j u v : Usize), i.val < n →
+      2#usize * i = ok u → Slice.index_usize rows u = ok (f (2*i.val)) →
+      u + 1#usize = ok v → Slice.index_usize rows v = ok (f (2*i.val+1)) →
+      Slice.update rows i (g i.val) = ok next → i + 1#usize = ok j →
+      body (rows,i) = ok (cont (next,j)))
+    (stop : ∀ (rows : Slice T) (i : Usize), i.val = n → body (rows,i) = ok (done rows))
+    (rows : Slice T) (i : Usize) (rep : WriterSlice rows (2*n) (fracMixed f g i.val))
+    (le : i.val ≤ n) :
+    ∃ out, WriterLoop body (rows,i) out (n-i.val) ∧ out.val.length = rows.val.length ∧
+      WriterSlice out n g := by
+  induction rem : n-i.val generalizing rows i with
+  | zero =>
+    have eq : i.val = n := by omega
+    refine ⟨rows,.stop (stop rows i eq),rfl,le_trans (by omega) rep.room,?_⟩
+    intro j lt
+    rw [rep.entry j (by omega),fracMixed,ite_eq_left (by omega)]
+  | succ d ih =>
+    have cap := rep.room.trans (show rows.val.length ≤ Usize.max from rows.property)
+    obtain ⟨u,v,eu,lo,ev,hi⟩ := rep.both i (by omega)
+    rw [fracMixed,ite_eq_right (by omega)] at lo hi
+    obtain ⟨next,put,len,post⟩ := fracUpdate rep (by omega)
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨out,path,size,final⟩ := ih next j (by rw [vj]; exact post) (by omega) (by omega)
+    exact ⟨out,.more (step rows next i j u v (by omega) eu lo ev hi put ej) path,
+      size.trans len,final⟩
+
+private theorem fracMixedZero (f g : ℕ → T) : fracMixed f g (0#usize).val = f := by
+  funext j
+  exact ite_eq_right (Nat.not_lt_zero j)
+
+end
+end v13_kernel

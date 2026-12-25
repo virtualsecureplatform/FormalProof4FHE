@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound pool audit)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalResources (time)
+
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+    (y : Ω × Raw n) (T : ℕ) (db : Fin n → Cell)
+local notation "Run" => output fit F y T
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace Run
+local notation "Pk" => configuredKey (Family.key F (Prod.fst y)) (Prod.snd (Prod.snd y))
+local notation "Dials" => Family.pads F (Prod.fst y)
+local notation "Service" => modelService fit small F y
+
+open WhirConcreteV13ClassicalAdvice (online)
+open WhirConcreteV13ClassicalMachine (resume)
+variable (q : ℕ)
+local notation "Phase" => online fit F y T q
+local notation "Tail" => WhirConcreteV13ClassicalMachine.Output.trace Phase
+local notation "Whole" => output fit F y (T+q)
+
+theorem familyPhases :
+    FamilyReplay fit small F y (T+q) db b r u ↔
+      ∃ t v a, FamilyReplay fit small F y T a b t v ∧
+        MeasuredReplay y.2 Pk small Dials t v a Tail r u db := by
+  have eq : (Whole).trace = Log ++ Tail := by
+    dsimp only [output,online,WhirConcreteV13ClassicalIdeal.play]
+    rw [resume]
+  unfold FamilyReplay
+  rw [eq]
+  exact replayCompose y.2 Pk small Dials (fun _ => none) db _ _
+
+theorem familyCharges (done : FamilyReplay fit small F y (T+q) db b r u) :
+    ∃ t v a first last, FamilyReplay fit small F y T a b t v ∧
+      MeasuredReplay y.2 Pk small Dials t v a Tail r u db ∧
+      (Run).registry = registry Dials a ∧
+      (Whole).registry = registry Dials db ∧
+      MachineReport Log b t v first ∧ MachineReport (Whole).trace b r u last ∧
+      last.requests.val = first.requests.val + total remoteSteps Tail ∧
+      last.prepaid.val = first.prepaid.val + bill Tail ∧
+      last.total + total internalOps Tail = first.total + resources Tail + total skipCost Tail := by
+  obtain ⟨t,v,a,early,late⟩ := (familyPhases fit small F y T db q).mp done
+  obtain ⟨one,first,cost,_⟩ := familyReport fit small F y T a early
+  obtain ⟨two,last,receipt,_⟩ := familyReport fit small F y (T+q) db done
+  have funded := (recoverReplay fit y.2 Pk small Dials (fun _ => none) a Log
+    (FundedPrefix.empty b) early).2.2.1
+  have inc := (recoverReplay fit y.2 Pk small Dials a db Tail funded late).2.2.2
+  exact ⟨t,v,a,first,last,early,late,one,two,cost,receipt,
+    remoteIncrement cost.remote receipt.remote Tail inc⟩
+
+end
+end v13_kernel

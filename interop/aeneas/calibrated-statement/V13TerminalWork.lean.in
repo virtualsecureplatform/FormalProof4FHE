@@ -1,0 +1,130 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar Passed)
+open WhirGoldFour (K)
+open WhirDeltaParent (deltaTag)
+open WhirGkrExecution (executed Wires)
+open WhirLookupRegistration (Setup Draws)
+open WhirHonestLoop (Run pure_run)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirGkrTerminal (Data)
+open WhirGkrLink (segment)
+noncomputable section
+
+variable {s : Setup} {n m r : ℕ} (d : Data s) (width : d.shape.extra = 0)
+    (a : WhirOtp.Memory) (x : WhirHonestPointers.Plan s r) (c : WhirGkrLayout.Chain s n m)
+    {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+    (wire : Wires s) (pre : Input) (ds : Draws s)
+
+def replayChain (result : WhirGkrExecution.Draws s) : WhirGkrLayout.Chain s n m :=
+  { c with mu := result.mu, zk := result.zk, layers := result.layers }
+
+def terminalCheck :=
+  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ result =>
+    .pure (some (suffix a x d (terminal d) (replayChain c result)))⟩
+  next (segment pr fuel.val session pre ds) fun rest =>
+    scalar pr fuel.val deltaTag (pre ++ rest)
+
+private theorem terminalJoin {mid : Input} {values} {log more : SeedLog} {out}
+    (path : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (mid,values) log)
+    (last : SeedRun w (scalar pr fuel.val deltaTag (mid ++ suffix a x d (terminal d) (replayChain c values))) out more) :
+    SeedRun w (terminalCheck d a x c fuel pr wire pre ds) out (log ++ more) := by
+  have pass : Passed w log (WhirGkrExecution.execute pr fuel.val wire pre) (mid,values) := by
+    unfold Passed
+    unfold Run at path
+    rw [path]
+    exact ⟨rfl,List.Sublist.refl _⟩
+  have sub := (executed pr fuel.val wire pass).1
+  have eq : pre ++ mid.drop pre.length = mid :=
+    (congrArg (· ++ mid.drop pre.length) (List.prefix_iff_eq_take.mp sub)).trans
+      (List.take_append_drop _ _)
+  let session : WhirGkrLink.Session s := ⟨wire,fun _ _ result =>
+    .pure (some (suffix a x d (terminal d) (replayChain c result)))⟩
+  have part : Run w (segment pr fuel.val session pre ds)
+      (mid.drop pre.length ++ suffix a x d (terminal d) (replayChain c values)) log := by
+    rw [WhirGkrLink.segment,← List.append_nil log,← List.append_nil ([] : SeedLog)]
+    exact WhirHonestLoop.join path (WhirHonestLoop.join (pure_run _ _) (pure_run _ _))
+  unfold terminalCheck
+  apply seedJoin part
+  rw [← List.append_assoc,eq]
+  exact last
+
+def layerDraws (s : Setup) := 2 + 2*s.layers + s.layers*(s.layers+1)/2
+
+include spec prefixEq in
+theorem terminalDeltaExact {result : WhirGkrExecution.Draws s} (vs : Vec Four) (aux : Array U64 32768#usize) (start : Usize)
+    (size : vs.val.length = d.bank.size) (folds : TerminalValues vs d width size x (replayChain c result))
+    (base : start.val = WhirGkrTerminal.start s)
+    (room : start.val + 4*d.bank.size ≤ 32264)
+    (source : ∀ j < 32768, laneField (laneAt aux j) = a j)
+    (mid : Vec U8) (prior : Usize)
+    {log : SeedLog}
+    (path : Run w (WhirGkrExecution.execute pr fuel.val wire pre) (octets mid.val,result) log)
+    (fit : mid.val.length + terminalSize d.bank.size + 1378 ≤ Usize.max)
+    (budget : prior.val + layerDraws s * fuel.val + fuel.val ≤ Usize.max)
+    (space : 34 + 8*fuel.val ≤ Usize.max) :
+    ∃ rows fr before spent out more,
+      terminal_rows vs aux start = ok rows ∧ TerminalWork vs aux start d rows ∧
+      gkr_terminal rows = ok fr ∧
+      Vec.extend_from_slice core.clone.CloneU8 mid (Vec.deref fr) = ok before ∧
+      live_delta ops domain before descriptor fuel spent = ok out ∧
+      prior.val ≤ spent.val ∧
+      GkrLive ops domain descriptor fuel pr w pre (octets mid.val) (layerDraws s) log
+        (spent.val - prior.val) (gkrEvents result) ∧
+      let program := terminalCheck d a x c fuel pr wire pre ds
+      let history := log ++ more
+      let draws := layerDraws s + 1
+      match out with
+      | none => SeedRun w program none history ∧ seedLimit fuel draws history
+      | some (post,z,total) => ∃ y : K, z = bankCell y ∧
+          SeedRun w program (some (octets post.val,y)) history ∧
+          post.val.length = mid.val.length + terminalSize d.bank.size + 1378 ∧
+          total.val ≤ prior.val + draws*fuel.val ∧
+          history.length + prior.val = total.val + 3*draws ∧
+          (history.map liveOutput).sum + 8*prior.val = 8*total.val + 64*draws := by
+  obtain ⟨used,live,limit,cmd,bytes⟩ := gkrWorkExact spec descriptor prefixEq fuel pr wire space
+    path (by rw [octets,List.length_map]; omega)
+  change used ≤ layerDraws s * fuel.val at limit
+  change log.length = used + 3*layerDraws s at cmd
+  change (log.map liveOutput).sum = 8*used + 64*layerDraws s at bytes
+  have wordBound : Usize.max < 2^UScalarTy.Usize.numBits := by scalar_tac
+  let spent := Usize.ofNatCore (prior.val + used) (by omega)
+  have val : spent.val = prior.val + used := by simp only [spent,Usize.ofNatCore_val_eq]
+  obtain ⟨rows,build,work,len,values,pads⟩ :=
+    terminalInputsExact vs aux start d width size a x (replayChain c result) folds base room source
+  obtain ⟨fr,make,frameSize,msg⟩ := terminalSuffixExact d width rows len a x (replayChain c result) values pads
+  obtain ⟨before,append,eq⟩ := appendCursor mid (Vec.deref fr)
+    (by change mid.val.length + fr.val.length ≤ _; omega)
+  change before.val = mid.val ++ fr.val at eq
+  have lenBefore : before.val.length = mid.val.length + terminalSize d.bank.size := by
+    rw [eq,List.length_append,frameSize]
+  have input : octets before.val = octets mid.val ++ suffix a x d (terminal d) (replayChain c result) := by
+    rw [eq,octets,List.map_append]
+    exact congrArg (octets mid.val ++ ·) msg
+  obtain ⟨out,more,delta,last⟩ := liveDeltaExact spec descriptor prefixEq fuel pr before spent
+    (by omega) (by omega) space
+  rw [input] at last
+  refine ⟨rows,fr,before,spent,out,more,build,work,make,append,delta,by omega,by rw [val,Nat.add_sub_cancel_left]; exact live,?_⟩
+  dsimp only
+  rcases out with _ | ⟨post,z,total⟩
+  · obtain ⟨stop,bound⟩ := last
+    refine ⟨terminalJoin d a x c fuel pr wire pre ds path stop,?_⟩
+    unfold seedLimit at bound ⊢
+    simp only [List.length_append,List.map_append,List.sum_append,Nat.add_mul,Nat.mul_add,
+      Nat.one_mul,Nat.mul_left_comm (layerDraws s) 8] at bound ⊢
+    constructor <;> omega
+  obtain ⟨y,rfl,run,sz,lo,hi,commands,cost⟩ := last
+  refine ⟨y,rfl,terminalJoin d a x c fuel pr wire pre ds path run,by omega,?_,?_,?_⟩
+  · rw [Nat.add_mul,Nat.one_mul]; omega
+  · rw [List.length_append]; omega
+  · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

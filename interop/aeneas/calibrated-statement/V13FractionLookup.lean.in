@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+def FracBins (bins : Slice Four) := ∀ (u : Row s) (x : Cube (s.layers+1)),
+  bins.val[bin p (req u) x]? = some (bankCell (leaves c p u 1 x))
+
+theorem fractionBinsExact (v : OrderedRows (rows s.keys))
+    {N : ℕ} {key : Fin N → Key} {size : Fin N → ℕ}
+    (layout : Layout s.keys key size) (full : Full p) (gs : LookupGroups) (width : Usize)
+    (groups : gs.val = orderedGroups v c.stage.draws)
+    (len : width.val = WhirLookupLayout.length s.keys) :
+    ∃ out, lanes.fractions.denominators gs width = ok (some out) ∧
+      FracCopyPath gs width (Vec.new _) 0#usize out (count s.keys) (WhirLookupLayout.length s.keys) ∧
+      FracBins c p (Vec.deref out) := by
+  obtain ⟨aligned,total⟩ := fractionAlignment v c.stage.draws layout
+  obtain ⟨out,run,path,contents⟩ := fractionDenominatorsExact gs width
+    (by rw [groups]; exact aligned) (by rw [groups,len,total])
+  have length : gs.val.length = count s.keys := by rw [groups,orderedGroups,List.length_ofFn]
+  rw [length,len] at path
+  rw [groups] at contents
+  refine ⟨out,run,path,?_⟩
+  intro u x
+  let g := WhirLookupLayout.assignment s.keys u
+  obtain ⟨base,atPos⟩ := WhirNativeFractionSource.address c p full u x
+  have lt : g.val < (orderedGroups v c.stage.draws).length := by
+    rw [orderedGroups,List.length_ofFn]
+    exact g.isLt
+  let d := c.stage.draws g
+  have elem : (orderedGroups v c.stage.draws)[g.val] =
+      shiftOutput (liveAttach (v g) d.1) (bankCell d.2) := by
+    simp only [orderedGroups,List.getElem_ofFn]
+    rfl
+  have read : (fracDenoms (orderedGroups v c.stage.draws)[g.val])[pos p (req u) x]? =
+      some (bankCell (leaves c p u 1 x)) := by
+    rw [elem,fracDenomsExact v c.stage.draws g,List.getElem?_map,atPos]
+    rfl
+  have atBin := fractionFlatRead aligned lt _ read
+  rw [elem] at atBin
+  change (fracFlat _)[(v g).start.val+_]? = _ at atBin
+  rw [(v g).origin] at atBin
+  change out.val[_]? = _
+  rw [contents,base]
+  exact atBin
+
+end
+end v13_kernel

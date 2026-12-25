@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+variable {V Q : Type} (check : InstalledVerifier V Q) (salt saved : Bytes32)
+  (request : Q) (job : V)
+local notation "Inspect" => verify_installed_loop.body check salt request job saved
+local notation "Accept" => InstalledVerifier.accepts check job request
+
+
+variable {n : ℕ} (small : n ≤ Usize.max) (slots : Fin n → Option V) (idx : U64)
+    (i : Fin n) (hi : idx.val = i.val)
+
+def verifierSlots : Slice (Option V) :=
+  ⟨List.ofFn slots,by rw [List.length_ofFn]; exact small⟩
+
+local notation "Entries" => verifierSlots small slots
+local notation "Which" => UScalar.cast UScalarTy.Usize idx
+local notation "Length" => UScalar.cast UScalarTy.U64 (Slice.len Entries)
+
+theorem verifierLength : (Length).val = n := by
+  rw [UScalar.cast_val_eq,Slice.len_val]
+  change (List.ofFn slots).length % _ = n
+  rw [List.length_ofFn]
+  have le : Usize.max < 2^64 := by
+    rcases Usize.bounds_eq with h|h <;> rw [h] <;> scalar_tac
+  exact Nat.mod_eq_of_lt (small.trans_lt le)
+
+include hi in
+theorem verifierRead : Slice.index_usize Entries Which = ok (slots i) := by
+  have same : (Which).val = i.val := by
+    rw [UScalar.cast_val_eq,hi]
+    exact Nat.mod_eq_of_lt (i.isLt.trans_le (small.trans (by scalar_tac)))
+  have lt : (Which).val < (List.ofFn slots).length := by
+    rw [List.length_ofFn,same]
+    exact i.isLt
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem (show (Which).val < (Entries).val.length from lt)]
+  change ok ((List.ofFn slots)[(Which).val]'lt) = _
+  rw [List.getElem_ofFn]
+  exact congrArg (fun k => ok (slots k)) (Fin.ext same)
+
+theorem verifierOutside (outside : n ≤ idx.val) :
+    verify_installed check (.Online idx salt) Entries request = ok false := by
+  have ge : idx >= Length := by
+    change (Length).val ≤ idx.val
+    rwa [verifierLength]
+  simp only [verify_installed,lift,bind_tc_ok,ite_eq_left ge]
+
+end
+end v13_kernel

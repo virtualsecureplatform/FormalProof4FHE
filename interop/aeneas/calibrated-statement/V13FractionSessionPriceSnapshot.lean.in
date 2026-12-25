@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p)))
+local notation "Running" => ScheduledRun key (projectedCode (RustMachine.direct (ArrayMachine.view p))) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p))) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k (RustMachine.direct (ArrayMachine.view p))
+
+variable (budget : U128)
+
+variable (input : Slice U8)
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr dest)
+
+variable (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (sameKey : c.trusted = key)
+
+open traffic (Measurement)
+variable {start finish : Device T} {receipt piece : Measurement} {events : List PayloadStep}
+    {rs : Receipts} {r : clock.Ticks} (extra : U128)
+
+
+variable (snapshot : CappedResources) (rates : ResourceWeights) (base : ℕ)
+    (quote : traffic.SessionCost)
+def deviceSnapshot (d : Device T) := d.store.2.capped_resources d.store.1
+
+theorem deviceSnapshotExact (out : DirectService T) :
+    deviceSnapshot out.arrays.device = out.cache.capped_resources out.client := by
+  have eq : out.arrays.client.slots.len = out.client.slots.len := by
+    apply UScalar.eq_of_val_eq
+    change (out.client.slots.val.map (packetCell rawPacket)).length = out.client.slots.val.length
+    rw [List.length_map]
+  unfold deviceSnapshot
+  change out.cache.capped_resources out.arrays.client = _
+  simp only [control.Prepared.capped_resources,eq]
+  rfl
+
+theorem DirectQuote.device {out : DirectService T} (known : DirectQuote out snapshot) :
+    deviceSnapshot out.arrays.device = ok (some snapshot) :=
+  (deviceSnapshotExact out).trans known.snapshot
+
+theorem directSnapshotUnique {out : Device T} {a b : CappedResources}
+    (first : deviceSnapshot out = ok (some a)) (second : deviceSnapshot out = ok (some b)) : a = b :=
+  Option.some.inj (Result.ok.inj (first.symm.trans second))
+end
+end v13_kernel

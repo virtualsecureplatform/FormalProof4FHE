@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMaskRows (bankRow bank geometric expand)
+open WhirNativeFractionMaskPackage (column)
+open WhirStageExecution (Trace)
+open Aeneas.Std.alloc.vec (Vec)
+
+/-- The direct writes in this part of the column use fixed-size straight-line
+code. The loops that produce them have their own execution paths below. -/
+structure ColumnEmit (x y : SparseWords) (t : Terms) (n : ℕ) : Prop where
+  terms : sparseTerms y = sparseTerms x ++ t
+  fits : Fits usable t
+  count : t.length = n
+
+variable {x y z : SparseWords} {t u : Terms} {m n : ℕ}
+
+theorem LedgerEmit.forget (a : LedgerEmit x y t m) : ColumnEmit x y t m :=
+  ⟨a.terms,a.fits,a.count⟩
+
+theorem ColumnEmit.empty (x) : ColumnEmit x x [] 0 :=
+  (LedgerEmit.empty _).forget
+
+theorem ColumnEmit.append (a : ColumnEmit x y t m) (b : ColumnEmit y z u n) :
+    ColumnEmit x z (t ++ u) (m+n) :=
+  ⟨by rw [b.terms,a.terms,List.append_assoc],fits_append a.fits b.fits,
+    by rw [List.length_append,a.count,b.count]⟩
+
+theorem ColumnEmit.length (a : ColumnEmit x y t m) :
+    (sparseTerms y).length = (sparseTerms x).length + m := by
+  rw [a.terms,List.length_append,a.count]
+
+theorem columnOne (x : SparseWords) (o : Usize) (p : K)
+    (fit : o.val < 32264) (room : (sparseTerms x).length+1 ≤ Usize.max) :
+    ∃ y, Vec.push x (o,bankCell p) = ok y ∧ ColumnEmit x y [(o.val,p)] 1 := by
+  obtain ⟨y,push,terms⟩ := emitOne x o p (by simpa only [sparseTerms,List.length_map] using room)
+  refine ⟨y,push,terms,?_,rfl⟩
+  intro e he
+  rw [List.mem_singleton] at he
+  subst e
+  exact fit
+
+end
+end v13_kernel

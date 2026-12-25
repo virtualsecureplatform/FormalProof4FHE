@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open WhirNativeFractionSaltOrder (order complete)
+open WhirNativeFractionSaltRead (asked opened reused)
+open WhirNativeFractionSaltShuffle (route sequence)
+
+theorem ServiceConfig.orderForCommand (k : PeerReply → Roster n → MonitorTree n) (rep : Reply)
+    (cmd : Cmd ServiceRequest) (known : c.consistent z)
+    (obs : c.observation z i cmd rep) :
+    let after := remoteUpdate z i cmd
+    c.orderAt z (remotePlan i D (roster z) cmd k) =
+      drawIf i rep (c.orderAt after (k (result rep (c.slots after i)) (roster after))) := by
+  have see : roster z i = (z i).visible := rfl
+  cases cmd with
+  | Register pair =>
+    cases status : z i <;>
+      simp only [ServiceConfig.observation,remotePlan,see,status,SessionState.visible,
+        remoteUpdate] at obs ⊢ <;> subst rep
+    · simp only [ServiceConfig.slots,Function.update_self,ServiceConfig.cell,result]
+      exact c.orderForPair z i pair k status
+    all_goals rfl
+  | Submit request =>
+    cases status : z i <;>
+      simp only [remotePlan,see,status,SessionState.visible,remoteUpdate]
+    · simp only [ServiceConfig.observation,status] at obs
+      subst rep
+      rfl
+    · simp only [ServiceConfig.observation,status] at obs
+      subst rep
+      rfl
+    · exact c.orderForVerifier z i _ k rep request _ _ _ known status obs
+
+theorem Preparation.orderForProof (k : Option ServiceRequest → Roster n → MonitorTree n)
+    (job : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+    (prep : Preparation c z i p job plan code) :
+    let after := Function.update z i (.ready p job plan code)
+    c.orderAt z (localPlan i D (roster z) k) =
+      c.orderAt after (k (some (c.published p code)) (roster after)) := by
+  have status : roster z i = .waiting p := by rw [roster,prep.waiting]; rfl
+  have used : ¬G i := by simp [unused,status]
+  simp only [localPlan,status,ServiceConfig.orderAt]
+  rw [reused _ _ _ _ _ _ used,Preparation.protects c z i p job plan code prep,rosterUpdate]
+  have msg : (deliveryView (D).trusted p ((D).pads i)).read (session (D).fit c.x i) = WhirDynamicScript.bytes (fieldsBytes code) :=
+    prep.closed.delivered
+  rw [msg,show replyBytes (WhirDynamicScript.bytes (fieldsBytes code)) =
+    fieldsBytes code from rfl,c.resumeStored i p code job plan prep.closed]
+  rfl
+
+end
+end v13_kernel

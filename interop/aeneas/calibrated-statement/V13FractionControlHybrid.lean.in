@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13RustCost (bill prepaid)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound SamplerBound violation)
+open WhirConcreteV13ClassicalCost (work)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+
+theorem clientSecurity (W : ℕ) :
+    ideal μ n (paidClientFailure fit small F W) ≤ (W : ENNReal) / 2^128 := by
+  rw [paidClientExact]
+  exact prepaid fit F μ W
+
+theorem clientLifetime : ideal μ n (paidClientFailure fit small F (2^48)) ≤ 1 / 2^80 := by
+  rw [paidClientExact,← failedPrefixExact fit small F (fun _ => ServiceConfig.coverage _)]
+  exact preparedLifetime fit small F μ
+
+variable (ν : Measure (Seed Ω n)) (H : World)
+
+def fixedClientFailure (T : ℕ) :=
+  {x : Seed Ω n | clientFailure fit small F (plug H x) T}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem fixedClientExact (T : ℕ) :
+    fixedClientFailure fit small F H T = violation fit F H T := by
+  ext x
+  exact clientFailureExact fit small F (plug H x) T
+
+/-- Instantiation uses the same two one-sided hypotheses as the
+classical game, without a new assumption on the adaptive client. -/
+theorem clientEndToEnd (T W : ℕ) (δH δR : ENNReal)
+    (budget : ∀ x, bill (output fit F (plug H x) T).trace ≤ W)
+    (hash : HashBound fit F μ H T W δH)
+    (rng : SamplerBound fit F μ ν H T δR) :
+    ν (fixedClientFailure fit small F H T) ≤ (W : ENNReal) / 2^128 + δH + δR := by
+  rw [fixedClientExact]
+  refine WhirConcreteV13ClassicalHybrid.endToEnd fit F μ ν H T W δH δR ?_ hash rng
+  intro x
+  exact (WhirConcreteV13RustCost.execution (configuredKey (F.key x.1) H)
+    (F.pads x.1) (session fit (plug H x).2) (fun _ => none) H (F.code x.1)
+    T (F.initial x.1)).1.trans (budget x)
+
+end
+end v13_kernel

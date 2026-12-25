@@ -59,7 +59,7 @@ theorem jobs_conditional {A : Type} (program : Program A) (position : ℕ) (inpu
   have bounded := (measure_iUnion_le (fun i : Fin count => {other | SafeIdentityKernel.Event program position input i.val dummy radius other})
     (μ := law[|{other | (ParentFactorFiber.extend (runPrefix position program) other).run =
       (ParentFactorFiber.extend (runPrefix position program) world).run}])).trans
-    (ENNReal.tsum_le_tsum (fun i => SafeIdentityKernel.conditional program position input i.val world dummy radius))
+    (tsum_le_tsum (fun i => SafeIdentityKernel.conditional program position input i.val world dummy radius))
   simpa [tsum_fintype,nsmul_eq_mul] using bounded
 
 theorem conditional {A : Type} (program : Program A) (position : ℕ) (world : World) (dummy : Digest) (radius : ℕ) :

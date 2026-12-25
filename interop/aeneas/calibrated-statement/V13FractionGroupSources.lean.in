@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair)
+
+def keyGroups (w : World) := groups.Roots.Key
+  (baseArray (trees t p w .Blind)) (baseArray (trees t p w .Switch))
+
+def jobGroups (w : World) := groups.Roots.Job
+  (baseArray (trees t p w .Witness)) (baseArray (trees t p w .Flags))
+  (baseArray (trees t p w .Coefficients)) (baseArray (trees t p w .Borrows))
+
+theorem allGroupSources :
+    GroupSource t p (keyGroups t p w) .Blind 183 w 16 ∧
+    GroupSource t p (keyGroups t p w) .Switch 179 w 13 ∧
+    GroupSource t p (jobGroups t p w) .Plan 183 w 23 ∧
+    GroupSource t p (jobGroups t p w) .Rotation 183 w 18 ∧
+    GroupSource t p (jobGroups t p w) .Switching 179 w 25 := by
+  refine ⟨fun j => ⟨_,schedules.1 j,rfl,rfl⟩,fun j => ⟨_,schedules.2.1 j,rfl,rfl⟩,
+    fun j => ⟨_,schedules.2.2.1 j,rfl,rfl⟩,?_,?_⟩
+  · intro j
+    refine ⟨_,schedules.2.2.2.1 j,?_⟩
+    split <;> exact ⟨rfl,rfl⟩
+  · intro j
+    refine ⟨_,schedules.2.2.2.2 j,?_⟩
+    split <;> exact ⟨rfl,rfl⟩
+
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+def chargedComparisonEnd (s : Setup) (values : Vec Four) :
+    Charged (unitLimit .scalar) (Option (Vec U8 × Four × FracCursor)) :=
+  Charged.after (terminal_rows values aux (fracTerminalStart s)) fun rows =>
+  Charged.after (gkr_terminal rows) fun frame =>
+  Charged.after (Vec.extend_from_slice core.clone.CloneU8 cur.1 (Vec.deref frame)) fun pre =>
+    (chargedDelta e.ops e.domain e.descriptor e.fuel cap pre cur.2).endWith fun
+    | none => ok none
+    | some (post,delta,k) => ok (some (frame,delta,post,k))
+
+theorem chargedComparisonEndRun (s : Setup) (values : Vec Four) :
+    (chargedComparisonEnd aux e cap cur s values).run = finalComparison aux e s values cur := by
+  simp only [chargedComparisonEnd,Charged.after,Charged.step,Charged.liftRun,
+    Charged.reserve,Charged.endWith,chargedDeltaRun,finalComparison]
+  apply stepEq
+  intro rows _
+  apply stepEq
+  intro frame _
+  apply stepEq
+  intro before _
+  apply stepEq
+  rintro (_|⟨_,_,_⟩) _ <;> rfl
+
+def branchDraws (rot : Bool) : OracleLimits :=
+  billedTables rot + (collectionLimit (fracLimit rot) + unitLimit .scalar)
+
+theorem branchDrawsCount :
+    branchDraws true + branchDraws false = 347 • unitLimit .scalar := by
+  funext i
+  cases i <;> decide
+
+end
+end v13_kernel

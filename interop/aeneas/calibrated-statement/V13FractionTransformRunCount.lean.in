@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+def transformedWords :=
+  encodedRow (fftCapacity bits) (rowOutput backend d (b+k) fit bits value)
+
+theorem transformVectorExact (len : n.val = 2^d) (h : depth.val = b)
+    (size : width.val = 2^k) :
+    ∃ slots, transformVector backend fit bits (columnWords value n)
+      (UScalar.cast .U32 depth) width =
+      ok (transformedWords value backend fit bits,slots) ∧ slots ≤ denseSlots (b+k) := by
+  have cast : (UScalar.cast .U32 depth).val = b := by
+    rw [UScalar.cast_val_eq,h,Nat.mod_eq_of_lt (show b < 2^UScalarTy.U32.numBits by
+      change b < 4294967296
+      omega)]
+  have same : runRow backend d (b+k) fit bits (coefficientView (columnWords value n)) =
+      runRow backend d (b+k) fit bits value := by
+    unfold runRow
+    rw [coefficientViewEq value len]
+  obtain ⟨slots,run,small⟩ := runRowExact backend d (b+k) fit bits value
+  refine ⟨slots,?_,small⟩
+  simp only [transformVector,columnWordsLength,len,cast,size,and_self,ite_true,
+    same,run,bind_tc_ok,transformedWords,rowOutputExact]
+end
+end v13_kernel

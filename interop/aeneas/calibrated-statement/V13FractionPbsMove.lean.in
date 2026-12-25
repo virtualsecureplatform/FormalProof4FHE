@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Prefix" => Contribution i pair built cpu e key delta term work t bs s x scratch block
+local notation "Advance" => pbs.Blind.Insts.V13_kernelRotationRoundState.advance accWord productWord Engine
+local notation "NextDigit" => productVec scratch
+
+/-- Retention moves all three rows to the log. Otherwise the
+difference is overwritten and the old accumulator is recycled. -/
+def stepDestination (save : Bool) (delta : ProductPair) :=
+  if save then packPair 0 else delta
+
+def stepStorage (save : Bool) (s : pbs.State U64) (delta term : ProductPair) (u : pbs.State U64) :=
+  if save then
+    Vec.push s.steps ⟨s.acc,delta,term⟩ = ok u.steps ∧ u.spare = none
+  else u.steps = s.steps ∧ u.spare = some s.acc
+
+section
+variable (i t bs s u x save)
+
+def PbsTransition :=
+  ∃ work delta block term scratch,
+    Contribution i pair built cpu e key delta term work t bs s x scratch block ∧
+    pbs.combine accWord s.acc term (stepDestination save delta) = ok u.acc ∧
+    Additions s.acc term (stepDestination save delta) u.acc ∧
+    u.digit = productVec scratch ∧ stepStorage save s delta term u
+end
+
+theorem Contribution.apply (h : Prefix) (init : PbsState save t.val s x) :
+    ∃ u, Advance Board i s = ok u ∧ PbsState save (t.val+1) u Next ∧
+      PbsTransition i pair built cpu e key t bs save s u x := by
+  have angleRun := accMaskAngle pair t h.position
+  cases save with
+  | false =>
+    obtain ⟨out,go,steps,rep⟩ := pbsCombine init.current h.increment h.shifted
+    have ok := init.shrink pair built cpu key (t := t) rep h.length
+    refine ⟨_,?_,ok,work,delta,block,term,scratch,h,go,steps,rfl,rfl,rfl⟩
+    simp only [pbs.Blind.Insts.V13_kernelRotationRoundState.advance,angleRun,h.source,
+      h.rotation,h.selected,pbsZero,h.multiplied,vectorBorrow,pbsProductPlan,lift,bind_tc_ok,
+      Bool.false_eq_true,↓reduceIte,go]
+  | true =>
+    obtain ⟨out,go,steps,rep⟩ := pbsCombine init.current h.increment (packedPair 0)
+    obtain ⟨v,push,ok⟩ := init.extend pair built cpu key h.shifted h.increment rep h.length
+    refine ⟨_,?_,ok,work,delta,block,term,scratch,h,go,steps,rfl,push,rfl⟩
+    simp only [pbs.Blind.Insts.V13_kernelRotationRoundState.advance,angleRun,h.source,
+      h.rotation,h.selected,pbsZero,h.multiplied,vectorBorrow,pbsProductPlan,lift,bind_tc_ok,
+      ↓reduceIte,go,push]
+
+end
+end v13_kernel

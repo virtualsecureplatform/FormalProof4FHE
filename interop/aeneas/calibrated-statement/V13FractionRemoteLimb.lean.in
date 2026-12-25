@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+def lowPart (x : U128) := UScalar.cast .U128 (UScalar.cast .U64 x)
+
+theorem lowValue (x : U128) : (lowPart x).val = x.val % 2^64 := by
+  rw [lowPart,workLow,UScalar.cast_val_eq]
+  rfl
+
+theorem lowBound (x : U128) : (lowPart x).val < 2^64 := by
+  rw [lowValue]
+  exact Nat.mod_lt _ (by decide)
+
+theorem upperWord (x : U128) :
+    ∃ y : U128, x >>> 64#i32 = ok y ∧ y.val = x.val / 2^64 := by
+  obtain ⟨y,call,val⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec x 64#i32 (by decide) (by decide))
+  exact ⟨y,call,val.1.trans (Nat.shiftRight_eq_div_pow x.val 64)⟩
+
+theorem raiseWord (x : U128) :
+    ∃ y : U128, lowPart x <<< 64#i32 = ok y ∧ y.val = x.val % 2^64 * 2^64 := by
+  obtain ⟨y,call,val⟩ := WP.spec_imp_exists
+    (U128.ShiftLeft_IScalar_spec (lowPart x) 64#i32 (by decide) (by decide))
+  refine ⟨y,call,val.1.trans ?_⟩
+  rw [Nat.shiftLeft_eq,lowValue,U128.size_eq,show (64#i32).toNat = 64 by decide]
+  change (x.val % 2^64 * 2^64) % 2^128 = _
+  rw [Nat.mod_eq_of_lt]
+  have := Nat.mod_lt x.val (show 0 < 2^64 by decide)
+  omega
+
+theorem workTimes (x y : U128) (room : x.val * y.val ≤ U128.max) :
+    ∃ v, x * y = ok v ∧ v.val = x.val * y.val :=
+  WP.spec_imp_exists (U128.mul_spec room)
+
+end
+end v13_kernel

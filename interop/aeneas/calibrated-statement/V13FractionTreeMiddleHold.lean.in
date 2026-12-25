@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+
+variable {b k count u : ℕ} (cfg : RoundShape b k count u)
+    (height : cfg.height ≤ 15) (driver : WhirDriver A B)
+
+variable {depth : Usize} (size : depth.val = cfg.height)
+    (width : cfg.W.val ≤ 8) (src : SumState) (now next : U8)
+def keepRoot (ops : xof.Sponge H R) (s : H) (depth : Usize) (z : QuadPacket k) :
+    Result (PackedRoot k × SavedExtension cfg.W) := do
+  let (digest,tree) ← readFoldBuffer ops s driver.fft cfg depth z.dst.coeff z.dst.size
+  ok (⟨z,digest⟩,tree)
+
+include fr size width in
+theorem SpongeSpec.Frame.keepRoot (z : QuadPacket k) (live : z.dst.size.val = 2^count) :
+    v13_kernel.keepRoot cfg driver ops state depth z =
+      ok (PackedRoot.mk z (commitChecked driver WorldAt cfg z),
+        heldRound cfg height WorldAt driver.fft z) := by
+  rw [v13_kernel.keepRoot,readFoldBufferExact _ _ _ _ _ _ _ live size,
+    fr.takeFold cfg driver.fft depth _ size width height,bind_tc_ok]
+  rfl
+
+def keptShift (w : World) (x : PackedShift k cfg.T) :=
+  (x,shiftTree w driver.fft cfg height x)
+
+def runStoredMiddle (ops : xof.Sponge H R) (s : H) (depth : Usize) :
+    Result (Option (PackedShift k cfg.T × SavedExtension cfg.W)) := do
+  let some z ← checkPacked driver src cfg | ok none
+  let (root,tree) ← keepRoot cfg driver ops s depth z
+  let some point ← pointPacked driver cfg root | ok none
+  let some nonce ← guardedNonce driver now next point | ok none
+  let some reply ← replyPacked driver cfg nonce | ok none
+  let some shifted ← shiftStored cfg reply tree | ok none
+  ok (some (shifted,tree))
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+theorem RoundEvaluation.pointRun (v : RoundEvaluation e p w src) :
+    pointPacked e p.cfg (RoundChecks.packed e p w src v.checked) =
+      ok (some (RoundEvaluation.packed e p w src v)) := by
+  have hit := v.run.1
+  simp only [pointPacked,RoundChecks.packed,hit,bind_tc_ok]
+  rfl
+
+theorem RoundNonce.nonceRun (v : RoundNonce e p w src) :
+    noncePacked e (RoundEvaluation.packed e p w src v.eval) =
+      ok (some (RoundNonce.packed e p w src v)) := by
+  simp only [noncePacked,RoundEvaluation.packed,seekPackedExact e w v.mined,bind_tc_ok]
+  rfl
+
+theorem RoundReply.replyRun (v : RoundReply e p w src) :
+    replyPacked e p.cfg (RoundNonce.packed e p w src v.mined) =
+      ok (some (RoundReply.packed e p w src v)) := by
+  simp only [replyPacked,RoundNonce.packed,RoundEvaluation.packed,
+    packedIndicesExact e w v.run.ordered,v.run.execute,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

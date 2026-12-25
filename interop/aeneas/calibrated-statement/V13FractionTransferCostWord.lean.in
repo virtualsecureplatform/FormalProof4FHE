@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+variable (x y : WeightedCost)
+theorem wideUnder (x y : U128) (le : y.val ≤ x.val) :
+    ∃ z, x - y = ok z ∧ z.val = x.val - y.val := by
+  obtain ⟨z,h,v,_⟩ := WP.spec_imp_exists (U128.sub_spec le)
+  exact ⟨z,h,v⟩
+
+theorem wideCarry (overflow : ¬ a.val + b.val ≤ U128.max) :
+    ∃ u v z, core.num.U128.MAX - a = ok u ∧ b - u = ok v ∧ v - 1#u128 = ok z ∧
+      z.val + 2^128 = a.val + b.val := by
+  have top : core.num.U128.MAX.val = 2^128-1 := rfl
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  have la : a.val ≤ U128.max := by scalar_tac
+  obtain ⟨u,eu,vu⟩ := wideUnder core.num.U128.MAX a (by omega)
+  obtain ⟨v,ev,vv⟩ := wideUnder b u (by omega)
+  obtain ⟨z,ez,vz⟩ := wideUnder v 1#u128 (show 1 ≤ v.val by omega)
+  change z.val = v.val - 1 at vz
+  exact ⟨u,v,z,eu,ev,ez,by omega⟩
+
+theorem wideUnitsBound : x.units < 2^256 := by
+  unfold WeightedCost.units
+  have lo : x.low.val ≤ U128.max := by scalar_tac
+  have hi : x.high.val ≤ U128.max := by scalar_tac
+  rw [U128.max_eq] at lo hi
+  omega
+end
+end v13_kernel

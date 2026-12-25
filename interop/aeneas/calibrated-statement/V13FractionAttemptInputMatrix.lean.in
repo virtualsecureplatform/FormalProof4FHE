@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (pkg : GatePackage) (u v : PackedWords) (matrix : Result MatrixCells)
+    (rows : Fin 4 → AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+theorem inputBeta (start : input.val.length = 37623) :
+    InputSpec (chargedBeta live d desc input spent matrix) 80000
+      (OnValue (fun r => r.2.1.val.length = 39406)) := by
+  unfold chargedBeta
+  apply InputSpec.after
+  intro cross _
+  apply InputSpec.last (inputBetaDraw _ _ _ _ _ _ cross start)
+  rintro ⟨post,beta,n⟩ _ size out eq
+  obtain ⟨t,_,eq⟩ := (returnedBind ..).mp eq
+  cases eq
+  exact size
+
+theorem inputMatrix (start : pkg.body.post.val.length = 37623) :
+    InputSpec (chargedMatrix live d desc pkg u v rows br ks) 80000
+      (OnValue (fun r => r.post.val.length = 39406)) := by
+  unfold chargedMatrix
+  apply InputSpec.last (inputBeta _ _ _ _ _ _ start)
+  rintro ⟨x,post,beta,total⟩ _ size out eq
+  dsimp only at eq
+  split at eq
+  · cases eq
+  cases eq
+  exact size
+
+theorem inputPacked (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize)
+    (start : pkg.body.post.val.length = 37623) :
+    InputSpec (chargedPacked live d desc pkg u v rows br ks aux gate) 80000
+      (OnValue (fun r => r.post.val.length = 39406)) := by
+  unfold chargedPacked
+  apply InputSpec.after
+  rintro ⟨_|_,left⟩ _
+  · exact .exit _
+  apply InputSpec.after
+  rintro ⟨_|_,right⟩ _
+  · exact .exit _
+  exact inputMatrix _ _ _ _ _ _ _ _ _ start
+
+theorem inputCompact (gs : Slice lanes.Gate) (a : SparseWords)
+    (start : pkg.body.post.val.length = 37623) :
+    InputSpec (chargedCompact live d desc pkg u v rows br ks gs a) 80000
+      (OnValue (fun r => r.post.val.length = 39406)) := by
+  unfold chargedCompact
+  apply InputSpec.tryThen
+  intro cols _
+  apply InputSpec.after
+  intro prod _
+  apply InputSpec.tryThen
+  intro sums _
+  exact inputPacked _ _ _ _ _ _ _ _ _ _ _ start
+end
+end v13_kernel

@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript Observation absorb)
+open InputIndexedOracle (Input World bytes)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+variable {S D : Type} (ops : LiveXof D S) (d : D)
+
+/-- The stream state tracks the request cursor and the exact prefix fed to
+the receipt hash. Both readers are interpreted in the same oracle world. -/
+structure StreamSpec (world : World) where
+  tracks : S → Input → ℕ → Input → Prop
+  start : ∀ (msg : Slice U8) (tag : Array U8 34#usize),
+    ∃ s, ops.«open» d msg tag = ok s ∧ tracks s (octets msg.val) 0 (octets tag.val)
+  read : ∀ {s key off data}, tracks s key off data →
+    ∃ a t, ops.trial d s = ok (a,t) ∧ octets a.val = bytes world key off 8 ∧
+      tracks t key (off+8) data
+  append : ∀ {s key off data}, tracks s key off data → ∀ a,
+    ∃ t, ops.absorb d s a = ok t ∧ tracks t key off (data ++ octets a.val)
+  finish : ∀ {s key off data}, tracks s key off data →
+    ∃ a, ops.digest d s = ok a ∧ octets a.val = bytes world data 0 64
+
+abbrev LiveResult := Option (Vec U8 × Four × Usize)
+
+def liveValue : LiveResult → ScalarAnswer
+  | none => none
+  | some (post,w,_) => some (octets post.val,
+      TypedFieldRequest.scalarValue WhirGoldFour.basis (w.val.map UScalar.val))
+
+def LiveCanonical : LiveResult → Prop
+  | none => True
+  | some (_,w,_) => ∀ x ∈ w.val, x.val < goldilocksModulus
+
+variable (label : Slice U8) (fuel : Usize) (pending : Vec U8)
+
+/-- Each continuation performs one trial and absorbs that same word.
+The terminal case distinguishes exhausted fuel from the receipt read. -/
+inductive LivePath : S → Four → Usize → Usize → LiveResult → List Observation → ℕ → Prop
+  | stop {s w j u}
+      (halt : live_scalar_loop.body ops d label fuel pending s w j u = ok (done none))
+      (spent : u = fuel) :
+      LivePath s w j u none [] 0
+  | finish {s w j u out key} {digest : Input}
+      (halt : live_scalar_loop.body ops d label fuel pending s w j u =
+        ok (done (some (out,w,u))))
+      (size : digest.length = 64) (cap : u.val ≤ fuel.val) :
+      LivePath s w j u (some (out,w,u)) [.start key,.output key 0 digest] 0
+  | more {s w j u a mid t v k l out log n}
+      (step : live_scalar_loop.body ops d label fuel pending s w j u = ok (cont (t,v,k,l)))
+      (trial : ops.trial d s = ok (a,mid))
+      (feed : ops.absorb d mid a = ok t) (inc : l.val = u.val+1)
+      (tail : LivePath t v k l out log n) :
+      LivePath s w j u out (.output (octets pending.val) (8*u.val) (octets a.val) :: log) (n+1)
+
+theorem livePathRun {s w j u out log n}
+    (path : LivePath ops d label fuel pending s w j u out log n) :
+    live_scalar_loop ops d label fuel pending s w j u = ok out := by
+  induction path with
+  | stop halt _ | finish halt _ _ =>
+    unfold live_scalar_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ _ _ _ ih =>
+    unfold live_scalar_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+def liveOutput : Observation → ℕ
+  | .output _ _ a => a.length
+  | _ => 0
+
+theorem livePathCost {s w j u out log n}
+    (path : LivePath ops d label fuel pending s w j u out log n) :
+    (match out with
+     | none => u.val+n = fuel.val
+     | some (_,_,used) => u.val+n = used.val) ∧
+    log.length = n + (if out.isSome then 2 else 0) ∧
+    (log.map liveOutput).sum = 8*n + (if out.isSome then 64 else 0) := by
+  induction path with
+  | stop _ spent => simp [spent]
+  | finish _ size _ => simp [liveOutput,size]
+  | more _ _ _ inc _ ih =>
+    obtain ⟨cost,len,total⟩ := ih
+    simp only [List.length_cons,List.map_cons,List.sum_cons,liveOutput,octets,List.length_map,
+      Array.length_eq,show (8#usize).val = 8 by rfl]
+    refine ⟨?_,by omega,by omega⟩
+    split at cost <;> simp_all only <;> omega
+
+end
+end v13_kernel

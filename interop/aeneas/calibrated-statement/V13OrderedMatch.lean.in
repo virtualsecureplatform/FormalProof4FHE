@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupRetry (challenges Values)
+
+abbrev OrderedPairs := Vec (Four × Four)
+abbrev OrderedGroups := Vec lanes.LookupGroup
+abbrev OrderedOutput := Option (Vec U8 × OrderedPairs × OrderedGroups × Usize)
+
+variable {n m : ℕ} {rs : Fin m → Rows n}
+abbrev OrderedRows (rs : Fin m → Rows n) := ∀ i, LiveRows (rs i)
+def orderedInput (a : OrderedRows rs) := List.ofFn fun i => ((a i).start,(a i).rows)
+def orderedPairs (ds : Values m) := List.ofFn fun i => (bankCell (ds i).1,bankCell (ds i).2)
+def orderedGroups (a : OrderedRows rs) (ds : Values m) :=
+  List.ofFn fun i => shiftOutput (liveAttach (a i) (ds i).1) (bankCell (ds i).2)
+
+inductive OrderedMatch (a : OrderedRows rs) (pr : Digest) (fuel attempts : Usize)
+    (w : World) (v : Vec U8) (ps : OrderedPairs) (gs : OrderedGroups) (spent : Usize) :
+    OrderedOutput → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (challenges pr fuel.val attempts.val m rs (octets v.val)) none log)
+      (cost : seedLimit fuel (m*(attempts.val+1)) log) : OrderedMatch a pr fuel attempts w v ps gs spent none log
+  | hit {log} {post : Vec U8} {pairs : OrderedPairs} {groups : OrderedGroups} {total : Usize}
+      (ds : Values m) (count : ℕ)
+      (run : SeedRun w (challenges pr fuel.val attempts.val m rs (octets v.val))
+        (some (octets post.val,ds)) log)
+      (ok : ∀ i, accepts (attach (rs i) (ds i).1) (ds i).2 = true)
+      (hp : pairs.val = ps.val ++ orderedPairs ds)
+      (hg : groups.val = gs.val ++ orderedGroups a ds)
+      (lo : m ≤ count) (hi : count ≤ m * attempts.val)
+      (size : post.val.length = v.val.length + m*1356 + count*1368)
+      (lower : spent.val ≤ total.val) (upper : total.val ≤ spent.val + (m+count)*fuel.val)
+      (commands : log.length + spent.val = total.val + 3*(m+count))
+      (bytes : (log.map liveOutput).sum + 8*spent.val = 8*total.val + 64*(m+count)) :
+      OrderedMatch a pr fuel attempts w v ps gs spent (some (post,pairs,groups,total)) log
+
+end
+end v13_kernel

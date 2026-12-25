@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+theorem tablePlan_forward (read : ProductRow input p) :
+    (tablePlan tab cpu).forward () input = ok (packProduct (planForward built cpu.digit p)) :=
+  transformSlice cpu read
+
+theorem tablePlan_inverse (read : ProductRow input p) :
+    (tablePlan tab cpu).inverse () input = ok (packProduct (planInverse built cpu.inverse p)) := by
+  rw [inverseSlice built cpu read]
+  cases h : cpu.inverse with
+  | none => rfl
+  | some arch => rfl
+
+/-- Product plan using the extracted serial wrappers and the scalar
+or vector native depth-first kernels. -/
+def dispatchedEngine : ProductEngine built cpu where
+  plan := tablePlan tab cpu
+  forward read := ⟨_,tablePlan_forward built cpu read,packedProduct _⟩
+  inverse read := ⟨_,tablePlan_inverse built cpu read,packedProduct _⟩
+
+theorem dispatchedEngine_prepare (read : ProductRow input p) :
+    (dispatchedEngine built cpu).plan.forward () input =
+        ok (packProduct (forwardMap p)) ∧
+    (dispatchedEngine built cpu).plan.inverse () input =
+        ok (packProduct (WhirVirtualNTT.baseInverse (l:=10) tab p)) := by
+  change (tablePlan tab cpu).forward () input = _ ∧ (tablePlan tab cpu).inverse () input = _
+  rw [tablePlan_forward built cpu read,planForwardExact,forwardMapExact,
+    tablePlan_inverse built cpu read,planInverseExact,scalarInverse,NativeGoldNttInverse.inverse_exact built]
+  simp only [encode_read]
+  exact ⟨trivial,trivial⟩
+
+end
+end v13_kernel

@@ -1,0 +1,3734 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+abbrev Bytes32 := Array U8 32#usize
+def octets (xs : List U8) : Input := xs.map fun b => b.bv.toFin
+
+private theorem decode (xs : List (BitVec 8)) :
+    TranscriptFrame.fromLittleEndian (xs.map BitVec.toFin) =
+      (BitVec.fromLEBytes xs).toNat := by
+  induction xs with
+  | nil => rfl
+  | cons byte rest ih =>
+    let tail := BitVec.fromLEBytes rest
+    let width := 8 * (byte :: rest).length
+    change byte.toNat + 256 * TranscriptFrame.fromLittleEndian (rest.map BitVec.toFin) =
+      ((byte.setWidth width) ||| ((tail.setWidth width) <<< 8)).toNat
+    have tw : 8 * rest.length ≤ width := by simp [width, Nat.mul_succ]
+    have bw : 8 ≤ width := by simp [width, Nat.mul_succ]
+    rw [BitVec.toNat_or, BitVec.toNat_setWidth_of_le bw, BitVec.toNat_shiftLeft,
+      BitVec.toNat_setWidth_of_le tw]
+    have shifted : (tail.toNat <<< 8) < 2 ^ width := by
+      rw [show width = 8 * rest.length + 8 by simp [width,Nat.mul_succ],pow_add,Nat.shiftLeft_eq]
+      exact Nat.mul_lt_mul_of_pos_right tail.isLt (by decide)
+    rw [Nat.mod_eq_of_lt shifted,Nat.or_comm,← Nat.shiftLeft_add_eq_or_of_lt byte.isLt,
+      Nat.shiftLeft_eq,ih]
+    change byte.toNat + 256 * tail.toNat = tail.toNat * 256 + byte.toNat
+    omega
+
+theorem word (x : U64) :
+    octets (core.num.U64.to_le_bytes x).val = TranscriptFrame.littleEndian 8 x.val := by
+  unfold core.num.U64.to_le_bytes octets
+  rw [List.map_map]
+  change x.bv.toLEBytes.map BitVec.toFin = _
+  have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+  rw [BitVec.toNat_cast] at h
+  have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+  rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+  exact r.symm
+
+def saltBytes (s : Salt) : Bytes32 :=
+  ⟨(TranscriptFrame.littleEndian 32 s.val).map (fun b => ⟨BitVec.ofFin b⟩),
+    by rw [List.length_map,TranscriptFrame.littleEndian_length]; rfl⟩
+
+theorem saltWord (s : Salt) :
+    octets (saltBytes s).val = TranscriptFrame.littleEndian 32 s.val := by
+  unfold octets saltBytes
+  rw [List.map_map]
+  exact List.map_id _
+
+abbrev Header := U8 × Option (Array U8 8#usize × Bytes32 × U8)
+
+def prepend (p : Header) (msg : Input) : Input :=
+  p.1.bv.toFin :: match p.2 with
+    | none => msg
+    | some (i,s,b) => octets i.val ++ (octets s.val ++ (b.bv.toFin :: msg))
+
+def header (d : Domain) : Header :=
+  match domain_prefix d with
+  | .ok p => p
+  | _ => (0#u8,none)
+
+def tape (u : World) (d : Domain) : World
+  | .inl (x,j) => u (.inl (prepend (header d) x,j))
+  | .inr (x,j) => u (.inr (prepend (header d) x,j))
+
+theorem key (u : World) : tape u .Key = (WhirMultiDomains.tapes u).1 := by
+  funext c
+  rcases c with ⟨x,j⟩|⟨x,j⟩ <;> rfl
+
+variable {n : ℕ} (fit : n ≤ 2^64) (x : Raw n) (i : Fin n)
+
+theorem framed (idx : U64) (hi : idx.val = i.val) (s : Salt) (tag : U8) (msg : Input) :
+    prepend (1#u8,some (core.num.U64.to_le_bytes idx,saltBytes s,tag)) msg =
+      1 :: (List.ofFn (WhirConcreteV13Encoding.slot fit i) ++
+        (List.ofFn (WhirConcreteV13Encoding.salt s) ++ (tag.bv.toFin :: msg))) := by
+  change 1 :: (octets _ ++ (octets _ ++ _)) =
+    1 :: (List.ofFn (WhirConcreteV13Encoding.fixed 8 i.val) ++
+      (List.ofFn (WhirConcreteV13Encoding.fixed 32 s.val) ++ _))
+  rw [word,saltWord,hi,WhirConcreteV13Encoding.encoded,WhirConcreteV13Encoding.encoded]
+
+theorem setupTape (idx : U64) (hi : idx.val = i.val) (s : Salt) :
+    tape x.2 (.Setup idx (saltBytes s)) = ((session fit x i).2 s).1 := by
+  funext c
+  have h : ∀ msg, prepend (header (.Setup idx (saltBytes s))) msg = _ :=
+    fun msg => framed fit i idx hi s 0#u8 msg
+  rcases c with ⟨m,j⟩|⟨m,j⟩ <;> simp only [tape,h] <;> rfl
+
+theorem onlineTape (idx : U64) (hi : idx.val = i.val) (s : Salt) :
+    tape x.2 (.Online idx (saltBytes s)) = ((session fit x i).2 s).2 := by
+  funext c
+  have h : ∀ msg, prepend (header (.Online idx (saltBytes s))) msg = _ :=
+    fun msg => framed fit i idx hi s 1#u8 msg
+  rcases c with ⟨m,j⟩|⟨m,j⟩ <;> simp only [tape,h] <;> rfl
+
+open WhirDynamicGame (Entry Registry advance decideReply)
+open WhirConcreteV13Protocol (encode)
+open WhirDynamicScript (bit issued invalid)
+open WhirHonestAdaptivePlan (value)
+open WhirDynamicBinding (matchesPair)
+open WhirDynamicLocal (decoder)
+abbrev Cell := Option (Pair × Salt × Packet)
+abbrev Stored := Option (Pair × Bytes32 × Packet)
+
+def store : Cell → Stored
+  | none => none
+  | some (p,s,d) => some (p,saltBytes s,d)
+
+variable (t : Trusted) (a : Pads)
+def entry : Cell → Entry
+  | none => none
+  | some (p,s,d) => some (job a p,s,d.1)
+
+def result : Reply → Cell → WhirDynamicScript.Reply
+  | .Install,some (_,s,d) => issued s d
+  | .Decision b,_ => bit b
+  | _,_ => invalid
+
+variable {Q : Type} (decodeRequest : Q → Request)
+
+def backend (u : World) : Backend (Trusted × Pads) Pair Packet Q where
+  packet k d p := ok (WhirDynamicLocal.packet k.1 config (job k.2 p) (tape u d))
+  matches_pair k p q := ok (decide (matchesPair k.1 (job k.2 p) (decodeRequest q)))
+  verify k d p pkt q :=
+    let v := decoder k.1 config (job k.2 p) pkt.1
+    ok (value (WhirMultiFeedback.check v.profile v.parse (decodeRequest q)) (tape u d))
+
+abbrev Cmd (Q : Type) := Command Pair Q
+
+def abstractCmd : Cmd Q → WhirConcreteV13Protocol.Command
+  | .Register p => .register p
+  | .Submit q => .submit (decodeRequest q)
+
+def reserve : Cmd Q → U128
+  | .Register _ => 2#u128
+  | .Submit _ => 110580000000001#u128
+
+def nextCell (u : Slot) : Cell → Cmd Q → Cell
+  | none,.Register p => some (p,u.1,WhirConcreteV13Protocol.register t a p u)
+  | c,_ => c
+
+def answer (u : Slot) (c : Cell) (cmd : Cmd Q) :=
+  decideReply t config u (entry a c) (encode a (abstractCmd decodeRequest cmd))
+
+theorem advanced (u : Slot) (c : Cell) (cmd : Cmd Q) :
+    entry a (nextCell t a u c cmd) =
+      advance (entry a c) (encode a (abstractCmd decodeRequest cmd)) (answer t a decodeRequest u c cmd) := by
+  rcases c with _|⟨p,s,d⟩ <;> cases cmd <;> rfl
+
+theorem paid (idx : U64) (hi : idx.val = i.val) (c : Cell) (cmd : Cmd Q) (b r : U128)
+    (pay : U128.checked_sub b (reserve cmd) = some r) :
+    ∃ rep, step (backend decodeRequest x.2) (t,a) b idx (saltBytes (x.1 i)) (store c) cmd =
+      ok (some (r,rep),store (nextCell t a (session fit x i) c cmd)) ∧
+      result rep (nextCell t a (session fit x i) c cmd) = answer t a decodeRequest (session fit x i) c cmd := by
+  rcases c with _|⟨p,s,d⟩ <;> cases cmd <;>
+    simp only [reserve] at pay <;>
+    simp only [step,pay,lift,store]
+  · refine ⟨.Install,?_,rfl⟩
+    simp only [backend,setupTape fit x i idx hi]
+    rfl
+  · exact ⟨.Invalid,rfl,rfl⟩
+  · exact ⟨.Invalid,rfl,rfl⟩
+  · rename_i q
+    by_cases h : matchesPair t (job a p) (decodeRequest q)
+    · let v := decoder t config (job a p) d.1
+      refine ⟨.Decision (value (WhirMultiFeedback.check v.profile v.parse (decodeRequest q))
+        (((session fit x i).2 s).2)),?_,?_⟩
+      · simp only [backend,h,decide_true,onlineTape fit x i idx hi]
+        rfl
+      · simp only [answer,entry,abstractCmd,encode,decideReply,h,↓reduceIte]; rfl
+    · refine ⟨.Decision false,?_,?_⟩
+      · simp only [backend,h,decide_false]; rfl
+      · simp only [answer,entry,abstractCmd,encode,decideReply,h,↓reduceIte]; rfl
+
+theorem unpaid {P D Q B : Type} (be : Backend B P D Q) (k : B) (idx : U64)
+    (s : Bytes32) (c : Option (P × Bytes32 × D)) (b : U128) (cmd : Command P Q)
+    (low : b.val < (match cmd with | .Register _ => 2 | .Submit _ => 110580000000001)) :
+    step be k b idx s c cmd = ok (none,c) := by
+  have no (f : U128) (lt : b.val < f.val) : U128.checked_sub b f = none := by
+    have h := U128.checked_sub_bv_spec b f
+    cases eq : U128.checked_sub b f with
+    | none => rfl
+    | some r => rw [eq] at h; exact False.elim ((Nat.not_le.mpr lt) h.1)
+  cases cmd with
+  | Register p => simp only [step,no 2#u128 low,lift]; rfl
+  | Submit q => simp only [step,no 110580000000001#u128 low,lift]; rfl
+
+def image (small : n ≤ Usize.max) (d : Fin n → Cell) : Slice Stored :=
+  ⟨List.ofFn (fun j => store (d j)),by rw [List.length_ofFn]; exact small⟩
+
+variable (small : n ≤ Usize.max) (d : Fin n → Cell) (j : Usize) (hj : j.val = i.val)
+
+include hj fit in
+theorem index64 : (UScalar.cast .U64 j).val = i.val := by
+  rw [UScalar.cast_val_eq,hj]
+  exact Nat.mod_eq_of_lt (i.isLt.trans_le fit)
+
+include hj in
+theorem write (e : Cell) :
+    (image small d).set j (store e) = image small (Function.update d i e) := by
+  apply Subtype.ext
+  change (List.ofFn (fun k => store (d k))).set j.val (store e) =
+    List.ofFn (fun k => store ((Function.update d i e) k))
+  rw [hj]
+  apply List.ext_getElem
+  · simp
+  · intro z hz hz'
+    rw [List.getElem_set,List.getElem_ofFn,List.getElem_ofFn]
+    split
+    next eq =>
+      subst z
+      rw [Function.update_self]
+    next ne =>
+      rw [Function.update_of_ne (by intro eq; exact ne (congrArg Fin.val eq.symm))]
+
+include hj in
+theorem readable :
+    Slice.index_usize (image small d) j = ok (store (d i)) := by
+  have lt : j.val < (image small d).val.length := by
+    change j.val < (List.ofFn (fun k => store (d k))).length
+    rw [List.length_ofFn,hj]; exact i.isLt
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem lt]
+  change j.val < (List.ofFn (fun k => store (d k))).length at lt
+  change ok ((List.ofFn (fun k => store (d k)))[j.val]'lt) = _
+  rw [List.getElem_ofFn]
+  exact congrArg (fun k => ok (store (d k))) (Fin.ext hj)
+
+include hj in
+theorem inBounds : ¬ (j >= (image small d).len) := by
+  change ¬ (j.val >= (image small d).len.val)
+  rw [Slice.len_val,hj]
+  change ¬ (i.val >= (List.ofFn (fun k => store (d k))).length)
+  rw [List.length_ofFn]
+  exact Nat.not_le.mpr i.isLt
+
+theorem outOfBounds {P D Q B : Type} (be : Backend B P D Q) (k : B)
+    (slots : Slice (Option (P × Bytes32 × D))) (s : Bytes32) (b : U128)
+    (cmd : Command P Q) (outside : j >= slots.len) :
+    dispatch be k b slots j s cmd = ok (none,b,slots) := by
+  simp only [dispatch,outside,↓reduceIte]
+
+include hj in
+theorem execute (cmd : Cmd Q) (b r : U128)
+    (pay : U128.checked_sub b (reserve cmd) = some r) :
+    ∃ rep, dispatch (backend decodeRequest x.2) (t,a) b (image small d) j
+        (saltBytes (x.1 i)) cmd =
+      ok (some rep,r,image small (Function.update d i (nextCell t a (session fit x i) (d i) cmd))) ∧
+      result rep (nextCell t a (session fit x i) (d i) cmd) =
+        answer t a decodeRequest (session fit x i) (d i) cmd := by
+  obtain ⟨rep,eq,ans⟩ := paid fit x i t a decodeRequest _ (index64 fit i j hj) (d i) cmd b r pay
+  refine ⟨rep,?_,ans⟩
+  simp only [dispatch,inBounds i small d j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small d j hj,bind_tc_ok]
+  rw [← write i small d j hj]
+  simp only [bind_tc_ok,eq]
+
+include hj in
+theorem exhausted (cmd : Cmd Q) (b : U128) (low : b.val < (reserve cmd).val) :
+    dispatch (backend decodeRequest x.2) (t,a) b (image small d) j
+        (saltBytes (x.1 i)) cmd = ok (none,b,image small d) := by
+  have eq := unpaid (backend decodeRequest x.2) (t,a) (UScalar.cast .U64 j)
+    (saltBytes (x.1 i)) (store (d i)) b cmd (by cases cmd <;> exact low)
+  simp only [dispatch,inBounds i small d j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small d j hj,bind_tc_ok]
+  simp only [bind_tc_ok,eq,write i small d j hj,Function.update_eq_self]
+
+/-- Every fixed-width salt provided by a Rust RNG has a unique interpretation. -/
+def decodeSalt (v : Bytes32) : Salt :=
+  ⟨TranscriptFrame.fromLittleEndian (octets v.val),by
+    have h := TranscriptFrame.fromLittleEndian_lt (octets v.val)
+    have len : (octets v.val).length = 32 := by
+      rw [octets,List.length_map,Array.length_eq]; rfl
+    rw [len] at h
+    exact h⟩
+
+theorem saltRoundtrip (s : Salt) : decodeSalt (saltBytes s) = s := by
+  apply Fin.ext
+  unfold decodeSalt
+  simp only [saltWord]
+  exact TranscriptFrame.fromLittleEndian_littleEndian _ _ s.isLt
+
+theorem bytesRoundtrip (v : Bytes32) : saltBytes (decodeSalt v) = v := by
+  have h := TranscriptFrame.littleEndian_fromLittleEndian (octets v.val)
+  have len : (octets v.val).length = 32 := by
+    rw [octets,List.length_map,Array.length_eq]; rfl
+  rw [len] at h
+  apply Subtype.ext
+  change (TranscriptFrame.littleEndian 32 (TranscriptFrame.fromLittleEndian
+    (octets v.val))).map (fun b => (⟨BitVec.ofFin b⟩ : U8)) = v.val
+  rw [h,octets,List.map_map]
+  exact List.map_id _
+
+theorem debit (b k : U128) (le : k.val ≤ b.val) :
+    ∃ r, U128.checked_sub b k = some r ∧ r.val + k.val = b.val := by
+  have h := U128.checked_sub_bv_spec b k
+  cases eq : U128.checked_sub b k with
+  | none => rw [eq] at h; exact False.elim ((Nat.not_lt.mpr le) h)
+  | some r =>
+    rw [eq] at h
+    exact ⟨r,rfl,by rw [h.2.1,Nat.sub_add_cancel le]⟩
+
+theorem index (small : n ≤ Usize.max) (i : Fin n) : ∃ j : Usize, j.val = i.val := by
+  have lt := i.isLt.trans_le small
+  simp only [Usize.max,Usize.numBits] at lt
+  have bound : i.val < 2 ^ UScalarTy.Usize.numBits := by omega
+  exact ⟨Usize.ofNatCore i.val bound,Usize.ofNatCore_val_eq bound⟩
+
+/-- Unused entropy is immaterial on occupied slots and all submissions. -/
+theorem ignored (u : World) (cmd : Cmd Q) (idx : U64) (b : U128)
+    (c : Cell) (s s' : Bytes32) (irrelevant : ∀ p, cmd = .Register p → c ≠ none) :
+    step (backend decodeRequest u) (t,a) b idx s (store c) cmd =
+      step (backend decodeRequest u) (t,a) b idx s' (store c) cmd := by
+  cases cmd with
+  | Submit => rfl
+  | Register p =>
+    rcases c with _|⟨xy,l,d⟩
+    · exact False.elim (irrelevant p rfl rfl)
+    · rfl
+
+open WhirConcreteV13RustCost (price bill)
+open WhirConcreteV13ClassicalMachine (run record stop Machine reply update)
+open WhirConcreteV13ClassicalCost (total)
+variable (pads : Fin n → Pads)
+
+def registry (db : Fin n → Cell) : Registry n := fun k => entry (pads k) (db k)
+
+def request (k : Fin n) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (cmd : Cmd Q) (resp : WhirDynamicScript.Reply) :=
+  ∃ (idx : Usize) (rep : Reply), idx.val = k.val ∧
+    dispatch (backend decodeRequest x.2) (t,pads k) b (image small d₀)
+      idx (saltBytes (x.1 k)) cmd = ok (some rep,r,image small d₁) ∧
+    result rep (d₁ k) = resp
+
+def transition (b r : U128) (d₀ d₁ : Fin n → Cell) : Receipt n → Prop
+  | .localStep | .publicKey => b = r ∧ d₀ = d₁
+  | .read msg off len data => read b = ok (some r) ∧ d₀ = d₁ ∧
+      data = InputIndexedOracle.bytes x.2 msg off len
+  | .register k p resp => request x t (Q := Empty) Empty.elim small pads k b r d₀ d₁
+      (.Register p) resp
+  | .submit k q resp _ => request x t (Q := Unit) (fun _ => q) small pads k b r d₀ d₁
+      (.Submit ()) resp
+
+def replay (b : U128) (d₀ : Fin n → Cell) :
+    List (Receipt n) → U128 → (Fin n → Cell) → Prop
+  | [],r,d₁ => b = r ∧ d₀ = d₁
+  | e :: l,r,d₁ => ∃ z db, transition x t small pads b z d₀ db e ∧
+      replay z db l r d₁
+
+include fit in
+theorem requestCost (k : Fin n) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (cmd : Cmd Q) (resp : WhirDynamicScript.Reply)
+    (valid : request x t decodeRequest small pads k b r d₀ d₁ cmd resp) :
+    r.val + (reserve cmd).val = b.val := by
+  obtain ⟨idx,rep,hi,call,_⟩ := valid
+  by_cases h : (reserve cmd).val ≤ b.val
+  · obtain ⟨z,pay,eq⟩ := debit b (reserve cmd) h
+    obtain ⟨out,same,_⟩ := execute fit x k t (pads k) decodeRequest small d₀ idx hi cmd b z pay
+    rw [same] at call
+    have zr : z = r := congrArg (fun p => p.2.1) (Result.ok.inj call)
+    rw [← zr]; exact eq
+  · rw [exhausted x k t (pads k) decodeRequest small d₀ idx hi cmd b (Nat.lt_of_not_ge h)] at call
+    have hbad : (none : Option Reply) = some rep := congrArg Prod.fst (Result.ok.inj call)
+    cases hbad
+
+include fit in
+theorem transitionCost (b r : U128) (d₀ d₁ : Fin n → Cell) (e : Receipt n)
+    (valid : transition x t small pads b r d₀ d₁ e) : r.val + price e = b.val := by
+  cases e with
+  | localStep | publicKey => exact congrArg (fun y : U128 => y.val) valid.1.symm
+  | read msg off len data =>
+    have pay : b.checked_sub 2#u128 = some r := Result.ok.inj valid.1
+    have h := U128.checked_sub_bv_spec b 2#u128
+    rw [pay] at h
+    change r.val + (2#u128 : U128).val = b.val
+    rw [h.2.1,Nat.sub_add_cancel h.1]
+  | register k p resp =>
+    exact requestCost fit x t (Q := Empty) Empty.elim small pads k b r d₀ d₁ (.Register p) resp valid
+  | submit k q resp checks =>
+    exact requestCost fit x t (Q := Unit) (fun _ => q) small pads k b r d₀ d₁ (.Submit ()) resp valid
+
+include fit in
+theorem conservation (l : List (Receipt n)) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (valid : replay x t small pads b d₀ l r d₁) : r.val + bill l = b.val := by
+  induction l generalizing b d₀ with
+  | nil =>
+    have hr := valid.1
+    subst b
+    rfl
+  | cons e l ih =>
+    obtain ⟨z,db,h,tail⟩ := valid
+    have one := transitionCost fit x t small pads b z d₀ db e h
+    have rest := ih z db tail
+    change r.val + (price e + bill l) = b.val
+    omega
+
+theorem applyCmd (k : Fin n) (cmd : Cmd Q) (b : U128)
+    (le : (reserve cmd).val ≤ b.val) :
+    ∃ r db, request x t decodeRequest small pads k b r d db cmd
+        (reply t pads (session fit x) (registry pads d) k (abstractCmd decodeRequest cmd)) ∧
+      r.val + (reserve cmd).val = b.val ∧
+      registry pads db = update pads (registry pads d) k (abstractCmd decodeRequest cmd)
+        (reply t pads (session fit x) (registry pads d) k (abstractCmd decodeRequest cmd)) := by
+  obtain ⟨idx,hi⟩ := index small k
+  obtain ⟨r,pay,eq⟩ := debit b (reserve cmd) le
+  obtain ⟨rep,call,ans⟩ := execute fit x k t (pads k) decodeRequest small d idx hi cmd b r pay
+  refine ⟨r,Function.update d k (nextCell t (pads k) (session fit x k) (d k) cmd),
+    ⟨idx,rep,hi,call,?_⟩,eq,?_⟩
+  · rw [Function.update_self]
+    exact ans
+  · funext l
+    unfold registry update
+    by_cases h : l = k
+    · subst l
+      rw [Function.update_self,Function.update_self]
+      exact advanced t (pads k) decodeRequest (session fit x k) (d k) cmd
+    · rw [Function.update_of_ne h,Function.update_of_ne h]
+
+variable {S : Type} (m : Machine n S)
+def runAt (T : ℕ) (s : S) (db : Fin n → Cell) :=
+  run t pads (session fit x) x.2 m T s (registry pads db)
+
+theorem simulate (T : ℕ) (s : S) (b : U128)
+    (le : bill (runAt fit x t pads m T s d).trace ≤ b.val) :
+    ∃ r db, replay x t small pads b d (runAt fit x t pads m T s d).trace r db ∧
+      (runAt fit x t pads m T s d).registry = registry pads db := by
+  unfold runAt at *
+  induction T generalizing s b d with
+  | zero => exact ⟨b,d,⟨rfl,rfl⟩,rfl⟩
+  | succ T ih =>
+    rw [run] at le ⊢
+    cases hm : m s <;> simp only [hm] at le
+    · exact ⟨b,d,⟨rfl,rfl⟩,rfl⟩
+    · rename_i k
+      obtain ⟨r,db,tail,eq⟩ := ih d k b (by simpa only [record,bill,total,List.map_cons,
+        List.sum_cons,price,Nat.zero_add] using le)
+      exact ⟨r,db,⟨b,d,⟨rfl,rfl⟩,tail⟩,eq⟩
+    · rename_i k
+      obtain ⟨r,db,tail,eq⟩ := ih d (k t) b (by simpa only [record,bill,total,List.map_cons,
+        List.sum_cons,price,Nat.zero_add] using le)
+      exact ⟨r,db,⟨b,d,⟨rfl,rfl⟩,tail⟩,eq⟩
+    · rename_i msg off len k
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,pay,eq⟩ := debit b 2#u128 (show 2 ≤ b.val by omega)
+      change z.val + 2 = b.val at eq
+      obtain ⟨r,db,tail,endEq⟩ := ih d (k (InputIndexedOracle.bytes x.2 msg off len)) z
+        (by unfold bill total; omega)
+      exact ⟨r,db,⟨z,d,⟨congrArg ok pay,rfl,rfl⟩,tail⟩,endEq⟩
+    · rename_i k p f
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,db,call,eq,upd⟩ := applyCmd fit x t (Q := Empty) Empty.elim small d pads k
+        (.Register p) b (show 2 ≤ b.val by omega)
+      change z.val + 2 = b.val at eq
+      simp only [abstractCmd] at upd call
+      rw [← upd] at le
+      obtain ⟨r,db',tail,endEq⟩ := ih db
+        (f (reply t pads (session fit x) (registry pads d) k (.register p))) z (by unfold bill total; omega)
+      simp only [record,← upd]
+      exact ⟨r,db',⟨z,db,call,tail⟩,endEq⟩
+    · rename_i k p f
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,db,call,eq,upd⟩ := applyCmd fit x t (Q := Unit) (fun _ => p) small d pads k
+        (.Submit ()) b (show 1 + cap ≤ b.val by omega)
+      change z.val + (1 + cap) = b.val at eq
+      simp only [abstractCmd] at upd call
+      rw [← upd] at le
+      obtain ⟨r,db',tail,endEq⟩ := ih db
+        (f (reply t pads (session fit x) (registry pads d) k (.submit p))) z (by unfold bill total; omega)
+      simp only [record,← upd]
+      exact ⟨r,db',⟨z,db,call,tail⟩,endEq⟩
+
+theorem fundedTrace (T : ℕ) (s : S) (b : U128) :
+    (∃ r db, replay x t small pads b d (runAt fit x t pads m T s d).trace r db) ↔
+      bill (runAt fit x t pads m T s d).trace ≤ b.val := by
+  constructor
+  · rintro ⟨r,db,h⟩
+    exact (Nat.le_add_left _ _).trans_eq (conservation fit x t small pads _ b r d db h)
+  · intro le
+    obtain ⟨r,db,h,_⟩ := simulate fit x t small d pads m T s b le
+    exact ⟨r,db,h⟩
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+
+variable {Ω : Type} (F : Family n Ω S)
+
+def paidFailure (b : U128) := {y : Ω × Raw n | ∃ T r db,
+  (output fit F y T).bad ∧
+  replay y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2) small (F.pads y.1)
+    b (fun _ => none) (output fit F y T).trace r db}
+
+theorem sameEvent (b : U128) :
+    paidFailure fit small F b = WhirConcreteV13RustCost.failure fit F b.val := by
+  ext y
+  have iffPaid (T : ℕ) :
+      (∃ r db, replay y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2) small
+        (F.pads y.1) b (fun _ => none) (output fit F y T).trace r db) ↔
+        bill (output fit F y T).trace ≤ b.val :=
+    fundedTrace fit y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2)
+      small (fun _ => none) (F.pads y.1) (F.code y.1) T (F.initial y.1) b
+  constructor
+  · rintro ⟨T,r,db,bad,h⟩
+    exact ⟨T,bad,(iffPaid T).mp ⟨r,db,h⟩⟩
+  · rintro ⟨T,bad,h⟩
+    obtain ⟨r,db,runOk⟩ := (iffPaid T).mpr h
+    exact ⟨T,r,db,bad,runOk⟩
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+
+theorem security (b : U128) :
+    ideal μ n (paidFailure fit small F b) ≤ (b.val : ENNReal) / 2^128 := by
+  rw [sameEvent]
+  exact WhirConcreteV13RustCost.prepaid fit F μ b.val
+
+theorem lifetime :
+    ideal μ n (paidFailure fit small F 281474976710656#u128) ≤ 1 / 2^80 := by
+  refine (security fit small F μ _).trans (le_of_eq ?_)
+  change ((2^48 : ℕ) : ENNReal) / 2^128 = 1 / 2^80
+  rw [Nat.cast_pow,Nat.cast_ofNat,ENNReal.div_eq_div_iff
+    (by positivity) (by finiteness) (by positivity) (by finiteness),mul_one,← pow_add]
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+variable (t : Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+
+/-- The six Merkle roots consumed by the grouped binding operation. -/
+def trees (p : Pair) (w : World) : Tree → Digest
+  | .Blind => WhirHonestNativeRegistry.tree w config.lc (WhirHonestNativeRegistry.evaluationKey t)
+  | .Switch => WhirHonestNativeKeys.tree w config.rc (WhirHonestNativeKeys.evaluationKey t)
+  | .Witness => WhirHonestNativeRegistry.tree w config.lc
+      (WhirHonestNativeRegistry.witnessRows t p.1 p.2)
+  | .Flags => WhirHonestNativeRegistry.tree w config.lc
+      (WhirHonestNativeRegistry.flags t p.1 p.2)
+  | .Coefficients => WhirHonestNativeKeys.tree w config.rc
+      (WhirHonestNativeKeys.coefficients t p.1 p.2)
+  | .Borrows => WhirHonestNativeKeys.tree w config.rc (WhirHonestNativeKeys.borrows t p.1 p.2)
+
+
+deriving instance DecidableEq for Tree
+
+abbrev Recipe := Tree × Bool × Input × Input × Input
+
+def recipe (part : Section) (j : ℕ) : Option Recipe :=
+  match binding part (U32.ofNatCore (j % 2^32) (Nat.mod_lt _ (by decide))) with
+  | .ok (some (.Lift k len tag slot count)) =>
+    some (k,true,octets len.val ++ octets tag.val,octets slot.val,octets count.val)
+  | .ok (some (.Plain k len tag slot count)) =>
+    some (k,false,octets len.val ++ octets tag.val,octets slot.val,octets count.val)
+  | _ => none
+
+open TranscriptFrame (littleEndian)
+
+def desc (k : Tree) (lifted : Bool) (slot count : ℕ) : Recipe :=
+  let tag := if lifted then WhirLiftCache.groupTag else WhirMultiProof.boundTag
+  (k,lifted,littleEndian 8 tag.length ++ tag,littleEndian 4 slot,littleEndian 4 count)
+
+def emit (tree : Tree → Digest) (part : Section) (j : ℕ) : Option Input :=
+  (recipe part j).map fun (k,b,tag,slot,count) =>
+    tag ++ List.ofFn (if b then config.lc else config.rc) ++ List.ofFn (tree k) ++ slot ++ count
+
+set_option maxHeartbeats 6000000 in
+theorem schedules :
+    (∀ i : Fin 16, recipe .Blind i.val = some (desc .Blind true i.val 16)) ∧
+    (∀ i : Fin 13, recipe .Switch i.val = some (desc .Switch false i.val 13)) ∧
+    (∀ i : Fin 23, recipe .Plan i.val = some (desc .Witness true i.val 23)) ∧
+    (∀ i : Fin 18, recipe .Rotation i.val = some
+      (if i.val < 16 then desc .Witness true i.val 23 else desc .Flags true (i.val - 16) 2)) ∧
+    (∀ i : Fin 25, recipe .Switching i.val = some
+      (if i.val < 13 then desc .Coefficients false i.val 15 else desc .Borrows false (i.val - 13) 12)) := by
+  refine ⟨?_,?_,?_,?_,?_⟩ <;> intro i <;> fin_cases i <;> decide +kernel
+
+variable (p : Pair) (w : World)
+
+theorem blindFields (i : Fin 16) :
+    emit (trees t p w) .Blind i.val =
+      some (WhirLiftCache.bound config.lc ⟨trees t p w .Blind,⟨i.val,by omega⟩,16⟩) := by
+  unfold emit
+  rw [schedules.1 i]
+  fin_cases i <;> rfl
+
+theorem switchFields (i : Fin 13) :
+    emit (trees t p w) .Switch i.val =
+      some (WhirMultiProof.bound config.rc ⟨trees t p w .Switch,⟨i.val,by omega⟩,13⟩) := by
+  unfold emit
+  rw [schedules.2.1 i]
+  fin_cases i <;> rfl
+
+theorem planFields (i : Fin 23) :
+    emit (trees t p w) .Plan i.val =
+      some (WhirLiftCache.bound config.lc
+        (WhirHonestNativeRegistry.group t p.1 p.2 w config.lc ⟨i.val,by omega⟩)) := by
+  unfold emit
+  rw [schedules.2.2.1 i]
+  fin_cases i <;> rfl
+
+theorem rotationFields (i : Fin 18) :
+    emit (trees t p w) .Rotation i.val =
+      some (WhirLiftCache.bound config.lc
+        (WhirHonestNativeRegistry.group t p.1 p.2 w config.lc
+          (WhirHonestNativeRegistry.sourceSlot i))) := by
+  unfold emit
+  rw [schedules.2.2.2.1 i]
+  fin_cases i <;> rfl
+
+theorem switchingFields (i : Fin 25) :
+    emit (trees t p w) .Switching i.val =
+      some (WhirMultiProof.bound config.rc
+        (WhirHonestNativeKeys.desc t p.1 p.2 w config.rc i)) := by
+  unfold emit
+  rw [schedules.2.2.2.2 i]
+  fin_cases i <;> rfl
+
+def groupDigest (part : Section) (index : ℕ) :=
+  digest w ((emit (trees t p w) part index).getD [])
+
+def assembled : WhirDynamicLocal.Packet :=
+  ((t.br,t.ks,fun i => groupDigest t p w .Rotation i.val,
+      fun i => groupDigest t p w .Switching i.val),
+    fun i => groupDigest t p w .Plan i.val)
+
+theorem packetExact (pads : Pads) :
+    assembled t p w = WhirDynamicLocal.packet t config (job pads p) w := by
+  apply Prod.ext
+  · refine Prod.ext rfl (Prod.ext rfl (Prod.ext ?_ ?_))
+    · funext i
+      change groupDigest t p w .Rotation i.val = _
+      rw [groupDigest,rotationFields]
+      rfl
+    · funext i
+      change groupDigest t p w .Switching i.val = _
+      rw [groupDigest,switchingFields]
+      rfl
+  · funext i
+    change groupDigest t p w .Plan i.val = _
+    rw [groupDigest,planFields]
+    rfl
+
+theorem setupExact (coins : WhirConcreteV13Key.Coins) :
+    let k := WhirConcreteV13Setup.setup coins w
+    (∀ i : Fin 16, groupDigest k p w .Blind i.val = k.br i) ∧
+    (∀ i : Fin 13, groupDigest k p w .Switch i.val = k.ks i) := by
+  let k := WhirConcreteV13Setup.setup coins w
+  have h := WhirConcreteV13Setup.installed coins w
+  change (∀ i : Fin 16, groupDigest k p w .Blind i.val = k.br i) ∧
+    (∀ i : Fin 13, groupDigest k p w .Switch i.val = k.ks i)
+  constructor
+  · intro i
+    rw [groupDigest,blindFields,show k.br = _ from h.2.1]
+    rfl
+  · intro i
+    rw [groupDigest,switchFields,show k.ks = _ from h.2.2]
+    rfl
+def boundBackend {Q : Type} (interpret : Q → Request) (u : World) :
+    Backend (Trusted × Pads) Pair WhirDynamicLocal.Packet Q where
+  packet k d pair := ok (assembled k.1 pair (tape u d))
+  matches_pair k pair q := (backend interpret u).matches_pair k pair q
+  verify k d pair packet q := (backend interpret u).verify k d pair packet q
+
+theorem backendExact {Q : Type} (interpret : Q → Request) (u : World) :
+    boundBackend interpret u = backend interpret u := by
+  unfold boundBackend backend
+  congr 1
+  funext k domain pair
+  rw [packetExact _ _ _ k.2]
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+abbrev Inputs := Array U64 1458#usize
+abbrev Position := Fin 1458
+
+def wordAt {N : Usize} (p : Array U64 N) (i : Fin N.val) := p.val[i.val]'(by
+  rw [Array.length_eq]; exact i.isLt)
+
+private theorem lookupWord {N : Usize} (p : Array U64 N) (i : Usize) (h : i.val < N.val) :
+    Array.index_usize p i = ok (wordAt p ⟨i.val,h⟩) := by
+  obtain ⟨v,eq,hv⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec p i (by rw [Array.length,Array.length_eq]; exact h))
+  rw [eq,hv]
+  rfl
+
+def cell (p : Inputs) (i : Position) := wordAt p i
+
+private theorem lookup (p : Inputs) (i : Usize) (h : i.val < 1458) :
+    Array.index_usize p i = ok (cell p ⟨i.val,h⟩) := lookupWord p i h
+
+def flag (P : Prop) : Bool := @decide P (Classical.propDecidable P)
+private theorem flagYes {P : Prop} (h : P) : flag P = true := by
+  rw [flag,decide_eq_true h]
+
+private theorem flagNo {P : Prop} (h : ¬ P) : flag P = false := by
+  rw [flag,decide_eq_false h]
+
+private theorem walk (len : ℕ) (body : Usize → Result (ControlFlow Usize Bool)) (P : Fin len → Prop)
+    (finish : ∀ i : Usize, ¬ i.val < len → body i = ok (done true))
+    (good : ∀ (i : Usize) (lt : i.val < len), P ⟨i.val,lt⟩ →
+      ∃ z : Usize, z.val = i.val + 1 ∧ body i = ok (cont z))
+    (bad : ∀ (i : Usize) (lt : i.val < len), ¬ P ⟨i.val,lt⟩ → body i = ok (done false))
+    (i : Usize) :
+    loop body i = ok (flag (∀ j : Fin len, i.val ≤ j.val → P j)) := by
+  generalize h : len - i.val = n
+  induction n generalizing i with
+  | zero =>
+    have lt : ¬ i.val < len := by omega
+    have yes : ∀ j : Fin len, i.val ≤ j.val → P j := by intro j le; omega
+    rw [loop]
+    simp only [finish i lt,flagYes yes]
+  | succ n ih =>
+    have lt : i.val < len := by omega
+    rw [loop]
+    by_cases hp : P ⟨i.val,lt⟩
+    · obtain ⟨z,hz,hb⟩ := good i lt hp
+      have eq : (∀ j : Fin len, i.val ≤ j.val → P j) ↔ (∀ j : Fin len, z.val ≤ j.val → P j) := by
+        constructor
+        · intro f j le; exact f j (by omega)
+        · intro f j le
+          by_cases e : j.val = i.val
+          · rwa [show j = ⟨i.val,lt⟩ from Fin.ext e]
+          · exact f j (by omega)
+      simp only [hb,eq]
+      exact ih z (by omega)
+    · have no : ¬ (∀ j : Fin len, i.val ≤ j.val → P j) := fun f => hp (f _ le_rfl)
+      simp only [bad i lt hp,flagNo no]
+
+private theorem incBounded (i : Usize) (lt : i.val < Usize.max) :
+    ∃ z : Usize, z.val = i.val + 1 ∧ (i + 1#usize) = ok z := by
+  have h : i.val + (1#usize).val ≤ Usize.max := lt
+  obtain ⟨z,run,value⟩ := WP.spec_imp_exists (Usize.add_spec h)
+  exact ⟨z,value,run⟩
+
+private theorem inc (i : Usize) (lt : i.val < 1458) :
+    ∃ z : Usize, z.val = i.val + 1 ∧ (i + 1#usize) = ok z :=
+  incBounded i (lt.trans_le (by scalar_tac))
+
+def canonicalWords {N : Usize} (p : Array U64 N) := ∀ i : Fin N.val, (wordAt p i).val < NativeFields.goldilocksModulus
+
+theorem canonicalArrayWords {N : Usize} (p : Array U64 N) :
+    canonical p = ok (flag (canonicalWords p)) := by
+  let P := fun j : Fin N.val => (wordAt p j).val < NativeFields.goldilocksModulus
+  have eq : canonicalWords p ↔ (∀ j : Fin N.val, (0#usize).val ≤ j.val → P j) :=
+    ⟨fun h j _ => h j,fun h j => h j (Nat.zero_le _)⟩
+  rw [eq]
+  refine walk N.val (canonical_loop.body p) P ?_ ?_ ?_ 0#usize
+  · intro i h
+    simp only [canonical_loop.body,ite_eq_right (show ¬ i < N from h)]
+  · intro i h okp
+    obtain ⟨z,hz,add⟩ := incBounded i (lt_of_lt_of_le h (by scalar_tac : N.val ≤ Usize.max))
+    have le : ¬ wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.not_le.mpr okp
+    exact ⟨z,hz,by simp only [canonical_loop.body,ite_eq_left (show i < N from h),
+      lookupWord p i h,bind_tc_ok,ite_eq_right le,add]⟩
+  · intro i h no
+    have le : wordAt p ⟨i.val,h⟩ >= 18446744069414584321#u64 := Nat.le_of_not_gt no
+    simp only [canonical_loop.body,ite_eq_left (show i < N from h),
+      lookupWord p i h,bind_tc_ok,ite_eq_left le]
+
+theorem canonicalWordsExact {N : Usize} (small : N.val ≤ 1458) (p : Array U64 N) :
+    canonical p = ok (flag (canonicalWords p)) := canonicalArrayWords p
+
+def validWords (p : Inputs) := ∀ i : Position, (cell p i).val < NativeFields.goldilocksModulus
+
+theorem canonicalExact (p : Inputs) :
+    canonical p = ok (flag (validWords p)) := canonicalWordsExact (by decide) p
+
+theorem matchesExact (p q : Inputs) :
+    same_inputs p q = ok (flag (p = q)) := by
+  let P := fun j => cell p j = cell q j
+  have eq : p = q ↔ (∀ j : Position, (0#usize).val ≤ j.val → P j) := by
+    constructor
+    · rintro rfl j _; rfl
+    · intro h
+      apply Subtype.ext
+      apply List.ext_getElem
+      · rw [Array.length_eq,Array.length_eq]
+      · intro i hi _
+        rw [Array.length_eq] at hi
+        exact h ⟨i,hi⟩ (Nat.zero_le _)
+  rw [eq]
+  refine walk 1458 (same_inputs_loop.body p q) P ?_ ?_ ?_ 0#usize
+  · intro i h
+    simp only [same_inputs_loop.body,ite_eq_right (show ¬ i < 1458#usize from h)]
+  · intro i h hp
+    obtain ⟨z,hz,add⟩ := inc i h
+    change cell p ⟨i.val,h⟩ = cell q ⟨i.val,h⟩ at hp
+    exact ⟨z,hz,by simp only [same_inputs_loop.body,ite_eq_left (show i < 1458#usize from h),
+      lookup p i h,lookup q i h,bind_tc_ok,hp,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,add]⟩
+  · intro i h no
+    have ne : (cell p ⟨i.val,h⟩ != cell q ⟨i.val,h⟩) = true := bne_iff_ne.mpr no
+    simp only [same_inputs_loop.body,ite_eq_left (show i < 1458#usize from h),
+      lookup p i h,lookup q i h,bind_tc_ok,ne,↓reduceIte]
+
+open NativeFields (Goldilocks goldilocksModulus)
+
+def coeff (v : Inputs) (i : Position) : Goldilocks := (cell v i).val
+
+def unpack (v : Inputs) : Pair :=
+  (⟨fun i => coeff v ⟨i.val,by omega⟩,coeff v 728⟩,
+   ⟨fun i => coeff v ⟨729+i.val,by omega⟩,coeff v 1457⟩)
+
+def atWord (pair : Pair) (i : Position) : Goldilocks :=
+  if h : i.val < 728 then pair.1.mask ⟨i.val,h⟩
+  else if i.val = 728 then pair.1.body
+  else if h : i.val < 1457 then pair.2.mask ⟨i.val-729,by omega⟩
+  else pair.2.body
+
+theorem everyWord (v : Inputs) (i : Position) : atWord (unpack v) i = coeff v i := by
+  unfold atWord unpack
+  dsimp only
+  split
+  · rfl
+  split
+  · exact congrArg (coeff v) (Fin.ext (by change 728 = i.val; omega))
+  split
+  · exact congrArg (coeff v) (Fin.ext (by dsimp; omega))
+  · exact congrArg (coeff v) (Fin.ext (by change 1457 = i.val; omega))
+
+theorem injective (v u : Inputs) (hv : validWords v) (hu : validWords u)
+    (eq : unpack v = unpack u) : v = u := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  · intro k hk _
+    rw [Array.length_eq] at hk
+    let i : Position := ⟨k,hk⟩
+    have same : coeff v i = coeff u i := by rw [← everyWord,← everyWord,eq]
+    have val := congrArg ZMod.val same
+    unfold coeff at val
+    rw [ZMod.val_natCast_of_lt (hv i),ZMod.val_natCast_of_lt (hu i)] at val
+    exact UScalar.eq_of_val_eq val
+
+theorem comparison (v u : Inputs) (hv : validWords v) (hu : validWords u) :
+    same_inputs v u = ok (flag (unpack v = unpack u)) := by
+  rw [matchesExact,show (v = u) ↔ unpack v = unpack u from
+    ⟨congrArg unpack,injective v u hv hu⟩]
+
+def encodeWord (x : Goldilocks) : U64 :=
+  U64.ofNatCore x.val (x.val_lt.trans_le (by decide +kernel))
+
+def pack (p : Pair) : Inputs :=
+  ⟨List.ofFn (fun i => encodeWord (atWord p i)),by rw [List.length_ofFn]; rfl⟩
+
+theorem packedWord (p : Pair) (i : Position) : cell (pack p) i = encodeWord (atWord p i) := by
+  simp only [cell,wordAt,pack,List.getElem_ofFn]
+
+theorem packedValid (p : Pair) : canonical (pack p) = ok true := by
+  have valid : validWords (pack p) := by
+    intro j
+    rw [packedWord,encodeWord,U64.ofNatCore_val_eq]
+    exact ZMod.val_lt _
+  rw [canonicalExact,flagYes valid]
+
+theorem roundtrip (p : Pair) : unpack (pack p) = p := by
+  have get (i : Position) : coeff (pack p) i = atWord p i := by
+    rw [coeff,packedWord,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  rcases p with ⟨⟨l,b⟩,⟨r,c⟩⟩
+  simp only [unpack,get,atWord]
+  congr 2
+  · funext j
+    rw [dite_eq_left j.isLt]
+  · funext j
+    rw [dite_eq_right (by omega),ite_eq_right (by omega),dite_eq_left (by omega)]
+    simp
+
+theorem matchesClaim (t : Trusted) (a : Pads) (v u : Inputs)
+    (hv : validWords v) (hu : validWords u) (q : Request) (output : WhirPbsRows.Ciphertext 728)
+    (headerEq : q.table.design.claim =
+      WhirDynamicBinding.statement t (job a (unpack u)) output) :
+    same_inputs v u = ok (flag (WhirDynamicBinding.matchesPair t (job a (unpack v)) q)) := by
+  rw [comparison v u hv hu]
+  have eq : unpack v = unpack u ↔ WhirDynamicBinding.matchesPair t (job a (unpack v)) q := by
+    constructor
+    · intro e
+      rw [e]
+      exact ⟨output,headerEq⟩
+    · rintro ⟨o,h⟩
+      rw [headerEq] at h
+      have e := WhirPbsRelation.Claim.mk.inj h
+      have same : HEq (unpack u) (unpack v) := e.2.2.2.2.2.2.2.2.1
+      exact (eq_of_heq same).symm
+  rw [eq]
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open WhirHonestAdaptivePlan (value cost)
+open NativeProgramPrefix (take)
+open WhirSharedMachine (asDigest)
+
+inductive Query where
+  | start (msg : Input)
+  | read (msg : Input) (off len : ℕ)
+  | hash (msg : Input)
+
+def stream : Oracle World Query Input where
+  answer w
+    | .start _ => ok []
+    | .read m i n => ok (InputIndexedOracle.bytes w m i n)
+    | .hash m => ok (InputIndexedOracle.bytes w m 0 64)
+
+variable {A : Type}
+abbrev Verifier (A : Type) := OracleProgram.Program (Option A)
+
+def verifier : Program (Verifier A) Query Input where
+  next p := ok (match p with
+    | .pure a => .Finished a.isSome
+    | .start x _ => .Ask p (.start x)
+    | .read x off len _ => .Ask p (.read x off len)
+    | .hash x _ => .Ask p (.hash x))
+  resume p bytes := ok (match p with
+    | .pure _ => p
+    | .start _ k => k
+    | .read _ _ _ k => k bytes
+    | .hash _ k => k (asDigest bytes))
+
+def verdict : Verifier A ⊕ Option A → Bool
+  | .inr (some _) => true
+  | _ => false
+
+def outcome (fuel : ℕ) (p : Verifier A) (w : World) :=
+  verdict (value (take fuel p) w)
+
+theorem interpretExact (w : World) (fuel : ℕ) (b : U64) (eq : b.val = fuel) (p : Verifier A) :
+    ∃ r, interpret verifier stream w p b = ok (outcome fuel p w,r) ∧
+      r.val + cost (take fuel p) w = b.val := by
+  induction fuel generalizing p b with
+  | zero =>
+    have eb : b = 0#u64 := UScalar.eq_of_val_eq eq
+    subst b
+    refine ⟨0#u64,?_,?_⟩
+    · unfold interpret interpret_loop
+      rw [loop]
+      cases p with
+      | pure a => cases a <;> rfl
+      | _ => rfl
+    · cases p <;> rfl
+  | succ f ih =>
+    have ne : b ≠ 0#u64 := by
+      intro h
+      rw [h] at eq
+      change 0 = f+1 at eq
+      omega
+    obtain ⟨c,sub,h⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := b) (y := 1#u64) (show 1 ≤ b.val by omega))
+    have ec : c.val = f := by rw [h.1,eq]; change f + 1 - 1 = f; omega
+    cases p with
+    | pure a =>
+      refine ⟨b,?_,by change b.val + 0 = b.val; rfl⟩
+      unfold interpret interpret_loop
+      rw [loop]
+      cases a <;> rfl
+    | start msg p =>
+      obtain ⟨r,run,spent⟩ := ih c ec p
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub]
+        exact run
+      · change r.val + (cost (take f p) w + 1) = b.val
+        omega
+    | read msg off len next =>
+      obtain ⟨r,run,spent⟩ := ih c ec (next (InputIndexedOracle.bytes w msg off len))
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub]
+        exact run
+      · change r.val + (cost (take f (next (InputIndexedOracle.bytes w msg off len))) w + 1) = b.val
+        omega
+    | hash msg next =>
+      obtain ⟨r,run,spent⟩ := ih c ec (next (InputIndexedOracle.block w msg 0 64))
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub,WhirSharedMachine.asDigest_bytes]
+        exact run
+      · change r.val + (cost (take f (next (InputIndexedOracle.block w msg 0 64))) w + 1) = b.val
+        omega
+
+theorem checked (w : World) (profile : WhirHonestStreamProfile.Profile)
+    (parse : Input → Option WhirPbsCase.Request) (q : Request) :
+    let p := WhirHonestParentChecked.verify profile parse 9 q
+    let test := WhirMultiFeedback.check profile parse q
+    check verifier stream w p = ok (value test w) ∧
+      ∃ r, interpret verifier stream w p 110580000000000#u64 = ok (value test w,r) ∧
+        r.val + cost test w = cap := by
+  let p := WhirHonestParentChecked.verify profile parse 9 q
+  obtain ⟨r,run,spent⟩ := interpretExact w cap 110580000000000#u64 rfl p
+  have yes : value (WhirMultiFeedback.check profile parse q) w = outcome cap p w := by
+    unfold WhirMultiFeedback.check outcome
+    rw [WhirHonestAdaptivePlan.result]
+    change decide (∃ z, value (take cap p) w = .inr (some z)) = _
+    rcases value (take cap p) w with residual|(_|z) <;> simp [verdict]
+  have used : cost (WhirMultiFeedback.check profile parse q) w = cost (take cap p) w := by
+    unfold WhirMultiFeedback.check
+    rw [WhirHonestAdaptivePlan.charge]
+    exact Nat.add_zero _
+  dsimp only
+  rw [yes,used]
+  refine ⟨?_,r,run,spent⟩
+  unfold check
+  rw [show WhirHonestParentChecked.verify profile parse 9 q = p from rfl,run]
+  rfl
+
+
+/- Local obligations for replacing the Lean continuations by another Rust
+state representation. The state and answer types need not contain Lean terms. -/
+section
+variable {S M B O : Type} (machine : Program S M B) (oracle : Oracle O M B)
+    (o : O) (w : World) (R : S → Verifier A → Prop)
+
+def stepRefines : Prop :=
+  ∀ s p, R s p →
+    (∃ bit, machine.next s = ok (.Finished bit) ∧
+      verifier.next p = ok (.Finished bit)) ∨
+    (∃ u m v q b a s' p', machine.next s = ok (.Ask u m) ∧
+      verifier.next p = ok (.Ask v q) ∧ oracle.answer o m = ok b ∧
+      stream.answer w q = ok a ∧ machine.resume u b = ok s' ∧
+      verifier.resume v a = ok p' ∧ R s' p')
+
+theorem machineExact (sim : stepRefines machine oracle o w R)
+    (s : S) (p : Verifier A) (rel : R s p) (fuel : ℕ) (b : U64) (eq : b.val = fuel) :
+    interpret machine oracle o s b = interpret verifier stream w p b := by
+  induction fuel generalizing s p b with
+  | zero =>
+    have eb : b = 0#u64 := UScalar.eq_of_val_eq eq
+    subst b
+    unfold interpret interpret_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    rcases sim s p rel with ⟨bit,h,k⟩|⟨_,_,_,_,_,_,_,_,h,k,_⟩ <;>
+      simp only [interpret_loop.body,h,k,bind_tc_ok,↓reduceIte]
+  | succ f ih =>
+    have ne : b ≠ 0#u64 := by
+      intro h
+      rw [h] at eq
+      change 0 = f+1 at eq
+      omega
+    obtain ⟨c,sub,h⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := b) (y := 1#u64) (show 1 ≤ b.val by omega))
+    have ec : c.val = f := by rw [h.1,eq]; change f + 1 - 1 = f; omega
+    unfold interpret interpret_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    rcases sim s p rel with ⟨bit,d,e⟩|⟨_,_,_,_,_,_,s',p',d,e,x,y,j,k,r⟩
+    · simp only [interpret_loop.body,d,e,bind_tc_ok]
+    · simp only [interpret_loop.body,d,e,bind_tc_ok,ite_eq_right ne,sub,x,y,j,k]
+      exact ih s' p' r c ec
+
+theorem machineChecked (profile : WhirHonestStreamProfile.Profile)
+    (parse : Input → Option WhirPbsCase.Request) (q : Request)
+    (relate : S → Verifier (WhirForkVerifier.Result profile.k) → Prop)
+    (sim : stepRefines machine oracle o w relate) (s : S)
+    (init : relate s (WhirHonestParentChecked.verify profile parse 9 q)) :
+    let test := WhirMultiFeedback.check profile parse q
+    check machine oracle o s = ok (value test w) ∧
+      ∃ r, interpret machine oracle o s 110580000000000#u64 = ok (value test w,r) ∧
+        r.val + cost test w = cap := by
+  have e := machineExact machine oracle o w relate sim s _ init cap 110580000000000#u64 rfl
+  dsimp only
+  constructor
+  · unfold check
+    rw [e]
+    exact (checked w profile parse q).1
+  · rw [e]
+    exact (checked w profile parse q).2
+
+end
+
+theorem skipSpec (pos off : Usize) :
+    skip false pos off = ok none ∧
+      (if pos.val ≤ off.val then
+        ∃ k, skip true pos off = ok (some k) ∧ pos.val + k.val = off.val
+      else skip true pos off = ok none) := by
+  refine ⟨rfl,?_⟩
+  have h := Usize.checked_sub_bv_spec off pos
+  change (if _ then ∃ k, ok (Usize.checked_sub off pos) = ok (some k) ∧ _
+          else ok (Usize.checked_sub off pos) = ok none)
+  cases eq : Usize.checked_sub off pos with
+  | none =>
+    rw [eq] at h
+    rw [ite_eq_right (Nat.not_le.mpr h)]
+  | some k =>
+    rw [eq] at h
+    rw [ite_eq_left h.1]
+    exact ⟨k,rfl,by rw [h.2.1,Nat.add_sub_of_le h.1]⟩
+
+theorem reuseRange (w : World) (pos off : Usize) (old msg : Input) (len : ℕ) (k : Usize)
+    (hit : skip (decide (old = msg)) pos off = ok (some k)) :
+    InputIndexedOracle.bytes w old (pos.val+k.val) len =
+      InputIndexedOracle.bytes w msg off.val len ∧ k.val ≤ off.val := by
+  by_cases eq : old = msg
+  · subst old
+    have h := (skipSpec pos off).2
+    rw [decide_eq_true (rfl : msg = msg)] at hit
+    split at h
+    · obtain ⟨v,call,le⟩ := h
+      rw [hit] at call
+      cases call
+      exact ⟨by rw [le],by omega⟩
+    · rw [h] at hit; cases hit
+  · rw [decide_eq_false eq,(skipSpec pos off).1] at hit
+    cases hit
+
+variable (t : Trusted) (p : Pair) (w : World)
+
+def cachedRotation (i : Fin 18) :=
+  if h : i.val < 16 then (assembled t p w).2 ⟨i.val,by omega⟩
+  else groupDigest t p w .Rotation i.val
+
+theorem reusePlan (i : Fin 18) :
+    cachedRotation t p w i = groupDigest t p w .Rotation i.val := by
+  unfold cachedRotation
+  split
+  next lt =>
+    change groupDigest t p w .Plan i.val = _
+    unfold groupDigest emit
+    rw [schedules.2.2.2.1 i,ite_eq_left lt]
+    have h := schedules.2.2.1 (⟨i.val,by omega⟩ : Fin 23)
+    change recipe .Plan i.val = some (desc .Witness true i.val 23) at h
+    rw [h]
+  next => rfl
+
+def cachedPacket : WhirDynamicLocal.Packet :=
+  ((t.br,t.ks,cachedRotation t p w,fun i => groupDigest t p w .Switching i.val),
+    fun i => groupDigest t p w .Plan i.val)
+
+theorem cachedExact (a : Pads) :
+    cachedPacket t p w = WhirDynamicLocal.packet t config (job a p) w := by
+  unfold cachedPacket
+  rw [funext (reusePlan t p w)]
+  exact packetExact t p w a
+
+theorem comparePacked (a : Pads) (u : Inputs) (hu : validWords u) (q : Request)
+    (out : WhirPbsRows.Ciphertext 728)
+    (h : q.table.design.claim = WhirDynamicBinding.statement t (job a (unpack u)) out) :
+    same_inputs (pack p) u =
+      ok (flag (WhirDynamicBinding.matchesPair t (job a p) q)) := by
+  have hp : validWords (pack p) := by
+    intro j
+    rw [packedWord,encodeWord,U64.ofNatCore_val_eq]
+    exact ZMod.val_lt _
+  have e := matchesClaim t a _ u hp hu q out h
+  rw [roundtrip] at e
+  exact e
+
+def driver {Q : Type} (decodeRequest : Q → Request) (u : World) :
+    Backend (Trusted × Pads) Pair WhirDynamicLocal.Packet Q where
+  packet k d pair := ok (cachedPacket k.1 pair (tape u d))
+  matches_pair k pair q := (backend decodeRequest u).matches_pair k pair q
+  verify k d pair packet q :=
+    let v := WhirDynamicLocal.decoder k.1 config (job k.2 pair) packet.1
+    check verifier stream (tape u d)
+      (WhirHonestParentChecked.verify v.profile v.parse 9 (decodeRequest q))
+
+theorem driverExact {Q : Type} (decodeRequest : Q → Request) (u : World) :
+    driver decodeRequest u = backend decodeRequest u := by
+  unfold driver backend
+  congr 1
+  · funext k domain pair
+    rw [cachedExact _ _ _ k.2]
+  · funext k domain pair pkt q
+    let v := WhirDynamicLocal.decoder k.1 config (job k.2 pair) pkt.1
+    exact (checked (tape u domain) v.profile v.parse (decodeRequest q)).1
+
+theorem driverDispatch {Q : Type} (decodeRequest : Q → Request) (a : Pads) (b : U128)
+    (slots : Slice Stored) (idx : Usize) (salt : Bytes32) (cmd : Cmd Q) :
+    dispatch (driver decodeRequest w) (t,a) b slots idx salt cmd =
+      dispatch (backend decodeRequest w) (t,a) b slots idx salt cmd := by
+  rw [driverExact]
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (Goldilocks goldilocksModulus)
+open NativeRootMessage (Digest)
+open TranscriptFrame (littleEndian)
+open WhirHonestTree (digest)
+
+theorem word32 (x : U32) :
+    octets (core.num.U32.to_le_bytes x).val = littleEndian 4 x.val := by
+  unfold core.num.U32.to_le_bytes octets
+  rw [List.map_map]
+  change x.bv.toLEBytes.map BitVec.toFin = _
+  have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+  rw [BitVec.toNat_cast] at h
+  have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+  rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+  exact r.symm
+
+theorem parentExact (l : U8) (i : U32) (a b : Digest) :
+    ∃ tag loc, parent l i = ok (tag,loc) ∧
+      octets tag.val ++ octets loc.val ++ (List.ofFn a ++ List.ofFn b) =
+        WhirMultiProof.node l.val i.val (a,b) := by
+  refine ⟨_,_,rfl,?_⟩
+  rw [word32,WhirMultiProof.node]
+  have e : (⟨l.val % 256,Nat.mod_lt _ (by decide)⟩ : Fin 256) = l.bv.toFin :=
+    Fin.ext (Nat.mod_eq_of_lt l.bv.isLt)
+  rw [e]
+  simp only [NativeRootMessage.payload,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  rfl
+
+theorem leafExact (i size : U64) :
+    ∃ loc count, leaf_words i size = ok (loc,count) ∧
+      octets loc.val = littleEndian 8 i.val ∧ octets count.val = littleEndian 8 size.val :=
+  ⟨_,_,rfl,word i,word size⟩
+
+def dimensions (k : Tree) :=
+  match geometry k with
+  | .ok (depth,rows,width,tag) => (depth.val,rows.val,width.val,octets tag.val)
+  | _ => (0,0,0,[])
+
+theorem shapes :
+    dimensions .Blind = (19,96,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Switch = (11,13,4,NativeTranscript.utf8 "WHG1") ∧
+    dimensions .Witness = (19,84,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Flags = (19,6,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Coefficients = (11,15,4,NativeTranscript.utf8 "WHG1") ∧
+    dimensions .Borrows = (11,12,4,NativeTranscript.utf8 "WHG1") := by
+  decide +kernel
+
+theorem switched (x : U64) :
+    ∃ z, rotation x = ok z ∧
+      z.val = NativePublic.roundModulus goldilocksModulus 2048 x.val := by
+  let a := UScalar.cast .U128 x
+  let q := 18446744069414584321#u128
+  have small : x.val < 2^64 := x.bv.isLt
+  have va : a.val = x.val := by
+    rw [show a = UScalar.cast .U128 x from rfl,UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by change x.val < 2^128; omega)
+  have vq : q.val = 18446744069414584321 := rfl
+  have d : (2048#u128).val = 2048 := rfl
+  have two : (2#u128).val = 2 := rfl
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  obtain ⟨m,em,vm⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := a) (y := 2048#u128) (by rw [va,d,lim]; omega))
+  obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (U128.div_spec q (y := 2#u128) (by omega))
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists
+    (U128.add_spec (x := m) (y := h) (by rw [lim,vm,va,d,vh,vq,two]; omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (U128.div_spec z (y := q) (by omega))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (U128.rem_spec r (y := 2048#u128) (by omega))
+  refine ⟨UScalar.cast .U64 b,?_,?_⟩
+  · unfold a at em
+    unfold q at eh er
+    simp only [rotation,lift,bind_tc_ok,em,eh,ez,er,eb]
+  · rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show b.val < 2^UScalarTy.U64.numBits by
+      change b.val < 2^64; rw [vb,d]; omega),vb,vr,vz,vm,va,vh,vq,d,two]
+    rfl
+
+theorem markExact (x : U64) (a : Goldilocks) (ha : x.val = a.val) :
+    ∃ b, top_flag x = ok b ∧ b.toNat = WhirHonestNativeDigits.flag a := by
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (U64.div_spec x (y := 4294967296#u64) (by decide))
+  simp only [top_flag,ez,bind_tc_ok,Result.ok.injEq]
+  have h : z = 4294967295#u64 ↔ a.val / 4294967296 = 4294967295 := by
+    rw [← ha]
+    exact ⟨fun e => vz.symm.trans (congrArg (fun v : U64 => v.val) e),
+      fun e => UScalar.eq_of_val_eq (vz.trans e)⟩
+  simp only [WhirHonestNativeDigits.flag,h]
+  split <;> simp_all
+
+theorem borrowExact (x power : U64) (a : Goldilocks) (i : ℕ)
+    (ha : x.val = a.val) (hp : power.val = 32^i) :
+    ∃ b, borrow x power = ok b ∧ b.toNat = WhirHonestNativeDigits.borrow a i := by
+  have pos : 0 < power.val := by rw [hp]; positivity
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists
+    (U64.rem_spec 18446744069414584320#u64 (y := power) (by omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (U64.rem_spec x (y := power) (by omega))
+  simp only [borrow,ez,er,bind_tc_ok,Result.ok.injEq]
+  have h : z < r ↔ (goldilocksModulus - 1) % 32^i < a.val % 32^i := by
+    change z.val < r.val ↔ _
+    rw [vz,vr,ha,hp]
+    rfl
+  simp only [WhirHonestNativeDigits.borrow,WhirHonestNativeDigits.bit,h]
+  split <;> simp_all
+
+open WhirHonestSiblings (Layer)
+
+def leafFrame (tag : Input) (ctx : Digest) (i size : U64) (body : Input) : Input :=
+  match leaf_words i size with
+  | .ok (loc,count) => tag ++ List.ofFn ctx ++ octets loc.val ++ octets count.val ++ body
+  | _ => []
+
+theorem liftLeaf {r : ℕ} (ctx : Digest) (i size : U64) (v : WhirLiftCache.Block r 1)
+    (hs : size.val = r*2) :
+    leafFrame (NativeTranscript.utf8 "LWH1") ctx i size
+      (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) v) =
+      WhirLiftCache.column ctx i.val v := by
+  obtain ⟨loc,count,h,e,f⟩ := leafExact i size
+  simp only [leafFrame,h,e,f,hs]
+  rfl
+
+theorem plainLeaf {r : ℕ} (ctx : Digest) (i size : U64)
+    (v : Fin r → Fin 4 → WhirMultiProof.Raw) (hr : r ≠ 1) (hs : size.val = r*4) :
+    leafFrame (NativeTranscript.utf8 "WHG1") ctx i size
+      (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) v) =
+      WhirMultiProof.plain ctx i.val v := by
+  obtain ⟨loc,count,h,e,f⟩ := leafExact i size
+  simp only [leafFrame,h,e,f,hs,WhirMultiProof.plain,hr,↓reduceIte]
+
+def joinFrame (l : U8) (i : U32) (a b : Digest) : Input :=
+  match parent l i with
+  | .ok (tag,loc) => octets tag.val ++ octets loc.val ++ (List.ofFn a ++ List.ofFn b)
+  | _ => []
+
+def nextLayer (w : World) (l : ℕ) (f : Layer) : Layer := fun i =>
+  digest w (joinFrame (U8.ofNatCore (l % 256) (Nat.mod_lt _ (by decide)))
+    (U32.ofNatCore (i % 2^32) (Nat.mod_lt _ (by decide))) (f (2*i)) (f (2*i+1)))
+
+def reduceLayers (w : World) : ℕ → ℕ → Layer → Digest
+  | 0, _, f => f 0
+  | h+1, l, f => reduceLayers w h (l+1) (nextLayer w (l+1) f)
+
+theorem merkleExact (w : World) (h l : ℕ) (f g : Layer)
+    (depth : l+h ≤ 19) (eq : ∀ i < 2^h, f i = g i) :
+    reduceLayers w h l f = WhirHonestTree.top w h l g := by
+  induction h generalizing l f g with
+  | zero => exact eq 0 (by decide)
+  | succ h ih =>
+    rw [reduceLayers,WhirHonestTree.top]
+    apply ih _ _ _ (by omega)
+    intro i hi
+    have bound : 2^h ≤ 2^19 := Nat.pow_le_pow_right (by decide) (by omega)
+    rw [pow_succ] at eq
+    unfold nextLayer
+    obtain ⟨tag,loc,e,msg⟩ := parentExact
+      (U8.ofNatCore ((l+1) % 256) (Nat.mod_lt _ (by decide)))
+      (U32.ofNatCore (i % 2^32) (Nat.mod_lt _ (by decide))) (f (2*i)) (f (2*i+1))
+    simp only [joinFrame,e,msg]
+    simp only [U8.ofNatCore_val_eq,U32.ofNatCore_val_eq,
+      Nat.mod_eq_of_lt (show l+1 < 256 by omega),Nat.mod_eq_of_lt (show i < 2^32 by omega),
+      eq (2*i) (by omega),eq (2*i+1) (by omega)]
+    rfl
+
+/-- Per-message weights for commitment generation. The rate model counts
+136-byte SHAKE256 blocks including padding and one 64-byte output. -/
+def blocks (bytes : ℕ) := bytes / 136 + 1
+
+def treeCost (weight : ℕ → ℕ) (domainBytes : ℕ) (k : Tree) :=
+  let (h,r,s,_) := dimensions k
+  2^h * weight (domainBytes + 84 + 8*r*s) + (2^h - 1) * weight (domainBytes + 134)
+
+def keyCost (weight : ℕ → ℕ) :=
+  treeCost weight 1 .Blind + treeCost weight 1 .Switch +
+    16 * weight (1+183) + 13 * weight (1+179)
+
+def installCost (weight : ℕ → ℕ) :=
+  treeCost weight 42 .Witness + treeCost weight 42 .Flags +
+    treeCost weight 42 .Coefficients + treeCost weight 42 .Borrows +
+    (23 + (18-16)) * weight (42+183) + 25 * weight (42+179)
+
+def oneHash (_ : ℕ) := 1
+
+theorem commitmentCosts :
+    keyCost oneHash = 1052699 ∧ installCost oneHash = 2105390 ∧
+    keyCost blocks = 6826040 ∧ installCost blocks = 8939612 := by
+  decide +kernel
+
+open WhirConcreteV13ClassicalCost (total checks attempts)
+open WhirConcreteV13ClassicalResources (queries registrations)
+open WhirConcreteV13RustCost (bill)
+
+variable {n : ℕ}
+
+def installs : Receipt n → ℕ
+  | .register _ _ (.inr (.inl _)) => 1
+  | _ => 0
+
+theorem installsBound (l : List (Receipt n)) :
+    total installs l ≤ total registrations l := by
+  have h : ∀ e : Receipt n, installs e ≤ registrations e := by
+    intro e
+    cases e <;> try exact le_rfl
+    simp only [registrations]
+    unfold installs
+    split <;> decide
+  induction l with
+  | nil => exact le_rfl
+  | cons e l ih => exact Nat.add_le_add (h e) ih
+
+/-- One key initialization, one packet per successful installation, one
+command per raw call, and the number of commands actually interpreted. -/
+def serviceCommands (l : List (Receipt n)) :=
+  keyCost oneHash + installCost oneHash * total installs l + total queries l + total checks l
+
+theorem commandBudget (l : List (Receipt n)) (W : ℕ) (paid : bill l ≤ W)
+    (bound : total checks l ≤ cap * total attempts l) :
+    serviceCommands l ≤ 1052699 + W + 2105388 * total installs l ∧
+    serviceCommands l ≤ 1052699 + 1052695 * W := by
+  have h := installsBound l
+  rw [WhirConcreteV13RustCost.formula] at paid
+  rw [serviceCommands,commitmentCosts.1,commitmentCosts.2.1]
+  constructor <;> omega
+
+section
+
+open WhirDynamicGame (Registry Realization)
+open WhirConcreteV13ClassicalMachine (Machine run reply update record stop)
+
+def vacant (d : Registry n) := ∑ i, (d i).isNone.toNat
+
+variable {S : Type} (t : Trusted) (pads : Fin n → Pads) (z : Realization n)
+    (d : Registry n) (u : World) (m : Machine n S)
+
+theorem issueOnce (i : Fin n) (p : Pair) :
+    let r := reply t pads z d i (.register p)
+    installs (.register i p r) + vacant (update pads d i (.register p) r) = vacant d := by
+  dsimp only
+  let r := reply t pads z d i (.register p)
+  let d' := update pads d i (.register p) r
+  have separate (a : Registry n) :
+      vacant a = (a i).isNone.toNat + ∑ j ∈ Finset.univ.erase i, (a j).isNone.toNat :=
+    (Finset.add_sum_erase _ _ (Finset.mem_univ i)).symm
+  have rest : ∑ j ∈ Finset.univ.erase i, (d' j).isNone.toNat =
+      ∑ j ∈ Finset.univ.erase i, (d j).isNone.toNat := by
+    apply Finset.sum_congr rfl
+    intro j hj
+    simp only [d',update,Function.update_of_ne (Finset.mem_erase.mp hj).1]
+  change installs (.register i p r) + vacant d' = vacant d
+  rw [separate d',separate d,rest,← Nat.add_assoc]
+  apply congrArg (· + _)
+  simp only [d',update,Function.update_self,r,reply,WhirConcreteV13Protocol.encode]
+  cases d i <;> rfl
+
+theorem slotsConserved (fuel : ℕ) (s : S) :
+    let out := run t pads z u m fuel s d
+    total installs out.trace + vacant out.registry = vacant d := by
+  induction fuel generalizing d s with
+  | zero => simp [run,stop,total]
+  | succ k ih =>
+    rw [run]
+    cases m s with
+    | halt => simp [stop,total]
+    | localStep next => simpa [record,total,installs] using ih d next
+    | publicKey next => simpa [record,total,installs] using ih d (next t)
+    | read x off len next =>
+      simpa [record,total,installs] using ih d (next (InputIndexedOracle.bytes u x off len))
+    | register i xy next =>
+      let r := reply t pads z d i (.register xy)
+      have h := ih (update pads d i (.register xy) r) (next r)
+      simp only [record,total,List.map_cons,List.sum_cons,Nat.add_assoc]
+      exact (congrArg (installs (.register i xy r) + ·) h).trans (issueOnce t pads z d i xy)
+    | submit i q next =>
+      let r := reply t pads z d i (.submit q)
+      have same : update pads d i (.submit q) r = d := by
+        unfold update
+        have a : WhirDynamicGame.advance (d i) (.submit q) r = d i := by cases d i <;> rfl
+        rw [WhirConcreteV13Protocol.encode,a,Function.update_eq_self]
+      have h := ih (update pads d i (.submit q) r) (next r)
+      rw [same] at h
+      unfold r at same
+      simpa only [record,total,List.map_cons,List.sum_cons,installs,Nat.zero_add,same] using h
+
+theorem capacity (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    serviceCommands (run t pads z u m fuel s d).trace ≤ 1052699 + W + 2105388 * n := by
+  have h := (commandBudget _ W paid (WhirConcreteV13ClassicalCost.bounded t pads z d u m fuel s).2).1
+  have v : vacant d ≤ n := by
+    calc
+      _ ≤ ∑ _i : Fin n, 1 := by
+        apply Finset.sum_le_sum
+        intro i _
+        cases d i <;> simp
+      _ = n := by simp
+  have a := slotsConserved t pads z d u m fuel s
+  dsimp only at a
+  omega
+
+/-- Raw field reads and encoded leaf words in the row traversal of rows::tree.
+The counts include padding. Each row is encoded once before leaf hashing. -/
+def treeWords (divisor : ℕ) (k : Tree) :=
+  let (h,r,w,_) := dimensions k
+  r * (2^h * w / divisor)
+
+def rowWords (divisor installed : ℕ) :=
+  treeWords divisor .Blind + treeWords divisor .Switch +
+    (treeWords divisor .Witness + treeWords divisor .Flags +
+      treeWords divisor .Coefficients + treeWords divisor .Borrows) * installed
+
+theorem rowVolume (installed : ℕ) :
+    rowWords 4 installed = 25192448 + 23648256 * installed ∧
+    rowWords 1 installed = 4 * rowWords 4 installed := by
+  simp only [rowWords,treeWords,shapes.1,shapes.2.1,shapes.2.2.1,shapes.2.2.2.1,
+    shapes.2.2.2.2.1,shapes.2.2.2.2.2]
+  change 25192448 + 23648256 * installed = _ ∧
+    100769792 + 94593024 * installed = 4 * (25192448 + 23648256 * installed)
+  constructor
+  · rfl
+  · omega
+
+/-- Failed registrations and submissions do not reconstruct trees. Both
+initially available slots and prepaid work limit successful installations. -/
+theorem rowBudget (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    let count := total installs (run t pads z u m fuel s d).trace
+    let budget := 25192448 + 23648256 * min (vacant d) (W/2)
+    rowWords 4 count ≤ budget ∧ rowWords 1 count ≤ 4 * budget := by
+  have slots := slotsConserved t pads z d u m fuel s
+  dsimp only at slots
+  have attemptsBound := installsBound (run t pads z u m fuel s d).trace
+  rw [WhirConcreteV13RustCost.formula] at paid
+  have limit : total installs (run t pads z u m fuel s d).trace ≤ min (vacant d) (W/2) :=
+    le_min (by omega) (by omega)
+  dsimp only
+  rw [(rowVolume _).2,(rowVolume _).1]
+  omega
+
+end
+
+open WhirJointSource (Values)
+
+def trunc64 (x : ℕ) := U64.ofNatCore (x % 2^64) (Nat.mod_lt _ (by decide))
+
+def matrixRoot {r s : ℕ} (w : World) (ctx : Digest) (tag : Input) (h : ℕ)
+    (data : ℕ → Fin r → Fin s → WhirMultiProof.Raw) :=
+  reduceLayers w h 0 fun i => digest w (leafFrame tag ctx (trunc64 i) (trunc64 (r*s))
+    (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) (data i)))
+
+def liftRoot {r : ℕ} (w : World) (ctx : Digest) (v : Values r) :=
+  matrixRoot w ctx (NativeTranscript.utf8 "LWH1") 19 (WhirHonestNativeRegistry.symbols v)
+
+def plainRoot {r : ℕ} (w : World) (ctx : Digest) (v : Values r) :=
+  matrixRoot w ctx (NativeTranscript.utf8 "WHG1") 11 (WhirHonestNativeKeys.blocks v)
+
+theorem liftRootExact {r : ℕ} (w : World) (ctx : Digest) (v : Values r) (fit : r ≤ 96) :
+    liftRoot w ctx v = WhirHonestNativeRegistry.tree w ctx v := by
+  unfold liftRoot matrixRoot WhirHonestNativeRegistry.tree WhirHonestTree.root
+  apply merkleExact w 19 0 _ _ (by decide)
+  intro i hi
+  have e := liftLeaf ctx (trunc64 i) (trunc64 (r*2)) (WhirHonestNativeRegistry.symbols v i)
+    (by rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)])
+  have idx : (trunc64 i).val = i := by
+    rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  rw [idx] at e
+  exact congrArg (digest w) e
+
+theorem plainRootExact {r : ℕ} (w : World) (ctx : Digest) (v : Values r)
+    (lo : 1 < r) (fit : r ≤ 15) :
+    plainRoot w ctx v = WhirHonestNativeKeys.tree w ctx v := by
+  unfold plainRoot matrixRoot WhirHonestNativeKeys.tree WhirHonestTree.root
+  apply merkleExact w 11 0 _ _ (by decide)
+  intro i hi
+  have e := plainLeaf ctx (trunc64 i) (trunc64 (r*4)) (WhirHonestNativeKeys.blocks v i)
+    (by omega) (by rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)])
+  have idx : (trunc64 i).val = i := by
+    rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  rw [idx] at e
+  exact congrArg (digest w) e
+
+variable (t : Trusted)
+def framedTrees (p : Pair) (w : World) : Tree → Digest
+  | .Blind => liftRoot w config.lc (WhirHonestNativeRegistry.evaluationKey t)
+  | .Switch => plainRoot w config.rc (WhirHonestNativeKeys.evaluationKey t)
+  | .Witness => liftRoot w config.lc
+      (WhirHonestNativeRegistry.witnessRows t p.1 p.2)
+  | .Flags => liftRoot w config.lc
+      (WhirHonestNativeRegistry.flags t p.1 p.2)
+  | .Coefficients => plainRoot w config.rc
+      (WhirHonestNativeKeys.coefficients t p.1 p.2)
+  | .Borrows => plainRoot w config.rc (WhirHonestNativeKeys.borrows t p.1 p.2)
+
+theorem rootsExact (p : Pair) (w : World) : framedTrees t p w = trees t p w := by
+  funext k
+  cases k <;> first | apply liftRootExact; decide | apply plainRootExact <;> decide
+
+theorem groupRootExact (p : Pair) (w : World) (part : Section) (i : ℕ) :
+    digest w ((emit (framedTrees t p w) part i).getD []) = groupDigest t p w part i := by
+  rw [rootsExact]
+  rfl
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1500000 in
+theorem innerContexts :
+    ∃ lc rc, profile_contexts = ok (lc,rc) ∧
+      octets lc.val = List.ofFn config.lc ∧ octets rc.val = List.ofFn config.rc := by
+  refine ⟨_,_,rfl,?_⟩
+  decide +kernel
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+/- The honest sender never needs to transmit a function of the four roots.
+The native banks, seed and field payload still require encodings. -/
+structure StaticRequest where
+  c : WhirLogSelection.Case
+  claim : WhirPbsRelation.Claim
+  aux : WhirOtp.Memory
+  br : WhirHonestEncodedReader.Bank c.rl
+  ks : WhirHonestEncodedReader.Bank c.rr
+  seed : WhirHonestQueryInputs.Seed c br ks
+  fields : WhirHonestCommitPlan.Fields c.index c.k
+
+def staticTable (a : StaticRequest) : WhirHonestGateTable.Table Unit :=
+  ⟨a.c,a.claim,a.aux,a.br,a.ks,fun _ => a.seed⟩
+
+def freeze (q : Request) : StaticRequest :=
+  let d := q.table.design
+  ⟨d.c,d.claim,d.aux,d.br,d.ks,d.seeds 0,q.fields (fun _ => 0)⟩
+
+def expand (a : StaticRequest) : Request :=
+  let c := a.c
+  let wires := fun _ : Unit => WhirHonestNativeGates.publicDigits c.m a.claim.n
+  let table := WhirHonestGateTable.fixedWires (staticTable a) WhirHonestNativeSeed.route wires
+  ⟨table,⟨_,_,_,_,WhirHonestCompleteResponse.config c (WhirHonestCompleteResponse.rows c)⟩,
+    WhirHonestLayout.standalone,fun _ => a.fields,false⟩
+
+open WhirConcreteV13Protocol (prove)
+open WhirHonestNativeMaskSend (submit)
+
+theorem staticSubmit (t : Trusted) (p : Pair) (r : WhirHonestNativeSeed.Recipe) (w : World)
+    (h : WhirHonestHeader.Header) (mask : ℕ → WhirGoldFour.K) (q : Request)
+    (sent : submit t p.1 p.2 r w h mask = some q) :
+    ∃ a : StaticRequest, expand a = q := by
+  obtain ⟨f,_,rfl⟩ := Option.map_eq_some_iff.mp sent
+  let q := WhirHonestNativeDispatch.fill (WhirHonestNativeSeed.setup t p.1 p.2 r) h f
+  exact ⟨freeze q,rfl⟩
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1600000 in
+theorem staticSender (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (q : Request)
+    (sent : prove t a p u = some q) : ∃ v : StaticRequest, expand v = q := by
+  unfold prove WhirConcreteV13Protocol.guarded at sent
+  split at sent
+  · unfold WhirConcreteV13Protocol.sender WhirHonestNativeMaskProtocol.send
+      WhirHonestNativeMaskSender.send WhirHonestNativeMaskSender.fromJob
+      WhirHonestNativeMaskSend.send at sent
+    dsimp only at sent
+    split at sent
+    · exact staticSubmit t p _ _ _ _ q sent
+    · cases sent
+  · cases sent
+
+theorem staticAdmission (v : StaticRequest) :
+    (expand v).table.ready = true ↔
+      ∀ r, WhirHonestGateInputs.check (expand v).table.design r = true := by
+  apply WhirHonestGateTable.exactTest
+  intro j
+  exact ⟨0,Subsingleton.elim _ _⟩
+
+theorem staticRoundtrip (a : StaticRequest) : freeze (expand a) = a := rfl
+
+theorem honestRoundtrip (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (q : Request)
+    (sent : prove t a p u = some q) : expand (freeze q) = q := by
+  obtain ⟨v,rfl⟩ := staticSender t a p u q sent
+  rfl
+
+theorem staticComplete (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    ∃ v, (prove t a p u).map freeze = some v ∧
+      WhirConcreteV13Protocol.verify t a p u (expand v) = WhirDynamicScript.bit true := by
+  obtain ⟨q,sent,accept⟩ := WhirConcreteV13Protocol.complete t a p u good
+  refine ⟨freeze q,?_,?_⟩
+  · rw [sent]; rfl
+  · rwa [honestRoundtrip t a p u q sent]
+
+open WhirHonestAdaptivePlan (value cost)
+
+theorem staticChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ v, (prove t a p u).map freeze = some v ∧
+      WhirDynamicBinding.matchesPair t (job a p) (expand v) ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand v))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand v)) w = cap := by
+  obtain ⟨v,sent,yes⟩ := staticComplete t a p u good
+  dsimp only
+  refine ⟨v,sent,?_⟩
+  unfold WhirConcreteV13Protocol.verify WhirDynamicGame.decideReply at yes
+  dsimp only at yes
+  split at yes
+  · next hit =>
+      refine ⟨hit,?_⟩
+      simp only [WhirDynamicScript.bit,Sum.inr.injEq,Sum.inl.injEq] at yes
+      let pkt := WhirConcreteV13Protocol.register t a p u
+      let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+      obtain ⟨r,run,budget⟩ := (checked (u.2 u.1).2 d.profile d.parse (expand v)).2
+      exact ⟨r,run.trans (congrArg (fun b => ok (b,r)) yes),budget⟩
+  · cases yes
+
+open WhirConcreteV13Protocol (Pads job prove)
+open WhirDynamicScript (Slot)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Profile (config)
+open WhirPbsRows (Ciphertext)
+
+abbrev OutputWords := Array U64 729#usize
+
+def packOutput (o : Ciphertext 728) : OutputWords :=
+  ⟨List.ofFn (fun i : Fin 729 => encodeWord
+    (if h : i.val < 728 then o.mask ⟨i.val,h⟩ else o.body)),by rw [List.length_ofFn]; rfl⟩
+
+def unpackOutput (v : OutputWords) : Ciphertext 728 :=
+  ⟨fun i => ((wordAt v ⟨i.val,by have := i.isLt; change i.val < 729; omega⟩).val : NativeFields.Goldilocks),
+    (wordAt v (728 : Fin 729)).val⟩
+
+theorem outputCanonical (v : OutputWords) :
+    canonical v = ok (flag (canonicalWords v)) :=
+  canonicalWordsExact (by decide) v
+
+theorem outputValid (o : Ciphertext 728) : canonical (packOutput o) = ok true := by
+  rw [outputCanonical]
+  apply congrArg Result.ok
+  apply flagYes
+  intro i
+  simp only [wordAt,packOutput,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq]
+  exact ZMod.val_lt _
+
+theorem outputRoundtrip (o : Ciphertext 728) : unpackOutput (packOutput o) = o := by
+  rcases o with ⟨m,b⟩
+  simp only [unpackOutput,wordAt,packOutput,List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq,
+    ZMod.natCast_zmod_val]
+  congr 1
+  · funext i
+    simp only [dite_eq_left i.isLt]
+
+def outputAt (o : Ciphertext 728) (i : Fin 729) :=
+  if h : i.val < 728 then o.mask ⟨i.val,h⟩ else o.body
+
+theorem outputRepack (v : OutputWords) (valid : canonical v = ok true) :
+    packOutput (unpackOutput v) = v := by
+  have good : canonicalWords v := by
+    by_contra no
+    rw [outputCanonical,flagNo no] at valid
+    cases valid
+  have get (i : Fin 729) :
+      outputAt (unpackOutput v) i = ((wordAt v i).val : NativeFields.Goldilocks) := by
+    unfold outputAt unpackOutput
+    dsimp only
+    split
+    · rfl
+    · rw [show i = 728 from Fin.ext (by change i.val = 728; omega)]
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  · intro k hk _
+    rw [Array.length_eq] at hk
+    let i : Fin 729 := ⟨k,hk⟩
+    have cellEq : wordAt (packOutput (unpackOutput v)) i =
+        encodeWord (outputAt (unpackOutput v) i) := by
+      simp only [wordAt,packOutput,List.getElem_ofFn,outputAt]
+    change wordAt (packOutput (unpackOutput v)) i = wordAt v i
+    rw [cellEq,get]
+    apply UScalar.eq_of_val_eq
+    rw [encodeWord,U64.ofNatCore_val_eq,ZMod.val_natCast_of_lt (good i)]
+
+abbrev ClaimedOutput := { v : OutputWords // canonical v = ok true }
+
+def claimWords (o : Ciphertext 728) : ClaimedOutput := ⟨packOutput o,outputValid o⟩
+
+theorem claimWordsExact (v : ClaimedOutput) : claimWords (unpackOutput v.val) = v :=
+  Subtype.ext (outputRepack _ v.property)
+
+/-- The verifier supplies both the reusable key and the registered inputs. -/
+structure RegisteredRequest where
+  c : WhirLogSelection.Case
+  output : ClaimedOutput
+  aux : WhirOtp.Memory
+  br : WhirHonestEncodedReader.Bank c.rl
+  ks : WhirHonestEncodedReader.Bank c.rr
+  seed : WhirHonestQueryInputs.Seed c br ks
+  fields : WhirHonestCommitPlan.Fields c.index c.k
+
+def restoreClaim (t : Trusted) (p : Pair) (v : RegisteredRequest) : StaticRequest :=
+  ⟨v.c,⟨1024,by infer_instance,728,by decide,8,13,8,5,1,t.key,p,unpackOutput v.output.val⟩,
+    v.aux,v.br,v.ks,v.seed,v.fields⟩
+
+def stripClaim (v : StaticRequest) : Option RegisteredRequest :=
+  if h : v.claim.d = 728 then
+    some ⟨v.c,claimWords (h ▸ v.claim.output),v.aux,v.br,v.ks,v.seed,v.fields⟩
+  else none
+
+theorem registeredPair (t : Trusted) (a : Pads) (p : Pair) (v : RegisteredRequest) :
+    WhirDynamicBinding.matchesPair t (job a p) (expand (restoreClaim t p v)) :=
+  ⟨unpackOutput v.output.val,rfl⟩
+
+theorem registeredRoundtrip (t : Trusted) (p : Pair) (v : RegisteredRequest) :
+    stripClaim (restoreClaim t p v) = some v := by
+  simp [stripClaim,restoreClaim,claimWordsExact]
+
+theorem matchedRequest (t : Trusted) (a : Pads) (p : Pair) (v : StaticRequest)
+    (hit : WhirDynamicBinding.matchesPair t (job a p) (expand v)) :
+    ∃ r, stripClaim v = some r ∧ restoreClaim t p r = v := by
+  obtain ⟨o,eq⟩ := hit
+  change v.claim = WhirDynamicBinding.statement t (job a p) o at eq
+  rcases v with ⟨c,claim,aux,br,ks,seed,fields⟩
+  dsimp only at eq
+  subst claim
+  refine ⟨⟨c,claimWords o,aux,br,ks,seed,fields⟩,?_,?_⟩
+  · rfl
+  · simp only [restoreClaim,claimWords,outputRoundtrip]
+    rfl
+
+theorem registeredChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ v, ((prove t a p u).map freeze).bind stripClaim = some v ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand (restoreClaim t p v)))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand (restoreClaim t p v))) w = cap := by
+  obtain ⟨v,sent,hit,check⟩ := staticChecked t a p u good
+  obtain ⟨r,eq,restore⟩ := matchedRequest t a p v hit
+  refine ⟨r,?_,?_⟩
+  · rw [sent]; exact eq
+  · rw [restore]; exact check
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (Goldilocks goldilocksModulus)
+
+theorem inverseExact (e : Usize) (he : e.val < 2048) :
+    ∃ z, inverse_rotation e = ok z ∧ z.val = (2048 - e.val) % 2048 := by
+  have m : (2048#usize).val = 2048 := rfl
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := 2048#usize) (y := e) (by omega))
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (Usize.rem_spec d (y := 2048#usize) (by decide))
+  exact ⟨z,by simp only [inverse_rotation,ed,bind_tc_ok,ez],by rw [vz,vd.1,m]⟩
+
+theorem sourceExact (j e : Usize) (hj : j.val < 1024) (he : e.val < 2048) :
+    ∃ k neg, rotation_source j e = ok (k,neg) ∧ k.val < 1024 ∧
+      (k.val + e.val) % 2048 = j.val + (if neg then 1024 else 0) := by
+  have m : (2048#usize).val = 2048 := rfl
+  have n : (1024#usize).val = 1024 := rfl
+  have lim : 3072 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 2048#usize) (y := j) (by omega))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (Usize.sub_spec (x := a) (y := e) (by omega))
+  obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists (Usize.rem_spec b (y := 2048#usize) (by decide))
+  obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.rem_spec c (y := 1024#usize) (by decide))
+  rw [n] at vk
+  rw [m] at vc
+  refine ⟨k,decide (c ≥ 1024#usize),?_,?_,?_⟩
+  · simp only [rotation_source,ea,eb,ec,ek,bind_tc_ok]
+  · omega
+  · have h : c ≥ 1024#usize ↔ 1024 ≤ c.val := Iff.rfl
+    simp only [decide_eq_true_eq,h]
+    split <;> omega
+
+theorem gadgetExact (x : U64) (b l : Usize) (a : Goldilocks) (hx : x.val = a.val)
+    (shape : (b.val = 8 ∧ l.val < 8) ∨ (b.val = 5 ∧ l.val < 13)) :
+    ∃ y, gadget_digit x b l = ok y ∧ y.val = WhirHonestNativeDigits.digit a b.val l.val := by
+  have small : b.val * l.val < 64 := by
+    rcases shape with ⟨h,_⟩ | ⟨h,_⟩ <;> rw [h] <;> omega
+  have lim : 64 ≤ Usize.max := by scalar_tac
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.mul_spec (x := b) (y := l) (by omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists
+    (U64.ShiftRight_spec (x := x) (y := s) (by omega))
+  have val : r.val = a.val / (2^b.val)^l.val := by
+    change r.bv.toNat = _
+    rw [show r.bv = x.bv >>> s.val from vr.2,BitVec.toNat_ushiftRight,
+      Nat.shiftRight_eq_div_pow,vs,pow_mul,← hx]
+    rfl
+  simp only [gadget_digit,es,er,bind_tc_ok]
+  rcases shape with ⟨h,_⟩ | ⟨h,_⟩
+  · rw [ite_eq_left (show b = 8#usize from UScalar.eq_of_val_eq h)]
+    obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists (U64.rem_spec r (y := 256#u64) (by decide))
+    exact ⟨y,ey,by rw [vy,val,WhirHonestNativeDigits.digit,h]; rfl⟩
+  · have ne : b ≠ 8#usize := by
+      intro eq
+      rw [eq] at h
+      contradiction
+    rw [ite_eq_right ne]
+    obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists (U64.rem_spec r (y := 32#u64) (by decide))
+    exact ⟨y,ey,by rw [vy,val,WhirHonestNativeDigits.digit,h]; rfl⟩
+
+abbrev Polynomial := Fin 1024 → Goldilocks
+
+theorem rotateExact (poly : Polynomial) (j e : Usize) (hj : j.val < 1024) (he : e.val < 2048) :
+    ∃ k neg, rotation_source j e = ok (k,neg) ∧ ∃ hk : k.val < 1024,
+      (if neg then -poly ⟨k.val,hk⟩ else poly ⟨k.val,hk⟩) =
+        NativeBlindRotation.rotate e.val poly ⟨j.val,hj⟩ := by
+  obtain ⟨k,neg,call,hk,target⟩ := sourceExact j e hj he
+  refine ⟨k,neg,call,hk,?_⟩
+  unfold NativeBlindRotation.rotate
+  rw [Finset.sum_eq_single (⟨k.val,hk⟩ : Fin 1024)]
+  · dsimp only
+    cases neg <;> simp only [Bool.false_eq_true,↓reduceIte] at target ⊢ <;>
+      split <;> split <;> first | rfl | omega
+  · intro i _ diff
+    have ne : i.val ≠ k.val := fun h => diff (Fin.ext h)
+    dsimp only
+    cases neg <;> simp only [Bool.false_eq_true,↓reduceIte] at target <;>
+      split <;> split <;> first | rfl | omega
+  · simp
+
+theorem initialExact (body : Goldilocks) (lut : Polynomial) (j e : Usize)
+    (hj : j.val < 1024) (he : e.val = NativePublic.switchScalar 2048 body) :
+    ∃ z k neg, inverse_rotation e = ok z ∧ rotation_source j z = ok (k,neg) ∧
+      ∃ hk : k.val < 1024, ∀ half : Bool,
+        (if half then (if neg then -lut ⟨k.val,hk⟩ else lut ⟨k.val,hk⟩) else 0) =
+          NativePublic.initialAccumulator lut body
+            ⟨(if half then 1024 else 0) + j.val,by split <;> omega⟩ := by
+  have lt : e.val < 2048 := by
+    rw [he]
+    exact NativePublic.roundModulus_lt _ _ _ (by decide)
+  obtain ⟨z,ez,vz⟩ := inverseExact e lt
+  obtain ⟨k,neg,call,hk,rot⟩ := rotateExact lut j z hj (by omega)
+  have heq : z.val = NativePublic.initialRotation (n := 1024) body := by rw [vz,he]; rfl
+  refine ⟨z,k,neg,ez,call,hk,?_⟩
+  intro half
+  rw [rot,heq]
+  cases half
+  · change 0 = _
+    unfold NativePublic.initialAccumulator
+    symm
+    apply Finset.sum_eq_zero
+    intro i _
+    simp only [Bool.false_eq_true,↓reduceIte,Nat.zero_add]
+    split <;> split <;> first | rfl | omega
+  · change NativeBlindRotation.rotate _ _ _ = _
+    unfold NativePublic.initialAccumulator NativeBlindRotation.rotate
+    apply Finset.sum_congr rfl
+    intro i _
+    simp only [↓reduceIte]
+    split <;> split <;> split <;> first | rfl | omega
+
+def wordIndex (i : ℕ) (h : i < 2048) : Usize :=
+  Usize.ofNatCore i (by
+    have m : 2048 ≤ Usize.max := by scalar_tac
+    simp only [Usize.max,Usize.numBits] at m
+    omega)
+
+theorem indexVal (i : ℕ) (h : i < 2048) : (wordIndex i h).val = i :=
+  Usize.ofNatCore_val_eq _
+
+def laneDigit (poly : Polynomial) (b i : Usize) (j : Fin 1024) : Goldilocks :=
+  match gadget_digit (encodeWord (poly j)) b i with
+  | .ok y => y.val
+  | _ => 0
+
+theorem laneExact {n : ℕ} (poly : Polynomial) (b i : Usize) (level : Fin n)
+    (atLevel : i.val = level.val) (dims : (b.val = 8 ∧ n = 8) ∨ (b.val = 5 ∧ n = 13)) :
+    laneDigit poly b i = NativeBlindRotation.digit b.val level poly := by
+  funext j
+  obtain ⟨y,call,eq⟩ := gadgetExact (encodeWord (poly j)) b i (poly j)
+    (by rw [encodeWord,U64.ofNatCore_val_eq]) (by omega)
+  simp only [laneDigit,call,eq,WhirHonestNativeDigits.digit,atLevel,NativeBlindRotation.digit]
+
+open NativeNTTRoots (goldilocksMain goldilocksMain_primitive)
+open NativeGoldNttInverse (encode encode_len encode_read)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (rootWord baseInverse)
+open NativeBlindRotation (Cipher Control)
+open NativeGoldNttMeaning (view)
+
+def forwardMap := BlindRotationNTT.transform (q := goldilocksModulus) 10 goldilocksMain
+
+variable {tab : Table} (built : newTable 10 = .created tab)
+
+def scalarForward (x : Polynomial) : Polynomial :=
+  let buf := NativeGoldNtt.depthFirst 10 0 0
+    (NativeGoldNtt.twiddles 10 (rootWord tab built)) (encode (n := 10) x)
+  fun i => view buf i.val
+
+def scalarInverse (t : Table) (x : Polynomial) : Polynomial :=
+  let buf := NativeGoldNttInverse.run 10 t (encode (n := 10) x)
+  fun i => view buf i.val
+
+theorem forwardMapExact (x : Polynomial) : scalarForward built x = forwardMap x := by
+  have eq := NativeGoldNttMeaning.depthFirst_value 10 (rootWord tab built)
+    (encode (n := 10) x) (encode_len _)
+  have vr : NativeGoldSolinas.value (rootWord tab built) = (tab.root.val : Goldilocks) := rfl
+  have read : (fun i : Fin (2^10) => view (encode (n := 10) x) i.val) = x :=
+    funext (encode_read _)
+  rw [vr,read,NTTButterfly.negacyclic_evaluation _ _ (ConcreteNTTGoldTable.root_primitive _ _ built),
+    (ConcreteNTTGoldTable.calibrated_root_words tab).2.2 built] at eq
+  have result := congrArg (List.map NativeGoldNttInverse.word) eq
+  have undo : NativeGoldNttInverse.word ∘ NativeGoldSolinas.value = id :=
+    funext NativeGoldNttInverse.word_value
+  rw [List.map_map,undo,List.map_id,List.map_ofFn] at result
+  change _ = encode (n := 10) (forwardMap x) at result
+  funext i
+  exact (congrArg (fun buf => view buf i.val) result).trans
+    (encode_read (n := 10) (forwardMap x) i)
+
+include built in
+theorem inverseMapExact (x : Polynomial) : scalarInverse tab (forwardMap x) = x := by
+  have eq : scalarForward built (baseInverse (l := 10) tab (forwardMap x)) = forwardMap x := by
+    funext i
+    exact (congrArg (fun buf => view buf i.val)
+      (NativeGoldNttInverse.preimage built (forwardMap x))).trans
+        (encode_read (n := 10) (forwardMap x) i)
+  rw [forwardMapExact] at eq
+  have back := BlindRotationNTT.transform_injective 10 goldilocksMain goldilocksMain_primitive eq
+  funext i
+  have inv := NativeGoldNttInverse.inverse_exact built (forwardMap x)
+  rw [back] at inv
+  exact (congrArg (fun buf => view buf i.val) inv).trans (encode_read (n := 10) x i)
+
+abbrev Acc := Cipher goldilocksModulus 1024
+abbrev BlindKey := Control goldilocksModulus 1024 8
+abbrev SwitchKey := NativeKeySwitch.Key goldilocksModulus 1024 13
+
+
+/-- Dispatches for cached key rows, online digits and output normalization
+may be chosen independently. -/
+structure PBSBackend where
+  key : lift_budget.CachedFFT.Kernel
+  digit : lift_budget.CachedFFT.Kernel
+  inverse : lift_budget.CachedFFT.Kernel
+
+def planForward {t : Table} (_built : newTable 10 = .created t)
+    (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) : Polynomial :=
+  let buf := lift_budget.CachedFFT.forward cpu 10
+    (t.plan.twiddle.toList.map NativeGoldSolinas.canonical) (encode (n := 10) x)
+  fun i => view buf i.val
+
+def planInverse {t : Table} (_built : newTable 10 = .created t)
+    (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) : Polynomial :=
+  match cpu with
+  | none => scalarInverse t x
+  | some arch =>
+    let buf := NativeGoldSimdInverse.run arch 10 t (encode (n := 10) x)
+    fun i => view buf i.val
+
+theorem planForwardExact (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) :
+    planForward built cpu x = scalarForward built x := by
+  have root : NativeGoldSolinas.canonical tab.root = rootWord tab built := by
+    apply Fin.ext
+    change NativeFieldRepresentation.goldCanonical tab.root = tab.root.val
+    exact ite_eq_right (Nat.not_le.mpr (ConcreteNTTGoldTable.root_canonical _ _ built))
+  simp only [planForward,lift_budget.CachedFFT.forward_exact,
+    lift_budget.CachedFFT.stored_exact _ _ built,List.map_map,
+    NativeGoldSimdInverse.canonical_raw,List.map_id,root,scalarForward]
+
+theorem planInverseExact (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) :
+    planInverse built cpu x = scalarInverse tab x := by
+  cases cpu with
+  | none => rfl
+  | some arch =>
+    simp only [planInverse,NativeGoldSimdInverse.run_exact built,scalarInverse]
+
+variable (cpu : PBSBackend)
+
+def blindProduct (key : BlindKey) (x : Acc) : Acc := fun half =>
+  planInverse built cpu.inverse (∑ src : Bool, ∑ i : Fin 8,
+    planForward built cpu.digit (laneDigit (x src) 8#usize (wordIndex i.val (by omega))) *
+    planForward built cpu.key (key src i half))
+
+def switchProduct (key : SwitchKey) (mask : Polynomial) : Acc := fun half =>
+  planInverse built cpu.inverse (∑ i : Fin 13,
+    planForward built cpu.digit (laneDigit (-mask) 5#usize (wordIndex i.val (by omega))) *
+    planForward built cpu.key (key i half))
+
+theorem blindProductExact (key : BlindKey) (x : Acc) :
+    blindProduct built cpu key x = NativeBlindRotation.externalProduct 8 key x := by
+  funext half
+  have digit (src : Bool) (i : Fin 8) :
+      laneDigit (x src) 8#usize (wordIndex i.val (by omega)) =
+        NativeBlindRotation.digit 8 i (x src) :=
+    laneExact (x src) 8#usize _ i (indexVal _ _) (Or.inl ⟨rfl,rfl⟩)
+  simp only [blindProduct,digit,planInverseExact,planForwardExact,forwardMapExact]
+  have eq := BlindRotationNTT.externalProduct_transform 10 goldilocksMain
+    goldilocksMain_primitive 8 key x half
+  unfold forwardMap
+  rw [← eq]
+  exact inverseMapExact built _
+
+theorem switchProductExact (key : SwitchKey) (mask : Polynomial) :
+    switchProduct built cpu key mask = CanonicalKeySwitch.increment 5 key mask := by
+  funext half
+  have digit (i : Fin 13) :
+      laneDigit (-mask) 5#usize (wordIndex i.val (by omega)) =
+        NativeBlindRotation.digit 5 i (-mask) :=
+    laneExact (-mask) 5#usize _ i (indexVal _ _) (Or.inr ⟨rfl,rfl⟩)
+  have eq : forwardMap (CanonicalKeySwitch.increment 5 key mask half) =
+      ∑ i : Fin 13, forwardMap (NativeBlindRotation.digit 5 i (-mask)) * forwardMap (key i half) := by
+    have sum : CanonicalKeySwitch.increment 5 key mask half =
+        ∑ i : Fin 13, NativeBlindRotation.mul (NativeBlindRotation.digit 5 i (-mask)) (key i half) := by
+      funext j
+      simp only [CanonicalKeySwitch.increment,Finset.sum_apply]
+    rw [sum,map_sum]
+    exact Finset.sum_congr rfl fun i _ =>
+      BlindRotationNTT.transform_mul 10 goldilocksMain goldilocksMain_primitive _ _
+  simp only [switchProduct,digit,planInverseExact,planForwardExact,forwardMapExact]
+  rw [← eq]
+  exact inverseMapExact built _
+
+def readSigned (p : Polynomial) (j : Fin 1024) (e : Usize) : Goldilocks :=
+  match rotation_source (wordIndex j.val (by omega)) e with
+  | .ok (k,neg) =>
+    if hk : k.val < 1024 then
+      if neg then -p ⟨k.val,hk⟩ else p ⟨k.val,hk⟩
+    else 0
+  | _ => 0
+
+theorem signedExact (p : Polynomial) (e : Usize) (he : e.val < 2048) :
+    (fun j => readSigned p j e) = NativeBlindRotation.rotate e.val p := by
+  funext j
+  obtain ⟨k,neg,call,hk,h⟩ := rotateExact p (wordIndex j.val (by omega)) e
+    (by rw [indexVal]; exact j.isLt) he
+  simp only [readSigned,call,dite_eq_left hk]
+  exact h.trans (congrArg (NativeBlindRotation.rotate e.val p) (Fin.ext (indexVal j.val (by omega))))
+
+def angle (x : Goldilocks) : Usize :=
+  match rotation (encodeWord x) with
+  | .ok v => UScalar.cast .Usize v
+  | _ => 0#usize
+
+theorem angleExact (x : Goldilocks) :
+    (angle x).val = NativePublic.switchScalar 2048 x := by
+  obtain ⟨v,call,h⟩ := switched (encodeWord x)
+  rw [encodeWord,U64.ofNatCore_val_eq] at h
+  have lt : v.val < 2048 := h.trans_lt (NativePublic.roundModulus_lt _ _ _ (by decide))
+  have lim : 2048 ≤ Usize.max := by scalar_tac
+  simp only [Usize.max,Usize.numBits] at lim
+  simp only [angle,call,UScalar.cast_val_eq,Nat.mod_eq_of_lt
+    (show v.val < 2 ^ UScalarTy.Usize.numBits by omega)]
+  exact h
+
+def startAcc (body : Goldilocks) : Acc := fun half j =>
+  if half then
+    match inverse_rotation (angle body) with
+    | .ok e => readSigned (NativePublic.nandLut 1) j e
+    | _ => 0
+  else 0
+
+theorem startExact (p : Pair) :
+    startAcc (p.1.body + p.2.body) =
+      NativePBS.initial (NativePublic.frontend (n := 1024) 1 p.1 p.2) := by
+  funext half j
+  let x := p.1.body + p.2.body
+  obtain ⟨z,k,neg,inv,call,hk,h⟩ := initialExact x (NativePublic.nandLut 1)
+    (wordIndex j.val (by omega)) (angle x) (by rw [indexVal]; exact j.isLt) (angleExact x)
+  change startAcc x half j = _
+  simp only [startAcc,inv,readSigned,call,dite_eq_left hk]
+  refine (h half).trans ?_
+  apply congrArg (NativePublic.initialAccumulator (n := 1024) (NativePublic.nandLut 1) x)
+  apply Fin.ext
+  simp only [indexVal]
+
+open WhirConcreteV13Key (Key)
+
+def accumulatorStep (key : Key) (p : Pair) (acc : Acc) (i : Fin 728) : Acc :=
+  let e := angle (p.1.mask i + p.2.mask i)
+  let delta : Acc := fun h j => readSigned (acc h) j e - acc h j
+  acc + blindProduct built cpu (key.blind i) delta
+
+def controlAt (key : Key) (p : Pair) (i : Fin 728) :=
+  (key.blind i,NativePublic.switchScalar 2048 (p.1.mask i + p.2.mask i))
+
+theorem accumulatorExact (key : Key) (p : Pair) (acc : Acc) (is : List (Fin 728)) :
+    is.foldl (accumulatorStep built cpu key p) acc =
+      NativeBlindRotation.run 8 (is.map (controlAt key p)) acc := by
+  induction is generalizing acc with
+  | nil => rfl
+  | cons i rest ih =>
+    rw [List.foldl_cons,ih,List.map_cons,NativeBlindRotation.run]
+    apply congrArg (NativeBlindRotation.run 8 _)
+    let x := p.1.mask i + p.2.mask i
+    have lt : (angle x).val < 2048 := by
+      rw [angleExact]
+      exact NativePublic.roundModulus_lt _ _ _ (by decide)
+    have d : (fun h j => readSigned (acc h) j (angle x) - acc h j : Acc) =
+        (fun h => NativeBlindRotation.rotate (NativePublic.switchScalar 2048 x) (acc h)) - acc := by
+      funext h j
+      have eq := signedExact (acc h) (angle x) lt
+      rw [angleExact] at eq
+      exact congrArg (· - acc h j) (congrFun eq j)
+    change acc + blindProduct built cpu (key.blind i)
+      (fun h j => readSigned (acc h) j (angle x) - acc h j) = _
+    rw [blindProductExact,d]
+    rfl
+
+def finalExtract (key : SwitchKey) (acc : Acc) : NativePublic.Ciphertext goldilocksModulus 728 :=
+  let inc := switchProduct built cpu key (acc false)
+  ⟨fun i => if _h : i.val = 0 then inc false 0 else
+     -inc false ⟨1024-i.val,by omega⟩,
+   acc true 0 + (goldilocksModulus / 8 : ℕ) + inc true 0⟩
+
+theorem finalExact (key : SwitchKey) (acc : Acc) :
+    finalExtract built cpu key acc =
+      NativeKeySwitch.extract (by decide : 728 ≤ 1024)
+        (CanonicalKeySwitch.switch 5 key (NativePBS.bias acc)) := by
+  simp only [finalExtract,switchProductExact]
+  have mask : NativePBS.bias acc false = acc false := rfl
+  simp only [NativeKeySwitch.extract,CanonicalKeySwitch.switch,mask]
+  apply congrArg₂ NativePublic.Ciphertext.mk
+  · funext i
+    simp only [Pi.add_apply,NativeKeySwitch.initial,Bool.false_and,Bool.false_eq_true,
+      ↓reduceIte,zero_add]
+    rfl
+  · rfl
+
+def nativePBS (key : Key) (p : Pair) :=
+  let acc := (List.finRange 728).foldl (accumulatorStep built cpu key p)
+    (startAcc (p.1.body + p.2.body))
+  finalExtract built cpu key.switching acc
+
+theorem nativePBSExact (key : Key) (p : Pair) :
+    nativePBS built cpu key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p := by
+  unfold nativePBS
+  rw [finalExact,accumulatorExact,startExact,← List.ofFn_eq_map]
+  rfl
+
+theorem scalarPBSExact (key : Key) (p : Pair) :
+    nativePBS built ⟨none,none,none⟩ key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
+  nativePBSExact built _ key p
+
+private theorem buildTable (l answer : ℕ) (size : 16 ≤ 2^l)
+    (search : ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus l =
+      .root answer) : ∃ t, ConcreteNTTGoldTable.newTable l = .created t := by
+  let modulus := ConcreteNTTPlanRootPowers.goldilocksDivisor
+  have valid : 1 < modulus.val := by decide
+  let state := ConcreteNTTDiv64Initialization.buildState modulus valid
+  have initialized : ConcreteNTTDiv64Initialization.new modulus = .initialized state := by
+    simp only [ConcreteNTTDiv64Initialization.new,dite_eq_left valid]
+    rfl
+  have correct := ConcreteNTTDiv64Initialization.initialize_correct modulus valid
+  have domain : 3 ≤ state.divisor.val := by change 3 ≤ NativeFields.goldilocksModulus; decide
+  have known := ConcreteNTTInitializedRootConstruction.construct_eq state correct l domain
+  change ConcreteNTTInitializedRootConstruction.construct state l =
+    ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus l at known
+  rw [search] at known
+  have bound := ConcreteNTTWordRootConstruction.construct_root_lt state.divisor.val l answer
+    domain state.divisor.isLt search
+  have canonical : (ConcreteNTTInitializedSearch.word answer).val < state.divisor.val := by
+    rw [ConcreteNTTInitializedSearch.word_value answer (bound.trans state.divisor.isLt)]
+    exact bound
+  obtain ⟨powers,built,_,_⟩ := ConcreteNTTRootPowerArray.build_correct state correct
+    (2 * 2^l) (ConcreteNTTInitializedSearch.word answer) (by omega) canonical
+  have prepared : ∃ t, ConcreteNTTPlanRootPowers.goldilocks l = .prepared t := by
+    unfold ConcreteNTTPlanRootPowers.goldilocks
+    rw [initialized]
+    simp only [ite_eq_right (Nat.not_lt.mpr size),ConcreteNTTPlanRootPowers.goldilocks_prime_gate,
+      ConcreteNTTPlanRootPowers.finish,known,built]
+    exact ⟨_,rfl⟩
+  obtain ⟨t,ht⟩ := prepared
+  obtain ⟨tables,ready,_⟩ := ConcreteNTTConstructedTwiddles.goldilocks_after_prefix l t ht
+  simp only [ConcreteNTTGoldTable.newTable,ConcreteNTTGoldPlan.goldilocks,
+    ConcreteNTTConstructedTwiddles.goldilocks,ht,ready]
+  exact ⟨_,rfl⟩
+
+theorem planExists : ∃ t, ConcreteNTTGoldTable.newTable 10 = .created t :=
+  buildTable 10 455906449640507599 (by decide) (by decide +kernel)
+
+/-- Successful plan construction fixes the table uniquely. -/
+def evaluateKey (key : Key) (p : Pair) :=
+  nativePBS (Classical.choose_spec planExists) cpu key p
+
+theorem evaluateKeyExact (key : Key) (p : Pair) :
+    evaluateKey cpu key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
+  nativePBSExact (Classical.choose_spec planExists) cpu key p
+
+theorem nativeSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (q : Request)
+    (good : WhirDynamicLifetime.valid t config u (some (job a p,s,packet)) (.submit q))
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet)) (.submit q) =
+      WhirDynamicScript.bit true) :
+    q.table.design.claim = WhirDynamicBinding.statement t (job a p) (evaluateKey cpu t.key p) := by
+  rw [evaluateKeyExact]
+  exact WhirConcreteV13Protocol.sound t u (job a p) s packet q good yes
+
+/-- Recover the precise canonical words asserted in a valid accepting submission. -/
+theorem registeredOutputSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (v : RegisteredRequest)
+    (good : WhirDynamicLifetime.valid t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))))
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) = WhirDynamicScript.bit true) :
+    v.output.val = packOutput (evaluateKey cpu t.key p) := by
+  have eq := nativeSound cpu t a p u s packet _ good yes
+  let read := fun c : WhirPbsRelation.Claim =>
+    if h : c.d = 728 then some (packOutput (h ▸ c.output)) else none
+  have words : some (packOutput (unpackOutput v.output.val)) =
+      some (packOutput (evaluateKey cpu t.key p)) := congrArg read eq
+  exact (outputRepack _ v.output.property).symm.trans (Option.some.inj words)
+
+theorem wrongOutputFault (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (v : RegisteredRequest)
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) = WhirDynamicScript.bit true)
+    (wrong : v.output.val ≠ packOutput (evaluateKey cpu t.key p)) :
+    WhirDynamicCharge.fault t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) := by
+  by_contra safe
+  exact wrong (registeredOutputSound cpu t a p u s packet v
+    (WhirDynamicLifetime.step t config u _ _ safe) yes)
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
+
+section
+variable {A R : Type} (stepper : RotationRound R A) (env : R) (f : A → Fin 728 → A)
+    (refines : ∀ (i : Usize) (hi : i.val < 728) (a : A),
+      stepper.advance env i a = ok (f a ⟨i.val,hi⟩))
+
+def remaining (i : Usize) (n : ℕ) (h : i.val + n = 728) : List (Fin 728) :=
+  List.ofFn fun k : Fin n => ⟨i.val + k.val,by omega⟩
+
+include refines in
+theorem controlsLoop (n : ℕ) (i : Usize) (a : A) (h : i.val + n = 728) :
+    blind_rounds_loop stepper env a i = ok ((remaining i n h).foldl f a) := by
+  induction n generalizing i a with
+  | zero =>
+    have ge : ¬ i < 728#usize := by change ¬ i.val < 728; omega
+    unfold blind_rounds_loop
+    rw [loop]
+    simp only [blind_rounds_loop.body,ite_eq_right ge,remaining,List.ofFn_zero,List.foldl_nil]
+  | succ n ih =>
+    have lt : i.val < 728 := by omega
+    have yes : i < 728#usize := lt
+    obtain ⟨j,next,run⟩ := inc i (by omega)
+    have hn : j.val + n = 728 := by omega
+    have tail : remaining i (n+1) h = ⟨i.val,lt⟩ :: remaining j n hn := by
+      unfold remaining
+      rw [List.ofFn_succ]
+      apply congrArg (List.cons (⟨i.val,lt⟩ : Fin 728))
+      apply congrArg List.ofFn
+      funext k
+      apply Fin.ext
+      dsimp only [Fin.val_succ]
+      omega
+    rw [tail,List.foldl_cons]
+    unfold blind_rounds_loop
+    rw [loop]
+    simp only [blind_rounds_loop.body,ite_eq_left yes,refines i lt,bind_tc_ok,run]
+    exact ih j _ hn
+
+include refines in
+theorem controlsExact (a : A) :
+    blind_rounds stepper env a = ok ((List.finRange 728).foldl f a) := by
+  have h : (0#usize).val + 728 = 728 := rfl
+  have schedule : remaining 0#usize 728 h = List.finRange 728 := by
+    unfold remaining List.finRange
+    apply congrArg List.ofFn
+    funext k
+    exact Fin.ext (Nat.zero_add k.val)
+  rw [← schedule]
+  exact controlsLoop stepper env f refines 728 _ a h
+end
+
+/-- Ghost counter for the extracted control loop. Each interpreted callback
+performs one scalar external product and updates both ciphertext halves. -/
+def countedRound (key : Key) (p : Pair) (a : Acc × ℕ) (i : Fin 728) : Acc × ℕ :=
+  (accumulatorStep built cpu key p a.1 i, a.2 + 1)
+
+def rounds : RotationRound (Key × Pair) (Acc × ℕ) where
+  advance env i a :=
+    if h : i.val < 728 then ok (countedRound built cpu env.1 env.2 a ⟨i.val,h⟩)
+    else ok a
+
+theorem countControls (key : Key) (p : Pair) (a : Acc × ℕ) (is : List (Fin 728)) :
+    is.foldl (countedRound built cpu key p) a =
+      (is.foldl (accumulatorStep built cpu key p) a.1, a.2 + is.length) := by
+  induction is generalizing a with
+  | nil => rfl
+  | cons i rest ih =>
+    rw [List.foldl_cons,ih,List.foldl_cons,List.length_cons]
+    simp only [countedRound]
+    congr 1
+    omega
+
+def runPBS (key : Key) (p : Pair) : Result (NativePublic.Ciphertext goldilocksModulus 728 × ℕ) := do
+  let (acc,n) ← blind_rounds (rounds built cpu) (key,p) (startAcc (p.1.body + p.2.body),0)
+  ok (finalExtract built cpu key.switching acc,n)
+
+theorem runPBSExact (key : Key) (p : Pair) :
+    runPBS built cpu key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,728) := by
+  have eq := controlsExact (rounds built cpu) (key,p) (countedRound built cpu key p)
+    (fun i hi a => by simp only [rounds,dite_eq_left hi])
+    (startAcc (p.1.body + p.2.body),0)
+  simp only [countControls,List.length_finRange,Nat.zero_add] at eq
+  unfold runPBS
+  rw [eq,bind_tc_ok]
+  exact congrArg (fun c => ok (c,728)) (nativePBSExact built cpu key p)
+
+/-- Schedule of the cached-key implementation. The four counts are key
+forward transforms, per-evaluation digit transforms, inverse transforms
+and coefficientwise multiply-adds. WHIR encoding is separate. -/
+def transformWork (n : ℕ) :=
+  let rows := 16*n + 13
+  (2*rows, rows, 2*(n+1), 2*1024*rows)
+
+theorem transformBudget (key : Key) (p : Pair) :
+    ∃ n, runPBS built cpu key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,n) ∧
+      transformWork n = (23322,11661,1458,23881728) :=
+  ⟨728,runPBSExact built cpu key p,rfl⟩
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
+
+/-- State retained by the registration callback for one blind rotation. -/
+structure SavedRound where
+  before : Acc
+  delta : Acc
+  product : Acc
+
+def capture (key : Key) (p : Pair) (state : Acc × List SavedRound) (i : Fin 728) :
+    Acc × List SavedRound :=
+  let acc := state.1
+  let e := angle (p.1.mask i + p.2.mask i)
+  let d : Acc := fun h j => readSigned (acc h) j e - acc h j
+  let prod := blindProduct built cpu (key.blind i) d
+  (acc + prod, state.2 ++ [⟨acc,d,prod⟩])
+
+def recorder : RotationRound (Key × Pair) (Acc × List SavedRound) where
+  advance env i a :=
+    if h : i.val < 728 then ok (capture built cpu env.1 env.2 a ⟨i.val,h⟩)
+    else ok a
+
+open WhirPbsHonest (trace)
+open NativeBlindRotation (Controls externalProduct)
+
+abbrev Schedule := Controls goldilocksModulus 1024 8
+
+def priorAcc (xs : Schedule) (a : Acc) (k : ℕ) :=
+  if k = 0 then a else (trace 8 xs a (k-1)).2
+
+theorem priorSucc (x : BlindKey × ℕ) (xs : Schedule) (a : Acc) (k : ℕ) :
+    priorAcc (x::xs) a (k+1) = priorAcc xs (NativeBlindRotation.step 8 x.1 x.2 a) k := by
+  rcases x with ⟨key,e⟩
+  cases k <;> simp [priorAcc,trace]
+
+theorem captureOne (key : Key) (p : Pair) (a : Acc) (pre : List SavedRound) (i : Fin 728) :
+    let x := controlAt key p i
+    let d := WhirPbsWitness.delta x.2 a
+    capture built cpu key p (a,pre) i =
+      (NativeBlindRotation.step 8 x.1 x.2 a, pre ++ [⟨a,d,externalProduct 8 x.1 d⟩]) := by
+  let v := p.1.mask i + p.2.mask i
+  have lt : (angle v).val < 2048 := by
+    rw [angleExact]
+    exact NativePublic.roundModulus_lt _ _ _ (by decide)
+  have diff : (fun h j => readSigned (a h) j (angle v) - a h j : Acc) =
+      WhirPbsWitness.delta (NativePublic.switchScalar 2048 v) a := by
+    funext h j
+    have eq := signedExact (a h) (angle v) lt
+    rw [angleExact] at eq
+    exact congrArg (· - a h j) (congrFun eq j)
+  unfold v at diff
+  simp only [capture,diff,blindProductExact]
+  rfl
+
+theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List SavedRound) :
+    let result := is.foldl (capture built cpu key p) (a,pre)
+    result.1 = is.foldl (accumulatorStep built cpu key p) a ∧
+    result.2.length = pre.length + is.length ∧
+    ∀ k i, is[k]? = some i →
+      let xs := is.map (controlAt key p)
+      let d := (trace 8 xs a k).1
+      result.2[pre.length+k]? =
+        some ⟨priorAcc xs a k,d,externalProduct 8 (key.blind i) d⟩ := by
+
+  induction is generalizing a pre with
+  | nil => simp only [List.foldl_nil,List.length_nil,List.getElem?_nil,Nat.add_zero]; simp
+  | cons i rest ih =>
+    let x := controlAt key p i
+    let d := WhirPbsWitness.delta x.2 a
+    let recd : SavedRound := ⟨a,d,externalProduct 8 x.1 d⟩
+    let next := NativeBlindRotation.step 8 x.1 x.2 a
+    have one : capture built cpu key p (a,pre) i = (next,pre ++ [recd]) :=
+      captureOne built cpu key p a pre i
+    have first := congrArg Prod.fst one
+    change accumulatorStep built cpu key p a i = next at first
+    obtain ⟨endEq,len,read⟩ := ih next (pre ++ [recd])
+    simp only [List.foldl_cons,one,first,List.length_cons,List.map_cons]
+    refine ⟨endEq,?_,?_⟩
+    · rw [len,List.length_append,List.length_singleton]; omega
+    intro k j atK
+    cases k with
+    | zero =>
+      simp only [List.getElem?_cons_zero,Option.some.injEq] at atK
+      subst j
+      have keepPrefix : ∀ (ls : List (Fin 728)) (v : Acc) (buf : List SavedRound),
+          ∃ more, (ls.foldl (capture built cpu key p) (v,buf)).2 = buf ++ more := by
+        intro ls
+        induction ls with
+        | nil => exact fun _ _ => ⟨[],(List.append_nil _).symm⟩
+        | cons t ts hyp =>
+          intro v buf
+          rw [List.foldl_cons,captureOne]
+          let y := controlAt key p t
+          let delta := WhirPbsWitness.delta y.2 v
+          let saved : SavedRound := ⟨v,delta,externalProduct 8 y.1 delta⟩
+          obtain ⟨more,eq⟩ := hyp (NativeBlindRotation.step 8 y.1 y.2 v) (buf ++ [saved])
+          exact ⟨[saved] ++ more,eq.trans (List.append_assoc _ _ _)⟩
+      obtain ⟨more,eq⟩ := keepPrefix rest next (pre ++ [recd])
+      rw [eq,List.append_assoc,Nat.add_zero,List.getElem?_append_right le_rfl,Nat.sub_self]
+      rfl
+    | succ k =>
+      have hit := read k j (by simpa using atK)
+      rw [List.length_append,List.length_singleton,show pre.length + 1 + k =
+        pre.length + (k+1) by omega] at hit
+      rw [priorSucc]
+      exact hit
+
+
+theorem capturedExact (t : Trusted) (p : Pair) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
+      buf.length = 728 ∧ ∀ i : Fin 728, buf[i.val]? =
+        some ⟨WhirHonestNativePhysical.before t p.1 p.2 i,
+          WhirHonestNativeSources.delta t p.1 p.2 i.val,
+          WhirHonestNativePhysical.product t p.1 p.2 i⟩ := by
+  rw [startExact,controlsExact (recorder built cpu) (t.key,p) (capture built cpu t.key p)
+    (fun i hi state => by simp only [recorder,dite_eq_left hi])]
+  have schedule : (List.finRange 728).map (controlAt t.key p) =
+      WhirHonestNativeSources.controls t p.1 p.2 := by
+    rw [← List.ofFn_eq_map]
+    rfl
+  have size : (List.finRange 728).length = 728 := List.length_finRange
+  have get : ∀ i : Fin 728, (List.finRange 728)[i.val]? = some i := by
+    intro i
+    rw [List.getElem?_eq_getElem (by rw [size]; exact i.isLt)]
+    simp
+  generalize List.finRange 728 = ls at schedule size get ⊢
+  let a := WhirHonestNativeSources.start p.1 p.2
+  obtain ⟨last,len,read⟩ := kept built cpu t.key p ls a []
+  rw [accumulatorExact,schedule] at last
+  generalize ls.foldl (capture built cpu t.key p) (a,[]) = pair at last len read ⊢
+  refine ⟨pair.2,?_,?_,?_⟩
+  · unfold WhirHonestNativeResult.accumulator
+    unfold WhirHonestNativeSources.controls at last
+    exact congrArg (fun z => ok (z,pair.2)) last
+  · simpa only [size,List.length_nil,Nat.zero_add] using len
+  · intro i
+    have hit := read i.val i (get i)
+    simp only [schedule,List.length_nil,Nat.zero_add] at hit
+    unfold WhirHonestNativePhysical.before WhirHonestNativePhysical.product
+    exact hit
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativePhysical (rows)
+noncomputable section
+
+/-- Offset in the concatenation of the three physical rows for a polynomial stream. -/
+def offset (r c : ℕ) := r % 3 * 262144 + c
+
+theorem positionExact (r c : Usize) (hc : c.val < 262144) :
+    let k := offset r.val c.val
+    if k < 745472 then
+      ∃ i j, row_position r c = ok (some (i,j)) ∧ i.val = k / 1024 ∧ j.val = k % 1024
+    else row_position r c = ok none := by
+  have m : 786432 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.rem_spec r (y := 3#usize) (by decide))
+  rw [show (3#usize).val = 3 by rfl] at va
+  have size : (262144#usize).val = 262144 := rfl
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := a) (y := 262144#usize) (by rw [va,size]; omega))
+  rw [va,size] at vb
+  obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := b) (y := c) (by omega))
+  have eq : k.val = offset r.val c.val := by rw [vk,vb]; rfl
+  have lt : k < 745472#usize ↔ k.val < 745472 := Iff.rfl
+  simp only [row_position,ea,eb,ek,bind_tc_ok,lt,eq]
+  split
+  · obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 1024#usize) (by decide))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 1024#usize) (by decide))
+    refine ⟨i,j,by simp only [ei,ej,bind_tc_ok],?_,?_⟩
+    · rw [vi,eq]; rfl
+    · rw [vj,eq]; rfl
+  · rfl
+
+theorem rowSourceExact (r : Usize) (hr : r.val < 84 ∨ 180 ≤ r.val ∧ r.val < 186) :
+    if r.val < 48 then
+      ∃ h l, row_source r = ok (.Digit h l) ∧ h.val = r.val / 24 ∧ l.val = r.val / 3 % 8
+    else if r.val < 78 then
+      ∃ h a, row_source r = ok (.Accumulator h a) ∧ h.val = (r.val-48)%6/3 ∧ a.val = (r.val-48)/6
+    else if r.val < 84 then
+      ∃ h, row_source r = ok (.Difference h) ∧ h.val = (r.val-78)/3
+    else ∃ h, row_source r = ok (.Flag h) ∧ h.val = (r.val-180)/3 := by
+  simp only [row_source,show r < 48#usize ↔ r.val < 48 from Iff.rfl,
+    show r < 78#usize ↔ r.val < 78 from Iff.rfl,show r < 84#usize ↔ r.val < 84 from Iff.rfl]
+  split
+  · obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec r (y := 24#usize) (by decide))
+    obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.div_spec r (y := 3#usize) (by decide))
+    obtain ⟨l,el,vl⟩ := WP.spec_imp_exists (Usize.rem_spec n (y := 8#usize) (by decide))
+    exact ⟨h,l,by simp only [eh,en,el,bind_tc_ok],vh,by rw [vl,vn]; rfl⟩
+  split
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 48#usize)
+      (by change 48 ≤ r.val; omega))
+    obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.rem_spec n (y := 6#usize) (by decide))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec s (y := 3#usize) (by decide))
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 6#usize) (by decide))
+    exact ⟨h,a,by simp only [en,es,eh,ea,bind_tc_ok],by rw [vh,vs,vn.1]; rfl,
+      by rw [va,vn.1]; rfl⟩
+  split
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 78#usize)
+      (by change 78 ≤ r.val; omega))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 3#usize) (by decide))
+    exact ⟨h,by simp only [en,eh,bind_tc_ok],by rw [vh,vn.1]; rfl⟩
+  · obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r) (y := 180#usize)
+      (by change 180 ≤ r.val; omega))
+    obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec n (y := 3#usize) (by decide))
+    exact ⟨h,by simp only [en,eh,bind_tc_ok],by rw [vh,vn.1]; rfl⟩
+
+def fromHalf (h : Usize) (f : Bool → Result Goldilocks) : Result Goldilocks :=
+  if h.val < 2 then f (decide (h.val = 1)) else fail .panic
+
+def readSource (s : SavedRound) (j : Fin 1024) : RowSource → Result Goldilocks
+  | .Digit h l => fromHalf h fun b => do
+    let y ← gadget_digit (encodeWord (s.delta b j)) 8#usize l
+    ok (y.val : Goldilocks)
+  | .Flag h => fromHalf h fun b => do
+    let y ← top_flag (encodeWord (s.delta b j))
+    ok (y.toNat : Goldilocks)
+  | .Difference h => fromHalf h fun b => ok (s.delta b j)
+  | .Accumulator h a => fromHalf h fun b =>
+    let v := s.before b j
+    let d := s.delta b j
+    let e := s.product b j
+    ok (match a.val with
+      | 0 => e
+      | 1 => v
+      | 2 => d + v
+      | 3 => d
+      | _ => v + e)
+
+/-- Interpretation of Trace::witness, with failed bounds checks explicit. -/
+def readWitness (buf : List SavedRound) (r c : Usize) : Result Goldilocks := do
+  match ← row_position r c with
+  | none => ok 0
+  | some (i,j) =>
+    match buf[i.val]? with
+    | none => fail .panic
+    | some s =>
+      if h : j.val < 1024 then do
+        let src ← row_source r
+        readSource s ⟨j.val,h⟩ src
+      else fail .panic
+
+open WhirHonestNativePhysical (before product accumulator)
+open WhirHonestNativeSources (delta difference atPos)
+
+def savedAt (t : Trusted) (p : Pair) (i : Fin 728) : SavedRound :=
+  ⟨before t p.1 p.2 i, delta t p.1 p.2 i.val, product t p.1 p.2 i⟩
+
+def privateRow (s : SavedRound) (j : Fin 1024) (r : Fin 186) : Goldilocks :=
+  let x : Fin 2 → Goldilocks := fun h => s.delta (h.val == 1) j
+  if h : r.val < 48 then WhirHonestNativeSlots.rotation x ⟨r.val/3,by omega⟩
+  else if h' : r.val < 78 then
+    let b := decide (3 ≤ (r.val-48)%6)
+    let a := s.before b j
+    let d := s.delta b j
+    let e := s.product b j
+    ![e,a,d+a,d,a+e] ⟨(r.val-48)/6,by omega⟩
+  else if h'' : r.val < 84 then x ⟨(r.val-78)/3,by omega⟩
+  else WhirHonestNativeSlots.rotation x ⟨16+(r.val-180)/3,by omega⟩
+
+theorem selectExact (s : SavedRound) (j : Fin 1024) (r : Fin 186) (u : Usize)
+    (hu : u.val = r.val) (hr : r.val < 84 ∨ 180 ≤ r.val) :
+    (do let src ← row_source u; readSource s j src) = ok (privateRow s j r) := by
+  have pick := rowSourceExact u (by omega)
+  rw [hu] at pick
+  unfold privateRow
+  dsimp only
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at pick
+    obtain ⟨h,l,call,vh,vl⟩ := pick
+    let b := decide (h.val = 1)
+    let x := s.delta b j
+    obtain ⟨y,run,vy⟩ := gadgetExact (encodeWord x) 8#usize l x
+      (by rw [encodeWord,U64.ofNatCore_val_eq]) (Or.inl ⟨rfl,by omega⟩)
+    have side : (r.val / 3 / 8 == 1) = b := by
+      simp only [b]
+      rw [Nat.div_div_eq_div_mul,vh]
+      rfl
+    simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),
+      WhirHonestNativeSlots.rotation,dite_eq_left (show r.val / 3 < 16 by omega),side]
+    unfold x b at run vy
+    simp only [run,bind_tc_ok,vy,vl]
+    rfl
+  · rename_i lo
+    rw [ite_eq_right lo] at pick
+    split
+    · rename_i lt
+      rw [ite_eq_left lt] at pick
+      obtain ⟨h,a,call,vh,va⟩ := pick
+      have side : (h.val = 1) ↔ 3 ≤ (r.val-48)%6 := by omega
+      simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),side]
+      have choose (v d e : Goldilocks) (k : Fin 5) :
+          (match k.val with | 0 => e | 1 => v | 2 => d+v | 3 => d | _ => v+e) =
+            ![e,v,d+v,d,v+e] k := by
+        fin_cases k <;> rfl
+      rw [va]
+      exact congrArg ok (choose _ _ _ ⟨(r.val-48)/6,by omega⟩)
+    · rename_i lo'
+      rw [ite_eq_right lo'] at pick
+      split
+      · rename_i lt
+        rw [ite_eq_left lt] at pick
+        obtain ⟨h,call,vh⟩ := pick
+        simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega)]
+        rw [vh]
+        rfl
+      · rename_i lo''
+        rw [ite_eq_right lo''] at pick
+        obtain ⟨h,call,vh⟩ := pick
+        let x := s.delta (decide (h.val = 1)) j
+        obtain ⟨y,run,vy⟩ := markExact (encodeWord x) x (by rw [encodeWord,U64.ofNatCore_val_eq])
+        unfold x at run vy
+        simp only [call,bind_tc_ok,readSource,fromHalf,ite_eq_left (show h.val < 2 by omega),
+          run,vy,WhirHonestNativeSlots.rotation,dite_eq_right (show ¬16+(r.val-180)/3 < 16 by omega),
+          Nat.add_sub_cancel_left]
+        rw [vh]
+        rfl
+
+theorem physicalExact (t : Trusted) (p : Pair) (r : Fin 186) (c : ℕ)
+    (hr : r.val < 84 ∨ 180 ≤ r.val) (hc : c < 262144) :
+    let k := offset r.val c
+    rows t p.1 p.2 r c =
+      if hk : k < 745472 then
+        privateRow (savedAt t p ⟨k/1024,by omega⟩) ⟨k%1024,by omega⟩ r
+      else 0 := by
+  have small : (r.val%3*262144+c)%1048576 = r.val%3*262144+c :=
+    Nat.mod_eq_of_lt (by omega)
+  dsimp only [offset]
+  split
+  · rename_i hk
+    have data : atPos t p.1 p.2 (r.val%3*262144+c) =
+        fun h => delta t p.1 p.2 ((r.val%3*262144+c)/1024) (h.val == 1)
+          ⟨(r.val%3*262144+c)%1024,by omega⟩ := by
+      funext h
+      simp only [atPos,ite_eq_left hk]
+    simp only [rows,WhirHonestNativePhysical.src,difference,small,data,privateRow,savedAt]
+    by_cases lo : r.val < 48
+    · simp only [dite_eq_left lo]
+    simp only [dite_eq_right lo]
+    by_cases mid : r.val < 78
+    · simp only [dite_eq_left mid]
+      have pos : (r.val-48)%6%3 = r.val%3 := by omega
+      simp only [WhirHonestNativePhysical.full,pos,dite_eq_left hk,accumulator]
+      have eval (a d e : Acc) (i : Fin 5) (b : Bool) (j : Fin 1024) :
+          ![e,a,d+a,d,a+e] i b j =
+            ![e b j,a b j,d b j+a b j,d b j,a b j+e b j] i := by
+        fin_cases i <;> rfl
+      rw [eval]
+    simp only [dite_eq_right mid]
+    by_cases hi : r.val < 84
+    · simp only [dite_eq_left hi]
+    · simp only [dite_eq_right hi,dite_eq_right (show ¬ r.val < 180 by omega)]
+  · rename_i hk
+    have data : atPos t p.1 p.2 (r.val%3*262144+c) = 0 := by
+      funext h
+      simp only [atPos,ite_eq_right hk,Pi.zero_apply]
+    simp only [rows,WhirHonestNativePhysical.src,difference,small,data,WhirHonestNativePhysical.zero,Pi.zero_apply]
+    split
+    · rfl
+    · rename_i lo
+      split
+      · have pos : (r.val-48)%6%3 = r.val%3 := by omega
+        simp only [WhirHonestNativePhysical.full,pos,dite_eq_right hk]
+      · split
+        · rfl
+        · simp only [dite_eq_right (show ¬ r.val < 180 by omega)]
+
+theorem witnessExact (t : Trusted) (p : Pair) (buf : List SavedRound)
+    (read : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i))
+    (r : Fin 186) (u c : Usize) (hu : u.val = r.val)
+    (hr : r.val < 84 ∨ 180 ≤ r.val) (hc : c.val < 262144) :
+    readWitness buf u c = ok (rows t p.1 p.2 r c.val) := by
+  have pos := positionExact u c hc
+  rw [hu] at pos
+  rw [physicalExact t p r c.val hr hc]
+  dsimp only at pos ⊢
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at pos
+    obtain ⟨i,j,call,vi,vj⟩ := pos
+    have eq := read ⟨offset r.val c.val / 1024,by omega⟩
+    simp only [readWitness,call,bind_tc_ok,vi,vj,eq,dite_eq_left (Nat.mod_lt _ (by decide : 0 < 1024))]
+    exact selectExact _ _ _ u hu hr
+  · rename_i hi
+    rw [ite_eq_right hi] at pos
+    simp only [readWitness,pos,bind_tc_ok]
+
+/-- The extracted loop supplies a single buffer for both private rotation trees. -/
+theorem rotationTreesExact {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend) (t : Trusted) (p : Pair) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
+      buf.length = 728 ∧
+      (∀ (r : Fin 84) (c : Usize), c.val < 262144 →
+        readWitness buf (wordIndex r.val (by omega)) c =
+          ok (WhirHonestNativeRegistry.witnessRows t p.1 p.2 r c.val)) ∧
+      (∀ (r : Fin 6) (c : Usize), c.val < 262144 →
+        readWitness buf (wordIndex (180+r.val) (by omega)) c =
+          ok (WhirHonestNativeRegistry.flags t p.1 p.2 r c.val)) := by
+  obtain ⟨buf,run,len,read⟩ := capturedExact built cpu t p
+  refine ⟨buf,run,len,?_,?_⟩
+  · intro r c hc
+    exact witnessExact t p buf read ⟨r.val,by omega⟩ _ c (indexVal _ _) (Or.inl r.isLt) hc
+  · intro r c hc
+    exact witnessExact t p buf read ⟨180+r.val,by omega⟩ _ c (indexVal _ _)
+      (Or.inr (Nat.le_add_right _ _)) hc
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+theorem switchPositionExact (c : Usize) :
+    ∃ h j, switch_position c = ok (h,j) ∧ h.val = c.val/1024 ∧ j.val = c.val%1024 := by
+  obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec c (y := 1024#usize) (by decide))
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.rem_spec c (y := 1024#usize) (by decide))
+  exact ⟨h,j,by simp only [switch_position,eh,ej,bind_tc_ok],vh,vj⟩
+
+theorem blindEntryExact (i r : Usize) (hi : i.val < 728) (hr : r.val < 96) :
+    ∃ a h, blind_entry i r = ok (a,h) ∧ a.val = 16*i.val + r.val/6 ∧
+      h.val = r.val%6/3 ∧ a.val < 11648 ∧ h.val < 2 := by
+  have m : 11648 ≤ Usize.max := by scalar_tac
+  obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 16#usize) (y := i) (by change 16*i.val ≤ _; omega))
+  change p.val = 16*i.val at vp
+  obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.div_spec r (y := 6#usize) (by decide))
+  change q.val = r.val/6 at vq
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.add_spec (x := p) (y := q) (by omega))
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.rem_spec r (y := 6#usize) (by decide))
+  obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec s (y := 3#usize) (by decide))
+  have half : h.val = r.val%6/3 := by rw [vh,vs]; rfl
+  exact ⟨a,h,by simp only [blind_entry,ep,eq,ea,es,eh,bind_tc_ok],by omega,half,
+    by omega,by omega⟩
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
+
+theorem keyForwardExact (x : Polynomial) :
+    scalarForward built x = WhirHonestNativePhysical.ntt x := by
+  rw [forwardMapExact]
+  funext i
+  simp only [forwardMap,BlindRotationNTT.transform,NTTRowCheck.evaluation,LinearMap.coe_mk,
+    AddHom.coe_mk,WhirHonestNativePhysical.ntt,NativeNTTRoots.goldilocksMain]
+  apply Finset.sum_congr rfl
+  intro j _
+  rfl
+
+open WhirHonestNativeSources (nonce mask)
+open WhirHonestNativeKeys (halves coefficients borrows)
+open WhirHonestNativeResult (accumulator)
+
+/-- Bounds-checked reads of the two retained switch buffers. -/
+def switchReads : SwitchingTrace (Polynomial × Acc) where
+  nonce v j :=
+    if hj : j.val < 1024 then ok (encodeWord (v.1 ⟨j.val,hj⟩)) else fail .panic
+  increment v h j :=
+    if h.val < 2 then
+      if hj : j.val < 1024 then ok (encodeWord (v.2 (decide (h.val = 1)) ⟨j.val,hj⟩))
+      else fail .panic
+    else fail .panic
+
+def switchBuffers (t : Trusted) (a : Acc) : Polynomial × Acc :=
+  (-a false,switchProduct built cpu t.key.switching (a false))
+
+theorem maskExact (t : Trusted) (p : Pair) :
+    accumulator t p.1 p.2 false = mask t p.1 p.2 := by
+  have noBias (a : Acc) : a false = NativePBS.bias a false := rfl
+  exact noBias (accumulator t p.1 p.2)
+
+theorem nonceExact (t : Trusted) (p : Pair) (j c : Usize) (vj : j.val = c.val%1024) :
+    switchReads.nonce (switchBuffers built cpu t (accumulator t p.1 p.2)) j =
+      ok (encodeWord (nonce t p.1 p.2 c.val)) := by
+  simp only [switchReads,switchBuffers,dite_eq_left (show j.val < 1024 by omega)]
+  unfold nonce
+  simp only [vj,maskExact,Pi.neg_apply]
+
+theorem incrementExact (t : Trusted) (p : Pair) (h j c : Usize) (hc : c.val < 2048)
+    (vh : h.val = c.val/1024) (vj : j.val = c.val%1024) :
+    switchReads.increment (switchBuffers built cpu t (accumulator t p.1 p.2)) h j =
+      ok (encodeWord (halves (CanonicalKeySwitch.increment 5 t.key.switching (mask t p.1 p.2)) c.val)) := by
+  have side : h.val = 1 ↔ 1024 ≤ c.val := by omega
+  simp only [switchReads,switchBuffers,ite_eq_left (show h.val < 2 by omega),
+    dite_eq_left (show j.val < 1024 by omega),switchProductExact,halves,side]
+  simp only [vj,maskExact]
+
+theorem shiftExact (r : Usize) (hr : r.val < 12) :
+    ∃ n s w, r + 1#usize = ok n ∧ 5#usize * n = ok s ∧ 1#u64 <<< s = ok w ∧
+      w.val = 32^(r.val+1) := by
+  have m : 64 ≤ Usize.max := by scalar_tac
+  obtain ⟨n,en,vn⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := r) (y := 1#usize) (by change r.val+1 ≤ _; omega))
+  change n.val = r.val+1 at vn
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 5#usize) (y := n) (by change 5*n.val ≤ _; omega))
+  change s.val = 5*n.val at vs
+  have small : s.val < 64 := by omega
+  obtain ⟨w,ew,vw,_⟩ := WP.spec_imp_exists (U64.ShiftLeft_spec 1#u64 s small)
+  have bound : 2^s.val < U64.size := by
+    rw [show U64.size = 2^64 by simp [U64.size,U64.numBits]]
+    exact Nat.pow_lt_pow_right (by decide : 1 < (2:ℕ)) small
+  refine ⟨n,s,w,en,es,ew,?_⟩
+  rw [vw,Nat.shiftLeft_eq,show (1#u64).val = 1 by rfl,one_mul,Nat.mod_eq_of_lt bound,
+    vs,vn,pow_mul]
+  rfl
+
+def readCoefficient (v : Polynomial × Acc) (r c : Usize) : Result Goldilocks := do
+  let x ← coefficient switchReads v r c
+  ok (x.val : Goldilocks)
+
+theorem coefficientExact (t : Trusted) (p : Pair) (i : Fin 15) (r c : Usize)
+    (vr : r.val = i.val) (hc : c.val < 2048) :
+    readCoefficient (switchBuffers built cpu t (accumulator t p.1 p.2)) r c =
+      ok (coefficients t p.1 p.2 i c.val) := by
+  obtain ⟨h,j,call,vh,vj⟩ := switchPositionExact c
+  have eq13 : r = 13#usize ↔ i.val = 13 :=
+    ⟨fun e => vr.symm.trans (congrArg (fun v : Usize => v.val) e),
+     fun e => UScalar.eq_of_val_eq (vr.trans e)⟩
+  have eq14 : r = 14#usize ↔ i.val = 14 :=
+    ⟨fun e => vr.symm.trans (congrArg (fun v : Usize => v.val) e),
+     fun e => UScalar.eq_of_val_eq (vr.trans e)⟩
+  simp only [readCoefficient,coefficient,call,bind_tc_ok,eq13,eq14,coefficients]
+  by_cases key : i.val = 13
+  · simp only [ite_eq_left key,dite_eq_right (show ¬i.val < 13 by omega),
+      incrementExact built cpu t p h j c hc vh vj,bind_tc_ok,encodeWord,U64.ofNatCore_val_eq,
+      ZMod.natCast_zmod_val]
+  simp only [ite_eq_right key,nonceExact built cpu t p j c vj,bind_tc_ok]
+  by_cases raw : i.val = 14
+  · simp only [ite_eq_left raw,bind_tc_ok,dite_eq_right (show ¬i.val < 13 by omega),
+      encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  have lt : i.val < 13 := by omega
+  let a := nonce t p.1 p.2 c.val
+  obtain ⟨y,run,vy⟩ := gadgetExact (encodeWord a) 5#usize r a
+    (by rw [encodeWord,U64.ofNatCore_val_eq]) (Or.inr ⟨rfl,by omega⟩)
+  unfold a at run vy
+  simp only [ite_eq_right raw,dite_eq_left lt,run,bind_tc_ok,vy,vr,
+    WhirHonestNativeRegistry.smallRows,ite_eq_left hc,WhirHonestNativeSlots.switching,ite_eq_left lt]
+  rfl
+
+theorem borrowCellExact (t : Trusted) (p : Pair) (i : Fin 12) (r c : Usize)
+    (vr : r.val = i.val) (hc : c.val < 2048) :
+    ∃ b, borrow_cell switchReads (switchBuffers built cpu t (accumulator t p.1 p.2)) r c = ok b ∧
+      (b.toNat : Goldilocks) = borrows t p.1 p.2 i c.val := by
+  obtain ⟨h,j,call,_,vj⟩ := switchPositionExact c
+  obtain ⟨n,s,w,en,es,ew,vw⟩ := shiftExact r (by omega)
+  let a := nonce t p.1 p.2 c.val
+  obtain ⟨b,run,vb⟩ := borrowExact (encodeWord a) w a (r.val+1)
+    (by rw [encodeWord,U64.ofNatCore_val_eq]) vw
+  unfold a at run vb
+  refine ⟨b,?_,?_⟩
+  · simp only [borrow_cell,call,bind_tc_ok,nonceExact built cpu t p j c vj,en,es,ew,run]
+  · simp only [borrows,WhirHonestNativeRegistry.smallRows,ite_eq_left hc,
+      WhirHonestNativeSlots.switching,ite_eq_right (show ¬13+i.val < 13 by omega),
+      show 13+i.val-12 = i.val+1 by omega,vb,vr]
+
+/-- Read a cached transformed key using its flat Rust address. Each
+control owns eight levels for each of the two source halves. -/
+def cachedBlind (t : Trusted) (a h j : Usize) : Result Goldilocks :=
+  if ha : a.val < 11648 then
+    if h.val < 2 then
+      if hj : j.val < 1024 then
+        let poly := t.key.blind ⟨a.val/16,by omega⟩ (decide (8 ≤ a.val%16))
+          ⟨a.val%8,by omega⟩ (decide (h.val = 1))
+        ok (planForward built cpu.key poly ⟨j.val,hj⟩)
+      else fail .panic
+    else fail .panic
+  else fail .panic
+
+def readBlindKey (t : Trusted) (r c : Usize) : Result Goldilocks := do
+  match ← row_position r c with
+  | none => ok 0
+  | some (i,j) =>
+    let (a,h) ← blind_entry i r
+    cachedBlind built cpu t a h j
+
+theorem cachedBlindExact (t : Trusted) (r : Fin 96) (k : ℕ) (hk : k < 745472)
+    (a h j : Usize) (va : a.val = 16*(k/1024)+r.val/6)
+    (vh : h.val = r.val%6/3) (vj : j.val = k%1024) :
+    cachedBlind built cpu t a h j =
+      ok (WhirHonestNativePhysical.ntt
+        (t.key.blind ⟨k/1024,by omega⟩ (decide (8 ≤ r.val/6))
+          ⟨r.val/6%8,by omega⟩ (decide (3 ≤ r.val%6))) ⟨k%1024,by omega⟩) := by
+  have control : a.val/16 = k/1024 := by omega
+  have src : a.val%16 = r.val/6 := by omega
+  have level : a.val%8 = r.val/6%8 := by omega
+  have side : h.val = 1 ↔ 3 ≤ r.val%6 := by omega
+  simp only [cachedBlind,dite_eq_left (show a.val < 11648 by omega),
+    ite_eq_left (show h.val < 2 by omega),dite_eq_left (show j.val < 1024 by omega),
+    planForwardExact,keyForwardExact]
+  simp only [control,src,level,side,vj]
+
+theorem blindKeyExact (t : Trusted) (i : Fin 96) (r c : Usize)
+    (vr : r.val = i.val) (hc : c.val < 262144) :
+    readBlindKey built cpu t r c = ok (WhirHonestNativeRegistry.evaluationKey t i c.val) := by
+  have pos := positionExact r c hc
+  rw [vr] at pos
+  simp only [WhirHonestNativeRegistry.evaluationKey,WhirHonestNativePhysical.keyRow,
+    WhirHonestNativePhysical.full,show i.val%6%3 = i.val%3 by omega]
+  dsimp only [offset] at pos
+  split
+  · rename_i lt
+    rw [ite_eq_left lt] at pos
+    obtain ⟨u,j,call,vu,vj⟩ := pos
+    obtain ⟨a,h,entry,va,vh,_,_⟩ := blindEntryExact u r (by omega) (by omega)
+    simp only [readBlindKey,call,entry,bind_tc_ok]
+    rw [vu,vr] at va
+    rw [vr] at vh
+    exact cachedBlindExact built cpu t i _ lt a h j va vh vj
+  · rename_i hi
+    rw [ite_eq_right hi] at pos
+    simp only [readBlindKey,pos,bind_tc_ok]
+
+def readSwitchKey (t : Trusted) (i : Fin 13) (c : Usize) : Result Goldilocks := do
+  let (h,j) ← switch_position c
+  if h.val < 2 then
+    if hj : j.val < 1024 then
+      ok (planForward built cpu.key (t.key.switching i (decide (h.val = 1))) ⟨j.val,hj⟩)
+    else fail .panic
+  else fail .panic
+
+theorem switchKeyExact (t : Trusted) (i : Fin 13) (c : Usize) (hc : c.val < 2048) :
+    readSwitchKey built cpu t i c = ok (WhirHonestNativeKeys.evaluationKey t i c.val) := by
+  obtain ⟨h,j,call,vh,vj⟩ := switchPositionExact c
+  have side : h.val = 1 ↔ 1024 ≤ c.val := by omega
+  simp only [readSwitchKey,call,bind_tc_ok,ite_eq_left (show h.val < 2 by omega),
+    dite_eq_left (show j.val < 1024 by omega),planForwardExact,keyForwardExact,WhirHonestNativeKeys.evaluationKey,
+    halves,side]
+  simp only [vj]
+
+open WhirJointSource (Values)
+open WhirCosetEvaluation (value)
+open InputIndexedOracle (World)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (config)
+open WhirHonestTree (digest)
+
+abbrev Reader (n : ℕ) := Fin n → Usize → Result Goldilocks
+
+/-- Every request made by the encoder succeeds within the declared width. -/
+def Covers {n : ℕ} (d : ℕ) (f : Reader n) (v : Values n) : Prop :=
+  ∀ i (c : Usize), c.val < 2^d → f i c = ok (v i c.val)
+
+def columnIndex (k : ℕ) : Usize :=
+  Usize.ofNatCore (k % 262144) (by
+    have lim : 262144 ≤ Usize.max := by scalar_tac
+    simp only [Usize.max,Usize.numBits] at lim
+    omega)
+
+def materialize {n : ℕ} (f : Reader n) : Values n := fun i k =>
+  match f i (columnIndex k) with
+  | .ok x => x
+  | _ => 0
+
+theorem encodedValueExact {n d : ℕ} {f : Reader n} {v : Values n}
+    (run : Covers d f v) (size : 2^d ≤ 262144) (i : Fin n) (x : Goldilocks) :
+    value d (materialize f i) x = value d (v i) x := by
+  unfold value WhirSharedSumcheck.dot
+  apply Finset.sum_congr rfl
+  intro k hk
+  have lt := Finset.mem_range.mp hk
+  have eq : (columnIndex k).val = k := by
+    rw [columnIndex,Usize.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  simp only [materialize,run i (columnIndex k) (by omega),eq]
+
+theorem encodedLiftExact {n : ℕ} {f : Reader n} {v : Values n}
+    (run : Covers 18 f v) (w : World) (ctx : Digest) :
+    liftRoot w ctx (materialize f) = liftRoot w ctx v := by
+  have eq : WhirHonestNativeRegistry.symbols (materialize f) =
+      WhirHonestNativeRegistry.symbols v := by
+    funext i j k
+    simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,
+      encodedValueExact run (by decide)]
+  unfold liftRoot
+  rw [eq]
+
+theorem encodedPlainExact {n : ℕ} {f : Reader n} {v : Values n}
+    (run : Covers 11 f v) (w : World) (ctx : Digest) :
+    plainRoot w ctx (materialize f) = plainRoot w ctx v := by
+  have eq : WhirHonestNativeKeys.blocks (materialize f) = WhirHonestNativeKeys.blocks v := by
+    funext i j k
+    simp only [WhirHonestNativeKeys.blocks,encodedValueExact run (by decide)]
+  unfold plainRoot
+  rw [eq]
+
+def readBorrow (v : Polynomial × Acc) (r c : Usize) : Result Goldilocks := do
+  let b ← borrow_cell switchReads v r c
+  ok (b.toNat : Goldilocks)
+
+open lift_budget.Mobius (stage transform)
+open WhirBooleanRows (encode join)
+open WhirCosetEvaluation (value coeffs)
+open WhirAuxLinear (combine)
+
+/-- The serial driver completes all smaller strides before its last subtraction. -/
+theorem lastStride {n : ℕ} (k s : ℕ) (x : Fin n → Goldilocks) :
+    transform (k+1) s x = stage (2^k*s) (transform k s x) := by
+  induction k generalizing s x with
+  | zero => simp [transform]
+  | succ k ih =>
+    rw [transform,ih,transform]
+    rw [pow_succ,mul_assoc,two_mul]
+
+/-- Each completed aligned block holds the coefficients of its own raw cells. -/
+theorem mobiusBlock {n : ℕ} (d : ℕ) (x : Fin n → Goldilocks) (a : ℕ → Goldilocks)
+    (base : ℕ) (aligned : 2^d ∣ base) (fit : base + 2^d ≤ n)
+    (read : ∀ k, (hk : k < 2^d) → x ⟨base+k,by omega⟩ = a k)
+    (i : ℕ) (hi : i < 2^d) :
+    transform d 1 x ⟨base+i,by omega⟩ = encode d a i := by
+  induction d generalizing base a i with
+  | zero => exact read i hi
+  | succ d ih =>
+    rw [pow_succ] at aligned fit hi
+    have size := pow_succ (2:ℕ) d
+    have al : 2^d ∣ base := dvd_trans (dvd_mul_right _ 2) aligned
+    have lo := ih a base al (by omega) (fun k hk => read k (by omega))
+    have upper (k : ℕ) (hk : k < 2^d) : x ⟨base+2^d+k,by omega⟩ = a (2^d+k) := by
+      simpa only [Nat.add_assoc] using read (2^d+k) (by omega)
+    have up := ih (fun j => a (2^d+j)) (base+2^d) (dvd_add al (dvd_refl _)) (by omega) upper
+    have off : (base+i) % (2^d+2^d) = i := by
+      rw [← Nat.mul_two,Nat.add_mod,Nat.mod_eq_zero_of_dvd aligned,Nat.zero_add,
+        Nat.mod_eq_of_lt hi,Nat.mod_eq_of_lt hi]
+    rw [lastStride,mul_one,encode]
+    simp only [stage,off,join]
+    by_cases lt : i < 2^d
+    · rw [dite_eq_right (by omega),ite_eq_left lt]
+      exact lo i lt
+    · rw [dite_eq_left (by omega),ite_eq_right lt,Pi.sub_apply]
+      have high := up (i-2^d) (by omega)
+      have low := lo (i-2^d) (by omega)
+      simp only [show base+2^d+(i-2^d) = base+i by omega] at high
+      simp only [show base+(i-2^d) = base+i-2^d by omega] at low
+      rw [high,low]
+
+theorem mobiusExact (d : ℕ) (a : ℕ → Goldilocks) :
+    transform d 1 (fun i : Fin (2^d) => a i.val) = coeffs d a := by
+  funext i
+  have eq := mobiusBlock d (fun j : Fin (2^d) => a j.val) a 0 (dvd_zero _)
+    (by omega) (fun k _ => congrArg a (Nat.zero_add k)) i.val i.isLt
+  simpa only [Nat.zero_add,Fin.eta,coeffs] using eq
+
+/-- At stride s the serial visitor subtracts s lanes in each full chunk
+of length 2*s. The counter measures field subtractions, including padding. -/
+def differences (n : ℕ) : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | d+1, s => n / (s+s) * s + differences n d (s+s)
+
+def metered {n : ℕ} : ℕ → ℕ → (Fin n → Goldilocks) → (Fin n → Goldilocks) × ℕ
+  | 0, _, x => (x,0)
+  | d+1, s, x =>
+    let y := metered d (s+s) (stage s x)
+    (y.1, n / (s+s) * s + y.2)
+
+theorem meteredExact {n : ℕ} (d s : ℕ) (x : Fin n → Goldilocks) :
+    metered d s x = (transform d s x,differences n d s) := by
+  induction d generalizing s x with
+  | zero => rfl
+  | succ d ih => rw [metered,ih,transform,differences]
+
+def treeDifferences (k : Tree) :=
+  let (h,r,w,_) := dimensions k
+  let d := Nat.log2 (2^h * w / 4)
+  r * differences (2^d) d 1
+
+def totalDifferences (installed : ℕ) :=
+  treeDifferences .Blind + treeDifferences .Switch +
+    (treeDifferences .Witness + treeDifferences .Flags +
+      treeDifferences .Coefficients + treeDifferences .Borrows) * installed
+
+theorem differenceCosts (installed : ℕ) :
+    totalDifferences installed = 226638848 + 212640768 * installed := by
+  have keys : treeDifferences .Blind + treeDifferences .Switch = 226638848 := by decide +kernel
+  have packet : treeDifferences .Witness + treeDifferences .Flags +
+      treeDifferences .Coefficients + treeDifferences .Borrows = 212640768 := by decide +kernel
+  rw [totalDifferences,keys,packet]
+
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13RustCost (bill)
+open WhirDynamicGame (Registry Realization)
+open WhirConcreteV13ClassicalMachine (Machine run)
+open WhirConcreteV13Protocol (Pads)
+
+theorem differenceBudget {n : ℕ} {S : Type} (t : Trusted) (pads : Fin n → Pads)
+    (z : Realization n) (d : Registry n) (u : World) (m : Machine n S) (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    totalDifferences (total installs (run t pads z u m fuel s d).trace) ≤
+      226638848 + 212640768 * min (vacant d) (W/2) := by
+  have raw := (rowBudget t pads z d u m fuel s W paid).1
+  rw [(rowVolume _).1] at raw
+  rw [differenceCosts]
+  omega
+
+def transformedValue (d : ℕ) (a : ℕ → Goldilocks) (z : Goldilocks) :=
+  combine (metered d 1 (fun i : Fin (2^d) => a i.val)).1 z
+
+theorem transformedExact (d : ℕ) (a : ℕ → Goldilocks) (z : Goldilocks) :
+    transformedValue d a z = value d a z := by
+  simp only [transformedValue,meteredExact,mobiusExact,WhirCosetEvaluation.power_sum]
+
+
+open NativeNTTRoots (goldilocksTop)
+open WhirDomain (shrink)
+
+/-- A row with fourfold expansion is zero-padded in the coefficient basis. -/
+def zeroExtend {d n : ℕ} (v : Fin (2^d) → Goldilocks) (j : Fin (2^n)) : Goldilocks :=
+  if h : j.val < 2^d then v ⟨j.val,h⟩ else 0
+
+theorem zeroExtendExact {d n : ℕ} (fit : d ≤ n) (v : Fin (2^d) → Goldilocks) (z : Goldilocks) :
+    NTTButterfly.evaluate (zeroExtend (n := n) v) z = combine v z := by
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  unfold NTTButterfly.evaluate combine
+  symm
+  apply Fintype.sum_of_injective (Fin.castLE le) (Fin.castLE_injective le)
+  · intro i hi
+    have large : ¬ i.val < 2^d := fun h => hi ⟨⟨i.val,h⟩,Fin.ext rfl⟩
+    simp [zeroExtend,large]
+  · intro i
+    simp [zeroExtend,mul_comm]
+
+/-- Serial radix-2 DIF model at the physical bit-reversed output slot. -/
+def fftCell (d n : ℕ) (a : ℕ → Goldilocks) (idx : Fin (2^n)) :=
+  let coeff := (metered d 1 (fun i : Fin (2^d) => a i.val)).1
+  lift_budget.DIF.fallback n (shrink goldilocksTop (32-n))
+    (zeroExtend coeff) ((NTTButterfly.outputIndex n).symm idx)
+
+theorem fftCellExact (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 32)
+    (a : ℕ → Goldilocks) (idx : Fin (2^n)) :
+    fftCell d n a idx = transformedValue d a
+      (shrink goldilocksTop (32-n) ^ ConcreteNTTBitReverse.word n idx.val) := by
+  have root : IsPrimitiveRoot (shrink goldilocksTop (32-n)) (2^n) := by
+    rw [WhirDomain.shrink_eq]
+    exact NativeNTTRoots.goldilocksTop_primitive.pow (by positivity)
+      (by rw [← Nat.pow_add,Nat.sub_add_cancel bits])
+  have rev : ConcreteNTTBitReverse.word n idx.val = (NTTButterfly.reverseIndex n idx).val := by
+    rw [ConcreteNTTBitReverse.word_eq_narrow n idx.val (by omega)]
+    exact NativeGoldTwiddleIndex.reverse_index n idx
+  dsimp only [fftCell]
+  rw [lift_budget.DIF.fallback_exact,NTTButterfly.transform_evaluate n 1 _ root,
+    NTTButterfly.point,one_mul,zeroExtendExact fit,rev]
+  rfl
+
+open NativeFieldRepresentation (GoldWord goldValue)
+open lift_budget
+
+structure FFTBackend where
+  cache : ConcreteNTTGoldCache.State
+  valid : ConcreteNTTGoldCache.Valid cache
+  choose : ℕ → CachedFFT.Kernel
+  refresh : CachedFFT.Schedule
+
+abbrev FFTDispatch := Tree → ℕ → FFTBackend
+
+theorem nativeWord (x : Goldilocks) : goldValue (encodeWord x).bv.toFin = x := by
+  change ((encodeWord x).val : Goldilocks) = x
+  rw [encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+theorem fftCapacity {n : ℕ} (bits : n ≤ 20) : 2^n ≤ Usize.max := by
+  have limit : 2^20 ≤ Usize.max := by scalar_tac
+  exact (Nat.pow_le_pow_right (by decide) bits).trans limit
+
+def rowInput (d : ℕ) (a : ℕ → Goldilocks) (i : Fin (2^d)) := encodeWord (a i.val)
+
+def packedCoeffs {d : ℕ} (bits : d ≤ 20) (v : Fin (2^d) → U64) : Slice GoldWord :=
+  ⟨List.ofFn (fun i => (v i).bv.toFin),by rw [List.length_ofFn]; exact fftCapacity bits⟩
+
+def freshRow {n : ℕ} (bits : n ≤ 20) : Slice GoldWord :=
+  ⟨List.replicate (2^n) 0,by rw [List.length_replicate]; exact fftCapacity bits⟩
+
+theorem preparedExact {d n : ℕ} (fit : d ≤ n) (bits : n ≤ 20)
+    (v : Fin (2^d) → U64) :
+    let coeff := packedCoeffs (fit.trans bits) v
+    ∃ data, SparseFFT.copy coeff (freshRow bits) 0#usize coeff.len = ok data ∧
+      data.val.length = 2^n ∧
+      SparseFFT.pad goldValue 0 n coeff.len.val data = zeroExtend (Mobius.decode v) := by
+  let coeff := packedCoeffs (fit.trans bits) v
+  have size : (freshRow bits).val.length = 2^n := List.length_replicate
+  have num : coeff.len.val = 2^d := List.length_ofFn
+  have len : coeff.len.val = coeff.val.length := rfl
+  have zero : (0#usize).val = 0 := rfl
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  obtain ⟨buf,run,lb,read⟩ := SparseFFT.copy_exact coeff (freshRow bits) 0#usize coeff.len _ _
+    (SparseFFT.read_at coeff 0) (SparseFFT.read_at _ 0) (by omega) (by omega) (by omega)
+  refine ⟨buf,run,lb.trans size,?_⟩
+  funext i
+  change SparseFFT.pad goldValue 0 n coeff.len.val buf i = _
+  rw [SparseFFT.pad,num,zeroExtend]
+  by_cases lt : i.val < 2^d
+  · rw [ite_eq_left lt,dite_eq_left lt,SparseFFT.read_eq buf 0 _ read i.val (by omega)]
+    simp only [SparseFFT.front,zero,num,Nat.not_lt_zero,ite_false,ite_eq_left lt]
+    simp only [SparseFFT.read,coeff,packedCoeffs,List.getElem?_ofFn,dite_eq_left lt,
+      Option.getD_some,Mobius.decode]
+  · rw [ite_eq_right lt,dite_eq_right lt]
+
+/-- Dense radix-2 butterfly slots. Copy, fill and twiddle operations are separate. -/
+def denseSlots : ℕ → ℕ
+  | 0 => 0
+  | n+1 => 2 * denseSlots n + 2^n
+
+section RowMeter
+open CachedFFT
+open ConcreteNTTGoldCache (Valid)
+open NTTButterfly (outputIndex flatTransform square_primitive negacyclic_evaluation)
+open SparseFFT (pad low high goldPair)
+open DomainRoot (square)
+
+/-- Charge only the overlapping pairs at an extracted sparse split.
+The odd native transform and a fallback reserve full dense schedules. -/
+noncomputable def countedFFT (choose : ℕ → CachedFFT.Kernel) (schedule : CachedFFT.Schedule) :
+    (n : ℕ) → ConcreteNTTGoldCache.State → U64 → Slice GoldWord → Usize → Result ((MatrixFold.Cube n → NativeFields.Goldilocks) × ℕ)
+  | 0, _, _, s, m => ok ((fun _ => pad goldValue 0 0 m.val s 0),0)
+  | n+1, before, w, s, m => do
+    let plan ← DomainRoot.selectPlan (readPlan before) s.len w
+    match plan with
+    | none => ok (DIF.fallback (n+1) (DomainRoot.value w) (pad goldValue 0 (n+1) m.val s),denseSlots (n+1))
+    | some (t,after) =>
+      let (live,u,v) ← SparseFFT.execute (low s (2^n)) (high s (2^n)) m 0 goldPair
+      let odd := storedOdd (choose n) n t v
+      let next ← square w
+      let (even,cost) ← countedFFT choose schedule n (refresh schedule n after) next u live
+      ok ((fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2),
+        (m.val - 2^n) + denseSlots n + cost)
+
+theorem countedFFTExact (choose : ℕ → CachedFFT.Kernel) (schedule : CachedFFT.Schedule) (n : ℕ) (before : ConcreteNTTGoldCache.State) (valid : Valid before)
+    (w : U64) (root : IsPrimitiveRoot (DomainRoot.value w) (2^n))
+    (s : Slice GoldWord) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    ∃ cost, countedFFT choose schedule n before w s m =
+      ok (NTTButterfly.transform n 1 (DomainRoot.value w) (pad goldValue 0 n m.val s),cost) ∧
+      cost ≤ denseSlots n := by
+  induction n generalizing before w s m with
+  | zero =>
+    exact ⟨0,rfl,le_rfl⟩
+  | succ n ih =>
+    have call := DomainRoot.selectPlan_exact (readPlan before) s.len (n+1) size w
+    rw [countedFFT]
+    cases h : DomainRoot.selected (readPlan before) (n+1) w with
+    | none =>
+      rw [h] at call
+      refine ⟨_,?_,le_rfl⟩
+      simp only [call,bind_tc_ok,DIF.fallback_exact]
+    | some p =>
+      rcases p with ⟨t,after⟩
+      rw [h] at call
+      obtain ⟨post,built,same⟩ := selected before valid n s.len size w t after call
+      obtain ⟨live,u,v,exec,vm,lu,lv,even,odd⟩ :=
+        SparseFFT.stage goldValue 0 goldPair SparseFFT.gold_law n s m size fit
+      have meaning := stored_odd (choose n) n t built w same root v lv
+      obtain ⟨next,es,vs⟩ := DomainRoot.gold_squares w
+      obtain ⟨cost,child,bound⟩ := ih _ (refresh_valid schedule n after post) next (by rw [vs]; exact square_primitive root) u live lu (by omega)
+      refine ⟨(m.val - 2^n) + denseSlots n + cost,?_,?_⟩
+      case refine_2 =>
+        rw [size,pow_succ] at fit
+        rw [denseSlots]
+        omega
+      simp only [call,bind_tc_ok,exec,es,child,vs,meaning,even,odd,← negacyclic_evaluation n _ root]
+      congr 2
+      funext cell
+      rcases cell with ⟨bit,tail⟩
+      cases bit <;> simp [NTTButterfly.transform,flatTransform]
+
+end RowMeter
+
+def runRow (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : Result ((Fin (2^n) → Goldilocks) × ℕ) := do
+  let input := rowInput d a
+  let len := (packedCoeffs (fit.trans bits) input).len
+  let v ← visit_monomial_stages (StagedFFT.visit (2^d)) len input
+  let coeff := packedCoeffs (fit.trans bits) v
+  let w ← whir_square_n (BuiltinFn _ _) (encodeWord goldilocksTop)
+    (wordIndex (32-n) (by omega)) DomainRoot.square
+  let s ← SparseFFT.copy coeff (freshRow bits) 0#usize coeff.len
+  let (out,cost) ← countedFFT backend.choose backend.refresh n backend.cache w s coeff.len
+  ok ((fun i => out ((NTTButterfly.outputIndex n).symm i)),cost)
+
+theorem runRowExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : ∃ cost, runRow backend d n fit bits a = ok (fftCell d n a,cost) ∧
+      cost ≤ denseSlots n := by
+  let input := rowInput d a
+  let len := (packedCoeffs (fit.trans bits) input).len
+  obtain ⟨v,stages,meaning⟩ := Mobius.driver _ Mobius.decode (StagedFFT.applies (2^d))
+    len (show len.val = 2^d from List.length_ofFn) input d rfl
+  have raw : Mobius.decode input = fun i => a i.val := funext fun _ => nativeWord _
+  rw [raw] at meaning
+  let coeff := packedCoeffs (fit.trans bits) v
+  have num : coeff.len.val = 2^d := List.length_ofFn
+  obtain ⟨w,sq,rootVal⟩ := DomainRoot.squares_exact _ _ DomainRoot.gold_squares
+    (encodeWord goldilocksTop) (wordIndex (32-n) (by omega)) (32-n) (indexVal _ _)
+  have eq : DomainRoot.value w = shrink goldilocksTop (32-n) := by
+    rw [rootVal,show DomainRoot.value (encodeWord goldilocksTop) = goldilocksTop from nativeWord _,
+      WhirDomain.shrink_eq]
+  have root : IsPrimitiveRoot (DomainRoot.value w) (2^n) := by
+    rw [eq,WhirDomain.shrink_eq]
+    exact NativeNTTRoots.goldilocksTop_primitive.pow (by positivity)
+      (by rw [← Nat.pow_add,Nat.sub_add_cancel (by omega : n ≤ 32)])
+  obtain ⟨data,copy,size,pad⟩ := preparedExact fit bits v
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  obtain ⟨cost,result,bound⟩ := countedFFTExact backend.choose backend.refresh n _ backend.valid
+    w root data coeff.len size (by omega)
+  rw [eq,pad,meaning] at result
+  unfold len input at stages
+  refine ⟨cost,?_,bound⟩
+  unfold coeff at result
+  simp only [runRow,stages,whir_square_n,sq,copy,result,bind_tc_ok]
+  congr 2
+  funext idx
+  simp only [fftCell,meteredExact,DIF.fallback_exact]
+
+/-- Every valid cache state gives the same complete row. The failure
+branch is unreachable by runRowExact. -/
+def rowOutput (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : Fin (2^n) → Goldilocks :=
+  match runRow backend d n fit bits a with
+  | .ok v => v.1
+  | _ => 0
+
+theorem rowOutputExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : rowOutput backend d n fit bits a = fftCell d n a := by
+  obtain ⟨_,eq,_⟩ := runRowExact backend d n fit bits a
+  rw [rowOutput,eq]
+
+/-- Rows and cache choices may vary independently on each installation. -/
+structure RowBatch where
+  dispatch : FFTDispatch
+  input : Tree → ℕ → ℕ → Goldilocks
+
+def treeBits (k : Tree) := Nat.log2 (2^(dimensions k).1 * (dimensions k).2.2.1)
+
+theorem treeBitsFit (k : Tree) : treeBits k ≤ 20 := by
+  cases k <;> decide +kernel
+
+def rowCharge (b : RowBatch) (k : Tree) (i : ℕ) :=
+  let n := treeBits k
+  match runRow (b.dispatch k i) (n-2) n (Nat.sub_le _ _) (treeBitsFit k) (b.input k i) with
+  | .ok v => v.2
+  | _ => 0
+
+def treeCharge (b : RowBatch) (k : Tree) :=
+  ∑ i ∈ Finset.range (dimensions k).2.1, rowCharge b k i
+
+def treeLimit (k : Tree) := (dimensions k).2.1 * denseSlots (treeBits k)
+
+theorem treeChargeBound (b : RowBatch) (k : Tree) : treeCharge b k ≤ treeLimit k := by
+  unfold treeCharge treeLimit
+  calc
+    _ ≤ ∑ _i ∈ Finset.range (dimensions k).2.1, denseSlots (treeBits k) := by
+      apply Finset.sum_le_sum
+      intro i _
+      obtain ⟨cost,eq,bound⟩ := runRowExact (b.dispatch k i) (treeBits k - 2) (treeBits k)
+        (Nat.sub_le _ _) (treeBitsFit k) (b.input k i)
+      simpa only [rowCharge,eq] using bound
+    _ = _ := by simp
+
+def packetCharge (b : RowBatch) :=
+  treeCharge b .Witness + treeCharge b .Flags + treeCharge b .Coefficients + treeCharge b .Borrows
+
+theorem packetChargeBound (b : RowBatch) : packetCharge b ≤ 945156096 := by
+  have lim : treeLimit .Witness + treeLimit .Flags + treeLimit .Coefficients +
+      treeLimit .Borrows = 945156096 := by decide +kernel
+  rw [← lim]
+  exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (treeChargeBound b _) (treeChargeBound b _))
+    (treeChargeBound b _)) (treeChargeBound b _)
+
+theorem butterflyBudget {n : ℕ} {S : Type} (t : Trusted) (pads : Fin n → Pads)
+    (z : Realization n) (d : Registry n) (u : World) (m : Machine n S) (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) (keys : RowBatch) (b : ℕ → RowBatch) :
+    treeCharge keys .Blind + treeCharge keys .Switch +
+      (∑ i ∈ Finset.range (total installs (run t pads z u m fuel s d).trace), packetCharge (b i)) ≤
+      1007325184 + 945156096 * min (vacant d) (W/2) := by
+  apply Nat.add_le_add
+  · have lim : treeLimit .Blind + treeLimit .Switch = 1007325184 := by decide +kernel
+    rw [← lim]
+    exact Nat.add_le_add (treeChargeBound keys _) (treeChargeBound keys _)
+  · have raw := (rowBudget t pads z d u m fuel s W paid).1
+    rw [(rowVolume _).1] at raw
+    refine le_trans (Finset.sum_le_sum (fun i _ => packetChargeBound (b i))) ?_
+    rw [Finset.sum_const,Finset.card_range,smul_eq_mul]
+    omega
+
+variable (dispatch : FFTDispatch)
+def stagedLift {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :=
+  matrixRoot (r := n) (s := 2) w ctx (NativeTranscript.utf8 "LWH1") 19 fun i j k =>
+    WhirClaimWords.word (rowOutput (dispatch tree j.val) 18 20 (by decide) (by decide) (v j)
+      (WhirFoldTransfer.layout 19 1 (WhirHonestNativeSymbols.block i,k))) false
+
+def stagedPlain {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :=
+  matrixRoot (r := n) (s := 4) w ctx (NativeTranscript.utf8 "WHG1") 11 fun i j k =>
+    WhirClaimWords.word (rowOutput (dispatch tree j.val) 11 13 (by decide) (by decide) (v j)
+      (WhirFoldTransfer.layout 11 2 (Fin.ofNat _ i,k))) false
+
+theorem stagedLiftExact {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :
+    stagedLift dispatch tree w ctx v = liftRoot w ctx v := by
+  unfold stagedLift liftRoot
+  apply congrArg (matrixRoot w ctx _ 19)
+  funext i j k
+  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,rowOutputExact,
+    fftCellExact 18 20 (by decide) (by decide),transformedExact,WhirHonestNativeSymbols.atPoint,
+    WhirAuxLinear.combine,Pi.zero_apply,mul_zero,Finset.sum_const_zero,add_zero]
+
+theorem stagedPlainExact {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :
+    stagedPlain dispatch tree w ctx v = plainRoot w ctx v := by
+  unfold stagedPlain plainRoot
+  apply congrArg (matrixRoot w ctx _ 11)
+  funext i j k
+  simp only [WhirHonestNativeKeys.blocks,rowOutputExact,fftCellExact 11 13 (by decide) (by decide),
+    transformedExact,WhirHonestNativeKeys.atPoint]
+
+def fromBuffers (t : Trusted) (a : Acc) (buf : List SavedRound) (w : World) : Tree → Digest
+  | .Blind => stagedLift dispatch .Blind w config.lc (materialize (n := 96)
+      fun i => readBlindKey built cpu t (wordIndex i.val (by omega)))
+  | .Switch => stagedPlain dispatch .Switch w config.rc (materialize (readSwitchKey built cpu t))
+  | .Witness => stagedLift dispatch .Witness w config.lc (materialize (n := 84)
+      fun i => readWitness buf (wordIndex i.val (by omega)))
+  | .Flags => stagedLift dispatch .Flags w config.lc (materialize (n := 6)
+      fun i => readWitness buf (wordIndex (180+i.val) (by omega)))
+  | .Coefficients => stagedPlain dispatch .Coefficients w config.rc (materialize (n := 15)
+      fun i => readCoefficient (switchBuffers built cpu t a) (wordIndex i.val (by omega)))
+  | .Borrows => stagedPlain dispatch .Borrows w config.rc (materialize (n := 12)
+      fun i => readBorrow (switchBuffers built cpu t a) (wordIndex i.val (by omega)))
+
+/-- The extracted stage visitor and cached FFT model supply all six trees
+from the same evaluation under arbitrary valid per-row cache schedules. -/
+theorem allTreesExact (t : Trusted) (p : Pair) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧
+      ∀ w, fromBuffers built cpu dispatch t (accumulator t p.1 p.2) buf w = trees t p w := by
+  obtain ⟨buf,run,_,witness,flags⟩ := rotationTreesExact built cpu t p
+  refine ⟨buf,run,?_⟩
+  intro w
+  rw [← rootsExact]
+  funext k
+  cases k <;> simp only [fromBuffers,framedTrees,stagedLiftExact,stagedPlainExact]
+  · apply encodedLiftExact
+    intro i c hc
+    exact blindKeyExact built cpu t i _ c (indexVal _ _) hc
+  · apply encodedPlainExact
+    intro i c hc
+    exact switchKeyExact built cpu t i c hc
+  · exact encodedLiftExact witness w config.lc
+  · exact encodedLiftExact flags w config.lc
+  · apply encodedPlainExact
+    intro i c hc
+    exact coefficientExact built cpu t p i _ c (indexVal _ _) hc
+  · apply encodedPlainExact
+    intro i c hc
+    obtain ⟨b,runB,eq⟩ := borrowCellExact built cpu t p i (wordIndex i.val (by omega)) c (indexVal _ _) hc
+    simp only [readBorrow,runB,bind_tc_ok,eq]
+
+open WhirConcreteV13Protocol (Pads job)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13Setup (setup)
+open WhirDynamicLocal (Packet)
+
+def bufferedPacket (t : Trusted) (a : Acc) (buf : List SavedRound) (keyWorld session : World) :
+    Packet :=
+  let group := fun (w : World) part i =>
+    digest w ((emit (fromBuffers built cpu dispatch t a buf w) part i).getD [])
+  let plan := fun i : Fin 23 => group session .Plan i.val
+  ((fun i => group keyWorld .Blind i.val,fun i => group keyWorld .Switch i.val,
+    fun i => if h : i.val < 16 then plan ⟨i.val,by omega⟩ else group session .Rotation i.val,
+    fun i => group session .Switching i.val),plan)
+
+/-- Key groups use the setup world. The other groups use the registration
+world, sharing the first sixteen plan digests with the rotation group. -/
+theorem bufferedPacketExact (coins : Coins) (p : Pair) (keyWorld : World) :
+    let t := setup coins keyWorld
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧
+      ∀ (session : World) (pads : Pads),
+        bufferedPacket built cpu dispatch t (accumulator t p.1 p.2) buf keyWorld session =
+          WhirDynamicLocal.packet t config (job pads p) session := by
+  dsimp only
+  obtain ⟨buf,run,roots⟩ := allTreesExact built cpu dispatch (setup coins keyWorld) p
+  refine ⟨buf,run,?_⟩
+  intro session pads
+  obtain ⟨br,ks⟩ := setupExact p keyWorld coins
+  rw [← cachedExact]
+  simp only [bufferedPacket,roots]
+  unfold groupDigest at br ks
+  refine Prod.ext (Prod.ext (funext br) (Prod.ext (funext ks) ?_)) ?_ <;> rfl
+
+end
+end v13_kernel

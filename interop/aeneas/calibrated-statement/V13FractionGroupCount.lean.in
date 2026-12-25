@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable {roots : groups.Roots} {part : Section} {cache a out : Slice AuthHash}
+    {tree : Tree → Digest} {width cost : ℕ} {i : Usize}
+
+theorem groupNext {b : Slice AuthHash} {v : AuthHash} {j : Usize}
+    (write : a.update i v = ok b) (move : i + 1#usize = ok j) :
+    b.val.length = a.val.length ∧ j.val = i.val + 1 := by
+  have fit : i.val < a.val.length := by
+    by_contra! bad
+    simp only [Slice.update,List.getElem?_eq_none bad] at write
+    cases write
+  obtain ⟨d,call,rfl⟩ := WP.spec_imp_exists (Slice.update_spec a i v fit)
+  obtain ⟨k,add,eq⟩ := writerSucc i (fit.trans_le a.property)
+  rw [call] at write
+  rw [add] at move
+  cases write
+  cases move
+  exact ⟨Slice.set_length _ _ _,eq⟩
+
+theorem BindingWalk.counters
+    (h : BindingWalk ops domain roots part cache tree width a i out cost) :
+    out.val.length = a.val.length ∧ i.val ≤ a.val.length ∧
+      cost = a.val.length - max i.val cache.val.length := by
+  induction h with
+  | stop len _ => omega
+  | reuse hit _ write move _ _ ih =>
+    obtain ⟨l,e⟩ := groupNext write move
+    omega
+  | fresh _ miss _ _ _ _ write move _ _ ih =>
+    obtain ⟨l,e⟩ := groupNext write move
+    omega
+
+end
+end v13_kernel

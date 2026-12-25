@@ -236,14 +236,7 @@ theorem complete {e k : ℕ} {points received : Fin n → F} {message : Polynomi
       rw [← solveSystem_value e k points received,← solveSystemVector_map e k points received,selected]
       rfl
     have condition := BerlekampWelchCondition_iff_Solution.mp (FiniteMatrixSolver.solve_some _ _ _ solved)
-    have nonzero : message ≠ 0 := by
-      intro zero
-      subst message
-      apply sparse
-      simpa [Function.comp_def,hammingDist,hammingNorm] using nearby
-    have quotient := Q'_div_E'_eq_p degree radius dimension nearby distinct
-      (solutionToQ_ne_zero (not_le.mp sparse) (BerlekampWelchCondition_iff_Solution.mpr condition) distinct)
-      nonzero condition
+    have quotient := Q'_div_E'_eq_p degree radius dimension nearby distinct condition
     simp only [denseCandidateCheckWithCost_value,decide_eq_true_eq,
       BerlekampWelchReconstruction.reconstruct_snd,BerlekampWelchReconstruction.reconstruct_fst,
       EuclideanDomain.mod_eq_zero.mpr quotient.1,quotient.2]

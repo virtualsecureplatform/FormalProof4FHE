@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (f : Resumption A S) (req : clock.Request A)
+local notation "Endpoint" => ServiceConfig.endpoint c ops port
+local notation "Dispatch" => clock.dispatch (Resumption.callbacks f) Endpoint service
+def availableRequest : Prop :=
+  match req with
+  | .Execute _ _ cmd => (PublicCall.typed cmd).available
+  | _ => True
+
+def issueMove (valid : availableRequest req) : DirectMove S :=
+  match req with
+  | .Read t input output => .read input.deref output.len 0 (Nat.zero_le _)
+      (fun a => f.read t (receivedBytes a))
+  | .Execute t i cmd => .execute i (.typed cmd) valid (f.response t)
+  | .Submit t i x y bytes => .execute i (.bytes ⟨x,y,bytes.deref⟩) trivial (f.response t)
+  | .Prepare t i => .prepare i (f.prepared t)
+
+theorem ServiceConfig.dispatchPrepared :
+    Dispatch (.Prepare tag slot) =
+      c.directStep ops (.prepare slot (f.prepared tag)) service port := by
+  simp only [clock.dispatch,Resumption.callbacks,endpoint,directStep]
+  cases port service.cache service.client slot service.prover with
+  | ok z => obtain ⟨⟨_,_⟩,_⟩ := z; rfl
+  | fail | div => rfl
+end
+end v13_kernel

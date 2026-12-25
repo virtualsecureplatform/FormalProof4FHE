@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+theorem vectorBorrow (v : Vec U64) : Vec.deref_mut v = (Vec.deref v,productVec) := rfl
+
+theorem pbsProductPlan : (Engine).productPlanInst = e.plan := rfl
+
+section
+variable (i t bs s x work delta block term scratch)
+
+/-- Common prefix of both rotation paths. The concrete rows and
+scratch are the inputs and outputs of the translated product. -/
+structure Contribution : Prop where
+  position : i.val = t.val
+  source : pbs.workspace Engine () s.spare = ok work
+  reused : work = packPair 0 ∨ s.spare = some work
+  rotation : pbs.difference accWord s.acc Theta work = ok delta
+  written : Differences s.acc Theta work delta
+  shifted : ProductRows delta Shifted
+  selected : Selected i = ok block
+  multiplied : product.multiply productWord e.plan () block (Array.to_slice delta)
+      8#usize 8#usize (packPair 0) Digit = ok (term,scratch)
+  calls : ProductReceipt built cpu e (Layout Shifted) block (Array.to_slice delta)
+    (packPair 0) Digit term scratch
+  increment : ProductRows term Increment
+  length : scratch.val.length = 1024
+end
+
+theorem PbsKey.contribution (h : PbsKey built cpu key bs sw)
+    (init : PbsState save t.val s x) (pos : i.val = t.val) :
+    ∃ work delta block term scratch,
+      Contribution i pair built cpu e key delta term work t bs s x scratch block := by
+  obtain ⟨w,a,run,space,reuse⟩ := init.spare.storage built cpu e
+  obtain ⟨d,rotate,writes,value⟩ := pbsDifferences pair (t := t) init.current space
+  obtain ⟨b,sel,load⟩ := h.blindData built cpu key pos value
+  obtain ⟨m,endBuf,call,receipt,out,len⟩ :=
+    load.complete built cpu e _ (packedPair 0) init.buffer
+  rw [blindSum] at out
+  exact ⟨w,d,b,m,endBuf,pos,run,reuse,rotate,writes,value,sel,call,receipt,out,len⟩
+
+end
+end v13_kernel

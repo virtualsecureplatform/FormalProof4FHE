@@ -95,7 +95,7 @@ theorem program_lookup_degree_risk {A : Type} (p : Program A) (D : ℕ) (dummy :
   have bound (family : ℕ → World → Prop) (per : ∀ pos, law {w | family pos w} ≤ ∫⁻ w, score pos w ∂law) :
       law {w | ∃ pos, family pos w} ≤ lookupDegreeRate D * ∫⁻ w, (observationWork (run p w).run.2 : ENNReal) ∂law := by
     rw [show {w | ∃ pos, family pos w} = ⋃ pos, {w | family pos w} by ext; simp]
-    apply ((measure_iUnion_le _).trans (ENNReal.tsum_le_tsum per)).trans
+    apply ((measure_iUnion_le _).trans (tsum_le_tsum per)).trans
     rw [←lintegral_tsum (fun pos => (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay pos p) (scoreDegree D)).aemeasurable)]
     exact (lintegral_congr sum).le.trans (selected_bytes_bound p _)
   let comp := fun pos w => lookupCompressionAt p pos D dummy w ∧ ¬GlobalReferenceBad.Bad p dummy w

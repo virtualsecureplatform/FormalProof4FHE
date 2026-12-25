@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+
+open WhirHonestNativePublic (Trusted)
+/-- A path of the same clock, exposing the payload attached to each
+contact. A denial consumes exactly one call and ends the path. -/
+inductive PayloadTrace (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (key : Trusted) (code : S → Instruction S (clock.Request A)) :
+    ℕ → S → Ticks → E → Option S → Ticks → E → List PayloadStep → Prop where
+  | exhausted : PayloadTrace f endpoint key code 0 s r d (some s) r d []
+  | halt : code s = .halt →
+      PayloadTrace f endpoint key code (k+1) s r d (some s) r d []
+  | step : code s = .step t →
+      PayloadTrace f endpoint key code k t (r.add 1 0 0) d reply used final entries →
+      PayloadTrace f endpoint key code (k+1) s r d reply used final entries
+  | lookup : code s = .lookup g →
+      PayloadTrace f endpoint key code k (g key) (r.add 0 1 0) d reply used final entries →
+      PayloadTrace f endpoint key code (k+1) s r d reply used final entries
+  | denied : code s = .contact q →
+      payloadContact f endpoint q d = ok ((none,final),u) →
+      PayloadTrace f endpoint key code (k+1) s r d none (r.add 0 0 1) final [u]
+  | contact : code s = .contact q →
+      payloadContact f endpoint q d = ok ((some t,mid),u) →
+      PayloadTrace f endpoint key code k t (r.add 0 0 1) mid reply used final entries →
+      PayloadTrace f endpoint key code (k+1) s r d reply used final (u::entries)
+
+def accumulatePayload (initial : PayloadLog) (rows : List PayloadStep) :=
+  rows.foldl (fun total step => step.apply total) initial
+end
+end v13_kernel

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def registeredWire (prior : Slice U8) (b : body.Body) : Input :=
+  littleEndian 8 prior.val.length ++ octets prior.val ++ bodyBytes (bodyRep.read b)
+
+theorem registeredFields (fields : body.Fields) :
+    fieldsBytes fields = registeredWire (Vec.deref fields.prefix) fields.body := by
+  change littleEndian 8 (fields.prefix.val.map byteRep.read).length ++ _ ++ _ = _
+  rw [List.length_map]
+  rfl
+
+theorem wireLimit (s : Slice U8) :
+    s.val.length < TranscriptFrame.lengthLimit := by
+  have le : Usize.max < 2^64 := by
+    rcases Usize.bounds_eq with h|h <;> rw [h] <;> scalar_tac
+  exact s.property.trans_lt le
+
+theorem firstString (pre : Slice U8) (b : body.Body) :
+    TranscriptFrame.readSized (registeredWire pre b) =
+      some (octets pre.val,bodyBytes (bodyRep.read b)) := by
+  have len : (octets pre.val).length = pre.val.length := by rw [octets,List.length_map]
+  have fit := wireLimit pre
+  have h := TranscriptFrame.readSized_sized (octets pre.val)
+    (bodyBytes (bodyRep.read b)) (by rwa [len])
+  rw [TranscriptFrame.sized,len] at h
+  exact h
+
+theorem bodySpelling {b b' : body.Body}
+    (eq : bodyBytes (bodyRep.read b) = bodyBytes (bodyRep.read b'))
+    (small : (bodyBytes (bodyRep.read b)).length ≤ Usize.max) : b = b' := by
+  let data := bodyBytes (bodyRep.read b)
+  have len : (data.map replayByte).length ≤ Usize.max := by rw [List.length_map]; exact small
+  let s : Slice U8 := ⟨data.map replayByte,len⟩
+  have wire : octets s.val = bodyBytes (bodyRep.read b) := by
+    change (data.map replayByte).map _ = data
+    rw [List.map_map]
+    exact List.map_id _
+  have h := wireComplete boundedStoreEmpty s
+  exact Option.some.inj (Result.ok.inj (((h.some b).mpr wire).symm.trans
+    ((h.some b').mpr (wire.trans eq))))
+
+theorem fieldsSpelling {a b : body.Fields} (eq : fieldsBytes a = fieldsBytes b)
+    (small : (fieldsBytes a).length ≤ Usize.max) : a = b := by
+  cases a with
+  | mk pre x =>
+    cases b with
+    | mk post y =>
+      rw [registeredFields,registeredFields] at eq
+      have h := firstString (Vec.deref pre) x
+      change registeredWire (Vec.deref pre) x = registeredWire (Vec.deref post) y at eq
+      rw [eq,firstString] at h
+      obtain ⟨same,bodyEq⟩ := Prod.mk.inj (Option.some.inj h)
+      have headers : post = pre := Subtype.ext (octetsInj same)
+      rw [registeredFields,registeredWire,List.length_append] at small
+      have size : (bodyBytes (bodyRep.read x)).length ≤ Usize.max :=
+        le_trans (Nat.le_add_left _ _) small
+      rw [headers,bodySpelling bodyEq.symm size]
+
+end
+end v13_kernel

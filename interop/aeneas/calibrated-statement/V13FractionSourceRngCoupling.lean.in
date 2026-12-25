@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+
+variable [MeasurableSpace R] (ν : Measure (Seed (Ω × (Fin n → R)) n)) {δH δR : ENNReal}
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+local notation "Fault" => nativeRngFailure b fit small m plan
+
+omit [IsProbabilityMeasure μ] in
+/-- A sufficient statistical criterion if a coupling is available.
+It requires agreement only of the input to the test. -/
+theorem wordCoupling [Countable R] [MeasurableSingletonClass R]
+    (κ : Measure (Seed (Ω × (Fin n → R)) n × Seed (Ω × PadBank n) n))
+    (fst : MeasurePreserving Prod.fst κ ν)
+    (snd : MeasurePreserving Prod.snd κ (pool Law n))
+    (loss : κ {z | wordSignal m z.1 ≠ referenceSignal z.2} ≤ δR) :
+    WordSamplerBound b fit small m plan μ H ν δR := by
+  intro k
+  let test := wordAlarm b fit small plan H k
+  have first : MeasurableSet (wordAttempt b fit small m plan H k) :=
+    (Set.to_countable _).measurableSet
+  have second : MeasurableSet (referenceSignal ⁻¹' test) := (Set.to_countable _).measurableSet
+  rw [← fst.measure_preimage first.nullMeasurableSet,
+    ← snd.measure_preimage second.nullMeasurableSet]
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl loss))
+  intro z known
+  by_cases eq : wordSignal m z.1 = referenceSignal z.2
+  · exact Or.inl (show referenceSignal z.2 ∈ test from eq ▸ (show wordSignal m z.1 ∈ test from known))
+  · exact Or.inr eq
+
+end
+end v13_kernel

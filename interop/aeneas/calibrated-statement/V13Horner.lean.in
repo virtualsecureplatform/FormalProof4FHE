@@ -1,0 +1,65 @@
+namespace whir_check
+open Aeneas Aeneas.Std
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis basis_power quartic)
+open NativeFieldRepresentation (goldValue)
+open VeilCell.Insts (CoreOpsArithMulVeilCellVeilCell CoreOpsArithAddVeilCellVeilCell)
+noncomputable section
+
+def veilValue (v : VeilCell) : K :=
+  let (a,b,c,d) := v
+  quarticValue (AdjoinRoot.root quartic) (algebraMap NativeFields.Goldilocks K) a b c d
+
+theorem veil_basis_exact (a b c d : U64) :
+    veilValue (a,b,c,d) = basis.equivFun.symm
+      ![goldValue a.bv.toFin,goldValue b.bv.toFin,goldValue c.bv.toFin,goldValue d.bv.toFin] := by
+  rw [Module.Basis.equivFun_symm_apply,Fin.sum_univ_four]
+  simp only [basis_power,Algebra.smul_def,Fin.val_zero,pow_zero,mul_one,
+    show (1 : Fin 4).val = 1 from rfl,pow_one]
+  rfl
+
+private theorem veil_mul (x y : VeilCell) :
+    ∃ out, CoreOpsArithMulVeilCellVeilCell.mul x y = .ok out ∧
+      veilValue out = veilValue x * veilValue y := by
+  obtain ⟨a,b,c,d⟩ := x
+  obtain ⟨e,f,g,h⟩ := y
+  have rel : AdjoinRoot.root quartic ^ 4 = 7 := by
+    have h : AdjoinRoot.root quartic ^ 4 = AdjoinRoot.of quartic (7 : NativeFields.Goldilocks) :=
+      root_X_pow_sub_C_pow 4 (7 : NativeFields.Goldilocks)
+    rw [h,map_ofNat]
+  obtain ⟨i,j,k,l,r,s,t,u,v⟩ := ext4_mul_exact _ rel (algebraMap NativeFields.Goldilocks K)
+    a b c d e f g h
+  exact ⟨(i,j,k,l),by simp [CoreOpsArithMulVeilCellVeilCell.mul,r,s,t,u],v⟩
+
+private theorem veil_add (x y : VeilCell) :
+    ∃ out, CoreOpsArithAddVeilCellVeilCell.add x y = .ok out ∧
+      veilValue out = veilValue x + veilValue y := by
+  obtain ⟨a,b,c,d⟩ := x
+  obtain ⟨e,f,g,h⟩ := y
+  obtain ⟨i,ri,vi⟩ := add_reduce_exact a e
+  obtain ⟨j,rj,vj⟩ := add_reduce_exact b f
+  obtain ⟨k,rk,vk⟩ := add_reduce_exact c g
+  obtain ⟨l,rl,vl⟩ := add_reduce_exact d h
+  refine ⟨(i,j,k,l),by simp [CoreOpsArithAddVeilCellVeilCell.add,ri,rj,rk,rl],?_⟩
+  simp only [veilValue,quarticValue,vi,vj,vk,vl,NativeGoldArithmetic.add_value,map_add,add_mul]
+  ac_rfl
+
+theorem veil_horner_exact (x a b c d pad : VeilCell) :
+    ∃ out, veil_horner x a b c d pad = .ok out ∧
+      veilValue out = veilValue pad +
+        (((veilValue d * veilValue x + veilValue c) * veilValue x + veilValue b) * veilValue x +
+          veilValue a) := by
+  obtain ⟨i,ri,vi⟩ := veil_mul d x
+  obtain ⟨j,rj,vj⟩ := veil_add i c
+  obtain ⟨k,rk,vk⟩ := veil_mul j x
+  obtain ⟨l,rl,vl⟩ := veil_add k b
+  obtain ⟨m,rm,vm⟩ := veil_mul l x
+  obtain ⟨n,rn,vn⟩ := veil_add m a
+  obtain ⟨out,run,val⟩ := veil_add pad n
+  refine ⟨out,by simp [veil_horner,ri,rj,rk,rl,rm,rn,run],?_⟩
+  rw [val,vn,vm,vl,vk,vj,vi]
+
+#print axioms veil_basis_exact
+#print axioms veil_horner_exact
+end
+end whir_check

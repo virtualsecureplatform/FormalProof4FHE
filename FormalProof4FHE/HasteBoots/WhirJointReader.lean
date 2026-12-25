@@ -78,7 +78,7 @@ theorem improves : joint z pr pub q fuel init ≤ total z pr pub q fuel init := 
   refine (Finset.inf_le (Finset.mem_univ f)).trans ?_
   rw [exact_charge]
   exact (measure_mono (WhirPrefixRisk.cover z pr pub q fuel init c)).trans
-    ((measure_iUnion_le _).trans (ENNReal.tsum_le_tsum le))
+    ((measure_iUnion_le _).trans (tsum_le_tsum le))
 
 theorem attained : ∃ f, charge z pr pub q fuel init f = joint z pr pub q fuel init := by
   have ne : (Finset.univ : Finset (Plan z pr pub q fuel init)).Nonempty := by

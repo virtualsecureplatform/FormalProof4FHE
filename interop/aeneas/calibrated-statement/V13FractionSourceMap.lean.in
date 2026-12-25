@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open scoped Classical
+variable {N : Usize} (b : SourceBank 0) (size : N.val = b.size)
+
+local notation "RootsSrc" => publicRootArray N (fun i => b.root (Fin.cast size i))
+
+def SourceMap (v : Array Usize N) (n : ℕ) : Prop := ∀ j : SourceId b, j.val < n →
+  ∃ r, v.val[j.val]? = some r ∧ r.val = (srcRep b j).val
+
+def SourceStep := fun u : Array Usize N × Usize × Usize =>
+  root_layout_loop.body RootsSrc u.1 u.2.1 u.2.2
+
+theorem sourceSet (v : Array Usize N) (i r : Usize) (x : SourceId b) (pos : i.val = x.val)
+    (atRoot : r.val = (srcRep b x).val)
+    (old : SourceMap b v i.val) (bound : i.val < N.val) :
+    SourceMap b (v.set i r) (i.val+1) := by
+  intro j h
+  rw [Array.set_val_eq,List.getElem?_set]
+  by_cases eq : i.val = j.val
+  · have same : j = x := Fin.ext (eq.symm.trans pos)
+    have fit : i.val < v.val.length := by rw [Array.length_eq]; exact bound
+    rw [ite_eq_left eq,ite_eq_left fit]
+    exact ⟨r,rfl,by rw [same,atRoot]⟩
+  · rw [ite_eq_right eq]
+    exact old j (by omega)
+
+theorem sourceRun (cap : b.size ≤ 25) (rem : ℕ) (v : Array Usize N) (k i : Usize)
+    (left : i.val + rem = b.size) (written : SourceMap b v i.val)
+    (paid : k.val = aliasRows b i.val) :
+    ∃ w t, WriterLoop (SourceStep b size) (v,k,i) (w,t) rem ∧ SourceMap b w b.size ∧
+      t.val = WhirUsedSources.count b := by
+  induction rem generalizing v k i with
+  | zero =>
+    have atEnd : i.val = b.size := left
+    have no : ¬ i < N := by change ¬ i.val < N.val; omega
+    rw [atEnd,aliasFull] at paid
+    rw [atEnd] at written
+    exact ⟨v,k,.stop (by simp only [SourceStep,root_layout_loop.body,no,ite_false]),written,paid⟩
+  | succ rem ih =>
+    have lt : i.val < b.size := by omega
+    have yes : i < N := by change i.val < N.val; omega
+    let x : SourceId b := ⟨i.val,lt⟩
+    obtain ⟨r,root,vr,_⟩ := sourceFirstExact b size i x rfl
+    obtain ⟨t,add,vt⟩ := aliasStep b cap x i r k rfl vr paid
+    obtain ⟨_,write,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i r
+      (by rw [Array.length,Array.length_eq,size]; exact lt))
+    obtain ⟨j,inc,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+    change j.val = i.val+1 at vj
+    obtain ⟨w,u,path,final,vu⟩ := ih (v.set i r) t j (by omega)
+      (by rw [vj]; exact sourceSet b v i r x rfl vr written yes)
+      (by rw [vj]; exact vt)
+    refine ⟨w,u,.more ?_ path,final,vu⟩
+    simp only [SourceStep,root_layout_loop.body,yes,ite_true,root,bind_tc_ok,write,inc]
+    split <;> rename_i h
+    · rw [ite_eq_left h] at add
+      rw [add,bind_tc_ok]
+    · rw [ite_eq_right h] at add
+      cases add
+      rfl
+
+end
+end v13_kernel

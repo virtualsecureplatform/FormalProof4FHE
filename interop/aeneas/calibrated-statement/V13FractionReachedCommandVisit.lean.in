@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+/-- A public call about to run, reached by any sequence of earlier calls
+to the two service owners. A stop cannot lead to another instruction. -/
+inductive PortVisit (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (port : ProvingPort T) (host : S → HostAction S) :
+    ℕ → S → OwnedService T → S → OwnedService T → Prop where
+  | now {fuel state s} : PortVisit c ops port host (fuel+1) state s state s
+  | more {fuel state s here x y atStep}
+      (go : c.portCall ops (host state) x port = ok (some s,y))
+      (later : PortVisit c ops port host fuel s y here atStep) :
+      PortVisit c ops port host (fuel+1) state x here atStep
+
+def AvailableBank (count : T → Option Usize) (before : HostMemory (Capped T)) : Prop :=
+  ∀ i, count before.prover.inner = some i → before.installed.len ≤ i
+
+def APIReach (port : ProvingPort T) (width : Usize) (credit : U128) (initial : T)
+    (entropy : List Bytes32) (fuel : ℕ) (state here : S) (atStep : OwnedService T) : Prop :=
+  ∃ start,
+    c.portBegin ops host 0 state initial entropy credit width (some limit) port = ok (state,start) ∧
+    PortVisit c ops port host fuel state start here atStep
+end
+end v13_kernel

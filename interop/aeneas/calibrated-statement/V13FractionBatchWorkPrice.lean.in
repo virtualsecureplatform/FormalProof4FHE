@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open device.Port.Insts (V13_kernelClockEndpoint)
+open traffic (Measurement)
+open resources (CappedResources ResourceWeights)
+open work (ServiceWork)
+variable {T H L : Type} {n : ℕ} {c : ServiceConfig n} {ops : xof.Sponge H L}
+    {budget : U128} {receipt : Measurement} {source : device.Source T DeviceOwner}
+    {start finish : Device T} {advice : Slice U8}
+    {snapshot : CappedResources} {base : ℕ} {w : ServiceWork}
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+/-- Combine reached client demand with any service operation counts
+covered by the same snapshot. The two pricing APIs use the same
+controller amount, without charging for service twice. -/
+structure BatchPrices (advice : Slice U8) (receipt : Measurement) (events : List PayloadStep)
+    (snapshot : CappedResources) (rates : ResourceWeights) (used : ℕ) : Prop where
+  billed : BatchBilling advice receipt events snapshot rates
+  covered : LengthsAvailable events →
+    used ≤ batchControllerCost advice receipt events ∧
+    (∃! amount, batch_price.program receipt advice = ok (some amount) ∧
+      used + receipt.prepaid.val ≤ amount.units) ∧
+    ∃! price, BatchSessionPrice advice receipt events snapshot rates price ∧
+      ∀ actual, snapshot.counts.Covers actual → used + actual.price rates ≤ price.total.units
+
+theorem ServiceConfig.PortReport.prices
+    (run : c.PortReport ops (batchBegin advice) budget reply source (batchMachine Q inspect)
+      start finish receipt events)
+    (cal : CalibratedMeasurement advice base w snapshot.remote receipt events)
+    (rates : ResourceWeights) :
+    BatchPrices advice receipt events snapshot rates
+      (batchControllerUsed Q inspect advice receipt events (Bound) budget.val start reply) := by
+  have billed := run.trace.batch advice cal rates
+  refine ⟨billed,fun available => ?_⟩
+  have under := run.controller Q inspect available
+  obtain ⟨_,⟨amount,⟨inv,eq,_⟩,_⟩,⟨price,paid,unique⟩⟩ := billed.available available
+  refine ⟨under,⟨amount,⟨inv,by rw [eq]; exact Nat.add_le_add_right under _⟩,
+    fun _ h => Option.some.inj (Result.ok.inj (h.1.symm.trans inv))⟩,
+    price,⟨paid,?_⟩,fun _ h => unique _ h.1⟩
+  intro actual cap
+  apply le_trans _ (paid.covers _ cap)
+  rw [paid.controller]
+  exact Nat.add_le_add_right under _
+end
+end v13_kernel

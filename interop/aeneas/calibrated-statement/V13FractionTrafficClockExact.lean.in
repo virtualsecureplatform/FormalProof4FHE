@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+theorem bothCiphertexts : 1458#u128 + 729#u128 = ok 2187#u128 := rfl
+theorem submissionWords : 8#u128 * 2187#u128 = ok 17496#u128 := rfl
+theorem responseWords : 8#u128 * 729#u128 = ok 5832#u128 := rfl
+
+theorem typedPayloadHeader (n : Usize) :
+    ∃ size : U128, 17496#u128 + UScalar.cast .U128 n = ok size ∧
+      size.val = offeredBytes n := by
+  have h := workUsizeSmall n
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  exact payloadAdd (show (17496#u128).val = 17496 from rfl) (workWide n) (by omega)
+
+theorem typedPayloadExact :
+    ∃ cost, traffic.typed_size cmd = ok cost ∧ cost.map UScalar.val = typedPayload cmd := by
+  cases cmd with
+  | Register => exact ⟨some 11664#u128,rfl,rfl⟩
+  | Submit q =>
+    simp only [traffic.typed_size,typedPayload,payloadSizeExact,proofPayloadSized,bind_tc_ok]
+    cases sizeOption (fieldsBytes q.request.proof).length with
+    | none => exact ⟨none,rfl,rfl⟩
+    | some n =>
+      obtain ⟨x,h,v⟩ := typedPayloadHeader n
+      refine ⟨some x,?_,congrArg some v⟩
+      simp only [bothCiphertexts,submissionWords,lift,bind_tc_ok,h]
+
+theorem preparedPayloadExact :
+    ∃ cost, traffic.prepared_size proof = ok cost ∧ cost.map UScalar.val = preparedPayload proof := by
+  cases proof with
+  | none => exact ⟨some 0#u128,rfl,rfl⟩
+  | some q =>
+    simp only [traffic.prepared_size,preparedPayload,payloadSizeExact,proofPayloadSized,bind_tc_ok]
+    cases sizeOption (fieldsBytes q.proof).length with
+    | none => exact ⟨none,rfl,rfl⟩
+    | some n =>
+      have h := workUsizeSmall n
+      have lim : U128.max = 2^128-1 := by scalar_tac
+      obtain ⟨x,hx,v⟩ := payloadAdd (show (5832#u128).val = 5832 from rfl) (workWide n) (by omega)
+      refine ⟨some x,?_,congrArg some v⟩
+      simp only [responseWords,lift,bind_tc_ok,hx]
+
+theorem replyPayloadExact : WideLength (traffic.reply_size answer) (replyPayload answer) := by
+  rcases answer with _|⟨_,_⟩|_|_
+  · exact ⟨0#u128,rfl,rfl⟩
+  · exact ⟨6112#u128,rfl,rfl⟩
+  · exact ⟨0#u128,rfl,rfl⟩
+  · exact ⟨1#u128,rfl,rfl⟩
+end
+end v13_kernel

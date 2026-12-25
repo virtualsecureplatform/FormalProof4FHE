@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+/-- A partial correctness judgement for the prefix sizes seen at actual
+requests. The postcondition transports a size invariant to the next step. -/
+structure InputSpec (z : Charged a A) (limit : ℕ) (post : A → Prop) : Prop where
+  check : ∀ {out}, z.run = ok out → ∃ log,
+    z.record = ok (out,log) ∧ peakInput log ≤ limit ∧ post out
+
+def OnValue (post : A → Prop) : Option A → Prop
+  | none => True
+  | some x => post x
+
+theorem peakJoin (s : peakInput x ≤ limit) (t : peakInput y ≤ limit) :
+    peakInput (x++y) ≤ limit := by
+  rw [peakInputBound] at *
+  exact fun v mem => (List.mem_append.mp mem).elim (s v) (t v)
+
+theorem InputSpec.weaken {R : A → Prop} (h : InputSpec u m P)
+    (le : m ≤ n) (post : ∀ val, u.run = ok val → P val → R val) :
+    InputSpec u n R where
+  check := by
+    intro out run
+    obtain ⟨l,eq,k,holds⟩ := h.check run
+    exact ⟨l,eq,k.trans le,post _ run holds⟩
+
+theorem InputSpec.free (val : Result A) (h : ∀ out, val = ok out → P out) :
+    InputSpec (Charged.liftRun val a) limit P where
+  check := fun run => ⟨[],by simp only [Charged.liftRun] at run ⊢; rw [run]; rfl,
+    Nat.zero_le _,h _ run⟩
+
+theorem InputSpec.reserve (h : InputSpec u limit P) (le : a ≤ b) :
+    InputSpec (Charged.reserve b u le) limit P := ⟨h.check⟩
+
+theorem InputSpec.mark (k : RequestClass) (val : Result A) (tag : A → RequestMark)
+    (known : ∀ x, val = ok x → (tag x).Valid ∧ (tag x).kind = k)
+    (check : ∀ x, val = ok x → (tag x).width ≤ limit ∧ P x) :
+    InputSpec (Charged.single k val tag known) limit P where
+  check := by
+    intro out run
+    change val = _ at run
+    obtain ⟨bound,h⟩ := check _ run
+    exact ⟨[tag out],by simp only [Charged.single,run,bind_tc_ok],
+      by simpa [peakInput] using bound,h⟩
+end
+end v13_kernel

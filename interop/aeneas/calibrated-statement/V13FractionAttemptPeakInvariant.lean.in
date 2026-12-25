@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+
+open WhirGateWire (ordinal scalar)
+open WhirConcreteV13Protocol (Pads)
+
+def VeilSpace (x : PlanStep T) : Prop :=
+  x.1.val.length + stageRemaining x.2.1.stage + 1362*planDraws x.2.1.stage ≤ 293498
+
+theorem inputVeilStep (valid : TailBound bank) (state : PlanStep T)
+    (room : VeilSpace state) :
+    InputSpec (chargedVeilStep live bank d desc state) 500000
+      (ContinueSpec VeilSpace (OnValue (fun x => x.1.val.length ≤ 293498))) := by
+  rcases state with ⟨buf,p,vs⟩
+  change buf.val.length + stageRemaining p.stage + 1362*planDraws p.stage ≤ 293498 at room
+  unfold chargedVeilStep
+  apply InputSpec.after
+  rintro (_|⟨q,frame,label⟩) call
+  · exact ⟨fun h => by
+      cases h
+      exact ⟨[],rfl,Nat.zero_le _,show buf.val.length ≤ 293498 by omega⟩⟩
+  dsimp only [Charged.optionAt]
+  obtain ⟨msg,tag⟩ := veilStageLength bank _ valid call
+  have dec := veilConsumes bank _ call
+  apply InputSpec.after
+  intro pre append
+  have size := returnedAppendSize append
+  apply InputSpec.finish (inputScalar live d (Vec.deref label) _ pre desc (by decide)
+    (by change pre.val.length + label.val.length + 1199 ≤ 500000; omega))
+  rintro (_|⟨out,cell,_⟩) _ len result run
+  · cases run
+    exact trivial
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  cases run
+  change out.val.length = pre.val.length + 2*label.val.length + 1296 at len
+  change out.val.length + stageRemaining q.stage + 1362*planDraws q.stage ≤ 293498
+  omega
+end
+end v13_kernel

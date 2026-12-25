@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State)
+open WhirProofLoop (challenges post advance)
+open WhirProofRounds (exchange)
+open WhirNativeFractionVerifyPhase (phase validated)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+variable {D S : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {live : LiveXof D S} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (r : U8) (hr : r.val < 3) (positive : 0 < T.val)
+    (v : Vec U8) (st : body.Stage 3#usize) (state : State K) (pre : Input)
+
+open WhirConcreteV13Profile (aux)
+open WhirProofLoop (roundProgram)
+open WhirOodBinding (Edge)
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+variable (root : AuthHash) (depth : Usize) (path : body.Opening 8#usize)
+local notation "Len" => List.length (Subtype.val v)
+local notation "LaterR" => Representation.read (stageRep 3#usize) st
+local notation "ExtAt" => (fun js => WhirProofRounds.authenticate aux (hashRep.read root)
+  (UScalar.val r) (UScalar.val depth) js (Representation.read (openingRep 3 8#usize rfl) path))
+local notation "ExtCall" => (fun x : WhirRound 3#usize T =>
+  whir_authenticate fork (extCodec 8#usize) domain root depth r (WhirRound.unique x)
+    (body.Opening.blocks path) (body.Opening.path path))
+local notation "Claim" => bankCell (State.sigma state)
+local notation "LaterPhase" => whir_phase N T live ops fork whirField domain () desc r st v Claim mask
+local notation "LaterAt" => whir_later N T live ops fork whirField domain () desc r st v Claim
+  mask root depth path
+
+def laterRoundCap (n b t : ℕ) :=
+  (phaseCap 3 n (8*t)).plus (hashCap (branchFee 408 b t))
+
+theorem laterRoundSteps : LaterAt = testResult LaterPhase ExtCall := by
+  unfold whir_later testResult
+  congr 1
+  funext o
+  cases o <;> rfl
+
+variable {U V : Type} {q d : ℕ} (edge : Edge U V q depth.val 3 d T.val 18)
+    (pr : edge.profile = profile)
+
+set_option maxHeartbeats 100000 in
+include access spec stream layout pr hr positive width in
+theorem alignedLater (small : depth.val ≤ 15) (matchesMask : mask.val = 2^depth.val-1)
+    (prior : octets v.val = pre) (fit : v.val.length+7501+N.val ≤ Usize.max) :
+    Aligned w (roundProgram r.val 9 q edge state pre LaterR ExtAt)
+      LaterAt (RoundRead depth.val Len st state) (laterRoundCap Len depth.val T.val) := by
+  rw [laterRoundSteps,laterRoundCap,← width]
+  refine alignedForRound access spec stream layout (N := N) (T := T)
+    mask depth.val small matchesMask width r hr positive
+    v st state pre edge pr ExtAt ExtCall (hashCap (branchFee 408 depth.val T.val))
+    (by decide) prior (by change v.val.length+1479*3+3064+N.val ≤ _; omega) ?_
+  intro x a ok
+  have pass := alignedExtension w access r x.unique root depth 3 rfl path (by decide)
+    (by omega) ok.sched
+  rw [ok.indices] at pass
+  exact pass
+
+end
+end v13_kernel

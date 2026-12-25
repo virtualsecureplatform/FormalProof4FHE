@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+/-- Snapshots of the private prover cursor across the consuming Rust calls.
+The commitment and the shifted lookups use the same folded coefficients. -/
+structure PackedRoot (k : ℕ) where
+  checks : QuadPacket k
+  digest : Digest
+
+structure PackedPoint (k : ℕ) where
+  root : PackedRoot k
+  point : OodPacket
+
+structure PackedNonce (k : ℕ) where
+  evaluation : PackedPoint k
+  after : Vec U8
+  seed : Array U8 32#usize
+  id : U64
+
+structure PackedReply (k : ℕ) (n : Usize) where
+  nonce : PackedNonce k
+  positions : Array Usize n
+  gamma : Gamma
+
+structure PackedShift (k : ℕ) (n : Usize) where
+  answers : PackedReply k n
+  state : SumState
+
+variable (s : RoundShape b k d t)
+
+def checkPacked :=
+  checkedRounds e.live e.domain e.desc s.r k 0 src
+
+def rootPacked (f : QuadPacket k) : Result (PackedRoot k) :=
+  ok ⟨f,commitChecked e w s f⟩
+
+def pointPacked (r : PackedRoot k) : Result (Option (PackedPoint k)) := do
+  let some o ← samplePoint e.live e.domain e.desc s.r r.digest r.checks.dst | ok none
+  return some ⟨r,o⟩
+
+def seekPacked (pre : Vec U8) : Result (Option (Vec U8 × Array U8 32#usize × U64)) := do
+  let (after,seed) ← whir_seed e.challenge e.domain pre
+  let some id ← whir_mine e.fork e.domain seed 69992448#u64 | ok none
+  return some (after,seed,id)
+
+def noncePacked (o : PackedPoint k) : Result (Option (PackedNonce k)) := do
+  let some (after,seed,id) ← seekPacked e o.point.dst.post | ok none
+  return some ⟨o,after,seed,id⟩
+
+end
+end v13_kernel

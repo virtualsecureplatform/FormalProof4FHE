@@ -1,0 +1,140 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open lift_budget
+noncomputable section
+
+abbrev AuxWords := Array U64 32768#usize
+variable {N : Usize} (memory : AuxWords) (offset : Usize)
+
+/-- Each transition reads one auxiliary word and writes one pad lane. -/
+inductive PadPath : Array U64 N → Usize → Array U64 N → ℕ → Prop
+  | stop {v i} (halt : lanes.stage_pads_loop.body memory offset v i = ok (done v)) :
+      PadPath v i v 0
+  | more {v i u j out n}
+      (step : lanes.stage_pads_loop.body memory offset v i = ok (cont (u,j)))
+      (tail : PadPath u j out n) : PadPath v i out (n+1)
+
+theorem padPathRun {v out : Array U64 N} {i : Usize} {n : ℕ}
+    (path : PadPath memory offset v i out n) :
+    lanes.stage_pads_loop memory offset v i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.stage_pads_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.stage_pads_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem padLoop (room : offset.val + N.val ≤ 32768)
+    (v : Array U64 N) (i : Usize) (le : i.val ≤ N.val)
+    (prev : ∀ j < i.val, laneAt v j = laneAt memory (offset.val+j)) :
+    ∃ out, PadPath memory offset v i out (N.val-i.val) ∧
+      ∀ j < N.val, laneAt out j = laneAt memory (offset.val+j) := by
+  induction rem : N.val-i.val generalizing v i with
+  | zero =>
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    refine ⟨v,.stop ?_,fun j hj => prev j (by omega)⟩
+    simp only [lanes.stage_pads_loop.body,ite_eq_right stop]
+  | succ n ih =>
+    have lt : i.val < N.val := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := offset) (y := i) (by omega))
+    have read : k.val < memory.val.length := by
+      rw [Array.length_eq]
+      change k.val < 32768
+      omega
+    have fit : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Array.index_usize_spec memory k read)
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i x fit)
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change next.val = i.val+1 at vn
+    have inv : ∀ j < next.val, laneAt (v.set i x) j = laneAt memory (offset.val+j) := by
+      intro j hj
+      rw [laneAt,Array.set_val_eq,List.getElem?_set]
+      by_cases same : i.val = j
+      · subst j
+        rw [ite_eq_left rfl,ite_eq_left fit,Option.getD_some,laneAt,← vk,
+          List.getElem?_eq_getElem read,Option.getD_some,hx]
+      rw [ite_eq_right same]
+      exact prev j (by omega)
+    obtain ⟨out,tail,post⟩ := ih _ next (by omega) inv (by omega)
+    refine ⟨out,.more ?_ tail,post⟩
+    simp only [lanes.stage_pads_loop.body,ite_eq_left (show i < N from lt),
+      ek,ex,eu,en,bind_tc_ok]
+
+def PadWork (out : Array U64 N) :=
+  PadPath memory offset (Array.repeat N 0#u64) 0#usize out N.val
+
+theorem stagePadsExact {r : ℕ} (a : Allocation r) (mem : WhirOtp.Memory)
+    (base : offset.val = a.off) (width : N.val = r*4)
+    (source : ∀ j < 32768, laneField (laneAt memory j) = mem j) :
+    ∃ out, lanes.stage_pads N memory offset = ok out ∧ PadWork memory offset out ∧
+      StagePads a mem out := by
+  have cap : WhirStageWeights.usable = 32264 := (WhirStageWeights.layout 0).1
+  have fit := a.fits
+  have room : offset.val + N.val ≤ 32768 := by omega
+  obtain ⟨out,path,post⟩ := padLoop memory offset room (Array.repeat N 0#u64) 0#usize
+    (Nat.zero_le _) (by intro j hj; exact False.elim (Nat.not_lt_zero _ hj))
+  refine ⟨out,padPathRun memory offset path,path,?_⟩
+  intro j hj
+  rw [post j hj,source _ (by omega),base]
+
+def auxWords (coins : Pads) : AuxWords :=
+  ⟨List.ofFn (fun i : Fin 32768 => encodeWord (coins 0 i.val)),List.length_ofFn⟩
+
+theorem auxWordsExact (coins : Pads) (p : Pair) :
+    ∀ j < 32768, laneField (laneAt (auxWords coins) j) = (job coins p).mem j := by
+  intro j hj
+  simp only [laneAt,auxWords,List.getElem?_ofFn,dite_eq_left hj,Option.getD_some,
+    laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,job]
+
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeProjection (query)
+open NativeRootMessage (Digest)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (coins : Pads)
+    (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+
+def rotationQuery := query (left br a) (WhirHonestNativeSources.job a b).left
+def switchingQuery := query (right ks b) (WhirHonestNativeSources.job a b).right
+
+def JobPads (lp : Array U64 744#usize) (rp : Array U64 100#usize) :=
+  lanes.rotation_pads memory = ok lp ∧ PadWork memory 29000#usize lp ∧
+  lanes.switching_pads memory = ok rp ∧ PadWork memory 30000#usize rp ∧
+  StagePads WhirHonestNativeBook.left (job coins p).mem lp ∧
+  StagePads WhirHonestNativeBook.right (job coins p).mem rp
+
+theorem jobPadsExact (source : ∀ j < 32768, laneField (laneAt memory j) = (job coins p).mem j) :
+    ∃ lp rp, JobPads memory p coins lp rp := by
+  obtain ⟨lp,run,work,h⟩ := stagePadsExact (N := 744#usize) memory 29000#usize
+    WhirHonestNativeBook.left _ rfl rfl source
+  obtain ⟨rp,run',work',h'⟩ := stagePadsExact (N := 100#usize) memory 30000#usize
+    WhirHonestNativeBook.right _ rfl rfl source
+  exact ⟨lp,rp,run,work,run',work',h,h'⟩
+
+theorem jobStreams :
+    ∃ lp rp buf, JobPads (auxWords coins) p coins lp rp ∧
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      RotationStream built cpu t p buf (rotationQuery a b) (stageQuery (rotationQuery a b))
+        (job coins p).mem lp ∧
+      SwitchingStream built cpu t p buf (switchingQuery a b) (stageQuery (switchingQuery a b))
+        (job coins p).mem rp := by
+  obtain ⟨lp,rp,h⟩ := jobPadsExact (auxWords coins) p coins (auxWordsExact coins p)
+  obtain ⟨buf,run,len,l,r⟩ := stagesFromCapture built cpu t p br ks a b
+    (WhirHonestNativeSources.job a b).left (WhirHonestNativeSources.job a b).right _ _
+    (job coins p).mem lp rp (stageQueryExact _) (stageQueryExact _) h.2.2.2.2.1 h.2.2.2.2.2
+  exact ⟨lp,rp,buf,h,run,len,l,r⟩
+
+end
+end v13_kernel

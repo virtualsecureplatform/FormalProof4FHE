@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirNativeFractionAuth (leavesAtRoot incomplete order measured)
+open WhirProofProgram renaming tree → authTreeProgram
+variable (rt : AuthHash) (depth : Usize) (path : AuthLayer) (n l : Usize)
+local notation "Nodes" => List.map readNode (Subtype.val a)
+local notation "Places" => List.map Prod.fst Nodes
+local notation "T" => authTreeProgram (hashRep.read rt)
+local notation "HashTail" => restHashes path n
+
+theorem hashEqual (other : AuthHash) :
+    replay_matches (Array.to_slice rt) other =
+      ok (flag (hashRep.read other = hashRep.read rt)) := by
+  have len : (64#usize).val ≤ (Array.to_slice rt).val.length :=
+    le_of_eq (Array.length_eq rt).symm
+  rw [replayMatchesExact _ _ len]
+  have exactLen : (Array.to_slice rt).val.take (64#usize).val = rt.val :=
+    List.take_of_length_le (Array.length_eq rt).le
+  rw [exactLen]
+  have iff : rt.val = other.val ↔ hashRep.read other = hashRep.read rt := by
+    constructor
+    · intro eq; exact congrArg hashRep.read (Subtype.ext eq.symm)
+    · intro eq
+      rw [← knownHash rt,← knownHash other,eq]
+  rw [iff]
+
+theorem lastNode (shape : Shape 0 Places) : ∃ d, a.val = [(0#usize,d)] := by
+  have eq := WhirHonestSiblings.last shape
+  cases data : a.val with
+  | nil => rw [data] at eq; cases eq
+  | cons y ys =>
+    rw [data,List.map_cons,List.map_cons] at eq
+    have label : y.1 = 0#usize := UScalar.eq_of_val_eq (List.cons.inj eq).1
+    have rest := (List.cons.inj eq).2
+    have len := congrArg List.length rest
+    rw [List.length_map,List.length_map,List.length_nil] at len
+    exact ⟨y.2,by rw [List.length_eq_zero_iff.mp len]; exact congrArg (fun j => [(j,y.2)]) label⟩
+
+abbrev TreePosition := NodeList × Usize × Usize
+def treeBody (ops : ForkOracle D) (domain : D) (root : AuthHash) (depth : Usize) (path : AuthLayer)
+    (s : TreePosition) := whir_tree_loop.body ops domain root depth path s.1 s.2.1 s.2.2
+
+end
+end v13_kernel

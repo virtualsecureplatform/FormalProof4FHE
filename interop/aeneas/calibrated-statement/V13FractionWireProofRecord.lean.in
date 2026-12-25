@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+variable (storage : WireStorage store)
+
+def wireEndBytes (v : WhirProofRounds.Final) :=
+  array wireScalar v.poly ++ (raw v.nonce ++ wireOpening v.opening)
+
+include storage in
+theorem wireGetFinal :
+    ReadsWire (body.Final.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireEndBytes (finalRep.read x)) := by
+  intro s
+  simp only [wireEndBytes,finalRep,
+    body.Final.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireScalars store 64#usize) (fun b : body.Final => b.poly) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireU64 store) (fun b : body.Final => b.nonce) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.last (wireGetOpening2 storage) (fun b : body.Final => b.opening) rfl ?_
+  intro v₃ s₃
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Final.mk.injEq,eq_comm]
+
+include storage in
+theorem wireGetProof :
+    ReadsWire (body.Proof.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireProof (proofRep.read x)) := by
+  intro s
+  simp only [wireProof,proofRep,List.append_assoc,
+    body.Proof.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireGetStage2 store) (fun b : body.Proof => b.initial) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireGetStage3 store) (fun b : body.Proof => b.second) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.member (wireGetStage3 store) (fun b : body.Proof => b.third) rfl ?_
+  intro v₃ s₃
+  refine ReadsAt.member (wireScalars store 3#usize) (fun b : body.Proof => b.terminal) rfl ?_
+  intro v₄ s₄
+  refine ReadsAt.member (wireGetBase storage) (fun b : body.Proof => b.first_path) rfl ?_
+  intro v₅ s₅
+  refine ReadsAt.member (wireGetOpening8 storage) (fun b : body.Proof => b.second_path) rfl ?_
+  intro v₆ s₆
+  refine ReadsAt.member (wireGetOpening8 storage) (fun b : body.Proof => b.third_path) rfl ?_
+  intro v₇ s₇
+  refine ReadsAt.last (wireGetFinal storage) (fun b : body.Proof => b.last) rfl ?_
+  intro v₈ s₈
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Proof.mk.injEq,eq_comm]
+
+end
+end v13_kernel

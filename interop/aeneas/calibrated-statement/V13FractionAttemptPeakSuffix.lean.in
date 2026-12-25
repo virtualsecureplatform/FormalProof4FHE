@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+
+open WhirGateWire (ordinal scalar)
+open WhirConcreteV13Protocol (Pads)
+
+def TailBound := ∀ source words w, bank.finish source words = ok w →
+  w.tail.val.length = 228
+
+theorem bankTailBound (coins : Pads) (n offset : Usize) (i : Fin 9)
+    (rows : Option (Array U64 5700#usize)) {w : VeilWords}
+    (run : bankFinish coins n offset i rows words = ok w) :
+    w.tail.val.length = 228 := by
+  unfold bankFinish at run
+  obtain ⟨⟨otp,tail⟩,_,rest⟩ := (returnedBind ..).mp run
+  dsimp only at rest
+  rw [veilWordsChecked] at rest
+  split at rest
+  · rename_i len
+    rw [bind_tc_ok] at rest
+    cases rest
+    exact len
+  cases rest
+
+theorem returnedVeilSuffix {w : VeilWords} (size : w.tail.val.length = 228)
+    (run : VeilWords.suffix w = ok extra) : extra.val.length = 7663 := by
+  unfold VeilWords.suffix at run
+  obtain ⟨x,otp,run⟩ := (returnedBind ..).mp run
+  obtain ⟨y,tail,run⟩ := (returnedBind ..).mp run
+  obtain ⟨a,first,run⟩ := (returnedBind ..).mp run
+  obtain ⟨b,last,run⟩ := (returnedBind ..).mp run
+  have small : 7663 ≤ Usize.max := by scalar_tac
+  have left : x.val.length = 0 + 33 := returnedFourSize otp
+    (by change 0 + 33 ≤ _; omega)
+  have written := topVectorWriter scalarRep.read scalar ArrayU644.Insts.V13_kernelStageWrite
+    w.tail size (fun c => (gateScalarBytes c).emits)
+  unfold Emits at written
+  have len : (WhirMultiProof.array scalar (topVector scalarRep.read w.tail size)).length =
+      228 * 33 := WhirMultiProof.array_len scalar WhirGateWire.scalar_size _
+  erw [List.length_append,len] at written
+  have prefLen : (ordinal 228).length = 1 := by decide
+  rw [prefLen] at written
+  have right : y.val.length = 0 + (1 + 228 * 33) :=
+    written.lengthAt (v := Vec.new _) (by change 0 + (1 + 228 * 33) ≤ _; omega) tail
+  rw [returnedAppendSize run,returnedStageSize first,returnedStageSize last,left,right]
+  rfl
+end
+end v13_kernel

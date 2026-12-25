@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {r : TransformWork} {blind switch : Slice ProductPair}
+    (e : ProductEngine c.built c.cpu)
+
+/-- Start with coefficient rows under the service's trusted key.
+The one-vector probe is checked separately from both row workers. -/
+theorem TransformReceipt.initialize (known : TransformReceipt c finish t retry r)
+    (input : CoefficientKey Key blind switch) :
+    (key_setup.dimensions blind switch = ok true) ∧
+    (key_setup.probe productWord (pbsPlan c.built c.cpu e) probePermutation () = ok true) ∧
+    ∃ bs sw, PreparedKey c.built c.cpu e Key blind switch bs sw ∧
+      (∀ (a : List (Fin 11648)) (d : List (Fin 13)),
+        a.Perm (List.finRange 11648) → d.Perm (List.finRange 13) →
+          PrepareRun c.built c.cpu e (flatControl Key) a blind bs ∧
+          PrepareRun c.built c.cpu e (flatSwitch Key) d switch sw ∧
+          r.key_forwards.val = 1 + 2 * (a.length + d.length) ∧
+          2048 * (a.length + d.length) = 23881728) ∧
+      ∀ fft runs jobs, ∃ b, BuiltBatch c t bs sw e fft runs jobs b ∧
+        ∀ extra ≤ retry.val,
+          b.total (Seq).length (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val ∧
+          ∀ tail : List Pair, tail.length ≤ extra →
+            DispatchAllowance c e bs sw r (calculations t ++ tail) := by
+  obtain ⟨bs,sw,loaded,_,run⟩ := known.load c finish retry e input
+  refine ⟨loaded.accepted,probeRun ..,bs,sw,loaded,?_,run⟩
+  intro a d left right
+  obtain ⟨first,second,times,writes⟩ := loaded.orders c.built c.cpu e left right
+  exact ⟨first,second,by rw [times,known.reported.key],writes⟩
+
+end
+end v13_kernel

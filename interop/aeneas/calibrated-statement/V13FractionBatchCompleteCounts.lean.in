@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+/-- Each full triple of contacts pays for the pair. After one or
+two contacts of the next triple only its registration is prepaid. -/
+def batchPriceAt (calls : ℕ) :=
+  batchDebitPerPair * (calls / 3) + if calls % 3 = 0 then 0 else 2
+
+theorem batchTriple (p k : ℕ) (below : k < 3) :
+    p = (p * 3 + k) / 3 ∧
+    batchDebitPerPair * p + (if k = 0 then 0 else 2) = batchPriceAt (p * 3 + k) := by
+  have eq : (p * 3 + k) / 3 = p := by omega
+  have modEq : (p * 3 + k) % 3 = k := by omega
+  exact ⟨eq.symm,by simp only [batchPriceAt,eq,modEq]⟩
+
+theorem BatchActive.counts (h : BatchActive c data full a credit s) :
+    s.«at».slot.val = batchIndex s / 3 ∧ batchDebit s = batchPriceAt (batchIndex s) := by
+  obtain ⟨p,phase⟩ := s
+  have valid := h.valid
+  change BatchPhaseOK c a credit p phase at valid
+  cases valid
+  · exact batchTriple p.slot.val 0 (by decide)
+  · exact batchTriple p.slot.val 1 (by decide)
+  · exact batchTriple p.slot.val 2 (by decide)
+
+structure BatchProgress (n : ℕ) (full rem : U128) (s : BatchState) (fuel calls : ℕ) : Prop where
+  count : calls = min fuel (3*n)
+  accepted : s.«at».slot.val = calls / 3
+  debit : rem.val + batchPriceAt calls = full.val
+  complete : s.complete = ok true ↔ 3*n ≤ fuel
+  final : 3*n ≤ fuel → s.«at».slot.val = n ∧ rem.val + batchDebitPerPair*n = full.val
+end
+end v13_kernel

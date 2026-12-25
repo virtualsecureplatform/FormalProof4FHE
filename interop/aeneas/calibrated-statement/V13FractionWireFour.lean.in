@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+def wireAtFour (x : Array A 4#usize) (i : Fin 4) :=
+  x.val[i.val]'(by rw [Array.length_eq]; exact i.isLt)
+
+theorem wireFourItems (x : Array A 4#usize) :
+    x.val = [wireAtFour x 0,wireAtFour x 1,wireAtFour x 2,wireAtFour x 3] := by
+  apply List.ext_getElem
+  · rw [Array.length_eq]; rfl
+  intro i hi hj
+  change i < 4 at hj
+  interval_cases i <;> rfl
+
+theorem wireFour {reader : transport.Decode A} {f : A → Input}
+    (one : ReadsWire (reader.take store) f) :
+    ReadsWire (transport.four store reader) (fun x =>
+      f (wireAtFour x 0) ++ (f (wireAtFour x 1) ++
+        (f (wireAtFour x 2) ++ f (wireAtFour x 3)))) := by
+  intro s
+  unfold transport.four
+  refine ReadsAt.member one (fun x : Array A 4#usize => wireAtFour x 0) rfl ?_
+  intro a u
+  refine ReadsAt.member one (fun x : Array A 4#usize => wireAtFour x 1) rfl ?_
+  intro b v
+  refine ReadsAt.member one (fun x : Array A 4#usize => wireAtFour x 2) rfl ?_
+  intro c w
+  refine ReadsAt.last one (fun x : Array A 4#usize => wireAtFour x 3) rfl ?_
+  intro d t
+  apply ReadsAt.finish
+  intro x
+  constructor
+  · rintro ⟨⟨⟨⟨_,rfl⟩,rfl⟩,rfl⟩,rfl⟩
+    exact Subtype.ext (wireFourItems x).symm
+  · rintro rfl
+    exact ⟨⟨⟨⟨trivial,rfl⟩,rfl⟩,rfl⟩,rfl⟩
+
+theorem wireGroups (store : transport.Storage S) :
+    ReadsWire (ArrayDescriptor4.Insts.V13_kernelTransportDecode.take store)
+      (fun x => array wireGroup ((arrayRep 4#usize descriptorRep).read x)) := by
+  apply (wireFour (reader := body.Descriptor.Insts.V13_kernelTransportDecode)
+    (store := store) (f := fun b => wireGroup (descriptorRep.read b)) (wireDescriptor store)).encoding
+  intro x
+  rw [← wireReadArray,wireFourItems x]
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil]
+
+end
+end v13_kernel

@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirHonestFourRoots (Roots)
+
+open InputIndexedOracle (World)
+open WhirHonestNativePublic (Trusted verifier message envelope)
+open WhirHonestNativeSeed (Recipe setup ready)
+open WhirHonestNativeRecord (issue)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestCompleteBinding (frames)
+open WhirHonestNativeResult (binding)
+open WhirHonestNativeBoundPlan (recordHeader)
+open WhirHonestNativeFrames (splitBytes)
+open TranscriptFrame (encodeMany)
+open WhirPbsRows (Ciphertext)
+variable (t : Trusted) (x y : Ciphertext 728) (u : WhirHonestNativeSeed.Recipe)
+    (rs : WhirHonestNativeResult.Roots) (w : World) (prior z : Vec U8)
+local notation "P" => WhirHonestNativePublic.verifier t (WhirHonestNativeSeed.Recipe.c u) x y (WhirHonestNativeSeed.Recipe.aux u)
+local notation "T" => WhirHonestNativePublic.message t (WhirHonestNativeSeed.Recipe.c u) x y (WhirHonestNativeSeed.Recipe.aux u)
+local notation "E" => WhirHonestNativePublic.envelope t (WhirHonestNativeSeed.Recipe.c u) x y (WhirHonestNativeSeed.Recipe.aux u)
+    (WhirHonestNativeResult.binding t x y rs)
+local notation "J" => issue (setup t x y u) (ready t x y u)
+
+def publicEntry := encodeMany (frames P T (E).src)
+
+theorem exactRecordHeader (start : octets prior.val = publicEntry t x y u rs)
+    (sent : octets z.val = octets prior.val ++ replayWire (value J w)) :
+    octets z.val = encodeMany (recordHeader t x y u rs 0 w).prior := by
+  change octets z.val = encodeMany (frames P T (E).src ++ splitBytes (value J w))
+  rw [WhirAuxFork.concat,sent,start]
+  rfl
+
+end
+end v13_kernel

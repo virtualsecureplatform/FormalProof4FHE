@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+theorem BatchCheckpoint.successor (before : BatchCheckpoint well s r)
+    (after : BatchCheckpoint well t (r.add 0 0 1)) (good : well) :
+    batchIndex t = batchIndex s + 1 := by
+  rw [after.count good,before.count good]
+  simp only [Ticks.total,Ticks.add,Nat.add_zero,Nat.add_assoc]
+
+theorem batchReplyBytes (r : control.Response PacketWords) :
+    replyPayload (some r) ≤ 537841 := by
+  cases r <;> simp only [replyPayload] <;> omega
+
+theorem batchPreparedBytes {q : Option WireRequest}
+    (size : BatchSized (batchResume.prepared pos q)) :
+    preparedPayload q ≠ none ∧ (preparedPayload q).getD 0 ≤ 537841 ∧
+    ((batchResume.prepared pos q).phase ≠ .Failed →
+      BatchFlow (batchStep pos .Prepare) (batchResume.prepared pos q) 0
+        ((preparedPayload q).getD 0)) := by
+  cases q with
+  | none => exact ⟨by simp [preparedPayload],Nat.zero_le _,fun no => (no rfl).elim⟩
+  | some msg =>
+    change 100140 ≤ (fieldsBytes msg.proof).length ∧ (fieldsBytes msg.proof).length ≤ 532009 at size
+    have le : (fieldsBytes msg.proof).length ≤ Usize.max := by scalar_tac
+    simp only [preparedPayload,proofPayload,le,ite_true,Option.getD_some,ne_eq,reduceCtorEq,
+      not_false_eq_true,true_and]
+    exact ⟨by omega,fun _ => BatchFlow.prepare pos msg⟩
+
+theorem BatchRequest.observed {amount : Option ℕ} (action : BatchRequest pos phase req)
+    (run : clock.dispatch batchResume.observing endpoint d req = ok (some (t,amount),next))
+    (before : BatchCheckpoint well (batchStep pos phase) r)
+    (after : BatchCheckpoint well t (r.add 0 0 1)) :
+    amount ≠ none ∧ amount.getD 0 ≤ 537841 ∧
+    (well → BatchFlow (batchStep pos phase) t ((outbound req).getD 0) (amount.getD 0)) := by
+  cases action with
+  | register w =>
+    simp only [clock.dispatch] at run
+    obtain ⟨⟨_|answer,_⟩,_,h⟩ := (returnedBind ..).mp run
+    · cases Result.ok.inj h
+    cases Result.ok.inj h
+    exact ⟨by simp, batchReplyBytes answer, fun ok =>
+      batchRegisterFlow pos answer (after.phase ok) (before.successor after ok)⟩
+  | submit w m v emit =>
+    simp only [clock.dispatch] at run
+    obtain ⟨⟨_|answer,_⟩,_,h⟩ := (returnedBind ..).mp run
+    · cases Result.ok.inj h
+    cases Result.ok.inj h
+    exact ⟨by simp,batchReplyBytes answer,fun ok =>
+      batchSubmitFlow answer emit before.size (after.phase ok) (before.successor after ok)⟩
+  | prepare =>
+    simp only [clock.dispatch] at run
+    obtain ⟨⟨q,_⟩,_,h⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj h
+    obtain ⟨present,le,flow⟩ := batchPreparedBytes (pos := pos) (q := q) after.size
+    exact ⟨present,le,fun good => flow (after.phase good)⟩
+end
+end v13_kernel

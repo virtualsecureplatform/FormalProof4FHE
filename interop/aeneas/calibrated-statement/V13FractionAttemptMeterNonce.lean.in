@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+def chargedNonce : Charged (unitLimit .search) (Option (PackedNonce k)) :=
+  (chargedSeek eng lo hi o.point.dst.post).inspectLast (ok none) fun (after,seed,id) =>
+    ok (some ⟨o,after,seed,id⟩)
+
+include law in
+theorem nonceProjects (debit : hi.val + 1 = lo.val) :
+    SearchProjection (chargedNonce e lo hi o) (inspectNonce Model lo hi debit o) := by
+  exact (searchProjects law lo hi o.point.dst.post debit).map
+    (fun (after,seed,id) => (⟨o,after,seed,id⟩ : PackedNonce k))
+
+theorem chargedNonceRun :
+    (chargedNonce eng lo hi o).run = guardedNonce eng lo hi o := by
+  simp only [chargedNonce,Charged.inspectLast,Charged.endWith,Charged.step,Charged.reserve,
+    Charged.liftRun,chargedSeekRun,guardedNonce]
+  apply stepEq
+  rintro (_|⟨after,seed,id⟩) _ <;> rfl
+
+theorem chargedCarryProjects {A B : Type} {lim : OracleLimits}
+    (stage : A → Charged lim (Option B)) (simple : A → WithSearches e lo hi B)
+    (agree : ∀ x, SearchProjection (stage x) (simple x)) (val : SharedColumn × A) :
+    SearchProjection (chargedCarry stage val) (WithSearches.carry e simple val) :=
+  (agree val.2).map (fun next => (val.1,next))
+end
+end v13_kernel

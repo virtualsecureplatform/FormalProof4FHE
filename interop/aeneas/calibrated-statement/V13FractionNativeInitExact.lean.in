@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+def activeFrom (w : World) (tmp : ServiceScratch) (v : RecordedRows)
+    (gs : Vec lanes.Gate) (z : Memory) : ActiveRows :=
+  ⟨v,gs,bankMemory z 32768#usize,installedFinish v.roots (baseTree w (tmp.transforms 3) z)⟩
+
+variable (w : World) (tmp : ServiceScratch) (v : RecordedRows)
+    (gs : Vec lanes.Gate) (z : Memory)
+
+theorem activeWords :
+    (activeFrom w tmp v gs z).words = openingRows ![v.first,v.second,v.third,z] := by
+  funext i
+  fin_cases i <;> rfl
+
+set_option maxRecDepth 4096 in
+theorem installExact (dst : AuxWords) (c : WhirGateLayout.Circuit equations gates 11)
+    (build : SenderBuild w tmp.transforms c v.first v.second v.third z v.l v.r gs) :
+    installRecorded w tmp dst v = ok (some (activeFrom w tmp v gs z)) := by
+  obtain ⟨p,_,h,_⟩ := build.produced
+  have eq : unpackBank (bankMemory z 32768#usize) = z := by
+    rw [build.row]
+    exact unpackSource c v.first
+  simp only [installRecorded,h.run,bind_tc_ok,build.write dst,eq,registeredFinishExact]
+  rfl
+
+end
+end v13_kernel

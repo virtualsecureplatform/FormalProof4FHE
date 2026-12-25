@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+
+open WhirNativeFractionActivationGame (View Schedule)
+
+variable (p : Pair) (req : ServiceRequest) (frozen : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "BoundAt" => LocalSpec TrustedAt p Coins Current (ServiceConfig.built c)
+    (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) frozen plan code
+local notation "CheckView" => decisionView TrustedAt p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+open control (Account Installer)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (state after : T) (acct : Account)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) Db
+local notation "Apply" => control.prepare maker acct Image Cache j state
+local notation "Updated" => Function.update z i (SessionState.ready p frozen plan code)
+local notation "Installed" => LocalJob.mk (ServiceConfig.id c i) SaltAt frozen
+
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+local notation "Private" => packetAttempt TrustedAt p Coins (ServiceConfig.built c)
+  (ServiceConfig.cpu c) NowAt tmp dst (ServiceConfig.id c i) SaltAt (ServiceConfig.packetAt c i p)
+
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.nativeProductive : c.produces (c.nativeMaker tmp dst) := by
+  intro state k pair can
+  have existsJob := togetherImplies c.trusted pair (c.pads k) c.built c.cpu tmp.transforms (c.slot k)
+    tmp.equality tmp.core tmp.a tmp.b c.ha c.hg tmp.blind tmp.switch tmp.mask can.1 can.2
+  obtain ⟨job,q,fields,localSpec,done⟩ :=
+    installedAttempt c.trusted pair (c.pads k) c.built c.cpu (c.slot k) tmp dst
+      (c.id k) (saltBytes (c.slot k).1) c.ha c.hg can.1 existsJob
+  refine ⟨job,q,fields,(),localSpec,?_⟩
+  cases state
+  rw [ServiceConfig.makeAt,ServiceConfig.packetAt,done]
+  rfl
+
+theorem ServiceConfig.nativeStream : c.streamProducer (c.nativeMaker tmp dst) := by
+  intro u
+  exact (c.forSalts u).nativeProductive tmp dst
+
+end
+end v13_kernel

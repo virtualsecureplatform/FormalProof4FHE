@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def Charged.afterSome (val : Result (Option A))
+    (more : ∀ x, val = ok (some x) → Charged a (Option B)) :
+    Charged a (Option B) :=
+  match val with
+  | ok none => liftRun (ok none) _
+  | ok (some x) => more x rfl
+  | fail e => liftRun (fail e) _
+  | div => liftRun div _
+
+theorem Charged.afterSomeRun (val : Result (Option A))
+    (more : ∀ x, val = ok (some x) → Charged a (Option B))
+    (go : A → Result (Option B))
+    (eq : ∀ x h, (more x h).run = go x) :
+    (afterSome val more).run = (do
+      let some x ← val | ok none
+      go x) := by
+  cases val with
+  | ok v =>
+    cases v with
+    | none => rfl
+    | some x => exact eq x rfl
+  | fail _ => rfl
+  | div => rfl
+
+end
+end v13_kernel

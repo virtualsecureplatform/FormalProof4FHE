@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+theorem outputConstructor :
+    retained.ClaimedOutput.new expected =
+      ok (if flag (canonicalWords expected) then some expected else none) := by
+  rw [retained.ClaimedOutput.new,outputCanonical,bind_tc_ok]
+  split <;> rfl
+
+theorem outputConstructorSome {accepted : retained.ClaimedOutput} :
+    retained.ClaimedOutput.new expected = ok (some accepted) ↔
+      canonicalWords expected ∧ accepted = expected := by
+  rw [outputConstructor]
+  by_cases valid : canonicalWords expected
+  · rw [flagYes valid]
+    simp only [ite_true,Result.ok.injEq,Option.some.injEq,valid,true_and]
+    exact eq_comm
+  · rw [flagNo valid]
+    simp [valid]
+
+theorem outputConstructorPbs (o : Ciphertext 728) :
+    retained.ClaimedOutput.new (packOutput o) = ok (some (packOutput o)) ∧
+      retained.ClaimedOutput.words (packOutput o) = ok (packOutput o) ∧ unpackOutput (packOutput o) = o := by
+  refine ⟨?_,rfl,outputRoundtrip o⟩
+  simp only [retained.ClaimedOutput.new,outputValid,bind_tc_ok,ite_true]
+end
+end v13_kernel

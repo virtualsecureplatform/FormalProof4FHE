@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestFourRoots (Roots)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (aux : AuxWords) (valid : HistogramRow aux (v 0))
+    (header br ks : Array U8 64#usize)
+    (headEq : octets header.val = List.ofFn (roots 0))
+    (brEq : octets br.val = List.ofFn (roots 1)) (ksEq : octets ks.val = List.ofFn (roots 2))
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "G" => fracCompare t p a b bd v roots
+open WhirHonestAdaptivePlan (cost value)
+open WhirHonestNativeReplies (replies)
+open WhirNativeFractionMeter (answers)
+local notation "P" => fracGuard t p a b bd v roots
+
+include access shape headEq brEq ksEq valid in
+/-- The same comparison outputs pay for the complete reply stream and
+the locally replayed program. The recorder starts at the first lookup
+fork. The initial roots and subsequent stage observations are separate. -/
+theorem fractionRegisteredRecord (run : Run w P ((lc,x),(rc,y)) obs) :
+    ∃ out1 out2 tape,
+      FracComparisons t p a b bd v roots spec layout built cpu aux header br ks
+        lc rc x y obs fork f out1 out2 ∧
+      FracMeter obs (out1.finish.2.val + out2.finish.2.val) ∧
+      FracRecording obs (out1.finish.2.val + out2.finish.2.val) tape ∧
+      octets tape.bytes.val = replies P (shared w) ∧ tape.commands.val = cost P w ∧
+      cost P w ≤ 4178 ∧
+      ∀ limit : U64, cost P w ≤ limit.val →
+        ∃ rem, localRun P (octets tape.bytes.val) limit = ok (some (some ((lc,x),(rc,y))),rem) ∧
+          rem.val + tape.commands.val = limit.val := by
+  obtain ⟨l,r,both,price,bound,replay⟩ := fractionGuardReplay t p a b bd v roots spec layout
+    access shape built cpu aux valid header br ks headEq brEq ksEq lc rc x y obs run
+  have gen := fractionGuarded t p a b bd v roots run
+  have meter := fractionUsagePair t p a b bd v roots spec layout built cpu aux header br ks
+    lc rc x y obs gen both
+  obtain ⟨tape,full⟩ := fractionRecording meter
+  have read : octets tape.bytes.val = replies P (shared w) := by
+    unfold replies
+    rw [run]
+    exact full.replies
+  have bill : tape.commands.val = cost P w := by rw [full.commands,price,Nat.add_assoc]
+  refine ⟨l,r,tape,both,meter,full,read,bill,bound,?_⟩
+  rw [read,bill]
+  exact replay
+
+end
+end v13_kernel

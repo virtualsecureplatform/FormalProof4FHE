@@ -53,7 +53,7 @@ theorem loop_root_lt (modulus m c t r answer : ℕ) (valid : 1 < modulus) (modul
     (cBound : c < modulus) (tBound : t < modulus) (rBound : r < modulus)
     (returned : loop modulus m c t r = .root answer) : answer < modulus := by
   induction m using Nat.strong_induction_on generalizing c t r with
-  | h m ih =>
+  | ind m ih =>
     rw [loop] at returned
     split at returned
     · have same := Outcome.root.inj returned; omega
@@ -80,7 +80,7 @@ theorem loop_simulation (modulus m c t r : ℕ) [Fact (Nat.Prime modulus)]
     (loop modulus m c t r).erase.map (fun n : ℕ => (n : ZMod modulus)) =
       ConcreteNTTSquareRoot.loop m (c : ZMod modulus) (t : ZMod modulus) (r : ZMod modulus) := by
   induction m using Nat.strong_induction_on generalizing c t r with
-  | h m ih =>
+  | ind m ih =>
     have zeroTest : ((t : ZMod modulus) = 0) ↔ t = 0 := by
       simpa only [Nat.cast_zero] using ConcreteNTTWordSearch.cast_injective modulus t 0 tBound (by omega)
     have oneTest : ((t : ZMod modulus) = 1) ↔ t = 1 := by

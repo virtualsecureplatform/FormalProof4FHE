@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+variable (par : Parent) (seed : Wire 11)
+local notation "Exec" => installedOpen ops domain desc p l r pl pr BR KS u v gs rows left right
+
+structure ReachedBeta (w : World) (res : OpenResult) (log : SeedLog) : Prop where
+  rootPath : ∃ t : Batch 11, ∃ lin root k first last,
+    OpeningMatch l r L s b e res.earlier t lin root seed res k ∧
+    Run w (rootPrefix profile par 9 L.claims (generate profile 9 C s))
+      (octets res.earlier.body.post.val,t,lin,root) first ∧
+    Run w (openDraw res.earlier L s b e seed t lin root) (octets res.post.val,k) last ∧
+    log = first ++ last
+
+theorem openedLog {A : Type} {prog : Check A} {val other : A} {first last : SeedLog}
+    (one : Run w prog val first) (two : Run w prog other last) : first = last :=
+  congrArg Prod.snd (one.symm.trans two)
+
+include spec layout in
+theorem reachedBeta {pkg : Option GatePackage} {out : OpenResult} {fork ls log : SeedLog}
+    (input : OpeningInputs p l r pl pr x y u v L s b e gs rows)
+    (fee : SenderGate C s l r par L.claims w fork pkg ls)
+    (exec : Exec pkg = ok (some out)) (hit : SenderOpen l r L s b e par seed w fork (some out) log) :
+    ReachedBeta l r L s b e par seed w out (fork ++ log) := by
+  cases fee with
+  | stop => cases exec
+  | @success o t lin root _ run _ cert bill _ =>
+    obtain ⟨_,_,result,q,received,draw⟩ := registeredDraw p l r pl pr x y u v L s b e gs rows
+      left right o t lin root spec layout seed input cert bill.high
+    have same : result = some out := Result.ok.inj (received.symm.trans exec)
+    subst result
+    cases draw with
+    | @success _ k _ draw info _ _ =>
+      have path : Run w (honestOpen L s b e seed par) (octets out.post.val,k) ((fork ++ ls) ++ q) :=
+        seedJoin run draw
+      refine ⟨t,lin,root,k,fork ++ ls,q,?_,?_,?_,?_⟩
+      · rw [info.earlier]; exact info
+      · rw [info.earlier]; exact run
+      · rw [info.earlier]; exact draw
+      · cases hit with
+        | success other => exact openedLog other path
+
+end
+end v13_kernel

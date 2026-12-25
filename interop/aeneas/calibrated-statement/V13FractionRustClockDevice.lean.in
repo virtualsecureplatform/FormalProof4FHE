@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+def instructionSource : clock.Machine S Q C := ⟨fun s => ok (code s)⟩
+
+def accessDevice : clock.Access M S Q C :=
+  ⟨fun _ q => ok (read q key),fun m cmd => issue cmd m⟩
+
+def liftInstruction (s : S) : Instruction S C :=
+  match code s with
+  | .Halt => .halt
+  | .Local t => .step t
+  | .PublicKey q => .lookup (read q)
+  | .Issue c => .contact c
+
+def clockBody : M × S × U128 × U128 × U128 × U128 →
+    Result (ControlFlow (M × S × U128 × U128 × U128 × U128)
+      (Option S × U128 × U128 × U128 × M)) :=
+  fun (dev,s,fuel,a,b,c) =>
+    clock.run_loop.body (instructionSource code) (accessDevice key read issue) dev s fuel a b c
+
+def ticksOf (a b c : U128) : Ticks := ⟨a.val,b.val,c.val⟩
+def clock.Ticks.toCounts (r : clock.Ticks) := ticksOf r.steps r.keys r.calls
+
+/-- Returning from a denied call does not traverse the back edge. -/
+def denial (result : Option S) : ℕ := if result.isSome then 0 else 1
+
+theorem clockIncrement (h : i.val + 1 ≤ U128.max) :
+    ∃ v : U128, i + 1#u128 = ok v ∧ v.val = i.val + 1 :=
+  WP.spec_imp_exists (U128.add_spec (x := i) (y := 1#u128) h)
+
+theorem clockDecrement (h : budget.val = n+1) :
+    ∃ v : U128, budget - 1#u128 = ok v ∧ v.val = n ∧ budget ≠ 0#u128 := by
+  obtain ⟨v,ok,eq,_⟩ := WP.spec_imp_exists (U128.sub_spec (x := budget) (y := 1#u128)
+    (by scalar_tac))
+  exact ⟨v,ok,by scalar_tac,by scalar_tac⟩
+end
+end v13_kernel

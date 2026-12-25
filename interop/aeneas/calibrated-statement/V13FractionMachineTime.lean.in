@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def TimedPrefix (key : Trusted) (prog : ServiceMachine S) (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) (b : U128) (prv : T) (state : S)
+    (advice : Input) (k : ℕ) (history : List (MachineEntry n S)) :=
+  ∃ early s z r out stop w t count report last i j, early <+: history ∧
+    ScheduledRun key prog c maker early.length state (fun _ => .vacant) b prv early
+      s z r out stop ∧
+    HostExecution c maker (clockedSchedule key prog k) b prv early.length state
+      (machineEvents early) s z r out stop w t count ∧
+    MachineInvoice early b r w report ∧ TimeReceipt key prog advice k early s stop w report last i j
+
+theorem ScheduledRun.timed
+    (run : ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+      last y rem final closed)
+    (advice : Input) (k : ℕ) (le : k ≤ fuel) :
+    TimedPrefix key prog c maker b prv state advice k history := by
+  obtain ⟨early,s,z,r,out,stop,pre,first,cut⟩ := run.splitTime key prog c maker k le
+  obtain ⟨u,t,q,report,h,bill⟩ := first.issued key prog c maker
+  obtain ⟨last,i,j,time⟩ := cut.stop key prog advice bill
+  exact ⟨early,s,z,r,out,stop,u,t,q,report,last,i,j,pre,first,
+    h.clocked key prog c maker first rfl cut.1,bill,time⟩
+
+theorem HostExecution.timed (h : Prefix) (advice : Input) :
+    ∃ log report,
+      ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv log last y rem final closed ∧
+      machineEvents log = l ∧ MachineInvoice log b rem w report ∧
+      ∀ k ≤ fuel, TimedPrefix key prog c maker b prv state advice k log := by
+  obtain ⟨log,report,run,events,cost⟩ := h.machine key prog c maker
+  exact ⟨log,report,run,events,cost,run.timed key prog c maker advice⟩
+
+end
+end v13_kernel

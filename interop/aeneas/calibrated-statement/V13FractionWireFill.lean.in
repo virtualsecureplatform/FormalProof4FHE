@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+variable {S : Type} {store : transport.Storage S} {reader : transport.Decode A}
+  {f : A → Input} (one : ReadsWire (reader.take store) f)
+
+include one in
+theorem wireFillLoop (n : Usize) (s : Slice U8) (v : Vec A) (i : Usize)
+    (size : v.val.length = i.val) (pos : i.val ≤ n.val) :
+    ReadsSeries s (transport.fill_loop store reader s n v i) (fun b => b.val)
+      f n.val i.val v.val := by
+  generalize e : n.val - i.val = rem
+  induction rem generalizing s v i with
+  | zero =>
+    have endAt : i.val = n.val := by omega
+    unfold transport.fill_loop
+    rw [loop]
+    simp only [transport.fill_loop.body,ite_eq_right (show ¬ i < n from Nat.not_lt.mpr endAt.ge)]
+    rw [endAt]
+    exact ReadsSeries.finished (fun b : Vec A => b.val) (fun _ _ h => Subtype.ext h)
+      f n.val v (size.trans endAt)
+  | succ rem ih =>
+    have lt : i.val < n.val := by omega
+    unfold transport.fill_loop
+    rw [loop]
+    refine ReadsSeries.step one lt size ?_ ?_
+    · intro bad
+      simp only [transport.fill_loop.body,ite_eq_left (show i < n from lt),bad,bind_tc_ok]
+    · intro a t get
+      have cap : n.val ≤ Usize.max := by scalar_tac
+      obtain ⟨j,jv,inc⟩ := incBounded i (lt.trans_le cap)
+      obtain ⟨z,put,hz⟩ := WP.spec_imp_exists (Vec.push_spec v a (by omega))
+      have hyp := ih t z j (by rw [hz,List.length_append,size,jv];rfl) (by omega) (by omega)
+      rw [jv,hz] at hyp
+      simp only [transport.fill_loop.body,ite_eq_left (show i < n from lt),get,bind_tc_ok,put,inc]
+      exact hyp
+
+include one in
+theorem wireFill (n : Usize) (s : Slice U8) (v : Vec A) (empty : v.val = []) :
+    ReadsAt s (transport.fill store reader s n v) (fun b => b.val.length = n.val)
+      (fun b => b.val.flatMap f) := by
+  apply (wireFillLoop one n s v 0#usize (by rw [empty]; rfl) (Nat.zero_le _)).rewrite
+  intro b t
+  change ((b.val.length = n.val ∧ b.val.take 0 = v.val) ∧
+    octets s.val = (b.val.drop 0).flatMap f ++ octets t.val) ↔ _
+  simp only [empty,List.take_zero,List.drop_zero,and_true]
+
+end
+end v13_kernel

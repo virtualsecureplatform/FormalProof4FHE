@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+open WhirNativeFractionSaltOrder (complete)
+variable (tmp : ServiceScratch) (dst : AuxWords) (H : World) (fuel : ℕ)
+local notation "TapeSeed" => Seed (Ω × PadBank n) n
+
+def bankPads (x : PadBank n) : Fin n → Pads := fun i => (x i).pads
+
+def jobList (x : PadBank n) : Option (List Pads) :=
+  if ∀ i, (x i).complete then some (List.ofFn (bankPads x)) else none
+
+theorem jobListExact (x : PadBank n) (valid : ∀ i, (x i).complete)
+    (order : List (Fin n)) (once : order.Nodup) :
+    jobList (arrange x order) = some (order.map (bankPads x) ++
+      ((List.finRange n).filter (fun i => decide (i ∉ order))).map (bankPads x)) := by
+  have all (i : Fin n) : (arrange x order i).complete := by
+    have pos : i.val < ((complete order).map x).length := by
+      rw [List.length_map,(WhirNativeFractionSaltOrder.permutation order once).length_eq,
+        List.length_finRange]
+      exact i.isLt
+    simp only [arrange,List.getElem?_eq_getElem pos,Option.getD_some,List.getElem_map]
+    exact valid _
+  rw [jobList,ite_eq_left all]
+  change some (List.ofFn (PadTape.pads ∘ arrange x order)) = _
+  rw [← List.map_ofFn,arranged _ _ once,List.map_map,complete,List.map_append]
+  rfl
+
+abbrev SeriesView (Ω : Type) (n : ℕ) := Seed (Ω × Option (List Pads)) n
+
+def chronological (x : TapeSeed) : SeriesView Ω n := ((x.1.1,jobList x.1.2),x.2)
+
+end
+end v13_kernel

@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+def workerIndex (ty : UScalarTy) (i : ℕ) : UScalar ty := ⟨BitVec.ofNat _ i⟩
+
+theorem workerIndexExact {ty : UScalarTy} {i : ℕ} {j : UScalar ty} (h : j.val = i) :
+    workerIndex ty i = j := by
+  apply UScalar.eq_of_val_eq
+  rw [← h]
+  change (BitVec.ofNat _ j.bv.toNat).toNat = j.bv.toNat
+  rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt j.bv.isLt]
+
+def digestRow (f : Layer) (i : Fin n) := baseArray (f i.val)
+
+def HasLayer (height : ℕ) (f : Layer) (layer : Vec AuthHash) :=
+  layer.val = List.ofFn (digestRow (n := 2^height) f)
+
+def parentAt (ops : ForkOracle D) (domain : D) (level : U8)
+    (layer : Vec AuthHash) (i : ℕ) : Result AuthHash :=
+  match layer.val[2*i]?,layer.val[2*i+1]? with
+  | some left,some right => merkle.join ops domain level (workerIndex .U32 i) left right
+  | _,_ => fail .arrayOutOfBounds
+
+def orderedParents (ops : ForkOracle D) (domain : D) (level : U8)
+    (layer : Vec AuthHash) :=
+  orderedResults (layer.val.length / 2) (parentAt ops domain level layer)
+
+theorem HasLayer.length {h : ℕ} {f : Layer} {layer : Vec AuthHash} (a : HasLayer h f layer) :
+    layer.val.length = 2^h := by rw [a,List.length_ofFn]
+
+theorem HasLayer.atIndex {h : ℕ} {f : Layer} {layer : Vec AuthHash}
+    (a : HasLayer h f layer) (i : ℕ) (lt : i < 2^h) :
+    layer.val[i]? = some (baseArray (f i)) := by
+  rw [a,List.getElem?_ofFn,dite_eq_left lt]
+  rfl
+end
+end v13_kernel

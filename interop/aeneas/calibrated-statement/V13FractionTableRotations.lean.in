@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Dispatcher" => dispatchedEngine built cpu
+local notation "Engine" => pbsPlan built cpu Dispatcher
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+
+/-- Every rotation is recorded with its actual accumulator, state
+transition, selected key block and input and output digit buffers. -/
+inductive RotationLog (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (key : Key) (pair : Pair) (bs : Slice ProductPair) (save : Bool) :
+    List (Fin 728) → SavedState → pbs.State U64 → pbs.State U64 → List TableCall → Prop where
+  | nil (x : SavedState) (s : pbs.State U64) : RotationLog built cpu key pair bs save [] x s s []
+  | step {i t ts x s u z calls rest}
+      (visit : RotationVisits i pair built cpu key t bs save s u x calls)
+      (prior : PbsState save t.val s x)
+      (more : RotationLog built cpu key pair bs save ts (capture built cpu key pair x t) u z rest) :
+      RotationLog built cpu key pair bs save (t::ts) x s z (calls ++ rest)
+
+theorem PbsChain.visits {ts : List (Fin 728)}
+    (chain : PbsChain built cpu Dispatcher key pair bs save ts x s z) :
+    ∃ log, RotationLog built cpu key pair bs save ts x s z log ∧
+      NativeLog built cpu log (16*ts.length) (2*ts.length) := by
+  induction chain with
+  | nil => exact ⟨[],.nil _ _,by simpa using NativeLog.empty built cpu⟩
+  | step move prior _ ih =>
+    obtain ⟨log,path,cost⟩ := move.visits pair built cpu key
+    obtain ⟨more,rest,totals⟩ := ih
+    refine ⟨log++more,.step path prior rest,?_⟩
+    rw [List.length_cons,Nat.mul_succ,Nat.mul_succ,Nat.add_comm _ 16,Nat.add_comm _ 2]
+    exact cost.append built cpu totals
+
+end
+end v13_kernel

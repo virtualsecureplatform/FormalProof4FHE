@@ -1,0 +1,140 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (vs : Vec Four) (aux : Array U64 32768#usize) (start : Usize)
+
+inductive TerminalSteps : Vec TerminalSource → Usize → Vec TerminalSource → ℕ → Prop
+  | stop {a i} (halt : terminal_rows_loop.body vs aux start a i = ok (done a)) :
+      TerminalSteps a i a 0
+  | more {a i b j out n}
+      (step : terminal_rows_loop.body vs aux start a i = ok (cont (b,j)))
+      (tail : TerminalSteps b j out n) : TerminalSteps a i out (n+1)
+
+theorem terminalStepsRun {a i out n} (path : TerminalSteps vs aux start a i out n) :
+    terminal_rows_loop vs aux start a i = ok out := by
+  unfold terminal_rows_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem terminalRead (k : Usize) (lt : k.val < 32768) :
+    Array.index_usize aux k = ok (laneAt aux k.val) := by
+  have fit : k.val < aux.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨x,h,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec aux k fit)
+  rw [h,laneAt,List.getElem?_eq_getElem fit,Option.getD_some]
+
+private def terminalRow (i : ℕ) : TerminalSource :=
+  let j := start.val + 4*i
+  ⟨vs.val[i]?.getD (Array.repeat 4#usize 0#u64),
+    Array.make 4#usize [laneAt aux j,laneAt aux (j+1),laneAt aux (j+2),laneAt aux (j+3)]⟩
+
+private def terminalPrefix (n : ℕ) :=
+  List.ofFn fun i : Fin n => terminalRow vs aux start i.val
+
+private theorem terminalLoop (a : Vec TerminalSource) (i : Usize)
+    (room : start.val + 4*vs.val.length ≤ 32264)
+    (le : i.val ≤ vs.val.length) (prev : a.val = terminalPrefix vs aux start i.val) :
+    ∃ out, TerminalSteps vs aux start a i out (vs.val.length-i.val) ∧
+      out.val = terminalPrefix vs aux start vs.val.length := by
+  induction rem : vs.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = vs.val.length := by omega
+    have stop : ¬ i < Vec.len vs := Nat.not_lt.mpr eq.ge
+    rw [eq] at prev
+    exact ⟨a,.stop (by simp only [terminal_rows_loop.body,ite_eq_right stop]),prev⟩
+  | succ n ih =>
+    have lt : i.val < vs.val.length := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,mul,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change p.val = 4*i.val at vp
+    obtain ⟨j,add,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := start) (y := p) (by omega))
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec vs i lt)
+    obtain ⟨k1,e1,v1⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k1.val = j.val+1 at v1
+    obtain ⟨k2,e2,v2⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 2#usize) (by change j.val+2 ≤ _; omega))
+    change k2.val = j.val+2 at v2
+    obtain ⟨k3,e3,v3⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 3#usize) (by change j.val+3 ≤ _; omega))
+    change k3.val = j.val+3 at v3
+    have len := congrArg List.length prev
+    simp only [terminalPrefix,List.length_ofFn] at len
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists
+      (Vec.push_spec a (terminalRow vs aux start i.val) (by omega))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change k.val = i.val+1 at vk
+    have next : b.val = terminalPrefix vs aux start k.val := by
+      rw [hb,prev,vk,terminalPrefix,terminalPrefix,List.ofFn_succ',List.concat_eq_append]
+      rfl
+    obtain ⟨out,path,post⟩ := ih b k (by omega) next (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [terminal_rows_loop.body,ite_eq_left (show i < Vec.len vs from lt),
+      mul,add,Vec.index_slice_index,read,bind_tc_ok,e1,e2,e3,
+      terminalRead aux j (by omega),terminalRead aux k1 (by omega),
+      terminalRead aux k2 (by omega),terminalRead aux k3 (by omega),v1,v2,v3,vj,vp]
+    simp only [terminalRow,List.getElem?_eq_getElem lt,Option.getD_some] at push
+    rw [push]
+    simp only [ek,bind_tc_ok]
+
+theorem terminalRowsExact (room : start.val + 4*vs.val.length ≤ 32264) :
+    ∃ out, terminal_rows vs aux start = ok out ∧
+      TerminalSteps vs aux start (Vec.with_capacity _ (Vec.len vs)) 0#usize out vs.val.length ∧
+      ∃ len : out.val.length = vs.val.length, ∀ i : Fin vs.val.length,
+        (topVector id out len i).folded = topVector id vs rfl i ∧
+        ∀ j : Fin 4, laneAt (topVector id out len i).pads j.val =
+          laneAt aux (start.val + 4*i.val+j.val) := by
+  obtain ⟨out,path,post⟩ := terminalLoop vs aux start (Vec.with_capacity _ (Vec.len vs))
+    0#usize room (Nat.zero_le _) (by simp [terminalPrefix,Vec.with_capacity])
+  have len : out.val.length = vs.val.length := by rw [post,terminalPrefix,List.length_ofFn]
+  refine ⟨out,terminalStepsRun vs aux start path,path,len,?_⟩
+  intro i
+  have row : topVector id out len i = terminalRow vs aux start i.val := by
+    simp only [topVector,post,terminalPrefix,List.getElem_ofFn,id_eq]
+  rw [row]
+  constructor
+  · simp only [terminalRow,List.getElem?_eq_getElem i.isLt,Option.getD_some,topVector,id_eq]
+  · intro j
+    fin_cases j <;> rfl
+
+open WhirLookupRegistration (Setup)
+open WhirGkrTerminal (Data)
+open WhirHonestTerminalWriter (table)
+
+variable {s : Setup} {n m r : ℕ} (d : Data s) (width : d.shape.extra = 0)
+    (size : vs.val.length = d.bank.size) (a : WhirOtp.Memory)
+    (x : WhirHonestPointers.Plan s r) (c : WhirGkrLayout.Chain s n m)
+
+def TerminalValues :=
+  ∀ (i : Fin d.bank.size) (j : Fin 4), laneField (laneAt (topVector id vs size i) j.val) =
+    (WhirLiftSource.original c d).fold (table x d (d.bank.root i)) (Fin.cast (by rw [width]) j)
+
+def TerminalWork (rows : Vec TerminalSource) :=
+  TerminalSteps vs aux start (Vec.with_capacity _ (Vec.len vs)) 0#usize rows d.bank.size
+
+theorem terminalInputsExact (values : TerminalValues vs d width size x c)
+    (base : start.val = WhirGkrTerminal.start s)
+    (room : start.val + 4*d.bank.size ≤ 32264)
+    (source : ∀ j < 32768, laneField (laneAt aux j) = a j) :
+    ∃ rows, terminal_rows vs aux start = ok rows ∧ TerminalWork vs aux start d rows ∧
+      ∃ len : rows.val.length = d.bank.size,
+        TerminalFolded d width rows len x c ∧ TerminalPads d rows len a := by
+  obtain ⟨rows,run,path,len,h⟩ := terminalRowsExact vs aux start (by rw [size]; exact room)
+  refine ⟨rows,run,by unfold TerminalWork; rw [← size]; exact path,len.trans size,?_,?_⟩
+  · intro i j
+    have row := (h (Fin.cast size.symm i)).1
+    change (topVector id rows (len.trans size) i).folded = topVector id vs size i at row
+    rw [row]
+    exact values i j
+  · intro i j
+    have pad := (h (Fin.cast size.symm i)).2 j
+    change laneAt (topVector id rows (len.trans size) i).pads j.val =
+      laneAt aux (start.val + 4*i.val+j.val) at pad
+    rw [pad,source _ (by omega),terminalStartExact,base]
+
+end
+end v13_kernel

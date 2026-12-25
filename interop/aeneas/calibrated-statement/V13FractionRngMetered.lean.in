@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+local notation "Final" => ServiceConfig.bank c start out y
+
+open work (PrivateWork WorkBound)
+variable (w : ServiceWork) (retry : U64) (bill : PrivateWork)
+
+/-- One allowance for the actual trace and any specified number of
+additional complete or partial draw traces. No private lengths are
+placed in the public work counters. -/
+structure PrivateLedger (m : lanes.PrivateWords R) (traces : Fin n → List PrivateChunk)
+    (z : Sessions n) (w : ServiceWork) (events : List (SessionEvent n)) : Prop where
+  preparations : occupancy SessionState.proved z = sessionSum SessionEvent.proofs events
+  lower : 2334052 * sessionSum SessionEvent.proofs events ≤ consumedPrivate traces z
+  upper : consumedPrivate traces z ≤ 14004312 * sessionSum SessionEvent.proofs events
+  allowances : ∀ retry : U64, ∃ b, PrivateReport w retry b ∧
+    ∀ extra, Additional m extra → extra.length ≤ retry.val →
+      DrawAllowance (sessionSum SessionEvent.proofs events + extra.length)
+        (consumedPrivate traces z + (extra.map List.length).sum) b
+
+theorem HostExecution.privateLedger (provided : Supplied m start c.pads traces out)
+    (h : HostExecution c Drive host balance Initial fuel state l last y rem Final closed finish t count) :
+    PrivateLedger m traces y finish t := by
+  obtain ⟨lo,hi⟩ := Supplied.tally c m start traces out y provided
+  have prepared : occupancy SessionState.proved y = sessionSum SessionEvent.proofs t := by
+    have empty : occupancy SessionState.proved (fun _ : Fin n => .vacant) = 0 := by
+      simp [occupancy,SessionState.proved]
+    rw [(SessionHistory.tally c h.history).2,empty,Nat.zero_add]
+  rw [prepared] at lo hi
+  refine ⟨prepared,lo,hi,?_⟩
+  intro extra
+  obtain ⟨bill,ok⟩ := BudgetFits.privateReport finish extra (h.fits c Drive host finish)
+  exact ⟨bill,ok,PrivateReport.covers m finish extra bill ok _ _ h.capacity.1 hi⟩
+
+end
+end v13_kernel

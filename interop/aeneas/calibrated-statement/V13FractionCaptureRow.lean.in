@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+open WhirHonestMultiplicity (prepare setBlind)
+open WhirHonestEntries (row)
+open WhirGroupSlots (Row)
+open WhirLookupRegistration (Setup)
+
+variable (w : World) (fft : Row → FFTBackend) (v : Pads)
+
+/-- Outside the finite Rust buffer preserve the tail of the original
+pad. These cells are never addressed by the 32768-word kernels. -/
+def recoverHistogram (words : AuxWords) (tail : Memory) : Memory := fun i =>
+  if i < 32768 then unpackBank words i else tail i
+
+theorem recoverOutside (m tail : Memory) (keep : ∀ i, 32768 ≤ i → m i = tail i) :
+    recoverHistogram (bankMemory m 32768#usize) tail = m := by
+  funext i
+  by_cases h : i < 32768
+  · rw [recoverHistogram,ite_eq_left h]
+    exact unpackWithin m _ i h
+  · rw [recoverHistogram,ite_eq_right h,keep i (Nat.le_of_not_gt h)]
+
+theorem preserveTail {s : Setup} (data : WhirHonestEntries.Input s) (j : Fin 4)
+    (x : Memory) (off count : ℕ) (width : WhirLookupLayout.length s.keys ≤ 32768) :
+    recoverHistogram (bankMemory (prepare j x (row data x) off count) 32768#usize) data.tail =
+      prepare j x (row data x) off count := by
+  apply recoverOutside
+  intro i hi
+  have le := (WhirStageWeights.layout j).2.2
+  have no : ¬ (WhirStageWeights.blind j ≤ i ∧ i < WhirStageWeights.blind j + 4) := by omega
+  rw [prepare,setBlind,dite_eq_right no,row,WhirHonestCounts.memory,
+    dite_eq_right (Nat.not_lt_of_ge (width.trans hi))]
+
+end
+end v13_kernel

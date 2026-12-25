@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+def RepresentsRequest (r : ServiceRequest) : ClientRequest → Prop
+  | .typed v => v = r
+  | .encoded msg => msg.inputs = r.inputs ∧ msg.output = r.output ∧ ProperTransfer msg.fields r.fields
+
+/-- A positive public decision has a registered pair, a local issuance
+and a complete typed request that passed the retained checker. -/
+def BoundDecisionAt (v : Fin n → Stored) (db : Fin n → Option LocalJob) (j : Usize)
+    (cmd : Cmd ClientRequest) :=
+  ∃ i p s d entry r msg, j.val = (i : Fin n).val ∧ v i = some (p,s,d) ∧ db i = some entry ∧
+    cmd = .Submit msg ∧ RepresentsRequest r msg ∧ BoundDecision c i p s entry r
+
+theorem serviceIndexCast (eq : j.val = i.val) :
+    UScalar.cast .U64 j = c.id i := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_eq,c.idVal,eq]
+  exact Nat.mod_eq_of_lt (i.isLt.trans_le (c.fit.trans (by scalar_tac)))
+
+theorem CacheBinding.typed (h : CacheBinding c v db)
+    (selected : VerifiedSlot BackendAt Trusted (.Submit r) j v) :
+    BoundDecisionAt c v db j (.Submit (.typed r)) := by
+  obtain ⟨i,hj,q,p,s,d,choose,cell,inputs,passed⟩ := selected
+  cases choose
+  rw [serviceIndexCast c hj] at passed
+  obtain ⟨job,stored,yes⟩ := h.check c cell inputs passed
+  exact ⟨i,p,s,d,job,r,.typed r,hj,cell,stored,rfl,rfl,yes⟩
+
+theorem CacheBinding.encoded (h : CacheBinding c v db)
+    (selected : VerifiedSlot EncodedAt Trusted (.Submit req) j v) :
+    BoundDecisionAt c v db j (.Submit (.encoded req)) := by
+  obtain ⟨i,hj,q,p,s,d,choose,cell,inputs,passed⟩ := selected
+  cases choose
+  rw [serviceIndexCast c hj] at passed
+  change verify_installed (wireVerifier c.x.2 c.ha c.hg) (.Online (c.id i) s)
+    (verifierSlots c.small db) req = ok true at passed
+  by_cases valid : ∃ a, ProperTransfer req.fields a
+  · obtain ⟨fields,wire⟩ := valid
+    rw [wireInstalled _ _ _ _ _ _ _ _ _ wire] at passed
+    obtain ⟨job,stored,yes⟩ := h.check c (r := ⟨req.inputs,req.output,fields⟩) cell inputs passed
+    exact ⟨i,p,s,d,job,⟨req.inputs,req.output,fields⟩,.encoded req,hj,cell,stored,rfl,⟨rfl,rfl,wire⟩,yes⟩
+  rw [wireInstalledMalformed _ _ _ _ _ _ _ _ valid] at passed
+  cases passed
+end
+end v13_kernel

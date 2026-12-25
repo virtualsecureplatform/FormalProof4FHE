@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wireEmitBody (b : body.Body) (capacity : Usize)
+    (fit : (bodyBytes (bodyRep.read b)).length ≤ Usize.max) :
+    ∃ out, transport.body_bytes b capacity = ok out ∧
+      octets out.val = bodyBytes (bodyRep.read b) := by
+  let v := Vec.with_capacity U8 capacity
+  have bound : v.val.length + (bodyBytes (bodyRep.read b)).length ≤ Usize.max := by
+    change 0 + _ ≤ _
+    rwa [Nat.zero_add]
+  obtain ⟨out,run,bytes⟩ := (emitWirePutBody b).2 v bound
+  exact ⟨out,run,bytes⟩
+
+theorem wireBodyRoundtrip (b : body.Body) (capacity : Usize)
+    (fit : (bodyBytes (bodyRep.read b)).length ≤ Usize.max) :
+    ∃ out, transport.body_bytes b capacity = ok out ∧
+      transport.complete boundedStore (Vec.deref out) = ok (some b) := by
+  obtain ⟨out,run,bytes⟩ := wireEmitBody b capacity fit
+  exact ⟨out,run,((wireComplete boundedStoreEmpty _).some b).mpr bytes⟩
+
+end
+end v13_kernel

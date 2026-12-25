@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+
+open scoped Classical
+variable {b : U128} {credit rem : U128} {flags : Fin n → Bool}
+    {cmd : Cmd ClientRequest} {m : Cmd ServiceRequest} {size : Option Usize}
+    {acct : Account} {pairs : List Pair} {verdict : Bool}
+local notation "Rows" => verifierSlots (ServiceConfig.small c) v
+local notation "Online" => Domain.Online (ServiceConfig.id c i) s
+local notation "Public" => Prod.snd (ServiceConfig.x c)
+local notation "OnlineWorld" => tape Public Online
+
+
+variable {ticket : CheckTicket n} {tick : Option (CheckTicket n)} {ls : SeedLog}
+local notation "Selected" => selectedTicket db x j
+local notation "OpenAt" => TicketReady v db (ClientMemory.account x) j
+local notation "Total" => ServiceWork.submissions
+
+theorem selectedTicketExact (rows : x.records = Rows) :
+    Selected m = some ticket ↔ OpenAt m ticket := by
+  constructor
+  · intro picked
+    cases m with
+    | Register => cases picked
+    | Submit req =>
+      cases stop : x.account.stopped
+      case true => simp [selectedTicket,stop] at picked
+      cases paid : x.account.balance.checked_sub 110580000000001#u128 with
+      | none => simp [selectedTicket,stop,paid] at picked
+      | some rem =>
+        by_cases low : j.val < n
+        · let i : Fin n := ⟨j.val,low⟩
+          have slot := slotView (j := j) (i := i) c.small v rfl
+          cases cell : v i with
+          | none => simp [selectedTicket,stop,paid,low,rows,slot,cell] at picked
+          | some data =>
+            obtain ⟨p,s,d⟩ := data
+            cases job : db ⟨j.val,low⟩ with
+            | none => simp [selectedTicket,stop,paid,low,rows,slot,cell,job] at picked
+            | some e =>
+              simp [selectedTicket,stop,paid,low,rows,slot,cell,job] at picked
+              obtain ⟨same,rfl⟩ := picked
+              exact ⟨stop,⟨rem,paid⟩,rfl,rfl,cell,job,same⟩
+        simp [selectedTicket,stop,paid,low] at picked
+  rintro ⟨stop,⟨rem,paid⟩,index,rfl,cell,job,same⟩
+  have low : j.val < n := index ▸ ticket.index.isLt
+  have eq : (⟨j.val,low⟩ : Fin n) = ticket.index := Fin.ext index
+  simp [selectedTicket,stop,paid,low,rows,slotView c.small v index,cell,eq,job,same]
+end
+end v13_kernel

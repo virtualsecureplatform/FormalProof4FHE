@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+
+variable {A : Type} (prog : S → Instruction S A)
+    (contact : A → M → Result (Option S × M))
+    {first next : ℕ} {mid : S} {middle : M} {initial subtotal total : Ticks}
+    {left right : U128} {start finish : clock.Ticks}
+local notation "Play" => runClock key prog contact
+/-- A second horizon resumes at the previous return. A halt cannot
+be advanced, and a denial has no state from which to resume. -/
+theorem clockAppend
+    (before : Play first state initial device = ok (some mid,subtotal,middle))
+    (after : Play next mid subtotal middle = ok (answer,total,final)) :
+    Play (first + next) state initial device = ok (answer,total,final) := by
+  induction first generalizing state initial device with
+  | zero =>
+    rw [runClock] at before
+    cases Result.ok.inj before
+    rw [Nat.zero_add]; exact after
+  | succ fuel ih =>
+    rw [runClock] at before
+    rw [Nat.succ_add,runClock]
+    cases d : prog state with
+    | halt =>
+      rw [d] at before
+      cases Result.ok.inj before
+      cases next with
+      | zero => exact after
+      | succ k =>
+        rw [runClock,d] at after
+        exact after
+    | step z =>
+      rw [d] at before
+      exact ih before
+    | lookup q =>
+      rw [d] at before
+      exact ih before
+    | contact cmd =>
+      rw [d] at before
+      obtain ⟨⟨reply,m⟩,hit,tail⟩ := (returnedBind ..).mp before
+      simp only [hit,bind_tc_ok]
+      cases reply with
+      | none => cases (Prod.mk.inj (Result.ok.inj tail)).1
+      | some t => exact ih tail
+end
+end v13_kernel

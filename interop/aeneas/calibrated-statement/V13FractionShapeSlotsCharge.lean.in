@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open CachedFFT
+open SparseFFT (pad low high goldPair)
+noncomputable section
+
+theorem rowChargeSlots (batch : RowBatch) (k : Tree) (j : ℕ) :
+    rowCharge batch k j = rowSlots (batch.dispatch k j) (treeBits k - 2)
+      (treeBits k) (treeBitsFit k) := by
+  simp only [rowCharge,(runRowSlots _ _ _ _ _ _).1]
+
+theorem ProofBatch.cellSlots (batch : ProofBatch) (k : ProofLayer) (j : ℕ) :
+    batch.cell k j = rowSlots (batch.backend k j) k.domain k.bits k.small := by
+  simp only [cell,run,(runRowSlots _ _ _ _ _ _).1]
+
+/-- Key and packet tree prices are fixed for a given dispatch. -/
+def treeSlots (dispatch : FFTDispatch) (k : Tree) :=
+  ∑ i ∈ Finset.range (dimensions k).2.1,
+    rowSlots (dispatch k i) (treeBits k - 2) (treeBits k) (treeBitsFit k)
+
+def registrationSlots (dispatch : FFTDispatch) :=
+  treeSlots dispatch .Witness + treeSlots dispatch .Flags +
+    treeSlots dispatch .Coefficients + treeSlots dispatch .Borrows
+
+theorem treeChargeSlots (batch : RowBatch) (k : Tree) :
+    treeCharge batch k = treeSlots batch.dispatch k := by
+  simp only [treeCharge,rowChargeSlots,treeSlots]
+
+theorem packetChargeSlots (batch : RowBatch) :
+    packetCharge batch = registrationSlots batch.dispatch := by
+  simp only [packetCharge,treeChargeSlots,registrationSlots]
+
+def keyAndPacketsSlots (initial : FFTDispatch) (install : ℕ → FFTDispatch) (fresh : ℕ) :=
+  treeSlots initial .Blind + treeSlots initial .Switch +
+    (∑ j ∈ Finset.range fresh, registrationSlots (install j))
+
+theorem EncodingBatch.registryExact (enc : EncodingBatch) (fresh : ℕ) :
+    enc.registrySlots fresh =
+      keyAndPacketsSlots enc.setup.dispatch (fun i => (enc.registration i).dispatch) fresh := by
+  simp only [registrySlots,keyAndPacketsSlots,treeChargeSlots,packetChargeSlots]
+end
+end v13_kernel

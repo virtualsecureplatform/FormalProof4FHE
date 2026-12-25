@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+variable (a : RecordedClaims) (u : LiveResult) (g : Option GatePackage)
+    (o : OpenResult)
+local notation "I" => RecordedClaims.installed a
+local notation "V" => ActiveRows.data I
+
+set_option maxRecDepth 4096 in
+theorem gateBridge
+    (start : ∀ r : LinearWords, u = some r →
+      startRecorded w tmp I = ok (some (a,r)))
+    (linear : installedGate (E).live (E).domain (E).desc ((I).words 0) (I).gs.deref ((I).words 3)
+      (V).l (V).r u tmp.equality tmp.core = ok g)
+    (opened : installedOpen (E).live (E).domain (E).desc (V).p (V).l (V).r (V).pl (V).pr a.br a.ks
+      (V).rot (V).sw (I).gs.deref (I).words tmp.a tmp.b g = ok (some o)) :
+    ∃ mid proof, beginRecorded w tmp I = ok (some mid) ∧
+      proveRecorded w tmp mid = ok (some proof) ∧
+      openRecorded w tmp proof = ok (some (a,o)) := by
+  cases g with
+  | none => simp only [installedOpen,Result.ok.injEq,reduceCtorEq] at opened
+  | some g =>
+    cases u with
+    | none => simp only [installedGate,Result.ok.injEq,reduceCtorEq] at linear
+    | some r =>
+      obtain ⟨mid,first,rest⟩ := gateSplit w tmp a r g (by
+        simp only [gateRecorded,linear,bind_tc_ok]
+        rfl)
+      refine ⟨mid,_,?_,rest,?_⟩
+      · simp only [beginRecorded,start r rfl,bind_tc_ok]
+        exact first
+      · simp only [openRecorded,opened,bind_tc_ok]
+        rfl
+
+end
+end v13_kernel

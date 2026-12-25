@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftStart rightStart leftPad rightPad leftWidth rightWidth)
+open WhirNativeFractionGateOrder (position)
+open WhirNativeFractionEmptyGates (compiledGates vacant)
+open WhirGkrCircuit (Plan full allRows design)
+open WhirTopCircuit (base)
+open WhirAuxBuilder (installed_gate)
+open WhirGkrLayout (product gateRange gateAt)
+open WhirTopFraction (start masks)
+variable (p : NativePlan) (l r : FracResponse)
+local notation "RunAt" => InstalledCell (installedView l) (installedView r)
+local notation "Lft" => p.left
+local notation "Rgt" => p.right
+local notation "G" => compiledGates p
+
+
+variable (h : InstalledPlan p l r)
+local notation "BL" => installedView l
+local notation "BR" => installedView r
+local notation "Empty" => Vec.with_capacity lanes.Gate 1745#usize
+
+def installedTerms (gs : List lanes.Gate) : ℕ :=
+  (gs.map fun g => g.a.terms.val.length + g.b.terms.val.length).sum
+
+theorem installedTermCount (gs : List lanes.Gate) (n : ℕ) (len : gs.length = n)
+    (cost : ∀ i, (lt : i < n) →
+      let g := gs[i]'(by omega)
+      g.a.terms.val.length + g.b.terms.val.length = if i < 1625 then 8 else 0) :
+    installedTerms gs = 8 * min n 1625 := by
+  induction n generalizing gs with
+  | zero =>
+    rw [List.length_eq_zero_iff.mp len]; rfl
+  | succ n ih =>
+    let g := gs[n]'(by omega)
+    have pay := cost n (Nat.lt_succ_self _)
+    have init : (gs.take n).length = n := by rw [List.length_take,len,min_eq_left (by omega)]
+    have early : installedTerms (gs.take n) = 8 * min n 1625 := by
+      apply ih _ init
+      intro i lt
+      dsimp only
+      rw [List.getElem_take]
+      exact cost i (by omega)
+    have eq : gs.take n ++ [g] = gs := by
+      rw [← List.take_succ_eq_append_getElem (show n < gs.length by omega),←len,List.take_length]
+    have step : installedTerms gs =
+        installedTerms (gs.take n) + (g.a.terms.val.length + g.b.terms.val.length) := by
+      conv => lhs; rw [← eq]
+      simp only [installedTerms,List.map_append,List.sum_append,List.map_cons,List.map_nil,
+        List.sum_cons,List.sum_nil,Nat.add_zero]
+    rw [step,early]
+    change g.a.terms.val.length + g.b.terms.val.length = _ at pay
+    rw [pay]
+    split <;> omega
+
+theorem installedCost {v : Vec lanes.Gate} (run : InstalledBuild p l r v) :
+    installedTerms v.val = 13000 ∧ v.val.length = 1745 ∧
+      ((List.range v.val.length).filter (fun i => (addresses i).isSome)).length = 1625 := by
+  have len := run.entries.1
+  refine ⟨?_,len,by rw [len]; exact WhirNativeFractionGateProduct.price⟩
+  apply installedTermCount _ 1745 len
+  intro i lt
+  obtain ⟨g,get,_,a,b⟩ := run.entries.2 ⟨i,lt⟩ lt
+  change v.val[i]? = _ at get
+  rw [List.getElem?_eq_getElem (by omega)] at get
+  dsimp only
+  rw [Option.some.inj get,a,b]
+  split <;> rfl
+
+end
+end v13_kernel

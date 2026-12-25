@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireInspectExact (s : Slice U8) (v : body.Fields) :
+    wireInspect s = some v ↔ ProperTransfer s v := by
+  constructor
+  · intro ok
+    unfold wireInspect at ok
+    split at ok
+    · contradiction
+    · rename_i le
+      obtain ⟨⟨pre,suf⟩,head,ok⟩ := Option.bind_eq_some_iff.mp ok
+      dsimp only at ok
+      split at ok
+      · rename_i fit
+        obtain ⟨b,hb,rfl⟩ := Option.map_eq_some_iff.mp ok
+        have eq := (readSized_sound _ _ _ head).2
+        rw [sized,(wireReadBodyExact suf b).mp hb |>.2] at eq
+        refine ⟨Nat.le_of_not_lt le,?_⟩
+        rw [registeredFields,registeredWire]
+        change _ = littleEndian 8 (pre.map replayByte).length ++
+          octets (inspectedBytes pre fit).val ++ bodyBytes (bodyRep.read b)
+        rw [inspectedOctets,List.length_map]
+        exact eq
+      · contradiction
+  · rintro ⟨len,eq⟩
+    rw [registeredFields] at eq
+    have head := firstString (Vec.deref v.prefix) v.body
+    have small : (bodyBytes (bodyRep.read v.body)).length ≤ Usize.max := by
+      rw [registeredWire] at eq
+      have size := congrArg List.length eq
+      rw [List.length_append,octets,List.length_map] at size
+      exact le_trans (Nat.le_add_left _ _) (size.ge.trans s.property)
+    have read := (wireReadBodyExact _ v.body).mpr ⟨small,rfl⟩
+    have hp : (octets v.prefix.val).length ≤ Usize.max := by
+      rw [octets,List.length_map]
+      exact v.prefix.property
+    have copy : inspectedBytes (octets v.prefix.val) hp = v.prefix :=
+      Subtype.ext (octetsInj (inspectedOctets _ _))
+    unfold wireInspect
+    rw [ite_eq_right (Nat.not_lt.mpr len),eq,head]
+    simp only [Option.bind_eq_bind,Option.bind_some,read,Option.map_some]
+    change (if h : (octets v.prefix.val).length ≤ Usize.max then
+      some (body.Fields.mk (inspectedBytes _ h) v.body) else none) = _
+    rw [dite_eq_left hp,copy]
+
+end
+end v13_kernel

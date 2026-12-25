@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+open WhirNativeFractionExtension (lane)
+
+variable (l : Fin 4)
+/-- Only the live prefix of the gate output is passed to a folded
+commitment. The remaining scratch space may contain arbitrary cells. -/
+def columnPrefix (a : PackedWords) (n : Usize) : Slice Four :=
+  ⟨a.val.take n.val,by
+    rw [List.length_take]
+    exact (Nat.min_le_left _ _).trans (by scalar_tac)⟩
+
+theorem columnLength (a : PackedWords) (fit : n.val ≤ 32768) :
+    (columnPrefix a n).len = n := by
+  apply UScalar.eq_of_val_eq
+  change (a.val.take n.val).length = _
+  rw [List.length_take,a.property]
+  exact Nat.min_eq_left fit
+
+theorem readColumnPrefix (a : PackedWords) (fit : n.val ≤ 32768)
+    (i : Usize) (lt : i.val < n.val) :
+    Slice.index_usize (columnPrefix a n) i = Array.index_usize a i := by
+  have bound : i.val < a.val.length := by rw [a.property]; exact lt.trans_le fit
+  have li : i.val < (columnPrefix a n).val.length := by
+    change i.val < (columnPrefix a n).len.val
+    rwa [columnLength a fit]
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec _ _ li)
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i bound)
+  rw [read,get]
+  simp only [columnPrefix,List.getElem_take]
+end
+end v13_kernel

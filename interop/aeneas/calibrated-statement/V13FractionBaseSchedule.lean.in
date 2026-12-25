@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+
+def baseBlocks (a : Rows) := WhirHonestSource.blocks (generator 17) a baseHalf
+
+
+theorem baseComputes {w : World} {p : OracleProgram.Program Digest} {d : Digest} {n : ℕ}
+    (h : WhirHonestRootProgram.Computes w p d n) : value p w = d ∧ cost p w = n := h
+
+theorem baseSelected (w : World) (a : WhirGroupSlots.Blocks) (r : Row) :
+    value (selector standalone aux a r) w = WhirHonestLayout.tree standalone w aux a r ∧
+    cost (selector standalone aux a r) w = 65535 := by
+  have h := baseComputes (WhirHonestRootSelector.Row.exact_cost standalone aux a r w)
+  have flag : (standalone.width r).val = 1 ∧ (standalone.slot r).val = 0 := ⟨rfl,rfl⟩
+  simp only [WhirHonestRound.commitments,WhirHonestLayout.info,
+    WhirHonestRootSelector.Row.cost,flag.1,flag.2,ite_true,and_self] at h
+  exact h
+
+theorem baseSelector (w : World) (backend : FFTBackend) (a : Rows) (r : Row) :
+    value (selector standalone aux (baseBlocks a) r) w = baseTree w backend (a r) ∧
+    cost (selector standalone aux (baseBlocks a) r) w = 65535 := by
+  have h := baseSelected w (baseBlocks a) r
+  exact ⟨h.1.trans (baseTreeExact w backend a r).symm,h.2⟩
+def baseProgram (c : Case) (mem : Memory) (b d : Digest → Memory) :=
+  WhirHonestFourRoots.program standalone aux (baseBlocks (before mem 0 0))
+    (fun r => baseBlocks (sources c r mem (b r) (d r)))
+
+def baseDigests (w : World) (cpu : Row → FFTBackend) (c : Case) (mem : Memory)
+    (b d : Digest → Memory) : Roots :=
+  let r := baseTree w (cpu 0) mem
+  ![r,baseTree w (cpu 1) (b r),baseTree w (cpu 2) (d r),
+    baseTree w (cpu 3) (balanced (template c r) mem)]
+
+
+theorem baseReturn (w : World) (v : Roots) :
+    value (.pure v) w = v ∧ cost (.pure v) w = 0 := ⟨rfl,rfl⟩
+
+theorem baseCollect (w : World) (p : OracleProgram.Program Digest)
+    (q : Digest → Row → OracleProgram.Program Digest)
+    (a b c d : Digest)
+    (ha : value p w = a ∧ cost p w = 65535)
+    (hb : value (q a 1) w = b ∧ cost (q a 1) w = 65535)
+    (hc : value (q a 2) w = c ∧ cost (q a 2) w = 65535)
+    (hd : value (q a 3) w = d ∧ cost (q a 3) w = 65535) :
+    value (WhirHonestFourRoots.collect p q) w = ![a,b,c,d] ∧
+    cost (WhirHonestFourRoots.collect p q) w = 262140 := by
+  unfold WhirHonestFourRoots.collect
+  simp only [WhirHonestAdaptivePlan.result,charge,ha.1,ha.2,hb.1,hb.2,hc.1,hc.2,hd.1,hd.2,
+    (baseReturn w _).1,(baseReturn w _).2]
+  decide +kernel
+
+theorem baseSchedule (w : World) (cpu : Row → FFTBackend) (c : Case) (mem : Memory)
+    (b d : Digest → Memory) :
+    value (baseProgram c mem b d) w = baseDigests w cpu c mem b d ∧
+    cost (baseProgram c mem b d) w = 262140 := by
+  let r := baseTree w (cpu 0) mem
+  let rows := sources c r mem (b r) (d r)
+  exact baseCollect w _ _ r _ _ _ (baseSelector w (cpu 0) (before mem 0 0) 0)
+    (baseSelector w (cpu 1) rows 1) (baseSelector w (cpu 2) rows 2)
+    (baseSelector w (cpu 3) rows 3)
+
+end
+end v13_kernel

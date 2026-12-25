@@ -137,17 +137,17 @@ theorem opening_hits_lifetime (coins : Measure Tape) (dummy : Digest) :
         457 * (∫⁻ e, (paidWork ctx key decode a n e : ENNReal) ∂μ) + ∫⁻ e, openingExcess ctx key decode a n e ∂μ := by
       rw [←lintegral_const_mul' _ _ (by finiteness),←lintegral_add_left (f := fun e => 457 * (paidWork ctx key decode a n e : ENNReal)) (measurable_const.mul (workMeas n)) (openingExcess ctx key decode a n)]
       exact lintegral_mono (fun _ => le_add_tsub)
-    apply (ENNReal.tsum_le_tsum split).trans
+    apply (tsum_le_tsum split).trans
     rw [ENNReal.tsum_add,ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (workMeas n).aemeasurable)]
     exact add_le_add (mul_le_mul' le_rfl (lintegral_mono (paidWork_total ctx key decode a))) le_rfl
   have risk (n k) : μ (⋃ i : OpeningKind × Fin 4, openingHit ctx key decode a i.1 i.2 n k dummy) ≤
       openingRate * ∑' i : OpeningKind × Fin 4, μ (gate i.1 i.2 n k) := by
     apply (measure_iUnion_le _).trans
     rw [←ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum (fun i => opening_hit_rate ctx key decode a coins i.1 i.2 n k dummy)
+    exact tsum_le_tsum (fun i => opening_hit_rate ctx key decode a coins i.1 i.2 n k dummy)
   unfold openingHits
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun n => (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (risk n)))).trans
+  apply (tsum_le_tsum (fun n => (measure_iUnion_le _).trans (tsum_le_tsum (risk n)))).trans
   simp_rw [ENNReal.tsum_mul_left,count]
   apply (mul_le_mul' le_rfl total).trans
   rw [mul_add,←mul_assoc]

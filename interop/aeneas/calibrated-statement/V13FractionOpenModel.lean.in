@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+abbrev BetaResult := MatrixCells × Vec U8 × Four × Usize
+
+/-- On success both long vectors remain borrowed from the same invocation. -/
+structure OpenResult where
+  earlier : GatePackage
+  aux : PackedWords
+  gate : PackedWords
+  cross : MatrixCells
+  post : Vec U8
+  beta : Four
+  trials : Usize
+
+def finishOpen (o : GatePackage) (u v : PackedWords)
+    (out : Result (Option BetaResult)) : Result (Option OpenResult) := do
+  let some (x,post,beta,trials) ← out | ok none
+  if post.val.length ≠ 39406 then return none
+  ok (some ⟨o,u,v,x,post,beta,trials⟩)
+
+def matrixOpen {D S : Type} (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (o : GatePackage) (rows : Fin 4 → AuxWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize) (u v : PackedWords) :=
+  finishOpen o u v (betaExecution ops domain desc 9#usize o.body.post o.body.trials
+    (lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3) u br ks v))
+
+def installedOpen {D S : Type} (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (p : Pair) (l r : FracResponse) (pl pr : SampledStage)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize) (u : SM) (v : TM)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+    (o : Option GatePackage) : Result (Option OpenResult) := do
+  let some pkg := o | ok none
+  let some aux ← auxiliaryColumn p l r pl pr br ks u v pkg.linear | ok none
+  compactStage gs pkg.body.weights pkg.body.trace.z aux pkg.column pkg.body.root left right
+    (matrixOpen ops domain desc pkg rows br ks)
+
+end
+end v13_kernel

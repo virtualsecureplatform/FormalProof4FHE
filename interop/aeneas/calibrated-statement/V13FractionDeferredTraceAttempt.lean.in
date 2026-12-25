@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open control (Capped ProofCoins Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {K R : Type} [DecidableEq K] (m : lanes.PrivateWords R) (which : Fin n → K)
+    (initial : K → R) (events : List (Sum Pair (LocalTry n)))
+    {jobs : List (LocalTry n)} {chunks : List (K × List PrivateChunk)} {finish : K → R}
+local notation "Work" => Sum Pair (LocalTry n)
+
+variable {A M B : Type} (stages : RegisteredStages (A × ProofCoins) M B) (input : A)
+    (j : LocalTry n) {xs : List PrivateChunk} {after : R}
+local notation "Here" => which (LocalTry.index j)
+
+theorem skippedEvaluation
+    (empty : SampledCoins m (initial Here) xs after none) :
+    pbsSelection m which initial (.inr j) = (Function.update initial Here after,[]) ∧
+    control.sampled_attempt (wordSource m) stages (initial Here) input = ok (none,after) := by
+  simp only [pbsSelection,control.sampled_attempt,empty.extracted,bind_tc_ok,and_self]
+
+theorem startedEvaluation {coins : ProofCoins}
+    (draw : SampledCoins m (initial Here) xs after (some coins)) :
+    pbsSelection m which initial (.inr j) = (Function.update initial Here after,[j.pair]) ∧
+    control.sampled_attempt (wordSource m) stages (initial Here) input =
+      (do let out ← control.attempt stages (input,coins)
+          ok (out,after)) := by
+  simp only [pbsSelection,control.sampled_attempt,draw.extracted,bind_tc_ok,and_self]
+end
+end v13_kernel

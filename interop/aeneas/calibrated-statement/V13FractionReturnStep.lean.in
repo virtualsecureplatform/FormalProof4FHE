@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {acct next : Account} {small : n ≤ Usize.max}
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+local notation "Records" => verifierSlots small v
+variable {answer : Option (U128 × Reply)} {old current : Option (P × Bytes32 × D)}
+    {ans : Option Reply} {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
+
+def KeepsEntries (before after : Fin n → Option V) :=
+  ∀ i val, before i = some val → after i = some val
+
+theorem KeepsEntries.refl (v : Fin n → Option V) : KeepsEntries v v :=
+  fun _ _ h => h
+
+theorem KeepsEntries.cell {v : Fin n → Option V} {i : Fin n} {item : Option V}
+    (keep : ∀ val, v i = some val → item = some val) :
+    KeepsEntries v (Function.update v i item) := by
+  intro j x h
+  by_cases e : j = i
+  · subst j
+    rw [Function.update_self]
+    exact keep x h
+  rw [Function.update_of_ne e]
+  exact h
+
+def VerifiedCell (old : Option (P × Bytes32 × D)) :=
+  ∃ req p s d, m = .Submit req ∧ old = some (p,s,d) ∧
+    be.matches_pair key p req = ok true ∧ be.verify key (.Online idx s) p d req = ok true
+
+theorem stepRetains
+    (run : step be key credit idx salt old m = ok (answer,current)) :
+    (∀ x, old = some x → current = some x) ∧
+    (∀ left, answer = some (left,.Decision true) → VerifiedCell be key m idx old) := by
+  cases m with
+  | Register pair =>
+    cases paid : credit.checked_sub 2#u128 with
+    | none =>
+      simp only [step,lift,paid,bind_tc_ok,Result.ok.injEq] at run
+      cases run
+      exact ⟨fun _ h => h,fun _ h => by cases h⟩
+    | some rem =>
+      cases old with
+      | none =>
+        simp only [step,lift,paid,bind_tc_ok] at run
+        obtain ⟨_,_,eq⟩ := (returnedBind ..).mp run
+        cases Result.ok.inj eq
+        exact ⟨fun _ h => (by cases h),fun _ h => by cases h⟩
+      | some v =>
+        simp only [step,lift,paid,bind_tc_ok,Result.ok.injEq] at run
+        cases run
+        exact ⟨fun _ h => h,fun _ h => by cases h⟩
+  | Submit req =>
+    cases paid : credit.checked_sub 110580000000001#u128 with
+    | none =>
+      simp only [step,lift,paid,bind_tc_ok,Result.ok.injEq] at run
+      cases run
+      exact ⟨fun _ h => h,fun _ h => by cases h⟩
+    | some rem =>
+      cases old with
+      | none =>
+        simp only [step,lift,paid,bind_tc_ok,Result.ok.injEq] at run
+        cases run
+        exact ⟨fun _ h => h,fun _ h => by cases h⟩
+      | some val =>
+        obtain ⟨p,s,d⟩ := val
+        simp only [step,lift,paid,bind_tc_ok] at run
+        obtain ⟨bit,matchesAt,h⟩ := (returnedBind ..).mp run
+        cases bit
+        · cases Result.ok.inj h
+          exact ⟨fun _ h => h,fun _ h => by cases h⟩
+        obtain ⟨accepted,checked,h⟩ := (returnedBind ..).mp h
+        cases Result.ok.inj h
+        refine ⟨fun _ h => h,?_⟩
+        intro left eq
+        cases eq
+        exact ⟨req,p,s,d,rfl,rfl,matchesAt,checked⟩
+end
+end v13_kernel

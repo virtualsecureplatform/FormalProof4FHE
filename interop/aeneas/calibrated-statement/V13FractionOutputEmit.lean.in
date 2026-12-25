@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (be : Row → FFTBackend) (a : Rows) (mf : MaskFFT) (m : Memory)
+
+def emitStage (N : Usize) (x : PackedShift N.val T) : Result (body.Stage N) :=
+  let n := x.answers.nonce
+  let r := n.evaluation.root
+  whir_stage (stageArray (N := N) r.checks) (baseArray r.digest) n.evaluation.point.evaluation n.id
+
+def openedAfter (s : RoundShape b k d t) (depth : Usize) (le : depth.val ≤ 15)
+    (x : PackedShift k s.T) (draws : Array Usize T) :=
+  emitExtension w mf s.height s.step s.tag s.fit s.span s.slots (depth := depth) le
+    (foldedCells x.answers.nonce.evaluation.root.checks.dst.coeff) draws
+
+def emitProof (packed : RetainedFinal) : Result body.Proof := do
+  let first := packed.rounds.first
+  let second := packed.rounds.second
+  let third := packed.rounds.third
+  let last := packed.last
+  let p1 ← emitBasePaths w be a mf m first.answers.positions
+  let p2 ← openedAfter w mf shape1 13#usize (by decide) first second.answers.positions
+  let p3 ← openedAfter w mf shape2 12#usize (by decide) second third.answers.positions
+  let p4 ← openedAfter w mf shape3 13#usize (by decide) third last.selected
+  let one ← emitStage 2#usize first
+  let two ← emitStage 3#usize second
+  let three ← emitStage 3#usize third
+  return ⟨one,two,three,last.packet.checks 0,p1,p2,p3,
+    ⟨first64 last.packet.dst.coeff,last.id,p4⟩⟩
+
+end
+end v13_kernel

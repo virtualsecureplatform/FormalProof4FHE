@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Slot" => ServiceConfig.id c (LocalTry.index job)
+local notation "Salt" => LocalTry.salt job
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+local notation "PairAt" => LocalTry.pair job
+local notation "Registered" => LocalTry.packet job
+local notation "World" => miningTape c job
+local notation "Driver" => reuseDriver Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Oracles" => packetEvents Trusted PairAt v World Registered
+local notation "Run" => reusePacket Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Begin" => recordSource Trusted PairAt
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst Registered))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst Registered)))) v Built Cpu World (Prod.snd Registered) tmp
+local notation "Emit" => publishStored World tmp Slot Salt
+
+local notation "Made" => Installer.make Serial a Slot PairAt Salt Registered
+
+theorem AttemptWords.execute (h : AttemptWords c tmp dst m a job xs b) :
+    Made = ok (job.result,b) := by
+  obtain ⟨sample,draw,spec⟩ := h
+  simp only [ServiceConfig.straight,ServiceConfig.provingKey,draw.extracted,bind_tc_ok]
+  cases sample with
+  | none =>
+    change job.result = none at spec
+    rw [spec]
+  | some v =>
+    have done := (attemptOutcomeExact c tmp dst job (ProofCoins.asPads v) job.result).mpr spec
+    rw [miningTape] at done
+    simp only [done,bind_tc_ok]
+
+include total in
+theorem ServiceConfig.attemptWords :
+    Made = ok (job.result,b) ↔ ∃ ys, AttemptWords c tmp dst m a job ys b := by
+  refine ⟨?_,fun ⟨_,h⟩ => h.execute c tmp dst m⟩
+  intro run
+  obtain ⟨ys,r,w,draw⟩ := sampledCoins m a total
+  simp only [straight,provingKey,draw.extracted,bind_tc_ok] at run
+  cases w with
+  | none =>
+    obtain ⟨no,rfl⟩ := Prod.mk.inj (Result.ok.inj run)
+    exact ⟨ys,none,draw,no.symm⟩
+  | some v =>
+    obtain ⟨out,call,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj eq)
+    exact ⟨ys,some v,draw,
+      (attemptOutcomeExact c tmp dst job (ProofCoins.asPads v) job.result).mp call⟩
+
+end
+end v13_kernel

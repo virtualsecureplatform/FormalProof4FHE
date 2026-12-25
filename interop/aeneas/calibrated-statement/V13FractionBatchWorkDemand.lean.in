@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+theorem batchCommand (st : BatchState) :
+    batchDecode Q st = .Halt ∨ ∃ q, batchDecode Q st = .Issue q := by
+  unfold batchDecode
+  cases st.phase with
+  | Failed => exact Or.inl rfl
+  | Prepare => exact Or.inr ⟨_,rfl⟩
+  | Register =>
+    simp only [batchRegister]
+    split
+    · exact Or.inl rfl
+    cases batchRecord st.«at».rest with
+    | none => exact Or.inl rfl
+    | some w =>
+      cases w
+      simp only
+      split
+      · exact Or.inr ⟨_,rfl⟩
+      exact Or.inl rfl
+  | Submit msg =>
+    simp only [batchSubmit]
+    cases batchRecord st.«at».rest with
+    | none => exact Or.inl rfl
+    | some w =>
+      cases w
+      cases batchEncode msg.proof
+      · exact Or.inl rfl
+      exact Or.inr ⟨_,rfl⟩
+
+theorem batchLift (st : BatchState) :
+    (client) st = .halt ∨ ∃ q, (client) st = .contact q := by
+  unfold liftInstruction
+  obtain done|⟨q,sent⟩ := batchCommand Q st
+  · rw [done]; exact Or.inl rfl
+  rw [sent]; exact Or.inr ⟨q,rfl⟩
+
+/-- Replay the variable inspection charges only for decodes reached by
+the real endpoint, including a final failed instruction or denial. -/
+def batchDemand (ep : clock.Endpoint E PacketWords) : ℕ → BatchState → E → ℕ
+  | 0,_,_ => 0
+  | k+1,st,device =>
+    batchInspect st + match (client) st with
+    | .contact q =>
+      match payloadContact batchResume ep q device with
+      | .ok ((some after,mid),_) => batchDemand ep k after mid
+      | _ => 0
+    | _ => 0
+
+def batchCarry (k ran : ℕ) (result : Option BatchState) : ℕ :=
+  if ran = k then (result.map batchPending).getD 0 else 0
+
+theorem batchCarrySucc (k n : ℕ) :
+    batchCarry (k+1) (n+1) reply = batchCarry k n reply := by
+  simp only [batchCarry,Nat.succ.injEq]
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def wireThen (r : WireReader A) (k : A → WireReader B) : WireReader B := fun s => do
+  match ← r s with
+  | none => ok none
+  | some (a,t) => k a t
+
+theorem ReadsAt.reject {s : Slice U8} {p : A → Prop} {f : A → Input}
+    (contra : ∀ a, p a → ∀ t : Slice U8, octets s.val ≠ f a ++ octets t.val) :
+    ReadsAt s (ok none) p f := by
+  refine ⟨none,rfl,fun a t => ⟨nofun,fun ⟨v,e⟩ => (contra a v t e).elim⟩⟩
+
+theorem ReadsAt.finish {s : Slice U8} {p : A → Prop} (v : A) (eq : ∀ a, p a ↔ v = a) :
+    ReadsAt s (ok (some (v,s))) p (fun _ => []) := by
+  refine ⟨_,rfl,fun a t => ?_⟩
+  rw [eq]
+  constructor
+  · rintro h
+    cases h
+    exact ⟨rfl,rfl⟩
+  · rintro ⟨rfl,h⟩
+    have ht : s = t := Subtype.ext (octetsInj h)
+    rw [ht]
+
+/-- Read the next component and keep the association between already
+parsed values and the corresponding projections of the final record. -/
+theorem ReadsAt.field {r : WireReader A} {s : Slice U8} {k : A → WireReader B}
+    {p : B → Prop} {f : A → Input} {g : B → Input} (h : ReadsWire r f) (get : B → A)
+    (rest : ∀ a u, ReadsAt u (k a u) (fun b => p b ∧ get b = a) g) :
+    ReadsAt s (wireThen r k s) p (fun b => f (get b) ++ g b) := by
+  obtain ⟨y,e,q⟩ := h.total s
+  unfold wireThen
+  simp only [e,bind_tc_ok]
+  cases y with
+  | none =>
+    apply ReadsAt.reject
+    intro b _ t bad
+    rw [List.append_assoc] at bad
+    obtain ⟨u,hu⟩ := wireSuffix bad
+    cases (q (get b) u).mpr (by rw [bad,hu])
+  | some val =>
+    obtain ⟨a,u⟩ := val
+    obtain ⟨z,kz,hz⟩ := rest a u
+    refine ⟨z,kz,fun b t => ?_⟩
+    rw [hz,List.append_assoc]
+    constructor
+    · rintro ⟨⟨hb,ha⟩,ht⟩
+      exact ⟨hb,by rw [(q a u).mp rfl,ha,ht]⟩
+    · rintro ⟨hb,ht⟩
+      obtain ⟨v,hv⟩ := wireSuffix ht
+      have same := (q (get b) v).mpr (by rw [ht,hv])
+      cases same
+      exact ⟨⟨hb,rfl⟩,hv⟩
+end
+end v13_kernel

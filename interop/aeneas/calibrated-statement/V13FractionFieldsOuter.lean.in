@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestCommitPlan (Fields Gap)
+open WhirMultiplicity (Body)
+open WhirProofLoop (Proof)
+open WhirForkVerifier (Wire)
+
+/-- Retain only the public components of the pre-sumcheck cursor. -/
+structure SentHead where
+  prior : Vec U8
+  gates : body.Gate
+  cross : Array Four 12#usize
+  groups : Array body.Descriptor 4#usize
+  root : AuthHash
+  mask : Four
+
+variable (s : SentHead) (a : body.Proof)
+
+def SentHead.message : body.Fields :=
+  ⟨s.prior,⟨s.gates,s.cross,s.groups,0#u16,s.root,s.mask,a⟩⟩
+
+def SentHead.payload (p : Proof) : Body 11 :=
+  ⟨gateRep.read s.gates, (arrayRep 12#usize scalarRep).read s.cross,
+    (arrayRep 4#usize descriptorRep).read s.groups, fun _ _ => false, hashRep.read s.root,
+    scalarRep.read s.mask,p⟩
+
+theorem SentHead.emit : whir_fields s.prior s.gates s.cross s.groups s.root s.mask a.initial a.second
+    a.third a.terminal a.first_path a.second_path a.third_path a.last.poly a.last.nonce
+    a.last.opening = .ok (s.message a) := rfl
+
+theorem SentHead.noFlags : flagsRep.read 0#u16 = fun _ _ => false := by
+  funext i j
+  change (0 : BitVec 16).getLsbD _ = false
+  simp
+
+theorem SentHead.read :
+    bodyRep.read (s.message a).body = s.payload (proofRep.read a) := by
+  unfold SentHead.payload
+  rw [← SentHead.noFlags]
+  rfl
+
+theorem SentHead.recover {prior : Gap} (h : unpackGap s.prior = some prior) :
+    decodeFields rfl rfl (s.message a) =
+      some (profileFields rfl rfl prior (s.payload (proofRep.read a))) := by
+  unfold decodeFields
+  rw [s.read]
+  change Option.map _ (unpackGap s.prior) = _
+  rw [h]
+  rfl
+
+theorem SentHead.bytes :
+    (fieldsBytes (s.message a)).length =
+      5682 + s.prior.val.length + variableBytes (proofRep.read a) := fieldsBytesExact _
+
+
+end
+end v13_kernel

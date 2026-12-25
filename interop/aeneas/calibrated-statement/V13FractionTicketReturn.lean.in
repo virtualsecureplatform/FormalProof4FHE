@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Installer Capped)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V : Type} (small : n ≤ Usize.max) (used : Fin n → Bool)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+    (maker : Installer T P D Q V) (pair : P) (salt : Bytes32) (packet : D)
+    (left : U64) (state after : T) (result : Option (Q × V))
+local notation "Flags" => fracVector used small
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+
+local notation "At" => tickets small used left state
+local notation "Apply" => Installer.make (limited maker) At idx pair salt packet
+local notation "Exec" => Installer.make maker state idx pair salt packet
+
+include hi in
+/-- Inversion of a returning invocation. Exhaustion skips the inner
+operation. Every other path charges one ticket before it returns,
+including when the inner result is empty. -/
+theorem ticketReturned {next : Capped T} (run : Apply = ok (result,next)) :
+    (result = none ∧ next = At ∧ used i = true ∧ left = 0#u64) ∨
+    ∃ t, ∃ rem : U64, Exec = ok (result,t) ∧ next = tickets small (Function.update used i true) rem t ∧
+      rem.val ≤ left.val ∧
+      activeCount (Function.update used i true) + left.val = activeCount used + rem.val + 1 := by
+  obtain ⟨same,low,read,write⟩ := ticketIndex small used i idx hi
+  cases hit : used i
+  · simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+      Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+      bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right low,Vec.index_slice_index,
+      read,hit,Vec.index_mut_slice_index,write,ticketSet small used i idx hi] at run
+    obtain ⟨⟨o,t⟩,made,eq⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj eq
+    exact .inr ⟨t,left,made,rfl,le_rfl,by rw [activeAdd hit]; omega⟩
+  · by_cases zero : left = 0#u64
+    · rw [ticketDenied small used i idx hi maker pair salt packet left state hit zero] at run
+      cases Result.ok.inj run
+      exact .inl ⟨rfl,rfl,rfl,zero⟩
+    · have live : 0 < left.val := by scalar_tac
+      obtain ⟨rem,dec,price⟩ := WP.spec_imp_exists (U64.sub_spec (x := left) (y := 1#u64) live)
+      simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+        Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+        bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right low,Vec.index_slice_index,
+        read,hit,ite_true,ite_eq_right zero,dec] at run
+      obtain ⟨⟨o,t⟩,made,eq⟩ := (returnedBind ..).mp run
+      cases Result.ok.inj eq
+      have eq : Function.update used i true = used := by rw [← hit,Function.update_eq_self]
+      exact .inr ⟨t,rem,made,by rw [eq]; rfl,by scalar_tac,by rw [eq]; scalar_tac⟩
+
+end
+end v13_kernel

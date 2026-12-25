@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+def chargedShift : Charged (attempts.val • unitLimit .scalar) (ShiftAnswer G) :=
+  Charged.repeatLoop _ _ (debitShiftRank live test d desc fuel cap table y)
+    (input,attempts,spent)
+
+theorem chargedShiftRun :
+    (chargedShift live test d desc fuel cap table y input attempts spent).run =
+      live_shift live test d input desc fuel attempts table y spent := by
+  unfold live_shift live_shift_loop
+  change loop (fun i => (debitShift live test d desc fuel cap table y i).run) _ = _
+  congr 1
+
+def tableLimit (attempts : Usize) : OracleLimits :=
+  unitLimit .scalar + attempts.val • unitLimit .scalar
+
+def chargedTable :
+    Charged (tableLimit attempts) (Option (Vec U8 × Four × Four × G × Usize)) :=
+  Charged.after (lift (Array.to_slice
+  (Array.make 30#usize [
+    101#u8, 120#u8, 116#u8, 101#u8, 110#u8, 115#u8, 105#u8, 111#u8, 110#u8,
+    32#u8, 116#u8, 117#u8, 112#u8, 108#u8, 101#u8, 32#u8, 104#u8, 97#u8,
+    115#u8, 104#u8, 32#u8, 99#u8, 104#u8, 97#u8, 108#u8, 108#u8, 101#u8,
+    110#u8, 103#u8, 101#u8
+    ]))) fun label =>
+    (chargedScalar live d label fuel input desc cap).inspect (ok none) fun val =>
+      let (buf,u,first) := val
+      (chargedShift live test d desc fuel cap table u buf attempts first).inspectLast
+        (ok none) fun t =>
+          let (post,z,group,n) := t
+          ok (some (post,u,z,group,n))
+
+theorem chargedTableRun :
+    (chargedTable live test d desc fuel cap table input attempts).run =
+      live_table live test d input desc fuel attempts table := by
+  simp only [chargedTable,Charged.after,Charged.reserve,Charged.step,Charged.optionAt,
+    Charged.inspect,Charged.inspectLast,Charged.endWith,Charged.liftRun,chargedScalarRun,
+    chargedShiftRun,live_table]
+  apply stepEq
+  intro s _
+  apply stepEq
+  rintro (_|_) _
+  · rfl
+  apply stepEq
+  rintro (_|_) _ <;> rfl
+
+end
+end v13_kernel

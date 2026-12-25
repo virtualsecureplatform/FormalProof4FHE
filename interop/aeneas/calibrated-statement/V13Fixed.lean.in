@@ -1,0 +1,149 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirJointSource (Values)
+open lift_budget
+noncomputable section
+
+variable {S : Type} {N : Usize} {r : ℕ} (m : lanes.StageRead S) (s : S) (rot : Bool)
+
+inductive ProjectPath : Array U64 N → Usize → Array U64 N → ℕ → Prop
+  | stop {v i} (halt : lanes.project_loop.body m s rot v i = ok (done v)) :
+      ProjectPath v i v 0
+  | more {v i u j out n}
+      (step : lanes.project_loop.body m s rot v i = ok (cont (u,j)))
+      (tail : ProjectPath u j out n) : ProjectPath v i out (n+1)
+
+theorem projectPathRun {v out : Array U64 N} {i : Usize} {n : ℕ}
+    (path : ProjectPath m s rot v i out n) :
+    lanes.project_loop m s rot v i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.project_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.project_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable (q : WhirStageRows.Query 0) (src : Values r)
+
+private def Projected (v : Array U64 N) (n : ℕ) :=
+  ∀ (j : Fin r) (k : Fin 4), laneField (laneAt v (j.val*4+k.val)) =
+    if j.val < n ∧ k = 0 then src j 0 else 0
+
+private theorem projectLoop (width : N.val = r*4) (origin : FirstProjection q.xs)
+    (read : ∀ (u : Usize) (i : Fin r), u.val = i.val →
+       ∃ w, lanes.source_word m s rot u 0#usize = ok w ∧ laneField w = src i 0)
+    (v : Array U64 N) (i : Usize) (le : i.val ≤ r) (prev : Projected src v i.val) :
+    ∃ out, ProjectPath m s rot v i out (r-i.val) ∧ FoldedLanes q src out := by
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec N (y := 4#usize) (by decide))
+  change d.val = N.val/4 at vd
+  induction rem : r-i.val generalizing v i with
+  | zero =>
+    have stop : ¬ i < d := by change ¬ i.val < d.val; omega
+    refine ⟨v,.stop ?_,?_⟩
+    · simp only [lanes.project_loop.body,ed,bind_tc_ok,ite_eq_right stop]
+    intro j k
+    rw [prev j k,origin]
+    simp only [show j.val < i.val by omega,true_and]
+    rfl
+  | succ n ih =>
+    have lt : i < d := by change i.val < d.val; omega
+    have bound : N.val ≤ Usize.max := by scalar_tac
+    let j : Fin r := ⟨i.val,by omega⟩
+    obtain ⟨x,ex,hx⟩ := read i j rfl
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change a.val = 4*i.val at va
+    have fit : a.val < v.val.length := by rw [Array.length_eq]; omega
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec v a x fit)
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change next.val = i.val+1 at vn
+    have inv : Projected src (v.set a x) next.val := by
+      intro l k
+      rw [laneAt,Array.set_val_eq,List.getElem?_set]
+      by_cases same : a.val = l.val*4+k.val
+      · have eq : l = j := Fin.ext (by dsimp only [j]; omega)
+        have z : k = 0 := Fin.ext (by change k.val = 0; omega)
+        rw [ite_eq_left same,ite_eq_left fit,
+          Option.getD_some,ite_eq_left (And.intro (by omega) z),eq,hx]
+      rw [ite_eq_right same]
+      have iff : (l.val < next.val ∧ k = 0) ↔ (l.val < i.val ∧ k = 0) := by
+        have : k = 0 ↔ k.val = 0 := Fin.ext_iff
+        omega
+      simp only [iff]
+      exact prev l k
+    obtain ⟨out,tail,post⟩ := ih _ next (by omega) inv (by omega)
+    refine ⟨out,.more ?_ tail,post⟩
+    simp only [lanes.project_loop.body,ed,bind_tc_ok,ite_eq_left lt,ex,ea,eu,en]
+
+def ProjectWork (out : Array U64 N) (reads : ℕ) :=
+  ProjectPath m s rot (Array.repeat N 0#u64) 0#usize out reads
+
+theorem projectExact (width : N.val = r*4) (origin : FirstProjection q.xs)
+    (count : Usize) (pos : 0 < count.val) (read : ReadsStage m s rot count src) :
+    ∃ out, lanes.project N m s rot = ok out ∧ ProjectWork m s rot out r ∧
+      FoldedLanes q src out := by
+  have init : Projected src (Array.repeat N 0#u64) 0 := by
+    intro j k
+    have lt : j.val*4+k.val < N.val := by omega
+    simp only [laneAt,Array.repeat,List.getElem?_replicate,ite_eq_left lt,Option.getD_some,
+      Nat.not_lt_zero,false_and,ite_false]
+    exact Nat.cast_zero
+  obtain ⟨out,path,post⟩ := projectLoop m s rot q src width origin
+    (fun u i hu => read u 0#usize i hu (by change 0 < _; omega))
+    (Array.repeat N 0#u64) 0#usize (Nat.zero_le _) init
+  exact ⟨out,projectPathRun m s rot path,path,post⟩
+
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Protocol (Pads Pair job)
+open NativeRootMessage (Digest)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (coins : Pads)
+    (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+
+def FixedStages (memory : AuxWords) :=
+  ∃ lp rp buf l r, JobPads memory p coins lp rp ∧
+    blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+    lanes.rotation_projection (traceRead built cpu t p) buf = ok l ∧
+    ProjectWork (traceRead built cpu t p) buf true l 186 ∧
+    lanes.switching_projection (traceRead built cpu t p) buf = ok r ∧
+    ProjectWork (traceRead built cpu t p) buf false r 25 ∧
+    FoldedLanes (rotationQuery a b) (WhirHonestNativePhysical.rows t p.1 p.2) l ∧
+    FoldedLanes (switchingQuery a b) (WhirHonestNativeRegistry.smallRows t p.1 p.2) r ∧
+    NativeReplay WhirHonestNativeBook.left (rotationQuery a b)
+      (WhirHonestNativePhysical.rows t p.1 p.2) (job coins p).mem
+      (masked_rotation_stage l lp) 263689 ∧
+    NativeReplay WhirHonestNativeBook.right (switchingQuery a b)
+      (WhirHonestNativeRegistry.smallRows t p.1 p.2) (job coins p).mem
+      (masked_switching_stage r rp) 40219 ∧
+    (∃ out, mask_lanes l lp = ok out ∧ MaskPath lp l 0#usize out 744) ∧
+    (∃ out, mask_lanes r rp = ok out ∧ MaskPath rp r 0#usize out 100)
+
+theorem fixedStagesExact (memory : AuxWords)
+    (source : ∀ j < 32768, laneField (laneAt memory j) = (job coins p).mem j) :
+    FixedStages built cpu t p coins a b memory := by
+  obtain ⟨lp,rp,pads⟩ := jobPadsExact memory p coins source
+  obtain ⟨buf,run,len,get⟩ := capturedExact built cpu t p
+  obtain ⟨l,el,wl,vl⟩ := projectExact (N := 744#usize) (traceRead built cpu t p) buf true
+    (rotationQuery a b) (WhirHonestNativePhysical.rows t p.1 p.2) rfl
+    (rotationProjection a b) 65536#usize (by decide) (rotationRead built cpu t p buf get)
+  obtain ⟨r,er,wr,vr⟩ := projectExact (N := 100#usize) (traceRead built cpu t p) buf false
+    (switchingQuery a b) (WhirHonestNativeRegistry.smallRows t p.1 p.2) rfl
+    (switchingProjection a b) 512#usize (by decide) (switchingRead built cpu t p buf)
+  obtain ⟨rl,ml⟩ := maskedRotationReplay _ _ _ l lp vl pads.2.2.2.2.1
+  obtain ⟨rr,mr⟩ := maskedSwitchingReplay _ _ _ r rp vr pads.2.2.2.2.2
+  exact ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,vl,vr,rl,rr,ml,mr⟩
+
+theorem publishedStages (w : InputIndexedOracle.World) :
+    let registered := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job coins p) w
+    FixedStages built cpu t p coins registered.2.2.1 registered.2.2.2 (auxWords coins) :=
+  fixedStagesExact built cpu t p coins _ _ _ (auxWordsExact coins p)
+
+end
+end v13_kernel

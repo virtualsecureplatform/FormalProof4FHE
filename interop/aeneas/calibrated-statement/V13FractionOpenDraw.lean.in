@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+def openCross (L : Lookup equations gates 11) (s b e : Memory) (seed : Wire 11)
+    (t : Batch 11) (lin root : K) :=
+  (wire L s b e lin t.rs t.rho t.zs root seed).cross
+
+def honestOpen (L : Lookup equations gates 11) (s b e : Memory) (seed : Wire 11) (parent : Parent) :=
+  stagePrefix profile 9 (rootPrefix profile parent 9 L.claims (generate profile 9 (circuit L) s))
+    (openCross L s b e seed)
+
+def readOpen (parent : Parent) (q : WhirAuxWire.Pair) (out : OpenResult) :=
+  stagePrefix profile 9 (rootPrefix profile parent 9 q (fun _ => gate profile 9 out.earlier.body.read))
+    (fun _ _ _ => (arrayRep 12#usize scalarRep).read out.cross)
+
+structure OpeningMatch (seed : Wire 11) (out : OpenResult) (k : K) : Prop where
+  earlier : out.earlier = o
+  gate : GateMatch C s l r o t lin root
+  aux : out.aux = lookupWeights (WS 0)
+  last : out.gate = lookupWeights (WS 3)
+  cross : (arrayRep 12#usize scalarRep).read out.cross = openCross L s b e seed t lin root
+  beta : out.beta = bankCell k
+  length : out.post.val.length = 39406
+
+def openDraw (o : GatePackage) (L : Lookup equations gates 11)
+    (s b e : Memory) (seed : Wire 11) (t : Batch 11) (lin root : K) :=
+  scalar profile 9 betaTag (octets o.body.post.val ++
+    WhirAuxWire.crossFrame (openCross L s b e seed t lin root))
+
+inductive OpenDraw (w : World) (seed : Wire 11) : Option OpenResult → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (openDraw o L s b e seed t lin root) none log)
+      (calls : log.length ≤ 12) (words : (log.map liveOutput).sum ≤ 136) :
+      OpenDraw w seed none log
+  | success {out k log}
+      (run : Run w (openDraw o L s b e seed t lin root) (octets out.post.val,k) log)
+      (cert : OpeningMatch l r L s b e o t lin root seed out k)
+      (bill : ∃ n, Traffic log 1 n 39319 ∧ out.trials.val = o.body.trials.val + n)
+      (words : 8*o.body.trials.val + (log.map liveOutput).sum = 8*out.trials.val + 64) :
+      OpenDraw w seed (some out) log
+
+end
+end v13_kernel

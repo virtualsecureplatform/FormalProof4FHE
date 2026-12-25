@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionCost (pairs)
+variable {k : ℕ} (r : WhirGateCubic.Vec (k+1)) (cap : 2^k ≤ Usize.max)
+    (xs : Slice Four)
+
+inductive FracWeightPath (xs : Slice Four) (k : ℕ) (out : FracWeights) : Prop
+  | singleton (eq : k = 0) (start : Vec.push (Vec.with_capacity _ xs.len) (Vec.new _) = ok out)
+  | multiple {a v i b w} (pos : 0 < k)
+      (start : Vec.push (Vec.with_capacity _ xs.len) (Vec.new _) = ok a)
+      (seed : Vec.push (Vec.with_capacity _ 1#usize) (bankCell 1) = ok v)
+      (sub : xs.len - 1#usize = ok i)
+      (path : WriterLoop (fracWeightsBody xs) (a,v,i) (b,w) (k-1))
+      (push : Vec.push b w = ok out)
+
+theorem fractionWeightsExact (rep : FracPoint r xs) :
+    ∃ out, lanes.fractions.weights xs = ok out ∧ FracWeightPath xs k out ∧
+      WriterStack (FracWeightAt r cap) (k+1) 0 out.val := by
+  have len : xs.len.val = k+1 := by
+    change xs.val.length = _
+    rw [rep,List.length_ofFn]
+  have fit : k+1 ≤ Usize.max := by rw [← len]; scalar_tac
+  have init : WriterStack (FracWeightAt r cap) (k+1) (k+1)
+      (Vec.with_capacity (Vec Four) xs.len).val := .empty
+  have empty : FracWeightAt r cap k (Vec.new _) :=
+    ⟨Fin.last _,rfl,Subtype.ext ((fractionStackLayout r cap (Fin.last _)).2.1 rfl).symm⟩
+  obtain ⟨a,start,prev⟩ := init.push fit _ empty
+  by_cases eq : k = 0
+  · refine ⟨a,?_,.singleton eq start,by subst k; exact prev⟩
+    simp only [lanes.fractions.weights,start,bind_tc_ok,
+      ite_eq_right (show ¬ xs.len > 1#usize from Nat.not_lt.mpr (show xs.len.val ≤ 1 by omega))]
+  have pos : 0 < k := Nat.pos_of_ne_zero eq
+  obtain ⟨v,seed,hv⟩ := WP.spec_imp_exists
+    (Vec.push_spec (Vec.with_capacity _ 1#usize) (bankCell 1)
+      (by change 0 < Usize.max; omega))
+  change v.val = [bankCell 1] at hv
+  obtain ⟨i,sub,vi,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := xs.len) (y := 1#usize) (by change 1 ≤ xs.len.val; omega))
+  change i.val = xs.len.val-1 at vi
+  rw [len,Nat.add_sub_cancel] at vi
+  have current : Vec.deref v = fracStack r cap ⟨i.val-1,by omega⟩ :=
+    Subtype.ext (hv.trans ((fractionStackLayout r cap ⟨i.val-1,by omega⟩).2.2 (by dsimp; omega)).symm)
+  obtain ⟨b,w,out,path,push,post⟩ := fractionWeightsLoop r cap xs rep a v i
+    (by rw [vi]; exact prev) (by omega) vi.le current
+  have run : lanes.fractions.weights_loop xs a v i = ok (b,w) := path.run
+  rw [vi] at path
+  refine ⟨out,?_,.multiple pos start seed sub path push,post⟩
+  simp only [lanes.fractions.weights,start,bind_tc_ok,
+    ite_eq_left (show xs.len > 1#usize from show 1 < xs.len.val by omega),
+    gateOne,seed,sub,run,push]
+
+end
+end v13_kernel

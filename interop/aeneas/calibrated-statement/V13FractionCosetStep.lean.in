@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+def positionsBody (p : Array Usize T × Usize) :=
+  whir_positions_loop.body a mask p.1 p.2
+
+def locations (u : Array Usize T) (n : ℕ) : Prop :=
+  ∀ i : ℕ, ∀ hi : i < u.val.length, i < n → u.val[i].val = positionValue a b i
+
+include bits field width in
+theorem positionsStep (u : Array Usize T) (i : Usize) (lt : i.val < T.val)
+    (ok : locations a b u i.val) :
+    ∃ y t, positionsBody a mask (u,i) = Result.ok (cont (y,t)) ∧ t.val = i.val+1 ∧
+      locations a b y t.val := by
+  have span : 8*i.val+8 ≤ N.val := by omega
+  have big : N.val ≤ Usize.max := by scalar_tac
+  obtain ⟨j,mul,v⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 8#usize) (y := i)
+    (by change 8*i.val ≤ _; omega))
+  change j.val = 8*i.val at v
+  have g0 := positionAccess a j _ v (by omega)
+  obtain ⟨x1,e1,g1⟩ := positionOffset a j 1#usize _ v
+    (by change 8*i.val+1 < N.val; omega)
+  obtain ⟨x2,e2,g2⟩ := positionOffset a j 2#usize _ v
+    (by change 8*i.val+2 < N.val; omega)
+  obtain ⟨x3,e3,g3⟩ := positionOffset a j 3#usize _ v
+    (by change 8*i.val+3 < N.val; omega)
+  obtain ⟨x4,e4,g4⟩ := positionOffset a j 4#usize _ v
+    (by change 8*i.val+4 < N.val; omega)
+  obtain ⟨x5,e5,g5⟩ := positionOffset a j 5#usize _ v
+    (by change 8*i.val+5 < N.val; omega)
+  obtain ⟨x6,e6,g6⟩ := positionOffset a j 6#usize _ v
+    (by change 8*i.val+6 < N.val; omega)
+  obtain ⟨x7,e7,g7⟩ := positionOffset a j 7#usize _ v
+    (by change 8*i.val+7 < N.val; omega)
+  obtain ⟨t,add,vt⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val+1 ≤ _; omega))
+  change t.val = i.val+1 at vt
+  have room : i.val < u.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨y,write,rfl⟩ := WP.spec_imp_exists (Array.update_spec u i
+    (positionWord a mask i.val span) room)
+  refine ⟨u.set i (positionWord a mask i.val span),t,?_,vt,?_⟩
+  · simp only [positionsBody,whir_positions_loop.body,ite_eq_left (show i < T from lt),
+      mul,g0,e1,g1,e2,g2,e3,g3,e4,g4,e5,g5,e6,g6,e7,g7,lift,bind_tc_ok]
+    change (do
+      let arr ← Array.update u i (positionWord a mask i.val span)
+      let next ← i + 1#usize
+      Result.ok (cont (arr,next))) = _
+    simp only [write,bind_tc_ok,add]
+  · intro k hk bound
+    simp only [Array.set_val_eq,List.getElem_set]
+    split
+    · rename_i eq
+      subst k
+      exact positionCorrect a mask b bits field i.val span
+    · exact ok k (by omega) (by omega)
+
+end
+end v13_kernel

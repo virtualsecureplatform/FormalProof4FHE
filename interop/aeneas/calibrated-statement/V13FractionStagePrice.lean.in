@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirGamma (firstTag secondTag)
+open WhirRowSearch (multiLabel)
+open WhirLiftPhysical (tag)
+open WhirStageTrial (betaTag)
+
+/-- Starting transcript width, number of scalars, and total request
+bytes before the eight bytes for each accepted or rejected word. -/
+inductive StagePrice : DrawTree → ℕ → ℕ → ℕ → Prop
+  | done {n} : StagePrice .done n 0 0
+  | ask {extra label : Input} {tail : K → DrawTree} {n draws fee}
+      (later : ∀ k, StagePrice (tail k) (n+extra.length+(1296+2*label.length)) draws fee) :
+      StagePrice (.ask extra label tail) n (1+draws)
+        (n+extra.length+label.length+1233+fee)
+
+theorem stageTraffic {tree : DrawTree} {n draws fee : ℕ} (price : StagePrice tree n draws fee)
+    {a : Input} {xs : List K} {out : Input × List K} {l : SeedLog}
+    (start : a.length = n) (h : Run w (drawProgram pr 9 tree a xs) out l) :
+    ∃ t, Traffic l draws t fee := by
+  induction price generalizing a xs l with
+  | done =>
+    rw [drawProgram] at h
+    obtain ⟨_,rfl⟩ := WhirHonestLoop.done h
+    exact ⟨0,WhirNativeFractionMeter.empty⟩
+  | @ask extra label tail n draws fee later ih =>
+    have eq : drawProgram pr 9 (.ask extra label tail) a xs =
+        WhirForkExecution.next (scalar pr 9 label (a ++ extra))
+          (fun p => drawProgram pr 9 (tail p.2) p.1 (xs ++ [p.2])) := by
+      rw [drawProgram,WhirForkExecution.next]
+      congr 1
+      funext x
+      rcases x with _|⟨v,z⟩ <;> rfl
+    rw [eq] at h
+    obtain ⟨⟨b,k⟩,left,right,step,rest,rfl⟩ := WhirHonestLoop.parts h
+    obtain ⟨t,one⟩ := WhirNativeFractionScalar.requests step
+    have size := grow step
+    rw [List.length_append,start] at one size
+    obtain ⟨u,more⟩ := ih k size rest
+    exact ⟨t+u,WhirNativeFractionMeter.append one more⟩
+
+theorem veilWidth (f : VeilFunction) (xs : List K) : (veilBytes f xs).length = 7663 := by
+  simp only [veilBytes,WhirVeilOffsets.suffix,WhirStageWire.frame,List.length_append,
+    TranscriptFrame.encode_length,veilTailSize]
+  rw [show (WhirStageWire.ext.write (f xs).1).length = 33 from WhirGateWire.scalar_size _]
+  rfl
+
+end
+end v13_kernel

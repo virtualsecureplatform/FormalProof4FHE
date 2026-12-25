@@ -1,0 +1,164 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirHonestNativeBook (Allocation)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+noncomputable section
+
+def laneField (x : U64) : Goldilocks := x.val
+
+theorem maskedWordExact (x pad : U64) :
+    ∃ z, masked_word x pad = ok z ∧ z.val = (laneField x + laneField pad).val := by
+  obtain ⟨a,ra,ea⟩ := WP.spec_imp_exists (U64.rem_spec x (y := 18446744069414584321#u64)
+    (by decide))
+  obtain ⟨b,rb,eb⟩ := WP.spec_imp_exists (U64.rem_spec pad (y := 18446744069414584321#u64)
+    (by decide))
+  have va : (laneField x).val = a.val := by rw [laneField,ZMod.val_natCast,ea]; rfl
+  have vb : (laneField pad).val = b.val := by rw [laneField,ZMod.val_natCast,eb]; rfl
+  have bound : b.val < goldilocksModulus := vb ▸ (laneField pad).val_lt
+  obtain ⟨gap,rg,eg,_⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 18446744069414584321#u64) (y := b) bound.le)
+  change gap.val = goldilocksModulus - b.val at eg
+  simp only [masked_word,ra,rb,rg,bind_tc_ok]
+  split
+  · rename_i big
+    change gap.val ≤ a.val at big
+    obtain ⟨z,run,val,_⟩ := WP.spec_imp_exists (U64.sub_spec (x := a) (y := gap) big)
+    refine ⟨z,run,?_⟩
+    rw [ZMod.val_add_of_le (by rw [va,vb]; omega),va,vb,val]
+    omega
+  · rename_i small
+    change ¬ gap.val ≤ a.val at small
+    have lt : a.val + b.val < goldilocksModulus := by omega
+    obtain ⟨z,run,val⟩ := WP.spec_imp_exists (U64.add_spec (x := a) (y := b)
+      (lt.le.trans (by unfold goldilocksModulus; scalar_tac)))
+    refine ⟨z,run,?_⟩
+    rw [ZMod.val_add_of_lt (by rwa [va,vb]),va,vb,val]
+
+variable {N : Usize}
+
+def laneAt (v : Array U64 N) (j : ℕ) := v.val[j]?.getD 0#u64
+
+/-- Count the successful updates in the actual extracted loop. The final
+    guard check happens once after the last update. -/
+inductive MaskPath (pads : Array U64 N) :
+    Array U64 N → Usize → Array U64 N → ℕ → Prop
+  | stop {v i} (halt : mask_lanes_loop.body pads v i = ok (done v)) :
+      MaskPath pads v i v 0
+  | more {v i u j out n} (step : mask_lanes_loop.body pads v i = ok (cont (u,j)))
+      (tail : MaskPath pads u j out n) : MaskPath pads v i out (n+1)
+
+theorem maskPathRun {pads v out : Array U64 N} {i : Usize} {n : ℕ}
+    (path : MaskPath pads v i out n) : mask_lanes_loop v pads i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold mask_lanes_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold mask_lanes_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem maskPath (folded pads v : Array U64 N) (i : Usize) (le : i.val ≤ N.val)
+    (inv : ∀ j < N.val, (laneAt v j).val = if j < i.val then
+      (laneField (laneAt folded j) + laneField (laneAt pads j)).val else (laneAt folded j).val) :
+    ∃ out, MaskPath pads v i out (N.val-i.val) ∧ ∀ j < N.val, (laneAt out j).val =
+      (laneField (laneAt folded j) + laneField (laneAt pads j)).val := by
+  induction rem : N.val-i.val generalizing i v with
+  | zero =>
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    refine ⟨v,.stop ?_,?_⟩
+    · simp only [mask_lanes_loop.body,ite_eq_right stop]
+    intro j hj
+    simpa only [ite_eq_left (show j < i.val by omega)] using inv j hj
+  | succ n ih =>
+    have lt : i.val < N.val := by omega
+    have fit : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+    have read : i.val < pads.val.length := by rw [Array.length_eq]; exact lt
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Array.index_usize_spec v i fit)
+    obtain ⟨y,ey,hy⟩ := WP.spec_imp_exists (Array.index_usize_spec pads i read)
+    obtain ⟨z,ez,hz⟩ := maskedWordExact x y
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i z fit)
+    have bound : N.val ≤ Usize.max := by scalar_tac
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val + 1 ≤ _; omega))
+    change next.val = i.val + 1 at vn
+    have inv' : ∀ j < N.val, (laneAt (v.set i z) j).val = if j < next.val then
+        (laneField (laneAt folded j) + laneField (laneAt pads j)).val else (laneAt folded j).val := by
+      intro j hj
+      rw [laneAt,Array.set_val_eq,List.getElem?_set]
+      by_cases same : i.val = j
+      · subst j
+        have current := inv i.val lt
+        rw [ite_eq_right (lt_irrefl _),laneAt,List.getElem?_eq_getElem fit,
+          Option.getD_some,← hx] at current
+        rw [ite_eq_left rfl,ite_eq_left fit,Option.getD_some,ite_eq_left (by omega),hz,
+          UScalar.eq_of_val_eq current,hy]
+        simp only [laneAt,List.getElem?_eq_getElem read,Option.getD_some]
+      · simp only [ite_eq_right same,show (j < next.val) = (j < i.val) by apply propext; omega]
+        exact inv j hj
+    obtain ⟨out,rest,post⟩ := ih _ next (by omega) inv' (by omega)
+    refine ⟨out,.more ?_ rest,post⟩
+    simp only [mask_lanes_loop.body,ite_eq_left (show i < N from lt),ex,ey,ez,eu,en,bind_tc_ok]
+
+theorem maskLanesExact (folded pads : Array U64 N) :
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out N.val ∧
+      ∀ j < N.val, (laneAt out j).val =
+        (laneField (laneAt folded j) + laneField (laneAt pads j)).val := by
+  obtain ⟨out,path,values⟩ := maskPath folded pads folded 0#usize (Nat.zero_le _) (by
+    intro j _
+    rw [ite_eq_right (show ¬ j < (0#usize).val by change ¬ j < 0; omega)])
+  exact ⟨out,maskPathRun path,path,values⟩
+
+variable {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0) (src : Values r)
+  (mem : Memory)
+
+/-- A native row occupies four consecutive lanes. The input words can use
+    either representative of their Goldilocks element. -/
+def FoldedLanes (folded : Array U64 N) :=
+  ∀ i : Fin r, ∀ k : Fin 4, laneField (laneAt folded (i.val*4 + k.val)) =
+    FlatMatrixFold.foldAll q.xs (fun cell lane => src i (cell.val*4 + lane.val)) k
+
+def StagePads (pads : Array U64 N) :=
+  ∀ j < N.val, laneField (laneAt pads j) = mem (a.off + j)
+
+theorem maskedNativeWords (folded pads : Array U64 N) (size : N.val = r*4)
+    (lanes : FoldedLanes q src folded) (otp : StagePads a mem pads) :
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out N.val ∧
+      NativeWords a out (nativeValues a q src mem) := by
+  obtain ⟨out,run,path,post⟩ := maskLanesExact folded pads
+  refine ⟨out,run,path,nativeFlatWords a q src mem out size ?_⟩
+  intro i k
+  have fit : i.val*4 + k.val < N.val := by omega
+  have v := post _ fit
+  rw [lanes i k,otp _ fit,← Nat.add_assoc,laneAt,
+    List.getElem?_eq_getElem (by rw [Array.length_eq]; exact fit),Option.getD_some] at v
+  exact v
+
+theorem maskedRotationReplay (q : WhirStageRows.Query 0) (src : Values 186)
+    (mem : Memory) (folded pads : Array U64 744#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.left mem pads) :
+    NativeReplay WhirHonestNativeBook.left q src mem (masked_rotation_stage folded pads) 263689 ∧
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out 744 := by
+  obtain ⟨out,run,path,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.left q src mem folded pads rfl lanes otp
+  refine ⟨?_,out,run,path⟩
+  simp only [masked_rotation_stage,run,bind_tc_ok]
+  exact rotationReplay q src mem out words
+
+theorem maskedSwitchingReplay (q : WhirStageRows.Query 0) (src : Values 25)
+    (mem : Memory) (folded pads : Array U64 100#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.right mem pads) :
+    NativeReplay WhirHonestNativeBook.right q src mem (masked_switching_stage folded pads) 40219 ∧
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out 100 := by
+  obtain ⟨out,run,path,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.right q src mem folded pads rfl lanes otp
+  refine ⟨?_,out,run,path⟩
+  simp only [masked_switching_stage,run,bind_tc_ok]
+  exact switchingReplay q src mem out words
+
+end
+end v13_kernel

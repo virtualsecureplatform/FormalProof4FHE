@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleRounds (gm : Usize) :
+    runGateRounds gm live d = runGateRounds gm gameXof w := by
+  funext
+  simp only [runGateRounds,oracleGateRounds streamLaw]
+
+include streamLaw in
+theorem oracleInstalled :
+    installedRounds live d = installedRounds gameXof w := by
+  funext
+  unfold installedRounds gateChecked
+  rw [oracleGateSeeds streamLaw,oracleGateFold streamLaw,oracleRounds streamLaw]
+
+include streamLaw in
+theorem oracleOpen :
+    installedOpen live d = installedOpen gameXof w := by
+  funext
+  unfold installedOpen matrixOpen betaExecution
+  rw [oracleGateBeta streamLaw]
+
+include streamLaw in
+theorem oracleEta :
+    sendEta live d = sendEta gameXof w := by
+  funext
+  simp only [sendEta,etaInst,oracleInstanceEta streamLaw]
+
+include streamLaw in
+theorem oracleCheckedRounds :
+    checkedRounds live d = checkedRounds gameXof w := by
+  funext desc r k
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    funext j q
+    rw [checkedRounds,checkedRounds]
+    unfold sumRound
+    rw [oracleQuadraticAlpha streamLaw,ih]
+
+include readLaw forkLaw in
+theorem oracleSearch (q : mining.Searches) :
+    mining.Searches.run sha fork q d =
+      mining.Searches.run gameChallenge gameFork q w := by
+  funext
+  unfold mining.Searches.run
+  rw [oracleWhirSeed readLaw,oracleWhirMine forkLaw]
+
+end
+end v13_kernel

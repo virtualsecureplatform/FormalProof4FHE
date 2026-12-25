@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+def combinePass (before increment : Slice U64) : ProductBody :=
+  fun (row,j) => accumulator.combine_loop.body accWord before increment row j
+
+theorem combineWriter (read : ProductRow input p) (value : ProductRow key q) :
+    CoefficientWriter (combinePass input key) (p + q) := by
+  constructor
+  · intro row t done
+    simp only [combinePass,accumulator.combine_loop.body,ite_eq_right
+      (show ¬t < 1024#usize by scalar_tac)]
+  intro t k pos
+  obtain ⟨l,src,_,lhs⟩ := read.read pos
+  obtain ⟨r,inc,_,rhs⟩ := value.read pos
+  obtain ⟨z,add,val⟩ := accSum lhs rhs
+  refine ⟨z,val,fun row => ?_⟩
+  simp only [combinePass,accumulator.combine_loop.body,ite_eq_left
+    (show t < 1024#usize by scalar_tac),src,inc,add,bind_tc_ok,placeAndAdvance]
+
+theorem combineWritten (read : ProductRow input p) (value : ProductRow key q)
+    (room : sum.val.length = 1024) :
+    ∃ out, accumulator.combine accWord input key sum = ok out ∧
+      WriterLoop (combinePass input key) (sum,0#usize) out 1024 ∧ ProductRow out (p + q) :=
+  (combineWriter read value).writes room
+
+def noncePass (mask : Slice U64) : ProductBody :=
+  fun (row,j) => accumulator.nonce_loop.body accWord mask row j
+
+theorem nonceWriter (read : ProductRow input p) :
+    CoefficientWriter (noncePass input) (-p) := by
+  constructor
+  · intro row t done
+    simp only [noncePass,accumulator.nonce_loop.body,ite_eq_right
+      (show ¬t < 1024#usize by scalar_tac)]
+  intro t k pos
+  obtain ⟨l,src,_,lhs⟩ := read.read pos
+  obtain ⟨z,neg,val⟩ := accNeg lhs
+  refine ⟨z,val,fun row => ?_⟩
+  simp only [noncePass,accumulator.nonce_loop.body,ite_eq_left
+    (show t < 1024#usize by scalar_tac),src,neg,bind_tc_ok,placeAndAdvance]
+
+theorem nonceWritten (read : ProductRow input p) (room : sum.val.length = 1024) :
+    ∃ out, accumulator.nonce accWord input sum = ok out ∧
+      WriterLoop (noncePass input) (sum,0#usize) out 1024 ∧ ProductRow out (-p) :=
+  (nonceWriter read).writes room
+
+end
+end v13_kernel

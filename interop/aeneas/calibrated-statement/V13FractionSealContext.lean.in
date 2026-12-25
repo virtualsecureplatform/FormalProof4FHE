@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+/-- Two allocation outcomes, with no candidate-dependent callback.
+On success, copying a retained prefix preserves its entire byte list. -/
+def recordContext (scratch copy : Bool) :
+    retained.Context LocalJob SealedColumns GameStream World Unit where
+  WhirColumnsInst := cachedBuilder
+  LiveXofInst := gameXof
+  ChallengeOracleInst := gameChallenge
+  ForkOracleInst := gameFork
+  WhirFieldInst := whirField
+  WhirScaleInst := verifyScale
+  WhirDomainInst := whirDomain
+  WhirMixInst := whirMix
+  WhirWeightsInst := verifyWeights
+  WhirMatrixInst := whirMatrix
+  «record» j := ok j.store
+  domain _ d := ok (shared (tape w d))
+  arithmetic _ := ok ()
+  descriptor _ := ok gameDescriptor
+  frames _ := ok (gameFrames profile)
+  scratch _ := ok (if scratch then some (ha,hg) else none)
+  reserve_prefix _ _ := ok (if copy then some (⟨[],Nat.zero_le _⟩ : Vec U8) else none)
+
+def recordBody (a p : Bool) := StoredBody.Blanket (recordContext w ha hg a p)
+
+theorem storedBinding (a p : Bool) :
+    (recordBody w ha hg a p).registration job = ok (job.idx,job.salt) ∧
+    (recordBody w ha hg a p).expected job = ok job.frozen.output ∧
+    (recordBody w ha hg a p).prior job = ok (Vec.deref job.frozen.prior) := by
+  simp only [recordBody,StoredBody.Blanket,StoredBody.Blanket.registration,
+    StoredBody.Blanket.expected,StoredBody.Blanket.prior,recordContext,bind_tc_ok,
+    LocalJob.store,true_and]
+
+theorem recordPrefix (bytes : Vec U8) :
+    Vec.extend_from_slice core.clone.CloneU8 (⟨[],Nat.zero_le _⟩ : Vec U8) bytes.deref =
+      ok bytes := by
+  obtain ⟨z,run,len⟩ := appendCursor (⟨[],Nat.zero_le _⟩ : Vec U8) bytes.deref
+    (by change 0 + bytes.val.length ≤ Usize.max; rw [Nat.zero_add]; exact bytes.property)
+  have same : z = bytes := Subtype.ext len
+  exact same ▸ run
+
+theorem storedCheck (b : body.Body) :
+    (recordBody w ha hg true true).check job b = (storedVerifier w ha hg).check job b := by
+  simp only [recordBody,StoredBody.Blanket,StoredBody.Blanket.check,recordContext,
+    bind_tc_ok,↓reduceIte,recordPrefix,(shortPairRead job.store.claims).1,(shortPairRead job.store.claims).2]
+  rfl
+
+theorem storedStop (a p : Bool) (stop : a = false ∨ p = false) (b : body.Body) :
+    (recordBody w ha hg a p).check job b = ok none := by
+  cases a <;> cases p <;>
+    simp [recordBody,StoredBody.Blanket,StoredBody.Blanket.check,recordContext] at stop ⊢
+
+end
+end v13_kernel

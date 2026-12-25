@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+/-- Final query answers have no out-of-domain evaluation and no gamma. -/
+structure PackedFinal where
+  packet : QuadPacket 1
+  after : Vec U8
+  id : U64
+  selected : Array Usize 34#usize
+
+def finalPacked : Result (Option PackedFinal) := do
+  let some pkt ← checkedRounds e.live e.domain e.desc 3 1 0 src | ok none
+  if pkt.dst.size.val ≠ 64 then return none
+  let prepared ← whir_final pkt.dst.post (first64 pkt.dst.coeff)
+  let some (post,_,id) ← seekPacked e prepared | ok none
+  let some (after,ls) ← packedIndices e 272#usize 34#usize 8191#u64 post id | ok none
+  return some ⟨pkt,after,id,ls⟩
+
+variable (s : WhirSharedSumcheck.State K) (pre : InputIndexedOracle.Input)
+    (z : FinalReply e w s pre src)
+
+def FinalReply.packed : PackedFinal :=
+  ⟨z.checks.packet,z.cursor,z.id,z.locs⟩
+
+theorem FinalReply.finalRun :
+    finalPacked e src = ok (some (FinalReply.packed e w src s pre z)) := by
+  simp only [finalPacked,z.checks.run,z.checks.size,z.checks.frame.run,ne_eq,not_true_eq_false,
+    ite_false,seekPackedExact e w z.search,packedIndicesExact e w z.cosets,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

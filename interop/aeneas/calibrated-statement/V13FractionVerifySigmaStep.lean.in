@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+variable (ids : Ids) (pos : Usize)
+local notation "Js" => locationsOf ids
+
+
+open WhirProofRounds (Reply Queries)
+open WhirProofLoop (indexAt)
+
+open WhirSharedSumcheck (Shift State)
+open WhirProofLoop (advance)
+open WhirNativeFractionShiftTotals (claim claimZero claimStep claimEnd)
+variable {T H : Usize} {b n : ℕ} (st : body.Stage H)
+    (state : State K) (u : WhirRound H T) (a : WhirProofLoop.Output H.val)
+    (pass : RoundRead b n st state u a) (small : T.val < 2^7)
+    (w : K) (d : ℕ) (f : Fin (2^b) → K) (v : Vec Four)
+local notation "Tr" => WhirProofLoop.Output.trace a
+local notation "Rep" => WhirProofLoop.Output.reply a
+local notation "Pkt" => (Representation.read (stageRep H) st)
+local notation "PostC" => advance (UScalar.val H) (WhirProofLoop.Stage.checks Pkt) Tr state
+local notation "Update" => WhirProofLoop.update w b (UScalar.val H) d (UScalar.val T)
+  (WhirProofLoop.Stage.msg Pkt) Rep f PostC
+local notation "Unique" => Queries.unique (WhirProofRounds.Reply.queries Rep)
+local notation "AtDraw" => indexAt b (UScalar.val T) (Queries.ordered (WhirProofRounds.Reply.queries Rep))
+local notation "G" => WhirProofRounds.Reply.gamma Rep
+
+local notation "Power" => fun k : ℕ => bankCell (G^(k+1))
+local notation "Partial" => fun k : ℕ => bankCell (claim Update G (k+1))
+local notation "Ordered" => WhirReply.ordered (WhirRound.reply u)
+local notation "DrawnIds" => WhirRound.unique u
+local notation "Initial" => bankCell (State.sigma PostC)
+
+variable (i : Usize)
+
+def sigmaBody {T : Usize} (loc : Array Usize T) (gamma : Four) (js : Ids) (v : Vec Four)
+    (x : Four × Four × Usize) :=
+  whir_shift_claim_loop.body whirField () loc gamma js v x.1 x.2.1 x.2.2
+
+include pass small in
+theorem sigmaStep (data : FoldedValues f Unique v) (lt : i.val < T.val) :
+    ∃ z, z.val = i.val+1 ∧
+      sigmaBody Ordered (bankCell G) DrawnIds v (Power i.val,Partial i.val,i) =
+        ok (cont (Power z.val,Partial z.val,z)) := by
+  obtain ⟨x,j,read,found,value⟩ := foldedDraw st state u a pass small f v data i lt
+  have bound : 2^7 ≤ Usize.max := by scalar_tac
+  obtain ⟨z,inc,hz⟩ := openInc i (by omega)
+  refine ⟨z,hz,?_⟩
+  simp only [sigmaBody,whir_shift_claim_loop.body,ite_eq_left (show i < T from lt),
+    read,found.run,bind_tc_ok,Vec.index_slice_index,value,whirField,gateProductExact,
+    decodeGateWord,(show fromColumn (Array.repeat 4#usize 0#u64) = 0 from gateZero),add_zero,
+    inc,hz,shiftedDraw st state a w d f i lt]
+  rw [pow_succ G (i.val+1)]
+
+end
+end v13_kernel

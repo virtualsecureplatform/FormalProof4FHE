@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+/-- The source is one mask for switching and two rotated difference
+polynomials for a blind product. Each flat key row has two outputs. -/
+structure ProductLayout where
+  bits : Usize
+  levels : Usize
+  width : ℕ
+  profile : (bits.val = 8 ∧ levels.val = 8 ∧ width = 2) ∨
+    (bits.val = 5 ∧ levels.val = 13 ∧ width = 1)
+  input : ℕ → Polynomial
+  rows : ℕ → Acc
+
+variable (l : ProductLayout)
+
+def ProductLayout.size := l.width * l.levels.val
+
+theorem ProductLayout.lengths :
+    0 < l.levels.val ∧ l.levels.val ≤ 13 ∧ l.width ≤ 2 ∧ l.size ≤ 16 := by
+  unfold size
+  rcases l.profile with ⟨_,x,y⟩ | ⟨_,x,y⟩ <;> rw [x,y] <;> decide
+
+def ProductLayout.index (i : ℕ) :=
+  wordIndex (i % l.levels.val)
+    (lt_of_lt_of_le (Nat.mod_lt _ l.lengths.1) (l.lengths.2.1.trans (by decide)))
+
+theorem ProductLayout.digits (i : ℕ) :
+    (l.bits.val = 8 ∧ (l.index i).val < 8) ∨ (l.bits.val = 5 ∧ (l.index i).val < 13) := by
+  rw [index,indexVal]
+  have h := Nat.mod_lt i l.lengths.1
+  have shapes := l.profile
+  omega
+
+def ProductLayout.column (i : ℕ) := l.input (i / l.levels.val)
+
+def ProductLayout.accumulated (i : ℕ) : Acc := fun half =>
+  ∑ k ∈ Finset.range i,
+    planForward built cpu.digit (laneDigit (l.column k) l.bits (l.index k)) *
+      planForward built cpu.key (l.rows k half)
+
+def ProductLayout.output : Acc := fun half =>
+  planInverse built cpu.inverse (l.accumulated built cpu l.size half)
+
+structure ProductData (keys : Slice ProductPair) (source : Slice (Vec U64)) : Prop where
+  size : keys.len.val = l.size
+  sourceLength : source.len.val = l.width
+  table : ∀ t : Usize, t.val < l.size → ∃ row, Slice.index_usize keys t = ok row ∧
+    ProductRows row (fun b => planForward built cpu.key (l.rows t.val b))
+  data : ∀ t : Usize, t.val < l.width → ∃ v, Slice.index_usize source t = ok v ∧
+    ProductRow (Vec.deref v) (l.input t.val)
+
+end
+end v13_kernel

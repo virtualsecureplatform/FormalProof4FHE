@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+def paidCounts (l : List PaidCall) := (l.map PaidCall.charge).sum
+def fees (l : List PaidCall) := (l.map PaidCall.fee).sum
+
+/-- A public history independent of prover progress or verifier answers.
+Store the most recent paid operation first. -/
+def FundedPrefix (start left : U128) (bill : ServiceWork) :=
+  ∃ l, left.val + fees l = start.val ∧ observedWork bill = paidCounts l
+
+theorem FundedPrefix.empty (start : U128) : FundedPrefix start start emptyMeter :=
+  ⟨[],by simp [fees],by simp [emptyMeterExact,paidCounts]⟩
+
+theorem paidBound (l : List PaidCall) (f : Counter) :
+    paidCounts l f ≤ fees l * counterScale f := by
+  induction l with
+  | nil => simp [paidCounts,fees]
+  | cons e l ih =>
+    simp only [paidCounts,fees,List.map_cons,List.sum_cons,Pi.add_apply,Nat.add_mul]
+    exact Nat.add_le_add (e.chargeBound f) ih
+
+theorem FundedPrefix.step (h : FundedPrefix b credit w) (e : PaidCall)
+    (pay : rem.val + e.fee = credit.val) (update : e.update w = ok u) :
+    FundedPrefix b rem u ∧ observedWork u = observedWork w + e.charge := by
+  obtain ⟨l,debit,counts⟩ := h
+  have amount : fees (e::l) = e.fee + fees l := by simp [fees]
+  have nextCounts : paidCounts (e::l) = observedWork w + e.charge := by
+    simp [paidCounts,counts,add_comm]
+  have cap : fees (e::l) ≤ U128.max := by
+    exact (show fees (e::l) ≤ b.val by omega).trans (by scalar_tac)
+  have fit : meterFits (observedWork w + e.charge) := by
+    rw [← nextCounts]
+    intro f
+    exact (paidBound (e::l) f).trans (Nat.mul_le_mul_right _ cap)
+  obtain ⟨v,go,eq⟩ := PaidCall.exactUpdate w e fit
+  rw [go] at update
+  cases Result.ok.inj update
+  exact ⟨⟨e::l,by omega,eq.trans nextCounts.symm⟩,eq⟩
+
+theorem paidDebit (fee : U128) (paid : credit.checked_sub fee = some rem) :
+    rem.val + fee.val = credit.val := by
+  have h := U128.checked_sub_bv_spec credit fee
+  rw [paid] at h
+  rw [h.2.1,Nat.sub_add_cancel h.1]
+
+end
+end v13_kernel

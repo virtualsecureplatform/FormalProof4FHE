@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+variable (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+local notation "Tracker" => ServiceConfig.tracked c tmp dst
+
+/-- Recover the chronological order by running the extracted prepare
+controller on just the supplied pad sequence and the public inputs. -/
+def ServiceConfig.orderFrom (a : List Pads) : Result (List (Fin n)) := do
+  let (_,mem,_) ← c.runWithBudget b Tracker host ([],a) seq fuel state []
+  ok mem.prover.1
+
+theorem ServiceConfig.recover (h : c.scheduled tmp dst host order b seq fuel state)
+    (suffix : List Pads) :
+    c.orderFrom tmp dst host b seq fuel state (order.map c.pads ++ suffix) = ok order := by
+  have path := recordJobs c tmp dst order [] suffix
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,got⟩ := h.2 Tracker path
+  rw [ServiceConfig.orderFrom,got [],bind_tc_ok]
+  rfl
+
+def ServiceConfig.forPads (a : Fin n → Pads) : ServiceConfig n :=
+  { c with pads := a }
+
+variable (a : Fin n → Pads)
+
+theorem noPadsCall (op : HostAction S) (mem : HostMemory T) :
+    (c.forPads a).hostCall prod op mem = c.hostCall prod op mem := rfl
+
+theorem noPadsRun (mem : HostMemory T) :
+    (c.forPads a).runHost prod host fuel state mem = c.runHost prod host fuel state mem := by
+  induction fuel generalizing state mem with
+  | zero => rfl
+  | succ fuel ih =>
+    rw [ServiceConfig.runHost,ServiceConfig.runHost,noPadsCall]
+    simp only [ih]
+
+theorem noPadsStart (first : T) (supply : List Bytes32) :
+    (c.forPads a).beginHost b prod host first supply fuel state =
+      c.beginHost b prod host first supply fuel state := by
+  have same (acct : control.Account) :
+      (c.forPads a).liveMemory (fun _ => .vacant) first supply acct =
+      c.liveMemory (fun _ => .vacant) first supply acct := rfl
+  simp only [ServiceConfig.beginHost,same,noPadsRun]
+
+theorem noPadsNeeded (ticket : List Pads) :
+    (c.forPads a).orderFrom tmp dst host b seq fuel state ticket =
+      c.orderFrom tmp dst host b seq fuel state ticket := by
+  simp only [ServiceConfig.orderFrom,ServiceConfig.runWithBudget,noPadsStart]
+  rfl
+
+end
+end v13_kernel

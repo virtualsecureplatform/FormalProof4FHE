@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {n : ℕ} (base : Usize) (rho : Fin n → K) (v : Vec Four) (scale z lo : K)
+    (data : v.val = List.ofFn fun i => bankCell (rho i))
+    (fit : base.val+4+12*n ≤ 32264)
+local notation "V" => Vec.deref v
+
+def auxBlindBody := fun u : SparseWords × Usize =>
+  lanes.ledger.aux_blinds_loop.body base V (bankCell scale) (bankCell z)
+    (bankCell lo) u.1 u.2
+
+include data in
+theorem auxRead (i : Usize) (h : i.val < n) :
+    Slice.index_usize V i = ok (bankCell (rho ⟨i.val,h⟩)) := by
+  have le : i.val < v.val.length := by rw [data,List.length_ofFn]; exact h
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec v.deref i le)
+  rw [read]
+  change ok (v.val[i.val]'le) = _
+  simp only [data,List.getElem_ofFn]
+
+include data fit in
+theorem auxBlindStep (x : SparseWords) (i : Usize) (lt : i.val < n)
+    (room : (sparseTerms x).length + 12 ≤ Usize.max) :
+    ∃ y j, auxBlindBody base v scale z lo (x,i) = ok (cont (y,j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x y (auxBlindRows base.val rho scale z lo ⟨i.val,lt⟩) 12 := by
+  let a := rho ⟨i.val,lt⟩
+  have test : i < Slice.len V := by
+    change i.val < v.val.length
+    rw [data,List.length_ofFn]
+    exact lt
+  have get : Slice.index_usize V i = ok (bankCell a) := auxRead rho v data i lt
+  obtain ⟨b,eb,vb⟩ := fracOffset base 4#usize (by change base.val+4 ≤ _; omega)
+  change b.val = base.val+4 at vb
+  obtain ⟨k,o,ek,eo,vo⟩ := fracScaledAdd b 12#usize i
+    (by change b.val + 12*i.val ≤ _; omega)
+  change o.val = b.val + 12*i.val at vo
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨x1,r1,h1⟩ := auxPush x o (scale*(z*a+lo))
+    (by omega) (by omega)
+  obtain ⟨o2,x2,e2,r2,h2⟩ := auxAppend x1 o 4#usize (scale*(z*(a*a)+lo))
+    (by change o.val+4+4 ≤ _; omega) (by rw [h1.length]; omega)
+  obtain ⟨o3,x3,e3,r3,h3⟩ := auxAppend x2 o 8#usize (scale*(z*(a*a*a)+lo))
+    (by change o.val+8+4 ≤ _; omega) (by rw [h2.length,h1.length]; omega)
+  refine ⟨x3,j,?_,vj,?_⟩
+  · simp only [auxBlindBody,lanes.ledger.aux_blinds_loop.body,test,ite_true,get,ledgerTimes,
+      eb,ek,eo,gateProductExact,decodeGateWord,bind_tc_ok,r1,e2,r2,e3,r3,ej]
+  · have h := (h1.append h2).append h3
+    rw [vo,vb] at h
+    exact h
+
+end
+end v13_kernel

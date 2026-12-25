@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+open WhirJointSource (Values)
+variable {n : ℕ} (cap : n ≤ 96) (k : Tree) (v : Values n)
+
+def engineReader : Reader n :=
+  machineRow cap (fun i j => rowResult (ops.read source i j))
+
+def GatherMatches :=
+  ops.kind source = ok k ∧ ∃ layout, row_access.layout ops source = ok layout ∧
+    LayoutFits k layout ∧ layout.rows.val = n ∧
+    ∀ j : Fin n, ∃ idx out, idx.val = j.val ∧
+      Gathered ops source idx (v j) layout.cells.val out
+
+theorem engineCell (valid : Covers d (engineReader ops source cap) v) (max : 2^d ≤ 262144)
+    (j : Fin n) :
+    GatherInput ops source (wordIndex j.val (by omega)) (materialize (engineReader ops source cap) j)
+      (2^d) := by
+  intro col fit
+  have exactCell := valid j col fit
+  have index : columnIndex col.val = col := by
+    apply UScalar.eq_of_val_eq
+    rw [columnIndex,Usize.ofNatCore_val_eq,Nat.mod_eq_of_lt (fit.trans_le max)]
+  rw [materialize,index,exactCell]
+  simp only [engineReader,machineRow,rowResult,returnedBind] at exactCell
+  obtain ⟨x,read,field⟩ := exactCell
+  exact ⟨x,read,Result.ok.inj field⟩
+
+theorem engineRows (valid : Covers d (engineReader ops source cap) v) (kind : ops.kind source = ok k)
+    (count : (dimensions k).2.1 = n) (length : treeBits k - 2 = d) :
+    GatherMatches ops source k (materialize (engineReader ops source cap)) := by
+  obtain ⟨lay,run,shape⟩ := rowLayout ops source kind
+  have cellCount := shape.2.2.2.1
+  rw [length] at cellCount
+  have rows := congrArg (fun r => r.2.1) shape.1
+  refine ⟨kind,lay,run,shape,rows.trans count,?_⟩
+  intro j
+  have read := engineCell ops source cap v valid (cellCount.symm.le.trans shape.2.2.2.2.2) j
+  obtain ⟨out,path⟩ := gatherRow _ _ _ _ read (by rw [← cellCount]; scalar_tac)
+  refine ⟨_,out,indexVal j.val (by omega),?_⟩
+  rwa [cellCount]
+
+end
+end v13_kernel

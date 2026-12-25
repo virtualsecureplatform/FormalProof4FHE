@@ -15,7 +15,9 @@ open NativeShakeCache (Cache)
 
 noncomputable section
 
-theorem read_score [MeasurableSpace (Input × Cache)] [DiscreteMeasurableSpace (Input × Cache)] {A : Type} {past : World → NativeTranscript.Execution A}
+local instance : MeasurableSpace (Input × Cache) := ⊤
+
+theorem read_score {A : Type} {past : World → NativeTranscript.Execution A}
     (replay : ObservationReplay.Replayable past) (world : World) (input : Input) (offset count : ℕ)
     (score : Input × Cache → ENNReal) :
     (∫⁻ other, score (NativeShakeReadLaw.outcome (NativeShakeKernel.observed (past world).run.2 world)
@@ -47,7 +49,6 @@ theorem read_transfer {A B : Type} {past : World → NativeTranscript.Execution 
       Pr{let result ← (do
         let first ← NativeShakeReadLaw.sample input offset count (NativeShakeKernel.observed (past world).run.2 world)
         next first)}[event result] := by
-  let : MeasurableSpace (Input × Cache) := ⊤
   rw [OracleHistorySnapshot.read_average replay world input offset count bad measurable]
   calc _ = ∫⁻ current, Pr{let result ← next (NativeShakeReadLaw.outcome (NativeShakeKernel.observed (past world).run.2 world)
             input offset (InputIndexedOracle.block current input offset count))}[event result]

@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+
+open WhirHonestNativePublic (Trusted)
+/-- Each invocation starts a fresh meter, resuming the same program
+and mutable device. The replies, tick records and segment reports
+are observations of the same executions. -/
+inductive MeterSegments (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (key : Trusted) (decode : S → clock.Instruction S Q (clock.Request A))
+    (read : Q → Trusted → S) :
+    E → S → Segments → List (Option Transfers) → Option S → E → Prop where
+  | last : measureSegment f endpoint key s d y out decode read limit r bill →
+      MeterSegments f endpoint key decode read d s [(limit,r)] [bill] y out
+  | more : measureSegment f endpoint key s d (some t) mid decode read limit r bill →
+      MeterSegments f endpoint key decode read mid t cuts logs y out →
+      MeterSegments f endpoint key decode read d s ((limit,r)::cuts) (bill::logs) y out
+
+def sumReports : List (Option Transfers) → Result (Option Transfers)
+  | [] => ok (some emptyTransfer)
+  | head::tail => do
+    let rest ← sumReports tail
+    combineTransfers head rest
+
+theorem addNoTraffic (x : Option Transfers) : combineTransfers x (some emptyTransfer) = ok x := by
+  cases x with
+  | none => rfl
+  | some first =>
+    have left : emptyTransfer.sent.units = 0 := (transferPairUnits _ _).1
+    have right : emptyTransfer.received.units = 0 := (transferPairUnits _ _).2
+    obtain ⟨out,e,hs,hr⟩ := transferSum first emptyTransfer
+      (by rw [left,Nat.add_zero]; exact wideUnitsBound _)
+      (by rw [right,Nat.add_zero]; exact wideUnitsBound _)
+    rw [left,Nat.add_zero] at hs
+    rw [right,Nat.add_zero] at hr
+    have eq : out = first := by
+      have a := wideUnitsUnique _ _ hs
+      have b := wideUnitsUnique _ _ hr
+      cases first
+      cases out
+      congr
+    exact eq ▸ e
+end
+end v13_kernel

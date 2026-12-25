@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+theorem controlDenied (denied : n ≤ j.val ∨ b.val < (reserve x).val) :
+    control.new_slot b Image j (isRegistration x) = ok false := by
+  cases x with
+  | Submit => rfl
+  | Register =>
+    by_cases low : b < 2#u128
+    · simp only [isRegistration,control.new_slot,ite_eq_left low,↓reduceIte]
+    · have outside : j ≥ (Image).len := by
+        change (Image).len.val ≤ j.val
+        rw [imageLength]
+        exact denied.resolve_right low
+      simp only [isRegistration,control.new_slot,ite_eq_right low,ite_eq_left outside,↓reduceIte]
+
+theorem ServiceConfig.clientStopped (known : c.consistent z) (k : PeerReply → S)
+    (no : ClientClosed c z b (.execute j x k)) :
+    c.controlCall z j tail x Credit = ok (none,tail,Closed,Image) := by
+  have failed := (ClientClosed.reason _ _ _ _ known).mp no
+  cases no with
+  | execute _ _ _ eq =>
+    exact c.failedCall z j b w tail x eq (controlDenied c z j b x failed)
+
+include hj in
+theorem ServiceConfig.clientPaid (known : c.consistent z)
+    (call : Live = ok (some rep,r,SlotsAfter))
+    (next : ServiceWork) (counts : PaidCall.update w Fee = ok next) :
+    c.controlCall z j (needSalt (firstRegistration rep) SaltAt tail) x Credit =
+      ok (some rep,tail,⟨r,false,next⟩,SlotsAfter) := by
+  obtain ⟨trigger,salt⟩ := c.admittedSalt z i j hj b r x rep known call
+  exact c.paidCall z i j b r w tail x rep next call trigger salt counts
+
+end
+end v13_kernel

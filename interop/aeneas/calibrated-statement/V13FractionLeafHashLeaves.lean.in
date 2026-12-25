@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+theorem SpongeSpec.baseLeaves (h : spec.holds state pre) :
+    ∃ s, leaf_hash.base_seed Extend state = ok s ∧ ∀ i v,
+      leaf_hash.base Fork s i (baseWords v) =
+        ok (baseArray (WhirHonestTree.digest (leafDomain w pre) (baseFrame i v))) := by
+  obtain ⟨s,run,hs⟩ := spec.baseSeed ops h
+  have law := spec.fork ops hs
+  rw [← nestedLeafDomain] at law
+  refine ⟨s,run,fun i v => ?_⟩
+  obtain ⟨tag,ctx,r,header,h1,h2,h3⟩ := baseHeaderExact
+  obtain ⟨words,made,_⟩ := baseLeafExact i v
+  rw [baseLeafHash law i _ _ made,seedDigest]
+  simp only [baseFrame,header,made,baseHead,h1,h2,h3]
+
+theorem SpongeSpec.maskLeaves (h : spec.holds state pre) :
+    ∃ s, leaf_hash.mask_seed Extend state = ok s ∧ ∀ i v,
+      leaf_hash.mask Fork s i (maskWords v) =
+        ok (baseArray (WhirHonestTree.digest (leafDomain w pre) (maskFrame i v))) := by
+  obtain ⟨s,run,hs⟩ := spec.maskSeed ops h
+  have law := spec.fork ops hs
+  rw [← nestedLeafDomain] at law
+  refine ⟨s,run,fun i v => ?_⟩
+  obtain ⟨tag,ctx,header,h1,h2⟩ := maskHeaderExact
+  obtain ⟨words,made,_⟩ := maskLeafExact i v
+  rw [maskLeafHash law i _ _ made,seedDigest]
+  simp only [maskFrame,header,made,maskHead,h1,h2]
+
+theorem SpongeSpec.extensionLeaves (h : spec.holds state pre) (round : U8) :
+    ∃ s, leaf_hash.extension_seed Extend state round = ok s ∧
+      ∀ {W : Usize} (v : Fin W.val → Quartic) (i : U64), W.val ≤ 8 →
+      leaf_hash.extension Fork s i (extBlock v) =
+        ok (baseArray (WhirHonestTree.digest (leafDomain w pre) (extensionFrame round i v))) := by
+  obtain ⟨s,run,hs⟩ := spec.extensionSeed ops h round
+  have law := spec.fork ops hs
+  rw [← nestedLeafDomain] at law
+  refine ⟨s,run,?_⟩
+  intro W v i fit
+  obtain ⟨tag,ctx,r,header,h1,h2,h3⟩ := extensionHeader round
+  have init : ∃ loc num, leaf_words i (trunc64 W.val) = ok (loc,num) := ⟨_,_,rfl⟩
+  obtain ⟨_,_,made⟩ := init
+  rw [extensionLeafHash law v i fit,seedDigest]
+  simp only [extensionFrame,header,made,extensionHead,extData,h1,h2,h3,List.append_assoc]
+
+end
+end v13_kernel

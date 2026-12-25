@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+/-- The extracted driver agrees on the return, counters and mutable device.
+The loop executes one final test beyond its successful back edges. -/
+def ClockExecution (device : M) (state : S) (budget : U128)
+    (answer : Option S) (paid : Ticks) (final : M) :=
+  ∃! receipt : clock.Ticks,
+    clock.run (instructionSource code) (accessDevice key read issue) device state budget =
+      ok ((answer,receipt),final) ∧
+    receipt.toCounts = paid ∧ paid.total ≤ budget.val ∧
+    ∃ back,
+      WriterLoop Body (device,state,budget,0#u128,0#u128,0#u128)
+        (answer,receipt.steps,receipt.keys,receipt.calls,final) back ∧
+      back + denial answer = paid.total
+
+theorem rustClock (run : Loop budget.val state Ticks.zero device = ok (answer,paid,final)) :
+    ClockExecution key code read issue device state budget answer paid final := by
+  have room : 0 + 0 + 0 + budget.val ≤ U128.max := by scalar_tac
+  obtain ⟨a,b,c,back,same,path,exactCost,bound⟩ := clockLoopPath key code read issue
+    (budget := budget) (i := 0#u128) (j := 0#u128) (k := 0#u128) rfl room run
+  let receipt : clock.Ticks := ⟨a,b,c⟩
+  have executed : clock.run (instructionSource code) (accessDevice key read issue)
+      device state budget = ok ((answer,receipt),final) := by
+    rw [clock.run]
+    have h : clock.run_loop (instructionSource code) (accessDevice key read issue) device
+        state budget 0#u128 0#u128 0#u128 = ok (answer,a,b,c,final) := path.run
+    rw [h]
+    rfl
+  have z : (ticksOf 0#u128 0#u128 0#u128).total = 0 := rfl
+  rw [z,Nat.zero_add] at bound exactCost
+  refine ⟨receipt,⟨executed,same,bound,back,path,exactCost⟩,?_⟩
+  intro r more
+  exact (Prod.mk.inj (Prod.mk.inj (Result.ok.inj (more.1.symm.trans executed))).1).2
+end
+end v13_kernel

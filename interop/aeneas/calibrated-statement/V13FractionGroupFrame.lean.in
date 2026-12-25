@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+include access in
+theorem groupFrame (n : Usize) (len : Array U8 8#usize) (tag : Slice U8)
+    (ctx root : AuthHash) (slot count : Array U8 4#usize)
+    (shape : n.val = 144 + tag.val.length) :
+    groups.frame n ops domain len tag ctx root slot count =
+      ok (baseArray (digest w (octets len.val ++ octets tag.val ++ octets ctx.val ++
+        octets root.val ++ octets slot.val ++ octets count.val))) := by
+  have e0 : (0#usize).val = 0 := rfl
+  have l : len.to_slice.val.length = 8 := Array.length_eq len
+  have c : ctx.to_slice.val.length = 64 := Array.length_eq ctx
+  have r : root.to_slice.val.length = 64 := Array.length_eq root
+  have s : slot.to_slice.val.length = 4 := Array.length_eq slot
+  have k : count.to_slice.val.length = 4 := Array.length_eq count
+  let a := Array.repeat n 0#u8
+  obtain ⟨i,b,put1,j1,h1⟩ := groupPut a 0#usize len.to_slice [] rfl (by omega)
+  obtain ⟨i2,b2,put2,j2,h2⟩ := groupPut _ _ tag _ h1 (by omega)
+  obtain ⟨i3,b3,put3,j3,h3⟩ := groupPut _ _ ctx.to_slice _ h2 (by omega)
+  obtain ⟨i4,b4,put4,j4,h4⟩ := groupPut _ _ root.to_slice _ h3 (by omega)
+  obtain ⟨i5,b5,put5,j5,h5⟩ := groupPut _ _ slot.to_slice _ h4 (by omega)
+  obtain ⟨i6,b6,put6,j6,h6⟩ := groupPut _ _ count.to_slice _ h5 (by omega)
+  rw [List.take_of_length_le (by rw [Array.length_eq]; omega),List.nil_append] at h6
+  simp only [groups.frame,Array.to_slice_mut,lift,bind_tc_ok,a] at *
+  simp only [put1,put2,put3,put4,put5,put6,bind_tc_ok]
+  obtain ⟨out,call,bytes⟩ := access.read
+    (((((((a.from_slice b).from_slice b2).from_slice b3).from_slice b4).from_slice b5).from_slice b6).to_slice)
+  rw [call]
+  apply congrArg ok
+  apply wireRecovery
+  rw [bytes,baseArrayExact]
+  rw [Array.to_slice,h6]
+  rfl
+
+end
+end v13_kernel

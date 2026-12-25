@@ -1,0 +1,111 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+open WhirGateLayout (ew sw)
+
+variable (gm : Usize) (z : Fin 11 → K)
+
+private theorem sumMaskEval (i : Fin 11) :
+    factorSuffix (sumMaskTerms gm.val (ew z)) (1+3*i.val) =
+      cubicTerms (gm.val+4+12*i.val) (z i) (z i ^ 2) (z i ^ 3) ++
+        factorSuffix (sumMaskTerms gm.val (ew z)) (1+3*(i.val+1)) := by
+  rw [sumMaskStep]
+  have entry (d : ℕ) (h : d < 3) :
+      ew z ⟨1+3*i.val+d,by omega⟩ = z i ^ (d+1) := by
+    simp only [ew,dite_eq_right (show 1+3*i.val+d ≠ 0 by omega)]
+    have index : (⟨(1+3*i.val+d-1)/3,by omega⟩ : Fin 11) = i := Fin.ext (by simp; omega)
+    rw [index,show (1+3*i.val+d-1)%3 = d by omega]
+  have first : ew z ⟨1+3*i.val,by omega⟩ = z i := (by simpa using entry 0 (by decide))
+  have third : ew z ⟨1+3*i.val+1+1,by omega⟩ = z i ^ 3 := entry 2 (by decide)
+  rw [first,entry 1 (by decide),third]
+
+private theorem sumMaskSum (i : Fin 11) :
+    factorSuffix (sumMaskTerms gm.val (sw (k := 11))) (1+3*i.val) =
+      cubicTerms (gm.val+4+12*i.val) 1024 1024 1024 ++
+        factorSuffix (sumMaskTerms gm.val (sw (k := 11))) (1+3*(i.val+1)) := by
+  rw [sumMaskStep]
+  have entry (d : ℕ) (h : d < 3) :
+      sw (k := 11) ⟨1+3*i.val+d,by omega⟩ = 1024 := by
+    rw [sw,ite_eq_right (show 1+3*i.val+d ≠ 0 by omega)]
+    norm_num
+  have first : sw (k := 11) ⟨1+3*i.val,by omega⟩ = 1024 := entry 0 (by decide)
+  have third : sw (k := 11) ⟨1+3*i.val+1+1,by omega⟩ = 1024 := entry 2 (by decide)
+  rw [first,entry 1 (by decide),third]
+
+inductive SumMaskPath : SparseWords → SparseWords → Usize → SparseWords → SparseWords → ℕ → Prop
+  | stop {e s i}
+      (halt : lanes.sumcheck_columns_loop.body gm (gatePoints z) (bankCell 1024) e s i =
+        ok (done (e,s))) : SumMaskPath e s i e s 0
+  | more {e s i x y j u v n t} {off : Usize}
+      (step : lanes.sumcheck_columns_loop.body gm (gatePoints z) (bankCell 1024) e s i =
+        ok (cont (x,y,j)))
+      (offset : off.val = gm.val+4+12*i.val)
+      (read : Array.index_usize (gatePoints z) i = ok (bankCell t))
+      (eval : CubicWrites e off t (t^2) (t^3) x)
+      (sum : CubicWrites s off 1024 1024 1024 y)
+      (tail : SumMaskPath x y j u v n) : SumMaskPath e s i u v (n+1)
+
+theorem sumMaskPathRun {e s i u v n} (path : SumMaskPath gm z e s i u v n) :
+    lanes.sumcheck_columns_loop gm (gatePoints z) e s (bankCell 1024) i = ok (u,v) := by
+  unfold lanes.sumcheck_columns_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ _ _ _ _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem sumMaskLoop (cap : gm.val ≤ 32128) (e s : SparseWords)
+    (i : Usize) (le : i.val ≤ 11)
+    (re : (sparseTerms e).length + 12*(11-i.val) ≤ Usize.max)
+    (rs : (sparseTerms s).length + 12*(11-i.val) ≤ Usize.max) :
+    ∃ u v, SumMaskPath gm z e s i u v (11-i.val) ∧
+      sparseTerms u = sparseTerms e ++ factorSuffix (sumMaskTerms gm.val (ew z)) (1+3*i.val) ∧
+      sparseTerms v = sparseTerms s ++ factorSuffix (sumMaskTerms gm.val (sw (k := 11))) (1+3*i.val) := by
+  induction rem : 11-i.val generalizing e s i with
+  | zero =>
+    have eq : i.val = 11 := by omega
+    rw [eq,factorStop,factorStop,List.append_nil,List.append_nil]
+    refine ⟨e,s,.stop ?_,rfl,rfl⟩
+    simp only [lanes.sumcheck_columns_loop.body,
+      ite_eq_right (show ¬ i < 11#usize from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : i.val < 11 := by omega
+    let idx : Fin 11 := ⟨i.val,lt⟩
+    have size : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨base,eb,vb⟩ := WP.spec_imp_exists (Usize.add_spec (x := gm) (y := 4#usize)
+      (by change gm.val+4 ≤ _; omega))
+    change base.val = gm.val+4 at vb
+    obtain ⟨span,em,vm⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 12#usize) (y := i)
+      (by change 12*i.val ≤ _; omega))
+    change span.val = 12*i.val at vm
+    obtain ⟨off,eo,vo⟩ := WP.spec_imp_exists (Usize.add_spec (x := base) (y := span) (by omega))
+    rw [vb,vm] at vo
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have read : Array.index_usize (gatePoints z) i = ok (bankCell (z idx)) := by
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+        (Array.index_usize_spec (gatePoints z) i (by rw [Array.length,Array.length_eq]; exact lt))
+      rw [ea,va]
+      simp only [gatePoints,bankWeights,List.getElem_ofFn,idx]
+      rfl
+    obtain ⟨x,ex,px,hx⟩ := appendCubicExact e off (z idx) (z idx ^ 2) (z idx ^ 3) (by omega) (by omega)
+    obtain ⟨y,ey,py,hy⟩ := appendCubicExact s off 1024 1024 1024 (by omega) (by omega)
+    obtain ⟨u,v,tail,hu,hv⟩ := ih x y j (by omega)
+      (by simp only [hx,cubicTerms,List.length_append,scaled,List.length_map,block,List.length_ofFn]; omega)
+      (by simp only [hy,cubicTerms,List.length_append,scaled,List.length_map,block,List.length_ofFn]; omega)
+      (by omega)
+    refine ⟨u,v,.more ?_ vo read px py tail,?_,?_⟩
+    · have square : z idx * z idx = z idx ^ 2 := (pow_two _).symm
+      have cube : z idx ^ 2 * z idx = z idx ^ 3 := (pow_succ _ 2).symm
+      simp only [lanes.sumcheck_columns_loop.body,ite_eq_left (show i < 11#usize from lt),
+        eb,em,eo,read,gateProductExact,decodeGateWord,emitZero,add_zero,square,cube,ex,ey,ej,bind_tc_ok]
+    · rw [hu,hx,vo,vj,List.append_assoc]; exact congrArg (sparseTerms e ++ ·) (sumMaskEval gm z idx).symm
+    · rw [hv,hy,vo,vj,List.append_assoc]; exact congrArg (sparseTerms s ++ ·) (sumMaskSum gm idx).symm
+
+end
+end v13_kernel

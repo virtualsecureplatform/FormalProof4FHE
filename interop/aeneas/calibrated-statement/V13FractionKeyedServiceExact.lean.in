@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (widthOf : T → Option Usize) {port : ProvingPort T}
+
+theorem ServiceConfig.portCallExact
+    (model : port = installerPort maker widthOf) :
+    c.portCall ops op s port = c.ownedCall ops maker op widthOf s := by
+  subst port
+  cases op <;> rfl
+
+theorem ServiceConfig.portHostExact
+    (model : port = installerPort maker widthOf) :
+    c.portHost ops host port fuel state s = c.ownedHost ops maker host widthOf fuel state s := by
+  induction fuel generalizing state s with
+  | zero => rfl
+  | succ k ih =>
+    rw [portHost,ownedHost,c.portCallExact ops _ _ maker widthOf model]
+    apply stepEq
+    rintro ⟨_|next,mid⟩ _
+    · rfl
+    exact ih next mid
+
+theorem ServiceConfig.portBeginExact
+    (model : port = installerPort maker widthOf) :
+    c.portBegin ops host fuel state initial entropy balance width policy port =
+      c.ownedBegin ops maker host fuel state initial entropy balance width policy widthOf := by
+  simp only [portBegin,ownedBegin,c.portHostExact ops host _ _ _ maker widthOf model]
+end
+end v13_kernel

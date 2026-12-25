@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+open WhirNativeFractionProducts (layerCharge counted products)
+open WhirNativeFractionCost (treeProducts writerProducts claimProducts)
+
+open WhirNativeFractionProgram (first mask program)
+local notation "J" => List.finRange s.layers
+local notation "F" => program W (draws c)
+local notation "C" => 2*s.layers + s.layers*(s.layers+1)/2
+
+structure FracCollected (n : Usize) (x z : FracOnline s) (mu : Four) (rho : Vec Four)
+    (ops : List OnlineOp) (work : ℕ) : Prop where
+  drive : FracDrive c a p aux e fit x J z ops work
+  calls : LayerCalls (onlineSource R B) (draws c) x J z true C
+  exec : lanes.collect_layers (onlineSource R B) x n (bankCell c.mu) = ok (some (mu,rho),z)
+  width : rho.val.length = s.layers
+  retained : Retained (gkrEvents (draws c)) mu (Vec.deref rho)
+  state : FracBefore c a p aux f s.layers z.writer
+  steps : ops.length = 4*s.layers + 5*(s.layers*(s.layers+1)/2)
+  products : treeProducts s.layers (slots s.keys) + work =
+    writerProducts s.layers (slots s.keys) + claimProducts s.layers
+
+include valid stored copies in
+theorem fractionCollected (n : Usize) (size : n.val = s.layers) (pos : 0 < s.layers)
+    (x : FracOnline s) (state : FracBefore c a p aux f 0 x.writer)
+    (width : x.slots.val = slots s.keys)
+    {post log} (tape : FracTape e x.cursor (fracLayers W J c.layers) post log) :
+    ∃ z mu rho ops work, FracCollected c a p aux f e fit n x z mu rho ops work ∧
+      FracCharge e x.cursor z.cursor (fracLayers W J c.layers) post log := by
+  obtain ⟨z,ops,work,path,done,charge⟩ :=
+    fractionRunSchedule c a p aux f e fit valid stored copies J 0
+      (by intros; simp) (by simp) x state width tape
+  obtain ⟨steps,paid⟩ := fractionDriveCost c a p aux e fit pos path
+  obtain ⟨num,calls,_⟩ := onlineScheduleExact R B (draws c)
+    (fractionSchedule c a p aux e fit path).1
+  have exactRun := (collectLayersExact _ _ n size pos calls).2
+  rw [ite_eq_left rfl] at exactRun
+  obtain ⟨rfl,mu,rho,exec,len,ret⟩ := exactRun
+  exact ⟨z,mu,rho,ops,work,⟨path,calls,exec,len,ret,done,steps,paid⟩,charge⟩
+
+end
+end v13_kernel

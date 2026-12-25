@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} (live : LiveXof D S) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (input : Vec U8) (req : GkrRequest) (spent : Usize)
+
+theorem inputGkr (small : input.val.length ≤ 480000) (valid : req.sized) :
+    InputSpec (chargedGkr live d desc fuel cap input req spent) 500000
+      (OnValue (fun x => x.1.val.length ≤ input.val.length + req.growth)) := by
+  unfold chargedGkr
+  apply InputSpec.finish (inputGkrScalar live d desc fuel cap input req small valid)
+  rintro (_|⟨post,x,n⟩) _ size out h
+  · cases h; exact trivial
+  obtain ⟨room,_,h⟩ := (returnedBind ..).mp h
+  split at h
+  · cases h; exact trivial
+  obtain ⟨next,_,h⟩ := (returnedBind ..).mp h
+  cases h
+  exact size
+
+theorem inputCursor (engine : FracEngine D S) (bound : engine.fuel.val ≤ 9)
+    (cur : FracCursor) (small : cur.1.val.length ≤ 480000) (valid : req.sized) :
+    InputSpec (chargedCursor engine bound cur req) 500000
+      (fun x => x.2.1.val.length ≤ cur.1.val.length + req.growth) := by
+  unfold chargedCursor
+  apply InputSpec.finish (inputGkr _ _ _ _ _ _ _ _ small valid)
+  rintro (_|⟨post,x,n⟩) _ size out h <;> cases h
+  · exact Nat.zero_le _
+  exact size
+end
+end v13_kernel

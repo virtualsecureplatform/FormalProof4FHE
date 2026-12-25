@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+/-- A contiguous segment of a transformed row. -/
+def PackedSegment (words : merkle.Word T) (row : Slice T) (base : ℕ)
+    (data : Fin n → Raw) : Prop :=
+  ∃ room : base+n ≤ row.val.length, ∀ j : Fin n,
+    words.canonical (row.val[base+j.val]'(by omega)) = ok (trunc64 (data j).val)
+
+theorem LeafColumn.segment {data : Fin h → Fin n → Raw}
+    (input : LeafColumn words lanes base.val data) (j : Usize) (bound : j.val < h) :
+    ∃ r, lanes.index_usize j = ok r ∧
+      PackedSegment words ⟨r.val,r.property⟩ base.val (data ⟨j.val,bound⟩) := by
+  obtain ⟨r,read,eq⟩ := WP.spec_imp_exists (Slice.index_usize_spec lanes j
+    (by change j.val < lanes.val.length; rw [input.size]; exact bound))
+  obtain ⟨limit,each⟩ := input.cells ⟨j.val,bound⟩
+  refine ⟨r,read,?_⟩
+  subst r
+  refine ⟨limit,?_⟩
+  intro k
+  obtain ⟨x,get,val⟩ := each k
+  have rep : x = trunc64 (data ⟨j.val,bound⟩ k).val := by
+    apply UScalar.eq_of_val_eq
+    rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (Fin.isLt _),val]
+  rw [← rep]
+  exact get
+
+theorem PackedSegment.read {data : Fin n → Raw} (input : PackedSegment words row base.val data)
+    (j : Fin n) (atIndex : ix.val = base.val + j.val) :
+    ∃ x, row.index_usize ix = ok x ∧ words.canonical x = ok (trunc64 (data j).val) := by
+  obtain ⟨room,each⟩ := input
+  obtain ⟨x,get,eq⟩ := WP.spec_imp_exists (Slice.index_usize_spec row ix
+    (by change ix.val < row.val.length; omega))
+  refine ⟨x,get,?_⟩
+  rw [eq]
+  simp only [atIndex]
+  exact each j
+end
+end v13_kernel

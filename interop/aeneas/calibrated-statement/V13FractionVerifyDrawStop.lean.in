@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+
+open WhirHonestDraw (Valid queries)
+open WhirNativeFractionCosets (verifyDraw)
+open WhirNativeFractionCosets renaming verifier → drawLog
+open WhirNativeFractionSearch (passed test)
+open WhirNativeFractionMining (seeds)
+open WhirProofRounds (draw)
+open WhirNativeFractionAuthPrice (Charged)
+variable (tr : Transcript) (v : Vec U8) (id : U64)
+local notation "S0" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "ValidAt" => Valid w tr (nonceOf id) 18
+local notation "Chosen" => queries w tr (nonceOf id) b (UScalar.val T)
+local notation "TestLog" => seeds w tr ++ [test w S0 (UScalar.val id)]
+local notation "FullLog" => drawLog w tr (nonceOf id) (UScalar.val T)
+local notation "CheckAt" => draw tr (nonceOf id) 18 b (UScalar.val T)
+local notation "Call" => whir_draw N T ops fork domain v id mask
+
+theorem drawValid : passed w S0 id.val ↔ ValidAt := by
+  rw [nonceOfEq]
+  rfl
+
+theorem drawFailed (bad : ¬ ValidAt) : SeedRun w CheckAt none TestLog := by
+  have attempted : SeedRun w (WhirProofProgram.hash (powInput S0 (nonceOf id)))
+      (some (sha512 (shared w) (powInput S0 (nonceOf id)))) [test w S0 id.val] := by
+    rw [nonceOfEq]
+    rfl
+  have read := challenge w tr (utf8 "WHIR PoW seed v1") 32
+  rw [draw]
+  apply seedJoin read
+  rw [← List.append_nil [test w S0 id.val]]
+  refine seedJoin attempted ?_
+  unfold WhirProofProgram.ensure
+  split
+  · rename_i pass;exact (bad pass).elim
+  · rfl
+
+theorem logCharge {A : Type} {p : WhirForkExecution.Check A} {out : Option A} {log : SeedLog}
+    (run : SeedRun w p out log) : Charged w p out log.length := by
+  exact ⟨congrArg Prod.fst run,congrArg List.length (congrArg Prod.snd run)⟩
+
+end
+end v13_kernel

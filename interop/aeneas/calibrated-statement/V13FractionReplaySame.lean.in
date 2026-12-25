@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+
+open WhirOodBinding (Auxiliary)
+open WhirInstanceFrame (weights)
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18)
+    (hashes : ChallengeSpec sha domain (shared w))
+    (a g : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (y : WhirReady) (t : Input × K) (tab : Table)
+local notation "Proof" => body.Body.proof b
+local notation "Beta" => WhirBatch.beta x
+local notation "Shape" => PreparedContinuation Proof Expected Root Inst tab
+local notation "Tail" => whir_tail ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix domain () desc y Beta b Expected br ks a g
+
+theorem continuationResponses {S T A B : Type} {p q i j k m l n : ℕ}
+    {a : WhirOodBinding.Edge S T p i j k m l}
+    {b : WhirOodBinding.Edge A B q i j k m n}
+    (same : a.w = b.w) (out : WhirProofLoop.Output j) (op : WhirProofRounds.Opening j) :
+    WhirProofLoop.responseAt p a out op = WhirProofLoop.responseAt q b out op := by
+  funext d
+  rw [WhirProofLoop.responseAt,WhirProofLoop.responseAt,same]
+
+/-- No selection trace or gate circuit can change the continuation at fixed geometry. -/
+theorem continuationIndependent (h : ContinuationProfile suite)
+    (inst : WhirSharedPath.Instance) (data : WhirBatchBridge.Data) (beta eta : K)
+    (pre : Input) (proof : WhirProofLoop.Proof) :
+    WhirContinuation.check suite 9 inst data beta eta pre proof tab =
+      WhirContinuation.check replaySuite 9 inst data beta eta pre proof tab := by
+  have other := replayProfile
+  simp only [WhirContinuation.check,WhirContinuation.program,WhirContinuation.one,
+    WhirContinuation.two,WhirContinuation.three,WhirContinuation.finalWeights,
+    WhirProofLoop.roundProgram,WhirProofLoop.saved,WhirProofLoop.shift,
+    WhirProofLoop.startResponse,
+    continuationResponses (h.rootB.trans other.rootB.symm),
+    continuationResponses (h.rootC.trans other.rootC.symm),
+    h.first,h.second,h.third,h.last,h.rootA,h.rootB,h.rootC,h.rootD,
+    other.first,other.second,other.third,other.last,other.rootA,other.rootB,other.rootC,other.rootD,ite_true]
+end
+end v13_kernel

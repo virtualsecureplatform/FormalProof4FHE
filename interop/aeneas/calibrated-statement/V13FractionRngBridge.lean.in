@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.indexedRun (result : Option (ServiceRequest × LocalJob))
+    (draw : SampledCoins m (current i) xs v (some coins)) (full : AlignedCoins coins (c.pads i))
+    (made : (Maker).make () AtSlot p salt packet = ok (result,())) :
+    (c.indexedMaker tmp dst m).make Seeds AtSlot p salt packet =
+      ok (result,rngBank c.small (Function.update current i v)) := by
+  have low : (c.id i).val < n := by rw [c.idVal]; exact i.isLt
+  have same : (⟨(c.id i).val,low⟩ : Fin n) = i := Fin.ext (c.idVal i)
+  simp only [reuseMaker,dite_eq_left low,same] at made
+  apply bankRun c.small current i AtSlot (c.idVal i)
+  simp only [provingKey,draw.extracted,bind_tc_ok,full.asPads c i coins]
+  obtain ⟨r,got,eq⟩ := (returnedBind ..).mp made
+  have e : r = result := congrArg Prod.fst (Result.ok.inj eq)
+  rw [got,e]
+  rfl
+
+/-- The relation records both the state and the complete draw trace
+for every slot, independently of which slots the host actually uses. -/
+def Supplied (a : Fin n → Pads) (traces : Fin n → List PrivateChunk) (out : Fin n → R) :=
+  ∀ k, ∃ v, SampledCoins m (start k) (traces k) (out k) (some v) ∧ AlignedCoins v (a k)
+
+end
+end v13_kernel

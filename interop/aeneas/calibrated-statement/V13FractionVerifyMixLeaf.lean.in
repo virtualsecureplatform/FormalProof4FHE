@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+variable (eta : K)
+
+open WhirHonestSiblings (Shape)
+open WhirOpeningRows (lanes)
+variable (b : body.Base) (js : List ℕ) (j : Usize)
+    (form : Shape 15 js)
+local notation "Op" => Representation.read baseRep b
+local notation "RowsAt" => WhirProofProgram.Base.blocks Op js
+local notation "MaskAt" => WhirProofProgram.Base.mask Op js
+local notation "MaskCells" => body.Base.masks b
+local notation "ReadLeaf" => whir_mix_leaf whirField whirMix () (mixPowers eta) b j
+
+structure BaseLengths (b : body.Base) (js : List ℕ) : Prop where
+  rows : ∀ r : Row, (getArray id b.rows r).val.length = js.length
+  masks : b.masks.val.length = js.length
+
+variable (proper : BaseLengths b js)
+    (lt : j.val < js.length)
+
+include form proper lt in
+theorem mixedReads :
+    ∃ (a : Row → Four) (m : Array U64 16#usize),
+      (∀ r, Vec.index_usize (getArray id b.rows r) j = ok (a r)) ∧
+      Vec.index_usize b.masks j = ok m ∧
+      (fun r => RowsAt r js[j.val]) = (fun r => scalarRep.read (a r)) ∧
+      WhirOpeningRows.lanes MaskAt js[j.val] = authMaskWords m := by
+  let v := fun r => getArray id b.rows r
+  have high (r) : j.val < (v r).val.length := by rw [show (v r).val.length = js.length from proper.rows r];exact lt
+  have low : j.val < b.masks.val.length := by rw [proper.masks];exact lt
+  have distinct := form.2.2.1.imp (fun h => Nat.ne_of_lt h)
+  let m := b.masks.val[j.val]
+  refine ⟨(fun r => (v r).val[j.val]'(high r)),m,?_,(fracVecIndex b.masks j
+    (List.getElem?_eq_getElem low)).1,?_,?_⟩
+  · intro r
+    exact (fracVecIndex (v r) j (List.getElem?_eq_getElem (high r))).1
+  · funext r
+    exact ordinalBlock js (v r) scalarRep.read 0 distinct j.val (high r) lt
+  · have eq : MaskAt js[j.val] = (arrayRep 16#usize rawRep).read m :=
+      ordinalBlock js MaskCells (arrayRep 16#usize rawRep).read 0 distinct j.val low lt
+    funext u t
+    simp only [WhirOpeningRows.lanes,eq,authMaskWords,Nat.mul_comm u.val 4]
+    rfl
+
+end
+end v13_kernel

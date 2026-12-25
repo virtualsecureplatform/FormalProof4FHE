@@ -387,7 +387,7 @@ theorem recoveryGame_amplify_failure_le_threshold {Context : Type}
           (amplifiedError rounds threshold +
             Pr[= false |
               correctness hiddenAndContext.1 (guess hiddenAndContext.2)] / threshold) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro hiddenAndContext
       exact mul_le_mul_right (hpointwise hiddenAndContext) _
     _ = (∑' hiddenAndContext,
@@ -397,7 +397,7 @@ theorem recoveryGame_amplify_failure_le_threshold {Context : Type}
             (Pr[= false |
               correctness hiddenAndContext.1 (guess hiddenAndContext.2)] / threshold) := by
       simp_rw [mul_add]
-      exact ENNReal.tsum_add
+      exact tsum_add
     _ = amplifiedError rounds threshold +
         (∑' hiddenAndContext,
           Pr[= hiddenAndContext | source] *
@@ -599,7 +599,7 @@ theorem vectorRecoveryGame_amplify_failure_le_of_common_average
       ∑' hiddenAndContext,
         Pr[= hiddenAndContext | source] *
           (amplifiedSum + fiberError hiddenAndContext / threshold) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro hiddenAndContext
       by_cases hsupport : hiddenAndContext ∈ support source
       · exact mul_le_mul_right (hpointwise hiddenAndContext hsupport) _
@@ -610,7 +610,7 @@ theorem vectorRecoveryGame_amplify_failure_le_of_common_average
           Pr[= hiddenAndContext | source] *
             (fiberError hiddenAndContext / threshold) := by
       simp_rw [mul_add]
-      exact ENNReal.tsum_add
+      exact tsum_add
     _ = amplifiedSum +
         (∑' hiddenAndContext,
           Pr[= hiddenAndContext | source] * fiberError hiddenAndContext) /

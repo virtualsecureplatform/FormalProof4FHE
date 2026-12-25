@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem wireDescriptor (store : transport.Storage S) :
+    ReadsWire (body.Descriptor.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireGroup (descriptorRep.read x)) := by
+  intro s
+  simp only [wireGroup,descriptorRep,List.append_assoc,
+    body.Descriptor.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireDigest store) (fun b : body.Descriptor => b.tree) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireU32 store) (fun b : body.Descriptor => b.slot) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.last (wireU32 store) (fun b : body.Descriptor => b.count) rfl ?_
+  intro v₃ s₃
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Descriptor.mk.injEq,eq_comm]
+
+end
+end v13_kernel

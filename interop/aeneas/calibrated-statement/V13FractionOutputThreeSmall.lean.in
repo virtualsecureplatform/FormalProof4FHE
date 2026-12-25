@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (left : FirstLive) (middle : SecondLive) (right : ThirdLive) (last : PackedFinal)
+
+theorem finalCursor {a b c : SumState}
+    (s1 : left.state = a) (s2 : middle.state = b) (s3 : right.state = c)
+    (step2 : middlePacked e w a shape2 = ok (some middle))
+    (step3 : middlePacked e w b shape3 = ok (some right))
+    (endAt : finalPacked e c = ok (some last)) :
+    remainingPacked e w left = ok (some ⟨left,middle,right⟩) ∧
+      finishPacked e ⟨left,middle,right⟩ = ok (some ⟨⟨left,middle,right⟩,last⟩) := by
+  constructor
+  · simp only [remainingPacked,s1,step2,bind_tc_ok,s2,step3]
+    rfl
+  · simp only [finishPacked,s3,endAt,bind_tc_ok]
+    rfl
+
+theorem initialCursor {r : RetainedShifts}
+    (beginAt : middlePacked e w src shape1 = ok (some left))
+    (next : remainingPacked e w left = ok (some r))
+    (endAt : finishPacked e r = ok (some ⟨r,last⟩)) :
+    ThroughRounds e w src ⟨r,last⟩ := by
+  simp only [middlePacked,returnedBind,Option.exists,Result.ok.injEq,
+    reduceCtorEq,and_false,false_or] at beginAt
+  obtain ⟨ch,first,rt,root,x,ood,m,id,y,reply,shift⟩ := beginAt
+  exact ⟨_,_,_,_,_,_,_,first,root,ood,id,reply,shift,next,endAt⟩
+
+end
+end v13_kernel

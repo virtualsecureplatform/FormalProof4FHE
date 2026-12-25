@@ -2360,7 +2360,7 @@ private theorem selected_column_lifetime_le_charge {A : Type} (program : Program
     _ ≤ ∑' position, law {world | event position world} := measure_iUnion_le _
     _ ≤ ∑' position, ∫⁻ world, charge
         (OracleProgram.runPrefix position program world).run ∂law := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro position
       exact OracleHistoryComposition.event_le_packetCharge (OracleProgram.prefix_replay position program)
         law _ _ (conditional position)

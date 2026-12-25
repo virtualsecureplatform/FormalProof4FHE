@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+variable {D S : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (v : Vec U8) (st : body.Stage H)
+local notation "MsgAt" => WhirProofLoop.Stage.msg (Representation.read (stageRep H) st)
+local notation "RootAt" => body.Stage.next_root st
+local notation "ValueAt" => body.Stage.ood st
+local notation "NonceAt" => body.Stage.nonce st
+local notation "PointAt" => roundKey r MsgAt (octets (Subtype.val v))
+local notation "OnePoint" => whir_point live domain v desc 9#usize i RootAt
+local notation "StageX" => whir_exchange N T live ops fork domain v desc i st mask
+local notation "ExchangeAt" => exchange profile r 9 b (UScalar.val T) 18 MsgAt (octets (Subtype.val v))
+
+include stream layout hr ord in
+theorem alignedPoint (fit : v.val.length + 1430 ≤ Usize.max) :
+    Aligned w (scalar profile 9 pointTag PointAt) OnePoint
+      (ScalarRead (v.val.length+1430)) (scalarCap (v.val.length+117)) := by
+  obtain ⟨pre,out,ls,run,req,len,path⟩ :=
+    oodDraw i r hr ord (hashRep.read RootAt) stream layout v fit
+  rw [knownHash] at run
+  have aligned := alignedScalar run path
+  have request : octets pre.val = PointAt := req
+  rw [request,len,show pointTag.length = 17 by decide +kernel] at aligned
+  exact aligned
+
+include stream layout in
+theorem alignedGamma (fit : v.val.length+1334 ≤ Usize.max) :
+    Aligned w (scalar profile 9 gammaTag (octets v.val))
+      (whir_gamma live domain v desc 9#usize) (ScalarRead (v.val.length+1334))
+      (scalarCap (v.val.length+19)) := by
+  obtain ⟨out,ls,run,path⟩ := seedDrawExact stream desc layout 9#usize profile v
+    (Array.to_slice shiftGammaLabel) gammaTag (by decide +kernel)
+    (by change v.val.length + 2*19 + 1296 ≤ _; omega) (by scalar_tac)
+  have aligned := alignedScalar run path
+  rw [show gammaTag.length = 19 by decide +kernel] at aligned
+  exact aligned
+
+end
+end v13_kernel

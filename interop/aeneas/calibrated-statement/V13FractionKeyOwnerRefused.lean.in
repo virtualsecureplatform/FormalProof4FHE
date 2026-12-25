@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+open key_setup (Owner Admission)
+noncomputable section
+
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (engine : ProductEngine built cpu) {pk : Key}
+    (blind switch : Slice ProductPair) {bs sw : Slice ProductPair}
+    {P D : Type} (owner : Owner P U64 D)
+theorem admissionDimensions (invalid : ¬ CheckedDimensions blind switch) :
+    key_setup.install productWord owner blind switch = ok (.Dimensions,blind,switch) := by
+  obtain ⟨flag,run,shape,_⟩ := keyDimensions blind switch
+  have eq : flag = false := Bool.eq_false_iff.mpr (mt shape.mp invalid)
+  simp only [key_setup.install,run,eq,bind_tc_ok,Bool.false_eq_true,ite_false]
+
+theorem admissionMissing (shape : CheckedDimensions blind switch)
+    (unavailable : key_setup.checked productWord owner = ok none) :
+    key_setup.install productWord owner blind switch = ok (.Transform,blind,switch) := by
+  obtain ⟨flag,run,good,_⟩ := keyDimensions blind switch
+  simp only [key_setup.install,run,good.mpr shape,bind_tc_ok,ite_true,unavailable]
+
+theorem missingTable (h : owner.obtain = ok none) :
+    key_setup.checked productWord owner = ok none := by
+  rw [key_setup.checked,h,bind_tc_ok]
+
+theorem wrongTable (value : P) (table : D)
+    (h : owner.obtain = ok (some value)) (t : owner.table value = ok table)
+    (bad : key_setup.probe productWord owner.pbsPlanInst owner.PermutationInst table = ok false) :
+    key_setup.checked productWord owner = ok none := by
+  simp only [key_setup.checked,h,bind_tc_ok,t,bad,Bool.false_eq_true,ite_false]
+end
+end v13_kernel

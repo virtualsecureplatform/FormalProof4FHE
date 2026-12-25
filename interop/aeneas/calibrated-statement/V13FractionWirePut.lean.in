@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wirePut {n : Usize} (v : Array A n) (i : Usize) (x : A) (lt : i.val < n.val) :
+    ∃ a back, Array.index_mut_usize v i = ok (a,back) ∧ back a = v ∧
+      Array.update v i x = ok (v.set i x) ∧
+      (v.set i x).val.take (i.val+1) = v.val.take i.val ++ [x] := by
+  have size : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨⟨a,b⟩,run,hit,back⟩ := WP.spec_imp_exists (Array.index_mut_usize_spec v i size)
+  change a = _ at hit
+  change b = _ at back
+  obtain ⟨_,put,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i x size)
+  refine ⟨a,b,run,?_,put,?_⟩
+  · rw [back,hit]
+    apply Subtype.ext
+    rw [Array.set_val_eq,List.set_getElem_self]
+  · have inside : i.val < (v.set i x).val.length := by rw [Array.length_eq];exact lt
+    rw [List.take_succ_eq_append_getElem inside]
+    simp only [Array.set_val_eq,List.getElem_set_self,List.take_set_of_le (le_refl _)]
+
+theorem ReadsSeries.finished {s : Slice U8} (items : B → List A)
+    (inj : Function.Injective items) (f : A → Input) (n : ℕ) (v : B)
+    (size : (items v).length = n) :
+    ReadsSeries s (ok (some (v,s))) items f n n (items v) := by
+  apply (ReadsAt.finish (s := s) (p := fun b => v = b) v (fun _ => Iff.rfl)).rewrite
+  intro b t
+  constructor
+  · rintro ⟨rfl,ht⟩
+    exact ⟨⟨size,List.take_of_length_le size.le⟩,by
+      rw [List.drop_eq_nil_of_le size.le,List.flatMap_nil]
+      exact ht⟩
+  · rintro ⟨⟨len,past⟩,ht⟩
+    rw [List.take_of_length_le len.le] at past
+    rw [List.drop_eq_nil_of_le len.le,List.flatMap_nil] at ht
+    exact ⟨inj past.symm,ht⟩
+
+end
+end v13_kernel

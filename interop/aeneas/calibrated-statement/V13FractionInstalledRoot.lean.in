@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirHonestLayout (standalone)
+open WhirHonestSource (Rows)
+open WhirHonestParent (before describe descriptors)
+open WhirHonestTemplate (sources template)
+open WhirHonestFourRoots (Roots)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (aux)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestRound (commitments)
+open WhirLogSelection (Case)
+open WhirHonestHeader (Header finish)
+open WhirOodBinding (Auxiliary)
+open Aeneas.Std.alloc.vec (Vec)
+variable {S T : Type} {n m : ℕ} (A : Auxiliary S T n m) (w : World) (fft : Row → FFTBackend)
+    (c : Case) (ctx : c.ctx = aux) (root : A.first.w = generator 17) (a b d : Memory)
+local notation "A0" => baseTree w (fft 0) a
+local notation "R" => descriptors A standalone w c a b d
+
+include ctx root
+theorem installedTree (r : Row) (u : Rows) :
+    (describe A standalone w c u r).tree = baseTree w (fft r) (u r) := by
+  rw [baseTreeExact]
+  unfold describe WhirHonestLayout.info
+  simp only [ctx]
+  congr 2
+
+theorem installedDigest :
+    WhirHonestParent.digest A standalone w c a b d = A0 := by
+  exact installedTree A w fft c ctx root 0 (before a b d)
+
+def installedRoots (w : World) (fft : Row → FFTBackend) (c : Case) (a b d : Memory) : Roots :=
+  ![baseTree w (fft 0) a,baseTree w (fft 1) b,baseTree w (fft 2) d,
+    baseTree w (fft 3) (balanced (template c (baseTree w (fft 0) a)) a)]
+
+theorem installedDescriptors (i : Row) :
+    R i = ⟨installedRoots w fft c a b d i,0,1⟩ := by
+  have t := installedTree A w fft c ctx root i (WhirHonestParent.input A standalone w c a b d)
+  unfold WhirHonestParent.input at t
+  rw [installedDigest A w fft c ctx root a b d] at t
+  change WhirHonestParent.describe A standalone w c (WhirHonestParent.input A standalone w c a b d) i =
+    _
+  unfold WhirHonestParent.input
+  rw [installedDigest A w fft c ctx root a b d]
+  fin_cases i <;> exact congrArg (fun t => WhirMultiProof.Descriptor.mk t 0 1) t
+
+theorem installedFields (h : WhirHonestHeader.Header) :
+    let y := installedRoots w fft c a b d
+    (finish A standalone w c h a b d).fields =
+      (h.padding,h.cursor,h.gateCount,y 0,y 1,y 2,y 3) := by
+  have f : (commitments w c.ctx R).roots = installedRoots w fft c a b d := by
+    funext i
+    change (R i).tree = _
+    rw [installedDescriptors A w fft c ctx root a b d i]
+  dsimp only
+  rw [← f]
+  rfl
+
+end
+end v13_kernel

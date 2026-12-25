@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+include law in
+theorem SpongeSpec.baseCommit (backend : FFTBackend) (a : Memory) :
+    HeldCommit Fork (baseMapper ops) state 15#usize (baseInput backend a) DomainWorld 15
+      (fun i => baseWords (baseCells backend a i))
+      (v13_kernel.baseLeaves DomainWorld backend a) (by decide) :=
+  pairedCommit (spec.fork ops law) rfl (packedBasePass ops law backend a)
+
+include law in
+theorem SpongeSpec.maskCommit (fft : MaskFFT) (a : Memory) :
+    HeldCommit Fork (maskMapper ops) state 15#usize (maskInput fft a) DomainWorld 15
+      (fun i => maskWords (maskCells fft a i))
+      (v13_kernel.maskLeaves DomainWorld fft a) (by decide) :=
+  pairedCommit (spec.fork ops law) rfl (packedMaskPass ops law fft a)
+
+include law in
+theorem SpongeSpec.foldCommit {b k d t : ℕ} (shape : RoundShape b k d t)
+    (fft : MaskFFT) (a : ℕ → K) (width : shape.W.val ≤ 8)
+    {depth : Usize} (size : depth.val = shape.height) (height : shape.height ≤ 15) :
+    HeldCommit Fork (foldMapper ops shape.W) state depth (heldExtensionInput shape fft a)
+      DomainWorld shape.height (foldCell shape fft a)
+      (v13_kernel.extensionLeaves fft shape.height shape.step d shape.tag shape.fit shape.span a
+        DomainWorld) height :=
+  pairedCommit (spec.fork ops law) size (packedFoldPass ops shape fft a law width height)
+end
+end v13_kernel

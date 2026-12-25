@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+abbrev ProductState := ProductPair × Slice U64 × Usize
+
+def productBody (keys : Slice ProductPair) (src : Slice (Vec U64)) :=
+  fun (x : ProductState) => product.multiply_loop.body productWord e.plan () keys src
+    l.bits l.levels x.1 x.2.1 x.2.2
+
+/-- A receipt for the actual row positions and the three inner
+loops that the controller executed in this iteration. -/
+def ProductPass (keys : Slice ProductPair) (src : Slice (Vec U64))
+    (t : Usize) (acc : ProductPair) (tmp : Slice U64)
+    (next : ProductPair) (scratch : Slice U64) :=
+  ∃ pos col a d row,
+    t / l.levels = ok pos ∧ t % l.levels = ok col ∧
+    Slice.index_usize src pos = ok a ∧ Slice.index_usize keys t = ok row ∧
+    product.decompose productWord (Vec.deref a) l.bits col tmp = ok d ∧
+    WriterLoop (digitBody (Vec.deref a) l.bits col) (tmp,0#usize) d 1024 ∧
+    d.val.length = 1024 ∧ e.plan.forward () d = ok scratch ∧
+    product.add_row productWord acc scratch row = ok next ∧ MacLoops acc scratch row next
+
+theorem ProductData.address (loaded : ProductData built cpu l keys src) (t : Usize)
+    (inside : t.val < l.size) :
+    ∃ pos a, t / l.levels = ok pos ∧ t % l.levels = ok (l.index t.val) ∧
+      Slice.index_usize src pos = ok a ∧ ProductRow (Vec.deref a) (l.column t.val) := by
+  have nonzero := l.lengths.1.ne'
+  obtain ⟨pos,div,hp⟩ := WP.spec_imp_exists (Usize.div_spec t nonzero)
+  obtain ⟨idx,mod,hj⟩ := WP.spec_imp_exists (Usize.rem_spec t nonzero)
+  have same : idx = l.index t.val := by
+    apply UScalar.eq_of_val_eq
+    rw [ProductLayout.index,indexVal,hj]
+  have bound : pos.val < l.width := by
+    rw [hp,Nat.div_lt_iff_lt_mul l.lengths.1]
+    exact inside
+  obtain ⟨a,read,row⟩ := loaded.data pos bound
+  exact ⟨pos,a,div,by rwa [← same],read,by rw [ProductLayout.column,← hp]; exact row⟩
+
+end
+end v13_kernel

@@ -1,0 +1,46 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+open work (ServiceWork RemoteWork)
+variable {key : Trusted} {streams : Streams P} {out : Device T} {input : Slice U8}
+    {offered calls base : ℕ} {book : Ledger S} {q : CappedResources}
+    {w : ServiceWork} {remote : RemoteWork} {events : List PayloadStep} {receipt : Measurement}
+    {rates : ResourceWeights} {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {live : ProgramHandle S P}
+
+variable {start finish : Device T} {balance : U128}
+    (read : ProgramViews calls input book balance q live)
+    (cal : CalibratedMeasurement input base w remote book.receipt events)
+    (path : SegmentTraffic start finish events book.receipt.payload)
+    (sessions : SessionQuotes input q base w book.receipt events)
+    (rates : ResourceWeights) (fee : U32) (extra : U128)
+
+include read cal path sessions in
+theorem ProgramViews.unavailable :
+    execution.AccountedSession.program_quote live rates fee extra = ok none ↔
+      U128.max < calls ∨ ¬ LengthsAvailable events := by
+  by_cases fits : calls ≤ U128.max
+  · by_cases lengths : LengthsAvailable events
+    · obtain ⟨bill,⟨paid,_⟩,_⟩ := read.price cal path sessions rates fee extra fits lengths
+      simp only [paid,Result.ok.injEq,reduceCtorEq,lengths,Nat.not_lt.mpr fits,not_true_eq_false,
+        or_self]
+    · have missing := (cal.available 0#u128).mpr lengths
+      simp only [execution.AccountedSession.program_quote,read.counter,(grantFits fits).1,
+        read.program,missing,bind_tc_ok]
+      exact iff_of_true trivial (Or.inr lengths)
+  have full : grantField calls = none := ite_eq_right fits
+  simp only [execution.AccountedSession.program_quote,read.counter,full]
+  exact iff_of_true trivial (Or.inl (Nat.lt_of_not_ge fits))
+end
+end v13_kernel

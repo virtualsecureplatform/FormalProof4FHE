@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+
+variable {W : Usize} {data : Fin n → Quartic} {j : Usize}
+variable {seed : D} {hash : AuthHash}
+
+theorem packedBase {cells : Fin 4 → Raw}
+    (input : PackedSegment words row (ix.val * 4) cells)
+    (law : leaf_hash.base ops seed (trunc64 ix.val) (baseWords cells) = ok hash) :
+    leaf_pack.base ops words seed row ix = ok (baseWords cells,hash) := by
+  have cap : ix.val * 4 + 4 ≤ Usize.max := (Exists.choose input).trans row.property
+  obtain ⟨m,run,eq⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 4#usize) (y := ix)
+    (by change 4 * ix.val ≤ _; omega))
+  have fit : m.val = ix.val * 4 := eq.trans (Nat.mul_comm 4 ix.val)
+  rw [← fit] at input
+  simp only [leaf_pack.base,run,input.quad,lift,leafCast,law,bind_tc_ok]
+
+theorem packedMask {cells : Fin 4 → Fin 4 → Raw}
+    (input : LeafColumn words lanes (ix.val * 4) cells)
+    (law : leaf_hash.mask ops seed (trunc64 ix.val) (maskWords cells) = ok hash) :
+    leaf_pack.mask ops words seed lanes ix = ok (maskWords cells,hash) := by
+  have cap := input.capacity
+  obtain ⟨m,run,eq⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 4#usize) (y := ix)
+    (by change 4 * ix.val ≤ _; omega))
+  have fit : m.val = ix.val * 4 := eq.trans (Nat.mul_comm 4 ix.val)
+  rw [← fit] at input
+  simp only [leaf_pack.mask,run,input.laneMajor,lift,leafCast,law,bind_tc_ok]
+end
+end v13_kernel

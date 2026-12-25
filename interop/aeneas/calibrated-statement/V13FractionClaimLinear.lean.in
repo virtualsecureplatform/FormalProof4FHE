@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+open WhirForkExecution (next scalar)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+
+def senderStart (p : Parent) (q : WhirAuxWire.Pair) :=
+  next (beginChild profile p) fun child =>
+    scalar profile 9 linTag (child.input ++ multFrame q)
+
+/-- Both the bounded failure and success use the full fork observation
+history. On success the coefficient is in the exact wire basis. -/
+inductive SenderLinear (p : Parent) (q : WhirAuxWire.Pair) (w : World) (fork : SeedLog) :
+    LiveResult → SeedLog → Prop
+  | failure {ls}
+      (run : SeedRun w (senderStart p q) none (fork ++ ls))
+      (queries : ls.length ≤ 12) (output : (ls.map liveOutput).sum ≤ 136) :
+      SenderLinear p q w fork none ls
+  | success {ls} {post : Vec U8} {z : K} {k : Usize}
+      (run : Run w (senderStart p q) (octets post.val,z) (fork ++ ls))
+      (size : post.val.length = 3183)
+      (calls : ls.length = k.val + 3)
+      (words : (ls.map liveOutput).sum = 8*k.val+64)
+      (bill : Traffic ls 1 k.val 3097)
+      (sponge : WhirNativeFractionMeter.blocks ls ≤ 25) :
+      SenderLinear p q w fork (some (post,bankCell z,k)) ls
+
+variable (p : Parent) (q : WhirAuxWire.Pair) (w : World) (fork : SeedLog) (child pre : Vec U8)
+  (first : Run w (beginChild profile p) ⟨octets child.val,profile⟩ fork)
+  (start : octets pre.val = octets child.val ++ multFrame q)
+  (len : pre.val.length = 1841)
+local notation "Draw" => scalar profile 9 linTag (octets pre.val)
+
+include first start len in
+theorem senderLinear {out : LiveResult} {ls : SeedLog}
+    (draw : SeedDraw pre 9#usize linTag profile w out ls) :
+    SenderLinear p q w fork out ls := by
+  cases draw with
+  | stop fail paid =>
+    refine .failure ?_ ?_ ?_
+    · unfold senderStart
+      apply seedJoin first
+      rw [start] at fail
+      exact fail
+    · exact paid.1
+    · exact paid.2
+  | @ok post z k ls done width cap count reply =>
+    have run : Run w Draw (octets post.val,z) ls := done
+    obtain ⟨n,h⟩ := WhirNativeFractionScalar.requests run
+    have eq : n = k.val := by have e := h.commands; omega
+    have l : (octets pre.val).length = 1841 := by rw [octets,List.length_map,len]
+    rw [l,show linTag.length = 23 by decide +kernel,eq] at h
+    refine .success ?_ ?_ count reply h ?_
+    · unfold senderStart
+      apply WhirHonestLoop.join first
+      rw [start] at run
+      exact run
+    · rw [width,len,linearStride]
+    · have t := blockBound ls
+      rw [h.opened,h.hashed] at t
+      have le := h.high
+      omega
+
+end
+end v13_kernel

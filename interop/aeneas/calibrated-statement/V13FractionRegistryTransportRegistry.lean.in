@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+open retained (RegisteredSubmission)
+open retained.RegisteredSubmission.Insts (V13_kernelRetainedOfferRegisteredRequestFields)
+open device.Port.Insts (V13_kernelClockEndpoint)
+variable (source : device.Source T DeviceOwner) (feed : device.Source T RegistryOwner)
+    (slot : Usize) (cmd : Command retained.Pair RegisteredSubmission) (req : Submitted)
+    (input output : Slice U8)
+local notation "Old" => ServiceConfig.loadedRegistry c ops bs sw engine fft scratch binding
+local notation "Actual" => ServiceConfig.ownerRegistry c ops bs sw engine fft scratch
+local notation "Offer" => V13_kernelRetainedOfferRegisteredRequestFields
+local notation "API" => ServiceConfig.ownerStorage c ops bs sw engine fft scratch
+local notation "Contract" => ServiceConfig.loadedStorage c ops bs sw engine fft scratch binding
+local notation "Mounted" => V13_kernelClockEndpoint (API) feed (spongeRaw ops)
+local notation "Model" => V13_kernelClockEndpoint (Contract) source (spongeRaw ops)
+local notation "Repack" => bindPort binding (ServiceConfig.trusted c)
+
+theorem ServiceConfig.ownerTypedAt :
+    BackendAt (Backend.Blanket (Offer) (Actual)) (bindTables binding key cache)
+      (Backend.Blanket (Offer) (Old)) (key,cache) := ⟨rfl,rfl,rfl⟩
+
+theorem ServiceConfig.ownerWireAt :
+    BackendAt (BackendTPDSubmitted.Blanket (Actual)) (bindTables binding key cache)
+      (BackendTPDSubmitted.Blanket (Old)) (key,cache) := ⟨rfl,rfl,rfl⟩
+
+theorem ServiceConfig.ownerRemaining :
+    device.Port.remaining (API) ((Repack) d) =
+      carryResult (fun v => (v.1,(Repack) v.2)) (device.Port.remaining (Contract) d) := by
+  simp only [device.Port.remaining,bindPort,ownerRemote,loadedStorage,deviceStorage,bind_tc_ok]
+  cases control.Client.remaining d.store.1 <;> rfl
+end
+end v13_kernel

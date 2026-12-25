@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+def chargedAlpha : CollectedDraw (OnlineLayers FracCursor W) :=
+  (chargedCursor e cap src.cursor .Alpha).endWith fun ans => do
+    let (o,t) := ans
+    match o with
+    | none => ok (none,{src with cursor := t})
+    | some x =>
+      let (r,u) ← writer.«begin» src.writer depth x
+      match r with
+      | none => ok (none,{src with cursor := t,writer := u})
+      | some _ => ok (o,{src with cursor := t,writer := u,claim := none})
+
+def chargedMu : CollectedDraw (OnlineLayers FracCursor W) :=
+  Charged.after (writer.children src.writer) fun step =>
+    let (o,t) := step
+    Charged.optionAt o (ok (none,{src with writer := t})) fun children =>
+      Charged.branch ((Vec.len children != src.slots) = true)
+        (Charged.liftRun (ok (none,{src with writer := t})) _)
+        ((chargedCursor e cap src.cursor (.Mu depth children)).endWith fun ans => do
+          let (r,c) := ans
+          match r with
+          | none => ok (none,{src with cursor := c,writer := t})
+          | some x =>
+            let (result,w) ← writer.fold t x
+            match result with
+            | none => ok (none,{src with cursor := c,writer := w})
+            | some _ => ok (r,{src with cursor := c,writer := w}))
+
+theorem chargedAlphaRun :
+    (chargedAlpha e cap writer src depth).run =
+      (onlineSource (fracCursor e) writer).alpha src depth := by
+  simp only [chargedAlpha,Charged.endWith,Charged.reserve,Charged.step,Charged.liftRun,
+    chargedCursorRun]
+  rfl
+
+theorem chargedMuRun :
+    (chargedMu e cap writer src depth).run =
+      (onlineSource (fracCursor e) writer).mu src depth := by
+  simp only [chargedMu,Charged.after,Charged.optionAt,Charged.branch,Charged.endWith,
+    Charged.reserve,Charged.step,Charged.liftRun,chargedCursorRun]
+  unfold OnlineLayers.Insts.Lift_budgetLanesLayerSource.mu
+  apply stepEq
+  rintro ⟨_|vs,t⟩ _ <;> rfl
+
+end
+end v13_kernel

@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+
+variable (used : Ticks) (after : Meter E) (entries : List PayloadStep)
+
+variable (decode : S → clock.Instruction S Q (clock.Request A)) (read : Q → Trusted → S)
+    (limit : U128) (r : clock.Ticks) (out : Option Transfers)
+local notation "Measured" => clock.run (instructionSource decode)
+  (accessDevice key read (measuredContact f endpoint))
+local notation "Plain" => clock.run (instructionSource decode)
+  (accessDevice key read (fun q x => clock.dispatch (ArrayResume.callbacks f) endpoint x q))
+local notation "Program" => liftInstruction decode read
+def measureSegment :=
+  Measured ⟨d,some emptyTransfer⟩ state limit = ok ((reply,r),⟨next,out⟩)
+
+theorem observeSegment
+    (h : measureSegment f endpoint key state d reply next decode read limit r out) :
+    Plain d state limit = ok ((reply,r),next) ∧
+    ∃ rows, PayloadTrace f endpoint key Program limit.val state Ticks.zero d reply r.toCounts next rows ∧
+      transferUnits out = payloadTotals rows := by
+  have law : IssuesMatch Meter.inner (measuredContact f endpoint)
+      (fun q x => clock.dispatch f.callbacks endpoint x q) :=
+    fun q m => measuredErases f endpoint q m
+  unfold measureSegment at h
+  constructor
+  · have eq := law.run key state limit decode read _ _ _ ⟨d,some emptyTransfer⟩
+    rw [h] at eq
+    exact eq
+  have exec := (rustClockReturned key decode read (measuredContact f endpoint) r).mp h
+  obtain ⟨rows,path,totals⟩ := measuredSteps f endpoint _ key Program limit.val state Ticks.zero
+    reply r.toCounts _ exec
+  refine ⟨rows,path,?_⟩
+  exact totals.trans (path.counted (by scalar_tac))
+end
+end v13_kernel

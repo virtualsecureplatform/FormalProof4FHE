@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+open WhirLookupLayout (baseAt)
+
+def fracTable (rot : Bool) (g start height : Usize) := do
+  let v ← comparison_rows rot g height
+  ok (some (start,v))
+
+def FracTable (rot : Bool) (g : Usize) (start : ℕ) (xs : List (List Goldilocks)) :=
+  ∃ (k n : Usize) (v : Vec (Vec U64)), k.val = start ∧ n.val = xs.length ∧
+    comparison_table rot g = ok (some (k,v)) ∧ fracRowValues v = xs ∧
+    WriterLoop (fracRowBody rot g n) (Vec.new _,0#usize) v xs.length
+
+private theorem fracTableOf (rot : Bool) (g : Usize) (start : ℕ) (n : ℕ) (xs : ℕ → List Goldilocks)
+    (safe : n ≤ 1024) (k height : Usize) (sk : k.val = start) (sn : height.val = n)
+    (entry : ∀ j : U64, j.val < n → FracEntry (comparison_entry rot g j) (xs j.val))
+    (table : comparison_table rot g = fracTable rot g k height) :
+    FracTable rot g start (writerList n xs) := by
+  subst n
+  obtain ⟨v,run,values,path⟩ := fractionRowsExact rot g height xs safe entry
+  have len : (writerList height.val xs).length = height.val := List.length_ofFn
+  exact ⟨k,height,v,sk,len.symm,by simp only [table,fracTable,run,bind_tc_ok],values,
+    by rw [len]; exact path⟩
+
+private theorem fracRotationTable (g : Fin 3) (tag : Usize) (hg : tag.val = g.val) :
+    FracTable true tag (baseAt rotationSize g) (rotationKey g).table := by
+  have small : rotationSize g ≤ 1024 := by fin_cases g <;> decide
+  let row := WhirHonestNativeComparisons.rotation (![0,4,8] g)
+  have rule : ∃ k height : Usize, k.val = baseAt rotationSize g ∧ height.val = rotationSize g ∧
+      comparison_table true tag = fracTable true tag k height := by
+    fin_cases g
+    · have e : tag = 0#usize := by change tag.val = 0 at hg; scalar_tac
+      subst tag
+      exact ⟨0#usize,257#usize,by decide,rfl,rfl⟩
+    · have e : tag = 1#usize := by change tag.val = 1 at hg; scalar_tac
+      subst tag
+      exact ⟨257#usize,256#usize,by decide,rfl,rfl⟩
+    · have e : tag = 2#usize := by change tag.val = 2 at hg; scalar_tac
+      subst tag
+      exact ⟨513#usize,1021#usize,by decide,rfl,rfl⟩
+  obtain ⟨k,height,sk,sn,table⟩ := rule
+  exact fracTableOf true tag _ _ row small k height sk sn (fractionRotationEntry g tag hg) table
+
+private theorem fracSwitchingTable (g : Fin 5) (tag : Usize) (hg : tag.val = g.val) :
+    FracTable false tag (baseAt switchingSize g) (switchingKey g).table := by
+  have small : switchingSize g ≤ 1024 := by fin_cases g <;> decide
+  let row := WhirHonestNativeComparisons.switching (![0,1,6,7,12] g)
+  have rule : ∃ k height : Usize, k.val = baseAt switchingSize g ∧ height.val = switchingSize g ∧
+      comparison_table false tag = fracTable false tag k height := by
+    fin_cases g
+    · have e : tag = 0#usize := by change tag.val = 0 at hg; scalar_tac
+      subst tag
+      exact ⟨0#usize,32#usize,by decide,rfl,rfl⟩
+    · have e : tag = 1#usize := by change tag.val = 1 at hg; scalar_tac
+      subst tag
+      exact ⟨32#usize,64#usize,by decide,rfl,rfl⟩
+    · have e : tag = 2#usize := by change tag.val = 2 at hg; scalar_tac
+      subst tag
+      exact ⟨96#usize,64#usize,by decide,rfl,rfl⟩
+    · have e : tag = 3#usize := by change tag.val = 3 at hg; scalar_tac
+      subst tag
+      exact ⟨160#usize,64#usize,by decide,rfl,rfl⟩
+    · have e : tag = 4#usize := by change tag.val = 4 at hg; scalar_tac
+      subst tag
+      exact ⟨224#usize,31#usize,by decide,rfl,rfl⟩
+  obtain ⟨k,height,sk,sn,table⟩ := rule
+  exact fracTableOf false tag _ _ row small k height sk sn (fractionSwitchingEntry g tag hg) table
+
+end
+end v13_kernel

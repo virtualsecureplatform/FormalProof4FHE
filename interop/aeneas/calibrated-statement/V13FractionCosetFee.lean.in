@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+variable (s : Seed) (v : Vec U8) (id : U64)
+local notation "Label" => utf8 "WHIR coset queries v1"
+local notation "Encoded" => NativeUsizeMessage.encode (nonceOf id)
+local notation "Question" => afterNonce s (nonceOf id)
+
+open WhirSharedSumcheck (gammaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirNativeFractionMining (seeds)
+open WhirHonestLoop (join pure_run)
+open WhirProofRounds (draw)
+variable {S : Type} {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+variable (tr : Transcript) (seed : Array U8 32#usize) (post : Vec U8) (ls : SeedLog)
+    (trials : Usize)
+local notation "Mined" => PowRun (ops := ops) (domain := domain) (w := w) (fork := fork)
+  tr v post seed (some id) ls
+local notation "SeedAt" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "Q" => queries w tr (nonceOf id) b (UScalar.val T)
+
+variable {pre : Input} {n before : ℕ} {out : Option Gamma} {log : SeedLog} {bill : SenderBill}
+local notation "E" => List.length (Encoded)
+local notation "AfterNonce" => afterNonce SeedAt (nonceOf id)
+
+theorem GammaPath.bound (path : GammaPath w pre n out log) :
+    log.length ≤ 12 ∧ (log.map liveOutput).sum ≤ 136 := by
+  cases path with
+  | stop _ cap => exact cap
+  | full _ _ _ _ paid bytes =>
+    have := paid.high
+    have := paid.commands
+    omega
+
+theorem GammaPath.price {a b c e : ℕ} {g : Gamma}
+    (path : GammaPath w pre n (some g) log)
+    (charge : PrefixPrice bill (before+n) a b c e) :
+    g.post.val.length = pre.length+1334 ∧ (n+4 ≤ g.trials.val ∧ g.trials.val ≤ n+9) ∧
+    PrefixPrice (bill.join (SenderBill.draws log)) (before+g.trials.val)
+      (a+3) (b+(pre.length+1252)) (c+64) (e+((pre.length+1680)/136)) := by
+  cases path with
+  | full _ _ total len paid bytes =>
+    have low := paid.low
+    have hi := paid.high
+    have rate := WhirNativeFractionMeter.blockBound log
+    rw [paid.opened,paid.hashed] at rate
+    rw [total,← Nat.add_assoc before]
+    exact ⟨len,by omega,charge.draw paid bytes (by omega)⟩
+
+def cosetBill (s : Seed) (id : U64) (num : ℕ) :=
+  challengePrice (afterNonce s (nonceOf id)) Label (num*8)
+
+theorem cosetBillExact (len : s.2.input.length = 46229) :
+    cosetBill s id 106 = ⟨2,46309+E,848,347⟩ := by
+  have h := NativeUsizeMessage.encode_length (nonceOf id)
+  have size : (Question).input.length = 46263+E := by
+    simp only [afterNonce,NativeTranscript.appendBytes,absorb,TranscriptFrame.encode,
+      TranscriptFrame.sized,List.length_append,List.length_cons,TranscriptFrame.littleEndian_length,
+      len,show (utf8 "WHIR PoW nonce v1").length = 17 by decide +kernel]
+    omega
+  simp only [cosetBill,challengePrice,show (Label).length = 21 by decide +kernel,size]
+  congr 1 <;> omega
+
+end
+end v13_kernel

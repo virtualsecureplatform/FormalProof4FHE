@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionVerifyLedger (Ordered binarySteps limits entries exactValue increasing)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Term Terms)
+open Aeneas.Std.alloc.vec (Vec)
+variable (z : K) (src : Slice (Usize × Four))
+local notation "Sum" => WhirNativeFractionVerifyLedger.evaluate z
+
+def constantPosition (i : ℕ) (fit : i < equations) := Usize.ofNatCore i (by
+  have lim : 4194304 < 2^UScalarTy.Usize.numBits := (4194304#usize).bv.toFin.isLt
+  exact lt_trans fit lim)
+
+def constantWords (xs : Terms) (ord : Ordered 0 xs) : Slice (Usize × Four) :=
+  ⟨List.ofFn (fun i : Fin xs.length =>
+    (constantPosition (xs.get i).1 (ord.1 _ (List.get_mem _ i)).2,bankCell (xs.get i).2)),by
+    rw [List.length_ofFn]
+    have bound := (limits (Nat.zero_le _) ord).1
+    rw [Nat.zero_add] at bound
+    exact bound.trans (show 4194304 ≤ Usize.max by scalar_tac)⟩
+
+theorem constantWordsExact (xs : Terms) (ord : Ordered 0 xs) :
+    (constantWords xs ord).val.map gateTerm = xs := by
+  simp only [constantWords,List.map_ofFn,Function.comp_def,gateTerm,constantPosition,
+    Usize.ofNatCore_val_eq,decodeGateWord,Prod.mk.eta]
+  exact List.ofFn_get _
+
+variable {n m : ℕ} (c : Circuit n m 11)
+
+def ConstantSource := src.val.map gateTerm = entries c
+
+theorem constantSource (small : n ≤ equations) :
+    ConstantSource (constantWords (entries c) (increasing c small)) c :=
+  constantWordsExact _ _
+
+theorem ledgerConstantExact (small : n ≤ equations) (input : ConstantSource src c) :
+    lanes.ledger.public_constant (bankCell z) src =
+      ok (some (bankCell (((book c).bind 0 0).constant z))) ∧ ConstantPrice z src (entries c) := by
+  have price := sparseConstant z src (entries c) input (increasing c small)
+  exact ⟨by rw [price.run,exactValue],price⟩
+
+end
+end v13_kernel

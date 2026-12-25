@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+def SpongeSpec.Frame.online (fft : MaskFFT) :
+    (spongeDriver ops state fft).Refines (tape w dom) := by
+  rw [← tapeAsPrefix]
+  exact spec.driver ops fr.bytes fft
+
+theorem SpongeSpec.Frame.reuse (packet : Packet) :
+    (fr.online tmp.mask).reusing t p v built cpu tmp dst idx salt packet =
+      reuseDriver t p v built cpu (tape w dom) tmp dst idx salt packet :=
+  (fr.online tmp.mask).reusingEq t p v built cpu tmp dst idx salt rfl packet
+
+theorem SpongeSpec.Frame.result (packet : Packet) :
+    control.attempt ((fr.online tmp.mask).reusing t p v built cpu tmp dst idx salt packet)
+        (packetEvents t p v (tape w dom) packet) =
+      packetAttempt t p v built cpu (tape w dom) tmp dst idx salt packet :=
+  (fr.online tmp.mask).attempt t p v built cpu tmp dst idx salt rfl packet
+
+end
+end v13_kernel

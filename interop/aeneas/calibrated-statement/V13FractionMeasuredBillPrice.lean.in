@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+theorem measuredPrice (payload : Transfers) (present : first.payload = some payload)
+    (tx : payload.sent.units < 2^193) (rx : payload.received.units < 2^193) :
+    ∃ price, first.program_cost advice extra = ok (some price) ∧
+      price.units = controllerUnits advice extra first.decoded first.prepaid +
+        payload.sent.units + payload.received.units := by
+  obtain ⟨volume,hvol,hv⟩ := wideCheckedSum payload.sent payload.received (by omega)
+  obtain ⟨charge,hcost,hc⟩ := controllerCharge advice extra first.decoded first.prepaid
+  have lim := controllerLimit advice extra first.decoded first.prepaid
+  obtain ⟨price,hp,eq⟩ := wideCheckedSum volume charge (by omega)
+  refine ⟨price,?_,by omega⟩
+  simp only [Measurement.program_cost,present,hvol,hcost,hp,bind_tc_ok]
+
+theorem absentPrice (missing : first.payload = none) :
+    first.program_cost advice extra = ok none := by
+  rw [Measurement.program_cost,missing]
+
+end
+end v13_kernel

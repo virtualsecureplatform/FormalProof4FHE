@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+structure BatchCount (order : Equiv.Perm (Fin 4)) (n depth width : Usize)
+    (bill : Fin 4 → ℕ × ℕ) : Prop where
+  visits : ∀ j, WriterLoop (columnPass ops source (laneNumber (order j)) n)
+    (Vec.with_capacity Goldilocks n,0#usize) (columnWords (rows (order j)) n) (bill j).1
+  actual : ∀ j, transformVector (fft (order j)) fit bits (columnWords (rows (order j)) n)
+    (UScalar.cast .U32 depth) width =
+    ok (transformedWords (rows (order j)) (fft (order j)) fit bits,(bill j).2)
+  reads : (∑ j, (bill j).1) = 4 * 2^d
+  slots : (∑ j, (bill j).2) ≤ 4 * denseSlots (b+k)
+
+theorem FourExecutions.priced (job : FourExecutions ops source fit bits fft rows n depth width)
+    (order : Equiv.Perm (Fin 4)) :
+    ∃! bill, BatchCount ops source fit bits fft rows order n depth width bill := by
+  choose slots actual _ using fun j => (job.each (order j)).count
+  have visits := fun j => (job.each (order j)).path
+  obtain ⟨reads,cap⟩ := job.price ops source fit bits fft rows order
+    (fun _ => n.val) slots visits actual
+  refine ⟨fun j => (n.val,slots j),⟨visits,actual,reads,cap⟩,?_⟩
+  intro next eq
+  funext j
+  exact Prod.ext (((eq.visits j).unique (visits j)).2)
+    (Prod.mk.inj (Result.ok.inj ((eq.actual j).symm.trans (actual j)))).2
+end
+end v13_kernel

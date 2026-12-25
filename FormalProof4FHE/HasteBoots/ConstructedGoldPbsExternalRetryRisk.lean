@@ -80,7 +80,7 @@ theorem program_retry_risk {A : Type} (prog : Program A) :
     apply (NativeFieldFuelLimit.firstReadSuspension_le prog _ _ _).trans
     rw [←lintegral_const_mul' _ _ (by finiteness)]
     exact lintegral_mono (fun w => (mul_le_mul' le_rfl (window_bound n)).trans_eq (mul_comm ..))
-  apply ((measure_mono cover).trans (measure_iUnion_le _)).trans (ENNReal.tsum_le_tsum each)
+  apply ((measure_mono cover).trans (measure_iUnion_le _)).trans (tsum_le_tsum each)
     |>.trans_eq
   rw [ENNReal.tsum_mul_right,ENNReal.tsum_mul_left,one_div (2 : ENNReal),ENNReal.tsum_geometric_two]
   congr 1

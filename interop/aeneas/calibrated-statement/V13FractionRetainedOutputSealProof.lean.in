@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+def RecordedClaims.verifierInputs : retained.VerifierInputs :=
+  ⟨c.br,c.ks,Array.make 2#usize [c.bl,c.dr],lin⟩
+
+/-- Freeze from the same registration, output and retained short columns
+as the local prover. The ledger is evaluated at the retained linear draw. -/
+def sealRecord : Result (Option StoredRecord) := do
+  let inputs := c.verifierInputs lin
+  let a := c.installed
+  let v := a.data
+  let angles ← ledger_angles (pack v.p)
+  let src := serviceSource v.l v.r v.pl v.pr v.rot v.sw a.gs.deref angles inputs.br inputs.ks
+    (a.words 0) a.fourth
+  let some ledger ← lanes.ledger.ledger_at inputs.lin src | ok none
+  let record ← retained.Record.seal (idx,salt) expected v.pre a.finish inputs (a.gs.deref,ledger)
+  ok (some record)
+
+theorem sealRecordExact :
+    sealRecord idx salt c lin expected =
+      (do let some job ← sealDraw c lin expected | ok none
+          ok (some (LocalJob.mk idx salt job).store)) := by
+  simp only [sealRecord,RecordedClaims.verifierInputs,sealDraw,bind_assoc,retained.Record.seal,
+    bind_tc_ok]
+  apply stepEq
+  intro angles _
+  apply stepEq
+  rintro (_|ledger) _ <;> rfl
+end
+end v13_kernel

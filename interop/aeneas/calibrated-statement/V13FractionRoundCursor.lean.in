@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+/-- Expose a successful native state at the exact input of the next
+generator. The transcript and accumulated trials are copied, never reset. -/
+structure CursorAt (s : State K) (a : ℕ → K) (pre : Input) (src : SumState) : Prop where
+  native : SumInputs (put s a) pre src.trials.val src
+  correct : (put s a).Correct
+
+theorem cursorRound (y : RoundResult e p w src) :
+    CursorAt (nextState p y.res) (nextRow p y.res) y.res.out.reply.post y.state := by
+  have data := y.input
+  rw [← data.trials] at data
+  exact ⟨data,y.correct⟩
+
+theorem cursorLength (h : CursorAt p.s p.a Pre src) : (Pre).length = src.post.val.length := by
+  rw [← h.native.afterDraw,octets,List.length_map]
+
+theorem cursorInputs (h : CursorAt p.s p.a Pre src) (space : src.post.val.length ≤ 70000)
+    (trials : src.trials.val ≤ 500) : RoundInputs p src := by
+  have big : 80000 ≤ Usize.max := by scalar_tac
+  refine ⟨h.native,h.correct,?_,by omega⟩
+  rw [cursorLength p src h]
+  omega
+
+theorem roundDimensions (y : RoundResult e p w src) (len : src.post.val.length = (Pre).length) :
+    y.state.post.val.length = src.post.val.length + 1479*k + 3055 + 8*t +
+      encodedLength y.received.mined.id ∧
+    StartN + 4*(k+2) ≤ y.state.trials.val ∧ y.state.trials.val ≤ StartN + 9*(k+2) := by
+  have rates := roundRated e p w src y
+  refine ⟨?_,rates.trials⟩
+  rw [len,rates.len,cosetPostLength]
+  omega
+
+end
+end v13_kernel

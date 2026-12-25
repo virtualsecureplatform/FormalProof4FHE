@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireEmitSlice (s : Slice U8) :
+    Emits (fun v => Vec.extend_from_slice core.clone.CloneU8 v s) (octets s.val) := by
+  refine ⟨rfl,?_⟩
+  intro v len
+  rw [octets,List.length_map] at len
+  obtain ⟨z,run,eq⟩ := appendCursor v s len
+  exact ⟨z,run,by rw [eq]; simp only [octets,List.map_append]⟩
+
+theorem wireEmitFields (v : body.Fields) :
+    Emits (fun out => do
+      let a ← U64.Insts.V13_kernelTransportEmit.write (UScalar.cast .U64 (Vec.len v.prefix)) out
+      let b ← Vec.extend_from_slice core.clone.CloneU8 a (Vec.deref v.prefix)
+      body.Body.Insts.V13_kernelTransportEmit.write v.body b) (fieldsBytes v) := by
+  have n := emitWireU64 (UScalar.cast .U64 (Vec.len v.prefix))
+  simp only [wireVecCast] at n
+  rw [registeredFields,registeredWire,List.append_assoc]
+  exact n.thenWrite ((wireEmitSlice (Vec.deref v.prefix)).thenWrite (emitWirePutBody v.body))
+
+theorem wireSerialize (v : body.Fields) (capacity : Usize)
+    (fit : (fieldsBytes v).length ≤ Usize.max) :
+    ∃ out, transport.fields_bytes v capacity = ok out ∧
+      out.isSome = (decodeAll (octets v.prefix.val)).isSome ∧
+      ∀ w, out = some w → octets w.val = fieldsBytes v := by
+  simp only [transport.fields_bytes,wireValidFrames,bind_tc_ok]
+  split
+  · rename_i good
+    let buf := Vec.with_capacity U8 capacity
+    have room : buf.val.length + (fieldsBytes v).length ≤ Usize.max := by
+      change 0 + _ ≤ _
+      rwa [Nat.zero_add]
+    obtain ⟨z,push,bytes⟩ := (wireEmitFields v).2 buf room
+    refine ⟨some z,?_,good.symm,?_⟩
+    · simp only [lift,bind_tc_ok]
+      have k := congrArg (fun x => do let t ← x; ok (some t)) push
+      simpa only [bind_assoc,bind_tc_ok] using k
+    · intro w h
+      cases h
+      exact bytes
+  · rename_i bad
+    exact ⟨none,rfl,(Bool.eq_false_iff.mpr bad).symm,fun _ => nofun⟩
+
+end
+end v13_kernel

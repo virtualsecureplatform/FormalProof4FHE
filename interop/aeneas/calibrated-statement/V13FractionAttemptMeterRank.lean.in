@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+theorem stageConsumes
+    (h : StagePlan.Insts.V13_kernelDrawPlan.next stage words = ok (some (after,extra,lab))) :
+    planDraws after + 1 = planDraws stage := by
+  unfold StagePlan.Insts.V13_kernelDrawPlan.next at h
+  cases stage with
+  | Done => cases h
+  | Gamma | Beta | Second =>
+    obtain ⟨_,_,eq⟩ := (returnedBind ..).mp h
+    cases eq
+    rfl
+  | Rows x suffix n =>
+    dsimp only at h
+    split at h
+    · rename_i zero
+      subst n
+      obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+      obtain ⟨_,_,eq⟩ := (returnedBind ..).mp h
+      cases eq
+      rfl
+    · rename_i ne
+      have pos : 0 < n.val := Nat.pos_of_ne_zero
+        (fun e => ne (UScalar.eq_of_val_eq e))
+      obtain ⟨i,dec,eq,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := 1#usize) pos)
+      rw [dec,bind_tc_ok] at h
+      obtain ⟨_,_,hit⟩ := (returnedBind ..).mp h
+      cases hit
+      simp only [planDraws]
+      scalar_tac
+
+end
+end v13_kernel

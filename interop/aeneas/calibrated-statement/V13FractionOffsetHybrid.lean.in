@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound pool audit)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalResources (time)
+
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+    (y : Ω × Raw n) (T : ℕ) (db : Fin n → Cell)
+local notation "Run" => output fit F y T
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace Run
+local notation "Pk" => configuredKey (Family.key F (Prod.fst y)) (Prod.snd (Prod.snd y))
+local notation "Dials" => Family.pads F (Prod.fst y)
+local notation "Service" => modelService fit small F y
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (ν : Measure (Seed Ω n)) (H : World)
+
+/-- Fixed-provider sampling hypothesis on the finite stopping test,
+including only prefixes with admitted calls and fitting buffers. -/
+def MeterSamplerBound (b : U128) (T : ℕ) (δ : ENNReal) :=
+  ν (measuredWindow fit small F H b T) ≤ pool μ n (measuredWindow fit small F H b T) + δ
+
+theorem meteredFinite (b : U128) (δH δR : ENNReal)
+    (hash : HashBound fit F μ H T b.val δH)
+    (rng : MeterSamplerBound fit small F μ ν H b T δR) :
+    ν (measuredWindow fit small F H b T) ≤ (b.val : ENNReal) / 2^128 + δH + δR := by
+  refine LE.le.trans rng (add_le_add ?_ le_rfl)
+  refine (measure_mono (measuredAlarm fit small F T H b)).trans (LE.le.trans hash ?_)
+  exact add_le_add (WhirConcreteV13ClassicalHybrid.reference fit F μ T b.val) le_rfl
+
+theorem meteredAnytime (b : U128) (δH δR : ENNReal)
+    (hash : ∀ T, HashBound fit F μ H T b.val δH)
+    (rng : ∀ T, MeterSamplerBound fit small F μ ν H b T δR) :
+    ν (plug H ⁻¹' measuredFailure fit small F b) ≤ (b.val : ENNReal) / 2^128 + δH + δR := by
+  let E := measuredWindow fit small F H b
+  have mono : Monotone E := by
+    rintro i j le x ⟨k,h,bad⟩
+    exact ⟨k,h.trans le,bad⟩
+  have sub : plug H ⁻¹' measuredFailure fit small F b ⊆ ⋃ T, E T := by
+    rintro x ⟨k,bad⟩
+    exact Set.mem_iUnion.mpr ⟨k,k,le_rfl,bad⟩
+  refine (measure_mono sub).trans ?_
+  rw [mono.measure_iUnion]
+  exact iSup_le fun T => meteredFinite fit small F T μ ν H b δH δR (hash T) (rng T)
+
+end
+end v13_kernel

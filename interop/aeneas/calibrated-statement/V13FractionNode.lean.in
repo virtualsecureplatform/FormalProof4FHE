@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+abbrev FracPair := Four × Four
+abbrev FracSamples := FracPair × FracPair × FracPair
+
+def fracPair (q : Fin 2 → K) : FracPair := (bankCell (q 0), bankCell (q 1))
+
+def fracSamples (v : Samples) : FracSamples := (fracPair (v 0),fracPair (v 1),fracPair (v 2))
+
+def fracTriple (v : Triple) := (bankCell (v 0),bankCell (v 1),bankCell (v 2))
+
+def fracLeaf (q : Fin 2 → K) : Msg := ![1,1,q 0,q 1]
+
+theorem fractionNodeExact (r : Msg) :
+    lanes.fractions.node (sentWords r) = ok (fracPair (node r)) := by
+  simp only [lanes.fractions.node,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,bind_tc_ok,
+    gateProductExact,decodeGateWord,emitZero,add_zero]
+  rfl
+
+theorem fractionLeafExact (q : Fin 2 → K) :
+    lanes.fractions.leaf (fracPair q) = ok (fracPair (node (fracLeaf q))) := by
+  simp only [lanes.fractions.leaf,fracPair,gateAddExact,bind_tc_ok,gateProductExact,
+    emitZero,add_zero,decodeGateWord]
+  change ok (bankCell (q 0 + q 1),bankCell (q 0*q 1)) =
+    ok (bankCell (1*q 1+1*q 0),bankCell (q 0*q 1))
+  rw [one_mul,one_mul,add_comm]
+
+theorem fractionSiblingsExact (a b : Fin 2 → K) :
+    lanes.fractions.siblings (fracPair a) (fracPair b) = ok (sentWords (siblings a b)) := by
+  rfl
+
+theorem fractionLeafRowExact (q : Fin 2 → K) :
+    lanes.fractions.leaf_row (fracPair q) = ok (sentWords (fracLeaf q)) := by
+  simp only [lanes.fractions.leaf_row,fracPair,gateOne]
+  rfl
+
+theorem fractionDifferenceExact (lo hi : Msg) :
+    lanes.fractions.difference (sentWords lo) (sentWords hi) = ok (sentWords (hi-lo)) := by
+  simp only [lanes.fractions.difference,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,bind_tc_ok,
+    gateDifferenceExact]
+  rfl
+
+theorem fractionRepeatedExact (r : Msg) :
+    lanes.fractions.repeated (sentWords r) = ok (fracSamples (WhirNativeFractionSamples.repeated r)) := by
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  simp only [lanes.fractions.repeated,fractionNodeExact,bind_tc_ok,zero]
+  rfl
+
+theorem fractionCubicExact (p z : K) (v : Triple) :
+    lanes.fractions.cubic (bankCell p) (bankCell z) (fracTriple v) =
+      ok (sentWords (WhirNativeFractionSamples.cubic p z v)) := by
+  simp only [lanes.fractions.cubic,fracTriple,gateProductExact,gateDifferenceExact,
+    decodeGateWord,emitZero,bind_tc_ok,add_zero]
+  rfl
+
+end
+end v13_kernel

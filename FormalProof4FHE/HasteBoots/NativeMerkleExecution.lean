@@ -46,8 +46,8 @@ theorem random_step_support (query : Input) (cache : (Input →ₒ Digest).Query
       rw [cachingOracle.run_none known, support_map, Set.mem_image]
       exact ⟨answer, mem_support_query query answer, rfl⟩
   | some answer =>
-      rw [randomOracle.run_eq, known] at supported
-      rw [cachingOracle.run_some known]
+      rw [randomOracle.run_eq, known, mem_support_pure_iff] at supported
+      rw [cachingOracle.run_some known, mem_support_pure_iff]
       exact supported
 
 omit [DecidableEq Digest] in
@@ -73,8 +73,8 @@ variable {ι : Type} {base : OracleSpec ι}
 def embed (base : OracleSpec ι) (Cfg : Type) {Result : Type}
     (program : OracleComp (Input →ₒ Digest) Result) :
     OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result :=
-  simulateQ (fun query => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query
-    (.inr (.inl query)))) program
+  simulateQ ⟨fun query => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query
+    (.inr (.inl query)))⟩ program
 
 section Runtime
 
@@ -85,7 +85,7 @@ def hashHandler (implBase : QueryImpl base ProbComp)
     (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest) (shape : Cfg → Skeleton) :
     QueryImpl (Input →ₒ Digest)
       (StateT (CheckpointExecution.State (Input := Input) (Digest := Digest) shape) ProbComp) :=
-  fun query => CheckpointExecution.handler implBase enc dummy shape (.inr (.inl query))
+  ⟨fun query => CheckpointExecution.handler implBase enc dummy shape (.inr (.inl query))⟩
 
 theorem simulate_embed {Result : Type} (implBase : QueryImpl base ProbComp)
     (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest) (shape : Cfg → Skeleton)

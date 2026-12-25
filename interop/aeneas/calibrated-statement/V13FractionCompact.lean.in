@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+variable (c : Circuit equations gates 11) (e : End) (lin : K)
+    (a g : SparseWords) (aliases : ℕ)
+
+def liveAux : Fin 6 → Terms :=
+  Fin.cons (sparseTerms a) e.pieces
+
+def liveGate : Fin 2 → Terms :=
+  Fin.cons (sparseTerms g) (fun _ => e.gateC)
+
+theorem compactAux (h : FirstAux c lin a aliases) (root : K) :
+    WhirStageWeights.install (packed (liveAux e a) root) (blind 0) =
+      WhirStageWeights.install (packed (auxCols (book c) e lin) root) (blind 0) := by
+  refine WhirNativeFractionFoldAgree.pack _ _ ?_ ?_ root _
+  · intro s
+    rw [liveAux,Fin.cons_zero]
+    exact h.apply e s
+  · intro i
+    rw [liveAux,auxCols,Fin.cons_succ,Fin.cons_succ]
+
+theorem compactGate (h : FirstGate c lin g) (root : K) :
+    WhirStageWeights.install (packed (liveGate e g) root) (blind 3) =
+      WhirStageWeights.install (packed (gateCols (book c) e lin) root) (blind 3) := by
+  refine WhirNativeFractionFoldAgree.pack _ _ ?_ ?_ root _
+  · intro s
+    rw [liveGate,Fin.cons_zero]
+    exact h.apply e s
+  · intro i
+    rw [liveGate,gateCols,Fin.cons_succ,Fin.cons_succ]
+
+theorem liveAuxFits (valid : WhirStageWeights.Valid (book c) e) (h : FirstAux c lin a aliases) :
+    ∀ i, Fits usable (liveAux e a i) := by
+  refine Fin.cases ?_ (fun i => ?_)
+  · rw [liveAux,Fin.cons_zero]
+    exact h.fit
+  · rw [liveAux,Fin.cons_succ]
+    exact valid.pieces i
+
+theorem liveGateFits (valid : WhirStageWeights.Valid (book c) e) (h : FirstGate c lin g) :
+    ∀ i, Fits usable (liveGate e g i) := by
+  refine Fin.cases ?_ (fun i => ?_)
+  · rw [liveGate,Fin.cons_zero]
+    exact h.fit
+  · rw [liveGate,Fin.cons_succ]
+    exact valid.gateC
+
+end
+end v13_kernel

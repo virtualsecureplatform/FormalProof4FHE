@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+theorem Drawn.opened {g : RecordedClaims × GatePackage} {o : RecordedClaims × OpenResult}
+    (start : Drawn w tmp g.1 g.2.linear)
+    (h : openRecorded w tmp g = ok (some o)) : Drawn w tmp o.1 o.2.earlier.linear := by
+  simp [openRecorded,installedOpen,returnedBind,Option.exists,returnedSome] at h
+  obtain ⟨_,_,r,run,rfl⟩ := h
+  obtain ⟨_,_,seen⟩ := compactDelivered run
+  have same := earlierMatch seen
+  change Drawn w tmp g.1 r.earlier.linear
+  rw [same]
+  exact start
+
+theorem Drawn.batched {o : RecordedClaims × OpenResult} {z : PostedBatch}
+    (start : Drawn w tmp o.1 o.2.earlier.linear)
+    (h : batchRecorded o = ok (some z)) :
+    Drawn w tmp z.claims z.result.previous.earlier.linear := by
+  simp [batchRecorded,installedBatch,returnedBind,Prod.exists,Option.exists,returnedSome] at h
+  obtain ⟨_,_,_,_,_,rfl⟩ := h
+  exact start
+
+end
+end v13_kernel

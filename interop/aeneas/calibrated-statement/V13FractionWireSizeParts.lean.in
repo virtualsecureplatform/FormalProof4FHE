@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wirePlus {x y : Usize} {n m : ℕ} (a : x.val = n) (b : y.val = m)
+    (cap : n+m ≤ Usize.max) : CountedSize (x + y) (n+m) := by
+  subst n m
+  exact WP.spec_imp_exists (Usize.add_spec cap)
+
+theorem wireTimes {x y : Usize} {n m : ℕ} (a : x.val = n) (b : y.val = m)
+    (cap : n*m ≤ Usize.max) : CountedSize (x * y) (n*m) := by
+  subst n m
+  exact WP.spec_imp_exists (Usize.mul_spec cap)
+
+theorem wireBaseSize (a : body.Base) (fit : countedBase a ≤ Usize.max) :
+    CountedSize (transport.base_size a) (countedBase a) := by
+  unfold countedBase at fit ⊢
+  obtain ⟨r,er,vr⟩ := wireSizeSum (Array.to_slice a.rows)
+    (show cellTotal a.rows.val ≤ Usize.max by omega)
+  change r.val = cellTotal a.rows.val at vr
+  obtain ⟨q,eq,vq⟩ := wireSizeSum (Vec.deref a.paths)
+    (show cellTotal a.paths.val ≤ Usize.max by omega)
+  change q.val = cellTotal a.paths.val at vq
+  obtain ⟨r1,e1,v1⟩ := wireTimes (show (32#usize).val = 32 from rfl) vr (by omega)
+  obtain ⟨r2,e2,v2⟩ := wireTimes (show (128#usize).val = 128 from rfl)
+    (show (Vec.len a.masks).val = a.masks.val.length from rfl) (by omega)
+  obtain ⟨s2,d2,w2⟩ := wirePlus v1 v2 (by omega)
+  obtain ⟨r3,e3,v3⟩ := wireTimes (show (8#usize).val = 8 from rfl)
+    (show (Vec.len a.paths).val = a.paths.val.length from rfl) (by omega)
+  obtain ⟨s3,d3,w3⟩ := wirePlus w2 v3 (by omega)
+  obtain ⟨r4,e4,v4⟩ := wireTimes (show (64#usize).val = 64 from rfl) vq (by omega)
+  obtain ⟨s4,d4,w4⟩ := wirePlus w3 v4 (by omega)
+  obtain ⟨r5,e5,v5⟩ := wireTimes (show (64#usize).val = 64 from rfl)
+    (show (Vec.len a.mask_path).val = a.mask_path.val.length from rfl) (by omega)
+  simp only [transport.base_size,lift,bind_tc_ok,er,eq,e1,e2,e3,e4,e5,d2,d3,d4]
+  exact wirePlus w4 v5 fit
+
+theorem wireOpeningSize {n : Usize} (a : body.Opening n) (den : n.val ≤ 8)
+    (fit : countedOpening a ≤ Usize.max) :
+    CountedSize (transport.opening_size a) (countedOpening a) := by
+  unfold countedOpening at fit ⊢
+  have cap : 256 ≤ Usize.max := by scalar_tac
+  obtain ⟨w,ew,vw⟩ := wireTimes (show (32#usize).val = 32 from rfl)
+    (show n.val = n.val from rfl) (by omega)
+  obtain ⟨x,ex,vx⟩ := wireTimes vw (show (Vec.len a.blocks).val = a.blocks.val.length from rfl)
+    (by omega)
+  obtain ⟨y,ey,vy⟩ := wireTimes (show (64#usize).val = 64 from rfl)
+    (show (Vec.len a.path).val = a.path.val.length from rfl) (by omega)
+  simp only [transport.opening_size,ew,ex,ey,bind_tc_ok]
+  exact wirePlus vx vy fit
+
+end
+end v13_kernel

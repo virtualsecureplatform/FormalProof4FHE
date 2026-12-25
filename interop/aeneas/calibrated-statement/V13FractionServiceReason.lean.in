@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (op : NextCommand S)
+
+include hj in
+theorem ServiceConfig.noReplyLow (act : Cmd ServiceRequest) (known : c.consistent z)
+    (failed : dispatch Driver TrustedAt b Image j s act = ok (none,b,Image)) :
+    b.val < (reserve act).val := by
+  by_contra notLow
+  obtain ⟨rem,pay,amount⟩ := debit b (reserve act) (Nat.le_of_not_lt notLow)
+  by_cases idle : c.usedSalt z i s act = s
+  · obtain ⟨rep,h,_⟩ := c.funded z i j hj b rem s act known pay
+    rw [idle,failed] at h
+    cases congrArg Prod.fst (Result.ok.inj h)
+  cases e : z i <;> cases act <;> simp only [ServiceConfig.usedSalt,e,not_true_eq_false] at idle
+  rename_i p
+  have atSlot : Slots i = none := by simp only [ServiceConfig.slots,e]
+  let pkt := cachedPacket TrustedAt p (tape c.x.2 (.Setup IndexAt s))
+  let dest : Cell := some (p,decodeSalt s,pkt)
+  have found : step Driver TrustedAt b IndexAt s (store (Slots i)) (.Register p) =
+      ok (some (rem,.Install),store dest) := by
+    change U128.checked_sub b 2#u128 = some rem at pay
+    simp only [atSlot,ServiceConfig.backend,preparedBackend,store,step,lift,pay,bind_tc_ok,
+      dest,bytesRoundtrip,pkt]
+  have result := dispatchPaid c.small Slots i j hj Driver TrustedAt b s (.Register p)
+    rem .Install dest found
+  rw [failed] at result
+  cases congrArg Prod.fst (Result.ok.inj result)
+
+def mustClose {n : ℕ} : NextCommand S → Prop
+  | .halt => False
+  | .ask .. => b.val < 2
+  | .execute idx act _ => n ≤ idx.val ∨ b.val < (reserve act).val
+
+theorem Disconnected.exact (known : c.consistent z) :
+    Disconnected c z b op ↔ mustClose (n := n) b op := by
+  constructor
+  · intro failed
+    cases failed with
+    | ask msg size next h =>
+      by_contra enough
+      obtain ⟨_,paid,_⟩ := readReservation b (Nat.le_of_not_lt enough)
+      rw [h] at paid
+      cases Result.ok.inj paid
+    | execute idx act next h =>
+      by_cases outside : n ≤ idx.val
+      · exact Or.inl outside
+      · let k : Fin n := ⟨idx.val,Nat.lt_of_not_ge outside⟩
+        exact Or.inr (c.noReplyLow z k idx rfl b unusedSalt act known h)
+  · cases op with
+    | halt => intro impossible; exact (False.elim impossible)
+    | ask msg size next => intro low; exact .ask _ _ _ (readTooLow b low)
+    | execute idx act next =>
+      intro no
+      refine .execute idx act next ?_
+      by_cases outside : n ≤ idx.val
+      · exact outOfRange c z idx b unusedSalt act outside
+      · let k : Fin n := ⟨idx.val,Nat.lt_of_not_ge outside⟩
+        exact dispatchUnpaid c.small Slots k idx rfl Driver TrustedAt b unusedSalt act
+          (Or.resolve_left no outside)
+
+end
+end v13_kernel

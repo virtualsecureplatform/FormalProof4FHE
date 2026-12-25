@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+def baseHead := utf8 "WHB1" ++ List.ofFn aux ++ littleEndian 4 0
+def maskHead := utf8 "WHG1" ++ List.ofFn aux
+def extensionHead (round : U8) := utf8 "WHE1" ++ List.ofFn aux ++ littleEndian 4 round.val
+
+theorem SpongeSpec.baseSeed (h : spec.holds state pre) :
+    ∃ s, leaf_hash.base_seed Extend state = ok s ∧ spec.holds s (pre ++ baseHead) := by
+  obtain ⟨tag,ctx,r,header,tagEq,ctxEq,rEq⟩ := baseHeaderExact
+  obtain ⟨a,run,ha⟩ := spec.seed ops h tag ctx
+  obtain ⟨s,write,hs⟩ := spec.extend ops ha r.to_slice
+  refine ⟨s,?_,?_⟩
+  · simp only [leaf_hash.base_seed,header,run,lift,bind_tc_ok]
+    exact write
+  · rw [Array.to_slice,tagEq,ctxEq,rEq,List.append_assoc pre] at hs
+    exact hs
+
+theorem SpongeSpec.maskSeed (h : spec.holds state pre) :
+    ∃ s, leaf_hash.mask_seed Extend state = ok s ∧ spec.holds s (pre ++ maskHead) := by
+  obtain ⟨tag,ctx,header,tagEq,ctxEq⟩ := maskHeaderExact
+  obtain ⟨s,run,hs⟩ := spec.seed ops h tag ctx
+  rw [tagEq,ctxEq] at hs
+  exact ⟨s,by rw [leaf_hash.mask_seed,header,bind_tc_ok]; exact run,hs⟩
+
+theorem SpongeSpec.extensionSeed (h : spec.holds state pre) (round : U8) :
+    ∃ s, leaf_hash.extension_seed Extend state round = ok s ∧
+      spec.holds s (pre ++ extensionHead round) := by
+  obtain ⟨tag,ctx,r,header,tagEq,ctxEq,rEq⟩ := extensionHeader round
+  obtain ⟨a,run,ha⟩ := spec.seed ops h tag ctx
+  obtain ⟨s,write,hs⟩ := spec.extend ops ha r.to_slice
+  refine ⟨s,?_,?_⟩
+  · simp only [leaf_hash.extension_seed,header,run,lift,bind_tc_ok]
+    exact write
+  · rw [Array.to_slice,tagEq,ctxEq,rEq,List.append_assoc pre] at hs
+    exact hs
+
+end
+end v13_kernel

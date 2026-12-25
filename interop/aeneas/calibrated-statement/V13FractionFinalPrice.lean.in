@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+variable (ready : FinalInputs s pre src) (f : FinalChecks e w s pre src)
+local notation "TrAt" => lastTranscript s pre (FinalChecks.o f)
+local notation "SeedAt" => stageValue (WhirGroundQueries.seedProgram TrAt) w
+
+variable (u : FinalReply e w s pre src)
+local notation "DoneAt" => FinalReply.checks u
+local notation "CommittedAt" => lastTranscript s pre (FinalChecks.o DoneAt)
+local notation "N" => nonceOf (FinalReply.id u)
+local notation "QueriesAt" => queries w CommittedAt N 13 34
+local notation "Terminal" => WhirHonestQuadratic.program profile 3 9 1 s 0 pre
+
+def lastCost (len attempts ell : ℕ) :=
+  ((sampleCost 1 (fixed 1 len)).join (mineCost (len+3627) attempts)).join
+    (queryCost (len+3733) ell 34)
+
+structure FinalPrice : Prop where
+  len : u.cursor.val.length = pre.length + 4123 + encodedLength u.id
+  trials : StartN + 4 ≤ u.checks.packet.dst.trials.val ∧ u.checks.packet.dst.trials.val ≤ StartN + 9
+  charge : Rated (finalBill e w s pre src u)
+    (lastCost pre.length (u.id.val+1) (encodedLength u.id))
+      (u.checks.packet.dst.trials.val - StartN)
+
+theorem finalPrice : FinalPrice e w s pre src u := by
+  have mined := u.search
+  unfold lastMine at mined
+  have size := mined.start.size
+  rw [finalCommittedSize] at size
+  have price : mineBill CommittedAt u.attempts = mineCost (pre.length+3627) (u.id.val+1) := by
+    have paid := ((mined.outcome u.seed _ _).2 u.id rfl).2.1
+    rw [mined.price,paid,finalCommittedSize,mineCost]
+  have step : (stageValue (WhirGroundQueries.seedProgram CommittedAt) w).2.input.length =
+      pre.length + 3733 := by
+    change (seedPhase CommittedAt w).run.1.2.input.length = _
+    rw [← mined.start.cursor,octets,List.length_map,size]
+  have path := u.checks.receipt
+  have exactT := path.state.trials
+  have low := path.bill.low
+  have high := path.bill.high
+  refine ⟨?_,by omega,?_⟩
+  · rw [u.cosets.size,size,encodedLength]
+    change pre.length + 3627 + 106 + 118 + _ + 8 * 34 = _
+    omega
+  · rw [finalBill,finalMinedBill,queryCostExact,step,exactT,Nat.add_sub_cancel_left]
+    exact ((ratedSamples path.bill path.bytes).fixedCost price).fixedCost rfl
+
+end
+end v13_kernel

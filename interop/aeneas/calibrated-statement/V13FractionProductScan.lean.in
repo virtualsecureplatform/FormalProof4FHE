@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+abbrev ProductBody := Slice U64 × Usize →
+  Result (ControlFlow (Slice U64 × Usize) (Slice U64))
+
+structure ProductScan (body : ProductBody) (p q : Polynomial) : Prop where
+  stop : ∀ a (t : Usize), t.val = 1024 → body (a,t) = ok (.done a)
+  advance : ∀ a (t : Usize) (k : Fin 1024), t.val = k.val → ProductRow a (rowPass p q t.val) →
+    ∃ b u, body (a,t) = ok (.cont (b,u)) ∧ u.val = t.val + 1 ∧ ProductRow b (rowPass p q u.val)
+
+theorem ProductScan.path {body : ProductBody} (scan : ProductScan body p q) (n : ℕ)
+    (h : ProductRow input (rowPass p q i.val)) (room : i.val + n = 1024) :
+    ∃ out, WriterLoop body (input,i) out n ∧ ProductRow out q := by
+  induction n generalizing i input with
+  | zero =>
+    have same : rowPass p q i.val = q := by
+      funext t
+      rw [rowPass,ite_eq_left (by omega)]
+    rw [same] at h
+    exact ⟨_,.stop (scan.stop input i room),h⟩
+  | succ n ih =>
+    obtain ⟨b,u,go,next,rep⟩ := scan.advance input i ⟨i.val,by omega⟩ rfl h
+    obtain ⟨o,path,result⟩ := ih rep (by omega)
+    exact ⟨o,.more go path,result⟩
+
+theorem ProductScan.run {body : ProductBody} (scan : ProductScan body p q)
+    (h : ProductRow input p) :
+    ∃ out, loop body (input,0#usize) = ok out ∧ WriterLoop body (input,0#usize) out 1024 ∧
+      ProductRow out q := by
+  have start : ProductRow input (rowPass p q (0#usize).val) := by
+    have eq : rowPass p q 0 = p := by funext t; simp [rowPass]
+    exact eq.symm ▸ h
+  obtain ⟨o,path,result⟩ := scan.path 1024 start rfl
+  exact ⟨o,path.run,path,result⟩
+
+theorem productNext (pos : i.val = k.val) : ∃ u : Usize,
+    i + 1#usize = ok u ∧ u.val = i.val + 1 := by
+  exact WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+
+end
+end v13_kernel

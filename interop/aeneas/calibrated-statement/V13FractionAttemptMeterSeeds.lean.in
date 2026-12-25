@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+def chargedSeeds :
+    Charged (11 • unitLimit .scalar + unitLimit .scalar) (Option GateSeeds) :=
+  .after (gate_y_frame y) fun v =>
+  .after (Vec.extend_from_slice core.clone.CloneU8 input v.deref) fun buf =>
+    (chargedGatePoint live d desc fuel cap buf).inspect (ok none) fun (post,point,trials) =>
+      .after (lift (Array.to_slice
+    (Array.make 29#usize [
+      65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+      104#u8, 32#u8, 103#u8, 97#u8, 116#u8, 101#u8, 32#u8, 122#u8, 101#u8,
+      114#u8, 111#u8, 99#u8, 104#u8, 101#u8, 99#u8, 107#u8, 32#u8, 114#u8,
+      104#u8, 111#u8
+      ]))) fun lab =>
+        (chargedScalar live d lab fuel post desc cap).inspectLast (ok none) fun t1 => do
+          let (input3, rho, used) := t1
+          let i ← core.num.Usize.MAX - trials
+          if used > i
+          then ok none
+          else
+            let i1 ← Array.index_usize rho 0#usize
+            let i2 ← Array.index_usize rho 1#usize
+            let i3 ← lift (i1 ||| i2)
+            let i4 ← Array.index_usize rho 2#usize
+            let i5 ← lift (i3 ||| i4)
+            let i6 ← Array.index_usize rho 3#usize
+            let i7 ← lift (i5 ||| i6)
+            if i7 = 0#u64
+            then ok none
+            else
+              let i8 ← trials + used
+              ok (some { input := input3, point, rho, trials := i8 })
+
+theorem chargedSeedsRun :
+    (chargedSeeds live d desc fuel cap y input).run = gate_seeds live d input desc fuel y := by
+  simp only [chargedSeeds,gate_seeds,Charged.after,Charged.reserve,Charged.step,
+    Charged.optionAt,Charged.inspect,Charged.inspectLast,Charged.endWith,Charged.liftRun,
+    chargedGatePointRun,chargedScalarRun]
+  apply stepEq
+  intro v _
+  apply stepEq
+  intro buf _
+  apply stepEq
+  rintro (_|⟨post,point,trials⟩) _
+  · rfl
+  apply stepEq
+  intro label _
+  apply stepEq
+  rintro (_|t1) _ <;> rfl
+end
+end v13_kernel

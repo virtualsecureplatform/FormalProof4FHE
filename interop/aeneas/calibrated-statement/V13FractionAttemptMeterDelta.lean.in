@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} (live : LiveXof D S) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (input : Vec U8) (req : GkrRequest) (spent : Usize)
+
+def chargedDelta : Charged (unitLimit .scalar) LiveResult :=
+  Charged.after (lift (Array.to_slice
+  (Array.make 41#usize [
+    76#u8, 111#u8, 103#u8, 85#u8, 112#u8, 45#u8, 71#u8, 75#u8, 82#u8,
+    32#u8, 104#u8, 118#u8, 122#u8, 107#u8, 32#u8, 99#u8, 111#u8, 109#u8,
+    109#u8, 105#u8, 116#u8, 116#u8, 101#u8, 100#u8, 32#u8, 109#u8, 117#u8,
+    108#u8, 116#u8, 32#u8, 98#u8, 97#u8, 116#u8, 99#u8, 104#u8, 32#u8,
+    100#u8, 101#u8, 108#u8, 116#u8, 97#u8
+    ]))) fun lab =>
+    (chargedScalar live d lab fuel input desc cap).endWith fun
+    | none => ok none
+    | some val => do
+      let (post,delta,used) := val
+      let total ← spent + used
+      ok (some (post,delta,total))
+
+theorem chargedDeltaRun :
+    (chargedDelta live d desc fuel cap input spent).run =
+      live_delta live d input desc fuel spent := rfl
+
+end
+end v13_kernel

@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+def NotWaiting (a : Sessions n) (keys : Finset (Fin n)) :=
+  ∀ k ∈ keys, ∀ p, a k ≠ .bound p
+
+/-- Prepare a finite selection of registered pairs at the frozen history.
+Already prepared and vacant slots incur no local work. -/
+theorem ServiceConfig.prepareSet (d : Registry n) (key : FixedPublic c.trusted)
+    (ready : c.canPrepare d) (same : c.represents z d) (known : c.consistent z)
+    (keys : Finset (Fin n)) :
+    ∃ after l, SessionHistory c z b l after b 0 ∧ c.represents after d ∧
+      c.consistent after ∧ NotWaiting after keys := by
+  induction keys using Finset.induction_on generalizing z with
+  | empty => exact ⟨z,[],.nil z b,same,known,by simp [NotWaiting]⟩
+  | @insert k keys fresh ih =>
+    obtain ⟨a,l,path,agrees,good,done⟩ := ih z same known
+    by_cases wait : ∃ p, a k = .bound p
+    · obtain ⟨p,atPair⟩ := wait
+      have available := c.available k p key (c.forPair a k p d agrees ready atPair)
+      obtain ⟨f,q,code,prep⟩ := c.prepare a k p atPair available
+      obtain ⟨paid,ids,draws,work⟩ := prep.closed.paid
+      let endState := Function.update a k (.ready p f q code)
+      obtain ⟨complete,eq,_⟩ := Preparation.install c a k p f q code prep good
+      let e := SessionEvent.prepared k p f q code paid ids draws
+      have step : SessionStep c a b e endState b := .prepared prep work
+      have next : SessionHistory c a b [e] endState b 0 := .cons step (.nil _ _)
+      refine ⟨endState,l ++ [e],SessionHistory.append c path next,?_,complete,?_⟩
+      · unfold ServiceConfig.represents
+        unfold endState
+        rw [eq]
+        exact agrees
+      · intro j member p₂
+        by_cases e : j = k
+        · subst j
+          simp [endState]
+        · have prev := done j ((Finset.mem_insert.mp member).resolve_left e) p₂
+          rwa [show endState j = a j from Function.update_of_ne e _ _]
+    · refine ⟨a,l,path,agrees,good,?_⟩
+      intro j member p
+      rcases Finset.mem_insert.mp member with rfl|mem
+      · exact fun h => wait ⟨p,h⟩
+      · exact done j mem p
+
+end
+end v13_kernel

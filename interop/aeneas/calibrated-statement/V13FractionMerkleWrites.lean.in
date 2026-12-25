@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+abbrev LeafCursor := Slice U8 × Usize × Usize
+
+/-- Common loop invariant for words in a block and blocks in a column.
+    A write need only preserve the preceding bytes. It may start with
+    arbitrary contents in the uninitialized suffix. -/
+theorem leafWriteLoop {A Z : Type} {n : ℕ} (items : Fin n → A) (emit : A → Input) (span : ℕ)
+    (body : LeafCursor → Result (ControlFlow LeafCursor Z)) (finish : Slice U8 → Usize → Z)
+    (small : n ≤ Usize.max)
+    (step : ∀ (buf : Slice U8) (pos j k : Usize) (lt : j.val < n), j + 1#usize = ok k →
+      pos.val + span ≤ buf.val.length →
+      ∃ b i, body (buf,pos,j) = ok (cont (b,i,k)) ∧ b.val.length = buf.val.length ∧
+        i.val = pos.val + span ∧
+        octets (b.val.take i.val) = octets (buf.val.take pos.val) ++ emit (items ⟨j.val,lt⟩))
+    (stop : ∀ (buf : Slice U8) (pos j : Usize), j.val = n →
+      body (buf,pos,j) = ok (done (finish buf pos)))
+    (init : Slice U8) (start : Usize) (room : start.val + n * span ≤ init.val.length) :
+    ∃ b i, WriterLoop body (init,start,0#usize) (finish b i) n ∧
+      b.val.length = init.val.length ∧ i.val = start.val + n * span ∧
+      octets (b.val.take i.val) =
+        octets (init.val.take start.val) ++ (List.ofFn items).flatMap emit := by
+  suffices h : ∀ (buf : Slice U8) (pos j : Usize), j.val ≤ n →
+      buf.val.length = init.val.length → pos.val = start.val + j.val * span →
+      octets (buf.val.take pos.val) = octets (init.val.take start.val) ++
+        ((List.ofFn items).take j.val).flatMap emit →
+      ∃ b i, WriterLoop body (buf,pos,j) (finish b i) (n-j.val) ∧
+        b.val.length = init.val.length ∧ i.val = start.val + n * span ∧
+        octets (b.val.take i.val) =
+          octets (init.val.take start.val) ++ (List.ofFn items).flatMap emit by
+    exact h init start 0#usize (Nat.zero_le _) rfl (by change _ = _ + 0 * _; simp)
+      (by change _ = _ ++ ((List.ofFn items).take 0).flatMap emit; simp)
+  intro buf pos j le size idx data
+  induction rem : n-j.val generalizing buf pos j with
+  | zero =>
+    have eq : j.val = n := by omega
+    rw [eq,List.take_of_length_le (l := List.ofFn items) (by rw [List.length_ofFn])] at data
+    exact ⟨buf,pos,.stop (stop _ _ _ eq),size,by rwa [eq] at idx,data⟩
+  | succ m ih =>
+    have lt : j.val < n := by omega
+    obtain ⟨k,move,next⟩ := writerSucc j (lt.trans_le small)
+    have space := Nat.mul_le_mul_right span lt
+    rw [Nat.succ_mul] at space
+    obtain ⟨b,i,run,len,num,pre⟩ := step buf pos j k lt move (by omega)
+    have offset : i.val = start.val + k.val * span := by rw [next,Nat.succ_mul]; omega
+    have elt : j.val < (List.ofFn items).length := by rwa [List.length_ofFn]
+    have ext : octets (b.val.take i.val) = octets (init.val.take start.val) ++
+        ((List.ofFn items).take k.val).flatMap emit := by
+      rw [pre,data,next,List.take_succ_eq_append_getElem elt,List.flatMap_append,
+        List.getElem_ofFn,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    obtain ⟨last,p,path,doneAt⟩ := ih b i k (by omega) (len.trans size) offset ext (by omega)
+    exact ⟨last,p,.more run path,doneAt⟩
+
+end
+end v13_kernel

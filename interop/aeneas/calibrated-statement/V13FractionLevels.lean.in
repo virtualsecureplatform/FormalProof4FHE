@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+open WhirNativeFractionTree (atRow)
+
+inductive FracBuilt (layers : ℕ) (input : Slice FracPair) : ℕ → FracBlock → Prop
+  | bottom : FracBuilt layers input layers (.leaf input)
+  | ascend {k v out} (earlier : FracBuilt layers input (k+1) v) (step : FracParent v out (2^(k-1))) :
+      FracBuilt layers input k out
+
+theorem FracBuilt.depth {layers input k v} (h : FracBuilt layers input k v) : k ≤ layers := by
+  induction h with
+  | bottom => exact le_rfl
+  | ascend _ _ ih => omega
+
+theorem FracBuilt.unique {layers input k v w}
+    (h : FracBuilt layers input k v) (t : FracBuilt layers input k w) : v = w := by
+  induction h generalizing w with
+  | bottom =>
+    cases t with
+    | bottom => rfl
+    | ascend earlier _ => have := earlier.depth; omega
+  | ascend earlier step ih =>
+    cases t with
+    | bottom => have := earlier.depth; omega
+    | ascend prev next =>
+      cases ih prev
+      exact (step.unique next).1
+
+variable {s : Setup} (leaf : Level s (s.layers+1)) (u : Row s) (input : Slice FracPair)
+
+/-- Characterize the payload supplied by the trace/bin lookup, ignoring
+the repeated high address bit and the two constant numerators. -/
+def FracInput := input.val.length = 2^(s.layers-1) ∧
+  FracLive (.leaf input) (2^(s.layers-1)) (WhirNativeFractionTree.atRow leaf u)
+
+theorem fractionLevelsExact (rep : FracInput leaf u input) (d : ℕ) (pos : 0 < d)
+    (le : d ≤ s.layers) :
+    ∃ v, FracBuilt s.layers input d v ∧ v.size = 2^(d-1) ∧
+      FracLive v (2^(d-1)) (atRow (tree leaf d le) u) ∧
+      v.leafMode = decide (d = s.layers) := by
+  induction le using Nat.decreasingInduction with
+  | self =>
+    rw [WhirGkrRewind.root_leaf]
+    exact ⟨_,.bottom,rep.1,rep.2,by simp [FracBlock.leafMode]⟩
+  | of_succ d lt ih =>
+    obtain ⟨v,built,len,live,_⟩ := ih (by omega)
+    cases d with
+    | zero => omega
+    | succ k =>
+      obtain ⟨out,step,size,h,mode⟩ := fractionParentExact (tree leaf (k+1+1) lt) u v len live
+      refine ⟨out,.ascend built step,size,?_,?_⟩
+      · rw [WhirGkrRewind.branch (s := s) ⟨k+1,lt⟩]
+        exact h
+      · rw [mode,decide_eq_false (ne_of_lt lt)]
+
+end
+end v13_kernel

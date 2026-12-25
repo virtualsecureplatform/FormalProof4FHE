@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+def unavailable : Prop :=
+  ∀ (m : Fin n) (pair : Pair), j.val = m.val → z m ≠ .bound pair
+
+theorem unavailableIff :
+    unavailable z j ↔ ¬∃ i : Fin n, ∃ x, j.val = i.val ∧ z i = .bound x := by
+  constructor
+  · rintro no ⟨m,x,eq,h⟩
+    exact no m x eq h
+  · exact fun no m x eq h => no ⟨m,x,eq,h⟩
+
+theorem ServiceConfig.skipped (no : unavailable z j) (a : Account) :
+    control.prepare maker a Records Cache j st = ok (none,Cache,st) := by
+  by_cases lt : j.val < n
+  · let m := (⟨j.val,lt⟩ : Fin n)
+    cases fault : z m with
+    | vacant => exact prepareVacant c z m j rfl maker st a fault
+    | bound x => exact (no m x rfl fault).elim
+    | ready x f q msg => exact prepareTaken c z m j rfl x f q msg maker st a fault
+  · exact prepareOutside c z j maker st a (Nat.le_of_not_gt lt)
+
+theorem skipPlan (next : S → Roster n → MonitorTree n) (no : unavailable z j) :
+    observeAction D (roster z) (.prepare j k) next = next (k none) (roster z) := by
+  by_cases lt : j.val < n
+  · let m := (⟨j.val,lt⟩ : Fin n)
+    rw [monitorPrepare c z m j rfl]
+    have see : roster z m = (z m).visible := rfl
+    cases status : z m with
+    | vacant | ready => simp only [localPlan,see,status,SessionState.visible]
+    | bound x => exact (no m x rfl status).elim
+  · simp only [observeAction,dite_eq_right lt]
+
+end
+end v13_kernel

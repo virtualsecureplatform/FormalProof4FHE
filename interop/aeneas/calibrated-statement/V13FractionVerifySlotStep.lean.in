@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+variable (ids : Ids) (pos : Usize)
+local notation "Js" => locationsOf ids
+
+def slotBody (x : Usize × Usize) := whir_slot_loop.body ids pos x.1 x.2
+
+theorem slotStep (lo hi : Usize) (le : lo.val < hi.val) (fit : hi.val ≤ ids.val.length) :
+    ∃ (mid x : Usize) (ok : mid.val < (Js).length),
+      mid.val = lo.val + (hi.val-lo.val)/2 ∧ x.val = (Js)[mid.val] ∧
+      slotBody ids pos (lo,hi) =
+        (if x = pos then Result.ok (done (some mid)) else
+          if x < pos then do
+            let i ← mid + 1#usize
+            Result.ok (cont (i,hi))
+          else Result.ok (cont (lo,mid))) := by
+  obtain ⟨d,sub,eq,_⟩ := WP.spec_imp_exists (Usize.sub_spec (Nat.le_of_lt le))
+  obtain ⟨a,half,ha⟩ := WP.spec_imp_exists (Usize.div_spec d (y := 2#usize) (by decide))
+  change a.val = d.val/2 at ha
+  have cap : ids.val.length ≤ Usize.max := ids.property
+  obtain ⟨m,plus,hm⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := lo) (y := a) (by omega))
+  have small : m.val < ids.val.length := by omega
+  have lt : m.val < (Js).length := by rw [locationsOf,List.length_map]; exact small
+  let x := ids.val[m.val]
+  have read := (fracVecIndex ids m (List.getElem?_eq_getElem small)).1
+  refine ⟨m,x,lt,by omega,(List.getElem_map ..).symm,?_⟩
+  simp only [slotBody,whir_slot_loop.body,ite_eq_left (show lo < hi from le),
+    Vec.index_slice_index,sub,half,plus,read,bind_tc_ok,x]
+
+end
+end v13_kernel

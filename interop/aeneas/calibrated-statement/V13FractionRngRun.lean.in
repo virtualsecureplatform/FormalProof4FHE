@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : Unit} {l : List (ClientEvent n)} {closed : Bool}
+
+/-- Simulate the identical adaptive execution, retaining the same trace,
+public responses, final verifier table, balance and stopping state.
+The private stream array records which installations took place. -/
+theorem HostRun.indexed (provided : Supplied m start c.pads traces out)
+    (known : c.consistent a)
+    (h : HostRun c Maker host fuel state a balance prv l last y rem final closed) :
+    HostRun c Drive host fuel state a balance (c.bank start out a) l last y rem
+      (c.bank start out y) closed := by
+  induction h with
+  | pause => exact .pause ..
+  | halt stop => exact .halt stop
+  | close chosen endRun => exact .close chosen endRun
+  | paid chosen call _ ih =>
+    have more := ih (ClientCall.keeps c _ _ _ known call)
+    rw [ClientCall.preserveBank c start out _ known call] at more
+    exact .paid chosen call more
+  | skip chosen no _ ih => exact .skip chosen no (ih known)
+  | prepare chosen index prep made _ ih =>
+    exact .prepare chosen index prep
+      (Preparation.indexed c tmp dst m start _ _ traces out _ _ _ _ provided known prep made)
+      (ih (Preparation.install c _ _ _ _ _ _ prep known).1)
+
+end
+end v13_kernel

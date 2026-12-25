@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+variable {small : Backend T P D Q} {large : Backend T X D Q} (t : T)
+    (draw : control.Entropy R) (rng : R) (acct : Account) (size : Option Usize)
+theorem BackendImage.issue (h : BackendImage image small large) :
+    control.issue large draw t rng acct (registryImage image slots) j (commandImage image cmd) size =
+      carryResult (fun x => (x.1,x.2.1,x.2.2.1,registryImage image x.2.2.2))
+        (control.issue small draw t rng acct slots j cmd size) := by
+  by_cases stopped : acct.stopped = true
+  · simp only [control.issue,stopped,ite_true,carryOk]
+  have pass := fun salt => h.dispatch image j salt acct.balance slots cmd t
+  cases cmd <;> simp only [control.issue,commandImage,ite_eq_right stopped,bind_tc_ok,registryNew]
+  all_goals
+    apply carrySame
+    intro fresh
+    split <;> try (apply carrySame (m := draw.draw rng); rintro ⟨salt,next⟩)
+  all_goals
+    refine carryBind (pass _) ?_
+    rintro ⟨_|reply,credit,after⟩
+    · rfl
+    cases reply <;> simp only [ite_true,Bool.false_eq_true,ite_false] <;>
+      apply carrySame <;> intro work <;> rfl
+end
+end v13_kernel

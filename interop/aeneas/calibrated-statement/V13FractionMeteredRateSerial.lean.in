@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (P : Ω → RegisteredProgram S)
+local notation "Plans" => compiledPrograms n P
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n) (freshPlan (compiledPrograms n P)) H δH)
+
+variable (ν : Measure (Seed (Ω × R) n))
+    (rng : SerialSamplerBound b fit small m (compiledPrograms n P) tmp dst μ H ν δR)
+    (d : RegisteredProgram S) (u : R) (s : Fin n → Salt)
+
+def RegisteredProgram.pricedSerial :=
+  ∃ a, (d.onPads fit small H s a).pricedSerial tmp dst m u
+    (d.public H) d.code b s fuel d.initial
+
+def serialServiceFailure := {x : Seed (Ω × R) n | ∃ k,
+  ¬(P x.1.1).pricedSerial b fit small m tmp dst H k x.1.2 x.2}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+include total in
+theorem serialServiceFailureEq :
+    serialServiceFailure b fit small m P tmp dst H = serialMachineFailure b fit small m P tmp dst H := by
+  ext x
+  simp only [serialServiceFailure,serialMachineFailure,Set.mem_ofPred_eq,
+    RegisteredProgram.pricedSerial,RegisteredProgram.serial,
+    ServiceConfig.pricedSerialIff _ _ _ m _ _ _ b _ _ _ total]
+
+include total hash rng in
+theorem registeredServiceSerial :
+    ServiceRates n b δH δR (ν (serialServiceFailure b fit small m P tmp dst H)) := by
+  rw [serialServiceFailureEq b fit small m P tmp dst H total]
+  exact registeredMachineSerial b fit small m P tmp dst μ H total hash ν rng
+end
+end v13_kernel

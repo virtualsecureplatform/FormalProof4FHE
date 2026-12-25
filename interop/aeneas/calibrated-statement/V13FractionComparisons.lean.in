@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestFourRoots (Roots)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (aux : AuxWords) (valid : HistogramRow aux (v 0))
+    (header br ks : Array U8 64#usize)
+    (headEq : octets header.val = List.ofFn (roots 0))
+    (brEq : octets br.val = List.ofFn (roots 1)) (ksEq : octets ks.val = List.ofFn (roots 2))
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "G" => fracCompare t p a b bd v roots
+structure FracComparisons (fork : ForkOracle D) (f : LookupFrames)
+    (out1 out2 : FracResponse) : Prop where
+  path : ∃ buf u z h k ls rs,
+    FracChild fork domain f profile w header br (roots 0) (roots 1) u h ∧
+    FracChild fork domain f profile w header ks (roots 0) (roots 2) z k ∧
+    FracBoth t p a b bd v built cpu buf aux Eng 1#usize Lp Rp u z lc rc x y ls rs out1 out2 ∧
+    obs = ls ++ rs
+  columns : FracColumnsResult x y out1 out2
+  cost : FracPairCost out1 out2 obs
+  charge : WhirHonestAdaptivePlan.cost G w = 1055 + (out1.finish.2.val + out2.finish.2.val)
+
+include access shape headEq brEq ksEq valid in
+theorem fractionComparisons (run : Run w G ((lc,x),(rc,y)) obs) :
+    ∃ out1 out2, FracComparisons t p a b bd v roots spec layout built cpu aux header br ks
+      lc rc x y obs fork f out1 out2 := by
+  obtain ⟨ls,rs,lrun,rrun,rfl⟩ := fractionPairSplit t p a b bd v roots spec layout run
+  obtain ⟨u,h,lft⟩ := fractionChild shape headEq brEq access
+  obtain ⟨z,k,rgt⟩ := fractionChild shape headEq ksEq access
+  obtain ⟨buf,out1,out2,both⟩ :=
+    fractionBoth t p a b bd v built cpu aux valid Eng 1#usize Lp Rp u z lc rc x y ls rs
+      lft.prefixEq rgt.prefixEq (fractionRotationRoom Eng rfl _ lft.width)
+      (fractionSwitchingRoom Eng rfl _ rgt.width) (job a b).left (job a b).right lrun rrun
+  have left := fractionSideCost (e := Eng) rfl lft both.left
+  have right := fractionSideCost (e := Eng) rfl rgt both.right
+  have cost := fractionPairCost left right
+  refine ⟨out1,out2,⟨buf,u,z,h,k,ls,rs,lft,rgt,both,rfl⟩,both.columns,cost,?_⟩
+  unfold WhirHonestAdaptivePlan.cost
+  rw [run]
+  exact cost.commands
+
+end
+end v13_kernel

@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+include hr spec layout in
+theorem checkLoop (k : ℕ) (msg : Fin k → Poly) (fit : j.val+k=H.val)
+    (small : H.val ≤ 3) (ready : CheckMsgs checks j.val msg)
+    (count : trials.val ≤ 9*j.val) (prior : octets v.val = pre)
+    (room : v.val.length+1479*k ≤ Usize.max) :
+    Aligned w (WhirProofLoop.execute profile r.val 9 k msg j.val pre s.sigma) Call
+      (ChecksRead msg s pre (a.val.take j.val) trials.val) (checksCap k v.val.length) := by
+  induction k generalizing s v pre a j trials with
+  | zero =>
+    rw [WhirProofLoop.execute,finishCheck r checks v a j trials s (show H.val ≤ j.val by omega)]
+    apply Aligned.pure
+    refine ⟨prior,rfl,?_,?_,le_rfl⟩
+    · rw [List.ofFn_zero,List.append_nil,List.take_of_length_le (by rw [Array.length_eq];omega)]
+    · rw [← prior,octets,List.length_map];simp
+  | succ k ih =>
+    have pos : j.val < H.val := by omega
+    let u := getArray id checks ⟨j.val,pos⟩
+    have eq : polyRep.read u = msg 0 := ready 0 pos
+    rw [WhirProofLoop.execute,checksCap]
+    by_cases good : boolean (values (msg 0)) = s.sigma
+    · apply Aligned.ensureYes _ good
+      rw [advanceCheck r checks v a j trials s u pos rfl (by rw [eq,good])]
+      have space : v.val.length+1479 ≤ Usize.max :=
+        le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right 1479 (Nat.succ_pos k)) _) room
+      have start := alignedAlpha spec layout r hr v j pre u (by omega) prior space
+      rw [eq] at start
+      refine Aligned.more start ?_
+      intro x z hit
+      obtain ⟨b,i,n,step,inc,usage,vals⟩ :=
+        continueAfterCheck (ops := ops) (domain := domain) (desc := desc)
+          r checks v a j trials s u x z hit pos count small
+      rw [eq] at step
+      rw [step]
+      have t := hit.used
+      have size := hit.len
+      have rest := ih x.1 b i n (s.next (values (msg 0)) z.2) z.1 (Fin.tail msg)
+        (by omega) (nextMsgs checks j ready i inc) (by omega) hit.post (by omega)
+      rw [vals,inc,usage,size] at rest
+      refine Aligned.mapResult rest (fun xs => (Fin.cons z xs : WhirProofLoop.Record (k+1))) ?_
+      intro out rec valid
+      exact attachCheck s pre z (by
+        rw [← hit.post,← prior,octets,octets,List.length_map,List.length_map,size]) t valid
+    · exact Aligned.ensureNo _ good
+        (badSum r checks v a j trials s u pos rfl (by rw [eq];exact good))
+
+end
+end v13_kernel

@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+theorem factorCount {n m : ℕ} (c : Circuit n m 11) (z : Fin 11 → K)
+    (gs : Slice lanes.Gate) (rep : GatesRep c gs) :
+    (joined (factorLeft c z)).length + (joined (factorRight c z)).length =
+      installedTerms gs.val := by
+  rw [stageListLength,stageListLength,← Finset.sum_add_distrib,installedTerms,← List.sum_ofFn]
+  apply congrArg List.sum
+  apply List.ext_getElem
+  · rw [List.length_ofFn,List.length_map,rep.1]
+  intro i h1 h2
+  have lt : i < m+1 := by simpa only [List.length_ofFn] using h1
+  obtain ⟨g,entry,a,b,_⟩ := rep.2 ⟨i,lt⟩
+  have hi : i < gs.val.length := by rw [rep.1]; exact lt
+  rw [List.getElem?_eq_getElem hi] at entry
+  cases Option.some.inj entry
+  rw [List.getElem_ofFn,List.getElem_map]
+  simp only [factorLeft,factorRight,scaled,← a.2,← b.2,List.length_map]
+
+def InstalledFactors (c : Circuit equations gates 11) (z : Fin 11 → K) :=
+  (joined (factorLeft c z)).length + (joined (factorRight c z)).length = 13000
+
+theorem installedFactors (c : Circuit equations gates 11) (z : Fin 11 → K)
+    {w fft s t g h l r gs} (built : SenderBuild w fft c s t g h l r gs) : InstalledFactors c z :=
+  (factorCount c z gs.deref built.exactGates).trans built.terms
+
+theorem installedRoom (c : Circuit equations gates 11) (z : Fin 11 → K)
+    (cost : InstalledFactors c z) : FactorRoom c z := by
+  have lim : 13000 ≤ Usize.max := by scalar_tac
+  unfold InstalledFactors at cost
+  exact ⟨by omega,by omega⟩
+
+end
+end v13_kernel

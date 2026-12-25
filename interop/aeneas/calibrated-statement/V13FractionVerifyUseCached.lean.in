@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open lanes.ledger (LedgerAt)
+variable (cache : LedgerAt) (lin : Four) (z : Array Four 11#usize) (root : Four)
+    (gates : Slice lanes.Gate) (a g : PackedWords)
+local notation "ViaCache" => lanes.ledger.cached_columns lin z root gates cache a g
+
+theorem useCached (same : lin = cache.lin) :
+    ViaCache = lanes.response_columns gates z root cache.constant cache.aux cache.gate a g := by
+  subst lin
+  have zero : Array.index_usize cache.lin 0#usize = ok (getArray id cache.lin (0 : Fin 4)) :=
+    verifyAccess _ _ (by decide)
+  have one : Array.index_usize cache.lin 1#usize = ok (getArray id cache.lin (1 : Fin 4)) :=
+    verifyAccess _ _ (by decide)
+  have two : Array.index_usize cache.lin 2#usize = ok (getArray id cache.lin (2 : Fin 4)) :=
+    verifyAccess _ _ (by decide)
+  have three : Array.index_usize cache.lin 3#usize = ok (getArray id cache.lin (3 : Fin 4)) :=
+    verifyAccess _ _ (by decide)
+  simp only [lanes.ledger.cached_columns,zero,one,two,three,bind_tc_ok,bne_self_eq_false,
+    Bool.false_eq_true,↓reduceIte,(copyTerms _).1]
+
+end
+end v13_kernel

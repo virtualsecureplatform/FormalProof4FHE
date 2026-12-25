@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable (maker : Installer T P D Q V) {after : Slice (Option V)}
+    {next : T} {request : Option Q} {limit : Option RetryLimit}
+    {final : Prepared V}
+theorem preparedGrowth
+    (run : control.prepare maker account slots entries j prover = ok (request,after,next)) :
+    CacheGrowth entries after := by
+  simp only [control.prepare,Slice.index_mut_usize,bind_assoc,bind_tc_ok] at run
+  split at run
+  · cases Result.ok.inj run
+    exact .refl _
+  split at run
+  · cases Result.ok.inj run
+    exact .refl _
+  obtain ⟨entry,hit,run⟩ := (returnedBind ..).mp run
+  have same := cacheCellGrowth j entries hit entry (.inr rfl)
+  split at run
+  · cases Result.ok.inj run
+    exact same
+  next empty =>
+    have blank : entry = none := by cases entry with
+      | none => rfl
+      | some x => exact (empty rfl).elim
+    obtain ⟨_|⟨i,p,s,d⟩,_,run⟩ := (returnedBind ..).mp run
+    · cases Result.ok.inj run
+      exact same
+    obtain ⟨⟨_|⟨q,v⟩,state⟩,_,run⟩ := (returnedBind ..).mp run
+    · cases Result.ok.inj run
+      exact same
+    · cases Result.ok.inj run
+      exact cacheCellGrowth j entries hit (some v) (.inl blank)
+end
+end v13_kernel

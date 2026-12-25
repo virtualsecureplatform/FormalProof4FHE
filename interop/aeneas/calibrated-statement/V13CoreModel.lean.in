@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K two)
+open WhirOtp (Memory pad)
+open WhirGateCubic (Vec Low bits cut equality masked)
+open WhirGateLayout (Circuit affine atPoint)
+open WhirGateSteps (Msg line horner)
+open WhirGateMask (Cube point)
+open WhirPbsWord (memory)
+noncomputable section
+
+def corePoint (z : Vec 11) (l j : ℕ) : Vec 11 :=
+  WhirNativeFractionPoints.fixed z l j
+
+def coreBits (i : Fin 11) (j : ℕ) : Cube 11 :=
+  WhirNativeFractionPoints.suffix i j
+
+def coreCount (i : Fin 11) := 2^(10-i.val)
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r z : Vec 11) (i : Fin 11)
+
+def coreValue (y : Vec 11) : Msg :=
+  ![atPoint y (fun u => affine a (c.gates u).a),
+    atPoint y (fun u => affine a (c.gates u).b),
+    atPoint y (fun u : Fin (2^11) => pad (memory c a) (0+u.val*4)) -
+      atPoint y (fun u => pad a (c.gates u).offset),equality r y]
+
+def coreRow (l j : ℕ) := coreValue c a r (corePoint z l j)
+
+private theorem coreLinear (b : Cube 11) (k : Fin 4) :
+    Low 1 (fun x => coreValue c a r (cut z i b x) k) := by
+  fin_cases k
+  · exact WhirGateCubic.linear z i b (fun u => affine a (c.gates u).a)
+  · exact WhirGateCubic.linear z i b (fun u => affine a (c.gates u).b)
+  · exact WhirGateCubic.sub
+      (WhirGateCubic.linear z i b (fun u : Fin (2^11) => pad (memory c a) (0+u.val*4)))
+      (WhirGateCubic.linear z i b (fun u => pad a (c.gates u).offset))
+  · exact WhirGateCubic.eq_low z i b r
+
+private theorem coreInterp (j : ℕ) (x : K) (k : Fin 4) :
+    coreValue c a r (cut z i (coreBits i j) x) k =
+      coreRow c a r z i.val (2*j) k + x * (coreRow c a r z i.val (2*j+1) k -
+        coreRow c a r z i.val (2*j) k) := by
+  have lo := WhirNativeFractionPoints.endpoint z i j 0 (by decide)
+  have hi := WhirNativeFractionPoints.endpoint z i j 1 (by decide)
+  simp only [Nat.cast_zero,Nat.cast_one,add_zero] at lo hi
+  have h := WhirNativeFractionPoints.low _ (coreLinear c a r z i (coreBits i j) k) x
+  simpa only [lo,hi,coreRow,coreBits,corePoint] using h
+
+theorem coreBindValue (j : ℕ) (k : Fin 4) :
+    coreRow c a r z (i.val+1) j k =
+      coreRow c a r z i.val (2*j) k + z i * (coreRow c a r z i.val (2*j+1) k -
+        coreRow c a r z i.val (2*j) k) := by
+  have h : corePoint z (i.val+1) j = cut z i (coreBits i j) (z i) :=
+    WhirNativeFractionPoints.advancePoint z i j
+  rw [coreRow,h,coreInterp]
+
+end
+end v13_kernel

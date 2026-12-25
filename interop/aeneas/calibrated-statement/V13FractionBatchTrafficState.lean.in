@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+open journal (Journal)
+open ledger (Ledger)
+variable (feed : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+    (wire : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → ArrayPort T)
+    (sources : ∀ {A B : Type} (f : xof.Sponge A B) (spec : SpongeSpec f c.x.2),
+      CorrespondingSource (feed f spec) (wire f spec))
+    {coins : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (width : Usize) (size : width.val = n) (encoded : batch_client.width input = ok (some width))
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (extra : List Bytes32)
+local notation "Coverage" => BatchCoverage key Q inspect c maker seq tmp dst m which first embed
+  input feed b prv
+local notation "Entropy" => saltStream seq ++ extra
+local notation "Initial" => freshDevice 0#u64 prv (Entropy) b width
+local notation "Port" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  (feed ops spec) (spongeRaw ops)
+local notation "Well" => CanonicalBatch n input ∧ batchDebitPerPair * n ≤ b.val
+local notation "Client" => liftInstruction (batchDecode Q) inspect
+
+include valid size encoded fft scratch in
+theorem BatchCut.checkpoint
+    (cut : BatchCut key Q inspect c maker slots seq rest tmp dst m which first embed ops spec
+      budget input source b rem prv history w report) :
+    ∃ result ticks out rows,
+      PayloadTrace batchResume (Bound) c.trusted Client budget.val Start Ticks.zero (Initial)
+        result ticks out rows ∧
+      ∀ t, result = some t → BatchCheckpoint (Well) t ticks := by
+  obtain ⟨early,late,s,z,r,out,stop,u,events,issues,remote,_,path,_,_,_,_,_,_,_,run⟩ := cut
+  obtain ⟨_,⟨_,_,_,bill,⟨_,ticks,_,payload,_,_,_,_,_,port,_⟩,_⟩,_⟩ :=
+    ((run width size encoded).2 blind switch valid).2 fft scratch extra
+  refine ⟨_,_,_,_,port.path,?_⟩
+  intro t eq
+  have st : s = t := by
+    cases stop <;> simp only [resumeAt,ite_true,ite_false,Bool.false_eq_true,
+      reduceCtorEq,Option.some.injEq] at eq
+    exact eq
+  subst t
+  have sized := path.sizedBatch Q inspect (show BatchSized Start from trivial)
+  have progress : (Well) → BatchActive (D) input b z r s ∧ batchIndex s = instructionCount early := by
+    rintro ⟨canonical,funded⟩
+    obtain ⟨live,_,index,_⟩ := path.progress Q inspect (canonical.start funded)
+    rw [show batchIndex Start = 0 from rfl,Nat.zero_add] at index
+    exact ⟨live,index⟩
+  refine ⟨sized,?_,?_⟩
+  · intro good failed
+    have phase := (progress good).1.valid
+    rw [failed] at phase
+    cases phase
+  intro good
+  rw [ticks,billTicksTotal,(progress good).2]
+  simp [Ticks.zero,Ticks.total]
+end
+end v13_kernel

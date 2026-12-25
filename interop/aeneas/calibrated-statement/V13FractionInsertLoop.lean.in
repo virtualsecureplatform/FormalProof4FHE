@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+variable (v : Ids) (x i : Usize) (a : List Usize) (y : Usize) (b : List Usize)
+    (rep : v.val = a ++ y :: b) (pos : i.val = a.length)
+
+theorem insertLoop (xs : List Usize) (start : v.val = a ++ xs)
+    (atIx : i.val = a.length) (cap : v.val.length < Usize.max) :
+    ∃ out n, WriterLoop insertBody (v,x,i) out n ∧ n ≤ xs.length ∧
+      locationsOf out = a.map UScalar.val ++ place x.val (xs.map UScalar.val) := by
+  induction xs generalizing v x i a with
+  | nil =>
+    rw [List.append_nil] at start
+    have ge : ¬i < Vec.len v := by
+      change ¬ i.val < v.val.length
+      rw [atIx,start]; exact Nat.lt_irrefl _
+    obtain ⟨out,push,data⟩ := WP.spec_imp_exists (Vec.push_spec v x cap)
+    refine ⟨out,0,.stop ?_,le_rfl,?_⟩
+    · simp only [insertBody,whir_insert_loop.body,ite_eq_right ge,push,bind_tc_ok]
+    · simp only [locationsOf,data,start,List.map_append,List.map_cons,List.map_nil,place]
+  | cons y ys ih =>
+    by_cases eq : x = y
+    · subst x
+      refine ⟨v,0,.stop (insertHit v i a y ys start atIx),Nat.zero_le _,?_⟩
+      simp only [locationsOf,start,List.map_append,List.map_cons,place,ite_true]
+    obtain ⟨w,j,l,h,step,words,next,low,high⟩ := insertStep v x i a y ys start atIx eq cap
+    have len : w.val.length = v.val.length := by
+      simp only [words,start,List.length_append,List.length_cons,List.length_nil]; omega
+    obtain ⟨out,n,run,bound,data⟩ := ih w h j (a ++ [l]) words
+      (by simpa only [List.length_append,List.length_cons,List.length_nil]) (by omega)
+    refine ⟨out,n+1,.more step run,Nat.succ_le_succ bound,?_⟩
+    have ne : x.val ≠ y.val := fun h => eq (UScalar.eq_of_val_eq h)
+    simp only [data,List.map_append,List.map_cons,List.map_nil,low,high,place,ite_eq_right ne,
+      List.append_assoc,List.cons_append,List.nil_append]
+
+structure InsertWork (out : Ids) (n : ℕ) : Prop where
+  run : whir_insert v x = ok out
+  loop : WriterLoop insertBody (v,x,0#usize) out n
+  count : n ≤ v.val.length
+  placed : locationsOf out = place x.val (locationsOf v)
+
+theorem insertWork (cap : v.val.length < Usize.max) : ∃ out n, InsertWork v x out n := by
+  obtain ⟨out,n,run,bound,data⟩ := insertLoop v x 0#usize [] v.val rfl rfl cap
+  exact ⟨out,n,run.run,run,bound,data⟩
+
+end
+end v13_kernel

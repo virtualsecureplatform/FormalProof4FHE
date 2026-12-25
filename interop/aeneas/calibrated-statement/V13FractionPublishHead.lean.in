@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+def ActiveRows.sources (a : ActiveRows) : Rows :=
+  ![a.data.first,a.data.second,a.data.third,unpackBank a.fourth]
+
+def frozenDescriptors (f : ForkFinish) :=
+  Array.make 4#usize [
+    body.Descriptor.mk f.aux 0#u32 1#u32,
+    body.Descriptor.mk f.rotation 0#u32 1#u32,
+    body.Descriptor.mk f.switching 0#u32 1#u32,
+    body.Descriptor.mk f.gate_c 0#u32 1#u32] (by rfl)
+
+def SharedColumn.header (x : SharedColumn) (pre : Vec U8) : SentHead :=
+  let r := x.shared.batch
+  let g := r.previous.earlier.body
+  ⟨pre,⟨g.claim,g.trace.polys,g.trace.sent⟩,r.previous.cross,
+    frozenDescriptors x.job.installed.finish,baseArray x.root,r.claim⟩
+
+def sealedJob (a : ActiveRows) (out : OutputWords) : Result (Option FrozenJob) :=
+  let v := a.data
+  prepareVerifier gameXof gameFork (shared w) gameDescriptor (gameFrames profile)
+    (pack v.p) out v.pre a.finish v.l v.r v.pl v.pr v.rot v.sw a.gs.deref
+    (a.words 0) (a.words 1) (a.words 2) a.fourth tmp.blind tmp.switch
+
+def outputBody (packed : FinishedProof) :=
+  let a := packed.1.job.installed
+  emitProof w tmp.transforms a.sources tmp.mask a.data.mask packed.2
+
+def SentHead.issue (s : SentHead) (a : body.Proof) :=
+  whir_fields s.prior s.gates s.cross s.groups s.root s.mask a.initial a.second
+    a.third a.terminal a.first_path a.second_path a.third_path a.last.poly a.last.nonce
+    a.last.opening
+
+abbrev Published := ServiceRequest × LocalJob
+
+/-- The request moves the output and prefix from the newly frozen
+verifier. The installed job supplies every descriptor. -/
+def publishRegistered (packed : FinishedProof) (out : OutputWords) :
+    Result (Option Published) := do
+  let raw ← outputBody w tmp packed
+  let stages := packed.1
+  let some job ← sealedJob w tmp stages.job.installed out | ok none
+  let fields ← (stages.header job.prior).issue raw
+  return some (⟨pack stages.job.installed.data.p,job.output,fields⟩,⟨idx,salt,job⟩)
+
+end
+end v13_kernel

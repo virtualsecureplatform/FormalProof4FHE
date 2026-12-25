@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+open NativeFields (Goldilocks)
+def pbsInput (p : Pair) (i : Fin 728) : Goldilocks := p.1.mask i + p.2.mask i
+def pbsShifts (p : Pair) :=
+  List.ofFn (fun i => NativePublic.switchScalar 2048 (pbsInput p i))
+
+theorem pbsPair (p : Pair) (i : Usize) (h : i.val < 728) :
+    ∃ k u x, Array.index_usize (pack p) i = ok (encodeWord (p.1.mask ⟨i.val,h⟩)) ∧
+      729#usize + i = ok k ∧ Array.index_usize (pack p) k = ok u ∧
+      masked_word (encodeWord (p.1.mask ⟨i.val,h⟩)) u = ok (encodeWord (pbsInput p ⟨i.val,h⟩)) ∧
+      rotation (encodeWord (pbsInput p ⟨i.val,h⟩)) = ok x ∧
+      UScalar.cast .Usize x = angle (pbsInput p ⟨i.val,h⟩) := by
+  obtain ⟨k,plus,val⟩ := WP.spec_imp_exists (Usize.add_spec (x := 729#usize) (y := i)
+    (by scalar_tac))
+  change k.val = 729 + i.val at val
+  have read (j : Usize) (fit : j.val < 1458) :
+      Array.index_usize (pack p) j = ok (encodeWord (atWord p ⟨j.val,fit⟩)) :=
+    (lookupWord (pack p) j fit).trans (congrArg Result.ok (packedWord p ⟨_,fit⟩))
+  have first := read i (by omega)
+  have second := read k (by omega)
+  simp only [atWord,dite_eq_left h] at first
+  simp only [atWord,dite_eq_right (show ¬ k.val < 728 by omega),
+    ite_eq_right (show k.val ≠ 728 by omega),dite_eq_left (show k.val < 1457 by omega)] at second
+  have iden : (⟨k.val-729,by omega⟩ : Fin 728) = ⟨i.val,h⟩ := Fin.ext (by simp; omega)
+  rw [iden] at second
+  obtain ⟨x,run,_⟩ := switched (encodeWord (pbsInput p ⟨i.val,h⟩))
+  refine ⟨k,_,x,first,plus,second,?_,run,?_⟩
+  · rw [weightedAdd,pbsInput]
+    have lane (a : Goldilocks) : laneField (encodeWord a) = a := by
+      rw [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+    rw [lane]
+  · rw [angle,run]
+
+abbrev PbsAngles := Array Usize 728#usize
+def pbsAngleStep (p : Pair) := fun v : PbsAngles × Usize =>
+  ledger_angles_loop.body (pack p) v.1 v.2
+
+structure PbsShifts (es : List ℕ) (v : PbsAngles) : Prop where
+  length : es.length = 728
+  entry : ∀ i : Usize, i.val < 728 → ∃ e, Array.index_usize v i = ok e ∧ e.val < 2048 ∧
+    es[i.val]? = some e.val
+
+end
+end v13_kernel

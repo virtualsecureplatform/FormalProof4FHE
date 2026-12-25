@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupLayout (count)
+
+/-- Observation and returned-byte counts for the fixed single-attempt
+configuration. All rejected field words are included in the trial total. -/
+structure FracPairCost (left right : FracResponse) (log : SeedLog) : Prop where
+  trials : left.finish.2.val + right.finish.2.val ≤ 3123
+  commands : log.length = 1055 + (left.finish.2.val + right.finish.2.val)
+  output : (log.map liveOutput).sum = 22592 + 8 * (left.finish.2.val + right.finish.2.val)
+
+theorem fractionPairCost {x y : FracResponse} {ls rs : SeedLog}
+    (a : FracSideCost (fracDrawCount RotationSetup (count RotationSetup.keys)) x ls)
+    (b : FracSideCost (fracDrawCount SwitchingSetup (count SwitchingSetup.keys)) y rs) :
+    FracPairCost x y (ls ++ rs) := by
+  have l : fracDrawCount RotationSetup (count RotationSetup.keys) = 259 := by
+    rw [fracDrawCount,fractionRotationDimensions.1]
+    rfl
+  have r : fracDrawCount SwitchingSetup (count SwitchingSetup.keys) = 88 := by
+    rw [fracDrawCount,fractionSwitchingDimensions.1]
+    rfl
+  rw [l] at a
+  rw [r] at b
+  constructor
+  · exact Nat.add_le_add a.trials b.trials
+  · rw [List.length_append,a.commands,b.commands]
+    omega
+  · rw [List.map_append,List.sum_append,a.output,b.output]
+    omega
+
+end
+end v13_kernel

@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirRegisteredFork (reply checkpoint receipt seedLabel identityLabel)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open WhirDeltaParent (Parent child)
+open WhirDeltaExecution (beginChild)
+open WhirNativeFractionFork (registered upfront commitment counts ask lead)
+
+structure LookupFrameMatch (f : LookupFrames) (pr : Digest) : Prop where
+  aux : octets f.upfront.val = upfront
+  mult : octets f.commitment.val = commitment
+  empty : octets f.counts.val = counts
+  fork : DetachedMatch f.fork ask (lead pr)
+
+variable {pr : Digest} {f : LookupFrames} (shape : LookupFrameMatch f pr)
+    {a b : Array U8 64#usize} {x y : Digest} (aux : octets a.val = List.ofFn x)
+    (mult : octets b.val = List.ofFn y)
+local notation "P" => registered x y
+local notation "U" => Transcript.input (WhirDeltaParent.parent pr P)
+
+include shape aux mult in
+theorem fractionLookupParent : ∃ out, lookup_parent a b f = ok out ∧
+    octets out.val = U ∧ out.val.length = 295 := by
+  obtain ⟨s,hs,bs,ls⟩ := forkBlock (Vec.new U8) f.upfront (by change 0+62 ≤ _; scalar_tac)
+  change s.val.length = 0 + 62 at ls
+  obtain ⟨t,ht,bt,lt⟩ := forkBlock s a (by rw [ls]; scalar_tac)
+  change t.val.length = s.val.length + 64 at lt
+  obtain ⟨u,hu,bu,lu⟩ := forkBlock t f.commitment (by rw [lt,ls]; scalar_tac)
+  change u.val.length = t.val.length + 56 at lu
+  obtain ⟨v,hv,bv,lv⟩ := forkBlock u b (by rw [lu,lt,ls]; scalar_tac)
+  change v.val.length = u.val.length + 64 at lv
+  obtain ⟨w,hw,bw,lw⟩ := forkBlock v f.counts (by rw [lv,lu,lt,ls]; scalar_tac)
+  change w.val.length = v.val.length + 49 at lw
+  refine ⟨w,?_,?_,by omega⟩
+  · simp only [lookup_parent,hs,ht,hu,hv,hw,bind_tc_ok]
+  · rw [WhirNativeFractionFork.parent,bw,bv,bu,bt,bs,aux,mult,shape.aux,shape.mult,shape.empty]
+    rfl
+
+end
+end v13_kernel

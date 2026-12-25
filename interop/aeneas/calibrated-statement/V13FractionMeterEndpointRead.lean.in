@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (req : clock.Request A) (f : ArrayResume A S) (item : PayloadStep)
+    {result : Option (Response PacketWords)} {proof : Option WireRequest}
+    {did : Option Unit} {reply : Slice U8}
+
+include spec in
+theorem ServiceConfig.rawDebit (x y : Slice U8)
+    (run : (Bound).read start x y = ok (did,finish,reply)) :
+    AccountChange (deviceAccount start) (deviceAccount finish)
+      (x.val.length + returnedSize did reply) := by
+  unfold V13_kernelClockEndpoint at run
+  simp only [V13_kernelClockEndpoint.read,deviceStorage,bind_tc_ok] at run
+  obtain ⟨⟨_,_,_⟩,h,eq⟩ := (returnedBind ..).mp run
+  cases Result.ok.inj eq
+  refine queriedChanges _ _ _ _ ?_ h
+  intro v hash
+  change xof.raw ops x y = ok v at hash
+  rw [SpongeSpec.raw ops spec] at hash
+  cases Result.ok.inj hash
+  simp only [hashDestination,inspectedBytes,Vec.deref,List.length_map,InputIndexedOracle.bytes_length]
+
+include linked in
+theorem ServiceConfig.preparePreserves
+    (run : (Bound).prepare start slot = ok (proof,finish)) :
+    deviceAccount finish = deviceAccount start := by
+  unfold V13_kernelClockEndpoint at run
+  simp only [V13_kernelClockEndpoint.prepare,core.option.Option.take] at run
+  cases priv : start.private with
+  | none =>
+    rw [priv] at run
+    cases Result.ok.inj run
+    rfl
+  | some s =>
+    simp only [priv] at run
+    obtain ⟨⟨⟨_,_⟩,_⟩,h,eq⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj eq
+    rw [show start.store = (start.store.1,start.store.2) from rfl,linked] at h
+    obtain ⟨⟨⟨_,_⟩,_⟩,_,eq⟩ := (returnedBind ..).mp h
+    cases Result.ok.inj eq
+    rfl
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+set_option maxRecDepth 4096 in
+theorem compactDelivered {α : Type} {gs : Slice lanes.Gate} {table : EqWords}
+    {z : Array Four 11#usize} {a g : SparseWords} {root : Four}
+    {u v : PackedWords} {next : PackedWords → PackedWords → Result (Option α)} {r : α}
+    (h : compactStage gs table z a g root u v next = ok (some r)) :
+    ∃ left right, next left right = ok (some r) := by
+  simp [compactStage,packedStage,returnedBind,Option.exists,Prod.exists,Bool.exists_bool] at h
+  obtain ⟨_,_,_,_,_,_,_,_,_,x,_,y,_,k⟩ := h
+  exact ⟨x,y,k⟩
+
+theorem earlierMatch {g : GatePackage} {u v : PackedWords}
+    {s : Result (Option BetaResult)} {r : OpenResult}
+    (h : finishOpen g u v s = ok (some r)) : r.earlier = g := by
+  simp [finishOpen,returnedBind,Option.exists,Prod.exists] at h
+  obtain ⟨_,_,_,_,_,same⟩ := h
+  split at same <;> cases same
+  rfl
+
+end
+end v13_kernel

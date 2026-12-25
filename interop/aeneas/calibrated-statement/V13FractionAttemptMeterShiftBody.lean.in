@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+abbrev ShiftProgress := Vec U8 × Usize × Usize
+abbrev ShiftAnswer (G : Type) := Option (Vec U8 × Four × G × Usize)
+
+def debitShift (state : ShiftProgress) :
+    Charged (unitLimit .scalar) (ControlFlow ShiftProgress (ShiftAnswer G)) :=
+  let (buf,tries,total) := state
+  Charged.branch (tries > 0#usize)
+    (Charged.after (lift (Array.to_slice
+    (Array.make 36#usize [
+      101#u8, 120#u8, 116#u8, 101#u8, 110#u8, 115#u8, 105#u8, 111#u8,
+      110#u8, 32#u8, 116#u8, 117#u8, 112#u8, 108#u8, 101#u8, 32#u8, 114#u8,
+      101#u8, 99#u8, 105#u8, 112#u8, 114#u8, 111#u8, 99#u8, 97#u8, 108#u8,
+      32#u8, 99#u8, 104#u8, 97#u8, 108#u8, 108#u8, 101#u8, 110#u8, 103#u8,
+      101#u8
+      ]))) fun label =>
+      (chargedScalar live d label fuel buf desc cap).endWith fun
+      | none => ok (done none)
+      | some val => do
+        let (post,z,n) := val
+        let used ← total + n
+        let res ← test.candidate table y z
+        match res with
+        | none =>
+          let left ← tries - 1#usize
+          ok (cont (post,left,used))
+        | some group => ok (done (some (post,z,group,used))))
+    (Charged.liftRun (ok (done none)) _)
+
+theorem debitShiftRun :
+    (debitShift live test d desc fuel cap table y (input,attempts,spent)).run =
+      live_shift_loop.body live test d desc fuel table y input attempts spent := rfl
+
+end
+end v13_kernel

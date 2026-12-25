@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest) (z : K)
+  (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+local notation "LBank" => WhirGkrTerminal.Data.bank (blind a)
+local notation "RBank" => WhirGkrTerminal.Data.bank (switchBank b)
+local notation "StartT" => Vec.with_capacity (Usize × Four) 1124#usize
+local notation "LeftP" => bankCell (z^(95+WhirUsedSources.count LBank))
+local notation "RightP" => bankCell (z^(262204+WhirUsedSources.count RBank))
+
+open WhirNativeFractionMultiTag (topGroup bottomGroup)
+open WhirNativeFractionTermNative (topFirst bottomFirst)
+open WhirNativeFractionGroups (groups)
+variable (d : NativePlan) (l r : FracResponse)
+local notation "RunTerms" => lanes.ledger.terminals (bankCell z) (Prod.fst u) (Prod.fst v)
+  (Vec.deref (FracResponse.pairs l)) (Vec.deref (FracResponse.pairs r))
+  (Vec.deref (FracResponse.layers l)) (Vec.deref (FracResponse.layers r))
+local notation "TermL" => TermBranch (WhirGkrCircuit.Plan.left d) (blind a) true 14578#usize 18#usize z (FracResponse.pairs l) 95 424
+local notation "TermR" => TermBranch (WhirGkrCircuit.Plan.right d) (switchBank b) false 26363#usize 13#usize z (FracResponse.pairs r) 262204 356
+
+structure TermLinks : Prop where
+  left : l.pairs.val = orderedPairs d.left.stage.draws
+  right : r.pairs.val = orderedPairs d.right.stage.draws
+
+theorem termExecution (links : TermLinks d l r) (plan : AuxPlan d l r)
+    {t x y : SparseWords} (src : AliasPair a b z u v t) (first : TermL t x) (second : TermR x y) :
+    RunTerms = ok (some y) := by
+  have lb := terminalPairs d.left l.pairs links.left 3#usize
+    (WhirNativeFractionGroups.draws WhirNativeFractionGroups.rotation)
+  have rb := terminalPairs d.right r.pairs links.right 5#usize
+    (WhirNativeFractionGroups.draws WhirNativeFractionGroups.switching)
+  have dl : Slice.len (Vec.deref l.layers) = 20#usize := UScalar.eq_of_val_eq plan.rotation.count
+  have dr : Slice.len (Vec.deref r.layers) = 10#usize := UScalar.eq_of_val_eq plan.switching.count
+  obtain ⟨j,get1,_,mu1,_⟩ := plan.rotation.read top 19#usize rfl
+  obtain ⟨k,get2,_,mu2,_⟩ := plan.switching.read bottom 9#usize rfl
+  change j.mu = bankCell (point d.left 0) at mu1
+  change k.mu = bankCell (point d.right 0) at mu2
+  simp only [lanes.ledger.terminals,lb,rb,dl,dr,bne_self_eq_false,Bool.false_eq_true,
+    ite_false,src.exec,get1,mu1,first.run,get2,mu2,second.run,bind_tc_ok]
+
+end
+end v13_kernel

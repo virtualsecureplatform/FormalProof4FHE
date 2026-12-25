@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+/-- Consume the buffers selected by the caller exactly once at record.
+No other proof stage needs access to the source of private words. -/
+def WhirDriver.Refines.receiveCoins (x : Unit × ProofCoins) :
+    Result (Option (RecordedRows × OutputWords)) :=
+  let v := ProofCoins.asPads x.2
+  law.source t p packet.1.2.2.1 packet.1.2.2.2 v built cpu packet.2 tmp
+    (packetEvents t p v w packet)
+
+def WhirDriver.Refines.sampledStages :
+    RegisteredStages (Unit × ProofCoins) OutputWords Published :=
+  incrementalDriver tmp dst (law.receiveCoins t p built cpu tmp packet)
+    (publishStored w tmp idx salt) w e
+
+theorem WhirDriver.Refines.takeCoins :
+    control.attempt (law.sampledStages t p built cpu tmp dst idx salt packet) ((),coins) =
+      control.attempt (law.reusing t p (ProofCoins.asPads coins) built cpu tmp dst idx salt packet)
+        (packetEvents t p (ProofCoins.asPads coins) w packet) := by
+  rfl
+
+end
+end v13_kernel

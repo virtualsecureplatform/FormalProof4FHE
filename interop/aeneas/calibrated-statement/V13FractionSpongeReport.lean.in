@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+structure SpongeSpec.Cache (state : H) (pre : Input)
+    (choose : CacheSelection) (xs : Log) (t : ReplyTape) (y : PrefixCache H) : Prop where
+  path : spec.Path ops state pre choose (coldCache state) xs y
+  ready : spec.ready ops pre y
+  logged : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init xs t
+  compared : y.reused.val ≤ y.compared.val ∧ y.compared.val ≤ t.absorbed.val
+  padded : y.blocks.val + t.starts.val ≤ t.blocks.val
+  residual : (t.blocks.val - y.blocks.val) + y.blocks.val = t.blocks.val
+
+theorem SpongeSpec.report (base : spec.holds state pre) (choose : CacheSelection)
+    {xs : Log} {t : ReplyTape}
+    (record : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init xs t)
+    (space : t.absorbed.val + 42 ≤ Usize.max) :
+    ∃ y, spec.Cache ops state pre choose xs t y := by
+  obtain ⟨init,hi,h⟩ := record
+  have eq : init = (⟨Vec.new U8,0#usize,0#usize,0#usize,0#usize⟩ : ReplyTape) :=
+    Result.ok.inj hi.symm
+  subst init
+  have sent : t.absorbed.val = 0 + absorbed xs := h.sent
+  have startsEq : t.starts.val = 0 + starts xs := h.opened
+  have padded : t.blocks.val = 0 + rateBlocks xs := h.padded
+  have empty : spec.ready ops pre (coldCache state) := by
+    change spec.holds state (pre ++ [])
+    rwa [List.append_nil]
+  obtain ⟨y,path,r⟩ := spec.trace ops base choose xs (coldCache state) empty le_rfl
+    (by change 0 + absorbed xs + 42 ≤ _; rwa [← sent])
+    (by change 0 + rateBlocks xs ≤ _; rw [← padded]; scalar_tac)
+  obtain ⟨a,b,c⟩ := path.budget ops spec
+  change y.reused.val + 0 ≤ 0 + y.compared.val at a
+  change y.compared.val ≤ 0 + absorbed xs at b
+  change y.blocks.val + starts xs ≤ 0 + rateBlocks xs at c
+  exact ⟨y,path,r,⟨_,rfl,h⟩,⟨by omega,by omega⟩,by omega,by omega⟩
+
+
+end
+end v13_kernel

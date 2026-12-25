@@ -145,7 +145,7 @@ theorem comparison (x : Slot) :
 theorem bound : risk z pr pub q fuel init ≤
     law (late z pr pub q fuel init) + ∑' x, pair z pr pub q fuel init x :=
   (sum_bound z pr pub q fuel init).trans
-    (add_le_add le_rfl (ENNReal.tsum_le_tsum (comparison z pr pub q fuel init)))
+    (add_le_add le_rfl (tsum_le_tsum (comparison z pr pub q fuel init)))
 
 theorem unique {w : World} {j : Fin 4} {xs ys : Input}
     (hx : w ∈ reaches z pr pub q fuel init (j,xs))
@@ -191,11 +191,11 @@ theorem rate (e : ENNReal)
     (small : ∀ x, pair z pr pub q fuel init x ≤ law (reaches z pr pub q fuel init x) * e) :
     risk z pr pub q fuel init ≤ law (late z pr pub q fuel init) + 4 * e := by
   refine (bound z pr pub q fuel init).trans (add_le_add le_rfl ?_)
-  rw [ENNReal.tsum_prod',tsum_fintype]
+  rw [tsum_prod',tsum_fintype]
   calc
     _ ≤ ∑ _ : Fin 4, e := by
       refine Finset.sum_le_sum fun j _ => ?_
-      refine (ENNReal.tsum_le_tsum (fun x => small (j,x))).trans ?_
+      refine (tsum_le_tsum (fun x => small (j,x))).trans ?_
       rw [ENNReal.tsum_mul_right]
       exact (mul_le_mul_left (mass z pr pub q fuel init j) e).trans (one_mul e).le
     _ = _ := by simp

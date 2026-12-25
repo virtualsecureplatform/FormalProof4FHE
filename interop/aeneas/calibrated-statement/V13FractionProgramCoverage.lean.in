@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open resources (ResourceWeights)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+    (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {state last : S} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n S)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (retry : U64)
+    (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+variable {P : Type} {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (linked : CorrespondingSource source arr)
+
+variable (front : ∀ {A B : Type} (f : xof.Sponge A B), SpongeSpec f c.x.2 → DirectPort T)
+    (wire : ∀ {A B : Type} (f : xof.Sponge A B), SpongeSpec f c.x.2 → ArrayPort T)
+    (feed : ∀ {A B : Type} (f : xof.Sponge A B), SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+    (pack : T → runner.Streams P)
+    (factory : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → Trusted → ArrayKey P)
+
+/-- Width and private state are tied to the actual bank. The same
+sampled history covers every finite schedule including continuations
+chosen after reading previous status codes and cost reports. -/
+def ProgramCoverage (b : U128) (prv : T) (state : S) :=
+  (∀ width : Usize, width.val = n →
+    batchBankWidth (pack prv) = none ∨ batchBankWidth (pack prv) = some width) ∧
+  ∃ slots rest log last y rem final closed w remote,
+    ScheduledRun key Impl (c.forSalts slots) maker U128.max state Fresh b prv log
+      last y rem final closed ∧
+    saltStream seq = (c.forSalts slots).consumedSalts (machineEvents log) ++ rest ∧
+    MachineInvoice log b rem w remote ∧
+    ∀ {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (asks : List U128),
+      ProgramCut key p c maker slots seq rest tmp dst m which first embed ops spec
+        (front ops spec) input (wire ops spec) (feed ops spec) (factory ops spec) pack asks
+        b rem prv state log w remote
+
+include generated in
+theorem LedgerCoverage.program
+    (fits : ∀ width : Usize, width.val = n →
+      batchBankWidth (pack prv) = none ∨ batchBankWidth (pack prv) = some width)
+    (layout : ∀ {A B : Type} (ops : xof.Sponge A B) (spec : SpongeSpec ops c.x.2),
+      ProgramLayout p c ops (wire ops spec) (feed ops spec) (factory ops spec) pack)
+    (run : LedgerCoverage key p c maker seq tmp dst m which first embed input front wire feed
+      b prv state) :
+    ProgramCoverage key p c maker seq tmp dst m which first embed input front wire feed
+      pack factory b prv state := by
+  obtain ⟨slots,rest,log,last,y,rem,final,closed,w,remote,scheduled,salts,price,all⟩ := run
+  refine ⟨fits,slots,rest,log,last,y,rem,final,closed,w,remote,scheduled,salts,price,?_⟩
+  intro H L ops spec asks
+  exact LedgerCut.program key p c maker slots seq rest tmp dst m which first embed ops spec
+    (front ops spec) input (wire ops spec) (feed ops spec) generated (factory ops spec)
+    pack (layout ops spec) (all ops spec) asks
+end
+end v13_kernel

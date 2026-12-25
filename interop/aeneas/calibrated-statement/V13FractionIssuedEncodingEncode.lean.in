@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+
+open TranscriptFrame (Frame Valid encodeMany decodeAll)
+
+/-- Both the size counter and the byte encoder are the extracted functions.
+The adapter is given the verifier's retained prefix and expected output. -/
+def SendsTo (f : body.Fields) (output : OutputWords) (prior : Vec U8) : Prop :=
+  ∃ bytes, transport.encode_fields f = ok (some bytes) ∧
+    CountedSize (transport.fields_size f) bytes.val.length ∧
+    ProperTransfer bytes.deref f ∧
+    transport.response output prior.deref output bytes.deref = ok (some f.body)
+
+theorem encodedAt {f : body.Fields}
+    (size : (fieldsBytes f).length ≤ 532009)
+    (decoded : (decodeAll (octets f.prefix.val)).isSome = true)
+    (output : OutputWords) : SendsTo f output f.prefix := by
+  have room : 532009 ≤ Usize.max := by scalar_tac
+  obtain ⟨o,run,yes,bytes⟩ := wireEncodeFields f (size.trans room)
+  rw [decoded] at yes
+  cases o with
+  | none => contradiction
+  | some data =>
+    obtain ⟨wire,n⟩ := bytes data rfl
+    have len := congrArg List.length wire
+    rw [octets,List.length_map] at len
+    have proper : ProperTransfer data.deref f := ⟨len.le.trans size,wire⟩
+    refine ⟨data,run,n,proper,?_⟩
+    rw [wireTyped _ _ _ _ _ proper,flagYes (show ExactEnvelope output f.prefix.deref output f
+      from ⟨rfl,rfl⟩),ite_eq_left rfl]
+end
+end v13_kernel

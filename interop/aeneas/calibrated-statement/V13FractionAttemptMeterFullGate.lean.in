@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (aux : AuxWords) (gs : Slice lanes.Gate) (gm : Usize) (row : AuxWords)
+    (weights : EqWords) (table : CoreTable) (seed : GateSeeds)
+def proveGateLimit : OracleLimits :=
+  ((11 • unitLimit .scalar + unitLimit .scalar) + 11 • unitLimit .scalar) + unitLimit .scalar
+
+def chargedInstalledRounds :
+    Charged proveGateLimit (Option GateCompletion) :=
+  (chargedChecked live d desc 9#usize (by exact Nat.le_refl 9) y input aux gs 28000#usize
+    row weights table).inspect (ok none) fun (s,t,last) =>
+    .after (spent + t.trials) fun used =>
+      (chargedGateFold live d desc 9#usize (by exact Nat.le_refl 9) t.post).inspectLast
+        (ok none) fun (post,root,k) => do
+          if post.val.length ≠ 37623 then return none
+          let total ← used + k
+          ok (some ⟨y,s,t,last,post,root,total⟩)
+
+theorem chargedInstalledRoundsRun :
+    (chargedInstalledRounds live d desc y input spent aux gs row weights table).run =
+      installedRounds live d desc aux gs row input y spent weights table := by
+  simp only [chargedInstalledRounds,Charged.inspect,Charged.optionAt,Charged.reserve,
+    Charged.after,Charged.step,Charged.inspectLast,Charged.endWith,Charged.liftRun,
+    chargedCheckedRun live d desc 9#usize (by exact Nat.le_refl 9),
+    chargedGateFoldRun live d desc 9#usize (by exact Nat.le_refl 9),installedRounds]
+  apply stepEq
+  rintro (_|⟨s,t,last⟩) _
+  · rfl
+  apply stepEq
+  intro used _
+  apply stepEq
+  rintro (_|⟨post,root,k⟩) _ <;> rfl
+
+theorem proveGateExact : proveGateLimit = 24 • unitLimit .scalar := by
+  rw [proveGateLimit,← succ_nsmul,← add_smul,← succ_nsmul]
+end
+end v13_kernel

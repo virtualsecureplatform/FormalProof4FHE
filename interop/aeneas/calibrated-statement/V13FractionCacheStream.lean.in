@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed blocks)
+variable {S : Type} {ops : PrefixState S} {domain : S} {feed : S → U8 → S}
+
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+variable (law : PrefixLaw ops domain feed) (choose : CacheChoice)
+
+variable {T : Type} {literal : LiveXof S T} {w : World}
+    (make : S → S → ℕ → T)
+
+/-- Both paths return a new reader. The independent receipt starts
+from the original domain and the tag, never the saved request. -/
+def cacheOpen (ops : PrefixState S) (domain : S) (feed : S → U8 → S)
+    (literal : LiveXof S T) (c : PrefixCache S) (msg : Slice U8) (tag : Array U8 34#usize)
+    (use : Bool) : Result (PrefixCache S × T) := do
+  if use then
+    let d ← cache_request ops domain c msg
+    ok (d,make d.saved (tag.val.foldl feed domain) 34)
+  else
+    let s ← literal.«open» domain msg tag
+    ok (c,s)
+
+include law in
+theorem cacheStream (spec : StreamSpec literal domain w)
+    (stream : ∀ (msg : Slice U8) (tag : Array U8 34#usize),
+     literal.«open» domain msg tag = ok (make (msg.val.foldl feed domain)
+       (tag.val.foldl feed domain) 34))
+    (c : PrefixCache S) (ready : PrefixReady domain feed c)
+    (msg : Slice U8) (tag : Array U8 34#usize) (use : Bool)
+    (room : use = true → CacheRoom c msg.val.length) :
+    ∃ d s, cacheOpen make ops domain feed literal c msg tag use = ok (d,s) ∧
+      literal.«open» domain msg tag = ok s ∧
+      spec.tracks s (octets msg.val) 0 (octets tag.val) ∧
+      PrefixReady domain feed d ∧
+      (if use then CacheDelta c msg.val d else d = c) := by
+  obtain ⟨s,hs,watch⟩ := spec.start msg tag
+  cases use
+  · refine ⟨c,s,?_,hs,watch,ready,rfl⟩
+    simp only [cacheOpen,Bool.false_eq_true,ite_false,hs,bind_tc_ok]
+  · obtain ⟨d,hd,_,saved,r,wk⟩ := cacheRequest law c ready msg (room rfl)
+    refine ⟨d,s,?_,hs,watch,r,wk⟩
+    have se := Result.ok.inj ((stream msg tag).symm.trans hs)
+    simp only [cacheOpen,ite_true,hd,bind_tc_ok,saved,se]
+
+end
+end v13_kernel

@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+/-- Report an unrepresentable structural size without truncation. -/
+def sizeOption (n : ℕ) : Option Usize :=
+  if h : n ≤ Usize.max then some (Usize.ofNatCore n (by scalar_tac)) else none
+
+theorem sizeOptionSome (n : Usize) : sizeOption n.val = some n := by
+  have cap : n.val ≤ Usize.max := by scalar_tac
+  rw [sizeOption,dite_eq_left cap]
+  exact congrArg some (UScalar.eq_of_val_eq (by scalar_tac))
+
+theorem sizeOptionNone {n : ℕ} (h : Usize.max < n) : sizeOption n = none := by
+  rw [sizeOption,dite_eq_right (Nat.not_le.mpr h)]
+
+theorem sizeOptionAdd (a b : Usize) :
+    Usize.checked_add a b = sizeOption (a.val + b.val) := by
+  have h := Usize.checked_add_bv_spec a b
+  cases e : Usize.checked_add a b with
+  | none =>
+    rw [e] at h
+    exact (sizeOptionNone h).symm
+  | some n =>
+    rw [e] at h
+    rw [← h.2.1,sizeOptionSome]
+/-- The adapter reserves space for the saved bytes and the appended frame,
+or reports overflow before calling the allocator. -/
+theorem retained.prefixCapacityExact (length : Usize) :
+    retained.prefix_capacity length = ok (sizeOption (length.val + 578)) := by
+  unfold retained.prefix_capacity
+  rw [sizeOptionAdd]
+  rfl
+
+/-- The checked reservation budget covers the parent through its checkpoint.
+The bound consists of 331 finish bytes, 112 ask bytes, and 135 bytes for the
+reply frame, seed and checkpoint frame. The detached child has its own buffer. -/
+theorem retained.prefixCapacityCoversCheckpoint
+    (p : WhirAuxFork.Parent) (v : Vec U8) (f : ForkFinish)
+    (encoded : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (fit : v.val.length + 578 ≤ Usize.max) :
+    ∃ cap out, retained.prefix_capacity (Vec.len v) = ok (some cap) ∧
+      fork_finish v f = ok out ∧ out.val.length + 112 + 135 ≤ cap.val := by
+  obtain ⟨out, run, _, bound⟩ :=
+    forkFinishExact WhirConcreteV13Profile.profile p v f encoded fields (by omega)
+  let cap := Usize.ofNatCore (v.val.length + 578) (by scalar_tac)
+  refine ⟨cap, out, ?_, run, ?_⟩
+  · rw [retained.prefixCapacityExact]
+    change ok (sizeOption (v.val.length + 578)) = ok (some cap)
+    rw [sizeOption, dite_eq_left fit]
+  · have n : cap.val = v.val.length + 578 := by rfl
+    omega
+
+end
+end v13_kernel

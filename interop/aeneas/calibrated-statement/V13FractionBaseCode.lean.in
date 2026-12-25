@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+/-- The native bit-reversed transform, four canonical base words per leaf. -/
+def baseCells (backend : FFTBackend) (a : Memory) (i : ℕ) (j : Fin 4) : Raw :=
+  WhirClaimWords.word (rowOutput backend 15 17 (by decide) (by decide) a
+    (WhirCosetEvaluation.addr (b := 15) (k := 2) (WhirHonestSource.index i) j)) false
+
+theorem baseHalf : generator 17 ^ 2^16 = -1 :=
+  WhirMainInner.half 17 (by decide) (by decide)
+
+theorem baseCellsExact (backend : FFTBackend) (a : Rows) (r : Row) :
+    baseCells backend (a r) = WhirHonestSource.blocks (generator 17) a baseHalf r := by
+  funext i j
+  let k := WhirHonestSource.index i
+  let h := WhirEtaBase.down _ (WhirHonestSource.base_fixed (generator 17) a baseHalf r k j)
+  unfold baseCells
+  apply congrArg (fun x => WhirClaimWords.word x false)
+  apply WhirPulled.lift.injective
+  refine Eq.trans ?_ h.choose_spec.symm
+  rw [rowOutputExact,fftCellExact 15 17 (by decide) (by decide),transformedExact]
+  unfold WhirCosetEvaluation.value WhirSharedSumcheck.dot
+  rw [map_sum]
+  apply Finset.sum_congr rfl
+  intro l _
+  rw [map_mul,WhirHonestNativeSymbols.weights,map_pow]
+  rfl
+
+end
+end v13_kernel

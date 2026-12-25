@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+open WhirOodBinding (Auxiliary)
+open WhirProofLoop (Proof)
+open WhirSharedPath (Instance)
+open WhirBatchBridge (Data)
+open WhirContinuation (finalWeights)
+open WhirFinalWeights (rebuild)
+variable {S R : Type} {q : ℕ} (aux : Auxiliary S R q 18)
+    (inst : Instance) (data : Data) (beta eta : K) (p : WhirProofLoop.Proof)
+    (x : WhirProofLoop.Output 2) (y z : WhirProofLoop.Output 3) (t : WhirProofLoop.Record 1)
+    (xroot : aux.first.w = generator 17)
+    (yroot : aux.second.w = generator 16)
+    (zroot : aux.third.w = generator 15)
+local notation "All" => challenges9 (challenges (WhirProofLoop.Output.trace x))
+  (challenges (WhirProofLoop.Output.trace y)) (challenges (WhirProofLoop.Output.trace z))
+  (challenges t)
+local notation "A" => savedReply (T := 106#usize) 15#usize (WhirProofLoop.Output.reply x)
+local notation "B" => savedReply (T := 78#usize) 13#usize (WhirProofLoop.Output.reply y)
+local notation "C" => savedReply (T := 47#usize) 12#usize (WhirProofLoop.Output.reply z)
+
+include xroot yroot zroot in
+theorem continuationWeights :
+    finalWeights aux inst data beta eta p x y z t =
+      rebuild All (WhirInstanceFrame.weights data beta) A B C := by
+  unfold finalWeights
+  dsimp only
+  unfold challenges9
+  congr 1
+  · exact registeredSaved (T := 106#usize) 15#usize aux.first _ _ _ _ xroot (by decide)
+  · exact registeredSaved (T := 78#usize) 13#usize aux.second _ _ _ _ yroot (by decide)
+  · exact registeredSaved (T := 47#usize) 12#usize aux.third _ _ _ _ zroot (by decide)
+
+end
+end v13_kernel

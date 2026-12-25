@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+open WhirLookupLayout (assignment)
+open WhirNativeFractionMultiTag (topGroup bottomGroup)
+open WhirNativeFractionTermNative (topFirst bottomFirst)
+variable {m n : ℕ} {s : Setup} (c : Chain s n m) (d : WhirGkrTerminal.Data s)
+    (rot : Bool) (f w : Usize) (z : K) (draws : OrderedPairs)
+
+structure TermData : Prop where
+  columns : draws.val = orderedPairs c.stage.draws
+  tags : ∀ i, (assignment s.keys i).val = groupAt rot i.val
+  width : w.val = slots s.keys
+  size : w.val = if rot then 18 else 13
+  fit : f.val + 28*w.val ≤ 32264
+
+theorem terminalOperand (x : SparseWords) (i : Usize) (p y : K)
+    (lt : i.val < (if rot then 18 else 13))
+    (room : (sparseTerms x).length+20 ≤ Usize.max) :
+    ∃ t, (if rot then lanes.ledger.rotation_terms x i (bankCell y) (bankCell p)
+           else lanes.ledger.switching_terms x i (bankCell y) (bankCell p)) = ok t ∧
+      LedgerEmit x t (operands p y rot i.val) (terminalWidth rot i.val) := by
+  cases rot
+  · exact terminalSwitch x i p y lt room
+  · exact terminalRotation x i p y lt room
+
+theorem terminalStep (data : TermData c rot f w draws) (x : SparseWords)
+    (i : Usize) (lt : i.val < slots s.keys)
+    (room : (sparseTerms x).length+36 ≤ Usize.max) :
+    ∃ t j, terminalBody c rot f w z draws (x,bankCell (termPower c d z i.val),i) =
+        ok (cont (t,bankCell (termPower c d z (i.val+1)),j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x t (slotTerms z c d rot f.val ⟨i.val,lt⟩) (16+terminalWidth rot i.val) := by
+  let u : WhirTopFraction.Row s := ⟨i.val,lt⟩
+  let p := termPower c d z i.val
+  let mu := point c 0
+  have fit := data.fit
+  have small := data.size
+  have bound : i.val < w.val := lt.trans_le data.width.ge
+  obtain ⟨m,o,em,eo,vo⟩ := fracScaledAdd f 28#usize i
+    (by change f.val+28*i.val ≤ _; omega)
+  change o.val = f.val+28*i.val at vo
+  obtain ⟨v,ev,hv⟩ := terminalFold x o p z mu (by omega) (by omega)
+  obtain ⟨g,eg,vg⟩ := multiGroup rot i
+  have read := terminalDrawRead c draws data.columns u g (vg.trans (data.tags u).symm)
+  obtain ⟨t,et,ht⟩ := terminalOperand rot v i (p*z) (challenge c u).1 (by omega)
+    (by rw [hv.length]; omega)
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  rw [vo] at hv
+  refine ⟨t,j,?_,vj,hv.append ht⟩
+  simp only [p,mu] at ev et
+  simp only [terminalBody,lanes.ledger.terminal_slots_loop.body,ite_eq_left
+    (show i < w from bound),ledgerTimes,em,eo,ev,eg,read,termPowerNext,ej,bind_tc_ok]
+  by_cases h : rot = true
+  · rw [ite_eq_left h] at et ⊢
+    simp only [et,bind_tc_ok]
+  · rw [ite_eq_right h] at et ⊢
+    simp only [et,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+theorem returnedExtendSize (eq : Vec.extend_from_slice core.clone.CloneU8 v xs = ok z) :
+    z.val.length = v.val.length + xs.val.length := by
+  have room : v.val.length + xs.val.length ≤ Usize.max := by
+    unfold Vec.extend_from_slice at eq
+    split at eq
+    · assumption
+    cases eq
+  obtain ⟨t,run,b⟩ := appendCursor v xs room
+  rw [eq] at run
+  cases run
+  exact (congrArg List.length b).trans List.length_append
+
+theorem returnedAppendSize
+    (eq : Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref buf) = ok z) :
+    z.val.length = v.val.length + buf.val.length :=
+  returnedExtendSize eq
+
+theorem returnedFrameSize (eq : stage_frame arr xs = ok z) :
+    z.val.length = 17 + n.val + xs.val.length := by
+  simp only [stage_frame,lift,bind_tc_ok] at eq
+  obtain ⟨one,h₁,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨two,h₂,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨three,h₃,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨four,h₄,eq⟩ := (returnedBind ..).mp eq
+  rw [returnedExtendSize eq,returnedEmitSize h₄,returnedEmitSize h₃,returnedEmitSize h₂,
+    returnedEmitSize h₁]
+  change 0 + 1 + 8 + n.val + 8 + xs.val.length = _
+  omega
+
+theorem returnedStageSize (eq : stage_frame arr (Vec.deref buf) = ok z) :
+    z.val.length = 17 + n.val + buf.val.length :=
+  returnedFrameSize eq
+end
+end v13_kernel

@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable {s : S} {d z : Device T} {x : Option S} {rs : Receipts}
+    (runs : MeasuredCalls c ops source p d s rs x z)
+local notation "Chain" => MeterSegments (ArrayMachine.resume p) (Bound) (ServiceConfig.trusted c)
+    (ArrayMachine.code p) (ArrayMachine.read p)
+local notation "ProgramSteps" => Segmented (ServiceConfig.trusted c) (ArrayMachine.code p)
+    (ArrayMachine.read p) (ServiceConfig.deviceIssue c ops source p)
+
+theorem decodeSplit {m n a b : ℕ} (i : a ≤ m) (j : b ≤ n) (ok : Bool) :
+    decodeCharge (m+n) ok (a+b) ≤ decodeCharge m true a + decodeCharge n ok b := by
+  simp only [decodeCharge]
+  split_ifs <;> simp_all only [true_and] <;> omega
+
+theorem decodeSurplus {k : ℕ} (ok : Bool) (ticks : ℕ) :
+    decodeCharge k ok ticks ≤ ticks + 1 := by
+  unfold decodeCharge
+  split <;> omega
+
+include spec linked runs in
+theorem MeasuredCalls.decodeBounds :
+    segmentSpent (receiptTicks rs) ≤ receiptFuel rs ∧
+    decodeCharge (receiptFuel rs) x.isSome (segmentSpent (receiptTicks rs)) ≤ receiptDecodes rs ∧
+    receiptDecodes rs ≤ segmentSpent (receiptTicks rs) + rs.length := by
+  induction runs with
+  | last h =>
+    obtain ⟨_,one,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ h
+    simp only [receiptFuelOne,receiptTicks,segmentSpent,receiptDecodes,List.map_cons,List.map_nil,
+      List.sum_cons,List.sum_nil,List.length_cons,List.length_nil,Nat.add_zero]
+    refine ⟨one.paid.counts.trans one.paid.bounded,one.paid.decoded.ge,?_⟩
+    rw [one.paid.decoded]
+    exact decodeSurplus _ _
+  | more h _ ih =>
+    obtain ⟨_,one,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ h
+    rw [receiptFuelCons,receiptDecodesCons,List.length_cons]
+    have cap := one.paid.counts.trans one.paid.bounded
+    have le := (decodeSplit cap ih.1 _).trans (Nat.add_le_add one.paid.decoded.ge ih.2.1)
+    refine ⟨Nat.add_le_add cap ih.1,le,?_⟩
+    have len := one.paid.decoded.le.trans (decodeSurplus _ _)
+    simp only [segmentSpent,receiptTicks,List.map_cons,List.sum_cons] at ih ⊢
+    omega
+end
+end v13_kernel

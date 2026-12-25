@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupLayout (count slots)
+open WhirLookupRegistration (Setup)
+open WhirNativeFractionGroups (draws switching)
+open WhirHonestNativeComparisons (br ks)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+
+theorem fractionRotationDimensions :
+    count RotationSetup.keys = 3 ∧ slots RotationSetup.keys = 18 :=
+  ⟨draws WhirNativeFractionGroups.rotation,WhirHonestNativeLookup.count br⟩
+
+theorem fractionSwitchingDimensions :
+    count SwitchingSetup.keys = 5 ∧ slots SwitchingSetup.keys = 13 :=
+  ⟨draws switching,WhirHonestNativeLookup.count ks⟩
+
+variable {D S : Type} (e : FracEngine D S) (fuel : e.fuel.val = 9)
+    (pre : Vec U8) (width : pre.val.length = 1730)
+
+include fuel width in
+theorem fractionRotationRoom : FracRoom e 1#usize pre RotationSetup 18 := by
+  obtain ⟨queries,entries⟩ := fractionRotationDimensions
+  constructor
+  · simp only [fracReserve,queries,entries,width]
+    change 448276 ≤ Usize.max
+    scalar_tac
+  · rw [queries,fuel]
+    change 2331 ≤ Usize.max
+    scalar_tac
+
+include fuel width in
+theorem fractionSwitchingRoom : FracRoom e 1#usize pre SwitchingSetup 25 := by
+  obtain ⟨queries,entries⟩ := fractionSwitchingDimensions
+  constructor
+  · simp only [fracReserve,queries,entries,width]
+    change 153885 ≤ Usize.max
+    scalar_tac
+  · rw [queries,fuel]
+    change 792 ≤ Usize.max
+    scalar_tac
+
+end
+end v13_kernel

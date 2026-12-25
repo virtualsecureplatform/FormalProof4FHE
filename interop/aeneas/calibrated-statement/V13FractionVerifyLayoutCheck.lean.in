@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+def AtRow (i : Row) := SingleRow (item4 roots i) (item4 b.groups i)
+
+def RegisteredLayout : Prop :=
+  Size = 4 ∧ Submitted = groups ⟨aux,InOrder⟩
+
+theorem registeredRows :
+    RegisteredLayout b roots ↔ (Size = 4 ∧ AtRow b roots 0 ∧ AtRow b roots 1 ∧
+      AtRow b roots 2 ∧ AtRow b roots 3) := by
+  constructor
+  · rintro ⟨s,h⟩
+    exact ⟨s,congrFun h (0 : Row),congrFun h (1 : Row),congrFun h (2 : Row),congrFun h (3 : Row)⟩
+  · rintro ⟨s,a,d,e,g⟩
+    refine ⟨s,?_⟩
+    funext i
+    change Fin 4 at i
+    fin_cases i
+    · exact a
+    · exact d
+    · exact e
+    · exact g
+
+theorem flagSays (p : Prop) : flag p = true ↔ p := by
+  simp only [flag,decide_eq_true_eq]
+
+theorem flagInput (p q : Prop) [Decidable p] :
+    (if p then ok (flag q) else ok false) = ok (flag (p ∧ q)) := by
+  by_cases h : p
+  · rw [ite_eq_left h,and_iff_right h]
+  · rw [ite_eq_right h,flagNo (P := p ∧ q) (fun t => h t.1)]
+
+theorem verifyLayout : whir_layout roots b = ok (flag (RegisteredLayout b roots)) := by
+  have len : Vec.len b.proof.first_path.paths = 4#usize ↔ Size = 4 :=
+    ⟨fun h => congrArg UScalar.val h,fun h => UScalar.eq_of_val_eq h⟩
+  rw [registeredRows]
+  simp only [whir_layout,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,
+    read4 _ 3#usize 3 rfl,bind_tc_ok,singletonRead,flagSays,flagInput,len,AtRow]
+
+end
+end v13_kernel

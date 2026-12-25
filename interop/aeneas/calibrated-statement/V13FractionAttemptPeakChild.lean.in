@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+theorem lookupParentSize (a b : Array U8 64#usize) (f : LookupFrames)
+    (h : lookup_parent a b f = ok out) : out.val.length = 295 := by
+  unfold lookup_parent at h
+  obtain ⟨v₁,e₁,h⟩ := (returnedBind ..).mp h
+  obtain ⟨v₂,e₂,h⟩ := (returnedBind ..).mp h
+  obtain ⟨v₃,e₃,h⟩ := (returnedBind ..).mp h
+  obtain ⟨v₄,e₄,h⟩ := (returnedBind ..).mp h
+  rw [returnedEmitSize h,returnedEmitSize e₄,returnedEmitSize e₃,returnedEmitSize e₂,
+    returnedEmitSize e₁]
+  rfl
+
+theorem inputLookupChild (a b : Array U8 64#usize) (f : LookupFrames) :
+    InputSpec (chargedLookupChild fork domain a b f) 80000
+      (fun x => x.val.length ≤ 2000) := by
+  unfold chargedLookupChild
+  apply InputSpec.after
+  intro buf h
+  refine InputSpec.weaken (inputChild fork domain buf f.fork (limit := 80000)
+    (by rw [lookupParentSize a b f h]; decide)) le_rfl ?_
+  intro x _ size
+  rw [size]
+  decide
+end
+end v13_kernel

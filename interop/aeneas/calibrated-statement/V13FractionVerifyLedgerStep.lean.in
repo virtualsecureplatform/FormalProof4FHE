@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionVerifyLedger (Ordered binarySteps limits entries exactValue increasing)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Term Terms)
+open Aeneas.Std.alloc.vec (Vec)
+variable (z : K) (src : Slice (Usize × Four))
+local notation "Sum" => WhirNativeFractionVerifyLedger.evaluate z
+
+def ledgerConstantStep (j i : Usize) : Result Four :=
+  if i = j then ok (bankCell z) else do
+    let n ← i + 1#usize
+    let k ← n - j
+    lanes.ledger.power (bankCell z) k
+
+def ChargeStep (j i : Usize) :=
+  i = j ∨ (i ≠ j ∧ ∃ n k, i + 1#usize = ok n ∧ n - j = ok k ∧
+    k.val = i.val + 1 - j.val ∧
+    WriterLoop ledgerPowerStep (bankCell z,k,bankCell 1) (bankCell (z^k.val)) k.val.size)
+
+theorem ledgerGap (j i n : Usize) (ord : j.val ≤ i.val)
+    (add : i + 1#usize = ok n) (off : n.val = i.val + 1) :
+    ledgerConstantStep z j i = ok (bankCell (z^(i.val+1-j.val))) ∧ ChargeStep z j i := by
+  by_cases same : i = j
+  · subst i
+    have one : j.val+1-j.val = 1 := by omega
+    exact ⟨by rw [ledgerConstantStep,ite_eq_left rfl,one,pow_one],.inl rfl⟩
+  obtain ⟨k,sub,hk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := j) (by omega))
+  rw [off] at hk
+  obtain ⟨call,path⟩ := ledgerPower z k
+  refine ⟨?_,.inr ⟨same,n,k,add,sub,hk,path⟩⟩
+  simp only [ledgerConstantStep,ite_eq_right same,add,sub,call,bind_tc_ok,hk]
+
+def ledgerStepBody (s : Four × Four × Usize × Usize) :=
+  lanes.ledger.public_constant_loop.body (bankCell z) src s.1 s.2.1 s.2.2.1 s.2.2.2
+
+def ledgerPoint (a : K) (j i : Usize) := (bankCell a,bankCell (z ^ j.val),j,i)
+
+local notation "Body" => ledgerStepBody z src
+local notation "State" => ledgerPoint z
+
+theorem constantVisit (a : K) (j i : Usize) (pos : Usize) (v : Four)
+    (lt : i.val < src.val.length) (get : Slice.index_usize src i = ok (pos,v))
+    (lo : j.val ≤ pos.val) (hi : pos.val < equations) :
+    ∃ n k, n.val = pos.val+1 ∧ k.val = i.val+1 ∧ ChargeStep z j pos ∧
+      Body (State a j i) = ok (cont
+        (State (z^(pos.val+1) * fromColumn v + a) n k)) := by
+  change pos.val < 4194304 at hi
+  obtain ⟨n,add,off⟩ := WP.spec_imp_exists (Usize.add_spec (x := pos) (y := 1#usize)
+    (by exact Nat.le_trans hi (by scalar_tac)))
+  change n.val = pos.val+1 at off
+  obtain ⟨k,inc,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by exact Nat.le_trans lt src.property))
+  change k.val = i.val+1 at eq
+  obtain ⟨_,trace⟩ := ledgerGap z j pos n lo add off
+  have combine : z ^ j.val * z ^ (pos.val + 1 - j.val) = z ^ (pos.val+1) := by
+    rw [← pow_add, Nat.add_sub_of_le (by omega)]
+  refine ⟨n,k,off,eq,trace,?_⟩
+  rw [ledgerStepBody,ledgerPoint,lanes.ledger.public_constant_loop.body]
+  simp only [ite_eq_left (show i < Slice.len src from lt),get,bind_tc_ok,
+    ite_eq_right (show ¬pos ≥ 4194304#usize from Nat.not_le.mpr hi),
+    ite_eq_right (show ¬pos < j from Nat.not_lt.mpr lo)]
+  rcases trace with same | ⟨ne,n',k',run,sub,hk,path⟩
+  · subst pos
+    simp only [ite_true,ledgerTimes,← pow_succ,gateProductExact,decodeGateWord,add,inc,
+      ledgerPoint,off,bind_tc_ok]
+  · have agree : n' = n := Result.ok.inj (run.symm.trans add)
+    subst n'
+    simp only [ite_eq_right ne,add,sub,(ledgerPower z k').1,hk,ledgerTimes,combine,
+      gateProductExact,decodeGateWord,inc,ledgerPoint,off,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+set_option maxHeartbeats 100000
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (Circuit Gate book terminal eqTable)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirStageWeights (weights Other)
+open WhirForkPath (Public)
+open WhirForkVerifier (stage Wire)
+open WhirAuxFork (Parent)
+open Aeneas.Std.alloc.vec (Vec)
+variable (pub : Public equations gates 11) (p : Parent) (u : BatchedFork)
+  (gs : Slice lanes.Gate) (a g : SparseWords) (aliases : ℕ) (value : Four)
+  (bl dr : Four) (b : body.Body) (x : WhirBatch) (ha hg : PackedWords)
+local notation "C" => WhirForkPath.Public.circuit pub p
+local notation "Lin" => BatchedFork.lin u
+local notation "Root" => BatchedFork.fold u
+local notation "T" => BatchedFork.batch u
+local notation "R" => Batch.rs T
+local notation "Z" => Batch.zs T
+local notation "P" => Batch.rho T
+local notation "E" => terminal C (WhirGateLoop.result T)
+local notation "Other0" => (⟨0,0,0,0,0⟩ : Other)
+local notation "WS" => weights (book C) (endData C 0 Lin R P Z) Other0 Lin Root
+local notation "W" => bodyWire b (linearClaims bl dr)
+local notation "V" => stage pub p W T Lin Root
+local notation "A" => lookupWeights (WhirBatchBridge.Data.weights V 0)
+local notation "G" => lookupWeights (WhirBatchBridge.Data.weights V 3)
+local notation "Call" => lanes.response_columns gs (WhirBatch.z x) (WhirBatch.fold x) value a g ha hg
+local notation "EmptyT" => Array.repeat 2048#usize (Array.repeat 4#usize 0#u64)
+local notation "Start" => Array.make 3#usize [value,bankCell (WhirStageWeights.End.publicA E),
+    bankCell (WhirStageWeights.End.publicB E)]
+
+structure SourceLedger : Prop where
+  model : GatesRep C gs
+  gm : (C).gm = 28000
+  bound : InstalledFactors C Z
+  first : FirstAux C Lin a aliases
+  last : FirstGate C Lin g
+  constant : fromColumn value = ((book C).bind 0 0).constant Lin
+
+structure ColumnWork : Prop where
+  path : ∃ start table, Array.update EmptyT 0#usize (bankCell 1) = ok start ∧
+    EqPath (gatePoints Z) start 1#usize 0#usize table 11 2047 ∧
+    ConstantWork C Z gs table ∧
+    CompactStageWork C 0 Lin R P Z a g aliases Root Other0 ha hg gs table
+  built : Call = ok (some Start,A,G)
+  read : GateConstants pub p u Start
+
+theorem publicFactors (bound : fromColumn value = ((book C).bind 0 0).constant Lin) :
+    GateConstants pub p u Start := by
+  refine ⟨bound,?_,?_⟩
+  · exact decodeGateWord (E).publicA
+  · exact decodeGateWord (E).publicB
+
+
+theorem sameWeightTerms {n : ℕ} (book : WhirStageWeights.Book n) (s t : WhirStageWeights.End)
+    (f g : Other) (lin root : K) (ha : s.pieces = t.pieces) (hg : s.gateC = t.gateC) :
+    weights book s f lin root 0 = weights book t g lin root 0 ∧
+    weights book s f lin root 3 = weights book t g lin root 3 := by
+  simp only [weights,WhirStageWeights.auxCols,WhirStageWeights.gateCols,ha,hg]
+  exact ⟨rfl,rfl⟩
+
+theorem sameGateParts {n m : ℕ} (c : Circuit n m 11) (t r : Batch 11)
+    (hz : t.zs = r.zs) :
+    (terminal c (WhirGateLoop.result t)).pieces = (terminal c (WhirGateLoop.result r)).pieces ∧
+    (terminal c (WhirGateLoop.result t)).gateC = (terminal c (WhirGateLoop.result r)).gateC := by
+  simp only [terminal,WhirGateLoop.result,hz,and_self]
+
+theorem batchZ {n m : ℕ} (c : Circuit n m 11) (lin : K) (t : Batch 11) :
+    (WhirHonestBatch.batch c 0 lin t.rs t.rho t.zs).zs = t.zs := by
+  unfold WhirHonestBatch.batch
+  rfl
+
+theorem samePublicWeights : WS 0 = (V).weights 0 ∧ WS 3 = (V).weights 3 := by
+  let pair : Other := ⟨pub.br p,pub.ks p,
+    WhirMultiProof.extValue ((W).mult 0),WhirMultiProof.extValue ((W).mult 1),
+    fun i => WhirMultiProof.extValue ((W).cross i)⟩
+  obtain ⟨same,cg⟩ := sameGateParts C (WhirHonestBatch.batch C 0 Lin R P Z) T (batchZ C Lin T)
+  exact sameWeightTerms (book C) (endData C 0 Lin R P Z) E Other0 pair Lin Root same cg
+
+theorem publicColumns (known : BatchRead b x u) (data : SourceLedger pub p u gs a g aliases value) :
+    ColumnWork pub p u gs a g aliases value bl dr b x ha hg := by
+  obtain ⟨start,table,run,init,path,valid⟩ := gateWeightsExact Z EmptyT
+  have const := factorConstants C Z gs table data.model valid
+  have stageRun := compactStageWork C 0 Lin R P Z a g aliases Root Other0 ha hg gs table
+    data.first data.last data.model valid data.bound data.gm
+  refine ⟨⟨start,table,init,path,const,stageRun⟩,?_,publicFactors pub p u value data.constant⟩
+  obtain ⟨l,r,d,prod,val,sum,frames,folds⟩ := stageRun.paths
+  have fact := const.run
+  rw [factorAnswer,factorTotal,factorTotal] at fact
+  obtain ⟨left,right⟩ := samePublicWeights pub p u bl dr b
+  have aa : (E).publicA = ∑ i, eqTable Z i.val * ((C).gates i).a.constant := by rfl
+  have bb : (E).publicB = ∑ i, eqTable Z i.val * ((C).gates i).b.constant := by rfl
+  simp only [lanes.response_columns,known.alphas,known.fold,run,fact,frames.factors,frames.product,
+    frames.masks,folds.left.run,folds.right.run,bind_tc_ok,ite_true,left,right,aa,bb]
+
+end
+end v13_kernel

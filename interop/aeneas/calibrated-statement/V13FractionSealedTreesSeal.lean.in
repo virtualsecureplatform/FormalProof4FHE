@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (packet : Packet)
+local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+local notation "Own" => SpongeSpec.Frame.treeStages fr t p built cpu tmp dst idx salt packet
+local notation "Closing" => WhirDriver.Refines.sealedStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+abbrev SealedTreeStages :=
+  control.ProofStages (Unit × ProofCoins) SavedRecord OutputWords SavedInstallation
+    (RecordedGate × TreeRow) (GateRecord × TreeRow) (OpenedRecord × TreeRow)
+    (PostedBatch × TreeRow) (PreMasked × MaskedTrees) (SharedColumn × MaskedTrees)
+    (MixedStep × MaskedTrees) (PendingFold × MaskedTrees)
+    (FirstOwner (PackedRoot 2)) (FirstOwner (PackedPoint 2)) (FirstOwner (PackedNonce 2))
+    (FirstOwner (PackedReply 2 shape1.T)) (FirstOwner FirstLive) TailOwner FinalOwner
+    OutputWords SealedPair
+
+def sendTrees (out : FinalOwner) (expected : OutputWords) : Result (Option SealedPair) := do
+  let proof ← out.2.emit out.1.2
+  let x := out.1.1
+  let some r ← sealRecord idx salt x.job x.shared.batch.previous.earlier.linear expected
+    | ok none
+  let sent ← (x.closeProof proof).publish r
+  ok (some (sent,r))
+
+theorem sentTrees (p : FinishedProof) (expected : OutputWords) :
+    sendTrees idx salt (withFinal w tmp p) expected =
+      closeSealed idx salt expected p tmp w := by
+  unfold sendTrees closeSealed
+  change (do
+    let proof ← (withFinal w tmp p).2.emit p.2
+    let x := p.1
+    let some r ← sealRecord idx salt x.job x.shared.batch.previous.earlier.linear expected
+      | ok none
+    let sent ← (x.closeProof proof).publish r
+    ok (some (sent,r))) = _
+  rw [retainedBody]
+
+def SpongeSpec.Frame.treeRecords : SealedTreeStages :=
+  { Own with emit := sendTrees idx salt }
+end
+end v13_kernel

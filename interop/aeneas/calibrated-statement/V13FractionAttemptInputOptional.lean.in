@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+theorem InputSpec.optionStep (first : InputSpec v limit (OnValue P))
+    (later : ∀ val, v.run = ok (some val) → P val → InputSpec (q val) limit (OnValue Q)) :
+    InputSpec (v.inspect (ok none) q) limit (OnValue Q) := by
+  apply step first
+  rintro (_|x) eq good
+  · exact ⟨fun run => ⟨[],by cases run; rfl,Nat.zero_le _,by cases run; trivial⟩⟩
+  exact ⟨(later x eq good).check⟩
+
+theorem InputSpec.last (first : InputSpec v limit (OnValue P)) (f : A → Result (Option B))
+    (later : ∀ val, v.run = ok (some val) → P val → ∀ out, f val = ok (some out) → Q out) :
+    InputSpec (v.inspectLast (ok none) f) limit (OnValue Q) := by
+  apply finish first
+  rintro (_|x) eq good (_|out) run
+  · trivial
+  · cases run
+  · trivial
+  exact later _ eq good _ run
+
+theorem InputSpec.proceed (first : InputSpec v limit (OnValue P))
+    (next : ∀ val, v.run = ok (some val) → Charged b (Option B))
+    (later : ∀ val h, P val → InputSpec (next val h) limit (OnValue Q)) :
+    InputSpec (v.proceed next) limit (OnValue Q) := by
+  unfold Charged.proceed
+  apply optionStep first
+  intro x eq s
+  rw [dite_eq_left eq]
+  exact later x eq s
+
+theorem InputSpec.branch (test : Prop) [Decidable test] (right : Charged a A)
+    (yes : test → InputSpec u limit P) (no : ¬test → InputSpec right limit P) :
+    InputSpec (Charged.branch test u right) limit P := by
+  by_cases h : test
+  · refine ⟨?_⟩
+    simp only [Charged.branch,ite_eq_left h]
+    exact (yes h).check
+  refine ⟨?_⟩
+  simp only [Charged.branch,ite_eq_right h]
+  exact (no h).check
+end
+end v13_kernel

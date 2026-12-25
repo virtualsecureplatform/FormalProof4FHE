@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+open WhirHonestLoop (Run)
+open WhirProofRounds (request)
+open WhirSharedMachine (shared)
+open OracleProgram (Program)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (challenges advance)
+open WhirNativeFractionQuadReplay (resultingRow)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirHonestPostChain (root finalRoot)
+open WhirHonestCompleteResponse (config)
+open WhirLogSelection (Case)
+
+theorem requestHistory {T : Type} (p : OracleProgram.Program T) {x : T}
+    (e : WhirHonestAdaptivePlan.value p w = x) :
+    ∃ log, Run w (WhirProofRounds.request p) x log ∧ log.length = cost p w := by
+  subst x
+  refine ⟨(OracleProgram.run p (shared w)).run.2,?_,rfl⟩
+  rw [Run,WhirProofRounds.request,OracleProgram.run_bind,ObservationReplay.run_bind]
+  simp only [WhirHonestAdaptivePlan.value,OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+    List.append_nil]
+
+structure ExtensionCommitment (p : PackedWords) (program : OracleProgram.Program Digest) : Prop where
+  work : ExtensionWork fft b k d r fit bits a w p
+  issued : ∃ log, Run w (WhirProofRounds.request program) (extensionTree fft b k d r fit bits a w) log ∧
+    log.length = 2^(b+1)-1
+  price : SenderBill.trees w program = extensionPrice b k
+
+theorem extensionCommitment (height : b ≤ 19) {p : PackedWords} (input : sumCells p a (2^d))
+    {program : OracleProgram.Program Digest} (agrees : program = commit b k d r.val a) :
+    ExtensionCommitment fft b k d r fit bits a w p program := by
+  subst program
+  have done := extensionWork fft b k d r fit bits a w height input
+  obtain ⟨l,h,e⟩ := requestHistory w _ done.root
+  exact ⟨done,⟨l,h,e.trans (congrArg SenderBill.calls done.hashes)⟩,done.hashes⟩
+
+variable {n j trials t : ℕ} {s : State K} {pre : Input} {p : QuadPacket n}
+    {out : WhirHonestExecute.Result n} {ls : SeedLog}
+
+theorem QuadReceipt.cells (h : QuadReceipt w j 0 s pre trials p out ls t) :
+    sumCells p.dst.coeff (folds (List.ofFn (challenges out.2)) s.row) (s.size / 2^n) := by
+  rw [← resultingRow s out,← h.finalSize]
+  exact h.state.coeff
+
+end
+end v13_kernel

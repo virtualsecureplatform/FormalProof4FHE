@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : lanes.LayerSource T) (depth : Usize)
+    (last : Bool) {current ending : T} {pre out : Vec Four}
+    {i : Usize} {mu x : Four}
+
+theorem rhoReturnedLoop
+    (run : lanes.collect_rounds_loop steps current depth last pre i = ok (some out,ending)) :
+    out.val.length = pre.val.length + if last then depth.val - i.val else 0 := by
+  generalize eq : depth.val - i.val = left
+  induction left using Nat.strong_induction_on generalizing current pre i with
+  | h n ih =>
+    unfold lanes.collect_rounds_loop at run
+    rw [loop] at run
+    dsimp only at run
+    cases one : lanes.collect_rounds_loop.body steps depth last current pre i with
+    | div => rw [one] at run; cases run
+    | fail e => rw [one] at run; cases run
+    | ok p =>
+      rw [one] at run
+      cases p with
+      | done value =>
+        cases run
+        obtain ⟨no,rfl⟩ := rhoReturnedDone steps depth last one
+        have le : depth.val ≤ i.val := Nat.le_of_not_lt no
+        split <;> omega
+      | cont value =>
+        obtain ⟨st,ys,j⟩ := value
+        obtain ⟨lt,inc,size⟩ := rhoReturnedNext steps depth last one
+        have pos : i.val < depth.val := lt
+        have tail := ih (depth.val - j.val) (by omega) run rfl
+        cases last <;> simp at size tail ⊢ <;> omega
+
+theorem rhoReturnedWidth
+    (run : lanes.collect_rounds steps current depth last pre = ok (some out,ending)) :
+    out.val.length = pre.val.length + if last then depth.val else 0 := by
+  simpa using rhoReturnedLoop steps depth last (i := 0#usize) run
+
+end
+end v13_kernel

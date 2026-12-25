@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativeProjection (data query)
+open WhirHonestNativePacked (Words Storage Consistent branch dense)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestRegisteredPlan (Member plan)
+open WhirGkrLayout (Chain)
+open NativeRootMessage (Digest)
+open WhirGoldFour (K basis)
+open lift_budget
+noncomputable section
+
+private theorem rotationHighRows (bank : Array U64 744#usize) (p : Fin 3 → K)
+    (i : Fin 18) (address : Fin 8 → Option (Fin 186))
+    (loc : ∀ j, address j = WhirHonestNativePhysical.route i j) :
+    highTarget bank p i =
+      MatrixFold.foldAll (ExtensionQuery.coefficients (padding := 0) basis 3 p).toList
+        (WhirLiftSource.expand (ExtensionQuery.coefficients (padding := 0) basis 3 p).toList
+          (fun u => address (FlatMatrixFold.index 3 u)) (fun k => cellField (foldedCell bank k))) := by
+  rw [highTarget,PackedSumcheckSubclaim.Query.fold_eq_list]
+  congr 1
+  funext u
+  change PaddedExtension.encode (padding := 0) basis (highTable (foldedCell bank) i u) = _
+  unfold highTable WhirLiftSource.expand
+  dsimp only
+  rw [loc]
+  cases WhirHonestNativePhysical.route i (FlatMatrixFold.index 3 u) with
+  | none => simp
+  | some j =>
+    funext k
+    exact (PaddedExtension.encode_left (padding := 0) basis _ k).trans
+      (congrFun (basis.equivFun.apply_symm_apply (cellField (foldedCell bank j))) k)
+
+section Rotation
+variable (a : Fin 18 → Digest) (c : Chain (WhirHonestNativeLookup.br br) equations gates)
+    (cols : WhirLookupLayout.Req (WhirHonestNativeLookup.br br).keys →
+      WhirGkrTerminal.Column (Fin 18))
+    (x : Words (left br a) c) (v : Storage (left br a) c x)
+    (same : Consistent (left br a) c x)
+    (tail : WhirOtp.Memory) (member : Member (branch (left br a) c cols x v) v.values)
+
+def rotationLast (j : Fin 3) :=
+  WhirPulled.high (data (left br a)).shape (WhirGkrTerminal.point c)
+    ⟨j.val+16,by change j.val+16 < 19; omega⟩
+
+include same in
+theorem registeredRotationValues (bank : Array U64 744#usize)
+    (loc : ∀ i j, v.location i j = WhirHonestNativePhysical.route i j)
+    (folded : FoldedLanes (query (left br a) c) v.values bank) :
+    let p := rotationLast a c
+    ∃ out, lanes.rotation_values bank (bankCell (p 0)) (bankCell (p 1)) = ok out ∧
+      ValueWork bank true (bankCell (p 0)) (bankCell (p 1)) 18#usize out ∧
+      ∃ len : out.val.length = 18, TerminalValues out (WhirHonestNativePacked.installed (left br a) cols) rfl len
+        (plan (branch (left br a) c cols x v) v.values tail member) c := by
+  obtain ⟨out,run,work,len,values⟩ := rotationValuesExact bank (rotationLast a c)
+  refine ⟨out,run,work,len,registeredValuesExact (left br a) c cols x v same tail member bank
+    folded out len ?_⟩
+  intro i
+  have val := values i
+  refine val.trans ?_
+  exact rotationHighRows bank (rotationLast a c) i (v.location i) (loc i)
+
+end Rotation
+
+section Switching
+variable (b : Fin 25 → Digest) (c : Chain (WhirHonestNativeLookup.ks ks) equations gates)
+    (cols : WhirLookupLayout.Req (WhirHonestNativeLookup.ks ks).keys →
+      WhirGkrTerminal.Column (Fin 25))
+    (x : Words (right ks b) c) (same : Consistent (right ks b) c x)
+    (tail : WhirOtp.Memory)
+
+include same in
+theorem registeredSwitchingValues (bank : Array U64 100#usize)
+    (member : Member (branch (right ks b) c cols x (dense (right ks b) c x))
+      (dense (right ks b) c x).values)
+    (folded : FoldedLanes (query (right ks b) c) (dense (right ks b) c x).values bank) :
+    ∃ out, lanes.switching_values bank = ok out ∧
+      ValueWork bank false (Array.repeat 4#usize 0#u64) (Array.repeat 4#usize 0#u64) 25#usize out ∧
+      ∃ len : out.val.length = 25, TerminalValues out (WhirHonestNativePacked.installed (right ks b) cols) rfl len
+        (plan (branch (right ks b) c cols x (dense (right ks b) c x))
+          (dense (right ks b) c x).values tail member) c := by
+  obtain ⟨out,run,work,len,values⟩ := switchingValuesExact bank
+  refine ⟨out,run,work,len,registeredValuesExact (right ks b) c cols x _ same tail member bank
+    folded out len ?_⟩
+  intro i
+  refine (values i).trans ?_
+  change cellField (foldedCell bank i) = cellField (foldedCell bank
+    ((finProdFinEquiv (m := 25) (n := 1) (i,0)).castLE (by decide : 25*1 ≤ 25)))
+  have eq : (finProdFinEquiv (m := 25) (n := 1) (i,0)).castLE (by decide : 25*1 ≤ 25) = i := by
+    apply Fin.ext
+    change 0 + 1 * i.val = i.val
+    omega
+  rw [eq]
+  rfl
+
+end Switching
+end
+end v13_kernel

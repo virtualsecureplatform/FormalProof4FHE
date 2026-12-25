@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+/-- Inner receipts start at the digit workspace handed to the
+outer loop. A continuation begins with the workspace returned
+by its predecessor. The final switch can discard the last buffer. -/
+inductive ChargedProducts (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) : Slice U64 → List ℕ → Prop where
+  | final {l keys src d y d'}
+      (product : ProductReceipt built cpu e l keys src (packPair 0) d y d') :
+      ChargedProducts built cpu e d [l.size]
+  | next {l keys src d y d' ns}
+      (product : ProductReceipt built cpu e l keys src (packPair 0) d y d')
+      (tail : ChargedProducts built cpu e d' ns) :
+      ChargedProducts built cpu e d (l.size :: ns)
+
+local notation "Paid" => ChargedProducts built cpu e
+
+theorem PbsChain.receipts {ts : List (Fin 728)} {ns : List ℕ}
+    (chain : PbsChain built cpu e key pair bs save ts x s z)
+    (tail : Paid (Vec.deref z.digit) ns) :
+    Paid (Vec.deref s.digit) (List.replicate ts.length 16 ++ ns) := by
+  induction chain with
+  | nil => exact tail
+  | @step i t ts x s u z move prior rest ih =>
+    obtain ⟨w,d,b,m,r,phase,_,_,next,_⟩ := move
+    have cont := ih tail
+    rw [next,(productVector _).1] at cont
+    rw [List.length_cons,List.replicate_succ,List.cons_append]
+    exact ChargedProducts.next phase.calls cont
+
+theorem PbsEvaluation.receipts
+    (run : PbsEvaluation pair built cpu e key old bs sw save trace) :
+    Paid (packProduct 0) (List.replicate 728 16 ++ [13]) := by
+  obtain ⟨first,last,_,_,chain,_,finish⟩ := run.calls
+  obtain ⟨endBuf,work⟩ := finish.product
+  have paid : Paid (Vec.deref last.digit) [13] := ChargedProducts.final work
+  have all := chain.receipts pair built cpu e key paid
+  rw [List.length_finRange] at all
+  change Paid (Vec.deref (productVec (packProduct 0))) _ at all
+  rwa [(productVector _).1] at all
+
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+variable {R K : Type}
+
+def BankInvariant : Prop :=
+  ∀ (before : T) (j : U64) (pair : P) (s : Bytes32) (d : D) (r : Option (Q × V)) (after : T),
+    maker.make before j pair s d = ok (r,after) → bank after = bank before
+
+def streamCount (seeds : Slice R) := some seeds.len
+
+theorem updatedSliceLen {X : Type} (v : Slice X) (i : Usize) (x : X) :
+    (v.set i x).len = v.len := by
+  apply UScalar.eq_of_val_eq
+  exact v.set_length i x
+
+theorem streamInvariant (key : K) (prover : control.ProvingKey K R P D Q V) :
+    BankInvariant (Installer.mk (control.indexed prover key)) streamCount := by
+  intro source i pair salt packet r target run
+  change control.indexed prover key source i pair salt packet = ok (r,target) at run
+  unfold control.indexed at run
+  obtain ⟨index,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨back,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · cases Result.ok.inj run
+    rfl
+  dsimp only at run
+  split at run
+  · cases Result.ok.inj run
+    rfl
+  simp only [Slice.index_mut_usize,bind_assoc,bind_tc_ok] at run
+  obtain ⟨seed,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨out,nextSeed⟩,_,run⟩ := (returnedBind ..).mp run
+  cases Result.ok.inj run
+  exact congrArg some (updatedSliceLen source index nextSeed)
+end
+end v13_kernel

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (f : Resumption A S) (req : clock.Request A)
+local notation "Endpoint" => ServiceConfig.endpoint c ops port
+local notation "Dispatch" => clock.dispatch (Resumption.callbacks f) Endpoint service
+def readContinuation (input output : Slice U8) (next : Input → S) := do
+  let (ans,after,bytes) ← Client.read (spongeRaw ops) service.client () input output
+  ok (ans.map (fun _ => next (octets bytes.val)),after)
+
+theorem sameHashDestination (input a b : Slice U8) (w : InputIndexedOracle.World)
+    (size : a.len = b.len) :
+    hashDestination input a w = hashDestination input b w := by
+  have len : a.val.length = b.val.length := congrArg (fun i : Usize => i.val) size
+  apply Subtype.ext
+  change List.map replayByte (InputIndexedOracle.bytes w (octets input.val) 0 a.val.length) =
+    List.map replayByte (InputIndexedOracle.bytes w (octets input.val) 0 b.val.length)
+  rw [len]
+
+include spec in
+theorem readContinuation.sameSize (input a b : Slice U8)
+    (size : a.len = b.len) (next : Input → S) :
+    readContinuation ops service input a next = readContinuation ops service input b next := by
+  unfold readContinuation Client.read
+  rw [spec.publicRead ops]
+  unfold control.query
+  by_cases stopped : service.client.account.stopped = true
+  · rw [ite_eq_left stopped,ite_eq_left stopped]; rfl
+  rw [ite_eq_right stopped,ite_eq_right stopped]
+  cases read service.client.account.balance with
+  | ok paid =>
+    cases paid with
+    | none => rfl
+    | some r =>
+      simp only [rawService,bind_tc_ok,size,sameHashDestination input a b _ size]
+  | fail | div => rfl
+end
+end v13_kernel

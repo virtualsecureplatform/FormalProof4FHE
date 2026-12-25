@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+open WhirGateWire (ordinal scalar)
+open WhirMultiProof (Quartic)
+open WhirClaimWords (word)
+open WhirLookupRegistration (Setup)
+open WhirHonestNativeJob (terminal)
+open WhirGkrTerminal (Data)
+open WhirPulled (Vector Lane)
+open WhirUsedSources (Id)
+open WhirHonestTerminalWriter (send masked suffix)
+open NativeFields (Goldilocks)
+noncomputable section
+private def terminalLabel := Array.make 34#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,104#u8,118#u8,122#u8,107#u8,32#u8,116#u8,101#u8,114#u8,109#u8,105#u8,110#u8,97#u8,108#u8,32#u8,115#u8,111#u8,117#u8,114#u8,99#u8,101#u8,115#u8,32#u8,118#u8,49#u8]
+
+def sourceValue (t : TerminalSource) (i : Fin 4) : Goldilocks :=
+  laneField (laneAt t.folded i.val) + laneField (laneAt t.pads i.val)
+
+def sourceWords (t : TerminalSource) : Quartic :=
+  fun i => WhirClaimWords.word (sourceValue t i) false
+
+private theorem terminalEntry (t : TerminalSource) :
+    Emits (TerminalSource.Insts.V13_kernelStageWrite.write_stage t) (scalar (sourceWords t)) := by
+  obtain ⟨out,run,_,val⟩ := maskLanesExact t.folded t.pads
+  have eq : scalarRep.read out = sourceWords t := by
+    funext i
+    apply Fin.ext
+    have h := val i.val i.isLt
+    have hi : i.val < out.val.length := by rw [Array.length_eq]; exact i.isLt
+    rw [laneAt,List.getElem?_eq_getElem hi,Option.getD_some] at h
+    change _ = (WhirClaimWords.word (sourceValue t i) false).val
+    simp only [WhirClaimWords.word,Bool.false_eq_true,false_and,↓reduceDIte]
+    exact h
+  rw [← eq]
+  change Emits (fun v => TerminalSource.Insts.V13_kernelStageWrite.write_stage t v) _
+  simp only [
+    TerminalSource.Insts.V13_kernelStageWrite.write_stage,run,bind_tc_ok]
+  exact (gateScalarBytes out).emits
+
+def terminalSize (n : ℕ) := 51 + (ordinal n).length + n*33
+
+theorem terminalFrameExact (rows : Vec TerminalSource) {n : ℕ} (len : rows.val.length = n)
+    (fit : terminalSize n ≤ Usize.max) :
+    ∃ out, gkr_terminal rows = ok out ∧ out.val.length = terminalSize n ∧
+      octets out.val = TranscriptFrame.encode ⟨1,WhirTerminalWire.tag,
+        ordinal n ++ WhirMultiProof.array scalar (topVector sourceWords rows len)⟩ := by
+  have h := topVectorWriter sourceWords scalar TerminalSource.Insts.V13_kernelStageWrite
+    rows len terminalEntry
+  unfold Emits at h
+  have size : (ordinal n ++ WhirMultiProof.array scalar (topVector sourceWords rows len)).length =
+      (ordinal n).length + n*33 := by
+    rw [List.length_append,WhirMultiProof.array_len scalar WhirGateWire.scalar_size]
+  unfold terminalSize at fit ⊢
+  obtain ⟨v,write,bytes⟩ := h.2 (Vec.new U8) (by
+    rw [size,show (Vec.new U8).val.length = 0 from rfl]; omega)
+  change octets v.val = ordinal n ++ WhirMultiProof.array scalar (topVector sourceWords rows len) at bytes
+  have width := congrArg List.length bytes
+  rw [octets,List.length_map,size] at width
+  obtain ⟨out,run,msg,sz⟩ := stageFrameExact terminalLabel (Vec.deref v)
+    (by change 17+34+v.val.length ≤ _; omega)
+  change out.val.length = 17+34+v.val.length at sz
+  refine ⟨out,?_,by omega,?_⟩
+  · unfold terminalLabel at run
+    simp only [gkr_terminal,write,bind_tc_ok,run]
+  rw [msg,show octets terminalLabel.val = WhirTerminalWire.tag by decide +kernel]
+  change TranscriptFrame.encode ⟨1,_,octets v.val⟩ = _
+  rw [bytes]
+
+private theorem terminalRows {n p : ℕ} (width : p = 0) (rows : Vec TerminalSource)
+    (len : rows.val.length = n) (v : Fin n → WhirPulled.Vector p)
+    (eq : ∀ i (j : Fin 4), sourceValue (topVector id rows len i) j =
+      v i (Fin.cast (by rw [width]) j)) :
+    WhirMultiProof.array scalar (topVector sourceWords rows len) =
+      WhirMultiProof.array WhirTerminalWire.vector
+        (fun i j => WhirClaimWords.word (v i j) false) := by
+  subst p
+  have each : topVector sourceWords rows len =
+      fun i j => WhirClaimWords.word (v i j) false := by
+    funext i j
+    exact congrArg (fun x => WhirClaimWords.word x false) (eq i j)
+  rw [each]
+  rfl
+
+variable {s : Setup} (d : Data s) (width : d.shape.extra = 0)
+    (rows : Vec TerminalSource) (len : rows.val.length = d.bank.size)
+
+theorem terminalSendExact (v : Id d.bank → WhirPulled.Vector d.shape.extra)
+    (eq : ∀ i (j : Fin 4), sourceValue (topVector id rows len i) j =
+      v i (Fin.cast (by rw [width]) j)) :
+    ∃ out, gkr_terminal rows = ok out ∧ out.val.length = terminalSize d.bank.size ∧
+      octets out.val = send d (terminal d) v := by
+  have fit := d.bank.fit
+  rw [show 4 + d.shape.extra = 4 by rw [width],show WhirStageWeights.usable = 32264 by decide] at fit
+  have lim : (ordinal d.bank.size).length ≤ 9 := NativeUsizeMessage.encode_length _
+  obtain ⟨out,run,size,msg⟩ := terminalFrameExact rows len (by
+    unfold terminalSize; scalar_tac)
+  refine ⟨out,run,size,?_⟩
+  rw [msg,terminalRows width rows len v eq]
+  have all : Function.extend (terminal d).registry.used v (fun _ _ => 0) = v := by
+    funext i
+    exact (terminal d).registry.used.injective.extend_apply v _ i
+  unfold send
+  rw [all]
+  rfl
+
+end
+end v13_kernel

@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+variable {p : QuadPacket k} {out : WhirHonestExecute.Result k}
+    {ls : SeedLog} {t : ℕ} {bill : SenderBill} {a b c d u : ℕ}
+
+theorem PrefixPrice.quadratics (start : PrefixPrice bill u a b c d)
+    (got : QuadReceipt w r j s pre trials p out ls t) :
+    PrefixPrice (bill.join (SenderBill.draws ls)) (u+t) (a+3*k)
+      (b+fixed k pre.length) (c+64*k)
+      (d+(fixed k pre.length+428*k)/136) := by
+  have cap := got.bill.high
+  have calls := got.bill.commands
+  have input := got.bill.hashed
+  have output := got.bytes
+  have cost := WhirNativeFractionMeter.blockBound ls
+  rw [got.bill.opened,input] at cost
+  obtain ⟨x,y,z,k0⟩ := start
+  constructor <;> simp only [SenderBill.join,SenderBill.draws] <;> omega
+
+theorem QuadReceipt.first (hs : s.size = 32768) (len : pre.length = 41668)
+    (cap : 108 ≤ trials ∧ trials ≤ 243) {dst : QuadPacket 2}
+    {o : WhirHonestExecute.Result 2}
+    (h : QuadReceipt w 0 0 s pre trials dst o ls t)
+    (paid : PrefixPrice bill (u + trials) 395010 148788673 25203968 1492979) :
+    dst.dst.size.val = 8192 ∧ dst.dst.post.val.length = 44626 ∧
+      (116 ≤ dst.dst.trials.val ∧ dst.dst.trials.val ≤ 261) ∧
+      PrefixPrice (bill.join (SenderBill.draws ls)) (u + dst.dst.trials.val)
+        395016 148876276 25204096 1493629 := by
+  have price := PrefixPrice.quadratics s 0 0 paid h
+  rw [len,Nat.add_assoc] at price
+  rw [h.state.size,h.finalSize,hs,h.state.trials,h.length,len]
+  have lo := h.bill.low
+  have hi := h.bill.high
+  exact ⟨rfl,rfl,by omega,price⟩
+
+end
+end v13_kernel

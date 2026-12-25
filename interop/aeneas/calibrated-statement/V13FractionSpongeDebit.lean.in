@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestFourRoots (Roots)
+
+local notation "Here" => (shared (leafDomain w pre))
+
+theorem SpongeSpec.recordings (h : spec.holds state pre) (choose stages : CacheSelection)
+    {g : OracleProgram.Program Roots} {c s : ReplyTape}
+    {i j : ℕ} {obs log : Log}
+    (cmp : FracRecording obs i c) (stg : StageRecording log j s)
+    (bill : RecordTraffic Here g c s (i+j)) :
+    ∃ x y, spec.Cache ops state pre choose obs c x ∧
+      spec.Cache ops state pre stages log s y ∧
+      x.compared.val + y.compared.val ≤ 95062426 ∧
+      x.blocks.val + y.blocks.val + 1140 ≤ 700479 ∧
+      meter Here (fun n => 1+(42+n)/136) g + (c.blocks.val - x.blocks.val) +
+        (s.blocks.val - y.blocks.val) + x.blocks.val + y.blocks.val ≤ 1224759 := by
+  have trials := bill.trials
+  have sent := cmp.sent
+  have read := stg.sent
+  have cap : 95062468 ≤ Usize.max := by scalar_tac
+  obtain ⟨x,a⟩ := spec.report ops h choose cmp.capture (by omega)
+  obtain ⟨y,b⟩ := spec.report ops h stages stg.capture (by omega)
+  refine ⟨x,y,a,b,?_,?_,?_⟩
+  · have := a.compared
+    have := b.compared
+    omega
+  · have := a.padded
+    have := b.padded
+    have := cmp.bound
+    have := stg.bound
+    have := bill.requests
+    omega
+  · have := a.residual
+    have := b.residual
+    have := bill.blocks
+    omega
+
+end
+end v13_kernel

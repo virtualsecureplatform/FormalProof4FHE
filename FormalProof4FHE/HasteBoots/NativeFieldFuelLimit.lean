@@ -137,7 +137,7 @@ theorem firstReadSuspension_le {A : Type} (program : Program A) (p fuel count : 
       simpa only [score, chosen, Option.isSome_some, ite_true, rate] using comparison.trans_eq localBound
   calc
     _ ≤ ∑' position, ∫⁻ world, score (OracleProgram.runPrefix position program world).run ∂law :=
-      (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+      (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
     _ = ∫⁻ world, ∑' position, score (OracleProgram.runPrefix position program world).run ∂law := by
       rw [lintegral_tsum]
       intro position

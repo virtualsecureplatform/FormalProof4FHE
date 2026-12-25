@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable {M N C : Type} (code : S → clock.Instruction S Q C) (read : Q → Trusted → S)
+    (issue : C → M → Result (Option S × M)) (other : C → N → Result (Option S × N))
+    (embed : M → N) (device : M)
+def mapClock (e : M → N) (z : Option S × Ticks × M) :=
+  (z.1,z.2.1,e z.2.2)
+
+def mapRun (e : M → N) (z : (Option S × clock.Ticks) × M) :=
+  (z.1,e z.2)
+
+def IssuesMatch (e : M → N) (a : C → M → Result (Option S × M))
+    (b : C → N → Result (Option S × N)) : Prop :=
+  ∀ cmd m, b cmd (e m) = carryResult (fun z => (z.1,e z.2)) (a cmd m)
+
+theorem IssuesMatch.loop (h : IssuesMatch embed issue other)
+    (p : S → Instruction S C) (fuel : ℕ) :
+    runClock key p other fuel state ticks (embed device) =
+      carryResult (mapClock embed) (runClock key p issue fuel state ticks device) := by
+  induction fuel generalizing state ticks device with
+  | zero => rfl
+  | succ fuel ih =>
+    rw [runClock,runClock]
+    cases p state with
+    | halt => rfl
+    | step t => exact ih t _ _
+    | lookup f => exact ih (f key) _ _
+    | contact cmd =>
+      refine carryBind (h cmd device) ?_
+      rintro ⟨_|s,m⟩
+      · rfl
+      exact ih s _ _
+end
+end v13_kernel

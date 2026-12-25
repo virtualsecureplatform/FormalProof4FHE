@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+abbrev SavedBase := retained_tree.Tree Four
+abbrev SavedMask := retained_tree.Tree (Array U64 16#usize)
+abbrev SavedExtension (W : Usize) := retained_tree.Tree (LeafBlock W)
+
+/-- Project the digest while retaining ownership of the tree. -/
+def takeTree {T : Type} (cp : core.marker.Copy T) (depth : Usize)
+    (built : Result (retained_tree.Tree T)) : Result (Digest × retained_tree.Tree T) := do
+  let tree ← built
+  let root ← retained_tree.Tree.root cp tree depth
+  ok (hashRep.read root,tree)
+
+def takeBase (ops : xof.Sponge H R) (s : H) (be : FFTBackend) (a : Memory) :=
+  takeTree copyBase 15#usize (buildBaseTree ops s be a)
+
+def takeMask (ops : xof.Sponge H R) (s : H) (mf : MaskFFT) (m : Memory) :=
+  takeTree copyMask 15#usize (buildMaskTree ops s mf m)
+
+def takeFold {b k d u : ℕ} (ops : xof.Sponge H R) (s : H) (mf : MaskFFT)
+    (cfg : RoundShape b k d u) (depth : Usize) (a : ℕ → K) :=
+  takeTree (copyExt cfg.W) depth (buildHeld (ForkOracle.Blanket ops)
+    (foldMapper ops cfg.W) s depth (heldExtensionInput cfg mf a))
+end
+end v13_kernel

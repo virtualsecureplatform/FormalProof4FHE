@@ -1,0 +1,45 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : T) (entropy : List Bytes32) (b : U128) (advice : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+    (streams : Streams P)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+/-- Only a successful setup may acquire a grant count. -/
+def onAdmitted {X Y : Type} (f : X → Y) : key_setup.Admission X → key_setup.Admission Y
+  | .Dimensions => .Dimensions
+  | .Transform => .Transform
+  | .Ready h => .Ready (f h)
+
+theorem ServiceConfig.withKeyMap {X Y : Type} {f : X → Y}
+    {run : Slice ProductPair → Slice ProductPair → Result X}
+    {wrap : Slice ProductPair → Slice ProductPair → Result Y}
+    (same : ∀ l r, wrap l r = carryResult f (run l r)) :
+    c.withKey engine blind switch wrap =
+      carryResult (onAdmitted f) (c.withKey engine blind switch run) := by
+  unfold withKey
+  apply carrySame
+  rintro ⟨entry,l,r⟩
+  cases entry with
+  | Dimensions | Transform => rfl
+  | Ready _ =>
+    simp only [same]
+    cases run l r <;> rfl
+end
+end v13_kernel

@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (m : Cmd Submitted) (msg : Submitted)
+
+variable (p : Pair) (frozen : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+local notation "Wire" => ServiceConfig.wire c z
+local notation "Next" => Function.update z i (SessionState.ready p frozen plan code)
+local notation "Expected" => packOutput (nativePBS (ServiceConfig.built c) (ServiceConfig.cpu c)
+    (WhirHonestNativePublic.Trusted.key TrustedAt) p)
+local notation "RequestAt" => ServiceRequest.mk (pack p) Expected code
+
+theorem ServiceConfig.wireSubmit (data : Vec U8) (wire : ProperTransfer (Vec.deref data) code) :
+    dispatch Wire TrustedAt b Image j s (.Submit ⟨pack p,Expected,Vec.deref data⟩) =
+      dispatch Driver TrustedAt b Image j s (.Submit RequestAt) := by
+  rw [c.wireCall,wireCommand,Submitted.projectProper _ _ wire]
+
+include hj in
+theorem ServiceConfig.wireReplay (known : c.consistent z)
+    (present : z i = .ready p frozen plan code)
+    (paid : U128.checked_sub b 110580000000001#u128 = some r) :
+    ∃ data, transport.encode_fields code = ok (some data) ∧
+      CountedSize (transport.fields_size code) data.val.length ∧
+      ProperTransfer (Vec.deref data) code ∧
+      dispatch Wire TrustedAt b Image j s (.Submit ⟨pack p,Expected,Vec.deref data⟩) =
+        ok (some (.Decision true),r,Image) ∧ Specs p RequestAt frozen plan code true := by
+  have ready := known i
+  rw [present] at ready
+  change LocalSpec TrustedAt p Coins Current c.built c.cpu c.ha c.hg frozen plan code at ready
+  obtain ⟨price,ids,trials,cost⟩ := ready.paid
+  obtain ⟨data,run,size,wire,_⟩ := cost.send Expected
+  refine ⟨data,run,size,wire,?_⟩
+  rw [c.wireSubmit z j b s p code data wire]
+  exact c.replay z i j hj b r s p frozen plan code known present paid
+
+include hj in
+theorem Preparation.submitBytes (prep : Preparation c z i p frozen plan code)
+    (known : c.consistent z)
+    (paid : U128.checked_sub b 110580000000001#u128 = some r) :
+    ∃ data, transport.encode_fields code = ok (some data) ∧
+      CountedSize (transport.fields_size code) data.val.length ∧
+      ProperTransfer (Vec.deref data) code ∧
+      dispatch (c.wire Next) TrustedAt b Image j s (.Submit ⟨pack p,Expected,Vec.deref data⟩) =
+        ok (some (.Decision true),r,Image) ∧
+      (∃ price ids trials, PayloadCost code plan price ids trials) ∧
+      WhirConcreteV13Protocol.prove TrustedAt Coins p Current = some plan ∧
+      WhirConcreteV13Protocol.verify TrustedAt Coins p Current plan = bit true ∧
+      ExactRequest TrustedAt p Coins Current c.built c.cpu plan code := by
+  obtain ⟨fresh,same,_⟩ := Preparation.install c z i p frozen plan code prep known
+  obtain ⟨data,run,size,wire,call,_⟩ :=
+    c.wireReplay Next i j hj b r s p frozen plan code fresh (Function.update_self ..) paid
+  rw [same] at call
+  exact ⟨data,run,size,wire,call,
+    (Preparation.submit c z i j hj b r s p frozen plan code prep known paid).2⟩
+
+end
+end v13_kernel

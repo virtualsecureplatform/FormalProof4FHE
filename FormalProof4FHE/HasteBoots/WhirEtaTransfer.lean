@@ -19,7 +19,7 @@ open WhirMultiProof (Cache)
 open InputIndexedOracle NativeTranscript Polynomial MeasureTheory Finset
 open scoped Classical
 noncomputable section
-set_option maxRecDepth 16000
+set_option maxRecDepth 100000
 set_option maxHeartbeats 1500000
 
 structure Frame where
@@ -120,7 +120,7 @@ theorem transfer {f : Frame} {z : K} {x : Node 15}
     exact mem_filter.mpr ⟨mem_univ _,eq⟩
   · change WhirSharedSumcheck.dot x.state.size a x.state.weight = x.state.sigma at corr
     rw [sz,wt,claim] at corr
-    exact (dot_eq p a f.weights rep).trans corr
+    exact (dot_eq (d := 15) p a f.weights rep).trans corr
 
 variable {S R : Type} (step : S → OracleMachine.Command S R) (start : S) (q : ℕ)
     {r g : ℕ} (profile : Digest) (plan : Fin r → Request) (frame : Input → Cache → View r → Frame)

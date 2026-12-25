@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem instructionBudget (history : List (MachineEntry n S)) :
+    instructionCount history ≤ (history.map MachineEntry.cost).sum := by
+  induction history with
+  | nil => exact le_rfl
+  | cons e rest ih =>
+    simp only [instructionCount,List.map_cons,List.sum_cons,MachineEntry.cost,Contact.span] at *
+    omega
+
+theorem HostExecution.clocked (h : Prefix)
+    (run : ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+      last y rem final closed)
+    (events : machineEvents history = l)
+    {k : ℕ} (enough : instructionCount history ≤ k) :
+    HostExecution c maker (clockedSchedule key prog k) b prv fuel state l last y rem final
+      closed w t count := by
+  have trace := run.finite key prog c maker enough
+  rw [events] at trace
+  refine ⟨trace,?_,h.exactWork,h.paired,h.history,h.limits,h.delivery,h.fresh,h.counted,
+    h.capacity,h.finalState,h.correct⟩
+  intro rest
+  rw [ServiceConfig.beginHost,serviceStart,bind_tc_ok]
+  exact HostRun.executed c maker _ emptyMeter w rest c.initial trace
+    (h.replayCounters c Schedule maker)
+
+structure FiniteMachine (history : List (MachineEntry n S)) (r : RemoteWork) : Prop where
+  simulation : ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+    last y rem final closed
+  events : machineEvents history = l
+  invoice : MachineInvoice history b rem w r
+  clocked : ∀ k, instructionCount history ≤ k →
+    HostExecution c maker (clockedSchedule key prog k) b prv fuel state l last y rem final
+      closed w t count
+
+theorem HostExecution.finiteMachine (h : Prefix) :
+    ∃ log report, FiniteMachine (fuel:=fuel) (state:=state) (b:=b) (prv:=prv) (last:=last)
+      (y:=y) (rem:=rem) (final:=final) (closed:=closed) (l:=l) (w:=w) (t:=t) (count:=count)
+      key prog c maker log report := by
+  obtain ⟨log,r,run,events,bill⟩ := h.machine key prog c maker
+  exact ⟨log,r,run,events,bill,fun _ enough =>
+    h.clocked key prog c maker run events enough⟩
+
+end
+end v13_kernel

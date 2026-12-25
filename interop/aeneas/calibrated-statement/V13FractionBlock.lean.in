@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+/-- Two layouts for the same sequence of child evaluations. -/
+inductive FracBlock where
+  | full (rows : Slice Square)
+  | leaf (rows : Slice FracPair)
+
+def FracBlock.leafMode : FracBlock → Bool
+  | .full _ => false
+  | .leaf _ => true
+
+def FracBlock.child : FracBlock → Result Square
+  | .full rows => Slice.index_usize rows 0#usize
+  | .leaf rows => do
+      let p ← Slice.index_usize rows 0#usize
+      lanes.fractions.leaf_row p
+
+def FracLive (block : FracBlock) (n : ℕ) (f : ℕ → Msg) :=
+  match block with
+  | .full rows => WriterSlice rows n (sentWords ∘ f)
+  | .leaf rows => ∃ q : ℕ → Fin 2 → K, WriterSlice rows n (fracPair ∘ q) ∧
+        ∀ j < n, f j = fracLeaf (q j)
+
+variable {block : FracBlock} {n : ℕ} {f : ℕ → Msg}
+
+theorem FracLive.congr (h : FracLive block n f) {g : ℕ → Msg} (eq : ∀ j < n, f j = g j) :
+    FracLive block n g := by
+  cases block with
+  | full rows =>
+    unfold FracLive at h
+    exact WriterSlice.congr (g := sentWords ∘ g) h fun j hj => congrArg sentWords (eq j hj)
+  | leaf rows =>
+    obtain ⟨q,rep,values⟩ := h
+    exact ⟨q,rep,fun j hj => (eq j hj).symm.trans (values j hj)⟩
+
+theorem FracLive.child (h : FracLive block n f) (pos : 0 < n) :
+    block.child = ok (sentWords (f 0)) := by
+  cases block with
+  | full rows =>
+    change WriterSlice rows n (sentWords ∘ f) at h
+    exact h.read 0#usize pos
+  | leaf rows =>
+    obtain ⟨q,rep,values⟩ := h
+    rw [FracBlock.child,rep.read 0#usize pos,values 0 pos]
+    exact fractionLeafRowExact _
+
+def fracActive {k : ℕ} {s : Setup} (z : WhirGateCubic.Vec (k+1)) (t : Level s (k+1+1))
+    (u : Row s) (round : ℕ) (v : FracBlock) :=
+  FracLive v (2^(k-round)) (active z t u round)
+
+theorem fractionFinalChild {k : ℕ} {s : Setup} (z : WhirGateCubic.Vec (k+1))
+    (t : Level s (k+1+1)) (copies : Copies t) (u : Row s)
+    (h : fracActive z t u k block) : block.child = ok (sentWords (halves t u z)) := by
+  let i : Fin (k+1) := ⟨k,by omega⟩
+  have eq := WhirNativeFractionPoints.topBit z t copies u i rfl (z i)
+  rw [← WhirNativeFractionPoints.advancePoint] at eq
+  have last : halves t u z = active z t u k 0 :=
+    (WhirNativeFractionPoints.last z t u).symm.trans eq
+  rw [last]
+  exact FracLive.child h (by positivity)
+
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (req : clock.Request A) (f : ArrayResume A S) (item : PayloadStep)
+    {result : Option (Response PacketWords)} {proof : Option WireRequest}
+    {did : Option Unit} {reply : Slice U8}
+
+theorem AccountChange.compose {x y z : control.Account} {m n k : ℕ}
+    (a : AccountChange x y m) (b : AccountChange y z n) (eq : k = m + n) :
+    AccountChange x z k :=
+  ⟨b.debit.trans a.debit,by
+    have h := a.volume
+    have g := b.volume
+    omega⟩
+
+include spec linked in
+theorem ServiceConfig.pathDebit {steps : ℕ} {used : Ticks}
+    {program : S → Instruction S (clock.Request A)} {entries : List PayloadStep}
+    (run : PayloadTrace f (Bound) key program steps state ticks start answer used finish entries) :
+    AccountChange (deviceAccount start) (deviceAccount finish)
+      (sentBytes entries + receivedBytesCount entries) := by
+  induction run with
+  | exhausted | halt => exact .same _ _
+  | step _ _ ih | lookup _ _ ih => exact ih
+  | denied _ h =>
+    have one := c.contactDebit ops spec _ arr source linked _ _ _ f _ h
+    simpa only [sentBytes,receivedBytesCount,List.map_cons,List.map_nil,List.sum_cons,
+      List.sum_nil,Nat.add_zero] using one
+  | contact _ h _ ih =>
+    have one := c.contactDebit ops spec _ arr source linked _ _ _ f _ h
+    refine one.compose ih ?_
+    simp only [sentBytes,receivedBytesCount,List.map_cons,List.sum_cons]
+    omega
+end
+end v13_kernel

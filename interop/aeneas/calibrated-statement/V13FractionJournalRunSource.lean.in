@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+include spec linked in
+/-- The caller borrows the live registry and stream again at each
+resumption. A valid measured prefix always returns both components. -/
+theorem ServiceConfig.journalOwners (known : (Known) finish book offered) :
+    ∃ owner stream, finish = device.Port.mk owner (some stream) () := by
+  have measured := c.sessionHistory ops spec state arr source linked p _ finish book offered known
+  rw [← ServiceConfig.freshMeasured] at measured
+  have returned := (c.measuredDeviceReport ops spec state limit _ prover entropy balance width
+    _ arr source linked p finish _ measured).1
+  rw [c.runDeviceExact ops state limit _ prover entropy balance width arr source linked p]
+    at returned
+  obtain ⟨⟨_,out⟩,_,eq⟩ := (returnedBind ..).mp returned
+  exact ⟨_,out.prover,(Prod.mk.inj (Result.ok.inj eq)).2.symm⟩
+end
+end v13_kernel

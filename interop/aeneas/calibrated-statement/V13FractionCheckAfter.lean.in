@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+
+open WhirOodBinding (Auxiliary)
+open WhirInstanceFrame (weights)
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18)
+    (hashes : ChallengeSpec sha domain (shared w))
+    (a g : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (y : WhirReady) (t : Input × K) (tab : Table)
+local notation "Proof" => body.Body.proof b
+local notation "Beta" => WhirBatch.beta x
+local notation "Shape" => PreparedContinuation Proof Expected Root Inst tab
+local notation "Tail" => whir_tail ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix domain () desc y Beta b Expected br ks a g
+
+
+open scoped Classical
+variable (src : Slice lanes.Gate × lanes.ledger.LedgerAt)
+local notation "Columns" => WhirColumns.columns cachedBuilder src
+local notation "Claims" => whir_claims whirMatrix ()
+local notation "StepBeta" => whir_batch ops fork whirField domain () desc frames v f bl dr b
+local notation "Main" => whir_body ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix cachedBuilder domain () desc f
+local notation "Part" => (fun curr => reportResult (Main curr b Expected bl dr br ks src a g))
+local notation "Whole" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix cachedBuilder domain () desc frames v f b bl dr br ks src a g
+
+def replayUnitBody (fixed : RegisteredLayout b Expected) (z : BatchedFork) : Check Unit :=
+  let q := batchValues z
+  match Columns q a g with
+  | ok (some values,left,right) =>
+    match Claims q b values bl dr with
+    | ok chosen =>
+      next (rawEta f b z chosen) (fun t =>
+        replayOpen f b q chosen left right br ks t (rawTable f b chosen fixed).choose)
+    | _ => .pure none
+  | _ => .pure none
+
+theorem rawBodySteps {left right : PackedWords}
+    (read : Columns x a g = ok (some c,left,right)) :
+    Part x = onSuccess Exec (fun y => reportResult (whir_tail ops sha fork whirField
+      verifyScale whirDomain whirMix verifyWeights whirMatrix domain () desc y Beta b Expected
+      br ks left right)) := by
+  dsimp only
+  rw [whir_body,read,bind_tc_ok]
+  simp only [reportResult,onSuccess,bind_assoc]
+  congr 1
+  funext t
+  cases t with
+  | none => rfl
+  | some r => simp only [bind_assoc,bind_tc_ok]
+end
+end v13_kernel

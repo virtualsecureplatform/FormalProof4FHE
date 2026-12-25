@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (masked suffix table)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeLookup (keys count brSizes ksSizes)
+open WhirNativeTableLayout (rotationLength switchingLength)
+noncomputable section
+
+def terminalStart (offset width n slots : ℕ) :=
+  offset + width + 4 + ((n*(n+1)/2)*12 + n*4) + slots*(n*28+48)
+
+private theorem terminalMasks (n : ℕ) :
+    WhirLookupTop.masks n = n*(n+1)/2*12 + n*4 := by
+  induction n with
+  | zero => simp [WhirLookupTop.masks]
+  | succ n ih =>
+    unfold WhirLookupTop.masks at *
+    rw [Finset.sum_range_succ,Nat.add_mul,
+      show (n+1)*(n+1+1) = n*(n+1)+2*(n+1) by ring]
+    omega
+
+theorem terminalStartExact (s : Setup) :
+    terminalStart s.off (WhirLookupLayout.length s.keys) s.layers (slots s.keys) =
+      WhirGkrTerminal.start s := by
+  unfold terminalStart WhirGkrTerminal.start WhirTopFraction.masks WhirTopFraction.start
+    WhirLookupTop.first
+  rw [terminalMasks]
+  ring
+
+theorem terminalNativeRegions :
+    WhirGkrTerminal.start (WhirHonestNativeLookup.br br) = 15082 ∧
+    WhirGkrTerminal.start (WhirHonestNativeLookup.ks ks) = 26727 ∧
+    terminalSize 18 = 646 ∧ terminalSize 25 = 877 := by
+  rw [← terminalStartExact,← terminalStartExact]
+  change terminalStart 0 (WhirLookupLayout.length (keys br)) 20 (slots (keys br)) = _ ∧
+    terminalStart 21504 (WhirLookupLayout.length (keys ks)) 10 (slots (keys ks)) = _ ∧ _
+  rw [rotationLength,switchingLength,count,count]
+  decide +kernel
+
+variable {s : Setup} {n m r : ℕ} (d : Data s) (width : d.shape.extra = 0)
+    (rows : Vec TerminalSource) (len : rows.val.length = d.bank.size)
+    (a : WhirOtp.Memory) (x : WhirHonestPointers.Plan s r) (c : WhirGkrLayout.Chain s n m)
+
+def TerminalFolded :=
+  ∀ (i : Fin d.bank.size) (j : Fin 4), laneField (laneAt (topVector id rows len i).folded j.val) =
+    (WhirLiftSource.original c d).fold (table x d (d.bank.root i)) (Fin.cast (by rw [width]) j)
+
+def TerminalPads :=
+  ∀ (i : Fin d.bank.size) (j : Fin 4), laneField (laneAt (topVector id rows len i).pads j.val) =
+    a (terminalStart s.off (WhirLookupLayout.length s.keys) s.layers (slots s.keys) + 4*i.val+j.val)
+
+theorem terminalSuffixExact (values : TerminalFolded d width rows len x c)
+    (pads : TerminalPads d rows len a) :
+    ∃ out, gkr_terminal rows = ok out ∧ out.val.length = terminalSize d.bank.size ∧
+      octets out.val = suffix a x d (terminal d) c := by
+  apply terminalSendExact d width rows len (masked a x d c)
+  intro i j
+  rw [sourceValue,values i j,pads i j,terminalStartExact,masked]
+  apply congrArg (_ + ·)
+  apply congrArg a
+  change _ = d.bank.off + i.val*(4+d.shape.extra) + j.val
+  rw [d.allocated,show 4+d.shape.extra = 4 by rw [width],Nat.mul_comm i.val]
+
+end
+end v13_kernel

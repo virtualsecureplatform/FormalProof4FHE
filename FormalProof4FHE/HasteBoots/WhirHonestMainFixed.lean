@@ -23,7 +23,7 @@ theorem veil {p₀ r₀ : ℕ} (ref : Spec p₀ r₀) :
   choose bad sz good using fun m : Fin 213 => WhirVeilBatch.sound pr step start q
     (r := 0) Fin.elim0 (fun pre _ => back pr ref m pre)
   refine ⟨⋃ m, bad m,?_,?_⟩
-  · refine (measure_iUnion_le bad).trans ((ENNReal.tsum_le_tsum sz).trans ?_)
+  · refine (measure_iUnion_le bad).trans ((tsum_le_tsum sz).trans ?_)
     simp [tsum_fintype,cost]
   intro w ne p r spec eqPos m fuel otp tail key shift post y quot gamma z draws bytes sub g done ok
   let i : Fin 213 := ⟨count key,Nat.lt_succ_of_le (cap key)⟩

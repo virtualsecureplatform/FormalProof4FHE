@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+/-- The request cursor, receipt prefix and diagnostic length are
+separate. Only the receipt length may saturate. -/
+def SpongeSpec.tracking (pre : Input) (s : xof.Stream H R) (key : Input)
+    (off : ℕ) (data : Input) : Prop :=
+  spec.position s.reader (pre ++ key) off ∧
+    spec.holds s.receipt (pre ++ data) ∧ s.receipt_len.val = min Usize.max data.length
+
+theorem SpongeSpec.fromRequest (h : spec.holds state pre)
+    (cached : spec.holds branch (pre ++ key)) (tag : Array U8 34#usize) :
+    ∃ s, xof.from_request ops state branch tag = ok s ∧
+      spec.tracking ops pre s key 0 (octets tag.val) := by
+  obtain ⟨r,start,hr⟩ := spec.finish cached
+  obtain ⟨b,init,hb⟩ := spec.extend ops h tag.to_slice
+  refine ⟨⟨r,b,tag.to_slice.len⟩,?_,hr,hb,?_⟩
+  · simp only [xof.from_request,start,init,lift,bind_tc_ok]
+  · simp only [Slice.len_val,octets,List.length_map]
+    exact (min_eq_right tag.to_slice.property).symm
+
+theorem SpongeSpec.freshRequest (h : spec.holds state pre) (msg : Slice U8)
+    (tag : Array U8 34#usize) :
+    ∃ s, (Live).«open» state msg tag = ok s ∧
+      spec.tracking ops pre s (octets msg.val) 0 (octets tag.val) := by
+  obtain ⟨c,make,hc⟩ := spec.extend ops h msg
+  simp only [LiveXofHStream.Blanket.open,make,bind_tc_ok]
+  exact spec.fromRequest ops h hc tag
+
+end
+end v13_kernel

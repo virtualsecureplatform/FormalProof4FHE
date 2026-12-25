@@ -1,0 +1,207 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativePublic (Trusted)
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open lift_budget
+noncomputable section
+
+def proofSizes := 32768#usize :: 32768#usize :: 131072#usize :: maskedSizes
+
+def proofBuffers (v : Pads) :=
+  (bankMemory (v 1) 32768#usize).val :: (bankMemory (v 2) 32768#usize).val ::
+    (bankMemory (v 8) 131072#usize).val :: maskedBuffers v
+
+def proofSize : Fin 9 → Usize :=
+  ![32768#usize,32768#usize,32768#usize,1048576#usize,912#usize,1048576#usize,
+    912#usize,5700#usize,131072#usize]
+
+/-- Map Lean stream numbers to allocation order in ProofCoins::sample. -/
+def proofPosition : Fin 9 → ℕ := ![3,0,1,7,4,8,5,6,2]
+
+def storedPads (buffers : List (List U64)) : Pads := fun i j =>
+  laneField ((((buffers[proofPosition i]?).getD [])[j]?).getD 0#u64)
+
+def FinitePads (v : Pads) := ∀ i j, (proofSize i).val ≤ j → v i j = 0
+
+theorem proofPositionExact (v : Pads) (i : Fin 9) :
+    (proofBuffers v)[proofPosition i]? = some (bankMemory (v i) (proofSize i)).val := by
+  fin_cases i <;> rfl
+
+theorem storedPadsExact (v : Pads) (finite : FinitePads v) :
+    storedPads (proofBuffers v) = v := by
+  funext i j
+  rw [storedPads,proofPositionExact,Option.getD_some]
+  by_cases lt : j < (proofSize i).val
+  · exact bankMemoryExact (v i) (proofSize i) j lt
+  rw [finite i j (Nat.le_of_not_lt lt)]
+  simp only [bankMemory,List.getElem?_ofFn,dite_eq_right lt,Option.getD_none]
+  change ((0 : ℕ) : NativeFields.Goldilocks) = 0
+  simp
+
+theorem fullMaskExact (v : Pads) (finite : FinitePads v) (k : Fin 9) (N : Usize)
+    (size : (proofSize k).val = N.val) (aligned : N.val % 4 = 0) :
+    maskValue (bankMemory (v k) N) = fun i => WhirOtp.pad (v k) (4*i) := by
+  funext i
+  by_cases lt : i < N.val / 4
+  · exact maskValueExact N (v k) i lt
+  simp only [maskValue,dite_eq_right lt]
+  apply WhirGoldFour.basis.equivFun.injective
+  rw [map_zero,WhirOtp.pad,LinearEquiv.apply_symm_apply]
+  funext j
+  exact (finite k (4*i+j.val) (by omega)).symm
+
+variable {S : Type} (m : lanes.PrivateWords S)
+
+theorem proofBuffersExact {s u : S} {xs buffers}
+    (batch : PrivateBatch m s proofSizes xs u (some buffers)) :
+    ∃ v, buffers = proofBuffers v ∧ FinitePads v := by
+  unfold proofSizes at batch
+  obtain ⟨v1,_,_,_,e1,h1,b2⟩ := batchHead m batch 0
+  obtain ⟨v2,_,_,_,e2,h2,b8⟩ := batchHead m b2 0
+  obtain ⟨v8,_,_,_,e8,h8,rest⟩ := batchHead m b8 0
+  let prior : Pads := fun i => if i = 1 then v1 else if i = 2 then v2 else if i = 8 then v8 else 0
+  obtain ⟨v,eq,outside⟩ := maskedBuffersExact m rest prior
+  have one : v 1 = v1 := funext fun j => outside 1 j (Nat.zero_le _)
+  have two : v 2 = v2 := funext fun j => outside 2 j (Nat.zero_le _)
+  have eight : v 8 = v8 := funext fun j => outside 8 j (Nat.zero_le _)
+  refine ⟨v,?_,?_⟩
+  · rw [proofBuffers,one,two,eight,e1,e2,e8,eq]
+  intro i j hj
+  fin_cases i
+  · exact outside 0 j hj
+  · exact (congrFun one j).trans (h1 j hj)
+  · exact (congrFun two j).trans (h2 j hj)
+  · exact outside 3 j hj
+  · exact outside 4 j hj
+  · exact outside 5 j hj
+  · exact outside 6 j hj
+  · exact outside 7 j hj
+  · exact (congrFun eight j).trans (h8 j hj)
+
+/-- The three finite mask accessors agree as functions, including the
+zero extension outside the stored range. -/
+def ProofMasks (v : Pads) (p : Pair) : Prop :=
+  maskValue (bankMemory (v 3) 1048576#usize) = (job v p).m ∧
+  maskValue (bankMemory (v 5) 1048576#usize) = (job v p).u.mask ∧
+  maskValue (bankMemory (v 8) 131072#usize) = fun i => WhirOtp.pad (v 8) (4*i)
+
+theorem proofMasksExact (v : Pads) (finite : FinitePads v) (p : Pair) : ProofMasks v p :=
+  ⟨fullMaskExact v finite 3 1048576#usize rfl (by decide +kernel),
+   fullMaskExact v finite 5 1048576#usize rfl (by decide +kernel),
+   fullMaskExact v finite 8 131072#usize rfl (by decide +kernel)⟩
+
+theorem finalMaskClaims (v : Pads) (finite : FinitePads v) (omega beta : K)
+    (data : WhirBatchBridge.Data) :
+    let f := maskValue (bankMemory (v 8) 131072#usize)
+    let g := fun i => WhirOtp.pad (v 8) (4*i)
+    WhirHonestInitial.maskClaim f data beta = WhirHonestInitial.maskClaim g data beta ∧
+    WhirHonestSource.mask omega f = WhirHonestSource.mask omega g := by
+  dsimp only
+  rw [fullMaskExact v finite 8 131072#usize rfl (by decide +kernel)]
+  exact ⟨rfl,rfl⟩
+
+/-- Interpret a sampled base-field array with the same zero extension as storedPads. -/
+def streamOf {N : Usize} (a : Array U64 N) : Memory :=
+  fun j => laneField (laneAt a j)
+
+theorem streamOfExact (v : Pads) (finite : FinitePads v) (k : Fin 9) :
+    streamOf (bankMemory (v k) (proofSize k)) = v k := by
+  funext j
+  have h := congrFun (congrFun (storedPadsExact v finite) k) j
+  rw [storedPads,proofPositionExact,Option.getD_some] at h
+  exact h
+
+/-- The lookup histogram occupies the beginning of each multiplicity row.
+The remaining entries use absolute positions in the sampled tail. -/
+theorem lookupMatrixExact {s : WhirLookupRegistration.Setup} (x : WhirHonestEntries.Input s)
+    (v : Pads) (finite : FinitePads v) (k : Fin 9) (tail : x.tail = v k) (w : ℕ → K) :
+    let actual := WhirHonestEntries.row
+      {x with tail := streamOf (bankMemory (v k) (proofSize k))}
+      (streamOf (bankMemory (v 0) 32768#usize))
+    actual = WhirHonestEntries.row x (v 0) ∧
+    WhirHonestMatrix.dot actual w = WhirHonestMatrix.dot (WhirHonestEntries.row x (v 0)) w := by
+  have aux : streamOf (bankMemory (v 0) 32768#usize) = v 0 := streamOfExact v finite 0
+  rw [aux,streamOfExact v finite k,← tail]
+  exact ⟨rfl,rfl⟩
+
+def finiteJob (p : Pair) (a b c : AuxWords) (l r : MaskWords)
+    (x y : Array U64 912#usize) (rows : Array U64 5700#usize) : WhirMultiComplete.Job where
+  x := p.1
+  y := p.2
+  mem := streamOf a
+  first := streamOf b
+  second := streamOf c
+  m := maskValue l
+  tail i := WhirOtp.pad (streamOf x) (4*i.val)
+  u := ⟨maskValue r,fun i => WhirOtp.pad (streamOf y) (4*i.val),
+    fun j k => streamOf rows (j.val*228+k.val)⟩
+
+def finitePlan (z : Array U64 131072#usize) : WhirDynamicScript.Plan := fun _ p =>
+  .pure ⟨WhirDynamicLocal.roots p,0,maskValue z⟩
+
+def SameJob (v : Pads) (p : Pair) :=
+  finiteJob p (bankMemory (v 0) 32768#usize) (bankMemory (v 1) 32768#usize)
+    (bankMemory (v 2) 32768#usize) (bankMemory (v 3) 1048576#usize)
+    (bankMemory (v 5) 1048576#usize) (bankMemory (v 4) 912#usize)
+    (bankMemory (v 6) 912#usize) (bankMemory (v 7) 5700#usize) = job v p ∧
+  finitePlan (bankMemory (v 8) 131072#usize) = WhirConcreteV13Protocol.plan v
+
+theorem finiteJobExact (v : Pads) (finite : FinitePads v) (p : Pair) : SameJob v p := by
+  obtain ⟨l,r,z⟩ := proofMasksExact v finite p
+  have a : streamOf (bankMemory (v 0) 32768#usize) = v 0 := streamOfExact v finite 0
+  have b : streamOf (bankMemory (v 1) 32768#usize) = v 1 := streamOfExact v finite 1
+  have c : streamOf (bankMemory (v 2) 32768#usize) = v 2 := streamOfExact v finite 2
+  have x : streamOf (bankMemory (v 4) 912#usize) = v 4 := streamOfExact v finite 4
+  have y : streamOf (bankMemory (v 6) 912#usize) = v 6 := streamOfExact v finite 6
+  have rows : streamOf (bankMemory (v 7) 5700#usize) = v 7 := streamOfExact v finite 7
+  constructor
+  · simp only [finiteJob,a,b,c,x,y,rows,l,r]
+    rfl
+  · funext s packet
+    unfold finitePlan
+    rw [z]
+    rfl
+
+theorem sampledProofCoins (total : ∀ s, ∃ x u, m.word s = ok (x,u))
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (w : InputIndexedOracle.World) (s : S) :
+    ∃ xs u result, PrivateBatch m s proofSizes xs u result ∧
+      PrivateDraws m s xs u ∧ xs.length ≤ 14004312 ∧
+      ∀ buffers, result = some buffers →
+        let v := storedPads buffers
+        buffers = proofBuffers v ∧ FinitePads v ∧ ProofMasks v p ∧ SameJob v p ∧
+        MaskOpenings v p (bankMemory (v 3) 1048576#usize) (bankMemory (v 5) 1048576#usize) ∧
+        let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job v p) w
+        InstalledStages v built cpu t p reg.2.2.1 reg.2.2.2 (bankMemory (v 0) 32768#usize) := by
+  obtain ⟨xs,u,result,batch,calls,work⟩ := privateBatchTotal m total s proofSizes
+  have size : (proofSizes.map UScalar.val).sum * 6 = 14004312 := by decide +kernel
+  rw [size] at work
+  refine ⟨xs,u,result,batch,calls,work,?_⟩
+  intro buffers eq
+  subst result
+  obtain ⟨v,rfl,finite⟩ := proofBuffersExact m batch
+  rw [storedPadsExact v finite]
+  exact ⟨rfl,finite,proofMasksExact v finite p,finiteJobExact v finite p,registeredMaskOpenings v p,
+    publishedInstalledStages v built cpu t p w⟩
+
+theorem proofCoinsExhaustion (a b c : AuxWords) (l r : Array U64 912#usize)
+    (rows : Array U64 5700#usize) (x y : MaskWords) (z : Array U64 131072#usize)
+    (sa sb sc sl sr ss sx sy sz : List PrivateChunk) :
+    bufferFailure a sa + bufferFailure l sl + bufferFailure r sr + bufferFailure rows ss +
+      bufferFailure x sx + bufferFailure y sy + bufferFailure b sb + bufferFailure c sc +
+      bufferFailure z sz ≤ 1/2^170 := by
+  have h := add_le_add (add_le_add (veilExhaustion a l r rows sa sl sr ss)
+    (bufferFailureBound x sx)) (bufferFailureBound y sy)
+  refine (add_le_add (add_le_add (add_le_add h (bufferFailureBound b sb))
+    (bufferFailureBound c sc)) (bufferFailureBound z sz)).trans ?_
+  let p : ENNReal := (1/2^32)^6
+  change 1/2^176 + 1048576*p + 1048576*p + 32768*p + 32768*p + 131072*p ≤ _
+  unfold p
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add]
+  norm_num
+
+end
+end v13_kernel

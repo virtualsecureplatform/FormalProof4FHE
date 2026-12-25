@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Installer Capped)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V : Type} (small : n ≤ Usize.max) (used : Fin n → Bool)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+    (maker : Installer T P D Q V) (pair : P) (salt : Bytes32) (packet : D)
+    (left : U64) (state after : T) (result : Option (Q × V))
+local notation "Flags" => fracVector used small
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+
+local notation "At" => tickets small used left state
+local notation "Apply" => Installer.make (limited maker) At idx pair salt packet
+local notation "Exec" => Installer.make maker state idx pair salt packet
+
+include hi in
+theorem ticketFirst (fresh : used i = false) (run : Exec = ok (result,after)) :
+    Apply = ok (result,tickets small (Function.update used i true) left after) := by
+  obtain ⟨same,low,read,write⟩ := ticketIndex small used i idx hi
+  simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+    Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+    bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right low,Vec.index_slice_index,
+    read,fresh,Vec.index_mut_slice_index,write,run,ticketSet small used i idx hi]
+
+include hi in
+theorem ticketDenied (prior : used i = true) (empty : left = 0#u64) :
+    Apply = ok (none,At) := by
+  obtain ⟨same,low,read,_⟩ := ticketIndex small used i idx hi
+  simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+    Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+    bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right low,Vec.index_slice_index,
+    read,prior,ite_true,empty]
+
+include hi in
+theorem ticketAgain (prior : used i = true) (available : 0 < left.val)
+    (run : Exec = ok (result,after)) :
+    ∃ rem : U64, rem.val + 1 = left.val ∧ Apply = ok (result,tickets small used rem after) := by
+  obtain ⟨same,low,read,_⟩ := ticketIndex small used i idx hi
+  obtain ⟨rem,dec,price⟩ := WP.spec_imp_exists (U64.sub_spec (x := left) (y := 1#u64) available)
+  have live : left ≠ 0#u64 := by scalar_tac
+  refine ⟨rem,by scalar_tac,?_⟩
+  simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+    Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+    bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_right low,Vec.index_slice_index,
+    read,prior,ite_true,ite_eq_right live,dec,run]
+
+end
+end v13_kernel

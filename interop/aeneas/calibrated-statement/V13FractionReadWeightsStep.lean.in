@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirInstanceFrame (weights weighted)
+open WhirBatchBridge (Data)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (col : Array Four N) (off : Usize)
+    (beta : Four) (a : PackedWords) (br : Array Four 1534#usize)
+    (ks : Array Four 255#usize) (g : PackedWords)
+    (sent : Fin 4 → Fin 4 → K)
+    (i : Usize)
+
+local notation "Q" => fromColumn beta
+local notation "SquareQ" => bankCell (Q*Q)
+local notation "CubeQ" => bankCell (Q*Q*Q)
+local notation "LeftAt" => rawWeightShort br 32268#usize
+local notation "RightAt" => rawWeightShort ks 32272#usize
+local notation "BaseAt" => fun j => fromColumn (rawWeightWord a j)
+local notation "GateAt" => fun j => fromColumn (rawWeightWord g j)
+
+
+local notation "Vector" => rawWeightData a br ks g sent
+local notation "Ways" => weights Vector Q
+local notation "Step" => rawWeightStep beta br ks g
+variable {cur : PackedWords}
+
+def RawWeightRemaining (data : PackedWords) (lo : ℕ) :=
+  ∀ j : Usize, lo ≤ j.val → j.val < 32768 → Array.index_usize data j = ok (rawWeightWord a j.val)
+
+theorem rawWeightEntry (read : RawWeightRemaining a cur i.val)
+    (written : sumCells cur Ways i.val) (lt : i.val < 32768) :
+    ∃ y k, Step (cur,i) = ok (.cont (y,k)) ∧ k.val = i.val + 1 ∧
+      sumCells y Ways k.val ∧ RawWeightRemaining a y k.val := by
+  obtain ⟨y,update,here,keep⟩ := overwriteFour cur i lt (bankCell (Ways i.val))
+  obtain ⟨k,add,hk⟩ := fracOffset i 1#usize lt
+  change k.val = i.val + 1 at hk
+  refine ⟨y,k,?_,hk,?_,?_⟩
+  · simp only [rawWeightStep,lanes.opening.public_weights_loop.body,
+      ite_eq_left (show i < 32768#usize from lt),rawWeightWordExact g i lt,
+      read i le_rfl lt,bind_tc_ok,gateProductExact,decodeGateWord,
+      rawWeightShortExact br 32268#usize beta i _ (by decide) (by decide),
+      rawWeightShortExact ks 32272#usize SquareQ i _ (by decide) (by decide),
+      rawWeightCell beta a br ks g sent,update,add]
+  · intro j hj
+    by_cases same : i.val = j.val
+    · obtain rfl : i = j := UScalar.eq_of_val_eq same
+      exact here
+    exact keep j (show j.val < 32768 by omega) same _ (written j (by omega))
+  intro j lo hj
+  exact keep j hj (by omega) _ (read j (by omega) hj)
+end
+end v13_kernel

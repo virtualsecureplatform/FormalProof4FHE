@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open retained (RegisteredSubmission)
+noncomputable section
+
+variable {H L : Type} (ops : xof.Sponge H L) (ha hg : PackedWords)
+    (dom : Domain) (job : LocalJob)
+    (a p : Bool)
+local notation "Body" => spongeBody ops ha hg a p
+structure CheckerImage {V W Q : Type} (save : V → W)
+    (first : InstalledVerifier V Q) (next : InstalledVerifier W Q) : Prop where
+  bound : ∀ x, next.binding (save x) = first.binding x
+  accept : ∀ x q, next.accepts (save x) q = first.accepts x q
+
+theorem CheckerImage.installed {V W Q : Type} {save : V → W}
+    {first : InstalledVerifier V Q} {next : InstalledVerifier W Q}
+    (h : CheckerImage save first next) (entries : Slice (Option V)) (q : Q) :
+    verify_installed next dom (entryImage save entries) q =
+      verify_installed first dom entries q := by
+  cases dom with
+  | Setup | Key => rfl
+  | Online i salt =>
+    simp only [verify_installed,entryLength,lift,bind_tc_ok]
+    split
+    · rfl
+    refine carryThrough (entryRead _ save entries) ?_
+    rintro (_|x)
+    · rfl
+    simp only [Option.map_some,h.bound,installedSalt,h.accept]
+
+theorem directTyped {Q : Type} (view : retained.Typed Q) :
+    CheckerImage LocalJob.store
+      (Box.Insts.V13_kernelInstalledVerifier view (Body))
+      (Box.Insts.V13_kernelInstalledVerifier view (directBody ops ha hg a p)) where
+  bound := by intro j; rfl
+  accept := by intro j q; rfl
+
+theorem directBytes :
+    CheckerImage LocalJob.store
+      (Box.Insts.V13_kernelInstalledVerifierSubmitted (Body))
+      (Box.Insts.V13_kernelInstalledVerifierSubmitted (directBody ops ha hg a p)) where
+  bound := by intro j; rfl
+  accept := by intro j q; rfl
+end
+end v13_kernel

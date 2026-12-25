@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Table group items accepts)
+open WhirMultiplicity (Registration)
+
+structure TableData (n : ℕ) where
+  start : Usize
+  rows : TableRows
+  y : Four
+  table : Table n
+  origin : start.val = table.start
+  size : rows.val.length = table.rows
+  data : ∀ i : Fin table.rows, ∀ h : i.val < rows.val.length,
+    rows.val[i.val].val.map laneField = table.data i
+  challenge : fromColumn y = table.y
+
+def shiftOutput {n : ℕ} (s : TableData n) (z : Four) : lanes.LookupGroup :=
+  ⟨s.start,⟨s.rows.val.map (tableDen s.y z),by rw [List.length_map]; exact s.rows.property⟩⟩
+
+theorem shiftOutputExact {n : ℕ} (s : TableData n) (z : Four) (width : n ≤ Usize.max) :
+    lanes.LookupGroup.from_table s.start s.rows s.y z = ok (some (shiftOutput s z)) ∧
+    TableSteps s.rows s.y z (Vec.with_capacity _ (Slice.len s.rows)) 0#usize
+      (shiftOutput s z).denominators s.table.rows (s.rows.val.map tableWidth).sum := by
+  obtain ⟨v,path,post,run⟩ := lookupTableExact s.rows s.y z s.start
+  have fit : s.start.val + s.rows.val.length ≤ Usize.max := by
+    rw [s.origin,s.size]
+    exact s.table.fits.trans width
+  have eq : v = (shiftOutput s z).denominators := Subtype.ext post
+  rw [ite_eq_left fit,eq] at run
+  rw [eq,s.size] at path
+  exact ⟨run,path⟩
+
+end
+end v13_kernel

@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable {s : S} {d z : Device T} {x : Option S} {rs : Receipts}
+    (runs : MeasuredCalls c ops source p d s rs x z)
+local notation "Chain" => MeterSegments (ArrayMachine.resume p) (Bound) (ServiceConfig.trusted c)
+    (ArrayMachine.code p) (ArrayMachine.read p)
+local notation "ProgramSteps" => Segmented (ServiceConfig.trusted c) (ArrayMachine.code p)
+    (ArrayMachine.read p) (ServiceConfig.deviceIssue c ops source p)
+
+theorem countWordInjective : Function.Injective clock.Ticks.toCounts := by
+  rintro ⟨s,k,c⟩ ⟨t,l,d⟩ h
+  simp only [clock.Ticks.toCounts,ticksOf,Ticks.mk.injEq] at h
+  rw [UScalar.eq_of_val_eq h.1,UScalar.eq_of_val_eq h.2.1,UScalar.eq_of_val_eq h.2.2]
+
+structure ReceiptTotal (rs : Receipts) (total : Measurement) : Prop where
+  combined : sumReceipts rs = ok (some total)
+  recorded : segmentTicks (receiptTicks rs) = ok (some total.ticks)
+  payload : sumReports (receiptPayloads rs) = ok total.payload
+  decoded : total.decoded.val = receiptDecodes rs
+
+theorem singleReceipt :
+    ReceiptTotal [(budget,receipt)] receipt := by
+  refine ⟨rfl,rfl,?_,?_⟩
+  · exact addNoTraffic receipt.payload
+  · simp only [receiptDecodes,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero]
+
+theorem ReceiptTotal.cons {total : Measurement} (rest : ReceiptTotal rs rhs)
+    (many : rs ≠ []) (okSum : sumReceipts ((budget,lhs)::rs) = ok (some total))
+    (fit : MeasurementFits lhs rhs) (joined : JoinedReceipt lhs rhs total) :
+    ReceiptTotal ((budget,lhs)::rs) total := by
+  refine ⟨okSum,?_,?_,?_⟩
+  · obtain ⟨r,time,eq,_⟩ := tickSum _ _ fit.1
+    have same : r = total.ticks := countWordInjective (eq.trans joined.ticks.symm)
+    rw [same] at time
+    have ts := rest.recorded
+    cases rs with
+    | nil => contradiction
+    | cons head tail =>
+      simp only [receiptTicks,List.map_cons] at ts ⊢
+      rw [segmentTicks,ts,bind_tc_ok]
+      exact time
+  · have nums := rest.payload
+    simp only [receiptPayloads,List.map_cons] at nums ⊢
+    rw [sumReports,nums,bind_tc_ok]
+    exact joined.payload
+  · rw [receiptDecodesCons,joined.decoded,rest.decoded]
+end
+end v13_kernel

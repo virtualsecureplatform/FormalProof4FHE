@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+
+open WhirCosetEvaluation (inverses)
+variable {b : ℕ} {W H : Usize} (p : Fin (2^b))
+    (bits position : Usize) (zs : Array Four H) (v : Array Four W) (i rowWidth : Usize)
+    (size : W.val = 2^H.val) (small : H.val ≤ 3)
+    (depth : bits.val = b) (height : b ≤ 15) (index : position.val = p.val)
+
+include size small depth height index in
+theorem blockLoop (d : ℕ) (a : Block K d) (xs : Fin d → K)
+    (rem : i.val+d = H.val) (sz : rowWidth.val = 2^d)
+    (input : CellRange v (atBlock a) 0 (2^d))
+    (canon : d = 0 → EncodedRange v (atBlock a) (2^d))
+    (pending : pendingAlphas zs i xs) :
+    FoldCharges bits position zs (v,rowWidth,i)
+      (bankCell (WhirCosetFold.fold (inverses (generator (b+H.val)) H.val p) d a xs))
+      d (2^d-1) := by
+  induction d generalizing v rowWidth i with
+  | zero =>
+    have ge : ¬ i < H := Nat.not_lt.mpr (show H.val ≤ i.val by omega)
+    have zero := canon rfl 0#usize (by decide)
+    apply FoldCharges.stop
+    simp only [blockStep,whir_fold_loop.body,ite_eq_right ge,zero,bind_tc_ok]
+    rfl
+  | succ d ih =>
+    have lt : i.val < H.val := by omega
+    have ample : 18 ≤ Usize.max := by scalar_tac
+    obtain ⟨dec,sub,len⟩ := WP.spec_imp_exists (Usize.sub_spec (x := H) (y := i) lt.le)
+    obtain ⟨level,add,heightEq⟩ := WP.spec_imp_exists (Usize.add_spec (x := bits) (y := dec)
+      (by omega))
+    have lev : level.val = b+(d+1) := by omega
+    have hit := pending i 0 rfl
+    obtain ⟨out,paid,valid⟩ := pairLayer p a (xs 0) level (k := H.val)
+      (by omega) small (by omega) size lev v position rowWidth index sz input
+    obtain ⟨half,_,divide,nextWidth⟩ := oodHalf rowWidth (2^d) (by rw [sz,pow_succ'])
+    obtain ⟨j,inc,jv⟩ := openInc i (by omega)
+    have rest := ih out j half (nextBlock p (xs 0) H.val a) (Fin.tail xs)
+      (by omega) nextWidth (encodedRaw valid) (fun _ => valid) (pendingTail zs i xs pending j jv)
+    have fee : 2^(d+1)-1 = 2^d + (2^d-1) := by
+      have : 0 < 2^d := by positivity
+      rw [pow_succ];omega
+    rw [fee,WhirCosetFold.fold]
+    refine FoldCharges.more ?_ paid rest
+    have run := paid.run
+    unfold pairPass at run
+    simp only [blockStep,whir_fold_loop.body,ite_eq_left (show i < H from lt),sub,add,hit,
+      bind_tc_ok,run,ite_true,divide,inc]
+
+end
+end v13_kernel

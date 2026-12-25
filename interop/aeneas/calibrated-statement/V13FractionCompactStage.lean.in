@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+variable (c : Circuit equations gates 11) (s : Memory) (lin : K) (r : Fin 11 → K)
+    (rho : K) (z : Fin 11 → K) (a g : SparseWords) (aliases : ℕ)
+local notation "E" => endData c s lin r rho z
+local notation "LeftT" => liveAux E a
+local notation "RightT" => liveGate E g
+variable (root : K) (other : Other) (u v : PackedWords)
+local notation "WS" => weights (book c) E other lin root
+variable (gs : Slice lanes.Gate) (table : EqWords)
+
+def compactStage {α : Type} (gs : Slice lanes.Gate) (table : EqWords) (z : Array Four 11#usize)
+    (a g : SparseWords) (root : Four) (u v : PackedWords)
+    (next : PackedWords → PackedWords → Result (Option α)) : Result (Option α) := do
+  let some (x,y,d) ← lanes.factor_columns gs table | ok none
+  let prod ← lanes.product_column table
+  let some (val,sum) ← lanes.sumcheck_columns 28000#usize z | ok none
+  packedStage (Array.make 6#usize [a,x,y,d,val,sum])
+    (Array.make 2#usize [g,prod]) root u v next
+
+structure CompactStageWork : Prop where
+  paths : ∃ x y d prod val sum,
+    SixPaths c s lin r rho z a g gs table x y d prod val sum ∧
+    CompactFolds c s lin r rho z a g aliases root other u v
+      (Array.make 6#usize [a,x,y,d,val,sum]) (Array.make 2#usize [g,prod])
+  run : ∀ {α : Type} (next : PackedWords → PackedWords → Result (Option α)),
+    compactStage gs table (gatePoints z) a g (bankCell root) u v next =
+      next (lookupWeights (WS 0)) (lookupWeights (WS 3))
+
+theorem compactStageWork (first : FirstAux c lin a aliases) (last : FirstGate c lin g)
+    (rep : GatesRep c gs) (valid : EqTableRep z table) (size : InstalledFactors c z)
+    (slot : c.gm = 28000) :
+    CompactStageWork c s lin r rho z a g aliases root other u v gs table := by
+  obtain ⟨x,y,d,prod,val,sum,path⟩ := sixPaths c s lin r rho z a g gs table rep valid size slot
+  have folds := compactFolds c s lin r rho z a g aliases root other u v first last size
+    (Array.make 6#usize [a,x,y,d,val,sum]) (Array.make 2#usize [g,prod]) path.left path.right
+  refine ⟨⟨x,y,d,prod,val,sum,path,folds⟩,?_⟩
+  intro α next
+  simp only [compactStage,path.factors,path.product,path.masks,packedStage,folds.left.run,
+    folds.right.run,bind_tc_ok]
+
+end
+end v13_kernel

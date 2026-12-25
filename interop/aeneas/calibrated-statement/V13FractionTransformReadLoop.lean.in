@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+variable (input : ColumnReads ops source lane value n)
+
+include input in
+theorem columnGatherPath (rem : ℕ) (i : Usize) (len : i.val+rem = n.val) :
+    WriterLoop (columnPass ops source lane n) (columnWords value i,i)
+      (columnWords value n) rem := by
+  induction rem generalizing i with
+  | zero =>
+    have eq : i = n := UScalar.eq_of_val_eq (by omega)
+    subst i
+    apply WriterLoop.stop
+    simp only [columnPass,transform_input.gather_loop.body,ite_eq_right (lt_irrefl n)]
+  | succ rem ih =>
+    have lt : i.val < n.val := by omega
+    obtain ⟨x,read,same⟩ := input.reads i lt
+    obtain ⟨j,step,index⟩ := columnAdvance i lt
+    have room : (columnWords value i).val.length < Usize.max := by
+      simp only [columnWords,List.length_map,List.length_range]
+      have max : n.val ≤ Usize.max := by scalar_tac
+      omega
+    obtain ⟨next,push,all⟩ := nextGroup _ (value i.val) room
+    have eq : next = columnWords value j := by
+      apply Subtype.ext
+      rw [all]
+      simp only [columnWords,index,List.range_succ,List.map_append,List.map_cons,List.map_nil]
+    subst next
+    refine .more ?_ (ih j (by omega))
+    have conv : gatherWord.from_word x = ok (value i.val) := congrArg ok same
+    simp only [columnPass,transform_input.gather_loop.body,
+      ite_eq_left (show i < n from lt),read,bind_tc_ok,conv,push,step]
+end
+end v13_kernel

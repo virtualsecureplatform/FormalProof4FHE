@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Client Account)
+noncomputable section
+
+variable {A B R P D Q : Type} {a : A} {b : B} {left : Backend A P D Q} {right : Backend B P D Q}
+    (draw : control.Entropy R) (credit : U128) (i : U64) (salt : Bytes32)
+    (cur : Option (P × Bytes32 × D)) (slots : Slice (Option (P × Bytes32 × D)))
+    (slot : Usize) (cmd : Command P Q) (size : Option Usize)
+    (rng : R) (account : Account) (client : Client R P D)
+
+/-- Compare two immutable representations at the values borrowed by
+the client. No assumption is needed for unrelated backend values. -/
+structure BackendAt (left : Backend A P D Q) (a : A) (right : Backend B P D Q) (b : B) :
+    Prop where
+  packet : left.packet a = right.packet b
+  same : left.matches_pair a = right.matches_pair b
+  check : left.verify a = right.verify b
+
+theorem BackendAt.step (h : BackendAt left a right b) :
+    v13_kernel.step left a credit i salt cur cmd =
+      v13_kernel.step right b credit i salt cur cmd := by
+  cases cmd <;> simp only [v13_kernel.step,h.packet,h.same,h.check]
+
+theorem BackendAt.dispatch (h : BackendAt left a right b) :
+    v13_kernel.dispatch left a credit slots slot salt cmd =
+      v13_kernel.dispatch right b credit slots slot salt cmd := by
+  simp only [v13_kernel.dispatch,h.step]
+
+theorem BackendAt.issue (h : BackendAt left a right b) :
+    control.issue left draw a rng account slots slot cmd size =
+      control.issue right draw b rng account slots slot cmd size := by
+  simp only [control.issue,h.dispatch]
+end
+end v13_kernel

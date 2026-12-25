@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+variable (a : ℕ → K) (n : Usize) (point : U64) (v : Table64) (i : Usize)
+
+theorem smallEval (d : ℕ) (size : n.val = 2^d) (bound : n.val ≤ 32)
+    (h : CellRange v a 0 (2*n.val)) :
+    ∃ out, Eval64Steps (v,point,n) out (2*n.val-1) d ∧
+      Array.index_usize out 0#usize = ok (bankCell (powEval (d+1) a (point.val : K))) := by
+  induction d generalizing v a n point with
+  | zero =>
+    have eq : n = 1#usize := UScalar.eq_of_val_eq size
+    subst n
+    obtain ⟨out,lines,data⟩ := readHalf64 a 1#usize point v bound h
+    exact ⟨out,.last lines,data 0#usize (by decide)⟩
+  | succ d ih =>
+    obtain ⟨b,lines,data⟩ := readHalf64 a n point v bound h
+    rw [pow_succ'] at size
+    obtain ⟨m,_,halve,width⟩ := oodHalf n (2^d) size
+    obtain ⟨y,square,squared⟩ := squareBase point
+    have pos : 0 < 2^d := by positivity
+    have ne : n ≠ 1#usize := by
+      intro e
+      have val : n.val = 1 := by rw [e];rfl
+      omega
+    obtain ⟨out,steps,read⟩ := ih _ m y b width (by omega)
+      (by rw [width,← size];exact encodedRaw data)
+    rw [squared] at read
+    rw [show 2*n.val-1 = n.val+(2*m.val-1) by omega]
+    exact ⟨out,.more lines ne square halve steps,read⟩
+
+theorem eval64Exact (h : CellRange v a 0 64) :
+    whir_eval64 whirField verifyScale () v point =
+      ok (bankCell (powEval 6 a (point.val : K))) ∧
+    ∃ out, Eval64Steps (v,point,32#usize) out 63 5 := by
+  obtain ⟨out,steps,ok⟩ := smallEval a 32#usize point v 5 rfl le_rfl h
+  have run : whir_eval64_loop whirField verifyScale () v point 32#usize = Result.ok out :=
+    steps.path.run
+  exact ⟨by rw [whir_eval64,run,bind_tc_ok];exact ok,out,steps⟩
+
+end
+end v13_kernel

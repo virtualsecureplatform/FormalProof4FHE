@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+def skipBytes (off len : ℕ) := if len = 0 then 0 else off
+
+def skipCost : Receipt n → ℕ
+  | .read _ start size _ => skipBytes start size
+  | _ => 0
+
+def bufferFits : Receipt n → Prop
+  | .read m start size _ => m.length ≤ Usize.max ∧ skipBytes start size + size ≤ Usize.max
+  | _ => True
+
+theorem prefixPart (x : World) (msg : Input) (off len : ℕ) :
+    (bytes x msg 0 (skipBytes off len + len)).drop off = bytes x msg off len := by
+  by_cases empty : len = 0
+  · subst len
+    simp [skipBytes,bytes]
+  rw [skipBytes,ite_eq_right empty,bytes_append,Nat.zero_add]
+  have size := bytes_length x msg 0 off
+  conv_lhs => arg 1; rw [← size]
+  exact List.drop_left
+
+def offsetInput (msg : Input) (small : msg.length ≤ Usize.max) :=
+  Vec.deref (inspectedBytes msg small)
+
+def offsetScratch (size : ℕ) (valid : size ≤ Usize.max) : Slice U8 :=
+  ⟨List.replicate size 0#u8,by rwa [List.length_replicate]⟩
+
+theorem offsetLength (small : msg.length ≤ Usize.max) (size : ℕ) (valid : size ≤ Usize.max) :
+    (offsetInput msg small).len.val = msg.length ∧ (offsetScratch size valid).len.val = size := by
+  have eq := congrArg List.length (inspectedOctets msg small)
+  rw [octets,List.length_map] at eq
+  exact ⟨eq,List.length_replicate⟩
+
+end
+end v13_kernel

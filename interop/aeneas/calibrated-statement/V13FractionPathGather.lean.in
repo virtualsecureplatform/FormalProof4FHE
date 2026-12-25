@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+/-- The parallel tree builder emits exactly one cell for each position.
+Each `i` below is a public zero-based position in that layer. -/
+def storedVector (n : ℕ) (f : ℕ → A) (fit : n ≤ Usize.max) : Vec A :=
+  ⟨(List.range n).map f,by rw [List.length_map,List.length_range]; exact fit⟩
+
+theorem storedGet (n : ℕ) (f : ℕ → A) (fit : n ≤ Usize.max) (i : Usize) (lt : i.val < n) :
+    Vec.index_usize (storedVector n f fit) i = ok (f i.val) := by
+  have h : i.val < (storedVector n f fit).val.length := by
+    simp only [storedVector,List.length_map,List.length_range]; exact lt
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec (storedVector n f fit) i h)
+  rw [get]
+  simp only [storedVector,List.getElem_map,List.getElem_range]
+
+variable (n : ℕ) (f : ℕ → A) (fit : n ≤ Usize.max) (ids : Ids)
+local notation "Stored" => storedVector n f fit
+def gatherBody (s : Vec A × Usize) := whir_gather_loop.body Stored ids s.1 s.2
+
+theorem gatherLoop (start : Vec A) (i : Usize) (xs : List Usize)
+    (left : ids.val.drop i.val = xs)
+    (small : ∀ j ∈ xs, j.val < n)
+    (room : start.val.length + xs.length ≤ Usize.max) :
+    ∃ out, WriterLoop (gatherBody n f fit ids) (start,i) out xs.length ∧
+      out.val = start.val ++ (xs.map UScalar.val).map f := by
+  induction xs generalizing start i with
+  | nil =>
+    have len := congrArg List.length left
+    rw [List.length_drop,List.length_nil] at len
+    have ge : ¬i < Vec.len ids := by change ¬ i.val < ids.val.length; omega
+    refine ⟨_,.stop (s := _) ?_,(List.append_nil _).symm⟩
+    simp only [gatherBody,whir_gather_loop.body,ite_eq_right ge]
+  | cons x xs ih =>
+    obtain ⟨lt,read⟩ := openHead ids i left
+    have atX := storedGet n f fit x (small x List.mem_cons_self)
+    obtain ⟨j,inc,next,h⟩ := openNext ids i left
+    rw [List.length_cons] at room
+    obtain ⟨y,add,data⟩ := WP.spec_imp_exists (Vec.push_spec start (f x.val) (by omega))
+    obtain ⟨out,run,eq⟩ := ih y j h (fun k mem => small k (List.mem_cons_of_mem _ mem))
+      (by rw [data,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,.more (u := (y,j)) ?_ run,?_⟩
+    · simp only [gatherBody,whir_gather_loop.body,ite_eq_left lt,Vec.index_slice_index,read,
+        bind_tc_ok,atX,add,inc]
+    · rw [eq,data,List.append_assoc]; rfl
+
+end
+end v13_kernel

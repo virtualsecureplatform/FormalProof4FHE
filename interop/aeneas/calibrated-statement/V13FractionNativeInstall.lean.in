@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+/-- Values borrowed from the recorded witness. Only the first three
+rows are inputs. Installation constructs the fourth from the gates. -/
+structure RecordedRows where
+  p : Pair
+  first : Memory
+  second : Memory
+  third : Memory
+  mask : Memory
+  l : FracResponse
+  r : FracResponse
+  pl : SampledStage
+  pr : SampledStage
+  rot : Array Usize 18#usize × Usize
+  sw : Array Usize 25#usize × Usize
+  pre : Vec U8
+  roots : Roots
+
+structure ActiveRows where
+  data : RecordedRows
+  gs : Vec lanes.Gate
+  fourth : AuxWords
+  finish : ForkFinish
+
+def ActiveRows.words (x : ActiveRows) : Fin 4 → AuxWords :=
+  ![bankMemory x.data.first 32768#usize, bankMemory x.data.second 32768#usize,
+    bankMemory x.data.third 32768#usize, x.fourth]
+
+variable (w : World) (tmp : ServiceScratch) (dst : AuxWords)
+
+def installRecorded (v : RecordedRows) : Result (Option ActiveRows) := do
+  let some gates ← lanes.installed.build (installedView v.l) (installedView v.r) | ok none
+  let (success,row) ← lanes.gate_row (bankMemory v.first 32768#usize) gates.deref dst
+  if !success then return none
+  let root := baseTree w (tmp.transforms 3) (unpackBank row)
+  let finish ← registered_finish (recordArray v.roots) (baseArray root)
+  return some ⟨v,gates,row,finish⟩
+
+end
+end v13_kernel

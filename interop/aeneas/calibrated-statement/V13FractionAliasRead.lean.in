@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N) (base : Usize)
+  (z : K) (k : ℕ) (size : N.val = b.size) (off : base.val = b.off)
+  (small : b.size ≤ 25) (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+aliasRows b i))
+
+def aliasBody (t : SparseWords × Four × Usize) :=
+  lanes.ledger.alias_rows_loop.body v base (bankCell z) t.1 t.2.1 t.2.2
+
+include size roots in
+theorem aliasRead (i : Usize) (x : SourceId b) (pos : i.val = x.val) :
+    ∃ j, Array.index_usize v i = ok j ∧ j.val = (srcRep b x).val := by
+  obtain ⟨r,get,val⟩ := roots x x.isLt
+  have lt : i.val < v.val.length := by rw [Array.length_eq,size,pos]; exact x.isLt
+  obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists (Array.index_usize_spec v i lt)
+  rw [← pos,List.getElem?_eq_getElem lt,← vw] at get
+  exact ⟨w,ew,(congrArg UScalar.val (Option.some.inj get)).trans val⟩
+
+include off in
+theorem aliasAddress (x : SourceId b) (i : Usize) (pos : i.val = x.val) :
+    ∃ d t, 4#usize * i = ok d ∧ base + d = ok t ∧ t.val = sourceOff b x ∧
+      t.val + 4 ≤ 32264 := by
+  have fit : b.off + 4*x.val + 4 ≤ 32264 := laneFits b x
+  obtain ⟨d,t,ed,et,vt⟩ := fracScaledAdd base 4#usize i
+    (by change base.val+4*i.val ≤ _; omega)
+  change t.val = base.val + 4*i.val at vt
+  exact ⟨d,t,ed,et,by rw [vt,off,pos]; rfl,by omega⟩
+
+def AliasCharge (x y : SparseWords) (t u : Four) (cost : ℕ) : Prop :=
+  (cost = 0 ∧ y = x ∧ t = u) ∨
+    (cost = 4 ∧ ∃ a c, WriterLoop (aliasLaneBody a c z) (x,t,0#usize) (u,y) cost)
+
+theorem aliasLengths (x : SourceId b) :
+    (equalities b z k x).length = 2 * WhirUsedSources.arity b x := by
+  unfold equalities WhirUsedSources.arity
+  split
+  · rfl
+  · simp only [joined,List.ofFn_succ,List.ofFn_zero,List.flatten_cons,List.flatten_nil,
+      List.length_append,lane,List.length_cons,List.length_nil]
+
+end
+end v13_kernel

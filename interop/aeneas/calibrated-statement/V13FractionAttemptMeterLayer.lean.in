@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+abbrev CollectedDraw (T : Type) := Charged (unitLimit .scalar) (Option Four × T)
+
+structure ChargedLayers (T : Type) where
+  alpha : T → Usize → CollectedDraw T
+  rho : T → Usize → Usize → CollectedDraw T
+  mu : T → Usize → CollectedDraw T
+
+def ChargedLayers.erase (steps : ChargedLayers T) : LayerSource T where
+  alpha x i := (steps.alpha x i).run
+  rho x i j := (steps.rho x i j).run
+  mu x i := (steps.mu x i).run
+
+def chargedCursor (cur : FracCursor) (req : GkrRequest) : CollectedDraw FracCursor :=
+  (chargedGkr e.ops e.domain e.descriptor e.fuel cap cur.1 req cur.2).endWith fun
+  | none => ok (none,Vec.new U8,cur.2)
+  | some (post,x,total) => ok (some x,post,total)
+
+theorem chargedCursorRun (cur : FracCursor) (req : GkrRequest) :
+    (chargedCursor e cap cur req).run = fracDraw e cur req := by
+  simp only [chargedCursor,Charged.endWith,Charged.reserve,Charged.step,Charged.liftRun,
+    chargedGkrRun,fracDraw]
+  rfl
+
+end
+end v13_kernel

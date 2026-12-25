@@ -1,0 +1,227 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect)
+open CanonicalTranscriptSampler (candidate)
+open Aeneas.Std.alloc.vec (Vec)
+open GoldReads.Insts (V13_kernelPhaseMachine)
+noncomputable section
+
+private theorem goldDecode (a : Array U8 8#usize) :
+    (core.num.U64.from_le_bytes a).val = candidate goldilocksModulus (octets a.val) := by
+  have width : (octets a.val).length = 8 := by rw [octets,List.length_map,Array.length_eq]; rfl
+  have bound := TranscriptFrame.fromLittleEndian_lt (octets a.val)
+  rw [width] at bound
+  rw [candidate,CanonicalByteSampler.nativeMask_eq,
+    show CanonicalByteSampler.bits goldilocksModulus = 64 by decide,
+    Nat.and_two_pow_sub_one_eq_mod,Nat.mod_eq_of_lt (show _ < 2^64 from bound)]
+  have eq := decode (a.val.map U8.bv)
+  rw [List.map_map] at eq
+  exact eq.symm
+
+theorem goldWordExact (s : Slice U8) (h : s.val.length = 8) :
+    ∃ x : U64, x.val = candidate goldilocksModulus (octets s.val) ∧
+      gold_word s = ok (if x.val < goldilocksModulus then some x else none) := by
+  have len : Slice.len s = 8#usize := UScalar.eq_of_val_eq h
+  let a := Array.make 8#usize [s.val[0]'(by omega),s.val[1]'(by omega),s.val[2]'(by omega),s.val[3]'(by omega),s.val[4]'(by omega),s.val[5]'(by omega),s.val[6]'(by omega),s.val[7]'(by omega)]
+  have eq : a.val = s.val := by
+    apply List.ext_getElem
+    · rw [Array.length_eq,h]; rfl
+    · intro i _ hi
+      rw [h] at hi
+      interval_cases i <;> rfl
+  refine ⟨core.num.U64.from_le_bytes a,by rw [goldDecode,eq],?_⟩
+  simp only [gold_word,len,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,bind_tc_ok,
+    sliceAt s 0#usize (by change 0 < _; omega),
+    sliceAt s 1#usize (by change 1 < _; omega),
+    sliceAt s 2#usize (by change 2 < _; omega),
+    sliceAt s 3#usize (by change 3 < _; omega),
+    sliceAt s 4#usize (by change 4 < _; omega),
+    sliceAt s 5#usize (by change 5 < _; omega),
+    sliceAt s 6#usize (by change 6 < _; omega),
+    sliceAt s 7#usize (by change 7 < _; omega)]
+  rw [apply_ite Result.ok]
+  rfl
+
+private theorem goldClone (v : Vec U8) :
+    alloc.vec.CloneVec.clone core.clone.CloneU8 v = ok v := by
+  obtain ⟨w,run,rfl⟩ := WP.spec_imp_exists (Slice.clone_spec
+    (s := v) (clone := core.clone.CloneU8.clone) (by intros; rfl))
+  exact run
+
+theorem goldStart (v : Vec U8) (i n f : Usize) :
+    GoldReads.new v i n f =
+      ok (if i.val + 8 * f.val ≤ Usize.max then some ⟨v,i,n,f⟩ else none) := by
+  have max : core.num.Usize.MAX.val = Usize.max := rfl
+  obtain ⟨x,hx,vx⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := core.num.Usize.MAX) (y := i) (by rw [max]; rw [Usize.max,Usize.numBits]; have hi := i.hBounds; omega))
+  obtain ⟨y,hy,vy⟩ := WP.spec_imp_exists (Usize.div_spec x (y := 8#usize) (by decide))
+  change y.val = x.val / 8 at vy
+  rw [max] at vx
+  simp only [GoldReads.new,hx,hy,bind_tc_ok]
+  change (if f.val > y.val then _ else _) = _
+  split <;> rename_i h
+  · rw [ite_eq_right (by omega)]
+  · rw [ite_eq_left (by omega)]
+
+private def ValidDraw (r : GoldReads) (st : State) (fuel : ℕ) :=
+  octets r.message.val = st.phase.pending.input ∧ r.offset.val = st.phase.consumed.length ∧
+  r.remaining.val = st.remaining ∧ r.fuel.val = fuel ∧ r.offset.val + 8 * fuel ≤ Usize.max
+
+private def advanceDraw (st : State) (a : InputIndexedOracle.Input) : State :=
+  let phase := {st.phase with consumed := st.phase.consumed ++ a}
+  NativeFieldVector.advance goldilocksModulus st
+    (if candidate goldilocksModulus a < goldilocksModulus then CanonicalTranscriptSampler.completed a phase
+     else CanonicalTranscriptSampler.prepend a (CanonicalTranscriptSampler.paused phase))
+
+private theorem goldStep (st : State) (h : st.remaining ≠ 0) (n : ℕ) :
+    collect goldilocksModulus (n+1) st =
+      .read st.phase.pending.input st.phase.consumed.length 8
+        (fun a => collect goldilocksModulus n (advanceDraw st a)) := by
+  simp only [collect,h,↓reduceIte,CanonicalTranscriptSampler.samplePrefix,
+    NativeTranscriptProgram.drawField,OracleProgram.bind,
+    show CanonicalByteSampler.byteCount goldilocksModulus = 8 by decide]
+  congr 1
+  funext a
+  unfold advanceDraw
+  split <;> rfl
+
+private theorem goldAdvance (r : GoldReads) (st : State) (n : ℕ) (rep : ValidDraw r st (n+1))
+    (more : st.remaining ≠ 0) (v : Vec U8) (len : v.val.length = 8) :
+    ∃ t, V13_kernelPhaseMachine.resume r (Vec.deref v) = ok t ∧
+      ValidDraw t (advanceDraw st (octets v.val)) n := by
+  obtain ⟨msg,pos,rem,fuel,fit⟩ := rep
+  have hf : r.fuel ≠ 0#usize := fun h => by rw [h] at fuel; change 0 = _ at fuel; omega
+  have hr : r.remaining ≠ 0#usize := fun h => more (rem.symm.trans (congrArg UScalar.val h))
+  have size : Slice.len (Vec.deref v) = 8#usize := UScalar.eq_of_val_eq len
+  obtain ⟨f,dec,vf,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r.fuel) (y := 1#usize)
+    (by change 1 ≤ _; omega))
+  obtain ⟨i,add,vi⟩ := WP.spec_imp_exists (Usize.add_spec (x := r.offset) (y := 8#usize)
+    (by change r.offset.val + 8 ≤ _; omega))
+  obtain ⟨k,sub,vk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := r.remaining) (y := 1#usize)
+    (by change 1 ≤ _; omega))
+  change f.val = r.fuel.val - 1 at vf
+  change i.val = r.offset.val + 8 at vi
+  change k.val = r.remaining.val - 1 at vk
+  obtain ⟨x,vx,run⟩ := goldWordExact (Vec.deref v) len
+  change x.val = candidate goldilocksModulus (octets v.val) at vx
+  simp only [V13_kernelPhaseMachine.resume,bne_iff_ne.mpr hf,
+    bne_iff_ne.mpr hr,size,↓reduceIte,dec,add,run,bind_tc_ok,vx]
+  have width : (octets v.val).length = 8 := by rw [octets,List.length_map,len]
+  by_cases accept : candidate goldilocksModulus (octets v.val) < goldilocksModulus
+  all_goals
+    simp only [accept,↓reduceIte,core.option.Option.is_some,Option.isSome,sub,bind_tc_ok,
+      Bool.false_eq_true]
+    refine ⟨_,rfl,?_⟩
+    simp only [ValidDraw,advanceDraw,accept,↓reduceIte,NativeFieldVector.advance,
+      CanonicalTranscriptSampler.completed,CanonicalTranscriptSampler.prepend,
+      CanonicalTranscriptSampler.paused,List.length_append,width]
+    exact ⟨msg,by omega,by omega,by omega,by omega⟩
+
+/-- Every issued command is one eight-byte trial. Rejections advance the
+offset and consume fuel without reducing the number of words requested. -/
+theorem goldCollection (n : ℕ) (r : GoldReads) (st : State)
+    (msg : octets r.message.val = st.phase.pending.input)
+    (pos : r.offset.val = st.phase.consumed.length)
+    (rem : r.remaining.val = st.remaining) (fuel : r.fuel.val = n)
+    (fit : r.offset.val + 8 * n ≤ Usize.max) :
+    PhaseModel V13_kernelPhaseMachine r (collect goldilocksModulus n st) n := by
+  induction n generalizing r st with
+  | zero =>
+    rw [collect]
+    apply PhaseModel.finish
+    have zero : r.fuel = 0#usize := UScalar.eq_of_val_eq fuel
+    simp only [V13_kernelPhaseMachine.next,zero,↓reduceIte]
+  | succ n ih =>
+    by_cases done : st.remaining = 0
+    · rw [collect,ite_eq_left done]
+      apply PhaseModel.finish
+      have zero : r.remaining = 0#usize := UScalar.eq_of_val_eq (rem.trans done)
+      simp only [V13_kernelPhaseMachine.next,zero,↓reduceIte,ite_self]
+    have hf : r.fuel ≠ 0#usize := fun h => by rw [h] at fuel; change 0 = _ at fuel; omega
+    have hr : r.remaining ≠ 0#usize := fun h => done (rem.symm.trans (congrArg UScalar.val h))
+    have advance := goldAdvance r st n ⟨msg,pos,rem,fuel,fit⟩ done
+    let _ : Nonempty GoldReads := ⟨r⟩
+    choose! step run valid using advance
+    rw [goldStep st done,← msg,← pos]
+    refine PhaseModel.issue (q := .Read r.message r.offset 8#usize)
+      (k := fun a => collect goldilocksModulus n (advanceDraw st a))
+      (pending := r) ?_ step run ?_
+    · simp only [V13_kernelPhaseMachine.next,hf,hr,↓reduceIte,
+        goldClone,bind_tc_ok]
+    · intro v len
+      obtain ⟨m,i,k,f,b⟩ := valid v len
+      exact ih _ _ m i k f b
+
+open InputIndexedOracle (Input)
+open WhirHonestPhaseReplay (Log)
+open WhirLookupRegistration (monitor)
+
+/-- Truncated input can cause at most one debit beyond the complete words. -/
+theorem goldWork (fuel : ℕ) (st : State) (bs : Input) (record : Log → State → Log) :
+    replayWork (monitor (collect goldilocksModulus fuel st) record) bs ≤
+      min fuel (bs.length / 8 + 1) := by
+  induction fuel generalizing st bs record with
+  | zero => simp only [collect,monitor,replayWork,Nat.zero_le]
+  | succ n ih =>
+    by_cases stop : st.remaining = 0
+    · simp only [collect,stop,↓reduceIte,monitor,replayWork,Nat.zero_le]
+    rw [goldStep st stop,monitor,replayWork]
+    split
+    · have bound := ih (advanceDraw st (bs.take 8)) (bs.drop 8)
+        (fun xs => record (.output st.phase.pending.input st.phase.consumed.length (bs.take 8) :: xs))
+      rw [List.length_drop] at bound
+      exact Nat.le_trans (Nat.succ_le_succ bound) (by omega)
+    · omega
+
+open Monitor.Insts (V13_kernelCollectorUsizeVecU8L)
+
+private theorem monitoredDebits {X Y : Type} (repr : X → Y) (p : OracleProgram.Program Y) (bs : Input)
+    (reliable : Bool) (b left : U64) (out : Option X) (limit : ℕ)
+    (cost : replayWork p bs ≤ limit)
+    (run : ReplayOutcome reliable b (ok (out.map repr,left)) (localRun p bs b)) :
+    left.val ≤ b.val ∧ b.val - left.val ≤ limit ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map repr,left) ∧ left.val = b.val - replayWork p bs) := by
+  obtain ⟨x,q,eq,val⟩ := replayTotal p bs b
+  rw [eq] at run
+  rcases run with same|⟨fault,t,fail,lt,y,z,spec,le⟩
+  · obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj same)
+    exact ⟨by omega,by omega,fun _ => ⟨eq,val⟩⟩
+  · obtain ⟨no,rfl⟩ := Prod.mk.inj (Result.ok.inj fail)
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj spec)
+    have emptyOut : out = none := by cases out with
+      | none => rfl
+      | some => cases no
+    exact ⟨by omega,by omega,by simp [fault,emptyOut]⟩
+
+/-- Concrete collection needs no phase correspondence assumption. Even
+when answer storage fails, the loop spends at most one debit per trial. -/
+theorem goldReplay {B : Type} (reserveOne : Entries → Result (Option Entries))
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B)
+    (r : GoldReads) (st : State)
+    (msg : octets r.message.val = st.phase.pending.input)
+    (pos : r.offset.val = st.phase.consumed.length)
+    (rem : r.remaining.val = st.remaining)
+    (fit : r.offset.val + 8 * r.fuel.val ≤ Usize.max)
+    (available : ∀ xs : Entries, xs.val.length < r.fuel.val → reserveOne xs = ok (some xs))
+    (empty : Entries) (start : empty.val = []) (b left : U64) (out : Option Entries)
+    (hit : replay_payload (V13_kernelCollectorUsizeVecU8L V13_kernelPhaseMachine
+      (reserveEntries reserveOne)) alloc suffix buf (.Ready r empty) b = ok (out,left)) :
+    let p := WhirHonestPhaseReplay.log (collect goldilocksModulus r.fuel.val st)
+    left.val ≤ b.val ∧ b.val - left.val ≤ min r.fuel.val (bs.length / 8 + 1) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map observations,left) ∧ left.val = b.val - replayWork p bs) := by
+  have model := goldCollection _ r st msg pos rem rfl fit
+  have run := monitoredReplay V13_kernelPhaseMachine reserveOne alloc reliable mem
+    s pub suffix roots rs bs opened buf r _ _ model (by omega) available empty start b
+  rw [hit] at run
+  let p := WhirHonestPhaseReplay.log (collect goldilocksModulus r.fuel.val st)
+  have cost : replayWork p bs ≤ min r.fuel.val (bs.length / 8 + 1) :=
+    goldWork _ _ _ (fun xs _ => xs)
+  exact monitoredDebits observations p bs reliable b left out _ cost run
+
+end
+end v13_kernel

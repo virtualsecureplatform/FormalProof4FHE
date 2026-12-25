@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+open WhirNativeFractionSaltOrder (complete)
+variable (tmp : ServiceScratch) (dst : AuxWords) (H : World) (fuel : ℕ)
+local notation "TapeSeed" => Seed (Ω × PadBank n) n
+
+def unorderedAlarm : Set TapeSeed :=
+  streamAttempt b fit small (freshPlan plan) H fuel ∪ (missingPad Ω n ×ˢ Set.univ)
+
+local notation "Bad" => unorderedAlarm b fit small plan H fuel
+local notation "Clean" => (Bad)ᶜ
+
+def privatePath (x : TapeSeed) : List (Fin n) :=
+  if h : ∃ js, (plan x.1.1).routes b fit small tmp dst H fuel x.2 (bankPads x.1.2) js then
+    h.choose
+  else []
+
+local notation "Path" => privatePath b fit small plan tmp dst H fuel
+
+theorem privatePathOk (x : TapeSeed) (g : x ∈ Clean) :
+    (plan x.1.1).routes b fit small tmp dst H fuel x.2 (bankPads x.1.2) (Path x) := by
+  have ready : (freshPlan plan x.1).driven b fit small (plug H x).2 fuel :=
+    Classical.byContradiction fun no => g (Or.inl no)
+  have path : ∃ js, (plan x.1.1).routes b fit small tmp dst H fuel x.2 (bankPads x.1.2) js :=
+    ServiceConfig.schedule ((freshPlan plan x.1).service fit small (plug H x).2)
+      tmp dst _ b _ fuel _ ready
+  rw [privatePath,dite_eq_left path]
+  exact path.choose_spec
+
+theorem privatePathJobs (x : TapeSeed) (g : x ∈ Clean) :
+    ∃ tail, jobList (permute Path x).1.2 = some ((Path x).map (bankPads x.1.2) ++ tail) := by
+  have all : ∀ i, (x.1.2 i).complete :=
+    Classical.byContradiction fun no => g (Or.inr ⟨⟨trivial,no⟩,trivial⟩)
+  exact ⟨_,jobListExact x.1.2 all _ (privatePathOk b fit small plan tmp dst H fuel x g).1⟩
+
+end
+end v13_kernel

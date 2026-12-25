@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+include spec layout h correct in
+theorem sumRoundExact (hr : r < 4) (hj : j < 3) (even : 2*(s.size/2) = s.size)
+    (length : pre.length+1479 ≤ Usize.max) (fits : trials+9 ≤ Usize.max) :
+    ∃ (n : Usize), ∃ out log, sumRound ops domain desc r j q = ok out ∧ s.size = 2*n.val ∧
+      QuadWork s q n ∧ AlphaPath s q n w r j pre trials out log := by
+  obtain ⟨half,divide,eq⟩ := WP.spec_imp_exists (Usize.div_spec q.size (y := 2#usize) (by decide))
+  rw [h.size] at eq
+  change half.val = s.size/2 at eq
+  have size : s.size = 2*half.val := eq.symm ▸ even.symm
+  have work := quadExact s q half h size correct
+  have here := h.afterDraw
+  have offset : q.post.val.length = pre.length := by rw [← here,octets,List.length_map]
+  have ar := sumSmall r hr
+  have aj := sumSmall j (by omega)
+  obtain ⟨p,out,log,step,sent,sz,draw⟩ := quadDraw (sumByte r) (sumByte j)
+    (by omega) (by omega) spec layout q.post (honest (s.size/2) s.row s.weight)
+    (by rw [offset]; exact length)
+  rw [here,ar,aj] at sent
+  change octets p.val = pre ++ WhirPublicRounds.frame r j (polyRep.read (quadMessage s)) at sent
+  rw [quadSpelling] at sent
+  change octets p.val = input r s j pre at sent
+  change quadratic_alpha ops domain q.post desc 9#usize (sumByte r) (sumByte j) (quadMessage s) = _ at step
+  cases draw with
+  | stop fail cap =>
+    rw [sent] at fail
+    refine ⟨half,none,log,?_,size,work,.stop fail cap⟩
+    simp only [sumRound,divide,work.run,step,bind_tc_ok]
+  | @ok post z used log hit _ bound calls words =>
+    change used.val ≤ 9 at bound
+    obtain ⟨v,run,paid,data,valid⟩ := boundAlpha s q half h size post z used (by omega)
+    rw [← data.afterDraw] at hit
+    have len : (octets p.val).length = pre.length+139 := by rw [octets,List.length_map,sz,offset]
+    obtain ⟨afterLen,traffic⟩ := WhirNativeFractionQuadTraffic.draw w len hit calls
+    rw [octets,List.length_map] at afterLen
+    rw [sent] at hit
+    refine ⟨half,some v,log,?_,size,work,.advance hit paid ?_ valid afterLen traffic words⟩
+    · simp only [sumRound,divide,work.run,step,run,bind_tc_ok]
+    · rw [data.afterDraw]; exact data
+
+end
+end v13_kernel

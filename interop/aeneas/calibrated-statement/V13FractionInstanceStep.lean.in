@@ -1,0 +1,146 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+variable {E S : Type} {ops : LiveXof E S} {domain : E}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (res : BatchResult) (z : Square) (mf : MaskFFT) (f : ForkFinish)
+local notation "Post" => octets (Subtype.val (OpenResult.post (BatchResult.previous res)))
+local notation "Pre" => Post ++ suffix I
+local notation "Fee" => UScalar.val (OpenResult.trials (BatchResult.previous res))
+local notation "Prior" => MaskCommitment w mf m
+local notation "Step" => sendEta ops domain desc f (maskTree w mf m) z res
+
+structure EtaApplied (pre : Vec U8) : Prop where
+  linked : framedInstance par z (maskTree w mf m) res.claim = I
+  sent : octets pre.val = Pre
+  size : pre.val.length = 40314
+
+inductive EtaDraw : Option SharedResult → SeedLog → Prop
+  | stop {log} (fail : SeedRun w (scalar profile 9 etaTag (Pre)) none log)
+      (calls : log.length ≤ 12) (words : (log.map liveOutput).sum ≤ 136) : EtaDraw none log
+  | success {eta : K} {post : Vec U8} {total : Usize} {log : SeedLog}
+      (run : Run w (scalar profile 9 etaTag (Pre)) (octets post.val,eta) log)
+      (size : post.val.length = 41668) (bill : ∃ n, Traffic log 1 n 41576 ∧
+        total.val = Fee+n ∧ (log.map liveOutput).sum = 8*n+64)
+      (rate : WhirNativeFractionMeter.blocks log ≤ 308) :
+      EtaDraw (some ⟨res,z,bankCell eta,post,total⟩) log
+
+include spec layout in
+theorem instanceStep (h : FinishMatch f par.fields)
+    (same : framedInstance par z (maskTree w mf m) res.claim = I)
+    (len : res.previous.post.val.length = 39406) (limit : Fee ≤ 234) :
+    ∃ pre out log, Step = ok out ∧
+      EtaApplied s b e t lin root m par seed fn w k res z mf pre ∧
+      EtaDraw s b e t lin root m par seed fn w k res z out log := by
+  obtain ⟨pre,out,log,run,sent,size,draw⟩ := instanceDraw par f spec desc layout 9#usize profile
+    res.previous.post z (maskTree w mf m) res.claim h
+    (by rw [len]; scalar_tac) (by scalar_tac)
+  rw [same] at sent
+  rw [len] at size
+  have cost : Fee + 9 ≤ Usize.max := by scalar_tac
+  cases draw with
+  | stop fail cap =>
+    rw [sent] at fail
+    refine ⟨pre,none,log,?_,⟨same,sent,size⟩,.stop fail cap.1 cap.2⟩
+    simp only [sendEta,etaInst,run,bind_tc_ok]
+  | @ok post eta used log hit _ bound calls words =>
+    rw [sent] at hit
+    have start : (Pre).length = 40314 := by rw [← sent,octets,List.length_map,size]
+    obtain ⟨last,⟨n,fee⟩,rate⟩ := WhirNativeFractionInstanceTraffic.charge start hit
+    rw [octets,List.length_map] at last
+    have eq : n = used.val := by have := fee.commands; omega
+    subst n
+    obtain ⟨total,add,val⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := res.previous.trials) (y := used) (by
+        change used.val ≤ 9 at bound
+        omega))
+    refine ⟨pre,_,log,?_,⟨same,sent,size⟩,.success hit last ⟨_,fee,val,words⟩ rate⟩
+    simp only [sendEta,etaInst,run,bind_tc_ok,last,ne_eq,not_true_eq_false,ite_false,add]
+
+end
+end v13_kernel

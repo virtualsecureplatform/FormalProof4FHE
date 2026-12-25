@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open NativeRootMessage (Digest)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirNativeFractionGateLocations (L R)
+open WhirNativeFractionLiftPhysical (last)
+open WhirNativeFractionLiftGroup (topWeights)
+open WhirNativeFractionTermLayout (top)
+open WhirUsedSources (count)
+open lanes.chain (LayerProof)
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest) (z : K)
+  (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+local notation "LB" => WhirGkrTerminal.Data.bank (blind a)
+local notation "RB" => WhirGkrTerminal.Data.bank (switchBank b)
+local notation "LeftK" => (132 + count LB)
+local notation "RightK" => (262231 + count RB)
+local notation "StartL" => Vec.with_capacity (Usize × Four) 488#usize
+
+variable (d : NativePlan) (l : FracResponse)
+local notation "U" => WhirGkrCircuit.Plan.left d
+local notation "Layers" => Vec.deref (FracResponse.layers l)
+local notation "Top" => topWeights z U
+local notation "RunL" => lanes.ledger.lifts (bankCell z) u v Layers
+local notation "First" => LiftBankWork LB (Prod.fst u) z LeftK Top
+local notation "Second" => LiftBankWork RB (Prod.fst v) z RightK none
+
+structure LiftWork (y : SparseWords) : Prop where
+  run : RunL = ok (some y)
+  leftPower : MultiPower z 132#usize u.2 LeftK 8
+  rightPower : MultiPower z 262231#usize v.2 RightK 19
+  banks : ∃ t, First StartL t ∧ Second t y
+  terms : sparseTerms y = WhirNativeFractionLiftPackage.column z a b d
+  fit : Fits usable (sparseTerms y)
+  count : (sparseTerms y).length + 4*u.2.val + 2*v.2.val = 488
+
+set_option maxHeartbeats 100000 in
+theorem liftColumn (maps : SourcePair a b u v) (plan : LedgerData U l) :
+    ∃ y, LiftWork a b z u v d l y := by
+  have empty : sparseTerms StartL = [] := rfl
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have bound := liftSizes a b u v maps
+  obtain ⟨t,h⟩ := liftBank LB u.1 z LeftK Top rfl maps.rotation.roots (by exact le_rfl)
+    StartL (by rw [empty]; exact le_trans (show 18*16 ≤ 32768 by decide) cap)
+  have count1 : (sparseTerms t).length + 4*u.2.val = 288 := by
+    rw [h.written.length,empty,List.length_nil,Nat.zero_add]
+    change 16 * Fintype.card (Fixed LB) + 4*u.2.val = _
+    have e := bound.left
+    omega
+  obtain ⟨y,g⟩ := liftBank RB v.1 z RightK none rfl maps.switching.roots (by exact le_rfl)
+    t (by change (sparseTerms t).length + 25*8 ≤ _; omega)
+  have terms : sparseTerms y = WhirNativeFractionLiftPackage.column z a b d := by
+    rw [g.written.terms,h.written.terms,empty,List.nil_append]
+    rfl
+  obtain ⟨pa,pb⟩ := liftPowers a b z u v maps
+  refine ⟨y,liftExecution a b z u v d l maps plan h g,pa,pb,⟨t,h,g⟩,terms,
+    by rw [terms]; exact fits_append h.written.fits g.written.fits,?_⟩
+  rw [g.written.length]
+  change (sparseTerms t).length + 8 * Fintype.card (Fixed RB) + 4*u.2.val + 2*v.2.val = _
+  have e := bound.right
+  omega
+
+end
+end v13_kernel

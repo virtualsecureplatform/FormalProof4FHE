@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirStageWire (Shape rows crosses)
+open StagePlan.Insts (V13_kernelDrawPlan)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+theorem stageFrameExact {N : Usize} (label : Array U8 N) (payload : Slice U8)
+    (fit : 17 + N.val + payload.val.length ≤ Usize.max) :
+    ∃ z, stage_frame label payload = ok z ∧
+      octets z.val = TranscriptFrame.encode ⟨1,octets label.val,octets payload.val⟩ ∧
+      z.val.length = 17 + N.val + payload.val.length := by
+  have a := (emitBlockExact (core.num.U64.to_le_bytes
+    (UScalar.cast .U64 (Slice.len payload)))).seq (goldLabel payload)
+  have b := (emitBlockExact label).seq a
+  have c := (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 N))).seq b
+  have d := (emitBlockExact (Array.make 1#usize [1#u8])).seq c
+  obtain ⟨z,run,eq⟩ := d.2 (Vec.new U8) (by
+    change 0 + (1 + (8 + (N.val + (8 + payload.val.length)))) ≤ _
+    omega)
+  refine ⟨z,run,?_,?_⟩
+  · rw [eq,goldCount,goldCount]
+    simp only [TranscriptFrame.encode,TranscriptFrame.sized,List.append_assoc]
+    rw [show (octets label.val).length = N.val by rw [octets,List.length_map,Array.length_eq],
+        show (octets payload.val).length = payload.val.length by rw [octets,List.length_map]]
+    rfl
+  · have len := congrArg List.length eq
+    rw [octets,List.length_map,List.length_append,d.1] at len
+    change z.val.length = 0 + (1 + (8 + (N.val + (8 + payload.val.length)))) at len
+    omega
+
+private def rowLabel := Array.make 30#usize [
+        76#u8, 105#u8, 102#u8, 116#u8, 87#u8, 72#u8, 73#u8, 82#u8, 32#u8,
+        100#u8, 101#u8, 102#u8, 101#u8, 114#u8, 114#u8, 101#u8, 100#u8, 32#u8,
+        114#u8, 111#u8, 119#u8, 32#u8, 101#u8, 118#u8, 97#u8, 108#u8, 115#u8,
+        32#u8, 118#u8, 49#u8
+        ]
+
+private def crossLabel := Array.make 32#usize [
+        76#u8, 105#u8, 102#u8, 116#u8, 87#u8, 72#u8, 73#u8, 82#u8, 32#u8,
+        100#u8, 101#u8, 102#u8, 101#u8, 114#u8, 114#u8, 101#u8, 100#u8, 32#u8,
+        99#u8, 114#u8, 111#u8, 115#u8, 115#u8, 32#u8, 101#u8, 118#u8, 97#u8,
+        108#u8, 115#u8, 32#u8, 118#u8, 49#u8
+        ]
+
+theorem stagePlanExact {sh : Shape} (row cross : Slice U8) (middle tail : Vec U8) (k : Usize)
+    (values : (rows sh).Val) (data : (crosses sh).Val)
+    (rowEq : octets row.val = (rows sh).write values)
+    (crossEq : octets cross.val = (crosses sh).write data)
+    (fit : row.val.length + cross.val.length + 96 ≤ Usize.max) :
+    ∃ a b, stage_plan row cross middle tail k = ok (.Gamma a b middle tail k) ∧
+      octets a.val = WhirStageWire.rowFrame sh values ∧
+      octets b.val = WhirStageWire.crossFrame sh data ∧
+      a.val.length = 47 + row.val.length ∧ b.val.length = 49 + cross.val.length := by
+  obtain ⟨a,ra,ea,la⟩ := stageFrameExact rowLabel row (by
+    change 17 + 30 + row.val.length ≤ _; omega)
+  obtain ⟨b,rb,eb,lb⟩ := stageFrameExact crossLabel cross (by
+    change 17 + 32 + cross.val.length ≤ _; omega)
+  refine ⟨a,b,?_,?_,?_,la,lb⟩
+  · unfold stage_plan
+    unfold rowLabel at ra
+    unfold crossLabel at rb
+    rw [ra]
+    simp only [bind_tc_ok,rb]
+  · rw [ea,rowEq,show octets rowLabel.val = WhirStageWire.rowTag by decide +kernel]
+    rfl
+  · rw [eb,crossEq,show octets crossLabel.val = WhirStageWire.crossTag by decide +kernel]
+    rfl
+
+theorem framedStageReplay {B : Type} {sh : Shape} (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (v : Vec U8) (fuel : Usize)
+    (row cross : Slice U8) (middle tail : Vec U8) (k : Usize)
+    (values : (rows sh).Val) (data : (crosses sh).Val)
+    (rowEq : octets row.val = (rows sh).write values)
+    (crossEq : octets cross.val = (crosses sh).write data)
+    (fit : v.val.length + (row.val.length + cross.val.length + middle.val.length +
+      tail.val.length + 5514 + 1356*k.val) ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := OracleProgram.bind (WhirStageExecution.run (sh := sh) pr fuel.val (octets v.val)
+      values data (octets middle.val) (octets tail.val) k.val) stageAnswer
+    let bytes := row.val.length + cross.val.length + middle.val.length +
+      tail.val.length + 5514 + 1356*k.val
+    ∃ plan r out left, stage_plan row cross middle tail k = ok plan ∧
+      scalar_chain V13_kernelDrawPlan descriptor v fuel plan = ok r ∧
+      replay_payload (chainCollector V13_kernelDrawPlan) alloc suffix buf r b = ok (out,left) ∧
+      (∀ x, out = some x → FoldShape (v.val.length + bytes,k.val+4) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ (k.val+4) * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs) := by
+  obtain ⟨a,c,make,ea,ec,la,lc⟩ := stagePlanExact row cross middle tail k values data
+    rowEq crossEq (by omega)
+  have size : a.val.length + c.val.length + middle.val.length + tail.val.length +
+      5418 + 1356*k.val = row.val.length + cross.val.length + middle.val.length +
+        tail.val.length + 5514 + 1356*k.val := by omega
+  have h := stageReplay pr descriptor prefixEq v fuel a c middle tail k values data ea ec
+    (by rw [size]; exact fit) space alloc reliable mem s pub suffix roots rs bs opened buf b
+  dsimp only at h
+  rw [size] at h
+  obtain ⟨r,out,left,rest⟩ := h
+  exact ⟨_,r,out,left,make,rest⟩
+
+end
+end v13_kernel

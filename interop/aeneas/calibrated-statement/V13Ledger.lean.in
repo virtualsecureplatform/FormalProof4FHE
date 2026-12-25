@@ -1,0 +1,150 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit Expr book)
+open WhirStageWeights (Fits usable fits_le)
+open WhirGateBalance (balanced)
+open lift_budget
+noncomputable section
+
+variable {n m k : ℕ} (c : Circuit n m k) (mem : Memory)
+
+private theorem gateLast (gates : Slice lanes.Gate) (len : gates.val.length = m+1) :
+    ∃ i, Slice.len gates - 1#usize = ok i ∧ i.val = m := by
+  obtain ⟨i,ei,vi,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := Slice.len gates)
+    (y := 1#usize) (by change 1 ≤ gates.val.length; omega))
+  change i.val = gates.val.length - 1 at vi
+  exact ⟨i,ei,by omega⟩
+
+theorem gateRowExact (gates : Slice lanes.Gate) (rep : GatesRep c gates) (scratch : AuxWords) :
+    lanes.gate_row (bankMemory mem 32768#usize) gates scratch =
+      ok (true,bankMemory (balanced c mem) 32768#usize) := by
+  obtain ⟨i,ei,vi⟩ := gateLast gates rep.1
+  have lt : i.val < gates.val.length := by rw [rep.1,vi]; omega
+  obtain ⟨g,eg,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gates i lt)
+  obtain ⟨r,read,matchGate⟩ := rep.2 (Fin.last m)
+  change gates.val[m]? = some r at read
+  rw [← vi,List.getElem?_eq_getElem lt,Option.some.injEq] at read
+  rw [read] at eg
+  obtain ⟨off,last,ho,hl,run,_⟩ := balanceGateBank c mem
+  have same : r.offset = off := UScalar.eq_of_val_eq (matchGate.2.2.trans ho.symm)
+  have pos : i = last := UScalar.eq_of_val_eq (vi.trans hl.symm)
+  rw [← same,← pos] at run
+  simp only [lanes.gate_row,rawGatesBank c mem gates rep scratch,bind_tc_ok,ite_true,ei,eg,run]
+
+structure LedgerSizes : Prop where
+  count : n ≤ Usize.max
+  terms : ∀ i, (c.equations i).gate.length ≤ Usize.max
+
+def ledgerExpr (i : Fin n) : Expr := ⟨0,(c.equations i).gate⟩
+
+private theorem ledgerFits (i : Fin n) : Fits usable (ledgerExpr c i).terms :=
+  fits_le ((Nat.mul_le_mul_right 4 c.padded).trans c.capacity) (c.gate i)
+
+def ledgerWords (sizes : LedgerSizes c) : Slice lanes.GateExpr :=
+  ⟨List.ofFn (fun i => gateExprWords (ledgerExpr c i) (ledgerFits c i) (sizes.terms i)),
+    by rw [List.length_ofFn]; exact sizes.count⟩
+
+def ledgerTerm (i : ℕ) : K :=
+  if h : i < n then WhirOtp.eval mem (c.equations ⟨i,h⟩).gate else 0
+
+def ledgerLength (i : ℕ) : ℕ :=
+  if h : i < n then (c.equations ⟨i,h⟩).gate.length else 0
+
+private theorem decodeGateWord (x : K) : fromColumn (bankCell x) = x := by
+  rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
+
+section
+variable (row : AuxWords) (eqs : Slice lanes.GateExpr) (lin : Four)
+
+/-- Each continuing iteration evaluates one sparse expression before its
+quartic multiply-add. Count both loops on the same execution. -/
+inductive LedgerPath : Four → Usize → Four → ℕ → ℕ → Prop
+  | stop {acc i} (halt : lanes.gate_ledger_loop.body row eqs lin acc i = ok (done (some acc))) :
+      LedgerPath acc i acc 0 0
+  | more {acc i next j out e value count terms work}
+      (step : lanes.gate_ledger_loop.body row eqs lin acc i = ok (cont (next,j)))
+      (read : Slice.index_usize eqs j = ok e)
+      (inner : AffinePath row e.terms e.«constant» 0#usize value terms)
+      (tail : LedgerPath next j out count work) :
+      LedgerPath acc i out (count+1) (work+terms)
+
+theorem ledgerPathRun {acc i out count work} (path : LedgerPath row eqs lin acc i out count work) :
+    lanes.gate_ledger_loop row eqs lin acc i = ok (some out) := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_ledger_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ _ _ ih =>
+    unfold lanes.gate_ledger_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+end
+
+variable (sizes : LedgerSizes c) (row : AuxWords) (z : K)
+
+private theorem ledgerLoop (valid : HistogramRow row mem)
+    (acc : Four) (i : Usize) (le : i.val ≤ n) :
+    ∃ out, LedgerPath row (ledgerWords c sizes) (bankCell z) acc i out i.val
+        (∑ j ∈ Finset.range i.val, ledgerLength c j) ∧
+      fromColumn out = z^i.val * fromColumn acc +
+        ∑ j ∈ Finset.range i.val, z^j * ledgerTerm c mem j := by
+  induction rem : i.val generalizing i acc with
+  | zero =>
+    simp only [Finset.range_zero,Finset.sum_empty,pow_zero,one_mul,add_zero]
+    refine ⟨acc,.stop ?_,rfl⟩
+    have stop : ¬ i > 0#usize := by change ¬ i.val > 0; omega
+    simp only [lanes.gate_ledger_loop.body,ite_eq_right stop]
+  | succ t ih =>
+    obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i)
+      (y := 1#usize) (by change 1 ≤ i.val; omega))
+    change j.val = i.val - 1 at vj
+    have idx : j.val = t := by omega
+    have lt : j.val < n := by omega
+    let u : Fin n := ⟨j.val,lt⟩
+    let e := gateExprWords (ledgerExpr c u) (ledgerFits c u) (sizes.terms u)
+    have read : Slice.index_usize (ledgerWords c sizes) j = ok e := by
+      obtain ⟨g,run,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec (ledgerWords c sizes) j
+        (by simp only [Slice.length,ledgerWords,List.length_ofFn]; exact lt))
+      rw [run]
+      simp only [ledgerWords,List.getElem_ofFn,e,u]
+    obtain ⟨value,ev,path,hv⟩ := gateAffineExact row mem valid e (ledgerExpr c u)
+      (gateExprWordsExact _ (ledgerFits c u) (sizes.terms u)) (ledgerFits c u)
+    have val : fromColumn value = ledgerTerm c mem j.val := by
+      rw [hv,WhirGateLayout.affine,ledgerTerm,dite_eq_left lt]
+      exact zero_add _
+    let next := bankCell (z * fromColumn acc + ledgerTerm c mem j.val)
+    obtain ⟨out,tail,post⟩ := ih next j lt.le idx
+    rw [Finset.sum_range_succ,Finset.sum_range_succ,← idx,ledgerLength,dite_eq_left lt]
+    refine ⟨out,.more (next := next) ?_ read path ?_,?_⟩
+    · have pos : i > 0#usize := by change i.val > 0; omega
+      simp only [lanes.gate_ledger_loop.body,ite_eq_left pos,ej,read,ev,bind_tc_ok,
+        gateProductExact,decodeGateWord,val,next]
+    · rw [idx]; exact tail
+    · rw [post]
+      simp only [next,decodeGateWord,idx,pow_succ]
+      ring
+
+theorem gateLedgerExact (valid : HistogramRow row mem) :
+    ∃ out, lanes.gate_ledger row (ledgerWords c sizes) (bankCell z) = ok (some out) ∧
+      LedgerPath row (ledgerWords c sizes) (bankCell z) emptyColumn (Slice.len (ledgerWords c sizes))
+        out n (∑ j ∈ Finset.range n, ledgerLength c j) ∧
+      fromColumn out = ∑ j ∈ Finset.range n, z^j * ledgerTerm c mem j := by
+  have len : (Slice.len (ledgerWords c sizes)).val = n := by
+    change (ledgerWords c sizes).val.length = n
+    exact List.length_ofFn
+  have init : cellField emptyColumn = 0 := by
+    funext j
+    have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : NativeFields.Goldilocks) = 0; simp
+    fin_cases j <;> exact zero
+  obtain ⟨out,path,post⟩ := ledgerLoop c mem sizes row z valid emptyColumn _ len.le
+  have run := ledgerPathRun _ _ _ path
+  rw [len] at path post
+  rw [show fromColumn emptyColumn = 0 by rw [fromColumn,init,map_zero],mul_zero,zero_add] at post
+  exact ⟨out,run,path,post⟩
+
+end
+end v13_kernel

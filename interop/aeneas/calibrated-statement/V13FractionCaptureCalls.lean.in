@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log)
+open WhirHonestFourRoots (Roots)
+open WhirHonestPhaseReplay (exec)
+open WhirHonestAdaptivePlan (value)
+noncomputable section
+
+def putObservation (x : ReplyTape) : Observation → Result (Option ReplyTape)
+  | .start msg => do
+    if h : msg.length < 2 ^ UScalarTy.Usize.numBits then
+      let next ← x.request (Usize.ofNatCore msg.length h)
+      return some next
+    else return none
+  | .output _ _ b => do
+    if h : b.length < 2 ^ UScalarTy.Usize.numBits then
+      let n := Usize.ofNatCore b.length h
+      let next ← x.read (octetArray n b (by simp [n]))
+      return some next
+    else return none
+
+  | .hash _ _ => ok none
+
+theorem putStart {x y : ReplyTape} {msg : Input} (n : Usize)
+    (size : n.val = msg.length) (run : x.request n = ok y) :
+    putObservation x (.start msg) = ok (some y) := by
+  have okLen : msg.length < 2 ^ UScalarTy.Usize.numBits := size ▸ n.hBounds
+  have idx : Usize.ofNatCore msg.length okLen = n := UScalar.eq_of_val_eq (by simp [size])
+  simp only [putObservation,dite_eq_left okLen,idx,run,bind_tc_ok]
+  rfl
+
+theorem putOutput {x y : ReplyTape} {msg b : Input} {off : ℕ} {N : Usize}
+    (data : Array U8 N) (bytes : octets data.val = b) (run : x.read data = ok y) :
+    putObservation x (.output msg off b) = ok (some y) := by
+  have bytesLen : b.length = N.val := by rw [← bytes,octets,List.length_map,data.length_eq]
+  have okLen : b.length < 2 ^ UScalarTy.Usize.numBits := bytesLen.symm ▸ N.hBounds
+  have idx : Usize.ofNatCore b.length okLen = N := UScalar.eq_of_val_eq (by simp [bytesLen])
+  have same : octetArray N b bytesLen = data := by
+    apply Subtype.ext
+    exact octetsInj ((octetArrayExact _ _ _).trans bytes.symm)
+  subst N
+  simp only [putObservation,dite_eq_left okLen,same,run,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

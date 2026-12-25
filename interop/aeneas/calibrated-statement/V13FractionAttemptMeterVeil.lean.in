@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+theorem newPlanSize {row cross mid suffix : Vec U8} {k : Usize}
+    (h : VeilPlan.new bank (.Gamma row cross mid suffix k) source = ok (some cur)) :
+    planDraws cur.stage = k.val + 4 := by
+  unfold VeilPlan.new at h
+  dsimp only at h
+  split at h
+  · cases h
+  cases h
+  rfl
+
+def chargedVeil : Charged (planDraws stage • unitLimit .scalar) (Option SampledStage) :=
+  match stage with
+  | .Gamma r c w b k =>
+    Charged.after (stage_copy (Vec.deref r)) fun row =>
+    Charged.after (stage_copy (Vec.deref c)) fun cross =>
+    Charged.after (stage_copy (Vec.deref w)) fun mid =>
+    Charged.after (stage_copy (Vec.deref b)) fun suffix =>
+    Charged.afterSome (VeilPlan.new bank (.Gamma row cross mid suffix k) source) fun p call =>
+      Charged.reserve _ (chargedChain live bank d desc input p)
+        (by rw [newPlanSize bank source call]; exact le_rfl)
+  | .Beta .. => Charged.liftRun (ok none) _
+  | .Rows .. => Charged.liftRun (ok none) _
+  | .Second => Charged.liftRun (ok none) _
+  | .Done => Charged.liftRun (ok none) _
+
+theorem chargedVeilRun :
+    (chargedVeil live bank d desc input stage source).run =
+      live_veil live bank d input desc stage source := by
+  cases stage <;> try rfl
+  simp only [chargedVeil,Charged.after,Charged.reserve,Charged.step,Charged.liftRun,live_veil]
+  iterate 4
+    apply stepEq
+    intro v _
+  rw [Charged.afterSomeRun (go := live_chain live (VeilPlan.Insts.V13_kernelDrawPlan bank)
+    d input desc)]
+  · apply stepEq
+    rintro (_|_) _ <;> rfl
+  · intro t _
+    exact chargedChainRun _ _ _ _ _ _
+
+end
+end v13_kernel

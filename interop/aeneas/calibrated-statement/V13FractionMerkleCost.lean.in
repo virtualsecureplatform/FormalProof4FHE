@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open NativeFields (Goldilocks)
+open WhirJointSource (Values)
+
+variable {fft : FFTDispatch} {kind : Tree} {v : Values rows}
+    {matrix : Slice (Vec Goldilocks)} {seed : merkle.Prefix D} {ctx root : Digest}
+
+theorem EncodedRows.receipt (h : EncodedRows fft kind v matrix)
+    (batch : RowBatch) (schedule : batch.dispatch = fft)
+    (input : ∀ j : Fin rows, batch.input kind j.val = v j) :
+    ∃ (small : rows ≤ Usize.max) (f : Fin rows → Fin (2^treeBits kind) → Goldilocks),
+      matrix = encodedMatrix small (fftCapacity (treeBitsFit kind)) f ∧
+      ∀ j, runRow (batch.dispatch kind j.val) (treeBits kind - 2) (treeBits kind)
+        (Nat.sub_le _ _) (treeBitsFit kind) (batch.input kind j.val) =
+          ok (f j,rowCharge batch kind j.val) := by
+  obtain ⟨d,n,fit,bits,small,f,slots,width,eq,_,same,call,_⟩ := h
+  subst eq
+  have sub : d = treeBits kind - 2 := by omega
+  subst d
+  refine ⟨small,f,same,?_⟩
+  intro j
+  simp only [rowCharge,schedule,input j,call j]
+
+/-- The slot counts in the transform report come from the very rows
+    whose bytes were committed. The hash tariff can count calls,
+    absorbed bytes or padded blocks. -/
+def ChargedTree {D : Type} (ops : ForkOracle D) (seed : merkle.Prefix D)
+    (domain : D) (batch : RowBatch) (kind : Tree) (ctx root : Digest) :=
+  ∃ (small : (dimensions kind).2.1 ≤ Usize.max)
+      (f : Fin (dimensions kind).2.1 → Fin (2^treeBits kind) → Goldilocks),
+    (∀ j, runRow (batch.dispatch kind j.val) (treeBits kind - 2) (treeBits kind)
+      (Nat.sub_le _ _) (treeBitsFit kind) (batch.input kind j.val) =
+        ok (f j,rowCharge batch kind j.val)) ∧
+    ∃ h r s tag leaves joins, geometry kind = ok (h,r,s,tag) ∧
+      MatrixPass ops seed domain ctx
+        (encodedMatrix small (fftCapacity (treeBitsFit kind)) f) h r s tag leaves root joins ∧
+      ∀ (price : ℕ → ℕ) (domainBytes : ℕ),
+        2^h.val * price (domainBytes + 68 + (16 + 8 * (r.val*s.val))) +
+          joins * price (domainBytes + 134) = treeCost price domainBytes kind
+
+theorem TransformedTree.charged {values : Values (dimensions kind).2.1}
+    (h : TransformedTree fft kind values ops seed domain ctx root)
+    (batch : RowBatch) (schedule : batch.dispatch = fft)
+    (input : ∀ j, batch.input kind j.val = values j) :
+    ChargedTree ops seed domain batch kind ctx root := by
+  obtain ⟨m,encoded,path⟩ := h
+  obtain ⟨small,f,rfl,actual⟩ := encoded.receipt batch schedule input
+  exact ⟨small,f,actual,path.charged⟩
+
+end
+end v13_kernel

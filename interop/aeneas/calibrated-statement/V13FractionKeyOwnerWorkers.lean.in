@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+open key_setup (Owner Admission)
+noncomputable section
+
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (engine : ProductEngine built cpu) {pk : Key}
+    (blind switch : Slice ProductPair) {bs sw : Slice ProductPair}
+    {P D : Type} (owner : Owner P U64 D)
+/-- The deterministic result of the two disjoint row maps. The fallback
+is unreachable because admission checks the dimensions first. -/
+def keyWorkers : Result (Slice ProductPair × Slice ProductPair) := by
+  classical
+  exact if h : key_setup.dimensions blind switch = ok true then
+    let witness := keyInitialized built cpu engine h
+    ok (witness.choose,witness.choose_spec.choose)
+  else ok (blind,switch)
+
+theorem PreparedKey.workerResult (ready : PreparedKey built cpu engine pk blind switch bs sw) :
+    keyWorkers built cpu engine blind switch = ok (bs,sw) := by
+  have read : CoefficientKey pk blind switch := ⟨ready.rotation.start,ready.switching.start⟩
+  rw [← read.exact] at ready
+  have h := keyInitialized built cpu engine ready.accepted
+  have proof : PreparedKey built cpu engine (coefficientKey blind switch)
+      blind switch h.choose h.choose_spec.choose := h.choose_spec.choose_spec
+  obtain ⟨left,right⟩ := ready.fixed built cpu engine proof
+  unfold keyWorkers
+  rw [dite_eq_left ready.accepted]
+  exact congrArg Result.ok (Prod.ext left right)
+
+theorem keyWorkersSchedule (read : CoefficientKey pk blind switch)
+    (a : List (Fin 11648)) (b : List (Fin 13)) (ha : a.Perm (List.finRange 11648))
+    (hb : b.Perm (List.finRange 13)) :
+    keyWorkers built cpu engine blind switch = ok (bs,sw) ↔
+      PrepareRun built cpu engine (flatControl pk) a blind bs ∧
+      PrepareRun built cpu engine (flatSwitch pk) b switch sw := by
+  obtain ⟨l,r,ready⟩ := read.prepare built cpu engine
+  rw [ready.workerResult built cpu engine]
+  constructor
+  · intro h
+    obtain ⟨e,f⟩ := Prod.mk.inj (Result.ok.inj h)
+    rw [← e,← f]
+    exact ⟨ready.rotation.order a ha,ready.switching.order b hb⟩
+  rintro ⟨x,y⟩
+  rw [ready.rotation.same built cpu engine a ha x, ready.switching.same built cpu engine b hb y]
+end
+end v13_kernel

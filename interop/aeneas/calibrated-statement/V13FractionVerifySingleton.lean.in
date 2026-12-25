@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+theorem installedRootOrder :
+    whir_roots f = ok (orderedRoots f) := rfl
+
+def SingleRow (r : AuthHash) (d : body.Descriptor) :=
+  descriptorRep.read d = ⟨hashRep.read r,0,1⟩
+
+theorem singletonFields (r : AuthHash) (d : body.Descriptor) :
+    SingleRow r d ↔ d.slot = 0#u32 ∧ d.count = 1#u32 ∧ hashRep.read d.tree = hashRep.read r := by
+  constructor
+  · intro h
+    have slot := congrArg WhirMultiProof.Descriptor.slot h
+    have cnt := congrArg WhirMultiProof.Descriptor.count h
+    refine ⟨UScalar.eq_of_val_eq (congrArg Fin.val slot),UScalar.eq_of_val_eq (congrArg Fin.val cnt),
+      congrArg WhirMultiProof.Descriptor.tree h⟩
+  · rintro ⟨s,t,e⟩
+    change WhirMultiProof.Descriptor.mk (hashRep.read d.tree) (indexRep.read d.slot)
+      (indexRep.read d.count) = _
+    rw [e,s,t]
+    rfl
+
+theorem singletonRead (r : AuthHash) (d : body.Descriptor) :
+    whir_singleton r d = ok (flag (SingleRow r d)) := by
+  rw [whir_singleton,singletonFields]
+  by_cases s : d.slot = 0#u32
+  · by_cases t : d.count = 1#u32
+    · simp only [s,t,ite_true,lift,bind_tc_ok,hashEqual,true_and]
+    · simp only [s,t,ite_false,ite_true,false_and,true_and,flagNo (P := False) (fun h => h)]
+  · simp only [s,ite_false,false_and,flagNo (P := False) (fun h => h)]
+
+end
+end v13_kernel

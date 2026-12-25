@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+structure PostedBatch where
+  claims : RecordedClaims
+  result : BatchResult
+  values : Square
+
+structure SharedColumn where
+  job : RecordedClaims
+  root : Digest
+  shared : SharedResult
+
+def RecordedClaims.mask (x : RecordedClaims) :=
+  bankMemory x.installed.data.mask 131072#usize
+
+def batchRecorded (x : RecordedClaims × OpenResult) : Result (Option PostedBatch) := do
+  let values ← installedClaims (x.1.installed.words 0) x.1.bl x.1.dr x.2
+  let some result ← installedBatch x.1.mask x.1.br x.1.ks (some x.2) | ok none
+  return some ⟨x.1,result,values⟩
+
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+def maskRecorded (x : PostedBatch) : Result (PostedBatch × Digest) :=
+  ok (x,maskTree w tmp.mask x.claims.installed.data.mask)
+
+def etaRecorded (x : PostedBatch × Digest) : Result (Option SharedColumn) := do
+  let b := x.1
+  let some u ← sendEta (E).live (E).domain (E).desc b.claims.installed.finish x.2
+    b.values b.result | ok none
+  return some ⟨b.claims,x.2,u⟩
+
+def mixRecorded (x : SharedColumn) : Result (Option (SharedColumn × SumState)) := do
+  let some state ← installedMix x.job.installed.words x.job.mask x.shared | ok none
+  return some (x,state)
+
+end
+end v13_kernel

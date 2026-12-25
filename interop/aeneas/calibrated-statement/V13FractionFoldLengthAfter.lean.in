@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {b k d t : ℕ} (driver : WhirDriver D S)
+    {w : World} (shape : RoundShape b k d t)
+    {src : SumState} {packet : QuadPacket k} {start finish : U8}
+theorem sampledLength {root : PackedRoot k} {point : PackedPoint k}
+    (run : pointPacked driver shape root = ok (some point)) :
+    point.point.dst.size = root.checks.dst.size := by
+  obtain ⟨_|o,draw,out⟩ := (returnedBind ..).mp run
+  · cases out
+  cases out
+  obtain ⟨_|⟨post,x,used⟩,_,eval⟩ := (returnedBind ..).mp draw
+  · cases eval
+  obtain ⟨⟨_|y,row⟩,_,cursor⟩ := (returnedBind ..).mp eval
+  · cases cursor
+  obtain ⟨c,_,trials⟩ := (returnedBind ..).mp cursor
+  obtain ⟨t,_,last⟩ := (returnedBind ..).mp trials
+  cases last
+  rfl
+
+theorem middleLength {shift : PackedShift k shape.T}
+    (size : src.size.val = 2^k * 2^d)
+    (run : guardedMiddle driver w src shape start finish = ok (some shift)) :
+    shift.state.size.val = 2^d := by
+  obtain ⟨_|z,packed,rest⟩ := (returnedBind ..).mp run
+  · cases rest
+  obtain ⟨root,rootEq,post⟩ := (returnedBind ..).mp rest
+  cases rootEq
+  obtain ⟨_|o,draw,search⟩ := (returnedBind ..).mp post
+  · cases search
+  obtain ⟨_|nonce,mine,read⟩ := (returnedBind ..).mp search
+  · cases read
+  obtain ⟨_|r,reply,last⟩ := (returnedBind ..).mp read
+  · cases last
+  rw [shiftLength driver shape last,replyNonce shape driver reply,minedPoint driver mine,
+    sampledLength driver shape draw]
+  exact packetLength driver shape size packed
+end
+end v13_kernel

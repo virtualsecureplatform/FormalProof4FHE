@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirJointQueries (seedPhase)
+open WhirNativeFractionSearch (Search)
+open WhirProofRounds (request afterPoint)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirSharedSumcheck (State folds)
+open WhirOodBinding (Edge put)
+open WhirCosetEvaluation (value)
+open WhirClaimWords (encode)
+open WhirProofLoop (post challenges advance)
+open WhirNativeFractionQuadReplay (Replay resultingRow)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionExchangeReady (Completed)
+open WhirHonestMining (cap)
+variable {U V : Type} {q b k d t g : ℕ} (edge : Edge U V q b k d t g)
+    (grind : g = 18) (pr : edge.profile = profile) (w : World) (r : ℕ) (s : State K)
+    (a : ℕ → K) (pre : Input) (root : (ℕ → K) → OracleProgram.Program Digest)
+    (commit : (ℕ → K) → Digest) (o : WhirHonestExecute.Result k) (digest : Digest)
+    (u : OodPacket) (id : U64) {T : Usize} (locs : Array Usize T) (gamma : Gamma)
+    (height : ℕ) (quads points attempts shifts : SeedLog)
+local notation "Source" => folds (List.ofFn (challenges (Prod.snd o))) a
+local notation "Next" => advance k (Prod.fst o) (Prod.snd o) (put s a)
+local notation "Start" => post k (Prod.snd o) pre
+local notation "X" => nonceOf id
+local notation "E" => preSearch u
+local notation "Q" => queries w E X b t
+
+structure StageMatch (res : WhirHonestStage.Result k) : Prop where
+  replay : ∃ hashes : SeedLog, hashes.length = 2^(height+1)-1 ∧
+    Completed edge w r s a pre root commit res
+      (quads ++ (hashes ++ (points ++ (prover w E X t attempts ++ shifts))))
+      (points ++ (WhirNativeFractionCosets.verifier w E X t ++ shifts))
+  checks : res.stage.checks = o.1
+  trace : res.out.trace = o.2
+  tree : res.stage.msg.nextRoot = digest
+  nonce : res.stage.msg.nonce = X
+  point : u.point = bankCell res.out.reply.z
+  evaluation : u.evaluation = bankCell (value d Source res.out.reply.z)
+  encoded : res.stage.msg.ood = encode (value d Source res.out.reply.z) (fun _ => false)
+  ordered : locs.val.map UScalar.val = res.out.reply.queries.ordered
+  shift : gamma.point = bankCell res.out.reply.gamma
+  post : octets gamma.post.val = res.out.reply.post
+
+set_option maxHeartbeats 67500 in
+include grind pr in
+theorem stageSuccess (p : SumState)
+    (ready : Replay w r (put s a) 0 pre o quads)
+    (issued : ∃ hashes : SeedLog, Run w (WhirProofRounds.request (root Source)) digest hashes ∧
+      hashes.length = 2^(height+1)-1)
+    (agrees : ∀ x, WhirHonestAdaptivePlan.value (root x) w = commit x)
+    (path : PointPath w r digest Next p d Start p.trials.val (some u) points)
+    (search : Search w (seedPhase E w).run.1 (cap 18 267) 0 (some X) attempts)
+    (ordered : locs.val.map UScalar.val = (Q).ordered)
+    (shift : GammaPath w (Q).post.input u.dst.trials.val (some gamma) shifts) :
+    ∃ res, StageMatch edge w r s a pre root commit o digest u id locs gamma
+      height quads points attempts shifts res := by
+  obtain ⟨hashes,hroot,len⟩ := issued
+  cases path with
+  | @full _ _ z afterZ _ draw _ _ _ data =>
+    have row : (Next).row = Source := resultingRow (put s a) o
+    have same : E = evaluated r digest d Source z afterZ := by
+      rw [preSearch,data.active.afterDraw,row]
+      rfl
+    have ev := data.evaluation
+    rw [row] at ev
+    rw [same] at search ordered shift
+    cases shift with
+    | @full _ x _ _ read pt _ _ _ _ =>
+      have run := WhirNativeFractionExchangeReady.direct edge grind pr w r s a pre root commit
+        o digest z afterZ X x (octets gamma.post.val) ready hroot agrees draw search read
+      let out : WhirHonestStage.Result k :=
+        ⟨⟨o.1,⟨digest,encode (value d Source z) (fun _ => false),X⟩⟩,
+          ⟨o.2,⟨z,queries w (evaluated r digest d Source z afterZ) X b t,
+            x,octets gamma.post.val⟩⟩⟩
+      refine ⟨out,⟨hashes,len,?_⟩,rfl,rfl,rfl,rfl,data.point,ev,rfl,ordered,pt,rfl⟩
+      rw [same]
+      exact run
+
+end
+end v13_kernel

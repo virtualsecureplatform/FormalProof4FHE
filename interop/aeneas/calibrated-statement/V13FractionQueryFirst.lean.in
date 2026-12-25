@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirSharedSumcheck (folds)
+open WhirProofLoop (post advance challenges)
+variable (fft : MaskFFT) (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (p : QuadPacket 2) (trials : ℕ) (ls : SeedLog)
+    (bill : SenderBill) (before : ℕ) (o : WhirHonestExecute.Result 2)
+local notation "Initial" => put (state0 st) (row0 st)
+local notation "Next" => advance 2 (Prod.fst o) (Prod.snd o) Initial
+local notation "Start" => post 2 (Prod.snd o) (WhirHonestChain.Setup.pre st)
+local notation "Pay" => SenderBill.join (SenderBill.join bill (SenderBill.draws ls))
+  (SenderBill.trees w (firstTree c ref st o))
+
+open NativeTranscript (Transcript)
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {challenge : ChallengeOracle D} (byteSpec : ChallengeSpec challenge domain (shared w))
+    (u : OodPacket) (log : SeedLog)
+local notation "Prior" => SenderBill.join Pay (SenderBill.draws log)
+
+def preSearch (u : OodPacket) : Transcript := ⟨octets u.dst.post.val,profile⟩
+
+structure FirstMine (post : Vec U8) (seed : Array U8 32#usize)
+    (out : Option U64) (queries : SeedLog) : Prop where
+  prefixRun : FirstPointEvidence (ops := ops) (domain := domain) (w := w) (desc := desc)
+    fft c ref st p trials ls bill before o (some u) log
+  mined : PowRun (ops := challenge) (domain := domain) (w := w) (fork := fork)
+    (preSearch u) u.dst.post post seed out queries
+  price : FirstMinePrice ((Prior).join (mineBill (preSearch u) queries))
+    (before+u.dst.trials.val) queries
+  length : post.val.length = 46229
+  test : ∀ id, out = some id → pow_valid fork domain seed id = ok true
+
+include access byteSpec in
+theorem registeredMine (got : FirstPointEvidence (ops := ops) (domain := domain) (w := w) (desc := desc)
+    fft c ref st p trials ls bill before o (some u) log) :
+    ∃ post seed out queries, FirstMine (ops := ops) (domain := domain) (w := w) (desc := desc)
+      fft c ref st p trials ls bill before o (fork := fork) (challenge := challenge)
+      u log post seed out queries := by
+  obtain ⟨len,_,fee⟩ := got.charge.full _ rfl
+  obtain ⟨post,seed,out,queries,paid⟩ := whirMine access byteSpec (preSearch u) u.dst.post
+    rfl (by rw [len]; scalar_tac)
+  have size : (preSearch u).input.length = 46123 := by
+    rw [preSearch,octets,List.length_map,len]
+  have total := paid.price1 seed (preSearch u) u.dst.post size got.charge.calls got.charge.received fee
+  refine ⟨post,seed,out,queries,got,paid,total,?_,fun _ eq =>
+    PowRun.test access seed (preSearch u) u.dst.post paid eq⟩
+  rw [paid.start.size,size]
+
+end
+end v13_kernel

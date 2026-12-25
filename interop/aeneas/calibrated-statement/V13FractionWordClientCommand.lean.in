@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+
+open retained (RegisteredSubmission)
+variable (raw : Inputs) (inputs : retained.Pair)
+    (sub : RegisteredSubmission)
+local notation "Real" => Backend.Blanket submissionView
+    (spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+      (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c)))
+
+variable {T D Q W V : Type} (reg : retained.Registry T Pair D V)
+local notation "Words" => Client (List Bytes32) retained.Pair Packet
+
+local notation "DB" => spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c))
+variable (y : Client (List Bytes32) retained.Pair Packet)
+inductive PublicCall where
+  | typed (action : Command retained.Pair RegisteredSubmission)
+  | bytes (request : Submitted)
+
+def wordCall : PublicCall :=
+  match cmd with
+  | .Register p => .typed (.Register (pack p))
+  | .Submit (.typed a) => .typed (.Submit a.typedSubmission)
+  | .Submit (.encoded a) => .bytes a
+
+def PublicCall.project (call : PublicCall) : Cmd ClientRequest :=
+  match call with
+  | .typed (.Register p) => .Register (unpack p)
+  | .typed (.Submit q) => .Submit (.typed q.service)
+  | .bytes a => .Submit (.encoded a)
+
+def PublicCall.available (call : PublicCall) : Prop :=
+  match call with
+  | .typed (.Register p) => retained.Pair.new p = ok (some p)
+  | _ => True
+
+theorem wordCallValid : (wordCall cmd).available ∧ (wordCall cmd).project = cmd := by
+  rcases cmd with p|(_|_)
+  · exact ⟨(pairConstructorPacked p).1,congrArg Command.Register (roundtrip p)⟩
+  · exact ⟨trivial,rfl⟩
+  · exact ⟨trivial,rfl⟩
+
+theorem PublicCall.recover {call : PublicCall} (okCall : call.available) :
+    wordCall call.project = call := by
+  rcases call with (p|q)|v
+  · have valid := ((pairConstructorSome _).mp okCall).1
+    exact congrArg (fun i => PublicCall.typed (.Register i)) (pairRepack p valid)
+  · rfl
+  · rfl
+
+def ServiceConfig.runPublic (action : PublicCall) :
+    Result (Option (control.Response Packet) × Words) :=
+  let server := wordRegistry (DB)
+  match action with
+  | .typed msg => Client.execute saltSupply (Backend.Blanket submissionView server)
+      y c.trusted j msg
+  | .bytes msg => Client.submit saltSupply (BackendTPDSubmitted.Blanket server)
+      y c.trusted j msg
+end
+end v13_kernel

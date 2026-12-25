@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open WhirForkCache (commits)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirConcreteV13Profile (aux)
+open WhirAuxFork (Parent)
+open WhirHonestCommitPlan (Gap)
+open TranscriptFrame (encodeMany)
+open WhirForkVerifier (Wire)
+open WhirHonestCompleteBody renaming body → strip
+
+open WhirHonestStreamDesign (Request)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestNativeDispatch (fill)
+open WhirHonestHeader (Header)
+open WhirHonestNativeMaskSend (submit)
+open InputIndexedOracle (World)
+
+open WhirConcreteV13Protocol (Pads job prove)
+open WhirDynamicScript (Slot)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend)
+open WhirHonestStreamDesign renaming Request → SentRequest
+local notation "OutAt" => nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p
+
+theorem submittedOutput (r : WhirHonestNativeSeed.Recipe) (w : World)
+    (h : WhirHonestHeader.Header) (mask : ℕ → K) (q : SentRequest)
+    (sent : submit t p.1 p.2 r w h mask = some q) :
+    (freeze q).claim = WhirDynamicBinding.statement t (job v p) OutAt := by
+  obtain ⟨f,_,rfl⟩ := Option.map_eq_some_iff.mp sent
+  have result : OutAt = WhirHonestNativeResult.output t p.1 p.2 := evaluationClaim t p built cpu
+  rw [result]
+  rfl
+
+end
+end v13_kernel

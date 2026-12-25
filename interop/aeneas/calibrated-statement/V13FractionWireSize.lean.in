@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wireBodySize (v : body.Body) (fit : (bodyBytes (bodyRep.read v)).length ≤ Usize.max) :
+    CountedSize (transport.body_size v) (bodyBytes (bodyRep.read v)).length := by
+  rw [wireCountedBody,countedBody] at fit ⊢
+  obtain ⟨a,ea,va⟩ := wireBaseSize v.proof.first_path (by omega)
+  obtain ⟨b,eb,vb⟩ := wireOpeningSize v.proof.second_path (by decide) (by omega)
+  obtain ⟨c,ec,vc⟩ := wireOpeningSize v.proof.third_path (by decide) (by omega)
+  obtain ⟨d,ed,vd⟩ := wireOpeningSize v.proof.last.opening (by decide) (by omega)
+  obtain ⟨s1,e1,v1⟩ := wirePlus (show (5674#usize).val = 5674 from rfl) va (by omega)
+  obtain ⟨s2,e2,v2⟩ := wirePlus v1 vb (by omega)
+  obtain ⟨s3,e3,v3⟩ := wirePlus v2 vc (by omega)
+  simp only [transport.body_size,transport.body_minimum,bind_tc_ok,ea,eb,ec,ed,e1,e2,e3]
+  exact wirePlus v3 vd fit
+
+theorem wireFieldsSize (v : body.Fields) (fit : (fieldsBytes v).length ≤ Usize.max) :
+    CountedSize (transport.fields_size v) (fieldsBytes v).length := by
+  have len : (fieldsBytes v).length =
+      8 + v.prefix.val.length + (bodyBytes (bodyRep.read v.body)).length := by
+    rw [registeredFields,registeredWire,List.length_append,List.length_append,littleEndian_length,
+      octets,List.length_map]
+    rfl
+  rw [len] at fit ⊢
+  obtain ⟨a,ea,va⟩ := wirePlus (show (8#usize).val = 8 from rfl)
+    (show (Vec.len v.prefix).val = v.prefix.val.length from rfl) (by omega)
+  obtain ⟨b,eb,vb⟩ := wireBodySize v.body (by omega)
+  simp only [transport.fields_size,bind_tc_ok,ea,eb]
+  exact wirePlus va vb fit
+
+end
+end v13_kernel

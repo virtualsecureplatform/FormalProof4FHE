@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+theorem prepareOutOfCache (past : db.len ≤ j) :
+    control.prepare maker acct slots db j first = ok (none,db,first) := by
+  unfold control.prepare
+  cases acct.stopped <;> simp only [Bool.false_eq_true,ite_false,ite_true,ge_iff_le,ite_eq_left past]
+
+theorem installOutOfCache (past : db.len ≤ j) :
+    retry.install maker acct slots db j policy first = ok ((none,first),db,policy) := by
+  rcases policy with _ | ⟨b,r,t⟩
+  · rw [unlimitedInstall,prepareOutOfCache _ _ _ _ _ _ past,bind_tc_ok]
+  rw [show some (retry.RetryLimit.mk b r t) = storedLimit b (Capped.mk t r first) from rfl]
+  change retry.install _ _ _ _ _ _ (Capped.mk t r first).inner = _
+  rw [retryInstallExact,prepareOutOfCache _ _ _ _ _ _ past,bind_tc_ok]
+  rfl
+
+theorem skippedStream (short : count ≤ j) :
+    retry.invoke maker acct slots db j policy (some count) first = ok ((none,first),db,policy) := by
+  simp only [retry.invoke,ge_iff_le,ite_eq_left short]
+
+theorem sharedStream :
+    retry.invoke maker acct slots db j policy none first =
+      retry.install maker acct slots db j policy first := rfl
+end
+end v13_kernel

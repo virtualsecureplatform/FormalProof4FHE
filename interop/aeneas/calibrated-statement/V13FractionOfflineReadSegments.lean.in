@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian lengthLimit takeBytes sized readSized
+  readSized_sized readSized_sound decodeAll)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {S : Type} {store : transport.Storage S} (storage : WireStorage store)
+    (s front data : Slice U8) (f : body.Fields)
+theorem splitFields
+    (cut : readSized (octets s.val) = some (octets front.val,octets data.val)) :
+    WholeFields s f ↔
+      (decodeAll (octets front.val)).isSome = true ∧
+      ownedVector front = f.prefix ∧ octets data.val = bodyBytes (bodyRep.read f.body) := by
+  rw [wholeFieldsIff,cut,Option.some.injEq,Prod.mk.injEq]
+  constructor
+  · rintro ⟨⟨left,right⟩,framed⟩
+    exact ⟨left.symm ▸ framed,Subtype.ext (octetsInj left),right⟩
+  · rintro ⟨framed,left,right⟩
+    have eq : octets front.val = octets f.prefix.val :=
+      congrArg (fun bytes : Vec U8 => octets bytes.val) left
+    exact ⟨⟨eq,right⟩,eq ▸ framed⟩
+
+include storage in
+theorem parsedSegments
+    (cut : readSized (octets s.val) = some (octets front.val,octets data.val)) :
+    Recognizes (parseSegments front data store) (WholeFields s) := by
+  obtain ⟨v,init,copy⟩ := offlinePrefix storage front
+  obtain ⟨x,run,spec⟩ := decodeBodyExact storage data
+  simp only [parseSegments,wireValidFrames,bind_tc_ok,init,run,copy]
+  split
+  next yes =>
+    cases x with
+    | none =>
+      apply Recognizes.no
+      intro f h
+      cases (spec f.body).mpr ((splitFields _ _ _ _ cut).mp h).2.2
+    | some z =>
+      refine ⟨some ⟨ownedVector front,z⟩,rfl,?_⟩
+      rintro ⟨p,b⟩
+      simp only [splitFields _ _ _ _ cut,yes,true_and,← spec,Option.some.injEq,body.Fields.mk.injEq]
+  next no =>
+    apply Recognizes.no
+    exact fun f h => no ((splitFields _ _ _ _ cut).mp h).1
+end
+end v13_kernel

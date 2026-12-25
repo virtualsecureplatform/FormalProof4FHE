@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+
+open scoped Classical
+variable {b : U128} {credit rem : U128} {flags : Fin n → Bool}
+    {cmd : Cmd ClientRequest} {m : Cmd ServiceRequest} {size : Option Usize}
+    {acct : Account} {pairs : List Pair} {verdict : Bool}
+local notation "Rows" => verifierSlots (ServiceConfig.small c) v
+local notation "Online" => Domain.Online (ServiceConfig.id c i) s
+local notation "Public" => Prod.snd (ServiceConfig.x c)
+local notation "OnlineWorld" => tape Public Online
+
+structure CheckTicket (n : ℕ) where
+  index : Fin n
+  pair : Pair
+  salt : Bytes32
+  packet : Packet
+  job : LocalJob
+  request : ServiceRequest
+
+def selectedTicket (db : Fin n → Option LocalJob) (x : ClientMemory) (j : Usize) :
+    Cmd ServiceRequest → Option (CheckTicket n)
+  | .Register _ => none
+  | .Submit req => do
+    if x.account.stopped then none else do
+      let _ ← x.account.balance.checked_sub 110580000000001#u128
+      if low : j.val < n then
+        let i : Fin n := ⟨j.val,low⟩
+        let (p,s,d) ← x.records.val[j.val]?.join
+        let e ← db i
+        if same_inputs (pack p) req.inputs = ok true then
+          some ⟨i,p,s,d,e,req⟩
+        else none
+      else none
+
+variable {ticket : CheckTicket n}
+
+def TicketReady (v : Fin n → Stored) (db : Fin n → Option LocalJob) (acct : Account)
+    (j : Usize) (m : Cmd ServiceRequest) (t : CheckTicket n) :=
+  acct.stopped = false ∧ (∃ left, acct.balance.checked_sub 110580000000001#u128 = some left) ∧
+    j.val = t.index.val ∧ m = .Submit t.request ∧
+    v t.index = some (t.pair,t.salt,t.packet) ∧ db t.index = some t.job ∧
+    same_inputs (pack t.pair) t.request.inputs = ok true
+
+theorem slotView {V : Type} (fit : n ≤ Usize.max) (slots : Fin n → Option V)
+    (eq : j.val = i.val) :
+    (verifierSlots fit slots).val[j.val]?.join = slots i := by
+  change (List.ofFn slots)[j.val]?.join = slots i
+  rw [eq,List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact i.isLt),List.getElem_ofFn]
+  rfl
+end
+end v13_kernel

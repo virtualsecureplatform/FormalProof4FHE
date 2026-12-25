@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+variable {limit : ℕ}
+theorem inputMiddle (stage : FoldStage shape tag) (rounds : k ≤ 3)
+    (small : src.post.val.length ≤ 72000) :
+    InputSpec (chargedMiddle shape eng src lo hi fits stage w) 80000
+      (OnValue (fun x => x.state.post.val.length ≤ 72000)) := by
+  have le : src.post.val.length + 1479*k + 1430 ≤ 80000 := by omega
+  unfold chargedMiddle
+  apply InputSpec.next (inputChecks eng src shape.r 0
+    (k := k) (budget := 80000) ((Nat.le_add_right _ _).trans le))
+  intro ch _ size
+  apply InputSpec.step (inputRoot shape eng stage ch)
+  intro root _ same
+  have room : root.checks.dst.post.val.length + 1430 ≤ 80000 := by rw [same,size]; exact le
+  apply InputSpec.next (inputPoint shape eng root room)
+  intro point _ _
+  apply InputSpec.next (inputNonce eng lo hi point)
+  intro nonce _ bounded
+  apply InputSpec.next (inputReply shape eng fits nonce bounded)
+  intro reply _ short
+  exact afterReply shape eng reply short
+
+theorem inputRemaining (x : FirstLive) (small : x.state.post.val.length ≤ 72000) :
+    InputSpec (chargedRemaining eng w x) 80000
+      (OnValue (fun r => r.third.state.post.val.length ≤ 72000)) := by
+  unfold chargedRemaining
+  apply InputSpec.next (inputMiddle shape2 eng x.state 3#u8 2#u8 (by decide) .second le_rfl small)
+  intro second _ le
+  apply InputSpec.last (inputMiddle shape3 eng second.state 2#u8 1#u8 (by decide) .third le_rfl le)
+  intro third _ short out eq
+  cases eq
+  exact short
+end
+end v13_kernel

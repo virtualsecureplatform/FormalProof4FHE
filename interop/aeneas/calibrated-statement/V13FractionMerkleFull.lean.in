@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+variable {tag : Input} {ctx : Digest} {matrix : Slice (Vec T)}
+
+/-- The old contents and the worker that owns them are immaterial.
+    The result also certifies the exact preimage after the cached header. -/
+theorem leafExtracted (read : ForkSpec ops domain (leafDomain w (tag ++ List.ofFn ctx)))
+    (i s : Usize) (hs : s.val = width)
+    (data : Fin rows → Fin width → Raw) (h : LeafColumn words matrix (i.val*width) data)
+    (index : i.val*width + width ≤ Usize.max)
+    (buf : Slice U8) (size : buf.val.length = 16 + 8 * (rows*width)) :
+    ∃ tail, merkle.leaf ops words domain matrix s i buf =
+      ok (baseArray (digest w (leafFrame tag ctx (trunc64 i.val) (trunc64 (rows*width))
+        (leafPayload data))),tail) ∧
+      tail.val.length = buf.val.length ∧
+      octets tail.val = TranscriptFrame.littleEndian 8 (trunc64 i.val).val ++
+        TranscriptFrame.littleEndian 8 (trunc64 (rows*width)).val ++ leafPayload data := by
+  have r : matrix.len.val = rows := h.size
+  have bound : buf.val.length ≤ Usize.max := buf.property
+  obtain ⟨n,mul,len⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := matrix.len) (y := s) (by rw [r,hs]; omega))
+  rw [r,hs] at len
+  obtain ⟨loc,count,header,offset,amount⟩ := leafExact (trunc64 i.val) (trunc64 (rows*width))
+  obtain ⟨a,b,start,init,put1,put2,lit,beginAt,bytes⟩ := leafStart buf loc count (by omega)
+  obtain ⟨base,prod,first⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := i) (y := s) (by rw [hs]; omega))
+  rw [hs] at first
+  obtain ⟨stop,add,endAt⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := base) (y := s) (by rw [first,hs]; exact index))
+  rw [hs] at endAt
+  obtain ⟨out,last,loopRun,same,doneAt,full⟩ :=
+    leafWriteAll data (show LeafColumn words matrix base.val data by rwa [first]) endAt
+      init start beginAt (lit.trans size)
+  rw [bytes] at full
+  have call := leafFinal read out _ _ _ _ _ header full
+  refine ⟨out,?_,same.trans lit,by rwa [← offset,← amount]⟩
+  simp only [merkle.leaf,lift,bind_tc_ok,leafCast,mul,len,header,put1,put2,prod,add,loopRun,
+    leafAllBytes out last doneAt,call]
+
+end
+end v13_kernel

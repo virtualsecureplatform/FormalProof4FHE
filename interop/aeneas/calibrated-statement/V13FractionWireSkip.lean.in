@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireSkip (s : Slice U8) :
+    (transport.skip_string s = ok none ∧ readSized (octets s.val) = none) ∨
+    ∃ t : Slice U8, transport.skip_string s = ok (some t) ∧
+      ∃ str, readSized (octets s.val) = some (str,octets t.val) := by
+  obtain ⟨y,e,_⟩ := (wireU64 boundedStore).total s
+  unfold transport.skip_string
+  change U64.Insts.V13_kernelTransportDecode.take
+    transport.Bounded.Insts.V13_kernelTransportStorage s = ok y at e
+  simp only [e,bind_tc_ok]
+  cases y with
+  | none => exact Or.inl ⟨rfl,wireCountNone s e⟩
+  | some v =>
+    obtain ⟨n,t⟩ := v
+    rw [wireCountSome s t n e]
+    have len : (UScalar.cast .U64 (Slice.len t)).val = t.val.length := wireSizeCast _
+    have bytes : (octets t.val).length = t.val.length := by rw [octets,List.length_map]
+    by_cases h : n.val ≤ t.val.length
+    · have bound : ¬ n > UScalar.cast .U64 (Slice.len t) :=
+        Nat.not_lt.mpr (h.trans_eq len.symm)
+      have size := wireCountVal n (h.trans t.property)
+      obtain ⟨a,b,cut,_,rest⟩ := splitCursor t (UScalar.cast .Usize n) (by rwa [size])
+      refine Or.inr ⟨b,?_,(octets t.val).take n.val,?_⟩
+      · simp only [lift,bind_tc_ok,ite_eq_right bound,cut]
+      · rw [takeBytes,bytes,ite_eq_left h,rest,size]
+        simp only [octets,List.map_drop]
+    · have too : n > UScalar.cast .U64 (Slice.len t) :=
+        show (UScalar.cast .U64 (Slice.len t)).val < n.val by rw [len];exact Nat.lt_of_not_ge h
+      exact Or.inl ⟨by simp only [lift,bind_tc_ok,ite_eq_left too],
+        by rw [takeBytes,bytes,ite_eq_right h]⟩
+
+end
+end v13_kernel

@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+inductive DirectAction (S : Type) where
+  | remote (action : RemoteAction S)
+  | prepare (index : Usize) (next : Option WireRequest → S)
+
+def DirectAction.project : DirectAction S → HostAction S
+  | .remote action => .client action.project
+  | .prepare i k => .prepare i (fun x => k (x.map ServiceRequest.publicFields))
+
+def projectHost (program : S → DirectAction S) (state : S) : HostAction S :=
+  (program state).project
+
+variable (program : S → DirectAction S) (call : DirectAction S)
+    (actual : DirectService T) (port : DirectPort T)
+
+def ServiceConfig.directStep : Result (Option S × DirectService T) :=
+  match call with
+  | .remote x => do
+    let entries ← Prepared.impl.entries actual.cache
+    let (reply,client) ← c.directClient ops x entries actual.client
+    ok (reply,⟨client,actual.cache,actual.prover⟩)
+  | .prepare index k => do
+    let ((out,inner),cache) ← port actual.cache actual.client index actual.prover
+    ok (some (k out),⟨actual.client,cache,inner⟩)
+
+def ServiceConfig.directRun : ℕ → S → DirectService T → Result (S × DirectService T)
+  | 0,state,s => ok (state,s)
+  | k+1,state,s => do
+    let (reply,mid) ← c.directStep ops (program state) s port
+    match reply with
+    | none => ok (state,mid)
+    | some next => ServiceConfig.directRun k next mid
+
+def ServiceConfig.directBegin : Result (S × DirectService T) := do
+  let entries ← Prepared.new StoredRecord width policy
+  let records ← Client.new retained.Pair Packet entropy width balance
+  c.directRun ops program port fuel state ⟨records,entries,initial⟩
+end
+end v13_kernel

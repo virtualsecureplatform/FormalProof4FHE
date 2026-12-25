@@ -16,10 +16,10 @@ open NativeMerkleShapeFamily (Tag Height shape)
 abbrev Spec := CheckpointExecution.Spec unifSpec Tag Input Digest
 abbrev Ledger := NativeParentLedger.State
 
-def erase : QueryImpl Spec (OracleComp Spec) := fun query => match query with
+def erase : QueryImpl Spec (OracleComp Spec) := ⟨fun query => match query with
   | .inl privateQuery => liftM (Spec.query (.inl privateQuery))
   | .inr (.inl hashQuery) => liftM (Spec.query (.inr (.inl hashQuery)))
-  | .inr (.inr _) => pure ()
+  | .inr (.inr _) => pure ()⟩
 
 theorem erase_byte (key : NativeShakeCache.Key) (cache : NativeShakeCache.Cache) :
     simulateQ erase ((NativeShakeCache.byte (Cfg := Tag) key).run cache) =
@@ -43,7 +43,9 @@ theorem erase_roots (roots : List (Tag × Digest)) :
   induction roots with
   | nil => rfl
   | cons root roots ih =>
-    simp only [RecordRoots.program,simulateQ_bind,simulateQ_spec_query,erase,pure_bind,ih]
+    simp only [RecordRoots.program, simulateQ_bind, simulateQ_spec_query]
+    change pure () >>= (fun _ => simulateQ erase (RecordRoots.program roots)) = pure ()
+    simp only [pure_bind, ih]
 
 theorem canonical_erase {A : Type} (program : OracleComp Spec A) :
     simulateQ (CheckpointExecution.canonical (Cfg := Tag) (QueryImpl.ofLift unifSpec ProbComp))
@@ -114,7 +116,7 @@ theorem erase_compile {A : Type} (ledger : Ledger) (program : OracleProgram.Prog
       rw [project_prepend,ih]
   | hash input next ih =>
     simp only [compile,NativeLazyProgram.compile,StateT.run_bind,StateT.run_get,pure_bind,
-      StateT.run_liftM,simulateQ_bind,simulateQ_map,simulateQ_spec_query,erase,
+      StateT.run_liftM,simulateQ_bind,simulateQ_map,simulateQ_spec_query,
       StateT.run_map,map_bind]
     apply bind_congr
     intro answer

@@ -607,7 +607,7 @@ theorem rejection_le_first_read_charge {A : Type} (program : Program A)
       exact empty.trans (by simp)
   calc
     _ ≤ ∑' position, ∫⁻ world, score (runPrefix position program world).run ∂InputIndexedOracle.law :=
-      (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+      (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
     _ = ∫⁻ world, ∑' position, score (runPrefix position program world).run ∂InputIndexedOracle.law := by
       rw [lintegral_tsum]
       intro position

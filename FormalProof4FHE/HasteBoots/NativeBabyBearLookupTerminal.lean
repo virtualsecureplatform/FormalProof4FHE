@@ -2103,7 +2103,7 @@ theorem final_helper_structured_le_work_and_expected_keys {A : Type} (code : Lis
         · simp only [cap, true_and, ColumnOpening.probability_all_draws_in, Fintype.card_fin]
           exact (pow_le_pow_left' (ENNReal.div_le_div_right (Nat.cast_le.mpr cap) _) 128).trans price
         · simp [cap]
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun pos =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay pos program) score).aemeasurable)]
   let cost := ClosedByteMachineWork.lifetimeWork code publicData privateData

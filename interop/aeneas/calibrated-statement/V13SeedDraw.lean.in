@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check Series next scalar)
+open WhirGoldFour (K basis)
+open WhirGateTransfer (rTag)
+open WhirGateReplay (rhoTag)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+private def SeedRun {A : Type} (w : World) (prog : Check A) (x : Option A)
+    (log : List Observation) := (OracleProgram.run prog (shared w)).run = (x,log)
+
+private theorem seedJoin {A B : Type} {w : World} {p : Check A} {f : A → Check B}
+    {x : A} {y : Option B} {l r : List Observation}
+    (a : SeedRun w p (some x) l) (b : SeedRun w (f x) y r) :
+    SeedRun w (next p f) y (l ++ r) := by
+  unfold SeedRun at *
+  simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,a,b]
+
+private theorem seedStop {A B : Type} {w : World} {p : Check A} {f : A → Check B}
+    {l : List Observation} (a : SeedRun w p none l) : SeedRun w (next p f) none l := by
+  unfold SeedRun at *
+  simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,a,OracleProgram.run,
+    CanonicalTranscriptSampler.run_pure,List.append_nil]
+
+private def seedField (x : Four) := TypedFieldRequest.scalarValue basis (x.val.map UScalar.val)
+
+private theorem seedCanonical (w : Four) (can : ∀ x ∈ w.val, x.val < NativeFields.goldilocksModulus) :
+    w = bankCell (seedField w) := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  apply UScalar.eq_of_val_eq
+  simp only [bankCell,seedField,TypedFieldRequest.scalarValue,LinearEquiv.apply_symm_apply,
+    List.getElem_ofFn,encodeWord,U64.ofNatCore_val_eq]
+  rw [List.getElem?_map,List.getElem?_eq_getElem hi]
+  simp only [Option.map_some,Option.getD_some,ZMod.val_natCast_of_lt (can _ (List.getElem_mem hi))]
+
+abbrev SeedLog := List Observation
+
+private def seedLimit (fuel : Usize) (n : ℕ) (log : SeedLog) :=
+  log.length ≤ n*(fuel.val+3) ∧ (log.map liveOutput).sum ≤ n*(8*fuel.val+64)
+
+private inductive SeedDraw (v : Vec U8) (fuel : Usize) (tag : Input) (pr : Digest) (w : World) :
+    LiveResult → SeedLog → Prop
+  | stop {log} (run : SeedRun w (scalar pr fuel.val tag (octets v.val)) none log)
+      (cost : seedLimit fuel 1 log) : SeedDraw v fuel tag pr w none log
+  | ok {post : Vec U8} {x : K} {used : Usize} {log : SeedLog}
+      (run : SeedRun w (scalar pr fuel.val tag (octets v.val)) (some (octets post.val,x)) log)
+      (len : post.val.length = v.val.length + WhirRowReplay.stride pr tag)
+      (cap : used.val ≤ fuel.val) (commands : log.length = used.val+3)
+      (output : (log.map liveOutput).sum = 8*used.val+64) :
+      SeedDraw v fuel tag pr w (some (post,bankCell x,used)) log
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec prefixEq in
+private theorem seedDrawExact (v : Vec U8) (label : Slice U8) (tag : Input)
+    (eq : octets label.val = tag)
+    (fit : v.val.length + 2*label.val.length + 1296 ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ out log, live_scalar ops d v descriptor label fuel = ok out ∧ SeedDraw v fuel tag pr w out log := by
+  obtain ⟨out,log,n,run,can,value,_,cap,spent,len,total⟩ :=
+    liveScalarExact spec v descriptor prefixEq label fuel pr fit space
+  rw [eq] at value
+  refine ⟨out,log,run,?_⟩
+  rcases out with _ | ⟨post,x,u⟩
+  · refine .stop value ?_
+    simp only [Option.isSome_none,Bool.false_eq_true,ite_false] at len total
+    unfold seedLimit
+    constructor <;> omega
+  change n = u.val at spent
+  simp only [Option.isSome_some,ite_true,spent] at len total cap
+  have a : SeedRun w (scalar pr fuel.val tag (octets v.val))
+      (some (octets post.val,seedField x)) log := value
+  have done : WhirForkExecution.Passed w log (scalar pr fuel.val tag (octets v.val))
+      (octets post.val,seedField x) := by
+    unfold WhirForkExecution.Passed
+    rw [value]
+    exact ⟨rfl,List.Sublist.refl _⟩
+  have size := (WhirGateLoop.receipt (WhirForkExecution.sampled pr fuel.val done)).1
+  change (octets post.val).length = (octets v.val).length + _ at size
+  simp only [octets,List.length_map] at size
+  rw [seedCanonical x can]
+  exact .ok a size cap (by omega) total
+
+end
+end v13_kernel

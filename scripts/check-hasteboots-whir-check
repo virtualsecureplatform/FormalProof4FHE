@@ -462,18 +462,89 @@ pub fn blind_slot_offset_u64(
 """
 
 
+def extract_veil_horner(source: Path) -> str:
+    """Lower the registered four-column expression to the extracted field operations."""
+    code = (source / "pcs/src/v13/veil.rs").read_text()
+    algebra = source / "algebra/src"
+    binding = "use algebra::{AbstractExtensionField, Field, Goldilocks as F, GoldilocksExtension4 as K};"
+    if "".join(code.split()).count("".join(binding.split())) != 1:
+        raise SystemExit("Review the registered quartic type")
+    # Multiplication is pinned by extract_quartic. Addition zips two
+    # four-element arrays and dispatches to Goldilocks AddAssign.
+    for path, expected in (
+        ("goldilocks/extension.rs", "pub type GoldilocksExtension4 = BinomialExtensionField<Goldilocks, 4>;"),
+        ("extension/binomial_extension.rs", """fn from_base_fn<Fn: FnMut(usize) -> F>(f: Fn) -> Self {
+            Self { value: array::from_fn(f), }
+        }"""),
+        ("extension/binomial_extension.rs", "fn as_base_slice(&self) -> &[F] { &self.value }"),
+        ("extension/binomial_extension.rs", """impl<F: Field + BinomialExtensionParameters<D>,
+            const D: usize> Add for BinomialExtensionField<F, D> {
+            type Output = Self;
+            #[inline]
+            fn add(self, rhs: Self) -> Self::Output {
+                let mut res = self.value;
+                for (r, rhs_val) in res.iter_mut().zip(rhs.value) { *r += rhs_val; }
+                Self { value: res }
+            }
+        }"""),
+        ("goldilocks/mod.rs", """impl AddAssign<Self> for Goldilocks {
+            #[inline]
+            fn add_assign(&mut self, rhs: Self) {
+                self.0.add_reduce_assign(rhs.0, GoldilocksModulus);
+            }
+        }"""),
+        ("modulus/goldilocks/ops.rs", """fn add_reduce_assign(&mut self, rhs: Self, _: GoldilocksModulus) {
+            *self = self.add_reduce(rhs, GoldilocksModulus);
+        }"""),
+    ):
+        if "".join((algebra / path).read_text().split()).count("".join(expected.split())) != 1:
+            raise SystemExit(f"Review VEIL field adapter in {path}")
+    # Pin all six conversions in order and keep the expression verbatim.
+    adapter, = re.findall(r"^pub\(super\) fn horner\(.*?^}", code, re.M | re.S)
+    expression, = re.findall(r"^    (let poly = .*?;\n    let otp = .*?;)$", adapter, re.M)
+    inputs = ("gamma", "c0", "c1", "c2", "c3", "pad")
+    args = "".join(f"{x}: fold::Cell," for x in inputs)
+    conversions = "".join(f"let {x} = quartic(&{x});" for x in inputs)
+    expected = f"pub(super) fn horner({args}) -> fold::Cell {{ {conversions} {expression} canonical(otp) }}"
+    if "".join(adapter.split()) != "".join(expected.split()):
+        raise SystemExit("Review the registered Horner input and output conversions")
+    args = ", ".join(f"{side}.{i}" for side in ("self", "rhs") for i in range(4))
+    products = ", ".join(f"ext4_mul_c{i}({args})" for i in range(4))
+    sums = ", ".join(f"add_reduce(self.{i}, rhs.{i})" for i in range(4))
+    return f"""
+#[derive(Clone, Copy)]
+pub struct VeilCell(pub u64, pub u64, pub u64, pub u64);
+
+impl core::ops::Mul for VeilCell {{
+    type Output = Self;
+    fn mul(self, rhs: Self) -> Self {{ Self({products}) }}
+}}
+
+impl core::ops::Add for VeilCell {{
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {{ Self({sums}) }}
+}}
+
+pub fn veil_horner(gamma: VeilCell, c0: VeilCell, c1: VeilCell,
+                   c2: VeilCell, c3: VeilCell, pad: VeilCell) -> VeilCell {{
+    {expression}
+    otp
+}}
+"""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--source",
         type=Path,
-        default=Path("/home/work-bleaker/kmatsuoka/sources/VC-workspace/HasteBoots"),
+        default=Path(__file__).resolve().parents[2] / "HasteBoots",
         help="Path to HasteBoots repository",
     )
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
-    rust = extract_whir_checks(args.source)
+    rust = extract_whir_checks(args.source) + extract_veil_horner(args.source)
     proof_dir = root / "interop/aeneas/calibrated-statement"
     gold_proof = (proof_dir / "GoldArithmeticProof.lean.in").read_text()
     gold_proof = gold_proof.replace("namespace gold_arithmetic", "namespace whir_check")
@@ -481,6 +552,7 @@ def main() -> None:
     gold_proof = re.sub(r"^#print axioms .*$", "", gold_proof, flags=re.M)
     quartic = (proof_dir / "GoldQuarticProof.lean.in").read_text()
     whir_proof = quartic.replace("gold_arithmetic", "whir_check") + (proof_dir / "WhirCheckProof.lean.in").read_text()
+    whir_proof += "\n" + (proof_dir / "V13Horner.lean.in").read_text()
 
     tools = root / "build/aeneas-release"
     out = Path(tempfile.mkdtemp(prefix="whir-check-", dir=root / "build"))
@@ -505,12 +577,12 @@ def main() -> None:
     body = lean.read_text()
     body = body.replace(
         "import Aeneas\n",
-        "import Aeneas.Std\nimport Mathlib.Tactic.LinearCombination\nimport FormalProof4FHE.HasteBoots.NativeGoldArithmetic\nimport FormalProof4FHE.HasteBoots.WhirParameters\n",
+        "import Aeneas.Std\nimport Mathlib.Tactic.LinearCombination\nimport FormalProof4FHE.HasteBoots.NativeGoldArithmetic\nimport FormalProof4FHE.HasteBoots.WhirParameters\nimport FormalProof4FHE.HasteBoots.WhirGoldFour\n",
         1,
     )
     body = body.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    body = re.sub(r"\bover\b", "ov", body)
     body = body + "\n" + gold_proof + "\n" + whir_proof
+    body = re.sub(r"\bover\b", "«over»", body)
     lean.write_text(body)
 
     rel = lean.relative_to(root).as_posix()
@@ -548,6 +620,8 @@ def main() -> None:
         "ext4_mul_c2_exact",
         "ext4_mul_c3_exact",
         "ext4_mul_exact",
+        "veil_basis_exact",
+        "veil_horner_exact",
         "ext6_mul_c0_exact",
         "projective_bind_gold_exact",
         "projective_sumcheck_poly_gold_exact",
@@ -565,7 +639,7 @@ def main() -> None:
         if not axioms.issubset(allowed):
             raise SystemExit(f"Unexpected axioms for whir_check.{name}: {sorted(axioms)}")
 
-    print("Lean verified WHIR SumcheckPoly, scaled_query, LogUp-GKR CubicPoly, fraction gate and quartic multiplication against Lean specs.")
+    print("Lean verified WHIR SumcheckPoly, scaled_query, LogUp-GKR CubicPoly, fraction gate, quartic multiplication and registered VEIL Horner evaluation.")
 
 
 if __name__ == "__main__":

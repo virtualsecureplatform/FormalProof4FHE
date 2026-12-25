@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+open WhirDeltaExecution (beginChild)
+variable (fit : slots s.keys ≤ Usize.max)
+
+variable (deliver : FracDelivery)
+    {first mid post : Input} {l h t : SeedLog} {cur out : FracCursor} {ps : OrderedPairs}
+    {gs : LookupGroups} {k : ℕ} {top : LookupTop} {shape : TopShape top (slots s.keys)}
+    {z : FracOnline s} {mu : Four} {rho vs : Vec Four} {stage : StagePlan} {delta : K} {fr : Vec U8}
+
+theorem fractionAssemble (ordered : FracOrdered rot s.keys v)
+    (hit : FracRetries c e attempts pre v first l cur ps gs k)
+    (front : FracFront c a p aux e fit reader tr rot gs top shape cur z mu rho mid h)
+    (bank : deliver mu rho vs stage)
+    (final : FracFinal c a p aux e d vs z.cursor fr out delta post t) :
+    FracBranch c a p aux e attempts pre d fit reader tr rot v deliver
+      ⟨out,ps,gs,top,fr,bankCell delta,z.writer.first,z.writer.zk,z.writer.layers,stage⟩
+      delta post (l++h++t) k := by
+  obtain ⟨forest,header,built,_,session⟩ := front.build
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,result⟩ := session.init
+  obtain ⟨_,suffix,_⟩ := final.operation
+  have state := result.state
+  refine ⟨ordered,⟨first,mid,l,h,t,cur,shape,z,mu,rho,vs,rfl,hit,front,bank,final,rfl,rfl,rfl⟩,
+    hit.drawn,hit.ordered,state.fixed.first,state.fixed.mask,⟨shape,built.meaning⟩,
+    state.count,state.past,suffix.frame,rfl,final.history,⟨hit.low,hit.high⟩,?_,?_,?_⟩
+  · change out.2.val ≤ _
+    rw [fracDrawCount,Nat.add_mul,Nat.add_mul,Nat.one_mul]
+    have a := hit.cap
+    have b := front.limit
+    have f := final.cap
+    omega
+  · change (l++h++t).length = out.2.val + _
+    rw [List.length_append,List.length_append,fracDrawCount]
+    have a := hit.commands
+    have b := front.commands
+    have f := final.commands
+    omega
+  · change _ = 8*out.2.val + _
+    simp only [List.map_append,List.sum_append,fracDrawCount]
+    have a := hit.output
+    have b := front.bytes
+    have f := final.bytes
+    omega
+
+end
+end v13_kernel

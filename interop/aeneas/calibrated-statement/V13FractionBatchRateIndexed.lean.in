@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+local notation "P" => batchPrograms inspect input coins
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+variable (ν : Measure (Seed (Ω × (Fin n → R)) n))
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem indexedBatchEvent :
+    indexedBatchFailure b fit small m inspect input coins H ⊆
+      indexedTreeFailure b fit small m P H := by
+  rintro x bad ⟨xs,after,supplied,good⟩
+  apply bad
+  refine ⟨xs,after,supplied,?_⟩
+  intro tmp dst
+  exact (good tmp dst).batch _ Q inspect _ _ _ _ _ _ _ _ _ _ _ _ _
+
+include total in
+theorem registeredBatchIndexed
+    (tests : IndexedBatchTests b fit small m P μ H ν δH δR) :
+    ServiceRates n b δH δR (ν (indexedBatchFailure b fit small m inspect input coins H)) := by
+  have bound := tests.rates b fit small m P μ H total
+  exact ServiceRates.certify b fit
+    ((measure_mono (indexedBatchEvent b fit small m inspect input coins H)).trans bound.pooled)
+end
+end v13_kernel

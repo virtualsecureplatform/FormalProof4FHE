@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable (tables : Slice T)
+    (pairs : Vec (Four × Four)) (groups : Vec G) (i : Usize)
+
+abbrev TablesAnswer (G : Type) := Vec U8 × Vec (Four × Four) × Vec G × Usize
+
+abbrev TablesProgress (G : Type) :=
+  Vec U8 × Vec (Four × Four) × Vec G × Usize × Usize
+
+def debitTable (state : TablesProgress G) :
+    Charged (tableLimit attempts) (ControlFlow (TablesProgress G) (Option (TablesAnswer G))) :=
+  let (buf,qs,gs,n,j) := state
+  Charged.branch (j < tables.len)
+    (Charged.after (Slice.index_usize tables j) fun t =>
+      (chargedTable live test d desc fuel cap t buf attempts).endWith fun
+      | none => ok (done none)
+      | some x => do
+        let (post,a,z,group,used) := x
+        let total ← n + used
+        let qs' ← Vec.push qs (a,z)
+        let gs' ← Vec.push gs group
+        let k ← j + 1#usize
+        ok (cont (post,qs',gs',total,k)))
+    (Charged.liftRun (ok (done (some (buf,qs,gs,n)))) _)
+
+theorem debitTableRun :
+    (debitTable live test d desc fuel cap attempts tables (input,pairs,groups,spent,i)).run =
+      live_tables_loop.body live test d desc fuel attempts tables input pairs groups spent i := by
+  simp only [debitTable,Charged.branch,Charged.after,Charged.reserve,Charged.step,
+    Charged.endWith,Charged.liftRun,chargedTableRun,live_tables_loop.body]
+  rfl
+
+end
+end v13_kernel

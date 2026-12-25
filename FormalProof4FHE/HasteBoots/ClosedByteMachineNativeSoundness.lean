@@ -98,8 +98,9 @@ theorem lifetime_le_work (Memory : Type) (code : List Instruction) (publicData :
     (compatible : NativeGoldBatchCalibration.Matches ctx role) :
     law {world | Failure Memory code publicData privateData dummy ctx role world} ≤
       ClosedByteMachineGoldAllRisk.rate*ClosedByteMachineWork.expectedWork code publicData privateData := by
-  apply (measure_mono (failure_covered Memory code publicData privateData dummy ctx role tables message block blowup
-    constructed primitive compatible)).trans
+  refine le_trans (measure_mono (t := {world | ClosedByteMachineGoldAllRisk.Failure code publicData dummy ctx primitive role ctx.parent.profile privateData world})
+    (fun world h => failure_covered Memory code publicData privateData dummy ctx role tables message block blowup
+      constructed primitive compatible world h)) ?_
   exact ClosedByteMachineGoldAllRisk.lifetime_le_work code publicData dummy ctx tables message block blowup
     constructed primitive role compatible ctx.parent.profile privateData
 

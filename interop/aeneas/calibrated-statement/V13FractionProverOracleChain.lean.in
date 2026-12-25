@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleLiveChainLoopBody {P : Type} (DrawPlanInst : DrawPlan P) :
+    live_chain_loop.body live DrawPlanInst d =
+      live_chain_loop.body gameXof DrawPlanInst w := by
+  funext
+  simp only [live_chain_loop.body, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleLiveChainLoop {P : Type} (DrawPlanInst : DrawPlan P) :
+    live_chain_loop live DrawPlanInst d =
+      live_chain_loop gameXof DrawPlanInst w := by
+  funext
+  simp only [live_chain_loop, oracleLiveChainLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleLiveChain {P : Type} (DrawPlanInst : DrawPlan P) :
+    live_chain live DrawPlanInst d =
+      live_chain gameXof DrawPlanInst w := by
+  funext
+  simp only [live_chain, oracleLiveChainLoop streamLaw]
+
+include streamLaw in
+theorem oracleLiveVeil {T : Type} (VeilSourceInst : VeilSource T) :
+    live_veil live VeilSourceInst d =
+      live_veil gameXof VeilSourceInst w := by
+  funext
+  unfold live_veil
+  rw [oracleLiveChain streamLaw (VeilPlan.Insts.V13_kernelDrawPlan VeilSourceInst)]
+
+end
+end v13_kernel

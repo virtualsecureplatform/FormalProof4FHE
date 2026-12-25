@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+
+open control (Client Prepared)
+open resources (CappedResources)
+open work (TransformWork PrivateWork NativeNttWork OracleWork WorkBound)
+open mining (MiningWork)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+
+theorem preparedAmounts :
+    Prepared.capped_work m.owners.cache m.owners.client =
+      retry.capped_work m.prover.2 m.client.account.work ∧
+    Prepared.capped_mining_work m.owners.cache m.owners.client =
+      retry.capped_mining_work m.prover.2 m.client.account.work ∧
+    Prepared.capped_oracle_work m.owners.cache m.owners.client =
+      retry.capped_oracle_work m.prover.2 m.client.account.work ∧
+    Prepared.capped_work_bound m.owners.cache m.owners.client =
+      retry.capped_work_bound m.prover.2 m.client.account.work ∧
+    Prepared.capped_resources m.owners.cache m.owners.client =
+      resources.collect m.client.records.len m.prover.2 m.client.account.work :=
+  ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+theorem preparedSnapshot {q : CappedResources}
+    (quote : ResourceReport m.client.records.len m.client.account.work m.prover.2 q) :
+    Prepared.capped_resources m.owners.cache m.owners.client = ok (some q) ∧
+    Prepared.capped_work m.owners.cache m.owners.client = ok (some (q.private,q.transforms)) ∧
+    Prepared.capped_mining_work m.owners.cache m.owners.client = ok (some q.mining) ∧
+    Prepared.capped_oracle_work m.owners.cache m.owners.client = ok (some q.oracles) ∧
+    Prepared.capped_work_bound m.owners.cache m.owners.client = ok (some q.total) ∧
+    m.owners.client.remote_work = ok q.remote :=
+  ⟨quote.collected,quote.amounts.combined,quote.amounts.searches,quote.amounts.oracles,
+    quote.amounts.overall,quote.remote.reported⟩
+end
+end v13_kernel

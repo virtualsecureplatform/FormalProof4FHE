@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+open WhirNativeFractionSaltPublic (permutation)
+open WhirNativeFractionSaltUniform (invariant)
+
+theorem streamLifetime (cap : b.val ≤ 2^48) :
+    ideal μ n (streamFailure b fit small f) ≤ 1 / 2^80 := by
+  refine (streamSecurity b fit small μ f).trans ((ENNReal.div_le_div_right
+    (Nat.cast_le.mpr cap) _).trans (le_of_eq ?_))
+  rw [Nat.cast_pow,Nat.cast_ofNat,ENNReal.div_eq_div_iff
+    (by positivity) (by finiteness) (by positivity) (by finiteness),mul_one,← pow_add]
+
+def StreamSamplerBound (δ : ENNReal) :=
+  ν (fixedStreamFailure b fit small f H) ≤ pool μ n (fixedStreamFailure b fit small f H) + δ
+
+omit [IsProbabilityMeasure μ] in
+theorem streamCoupling (δ : ENNReal) (κ : Measure (Seed Ω n × Seed Ω n))
+    (fst : MeasurePreserving Prod.fst κ ν) (snd : MeasurePreserving Prod.snd κ (pool μ n))
+    (loss : κ {x | x.1 ≠ x.2} ≤ δ) : StreamSamplerBound b fit small μ f ν H δ := by
+  let E := fixedStreamFailure b fit small f H
+  have measurable : MeasurableSet E := (Set.to_countable E).measurableSet
+  change ν E ≤ pool μ n E + δ
+  rw [← fst.measure_preimage measurable.nullMeasurableSet,
+    ← snd.measure_preimage measurable.nullMeasurableSet]
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl loss))
+  intro x hx
+  by_cases e : x.1 = x.2
+  · exact Or.inl (show x.2 ∈ E from e ▸ (show x.1 ∈ E from hx))
+  · exact Or.inr e
+
+theorem streamEndToEnd (δH δR : ENNReal)
+    (hash : HostHashBound b fit μ f H δH)
+    (rng : StreamSamplerBound b fit small μ f ν H δR) :
+    ν (fixedStreamFailure b fit small f H) ≤ (b.val : ENNReal) / 2^128 + δH + δR := by
+  refine LE.le.trans rng (add_le_add ?_ le_rfl)
+  have same : fixedStreamFailure b fit small f H = ⋃ k, streamAttempt b fit small f H k := by
+    ext x
+    rw [Set.mem_iUnion]
+    rfl
+  rw [same,(streamAttemptMono b fit small f H).measure_iUnion]
+  refine iSup_le fun k => (streamAttemptLe b fit small μ f H k).trans ?_
+  exact (hash k).trans (add_le_add (activationRisk b fit μ f k) le_rfl)
+
+end
+end v13_kernel

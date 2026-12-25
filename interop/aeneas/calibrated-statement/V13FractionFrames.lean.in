@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionWeights (prior)
+open WhirNativeFractionMask (running)
+open WhirNativeFractionMessages (unmasked message written)
+open WhirNativeFractionSamples (summary)
+open WhirLookupLayout (slots)
+open WhirHonestChainWriter renaming write → fracWrite
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (j : Index s) (i : Fin (j.val+1))
+    (aux : AuxWords) (valid : HistogramRow aux a)
+
+theorem fractionRhoMessage (depth round : Usize) (hd : depth.val = j.val+1)
+    (hr : round.val = i.val) :
+    GkrMessage (wires c a p (fracFlags s)) (.Rho depth round (fracSent c a p j i))
+      (WhirGkrExecution.step (wires c a p (fracFlags s)) j i).extra WhirGkrExecution.rhoTag ∧
+    ∃ out, gkr_poly depth round (fracSent c a p j i) = ok out ∧
+      octets out.val = (WhirGkrExecution.step (wires c a p (fracFlags s)) j i).extra := by
+  have msg : (arrayRep 4#usize scalarRep).read (fracSent c a p j i) =
+      (wires c a p (fracFlags s) j).poly i := sentWire _
+  exact ⟨.rho _ _ _ _ _ hd hr msg,gkrPolyExact _ _ _ hd round i hr _ msg⟩
+
+def fracClaim (l : ℕ) := bankCell (WhirGkrLayout.claim (fracWrite c a p (fracFlags s)) j l)
+
+theorem fractionClaimExact :
+    lanes.claim_matches (fracSent c a p j i) (fracClaim c a p j i.val) = ok true ∧
+    lanes.gate_next (fracSent c a p j i) (bankCell ((c.layers j).rho i)) =
+      ok (fracClaim c a p j (i.val+1)) := by
+  let d := fracWrite c a p (fracFlags s)
+  have eq : onlineMsg (fracSent c a p j i) = (d.layers j).poly i := by
+    funext l
+    simp only [onlineMsg,Function.comp_apply,fracSent,sentRead,decodeGateWord]
+    rfl
+  have check := WhirHonestLayerMessages.checks d j a _
+    (WhirHonestChainWriter.polys c a p (fracFlags s) j) i
+  rw [onlineClaimExact,onlineNextExact,eq,check,decodeGateWord]
+  refine ⟨by simp only [fracClaim,d,decide_true],?_⟩
+  rw [fracClaim,WhirGkrLayout.transition]
+  rfl
+
+include valid
+
+theorem fractionChildWritten (u : Row s) (off : Usize) (loc : off.val = WhirGkrLayout.base j u) :
+    ∃ v, lanes.fractions.masked aux off
+        (sentWords (halves (fracLevel c p j) u (c.layers j).rho)) = ok v ∧
+      (arrayRep 4#usize scalarRep).read v = (wires c a p (fracFlags s) j).children u := by
+  have cap := WhirNativeFractionOutput.childFits c u j
+  change _ ≤ 32264 at cap
+  refine ⟨_,fractionMaskedExact aux a valid off _ (by omega),?_⟩
+  rw [sentWire,loc,WhirNativeFractionOutput.child]
+  rfl
+
+theorem fractionMuMessage (depth : Usize) (hd : depth.val = j.val+1)
+    (v : Vec Square) (len : v.val.length = slots s.keys)
+    (rows : ∀ u : Row s, ∃ off : Usize, off.val = WhirGkrLayout.base j u ∧
+      lanes.fractions.masked aux off (sentWords (halves (fracLevel c p j) u (c.layers j).rho)) =
+        ok (topVector id v len u)) :
+    GkrMessage (wires c a p (fracFlags s)) (.Mu depth v)
+      (WhirGkrExecution.frame (wires c a p (fracFlags s)) j) WhirGkrExecution.muTag ∧
+    ∃ out, gkr_children depth v = ok out ∧
+      octets out.val = WhirGkrExecution.frame (wires c a p (fracFlags s)) j := by
+  have msg : topVector (arrayRep 4#usize scalarRep).read v len =
+      (wires c a p (fracFlags s) j).children := by
+    funext u
+    obtain ⟨off,loc,run⟩ := rows u
+    obtain ⟨b,actual,wire⟩ := fractionChildWritten c a p j aux valid u off loc
+    rw [actual] at run
+    rw [Result.ok.inj run] at wire
+    exact wire
+  have fit : 64 + 132*v.val.length ≤ Usize.max := by
+    have cap := c.capacity
+    unfold WhirTopFraction.masks at cap
+    change _ ≤ 32264 at cap
+    have : 1000000 ≤ Usize.max := by scalar_tac
+    omega
+  exact ⟨.mu _ _ hd _ len msg fit,gkrChildrenExact _ _ depth hd _ len msg fit⟩
+
+end
+end v13_kernel

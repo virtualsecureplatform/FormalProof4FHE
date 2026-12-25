@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (atPos difference nonce Bound job)
+open WhirHonestNativeStagePair (rotation switching)
+open WhirHonestNativePacked (address)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeStage (branch active)
+open WhirLookupLayout (Req)
+open WhirGkrLayout (Chain)
+open WhirNativeFractionSource (Full Repeated)
+open WhirNativeFractionIndex (physicalIndex)
+open WhirNativeAddressCoverage (rotationVal switchingVal)
+open WhirHonestPointers (Plan)
+open MatrixFold (Cube)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+
+def fracRotationPlan : Plan RotationSetup 186 :=
+  let x := WhirHonestNativeStagePair.rotation t p.1 p.2 a b bd
+  WhirHonestRegisteredPlan.plan (branch x) _ (v 1) (active x)
+
+def fracSwitchingPlan : Plan SwitchingSetup 25 :=
+  let x := WhirHonestNativeStagePair.switching t p.1 p.2 a b bd
+  WhirHonestRegisteredPlan.plan (branch x) _ (v 2) (active x)
+
+local notation "L" => fracRotationPlan t p a b bd v
+local notation "R" => fracSwitchingPlan t p a b bd v
+
+private theorem fracRotationPos (u : Cube 21) :
+    (address (left br a) (job a b).left u).1.val * 262144 +
+      (address (left br a) (job a b).left u).2.val = (FlatMatrixFold.index 21 u).val :=
+  (rotationVal a b u).symm.trans (physicalIndex (left br a) (job a b).left u)
+
+private theorem fracSwitchingPos (u : Cube 11) :
+    (address (right ks b) (job a b).right u).2.val = (FlatMatrixFold.index 11 u).val :=
+  (switchingVal a b u).symm.trans (physicalIndex (right ks b) (job a b).right u)
+
+private theorem fracNonce (u : Cube 11) :
+    (if (address (right ks b) (job a b).right u).2.val < 2048 then
+      nonce t p.1 p.2 (address (right ks b) (job a b).right u).2.val else 0) =
+      nonce t p.1 p.2 (FlatMatrixFold.index 11 u).val := by
+  rw [fracSwitchingPos,ite_eq_left (show (FlatMatrixFold.index 11 u).val < 2048 from
+    (FlatMatrixFold.index 11 u).isLt)]
+
+theorem fractionRotationSource : Full L ∧ Repeated L := by
+  refine ⟨fun _ u => (FlatMatrixFold.index 21 u).isLt,?_⟩
+  intro i u w same
+  change (rotationEntries t p a b bd v).raw i u = (rotationEntries t p a b bd v).raw i w
+  unfold rotationEntries WhirHonestNativeStagePair.rotation
+  erw [stageRaw,stageRaw]
+  have pos : (FlatMatrixFold.index 21 u).val % 1048576 =
+      (FlatMatrixFold.index 21 w).val % 1048576 := same
+  have h (z : Cube 21) := congrArg (fun j : ℕ => j % 1048576) (fracRotationPos a b z)
+  exact congrArg (fun j => WhirHonestColumns.entry
+    (WhirHonestNativeSlots.rotation (atPos t p.1 p.2 j))
+    ((WhirHonestNativeSchema.blind a).columns i))
+      ((h u).trans (pos.trans (h w).symm))
+
+theorem fractionSwitchingSource : Full R ∧ Repeated R := by
+  refine ⟨fun _ u => (FlatMatrixFold.index 11 u).isLt,?_⟩
+  intro i u w same
+  change (switchingEntries t p a b bd v).raw i u = (switchingEntries t p a b bd v).raw i w
+  unfold switchingEntries WhirHonestNativeStagePair.switching
+  erw [stageRaw,stageRaw]
+  have pos : (FlatMatrixFold.index 11 u).val % 1024 =
+      (FlatMatrixFold.index 11 w).val % 1024 := same
+  have eq : nonce t p.1 p.2 (FlatMatrixFold.index 11 u).val =
+      nonce t p.1 p.2 (FlatMatrixFold.index 11 w).val :=
+    congrArg (fun j => -WhirHonestNativeSources.mask t p.1 p.2 j) (Fin.ext pos)
+  exact congrArg (fun j => WhirHonestColumns.entry
+    (WhirHonestNativeSlots.switching j)
+    ((WhirHonestNativeSchema.switchBank b).columns i))
+      ((fracNonce t p a b u).trans (eq.trans (fracNonce t p a b w).symm))
+
+end
+end v13_kernel

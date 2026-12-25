@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+def octetArray (n : Usize) (msg : Input) (len : msg.length = n.val) : Array U8 n :=
+  ⟨msg.map replayByte,by rw [List.length_map,len]⟩
+
+theorem octetArrayExact (n : Usize) (msg : Input) (len : msg.length = n.val) :
+    octets (octetArray n msg len).val = msg := by
+  simp only [octetArray,octets,List.map_map]
+  exact List.map_id _
+
+def oracleArray (n : Usize) (w : World) (msg : Input) (off : ℕ) : Array U8 n :=
+  octetArray n (bytes w msg off n.val) (bytes_length ..)
+
+theorem oracleArrayExact (n : Usize) (w : World) (msg : Input) (off : ℕ) :
+    octets (oracleArray n w msg off).val = bytes w msg off n.val :=
+  octetArrayExact ..
+
+def gameFork : ForkOracle World where
+  read64 w msg := ok (oracleArray 64#usize w (octets msg.val) 0)
+  start _ _ := ok ()
+
+theorem gameForkExact (w : World) : ForkSpec gameFork w w where
+  read msg := ⟨_,rfl,oracleArrayExact ..⟩
+  start _ := rfl
+
+def gameChallenge : ChallengeOracle World where
+  bytes n w msg := ok (oracleArray n w (octets msg.val) 0)
+
+theorem gameChallengeExact (w : World) : ChallengeSpec gameChallenge w w where
+  read n msg := ⟨_,rfl,oracleArrayExact ..⟩
+
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+
+open retained (RegisteredSubmission)
+variable (raw : Inputs) (inputs : retained.Pair)
+    (sub : RegisteredSubmission)
+local notation "Real" => Backend.Blanket submissionView
+    (spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+      (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c)))
+
+variable {T D Q W V : Type} (reg : retained.Registry T Pair D V)
+local notation "Words" => Client (List Bytes32) retained.Pair Packet
+
+local notation "DB" => spongeRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (ServiceConfig.small c) db (Prod.snd (ServiceConfig.x c))
+variable (y : Client (List Bytes32) retained.Pair Packet)
+theorem mappedQuery (input out : Slice U8) :
+    Client.read (spongeRaw ops) (clientImage pack x) () input out =
+      carryResult (fun z => (z.1,clientImage pack z.2.1,z.2.2))
+        (Client.read (spongeRaw ops) x () input out) := by
+  unfold Client.read
+  refine carryAligned rfl ?_
+  rintro ⟨flag,account,after⟩
+  cases flag <;> rfl
+
+theorem ServiceConfig.publicClient (action : RemoteAction S) :
+    c.wordClient ops db (clientImage pack x) action =
+      carryResult (fun z => (z.1,clientImage pack z.2))
+        (c.ownedClient ops db action.project x) := by
+  cases action with
+  | halt => rfl
+  | ask input n k =>
+    simp only [wordClient,RemoteAction.project,ownedClient]
+    refine carryBind (mappedQuery ops x input (blankDestination n)) ?_
+    rintro ⟨_,_,_⟩
+    rfl
+  | execute i call good k =>
+    simp only [wordClient,RemoteAction.project,ownedClient]
+    refine carryBind (c.availableCommand ops db i x call good) ?_
+    rintro ⟨_|reply,after⟩
+    · rfl
+    simp only [Option.map_some,carryOk,commandReply]
+end
+end v13_kernel

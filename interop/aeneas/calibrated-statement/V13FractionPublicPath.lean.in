@@ -1,0 +1,112 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+noncomputable section
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "TPL" => template C A0
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+
+local notation "S" => selectedHeaders t p a b bd v
+local notation "Selected" => value S w
+local notation "Issue" => issuedBytes t p a b bd v
+local notation "UT" => ((lc,x),(rc,y))
+
+local notation "Base" => BasePrepared t p a b bd v roots built cpu w fft spec layout lc rc x y obs
+local notation "Read" => savedProgram t p a b bd v roots
+open WhirHonestNativeBoundPlan (recordHeader)
+open TranscriptFrame (encodeMany)
+open WhirDynamicLocal (Packet)
+variable (d : Fin 23 → Digest)
+local notation "RecipeAt" => replayRecipe t p a b bd v Selected
+local notation "H" => recordHeader t (Prod.fst p) (Prod.snd p) RecipeAt (planData d) 0 w
+local notation "Data" => publicCall t p d built cpu
+
+def FixedPublic (t : Trusted) :=
+  ∃ coins keys, t = WhirConcreteV13Setup.trusted coins keys
+
+theorem preparedPublic (fixedKey : FixedPublic t) :
+    ∃ prior, Data = ok prior ∧ octets prior.val = publicEntry t p.1 p.2 RecipeAt (planData d) ∧
+        prior.val.length = 39437 := by
+  obtain ⟨coins,keys,rfl⟩ := fixedKey
+  exact publicFieldsReady p d built cpu coins keys _ rfl
+
+def PublicRecord (fork : ForkOracle D) (f : LookupFrames) :=
+  canonical (accWords (evaluationAcc p built cpu t.key)) = ok true ∧
+  InitialProducts TPL (v 0) ∧
+  ∃ prior gates l r c lh rh msgs pl pr log s z j,
+    Data = ok prior ∧
+    GatesRep TPL gates ∧ Base gates fork f l r c ∧
+    StagePair t p a b bd v roots w spec layout lc rc l r lh rh msgs pl pr log s ∧
+    StageRecording log j s ∧
+    RecordTraffic w P c s (l.finish.2.val + r.finish.2.val + j) ∧
+    RecordDebit (Read Selected) w obs log c s ∧
+    RecordIssued (Issue Selected) P roots w prior z c s ∧
+    octets z.val = encodeMany (H).prior
+
+include access shape in
+theorem publicRecordExact (fixedKey : FixedPublic t) (issued : value P w = roots)
+    (hit : Run w Q UT obs) (run : stageAccept t p a b v w lc rc Selected) :
+    PublicRecord t p a b bd v roots built cpu w fft spec layout lc rc x y obs d fork f := by
+  obtain ⟨prior,e,pre,size⟩ := preparedPublic t p a b bd v built cpu w d fixedKey
+  obtain ⟨init,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,path⟩ :=
+    registeredRecord t p a b bd v roots built cpu w fft spec layout access shape lc rc x y obs
+      prior (planData d) size pre issued hit run
+  exact ⟨accCanonical _,init,prior,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,e,path⟩
+
+end
+end v13_kernel

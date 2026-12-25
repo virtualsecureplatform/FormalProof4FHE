@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+theorem WhirDriver.Refines.withCoins (fft : e.fft = tmp.mask) :
+    control.attempt (law.sampledStages t p built cpu tmp dst idx salt packet) ((),coins) =
+      reusePacket t p (ProofCoins.asPads coins) built cpu w tmp dst idx salt packet := by
+  rw [law.takeCoins,law.reusingEq t p _ built cpu tmp dst idx salt fft]
+  rfl
+
+theorem WhirDriver.Refines.sampledEq (fft : e.fft = tmp.mask) :
+    control.sampled_attempt (wordSource m)
+      (law.sampledStages t p built cpu tmp dst idx salt packet) r () = (do
+        let (sample,next) ← control.proof_buffers (wordSource m) r
+        match sample with
+        | none => ok (none,next)
+        | some x =>
+          let out ← reusePacket t p (ProofCoins.asPads x) built cpu w tmp dst idx salt packet
+          ok (out,next)) := by
+  unfold control.sampled_attempt
+  apply stepEq
+  rintro ⟨_|x,next⟩ _
+  · rfl
+  · simp only [law.withCoins t p built cpu tmp dst idx salt packet _ fft]
+
+end
+end v13_kernel

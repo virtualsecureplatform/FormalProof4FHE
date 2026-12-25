@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+theorem WithSearches.valueRun (step : Result A) (next : A → WithSearches e lo hi B) :
+    (WithSearches.fromValue e step next).run = (do
+      let a ← step
+      (next a).run) := rfl
+
+theorem WithSearches.followRun (first : WithSearches e lo mid A)
+    (next : A → WithSearches e mid hi B) (room : hi.val ≤ mid.val) :
+    (WithSearches.follow e first next room).run = (do
+      let x ← first.run
+      match x with
+      | none => ok none
+      | some a => (next a).run) := rfl
+
+theorem WithSearches.continueRun (first : WithSearches e lo mid A)
+    (next : A → WithSearches e mid hi B) (room : hi.val ≤ mid.val) :
+    (WithSearches.follow e first next room).run = (do
+      let some a ← first.run | ok none
+      (next a).run) := by
+  rw [WithSearches.followRun]
+  congr 1
+  funext x
+  cases x <;> rfl
+
+theorem WithSearches.mapRun (first : WithSearches e lo hi A) (f : A → B) :
+    (WithSearches.mapValue e first f).run = (do
+      let some a ← first.run | ok none
+      return some (f a)) := by
+  rw [WithSearches.mapValue,WithSearches.continueRun]
+  rfl
+
+theorem WithSearches.simpleRun (step : Result (Option A)) :
+    (WithSearches.simple e lo step).run = step := rfl
+
+end
+end v13_kernel

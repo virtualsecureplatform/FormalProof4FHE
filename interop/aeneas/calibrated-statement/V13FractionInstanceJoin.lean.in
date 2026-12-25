@@ -1,0 +1,120 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+def etaPart (tab : Table) (post : Input) : Check (Wire 11 × Output 11) :=
+  let pe := post ++ suffix I
+  next (scalar profile 9 etaTag pe) fun eta =>
+    .pure (some (W,⟨t,lin,root,k,eta.2,pe,eta.1,tab⟩))
+
+set_option maxHeartbeats 85000 in
+theorem instanceJoin {a post : Input} {first last extra : SeedLog} {tab : Table}
+    {z : Option (Wire 11 × Output 11)}
+    (ok : Accepted Desc tab)
+    (start : Run w (rootPrefix profile par 9 (fn par).claims
+      (generate profile 9 (circuit (fn par)) s)) (a,t,lin,root) first)
+    (beta : Run w (scalar profile 9 betaTag (a ++ WhirAuxWire.crossFrame
+      (openCross (fn par) s b e seed t lin root))) (post,k) last)
+    (finish : SeedRun w (etaPart s b e t lin root m par seed fn w k tab post) z extra) :
+    SeedRun w P z ((first ++ last) ++ extra) := by
+  have prep := WhirNativeFractionInstanceWire.prepare fn par s b e m seed w t lin root k ok
+  have path : Run w (WhirProofProgram.prepare (W).groups (commits aux par)
+      (W).proof.firstPath.paths.length) tab [] := by rw [prep]; rfl
+  unfold rootPrefix at start
+  obtain ⟨u,_,_,h0,t1,rfl⟩ := parts start
+  obtain ⟨y,_,_,h1,t2,rfl⟩ := parts t1
+  obtain ⟨g,_,_,h2,t3,rfl⟩ := parts t2
+  obtain ⟨f,_,_,h3,t4,rfl⟩ := parts t3
+  obtain ⟨eq,rfl⟩ := done t4
+  simp only [Prod.mk.injEq] at eq
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := eq
+  simp only [List.append_assoc,List.nil_append]
+  unfold WhirNativeFractionInstanceWire.program WhirHonestMasked.generate
+  exact seedJoin h0 (seedJoin h1 (seedJoin h2 (seedJoin h3
+    (seedJoin beta (seedJoin path finish)))))
+
+end
+end v13_kernel

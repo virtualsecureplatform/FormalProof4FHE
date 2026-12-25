@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+inductive FracBindPath (count : Usize) (x : Four) : FracBlock → FracBlock → ℕ → Prop
+  | full {rows out n} (run : lanes.fractions.bind rows count x = ok out)
+      (path : WriterLoop (fracBindBody count x) (rows,0#usize) out n) :
+      FracBindPath count x (.full rows) (.full out) n
+  | leaf {rows out n} (run : lanes.fractions.bind_leaf rows count x = ok out)
+      (path : WriterLoop (fracBindLeafBody count x) (rows,0#usize) out n) :
+      FracBindPath count x (.leaf rows) (.leaf out) n
+
+theorem FracBindPath.preserved {count x v w n} (h : FracBindPath count x v w n) :
+    w.leafMode = v.leafMode := by cases h <;> rfl
+
+private theorem fracBindBoth (v : FracBlock) (count : Usize) (f : ℕ → Msg) (x : K)
+    (rep : FracLive v (2*count.val) f) :
+    ∃ out, FracBindPath count (bankCell x) v out count.val ∧
+      FracLive out count.val (fun j => interpolate (f (2*j)) (f (2*j+1)) x) := by
+  cases v with
+  | full rows =>
+    obtain ⟨out,run,path,_,endRows⟩ := fractionBindExact rows count f x rep
+    exact ⟨.full out,.full run path,endRows⟩
+  | leaf rows =>
+    obtain ⟨q,h,values⟩ := rep
+    obtain ⟨out,run,path,_,endRows⟩ := fractionBindLeafExact rows count q x h
+    refine ⟨.leaf out,.leaf run path,fun j => fracBlend (q (2*j)) (q (2*j+1)) x,endRows,?_⟩
+    intro j hj
+    dsimp only
+    rw [values (2*j) (by omega),values (2*j+1) (by omega),fracBlendLeaf]
+
+private theorem fracBindZero (v : FracBlock) (x : Four) :
+    FracBindPath 0#usize x v v 0 := by
+  cases v with
+  | full rows => exact .full (fractionBindFinal rows x).1 (fractionBindFinal rows x).2
+  | leaf rows => exact .leaf (fractionBindLeafFinal rows x).1 (fractionBindLeafFinal rows x).2
+
+variable {k : ℕ} {s : Setup} (r z : WhirGateCubic.Vec (k+1)) (t : Level s (k+1+1))
+    (i : Fin (k+1)) (u : Row s)
+
+theorem fractionBindPath (v : FracBlock) (rep : fracActive z t u i.val v)
+    (ws : Slice Four) (row : ws.val = fracWeightList r i) :
+    ∃ out, FracBindPath (Slice.len ws) (bankCell (z i)) v out (pairs k i.val) ∧
+      fracActive z t u (min (i.val+1) k) out := by
+  have len : (Slice.len ws).val = pairs k i.val :=
+    (congrArg List.length row).trans (fractionWeightCount _ _)
+  by_cases lt : i.val < k
+  · have h : FracLive v (2*(Slice.len ws).val) (active z t u i.val) := by
+      rw [len,WhirNativeFractionCost.width lt]
+      exact rep
+    obtain ⟨out,path,post⟩ := fracBindBoth v (Slice.len ws) _ (z i) h
+    rw [len] at path post
+    refine ⟨out,path,?_⟩
+    rw [min_eq_left lt,fracActive]
+    rw [pairs,ite_eq_left lt] at post
+    exact post.congr (fun j _ => (WhirNativeFractionPoints.bind z i t u j).symm)
+  · rw [pairs,ite_eq_right lt] at len
+    have zero : Slice.len ws = 0#usize := by scalar_tac
+    rw [zero,pairs,ite_eq_right lt,show min (i.val+1) k = i.val by omega]
+    exact ⟨v,fracBindZero _ _,rep⟩
+
+end
+end v13_kernel

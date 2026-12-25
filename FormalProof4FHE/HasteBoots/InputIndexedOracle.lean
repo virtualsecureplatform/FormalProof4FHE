@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.Probability.Independence.InfinitePi
-public import ToMathlib.Probability.UniformOn
+public import ToCslib.Probability.UniformOn
 public import Mathlib.Data.List.OfFn
 
 @[expose] public section

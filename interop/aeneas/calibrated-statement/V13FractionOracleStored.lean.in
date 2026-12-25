@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirConcreteV13Profile (profile)
+open lift_budget
+variable (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "Id" => Domain.Online (LocalJob.idx job) (LocalJob.salt job)
+local notation "On" => tape w Id
+include spec in
+theorem SpongeSpec.check (scratch copy : Bool) (b : body.Body) :
+    (spongeBody ops ha hg scratch copy).check job b =
+      (recordBody w ha hg scratch copy).check job b := by
+  obtain ⟨state,run,respond⟩ := spec.online ops (Domain.Online job.store.slot job.store.salt)
+  cases scratch <;> cases copy <;>
+    simp only [spongeBody,recordBody,StoredBody.Blanket,StoredBody.Blanket.check,
+      spongeContext,recordContext,bind_tc_ok,↓reduceIte,run,respond]
+
+include spec in
+theorem SpongeSpec.stored (scratch copy : Bool) :
+    spongeBody ops ha hg scratch copy = recordBody w ha hg scratch copy := by
+  apply congrArg (fun check => StoredBody.mk
+    (fun j : LocalJob => ok (j.idx,j.salt)) (fun j => ok j.frozen.output)
+    (fun j => ok (Vec.deref j.frozen.prior)) check)
+    (show (spongeBody ops ha hg scratch copy).check =
+      (recordBody w ha hg scratch copy).check from
+      funext fun j => funext fun b => spec.check ops ha hg j scratch copy b)
+
+end
+end v13_kernel

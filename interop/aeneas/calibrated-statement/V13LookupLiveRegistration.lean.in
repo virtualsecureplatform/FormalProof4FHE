@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base)
+open lift_budget
+open WhirForkExecution (Check next scalar)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirHonestMatrix (dot)
+open WhirGateBalance (balanced)
+
+private theorem liveCircuitFields {n m : ℕ} (x y : WhirGateLayout.Circuit n m 11)
+    (equations : x.equations = y.equations) (gates : x.gates = y.gates) (offset : x.gm = y.gm) :
+    x = y := by
+  cases x
+  cases y
+  simp only at equations gates offset
+  subst_vars
+  rfl
+
+/-- A completed registration with separated lookup rows has the same
+circuit after canonical encoding. The byte-level equality needs the
+canonical representative at each of the two positions. -/
+theorem liveLookupCircuit {n m : ℕ} (l : Lookup n m 11) (a b e : Memory)
+    (valid : WhirRadixRows.Valid (circuit l) a (WhirPbsWord.memory (circuit l) a))
+    (left : WhirDeltaGroups.Separated l.br 1 a b)
+    (right : WhirDeltaGroups.Separated l.ks 2 a e) :
+    circuit (liveLookup l b e) = circuit l ∧
+      (∀ i, WhirMultiProof.extValue ((liveLookup l b e).claims i) =
+        WhirMultiProof.extValue (l.claims i)) ∧
+      (liveLookup l b e = l ↔ ∀ i, WhirClaimWords.encode
+        (WhirMultiProof.extValue (l.claims i)) (fun _ => false) = l.claims i) := by
+  have h := valid.1 l.brIndex
+  have t := valid.1 l.ksIndex
+  change (WhirMultiplicity.equations l _).value _ _ = 0 at h t
+  rw [WhirMultiplicity.equations,ite_eq_left rfl] at h
+  rw [WhirMultiplicity.equations,ite_eq_right l.distinct.symm,ite_eq_left rfl] at t
+  have lval := WhirHonestWire.diagonal _ _ _ _ _ _ left h
+  have rval := WhirHonestWire.diagonal _ _ _ _ _ _ right t
+  have enc (i : Fin 2) : (liveLookup l b e).claims i =
+      WhirClaimWords.encode (WhirMultiProof.extValue (l.claims i)) (fun _ => false) := by
+    unfold liveLookup
+    rw [lval,rval]
+    fin_cases i <;> rfl
+  have value (i : Fin 2) : WhirMultiProof.extValue ((liveLookup l b e).claims i) =
+      WhirMultiProof.extValue (l.claims i) := by rw [enc,WhirClaimWords.decoded]
+  refine ⟨?_,value,?_⟩
+  · have eq : WhirMultiplicity.equations (liveLookup l b e) = WhirMultiplicity.equations l := by
+      funext i
+      rw [WhirMultiplicity.equations,WhirMultiplicity.equations,value,value]
+      rfl
+    exact liveCircuitFields _ _ eq rfl rfl
+  constructor
+  · intro same i
+    rw [← enc,same]
+  intro canon
+  have same : (liveLookup l b e).claims = l.claims := funext fun i => (enc i).trans (canon i)
+  unfold liveLookup at same ⊢
+  simp only at same
+  rw [same]
+
+end
+end v13_kernel

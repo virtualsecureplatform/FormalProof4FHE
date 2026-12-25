@@ -1,0 +1,24 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : lanes.LayerSource T) (depth : Usize)
+    (last : Bool) {current ending : T} {pre out : Vec Four}
+    {i : Usize} {mu x : Four}
+
+theorem layerReturnedWidth
+    (run : lanes.collect_layers steps current depth mu = ok (some (x,out),ending)) :
+    out.val.length = depth.val := by
+  apply layerReturnedLoop steps depth (i := 0#usize) (by simp) _ run
+  change 0 = if 0#usize = depth then depth.val else 0
+  split
+  · rename_i eq
+    subst depth
+    rfl
+  rfl
+
+end
+end v13_kernel

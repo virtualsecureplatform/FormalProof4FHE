@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+open ledger (Ledger RunStatus)
+variable (book : Ledger S) (ask grant : U128) (horizon : U128)
+    (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val)
+
+variable (offered : ℕ) (pending : S) (middle : Device T)
+
+variable (asks : List U128)
+    (step : Device T → Ledger S → U128 → Result (Option (Ledger S) × Device T))
+
+variable {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "Target" => sessionHorizon (requestedFuel asks)
+local notation "Execute" => ServiceConfig.coefficientSession c ops state limit prover entropy
+  balance width source p engine fft scratch asks blind switch
+include spec linked built valid in
+theorem ServiceConfig.coefficientSessionIff (all : c.allMeasurements ops state source p (First)) :
+    c.measuredDevice ops state limit (Target) prover entropy balance width source p =
+      ok ((answer,receipt),finish) ↔
+    ∃! next, Execute = ok (.Ready (some next,finish)) ∧
+      next.state = answer ∧ next.receipt = receipt ∧
+      AtHorizon (requestedFuel asks) next ∧ next.status = ok (ledgerStatus next) := by
+  obtain ⟨book,out,ran,cap,status,reported⟩ := c.playSessionExact ops spec state arr
+    source linked p (First) asks all
+  rw [freshMeasured,reported,c.coefficientSessionExact ops spec state limit prover entropy
+    balance width source p engine fft scratch asks built blind switch valid,ran]
+  constructor
+  · intro same
+    cases Result.ok.inj same
+    refine ⟨book,⟨rfl,rfl,rfl,cap,status⟩,?_⟩
+    rintro l ⟨eq,_⟩
+    change Result.ok (key_setup.Admission.Ready (some book,finish)) = _ at eq
+    exact (Option.some.inj (Prod.mk.inj (key_setup.Admission.Ready.inj
+      (Result.ok.inj eq))).1).symm
+  rintro ⟨l,⟨eq,s,r,_⟩,_⟩
+  change Result.ok (key_setup.Admission.Ready (some book,out)) = _ at eq
+  cases key_setup.Admission.Ready.inj (Result.ok.inj eq)
+  rw [s,r]
+end
+end v13_kernel

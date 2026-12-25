@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {H R : Type} (ops : xof.Sponge H R) (state : H)
+    {w : World} {dom : Domain} {spec : SpongeSpec ops w}
+    (backend : FFTBackend) (fft : MaskFFT)
+    {b k d t : ℕ} (shape : RoundShape b k d t) (depth : Usize)
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+/-- The three Rust commitment constructors begin at raw coefficients.
+Each parallel pass returns results in index order. -/
+def fromBaseWords (a : AuxWords) :=
+  transform_input.base Extend Fork gatherWord fieldWord
+    (transformPlan (d := 15) (b := 15) (k := 2) backend (by decide) (by decide))
+    (heldParents Fork) (orderedLeaves (baseMapper ops)) () state a
+
+def fromMaskWords (a : Array U64 131072#usize) :=
+  transform_input.mask Extend Fork gatherWord fieldWord
+    (transformFour (d := 15) (b := 15) (k := 2) maskColumns (by decide) (by decide) fft)
+    (heldParents Fork) (orderedLeaves (maskMapper ops)) () state a
+
+def fromFoldWords (p : PackedWords) (size : Usize) :=
+  transform_input.extension Extend Fork gatherWord fieldWord
+    (transformFour extensionColumns shape.fit shape.span fft)
+    (heldParents Fork) (orderedLeaves (foldMapper ops shape.W)) () state depth shape.tag
+    (columnPrefix p size)
+
+theorem fromBaseWordsExact (a : AuxWords) (m : Memory) (agree : BufferMatches a m) :
+    fromBaseWords ops state backend a = buildBaseTree ops state backend m := by
+  rw [fromBaseWords,transform_input.base,(runBaseColumn backend a m agree).symbols,bind_tc_ok]
+  rfl
+
+theorem fromMaskWordsExact (a : Array U64 131072#usize) (m : Memory) (agree : BufferMatches a m) :
+    fromMaskWords ops state fft a = buildMaskTree ops state fft m := by
+  rw [fromMaskWords,transform_input.mask,(runMaskColumns fft a m agree).symbols,bind_tc_ok]
+  rfl
+end
+end v13_kernel

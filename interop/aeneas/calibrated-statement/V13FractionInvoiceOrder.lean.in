@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+
+variable {prior prefix' : List (Sum Pair (LocalTry n))} {batch later : List (CheckTicket n)}
+    {before between ending : Account}
+local notation "Price" => CallPrefix c maker retry b first
+local notation "Charges" => ServiceWork.submissions
+
+
+variable {w : ServiceWork} {left : U128}
+
+structure AdmissionBounds (m : Meters) : Prop where
+  made : m .installations ≤ m .registrations
+  encoded : m .encoded ≤ m .submissions
+  offered : m .eligible ≤ m .offered
+  parser : m .eligible ≤ 532009 * m .encoded
+
+theorem PaidCall.admitted (e : PaidCall) : AdmissionBounds e.charge := by
+  constructor <;> cases e with
+  | read => exact le_rfl
+  | register made => cases made <;> decide
+  | submit size =>
+    cases size with
+    | none => decide
+    | some v =>
+      simp only [PaidCall.charge]
+      all_goals first | omega | split <;> omega
+
+theorem FundedPrefix.admitted (h : FundedPrefix b left w) : AdmissionBounds (observedWork w) := by
+  obtain ⟨l,fee,eq⟩ := h
+  rw [eq]
+  clear eq fee
+  induction l with
+  | nil => exact ⟨le_rfl,le_rfl,le_rfl,le_rfl⟩
+  | cons e l ih =>
+    have add : paidCounts (e::l) = e.charge + paidCounts l := by simp [paidCounts]
+    obtain ⟨a,bb,d,g⟩ := e.admitted
+    obtain ⟨i,j,k,m⟩ := ih
+    rw [add]
+    constructor <;> simp only [Pi.add_apply] <;> omega
+end
+end v13_kernel

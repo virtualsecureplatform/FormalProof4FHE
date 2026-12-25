@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+include spec linked in
+theorem ServiceConfig.portReturned
+    (run : BillPort = ok ((answer,receipt),finish)) :
+    ∃! events, c.PortReport ops state budget answer source p start finish receipt events := by
+  have eq := run
+  rw [measurePortExact] at eq
+  obtain ⟨⟨⟨_,r⟩,d,log⟩,meas,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨_,_,done⟩ := (returnedBind ..).mp eq
+  cases Result.ok.inj done
+  obtain ⟨bill,rows,seen,_,report⟩ := c.billedSegment ops spec _ _ _ arr source linked p log
+    start d r meas
+  obtain rfl : bill = receipt := congrArg (fun t => t.1.2) (Result.ok.inj (seen.symm.trans run))
+  refine ⟨rows,report,?_⟩
+  intro xs h
+  exact Result.ok.inj (h.path.history.symm.trans report.path.history)
+
+theorem ServiceConfig.PortReport.plain
+    (delivered : c.PortReport ops state budget answer source p start finish receipt events) :
+    RunPort = ok ((answer,receipt.ticks),finish) :=
+  (observeSegment _ _ _ _ _ _ _ _ _ _ _ _ delivered.measured).1
+
+include spec linked in
+theorem ServiceConfig.measurePortIff :
+    RunPort = ok ((answer,r),finish) ↔
+      ∃! bill, BillPort = ok ((answer,bill),finish) ∧ bill.ticks = r := by
+  constructor
+  · intro h
+    obtain ⟨log,meas,_⟩ := (c.measuredPlain ops state budget answer source p start finish r).mp h
+    obtain ⟨bill,_,seen,same,_⟩ := c.billedSegment ops spec _ _ _ arr source linked p log
+      start finish r meas
+    exact ⟨bill,⟨seen,same⟩,fun _ e => congrArg (fun t => t.1.2)
+      (Result.ok.inj (e.1.symm.trans seen))⟩
+  · rintro ⟨bill,⟨run,rfl⟩,_⟩
+    obtain ⟨xs,report,_⟩ := c.portReturned ops spec _ _ _ arr source linked p start finish bill run
+    exact report.plain c ops state budget answer source p start finish bill xs
+end
+end v13_kernel

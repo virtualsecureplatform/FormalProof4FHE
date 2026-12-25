@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+
+
+variable {A B M Z : Type}
+    (record : A → Result (Option (RecordedRows × M)))
+    (before : FinishedProof → M → Result (Option B))
+    (after : FinishedProof → M → Result (Option Z))
+    (move : B → Z)
+    (same : ∀ proof mode, after proof mode =
+      carryResult (Option.map move) (before proof mode))
+include same in
+theorem incrementalProjection (engine : WhirDriver D X) (world : World) (start : A) :
+    control.attempt (incrementalDriver tmp dst record after world engine) start =
+      carryResult (Option.map move)
+        (control.attempt (incrementalDriver tmp dst record before world engine) start) := by
+  unfold control.attempt
+  refine carryAligned rfl ?_
+  rintro (_|⟨proof,work⟩)
+  · rfl
+  refine carryAligned rfl ?_
+  rintro (_|⟨folded,mode⟩)
+  · rfl
+  refine carryAligned rfl ?_
+  rintro (_|tail)
+  · rfl
+  exact same tail mode
+end
+end v13_kernel

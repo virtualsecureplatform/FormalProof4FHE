@@ -1,0 +1,114 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+
+variable (slot : Slot)
+local notation "Reg" => register t v p slot
+local notation "Pkt" => Prod.fst Reg
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "A" => Prod.fst (Prod.snd (Prod.snd Pkt))
+local notation "B" => Prod.snd (Prod.snd (Prod.snd Pkt))
+local notation "Bind" => WhirMultiNative.good t (Prod.fst p) (Prod.snd p) Pkt
+local notation "Ok" => WhirDynamicLifetime.valid t config slot none
+  (WhirDynamicScript.Op.register (WhirConcreteV13Protocol.job v p) (WhirConcreteV13Protocol.plan v))
+local notation "RootsAt" => WhirDynamicLocal.roots Reg
+local notation "DataAt" => Prod.snd Reg
+
+
+open WhirHonestParentChecked (accepted)
+open WhirDynamicBinding (matchesPair)
+open WhirDynamicScript (bit)
+open WhirHonestStreamDesign renaming Request → SubmittedRequest
+open WhirConcreteV13Protocol (job)
+open WhirHonestStreamPrice (cap)
+variable (packet : SubmittedRequest)
+local notation "Full" => job v p
+local notation "DecoderAt" => WhirDynamicLocal.decoder t config Full Pkt
+local notation "Profile" => WhirMultiCompose.Verifier.profile DecoderAt
+local notation "Decode" => WhirMultiCompose.Verifier.parse DecoderAt
+local notation "VerifiedAt" => WhirConcreteV13Protocol.verify t v p slot packet
+local notation "CheckPlan" => WhirHonestParentChecked.verify Profile Decode 9 packet
+local notation "Eval" => WhirMultiFeedback.check Profile Decode packet
+
+variable (code fields : body.Fields) (ending : ForkFinish)
+    (expected submitted : OutputWords)
+    (checkAt : OutputWords → body.Fields → Result (Option WhirReport))
+local notation "OutAt" => nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p
+local notation "Approve" => (fun q => accepted Profile Decode 9 q SlotW)
+local notation "Pass" => (fun q => WhirConcreteV13Protocol.verify t v p slot q = bit true)
+local notation "Issued" => prove t v p slot = some packet
+local notation "Expected" => packOutput OutAt
+
+theorem reattachedExact (sent : Issued) (q : SubmittedRequest)
+    (builtAt : reattach packet fields = some q)
+    (yes : WhirConcreteV13Protocol.verify t v p slot q = bit true) :
+    ExactRequest t p v slot built cpu q fields := by
+  obtain ⟨decoded,restore,same⟩ := reattachRead packet fields builtAt
+  have claim := same.trans (provedOutput t p v slot built cpu packet sent)
+  obtain ⟨x,r,read,enc,out,strip,undo⟩ :=
+    packRequest t p v built cpu (freeze q) fields claim decoded
+  obtain ⟨decision,rem,pass,run,price⟩ := checkedWork t p v slot q ⟨_,claim⟩
+  have eq := pass.symm.trans yes
+  simp only [bit,Sum.inr.injEq,Sum.inl.injEq] at eq
+  subst decision
+  exact ⟨x,r,read,enc,out,strip,undo,by rw [undo,restore],rem,run,price⟩
+
+theorem exactOnSuccess (sent : Issued) (verified : Validates packet code ending Expected checkAt Pass)
+    (hit : ∃ r, checkAt submitted fields = ok (some r)) :
+    submitted = Expected ∧ Envelope code ending Expected submitted fields ∧
+      ∃ q, reattach packet fields = some q ∧
+        WhirConcreteV13Protocol.verify t v p slot q = bit true ∧
+        ExactRequest t p v slot built cpu q fields := by
+  obtain ⟨env,q,form,yes⟩ := (verified submitted fields).mp hit
+  exact ⟨env.1.symm,env,q,form,yes,reattachedExact t p v built cpu slot packet fields sent q form yes⟩
+
+end
+end v13_kernel

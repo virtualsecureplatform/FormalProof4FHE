@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+abbrev PackedOctets := Array U8 8#usize
+
+def octetWords (x : Slice PackedOctets) : LeafCursor →
+    Result (ControlFlow LeafCursor (Usize × Slice U8)) :=
+  fun (b,i,j) => leaf_hash.write_loop.body x b i j
+
+theorem octetWordStep (x : Slice PackedOctets) (buf : Slice U8)
+    (pos j k : Usize) (lt : j.val < x.val.length) (move : j + 1#usize = ok k)
+    (room : pos.val + 8 ≤ buf.val.length) :
+    ∃ b i, octetWords x (buf,pos,j) = ok (cont (b,i,k)) ∧
+      b.val.length = buf.val.length ∧ i.val = pos.val + 8 ∧
+      octets (b.val.take i.val) = octets (buf.val.take pos.val) ++ octets x.val[j.val].val := by
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec x j lt)
+  let src := x.val[j.val].to_slice
+  have size : src.val.length = 8 := Array.length_eq _
+  obtain ⟨i,b,put,jump,len,pre⟩ := putSlice buf pos src _ rfl (size.symm ▸ room)
+  refine ⟨b,i,?_,len,by rwa [size] at jump,pre⟩
+  unfold src at put
+  simp only [octetWords,leaf_hash.write_loop.body,ite_eq_left (show j < x.len from lt),
+    get,bind_tc_ok,lift,put,move]
+
+theorem octetWordsExact (x : Slice PackedOctets) (buf : Slice U8) (pos : Usize)
+    (room : pos.val + x.val.length*8 ≤ buf.val.length) :
+    ∃ b i, leaf_hash.write buf pos x = ok (i,b) ∧
+      WriterLoop (octetWords x) (buf,pos,0#usize) (i,b) x.val.length ∧
+      b.val.length = buf.val.length ∧ i.val = pos.val + x.val.length*8 ∧
+      octets (b.val.take i.val) =
+        octets (buf.val.take pos.val) ++ x.val.flatMap (fun a => octets a.val) := by
+  have stop : ∀ (b : Slice U8) (p j : Usize), j.val = x.val.length →
+      octetWords x (b,p,j) = ok (done (p,b)) := by
+    intro b p j eq
+    have last : ¬ j < x.len := Nat.not_lt.mpr eq.ge
+    simp only [octetWords,leaf_hash.write_loop.body,ite_eq_right last]
+  obtain ⟨b,i,path,len,idx,pre⟩ := leafWriteLoop x.val.get (fun a => octets a.val) 8
+    (octetWords x) (fun b i => (i,b)) x.property (octetWordStep x) stop buf pos room
+  rw [List.ofFn_get] at pre
+  exact ⟨b,i,path.run,path,len,idx,pre⟩
+
+end
+end v13_kernel

@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+abbrev FinishedProof := SharedColumn × RetainedFinal
+
+variable {A M B : Type}
+
+abbrev RegisteredStages (A M B : Type) :=
+  ProofStages A RecordedRows M ActiveRows RecordedGate (RecordedClaims × GatePackage)
+    (RecordedClaims × OpenResult) PostedBatch (PostedBatch × Digest) SharedColumn
+    (SharedColumn × SumState) (SharedColumn × QuadPacket 2) (SharedColumn × PackedRoot 2)
+    (SharedColumn × PackedPoint 2) (SharedColumn × PackedNonce 2)
+    (SharedColumn × PackedReply 2 shape1.T) (SharedColumn × FirstLive)
+    (SharedColumn × RetainedShifts) FinishedProof M B
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+
+def openWithMode (x : RecordedClaims × GatePackage) (m : M) :
+    Result (Option ((RecordedClaims × OpenResult) × M)) := do
+  let some r ← openRecorded w tmp x | ok none
+  return some (r,m)
+
+/-- The two boundary operations are the private record and the choice
+of publication mode. All intervening methods are fixed here. -/
+def packedDriver : RegisteredStages A M B where
+  «record» := initial
+  install := installRecorded w tmp dst
+  begin_gate := beginRecorded w tmp
+  prove := proveRecorded w tmp
+  «open» := openWithMode w tmp
+  batch := batchRecorded
+  commit_mask := maskRecorded w tmp
+  sample_eta := etaRecorded w tmp
+  mix := mixRecorded
+  first_fold := carryPacked (fun z => checkPacked Engine z shape1)
+  commit pair := ok (pair.1,⟨pair.2,commitChecked Engine w shape1 pair.2⟩)
+  evaluate := carryPacked (pointPacked Engine shape1)
+  mine := carryPacked (noncePacked Engine)
+  draw := carryPacked (replyPacked Engine shape1)
+  shift := carryPacked (shiftPacked Engine shape1)
+  remaining_shifts := carryPacked (remainingPacked Engine w)
+  finish := carryPacked (finishPacked Engine)
+  emit := publish
+
+end
+end v13_kernel

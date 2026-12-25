@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open WhirHonestNativePublic (Trusted)
+open control (Response)
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+variable {key : Trusted} {s : BatchState} {v : Contact BatchState}
+
+theorem batchFirst (h : FirstContact key (BCode) s v) :
+    v.work = 0 ∧ v.keys = 0 ∧ BatchMove s.«at» s.phase v.action := by
+  obtain halt|⟨cmd,issued,shape⟩ := batchMoveOrHalt Q inspect s
+  · cases h <;> simp_all only [reduceCtorEq]
+  cases h with
+  | issue now =>
+    rw [issued] at now
+    cases now
+    exact ⟨rfl,rfl,shape⟩
+  | step move _ | lookup move _ =>
+    rw [issued] at move
+    contradiction
+
+/-- The standard program does not access the key callback or run
+unmetered local transitions. -/
+theorem batchQuiet (stop : ¬∃ v, FirstContact key (BCode) s v) :
+    (BCode) s = .halt := by
+  obtain halt|⟨cmd,issue,_⟩ := batchMoveOrHalt Q inspect s
+  · exact halt
+  exact (stop ⟨_,.issue issue⟩).elim
+end
+end v13_kernel

@@ -2,6 +2,8 @@ module
 public import FormalProof4FHE.HasteBoots.BalancedTwoOpeningColumns
 @[expose] public section
 
+set_option linter.concreteInstances false
+
 /-! Two openings which fit the same recovered word can identify a common
 coefficient table through eight distinct shared columns. If the checkpoint
 has no nearby table, both draws have missed a common eight-column set. -/

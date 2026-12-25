@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+variable {events added remaining : List (Sum Pair (LocalTry n))}
+local notation "Calls" => List (Sum Pair (LocalTry n))
+local notation "Executed" => ServiceConfig.runHost c (limited maker) host
+local notation "Memory" => HostMemory (Capped T)
+local notation "Actual" => BookAt c maker retry b first
+
+theorem OrderedRun.run (loaded : OrderedRun c maker host fuel state mem last finalMem events) :
+    Executed fuel state mem = ok (last,finalMem) := by
+  induction loaded with
+  | pause => rfl
+  | stop edge => rw [ServiceConfig.runHost,edge.call c maker]; rfl
+  | move edge _ ih =>
+    rw [ServiceConfig.runHost,edge.call c maker]
+    exact ih
+
+theorem CallPrefix.charges (h : CallPrefix c maker retry b first mem events) :
+    LocalCharges c maker b retry first mem (attemptList events) := by
+  obtain ⟨v,f,db,used,book⟩ := h.charged
+  obtain ⟨paid,limit⟩ := book.reports c maker retry
+  obtain ⟨_,_,current⟩ := book.paid
+  exact ⟨book.called,by rw [db,databaseExact,book.prepared],limit,current.paid,paid,
+    f,used,book.ticketsLeft,book.total,book.history⟩
+
+variable (entropy : List Bytes32)
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Start
+  entropy (Account.mk b false emptyMeter)
+
+theorem ServiceConfig.orderedInputs
+    (run : c.beginHost b (limited maker) host Start entropy fuel state = ok (last,mem)) :
+    ∃ events, OrderedRun c maker host fuel state Initial last mem events ∧
+      mem.client.account.work.installations.val = (enrolledList events).length ∧
+      LocalCharges c maker b retry first mem (attemptList events) := by
+  rw [beginHost,serviceStart,bind_tc_ok] at run
+  obtain ⟨events,steps,all⟩ := CallPrefix.preserve c maker host retry
+    (CallPrefix.initial c maker retry entropy) run
+  exact ⟨events,steps,all.activations,all.charges c maker retry⟩
+
+end
+end v13_kernel

@@ -1,0 +1,223 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirOtp (Memory)
+noncomputable section
+
+def weightedLimit (rot : Bool) : Usize := if rot then 13418505#usize else 13312#usize
+
+private def counter (n : ℕ) : Usize := Usize.ofNatCore (n%13418505) (by
+  have h : 13418505 ≤ Usize.max := by scalar_tac
+  simp only [Usize.max,Usize.numBits] at h
+  omega)
+
+private theorem counterVal {n : ℕ} (lt : n < 13418505) : (counter n).val = n := by
+  rw [counter,Usize.ofNatCore_val_eq,Nat.mod_eq_of_lt lt]
+
+def wordLimit (rot : Bool) : Usize := if rot then 1490945#usize else 1024#usize
+def levels (rot : Bool) : Usize := if rot then 9#usize else 13#usize
+
+def levelAddress (rot : Bool) (w : U64) (i : Usize) :=
+  if rot then rotation_address w i else switching_address w i
+
+/-- Flat specification of a single contribution of the two extracted loops. -/
+def lookupStep {T : Type} (access : LookupTrace T) (trace : T) (rot : Bool) (i : Usize) :
+    Result (Option (U16 × U64)) := do
+  let (word,weight) ← lookup_word access trace rot (counter (i.val / (levels rot).val))
+  let z ← levelAddress rot word (counter (i.val % (levels rot).val))
+  match z with
+  | some b => ok (some (b,weight))
+  | none => ok none
+
+def weightedPrefix (f : Memory) (step : ℕ → Memory) (n : ℕ) : Memory :=
+  fun k => f k + ∑ j ∈ Finset.range n, step j k
+
+variable {T : Type} (access : LookupTrace T) (trace : T) (rot : Bool)
+
+def WeightedSteps (step : ℕ → Memory) :=
+  ∀ i : Usize, i.val < (weightedLimit rot).val → ∃ bin weight,
+    lookupStep access trace rot i = ok (some (bin,weight)) ∧ bin.val < 32768 ∧
+    ∀ k, step i.val k = if bin.val = k then laneField weight else 0
+
+private theorem weightedAdd (a : Goldilocks) (w : U64) :
+    masked_word (encodeWord a) w = ok (encodeWord (a + laneField w)) := by
+  obtain ⟨z,run,val⟩ := maskedWordExact (encodeWord a) w
+  rw [run]
+  apply congrArg Result.ok
+  apply UScalar.eq_of_val_eq
+  rw [val,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,
+    encodeWord,U64.ofNatCore_val_eq]
+
+def BlockSteps (rot : Bool) (word w : U64) (base : ℕ) (step : ℕ → Memory) :=
+  ∀ i : Usize, i.val < (levels rot).val → ∃ bin,
+    levelAddress rot word i = ok (some bin) ∧ bin.val < 32768 ∧
+    ∀ k, step (base+i.val) k = if bin.val = k then laneField w else 0
+
+private theorem blockPath (f : Memory) (step : ℕ → Memory) (word w : U64) (base : ℕ)
+    (steps : BlockSteps rot word w base step) (row : AuxWords) (i : Usize)
+    (le : i.val ≤ (levels rot).val)
+    (inv : HistogramRow row (weightedPrefix f step (base+i.val))) :
+    ∃ out, HistogramPath (lookup_block_loop.body rot word w (levels rot))
+        row i (true,out) ((levels rot).val-i.val) ∧
+      HistogramRow out (weightedPrefix f step (base+(levels rot).val)) := by
+  induction rem : (levels rot).val-i.val generalizing row i with
+  | zero =>
+    have h : i.val = (levels rot).val := by omega
+    rw [h] at inv
+    refine ⟨row,.stop ?_,inv⟩
+    simp only [lookup_block_loop.body,ite_eq_right
+      (show ¬ i < levels rot from Nat.not_lt.mpr h.ge)]
+  | succ n ih =>
+    have lt : i.val < (levels rot).val := by omega
+    obtain ⟨bin,call,small,atStep⟩ := steps i lt
+    let j := UScalar.cast .Usize bin
+    have vj : j.val = bin.val := by
+      have cap : 32768 ≤ Usize.max := by scalar_tac
+      simp only [Usize.max,Usize.numBits] at cap
+      rw [show j = UScalar.cast .Usize bin from rfl,UScalar.cast_val_eq,Nat.mod_eq_of_lt (by omega)]
+    have cap : (levels rot).val ≤ Usize.max := by
+      have h := (levels rot).hmax
+      simp only [Usize.max,Usize.numBits]; omega
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change p.val = i.val + 1 at vp
+    have next (k : ℕ) : weightedPrefix f step (base+p.val) k =
+        weightedPrefix f step (base+i.val) k + if j.val = k then laneField w else 0 := by
+      rw [weightedPrefix,vp,← Nat.add_assoc,Finset.sum_range_succ,atStep,weightedPrefix,add_assoc,vj]
+    obtain ⟨u,eu,vu⟩ := histogramWrite inv j (by omega) (weightedPrefix f step (base+p.val))
+      (by intro k ne; rw [next,ite_eq_right ne,add_zero])
+    rw [next,ite_eq_left rfl] at eu
+    obtain ⟨out,path,post⟩ := ih u p (by omega) vu (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    have read := histogramRead inv j (by omega)
+    unfold j at read eu
+    unfold levelAddress at call
+    simp only [lookup_block_loop.body,ite_eq_left (show i < levels rot from lt),
+      bind_tc_ok,lift,ep]
+    cases rot <;> simp only [Bool.false_eq_true,ite_true,ite_false] at call ⊢ <;>
+      simp only [call,bind_tc_ok,read,weightedAdd,eu]
+
+inductive LookupPath : AuxWords → Usize → AuxWords → ℕ → ℕ → Prop
+  | stop {row i} (halt : lookup_histogram_loop.body access trace rot (wordLimit rot) row i =
+      ok (done (true,row))) : LookupPath row i row 0 0
+  | more {row i word w next j out n m}
+      (read : lookup_word access trace rot i = ok (word,w))
+      (inner : HistogramPath (lookup_block_loop.body rot word w (levels rot))
+        row 0#usize (true,next) (levels rot).val)
+      (step : lookup_histogram_loop.body access trace rot (wordLimit rot) row i = ok (cont (next,j)))
+      (tail : LookupPath next j out n m) : LookupPath row i out (n+1) (m+(levels rot).val)
+
+private theorem lookupRun {row i out n m}
+    (path : LookupPath access trace rot row i out n m) :
+    lookup_histogram_loop access trace rot row (wordLimit rot) i = ok (true,out) := by
+  unfold lookup_histogram_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more _ _ run _ ih => rw [loop]; simp only [run]; exact ih
+
+private theorem blockStepsAt (step : ℕ → Memory) (steps : WeightedSteps access trace rot step)
+    (i : Usize) (lt : i.val < (wordLimit rot).val) :
+    ∃ word w, lookup_word access trace rot i = ok (word,w) ∧
+      BlockSteps rot word w (i.val*(levels rot).val) step := by
+  have get (j : Usize) (hj : j.val < (levels rot).val) :
+      ∃ bin w, (do
+        let (word,weight) ← lookup_word access trace rot i
+        let z ← levelAddress rot word j
+        match z with
+        | some b => ok (some (b,weight))
+        | none => ok none) = ok (some (bin,w)) ∧ (bin : U16).val < 32768 ∧
+        ∀ k, step (i.val*(levels rot).val+j.val) k = if bin.val = k then laneField w else 0 := by
+    let n := i.val*(levels rot).val+j.val
+    have small : n < (weightedLimit rot).val ∧ n < 13418505 ∧
+        n/(levels rot).val = i.val ∧ n%(levels rot).val = j.val := by
+      unfold n
+      cases rot
+      · change i.val < 1024 at lt
+        change j.val < 13 at hj
+        change i.val*13+j.val < 13312 ∧ i.val*13+j.val < 13418505 ∧
+          (i.val*13+j.val)/13 = i.val ∧ (i.val*13+j.val)%13 = j.val
+        omega
+      · change i.val < 1490945 at lt
+        change j.val < 9 at hj
+        change i.val*9+j.val < 13418505 ∧ i.val*9+j.val < 13418505 ∧
+          (i.val*9+j.val)/9 = i.val ∧ (i.val*9+j.val)%9 = j.val
+        omega
+    have a : counter i.val = i := UScalar.eq_of_val_eq (counterVal
+      (lt.trans_le (by cases rot <;> decide)))
+    have b : counter j.val = j := UScalar.eq_of_val_eq (counterVal
+      (hj.trans_le (by cases rot <;> decide)))
+    have h := steps (counter n) ((counterVal small.2.1).trans_lt small.1)
+    rw [counterVal small.2.1] at h
+    simp only [lookupStep,counterVal small.2.1,small.2.2.1,small.2.2.2,a,b] at h
+    exact h
+  obtain ⟨_,_,first,_⟩ := get 0#usize (by cases rot <;> decide)
+  cases run : lookup_word access trace rot i with
+  | fail e | div => rw [run] at first; cases first
+  | ok pair =>
+    obtain ⟨word,w⟩ := pair
+    refine ⟨word,w,rfl,?_⟩
+    intro j hj
+    obtain ⟨bin,u,call,bound,value⟩ := get j hj
+    simp only [run,bind_tc_ok] at call
+    cases hit : levelAddress rot word j with
+    | fail e | div => rw [hit] at call; cases call
+    | ok o =>
+      rw [hit] at call
+      cases o with
+      | none => cases call
+      | some z => cases call; exact ⟨bin,rfl,bound,value⟩
+
+private theorem wordPath (f : Memory) (step : ℕ → Memory)
+    (steps : WeightedSteps access trace rot step) (row : AuxWords) (i : Usize)
+    (le : i.val ≤ (wordLimit rot).val)
+    (inv : HistogramRow row (weightedPrefix f step (i.val*(levels rot).val))) :
+    ∃ out, LookupPath access trace rot row i out ((wordLimit rot).val-i.val)
+      (((wordLimit rot).val-i.val)*(levels rot).val) ∧
+      HistogramRow out (weightedPrefix f step ((wordLimit rot).val*(levels rot).val)) := by
+  induction rem : (wordLimit rot).val-i.val generalizing row i with
+  | zero =>
+    have h : i.val = (wordLimit rot).val := by omega
+    rw [h] at inv
+    rw [zero_mul]
+    refine ⟨row,.stop ?_,inv⟩
+    simp only [lookup_histogram_loop.body,ite_eq_right
+      (show ¬ i < wordLimit rot from Nat.not_lt.mpr h.ge)]
+  | succ n ih =>
+    have lt : i.val < (wordLimit rot).val := by omega
+    obtain ⟨word,w,read,all⟩ := blockStepsAt access trace rot step steps i lt
+    obtain ⟨next,inner,post⟩ := blockPath rot f step word w _ all row 0#usize (Nat.zero_le _) inv
+    rw [show (0#usize).val = 0 by rfl,Nat.sub_zero] at inner
+    have block : lookup_block rot word w row = ok (true,next) := by
+      have run := histogramRun inner
+      cases rot <;> simp only [lookup_block,Bool.false_eq_true,ite_true,ite_false,bind_tc_ok] <;> exact run
+    have cap : (wordLimit rot).val ≤ Usize.max := by
+      have h := (wordLimit rot).hmax
+      simp only [Usize.max,Usize.numBits]; omega
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change p.val = i.val + 1 at vp
+    rw [← Nat.succ_mul, Nat.succ_eq_add_one,← vp] at post
+    obtain ⟨out,tail,result⟩ := ih next p (by omega) post (by omega)
+    rw [Nat.succ_mul]
+    refine ⟨out,.more read inner ?_ tail,result⟩
+    simp only [lookup_histogram_loop.body,ite_eq_left (show i < wordLimit rot from lt),
+      read,block,ep,ite_true,bind_tc_ok]
+
+theorem weightedExact (f : Memory) (step : ℕ → Memory)
+    (steps : WeightedSteps access trace rot step) (row : AuxWords) (inv : HistogramRow row f) :
+    ∃ out, lookup_histogram access trace rot row = ok (true,out) ∧
+      LookupPath access trace rot row 0#usize out (wordLimit rot).val (weightedLimit rot).val ∧
+      HistogramRow out (weightedPrefix f step (weightedLimit rot).val) := by
+  have h : (wordLimit rot).val * (levels rot).val = (weightedLimit rot).val := by
+    cases rot <;> decide
+  have init : weightedPrefix f step (0*(levels rot).val) = f := by funext k; simp [weightedPrefix]
+  obtain ⟨out,path,post⟩ := wordPath access trace rot f step steps row 0#usize
+    (Nat.zero_le _) (by change HistogramRow row (weightedPrefix f step (0*_)); rwa [init])
+  rw [show (0#usize).val = 0 by rfl,Nat.sub_zero,h] at path
+  rw [h] at post
+  refine ⟨out,?_,path,post⟩
+  have run := lookupRun access trace rot path
+  cases rot <;> simp only [lookup_histogram,Bool.false_eq_true,ite_true,ite_false,bind_tc_ok] <;> exact run
+
+end
+end v13_kernel

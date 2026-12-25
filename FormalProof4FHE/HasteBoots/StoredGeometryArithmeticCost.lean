@@ -42,7 +42,7 @@ theorem size_halves (value : ℕ) (positive : value ≠ 0) : value.size = (value
 
 theorem bitLength_value (value : ℕ) : (bitLength value).value = value.size := by
   induction value using Nat.strong_induction_on with
-  | h value ih =>
+  | ind value ih =>
     rw [bitLength]
     split
     · rename_i zero; subst value; rfl
@@ -53,7 +53,7 @@ theorem bitLength_value (value : ℕ) : (bitLength value).value = value.size := 
 
 theorem bitLength_cost (value : ℕ) : (bitLength value).cost = 4*value.size+1 := by
   induction value using Nat.strong_induction_on with
-  | h value ih =>
+  | ind value ih =>
     rw [bitLength]
     split
     · rename_i zero; subst value; rfl

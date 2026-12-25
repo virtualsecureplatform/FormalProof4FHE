@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+variable (c : Circuit equations gates 11) (s : Memory) (lin : K) (r : Fin 11 → K)
+    (rho : K) (z : Fin 11 → K) (a g : SparseWords) (aliases : ℕ)
+local notation "E" => endData c s lin r rho z
+local notation "LeftT" => liveAux E a
+local notation "RightT" => liveGate E g
+theorem liveAuxList {n m : ℕ} (d : Circuit n m 11) (s : Memory) (lin : K)
+    (r : Fin 11 → K) (rho : K) (z : Fin 11 → K) (a : SparseWords) :
+    List.ofFn (liveAux (endData d s lin r rho z) a) = [sparseTerms a,
+      joined (factorLeft d z),joined (factorRight d z),joined (factorMask d z),
+      joined (sumMaskTerms d.gm (WhirGateLayout.ew z)),
+      joined (sumMaskTerms d.gm (WhirGateLayout.sw (k := 11)))] := by
+  rw [sixTerms]
+  rfl
+
+theorem liveGateList {n m : ℕ} (d : Circuit n m 11) (s : Memory) (lin : K)
+    (r : Fin 11 → K) (rho : K) (z : Fin 11 → K) (g : SparseWords) :
+    List.ofFn (liveGate (endData d s lin r rho z) g) = [sparseTerms g,joined (productTerms z)] := by
+  rw [twoTerms,stageProductTerms d s lin r rho z]
+  rfl
+
+theorem compactSizes (first : FirstAux c lin a aliases) (last : FirstGate c lin g)
+    (cost : InstalledFactors c z) :
+    packTerms (N := 6#usize) LeftT + 2*aliases = 42065 ∧
+      packTerms (N := 2#usize) RightT = 14696 := by
+  have aux : (joined (factorMask c z)).length +
+      ((joined (sumMaskTerms c.gm (WhirGateLayout.ew z))).length +
+      (joined (sumMaskTerms c.gm (WhirGateLayout.sw (k := 11)))).length) = 7252 := by
+    simp only [stageListLength,factorMask,sumMaskTerms,WhirGateLayout.coeffs,scaled,
+      List.length_map,block,List.length_ofFn,Finset.sum_const,Finset.card_univ,
+      Fintype.card_fin,smul_eq_mul]
+    rfl
+  have prod : (joined (productTerms z)).length = 8192 := by
+    simp only [stageListLength,productTerms,WhirGateLayout.coeffs,scaled,List.length_map,
+      block,List.length_ofFn,Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+    rfl
+  constructor
+  · change ((List.ofFn LeftT).map List.length).sum + 2*aliases = _
+    rw [liveAuxList]
+    simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero]
+    rw [aux]
+    have h := first.size
+    unfold InstalledFactors at cost
+    omega
+  · change ((List.ofFn RightT).map List.length).sum = _
+    rw [liveGateList]
+    simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero,last.size,prod]
+
+end
+end v13_kernel

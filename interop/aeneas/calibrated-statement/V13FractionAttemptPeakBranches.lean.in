@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+variable (roots : Roots) (buf : List SavedRound) (f : LookupFrames)
+local notation "Engine" => comparisonEngine (WhirDriver.Refines.stream law)
+  (WhirDriver.Refines.layout law)
+theorem inputBranches :
+    InputSpec (chargedBranches law t p built cpu dst roots buf f) 500000
+      (OnValue (fun x => ReadyToMask x.1 ∧ ReadyToMask x.2)) := by
+  unfold chargedBranches
+  apply InputSpec.step ((inputLookupChild _ _ _ _ f).widen (by decide))
+  intro left _ size
+  apply InputSpec.optionStep (inputComparison _ _ _ _ _ _ true left _ size)
+  intro x _ first
+  apply InputSpec.step ((inputLookupChild _ _ _ _ f).widen (by decide))
+  intro right _ len
+  apply InputSpec.last (inputComparison _ _ _ _ _ _ false right _ len)
+  intro y _ second out eq
+  cases eq
+  exact ⟨first,second⟩
+end
+end v13_kernel

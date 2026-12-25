@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (x : Usize) (d : AuthHash) (xs : List RawNode)
+local notation "Whole" => ((x,d) :: xs)
+local notation "Here" => groupBody data path (n,ps,i)
+local notation "Work" => GroupStep data path n ps i Whole
+
+def usedSiblings : SiblingResult → ℕ
+  | none => 0
+  | some z => z.2.val
+
+theorem verifyGroupLoop (k : ℕ) (s : GroupState data path n ps i xs) (length : xs.length ≤ k) :
+    ∃ out steps, WriterLoop (groupBody data path) (n,ps,i) out steps ∧
+      steps ≤ xs.length ∧ usedSiblings out ≤ path.val.length ∧
+      groupRead path out = groupTodo path n ps xs := by
+  induction k using Nat.strong_induction_on generalizing n ps i xs with
+  | h k ih =>
+    cases xs with
+    | nil =>
+      have zero := congrArg List.length s.left
+      rw [List.length_drop,List.length_nil] at zero
+      have ge : ¬i < Vec.len data := by change ¬i.val < data.val.length; omega
+      refine ⟨some (ps,n),0,.stop ?_,le_rfl,s.read,?_⟩
+      · simp only [groupBody,whir_group_loop.body,ite_eq_right ge]
+      · simp only [groupRead,groupTodo,List.map_nil,WhirMultiProof.group,Option.map_some,List.append_nil]
+    | cons y ys =>
+      rcases groupAdvance data path n ps i y.1 y.2 ys s with ⟨stop,empty⟩ | step
+      · exact ⟨none,0,.stop stop,Nat.zero_le _,Nat.zero_le _,
+          show groupRead path none = groupTodo path n ps (y::ys) from empty.symm⟩
+      obtain ⟨j,qs,z,rest,move,ok',short,eq⟩ := step
+      obtain ⟨out,steps,run,num,used,decoded⟩ := ih rest.length (short.trans_le length)
+        j qs z rest ok' le_rfl
+      exact ⟨out,steps+1,.more move run,Nat.succ_le_of_lt (num.trans_lt short),used,decoded.trans eq⟩
+
+structure GroupWork (out : SiblingResult) : Prop where
+  call : whir_group data path n = ok out
+  steps : ∃ steps, WriterLoop (groupBody data path) (n,Vec.new RawPair,0#usize) out steps ∧
+    steps ≤ data.val.length
+  used : usedSiblings out ≤ path.val.length
+  read : groupRead path out = mergeNodes (data.val.map readNode) (restHashes path n)
+
+theorem verifyGroup (le : n.val ≤ path.val.length)
+    (small : ∀ a ∈ data.val, a.1.val < Usize.max) : ∃ out, GroupWork data path n out := by
+  have init : GroupState data path n (Vec.new RawPair) 0#usize data.val :=
+    ⟨le,rfl,by change 0 + data.val.length ≤ _; rw [Nat.zero_add]; exact data.property,small⟩
+  obtain ⟨out,steps,run,num,used,read⟩ :=
+    verifyGroupLoop data path n _ _ _ data.val.length init le_rfl
+  refine ⟨out,run.run,⟨_,run,num⟩,used,read.trans ?_⟩
+  unfold groupTodo
+  cases mergeNodes (data.val.map readNode) (restHashes path n) <;> rfl
+
+end
+end v13_kernel

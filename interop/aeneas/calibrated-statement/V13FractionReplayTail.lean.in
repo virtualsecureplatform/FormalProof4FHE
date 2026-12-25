@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+
+open WhirOodBinding (Auxiliary)
+open WhirInstanceFrame (weights)
+variable {U V : Type} {q : ℕ} (suite : Auxiliary U V q 18)
+    (hashes : ChallengeSpec sha domain (shared w))
+    (a g : PackedWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (y : WhirReady) (t : Input × K) (tab : Table)
+local notation "Proof" => body.Body.proof b
+local notation "Beta" => WhirBatch.beta x
+local notation "Shape" => PreparedContinuation Proof Expected Root Inst tab
+local notation "Tail" => whir_tail ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix domain () desc y Beta b Expected br ks a g
+
+theorem replayTailSteps (buf : PackedWords)
+    (filled : lanes.opening.public_weights x.beta a br ks g = ok buf)
+    (ready : RawReady f b vals y t) :
+    reportResult Tail = onSuccess
+      (closeResult (whir_verify ops sha fork whirField verifyScale whirDomain whirMix
+        verifyWeights domain () desc y.post y.sigma Expected Root (bankCell t.2) Proof buf))
+      (returnedReport y) := by
+  have run : whirMatrix.weights () x.beta a br ks g = ok buf := filled
+  rw [whir_tail,run,bind_tc_ok,ready.eta]
+  simp only [reportResult,onSuccess,closeResult,bind_assoc,bind_tc_ok]
+  congr 1
+  funext r
+  rcases r with ⟨_|z,h⟩ <;> rfl
+
+include access hashes spec layout in
+theorem replayTailAligned (prepared : Shape) (ready : RawReady f b vals y t) :
+    Aligned w (replayOpen f b x vals a g br ks t tab) (reportResult Tail)
+      ReplayReport continuationCap := by
+  obtain ⟨buf,filled,_,read⟩ := rawWeights x.beta a br ks g (fun _ _ => 0)
+  rw [replayTailSteps f b x vals a g br ks y t buf filled ready]
+  have h := verifiedContinuation Proof access hashes spec layout y.post Expected Root t.2
+    buf y.sigma replaySuite Inst tab _ (fromColumn x.beta) t.1 replayProfile
+    prepared ready.post ready.len.le read ready.initial
+  refine h.extend (returnedReport y) ?_
+  intro r z good
+  exact ⟨_,rfl,ready.trials,good⟩
+end
+end v13_kernel

@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed blocks)
+variable {S : Type} {ops : PrefixState S} {domain : S} {feed : S → U8 → S}
+
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+variable (law : PrefixLaw ops domain feed) (choose : CacheChoice)
+
+def coldCache (domain : S) : PrefixCache S :=
+  ⟨domain,Vec.new U8,0#usize,0#usize,0#usize⟩
+
+/-- The physical savings cannot reduce the number of logical starts,
+the recorded response bytes or the protocol's charged work. -/
+structure CacheReport (ops : PrefixState S) (domain : S) (feed : S → U8 → S)
+    (choose : CacheChoice) (xs : Log) (t : ReplyTape) (y : PrefixCache S) : Prop where
+  path : CachePath ops domain feed choose (coldCache domain) xs y
+  ready : PrefixReady domain feed y
+  logged : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init xs t
+  compared : y.reused.val ≤ y.compared.val ∧ y.compared.val ≤ t.absorbed.val
+  padded : y.blocks.val + t.starts.val ≤ t.blocks.val
+  residual : (t.blocks.val - y.blocks.val) + y.blocks.val = t.blocks.val
+
+include law in
+theorem cacheReport {xs : Log} {t : ReplyTape}
+    (record : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init xs t)
+    (space : t.absorbed.val + 42 ≤ Usize.max) :
+    ∃ y, CacheReport ops domain feed choose xs t y := by
+  obtain ⟨init,hi,h⟩ := record
+  have eq : init = (⟨Vec.new U8,0#usize,0#usize,0#usize,0#usize⟩ : ReplyTape) :=
+    Result.ok.inj hi.symm
+  subst init
+  have sent : t.absorbed.val = 0 + absorbed xs := h.sent
+  have startsEq : t.starts.val = 0 + starts xs := h.opened
+  have padded : t.blocks.val = 0 + rateBlocks xs := h.padded
+  obtain ⟨y,path,r⟩ := cacheTrace law choose xs (coldCache domain) rfl le_rfl
+    (by change 0 + absorbed xs + 42 ≤ _; rwa [← sent])
+    (by change 0 + rateBlocks xs ≤ _; rw [← padded]; scalar_tac)
+  obtain ⟨a,b,c⟩ := cacheBudget path
+  change y.reused.val + 0 ≤ 0 + y.compared.val at a
+  change y.compared.val ≤ 0 + absorbed xs at b
+  change y.blocks.val + starts xs ≤ 0 + rateBlocks xs at c
+  exact ⟨y,path,r,⟨_,rfl,h⟩,⟨by omega,by omega⟩,by omega,by omega⟩
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestFourRoots (Roots)
+
+include law in
+theorem recordCacheReports (stages : CacheChoice)
+    {w : World} {g : OracleProgram.Program Roots} {c s : ReplyTape}
+    {i j : ℕ} {obs log : Log}
+    (cmp : FracRecording obs i c) (stg : StageRecording log j s)
+    (bill : RecordTraffic w g c s (i+j)) :
+    ∃ x y, CacheReport ops domain feed choose obs c x ∧
+      CacheReport ops domain feed stages log s y ∧
+      x.compared.val + y.compared.val ≤ 95062426 ∧
+      x.blocks.val + y.blocks.val + 1140 ≤ 700479 ∧
+      meter w (fun n => 1+(42+n)/136) g + (c.blocks.val - x.blocks.val) +
+        (s.blocks.val - y.blocks.val) + x.blocks.val + y.blocks.val ≤ 1224759 := by
+  have trials := bill.trials
+  have sent := cmp.sent
+  have read := stg.sent
+  have cap : 95062468 ≤ Usize.max := by scalar_tac
+  obtain ⟨x,a⟩ := cacheReport law choose cmp.capture (by omega)
+  obtain ⟨y,b⟩ := cacheReport law stages stg.capture (by omega)
+  refine ⟨x,y,a,b,?_,?_,?_⟩
+  · have := a.compared
+    have := b.compared
+    omega
+  · have := a.padded
+    have := b.padded
+    have := cmp.bound
+    have := stg.bound
+    have := bill.requests
+    omega
+  · have := a.residual
+    have := b.residual
+    have := bill.blocks
+    omega
+
+end
+end v13_kernel

@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirHonestNativeStage (Stage branch active)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestRegisteredPlan (plan)
+open WhirHonestNativeBlinding (Blinding install)
+
+variable {s : WhirLookupRegistration.Setup} {r : ℕ}
+    {c : WhirGkrLayout.Chain s equations gates} {d : WhirGkrTerminal.Data s}
+
+private def fracCore (u : Stage c d r) (mem : WhirOtp.Memory) : WhirHonestPointers.Plan s r :=
+  ⟨WhirGkrBooks.schema d,WhirStageWire.publicLayout (u.cfg.book.parts u.cfg.j) u.reg,
+    u.source.src.v,mem,u.member⟩
+
+private theorem fracCoreEq (u : Stage c d r) (mem : WhirOtp.Memory) :
+    plan (branch u) _ mem (active u) = fracCore u mem := rfl
+
+/-- Installing the stage masks changes the later opening. The lookup
+plan still uses the same registered pointers, source rows and tail. -/
+theorem fractionMaskPlan (u : Stage c d r) (m : Blinding r) (mem : WhirOtp.Memory) :
+    plan (branch (install m u)) _ mem (active (install m u)) =
+      plan (branch u) _ mem (active u) := by
+  rw [fracCoreEq,fracCoreEq]
+  rfl
+
+end
+end v13_kernel

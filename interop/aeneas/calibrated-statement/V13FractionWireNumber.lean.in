@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wireNumber {n : Usize} (val : A → ℕ) (readWord : Array U8 n → A)
+    (hv : Function.Injective val) (fit : ∀ x, val x < 256^n.val)
+    (eq : ∀ b, val (readWord b) = fromLittleEndian (octets b.val)) :
+    ReadsWire (wireThen (transport.chunk n) (fun b t => ok (some (readWord b,t))))
+      (fun x => littleEndian n.val (val x)) := by
+  intro s
+  obtain ⟨y,e,q⟩ := (wireChunk n).total s
+  unfold wireThen
+  simp only [e,bind_tc_ok]
+  have le (v : Array U8 n) :
+      littleEndian n.val (val (readWord v)) = octets v.val := by
+    have u := TranscriptFrame.littleEndian_fromLittleEndian (octets v.val)
+    have len : (octets v.val).length = n.val := by rw [octets,List.length_map,Array.length_eq]
+    rw [len] at u
+    rw [eq,u]
+  cases y with
+  | none =>
+    apply ReadsAt.reject
+    intro a _ t h
+    have len : (littleEndian n.val (val a)).length = n.val := littleEndian_length _ _
+    cases (q (octetArray _ _ len) t).mpr (by rw [octetArrayExact];exact h)
+  | some z =>
+    obtain ⟨b,t⟩ := z
+    refine ⟨_,rfl,fun a u => ?_⟩
+    constructor
+    · intro h
+      cases h
+      exact ⟨trivial,by simp only [le];exact (q b t).mp rfl⟩
+    · rintro ⟨_,h⟩
+      have len : (littleEndian n.val (val a)).length = n.val := littleEndian_length _ _
+      let c := octetArray n _ len
+      have hc : octets c.val = littleEndian n.val (val a) := octetArrayExact _ _ _
+      have dec : readWord c = a :=
+        hv (by rw [eq,hc,TranscriptFrame.fromLittleEndian_littleEndian _ _ (fit a)])
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj ((q c u).mpr (by rw [hc];exact h)))
+      rw [dec]
+
+end
+end v13_kernel

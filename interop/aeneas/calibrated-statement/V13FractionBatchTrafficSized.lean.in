@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+def BatchSized (s : BatchState) : Prop :=
+  match s.phase with
+  | .Submit msg =>
+    100140 ≤ (fieldsBytes msg.proof).length ∧ (fieldsBytes msg.proof).length ≤ 532009
+  | _ => True
+
+theorem batchAdvancedSized : BatchSized (batchAdvance pos) := by
+  unfold batchAdvance
+  split <;> trivial
+
+theorem batchAnsweredSized (r : Reply) (cell : Cell) :
+    BatchSized (batchAnswer pos (result r cell)) := by
+  cases r with
+  | Install => cases cell <;> trivial
+  | Invalid => trivial
+  | Decision b =>
+    cases b
+    · trivial
+    exact batchAdvancedSized
+
+theorem BatchMove.sizedClient (shape : BatchMove pos phase move) (pick : move.invoke = .client op)
+    (call : ClientCall c a credit op e t y rem) : BatchSized t := by
+  cases shape <;> cases pick <;> cases call <;> exact batchAnsweredSized _ _
+
+theorem BatchMove.sizedSkip (shape : BatchMove pos phase move) (pick : move.invoke = .prepare k f) :
+    BatchSized (f none) := by
+  cases shape <;> cases pick
+  trivial
+
+theorem BatchMove.sizedPreparation {p : Pair} {job : FrozenJob}
+    {proof : WhirHonestStreamDesign.Request} {fields : body.Fields}
+    (shape : BatchMove pos phase move) (pick : move.invoke = .prepare k f)
+    (ready : Preparation c a i p job proof fields) :
+    BatchSized (f (some (c.published p fields))) := by
+  cases shape <;> cases pick
+  obtain ⟨_,_,_,paid⟩ := ready.closed.paid
+  exact paid.size
+
+theorem ScheduledRun.sizedBatch
+    (run : ScheduledRun key (BCode) c maker fuel s a credit prv log t z rem final closed)
+    (valid : BatchSized s) : BatchSized t := by
+  induction run with
+  | pause | quiet | close => exact valid
+  | paid first pick call _ ih => exact ih ((batchFirst Q inspect first).2.2.sizedClient pick call)
+  | skip first pick _ _ ih => exact ih ((batchFirst Q inspect first).2.2.sizedSkip pick)
+  | prepare first pick _ prep _ _ ih =>
+    exact ih ((batchFirst Q inspect first).2.2.sizedPreparation pick prep)
+end
+end v13_kernel

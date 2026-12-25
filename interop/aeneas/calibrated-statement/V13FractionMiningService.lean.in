@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Installer Capped)
+variable {n : ℕ} {S T A : Type}
+    (c : ServiceConfig n) (job : LocalTry n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) (host : S → HostAction S)
+    {fuel : ℕ} {state last : S} {b : U128} {first : T} {mem : HostMemory (Capped T)}
+    {jobs : List (LocalTry n)}
+local notation "Public" => control.Account.work (ClientMemory.account (HostMemory.client mem))
+
+
+variable (step : SearchDriver n A) (time : LocalTry n → A → ℕ)
+
+def MiningCoverage (counter : ServiceWork) (retry : U64) (jobs : List (LocalTry n)) :=
+  ∃ report, MiningReport counter retry report ∧
+    ∀ (A : Type) (choose : SearchDriver n A) (clock : LocalTry n → A → ℕ) s,
+      (∃ t log, AllSearches c choose clock jobs s t log) ∧
+      ∀ t log, AllSearches c choose clock jobs s t log → SearchWithin log report
+
+theorem LocalCharges.mining (h : LocalCharges c maker b retry first mem jobs) :
+    MiningCoverage c Public retry jobs := by
+  obtain ⟨report,exactReport⟩ := h.estimates.fits.mining Public retry
+  refine ⟨report,exactReport,?_⟩
+  intro B choose clock s
+  refine ⟨everySearch c choose clock s jobs,?_⟩
+  intro t log run
+  obtain ⟨le,valid⟩ := AllSearches.cost c choose clock run
+  exact exactReport.within _ _ _ log valid (le.trans (Nat.mul_le_mul_left 4 h.estimates.limit))
+
+theorem ServiceConfig.miningCoverage (entropy : List Bytes32)
+    (run : c.beginHost b (limited maker) host (tickets c.small (fun _ => false) retry first)
+      entropy fuel state = ok (last,mem)) :
+    ∃ trace, LocalCharges c maker b retry first mem trace ∧
+      MiningCoverage c Public retry trace := by
+  obtain ⟨trace,cost⟩ := c.localCharges maker host retry entropy run
+  exact ⟨trace,cost,LocalCharges.mining retry c maker cost⟩
+
+end
+end v13_kernel

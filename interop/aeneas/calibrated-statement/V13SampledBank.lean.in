@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativePublic (Trusted)
+open WhirOtp (Memory)
+open lift_budget
+noncomputable section
+
+variable {S : Type} (m : lanes.PrivateWords S)
+
+private theorem batchHead {s u : S} {n : Usize} {ns xs buffers}
+    (h : PrivateBatch m s (n :: ns) xs u (some buffers)) (prior : Memory) :
+    ∃ v : Memory, ∃ t ys rest, buffers = (bankMemory v n).val :: rest ∧
+      (∀ i ≥ n.val, v i = prior i) ∧ PrivateBatch m t ns ys u (some rest) := by
+  generalize eq : some buffers = result at h
+  cases h with
+  | exhausted => contradiction
+  | @filled _ t _ _ _ ys result res hit values success out run post tail =>
+    cases result with
+    | none => contradiction
+    | some rest =>
+      let v : Memory := fun j => if h : j < n.val then values ⟨j,h⟩ else prior j
+      have same : out.val = (bankMemory v n).val := by
+        apply List.ext_getElem
+        · rw [Array.length_eq,Array.length_eq]
+        intro j hj _
+        have lt : j < n.val := by rwa [Array.length_eq] at hj
+        have read := post ⟨j,lt⟩
+        rw [laneAt,List.getElem?_eq_getElem hj,Option.getD_some] at read
+        simp only [bankMemory,List.getElem_ofFn,v,dite_eq_left lt]
+        exact read
+      refine ⟨v,t,ys,rest,?_,fun i hi => ?_,tail⟩
+      · rw [Option.map_some,Option.some.injEq] at eq
+        exact eq.trans (congrArg (· :: rest) same)
+      · simp only [v,dite_eq_right (Nat.not_lt.mpr hi)]
+
+def veilBuffers (v : Pads) :=
+  [(bankMemory (v 0) 32768#usize).val,(bankMemory (v 4) 912#usize).val,
+   (bankMemory (v 6) 912#usize).val,(bankMemory (v 7) 5700#usize).val]
+
+def veilCount (i : Fin 9) : ℕ :=
+  if i = 0 then 32768 else if i = 4 then 912 else if i = 6 then 912 else if i = 7 then 5700 else 0
+
+theorem veilBuffersExact {s u : S} {xs buffers}
+    (batch : PrivateBatch m s [32768#usize,912#usize,912#usize,5700#usize] xs u (some buffers))
+    (prior : Pads) :
+    ∃ v, buffers = veilBuffers v ∧ ∀ i j, veilCount i ≤ j → v i j = prior i j := by
+  obtain ⟨v0,_,_,_,e0,h0,b4⟩ := batchHead m batch (prior 0)
+  obtain ⟨v4,_,_,_,e4,h4,b6⟩ := batchHead m b4 (prior 4)
+  obtain ⟨v6,_,_,_,e6,h6,b7⟩ := batchHead m b6 (prior 6)
+  obtain ⟨v7,_,_,rest,e7,h7,last⟩ := batchHead m b7 (prior 7)
+  have empty : rest = [] := by cases last; rfl
+  refine ⟨fun i => if i = 0 then v0 else if i = 4 then v4 else
+    if i = 6 then v6 else if i = 7 then v7 else prior i,?_,?_⟩
+  · rw [e0,e4,e6,e7,empty]; rfl
+  intro i j
+  unfold veilCount
+  split_ifs with h0' h4' h6' h7'
+  · subst i; exact h0 j
+  · subst i; exact h4 j
+  · subst i; exact h6 j
+  · subst i; exact h7 j
+  · intro _
+    simp only [ite_eq_right h0',ite_eq_right h4',ite_eq_right h6',ite_eq_right h7']
+
+theorem sampledInstalledStages (total : ∀ s, ∃ x u, m.word s = ok (x,u))
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (prior : Pads)
+    (w : InputIndexedOracle.World) (s : S) :
+    ∃ xs u result,
+      PrivateBatch m s [32768#usize,912#usize,912#usize,5700#usize] xs u result ∧
+      PrivateDraws m s xs u ∧ xs.length ≤ 241752 ∧
+      ∀ buffers, result = some buffers → ∃ v, buffers = veilBuffers v ∧
+        (∀ i j, veilCount i ≤ j → v i j = prior i j) ∧
+        let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job v p) w
+        InstalledStages v built cpu t p reg.2.2.1 reg.2.2.2 (bankMemory (v 0) 32768#usize) := by
+  obtain ⟨xs,u,result,batch,calls,work⟩ := veilSampleWork m total s
+  refine ⟨xs,u,result,batch,calls,work,?_⟩
+  intro buffers eq
+  subst result
+  obtain ⟨v,same,rest⟩ := veilBuffersExact m batch prior
+  exact ⟨v,same,rest,publishedInstalledStages v built cpu t p w⟩
+
+end
+end v13_kernel

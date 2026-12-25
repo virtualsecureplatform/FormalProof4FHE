@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+def fieldsOf : retained.Typed ServiceRequest where
+  result r := ok r.output
+  fields r := ok r.fields
+
+def claimedVerifier :=
+  Box.Insts.V13_kernelInstalledVerifier fieldsOf (recordBody w ha hg true true)
+
+theorem claimedBinding : (claimedVerifier w ha hg).binding job = ok (job.idx,job.salt) :=
+  (storedBinding w ha hg job true true).1
+
+theorem claimedDecision (proposal : ServiceRequest) :
+    (claimedVerifier w ha hg).accepts job proposal =
+      (localVerifier w ha hg).accepts job proposal := by
+  simp only [claimedVerifier,Box.Insts.V13_kernelInstalledVerifier,
+    Box.Insts.V13_kernelInstalledVerifier.accepts,fieldsOf,bind_tc_ok,sealedTyped]
+  rfl
+
+theorem claimedMethods : claimedVerifier w ha hg = localVerifier w ha hg := by
+  apply congrArg (fun accept => InstalledVerifier.mk
+    (fun j : LocalJob => ok (j.idx,j.salt)) accept)
+    (show (claimedVerifier w ha hg).accepts = (localVerifier w ha hg).accepts from
+      funext fun j => funext fun q => claimedDecision w ha hg j q)
+
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob)
+    (domain : Domain)
+
+/-- No assumption about the submitted output, candidate proof, slot
+binding or decoder table. -/
+theorem selectedTyped (proposal : ServiceRequest) :
+    verify_installed (claimedVerifier w ha hg) domain (verifierSlots small db) proposal =
+      verify_installed (localVerifier w ha hg) domain (verifierSlots small db) proposal := by
+  rw [claimedMethods]
+
+theorem selectedBytes :
+    verify_installed (Box.Insts.V13_kernelInstalledVerifierSubmitted (recordBody w ha hg true true))
+      domain (verifierSlots small db) req =
+    verify_installed (wireVerifier w ha hg) domain (verifierSlots small db) req := by
+  rw [sealedInstalled]
+
+end
+end v13_kernel

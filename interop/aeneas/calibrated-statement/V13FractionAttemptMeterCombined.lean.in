@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+def attemptBill (x : List RequestMark) (l : List MiningEvent) : LogicalBill :=
+  let b := nonMining x
+  ⟨b.commands + miningTotal MiningEvent.commands l,
+    b.absorbed + miningTotal MiningEvent.absorbed l,
+    b.squeezed + miningTotal MiningEvent.squeezed l,
+    b.blocks + miningTotal MiningEvent.spongeRate l⟩
+
+structure AttemptBillBound (x : List RequestMark) (l : List MiningEvent) : Prop where
+  draws : trialSum x ≤ 5472
+  candidates : miningTotal MiningEvent.tests l ≤ 279969792
+  commands : (attemptBill x l).commands ≤
+    436028 + trialSum x + miningTotal MiningEvent.tests l
+  bytesIn : (attemptBill x l).absorbed ≤
+    80718278 + pendingSum x + 93 * miningTotal MiningEvent.tests l
+  bytesOut : (attemptBill x l).squeezed ≤
+    27828424 + 8 * trialSum x + 64 * miningTotal MiningEvent.tests l
+  padded : 136 * (attemptBill x l).blocks ≤
+    121721277 + pendingSum x + 136 * (2024 + miningTotal MiningEvent.tests l)
+  peak : pendingSum x ≤ 618 * peakInput x
+  word : peakInput x ≤ Usize.max
+
+theorem NonMiningLimits.combine (localWork : NonMiningLimits x) {l : List MiningEvent}
+    (paid : SearchCharges l) (count : l.length ≤ 4) :
+    AttemptBillBound x l := by
+  obtain ⟨t,c,i,o,r⟩ := paid
+  obtain ⟨n,cmd,inp,out,blocks,high,le⟩ := localWork
+  refine ⟨n,?_,?_,?_,?_,?_,high,le⟩ <;> (try dsimp only [attemptBill]) <;> omega
+end
+end v13_kernel

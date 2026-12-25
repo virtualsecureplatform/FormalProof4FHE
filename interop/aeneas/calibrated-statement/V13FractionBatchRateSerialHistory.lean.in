@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+local notation "P" => batchPrograms inspect input coins
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+variable (i : Ω) (u : R) (s : Fin n → Salt)
+
+def serialBatchHistory :=
+  let d := P i
+  ∃ a, let c := d.view.direct.project.onPads fit small H s a
+       BatchCoverage (d.view.direct.project.public H) Q inspect c (c.straight tmp dst m) s tmp dst m
+         (fun _ => ()) (fun _ => u) (fun f => f ()) (input i)
+         (fun ops spec => c.serialSource ops (fun k =>
+           packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec))) b u
+
+def serialBatchFailure := {x : Seed (Ω × R) n |
+  ¬serialBatchHistory b fit small m inspect input coins tmp dst H x.1.1 x.1.2 x.2}
+
+end
+end v13_kernel

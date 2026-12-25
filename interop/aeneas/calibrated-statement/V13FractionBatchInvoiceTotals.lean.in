@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+
+open resources (ResourceWeights CappedResources)
+open journal
+variable {granted used : ℕ} {events : List PayloadStep}
+    {q : CappedResources} {rates : ResourceWeights} {quote : traffic.SessionCost}
+
+/-- A formula directly on the returned journal and its priced snapshot.
+The count of proof bytes includes all submissions and no padding. -/
+structure FinishedPrice (n granted bytes : ℕ) (book : Ledger BatchState)
+    (jrn : Journal BatchState) (q : CappedResources) (rates : ResourceWeights)
+    (quote : traffic.SessionCost) : Prop where
+  small : 100140*n ≤ bytes
+  large : bytes ≤ 532009*n
+  transfers : ∃ v, book.receipt.payload = some v ∧
+    v.sent.units = 29160*n + bytes ∧ v.received.units = 11945*n + bytes
+  reserve : ∃! amount, JournalABatchState.reserve jrn = ok (some amount) ∧
+    amount.units = 13122*min granted (3*n+1) + 3*(11945*n + bytes)
+  program : ∃! amount, JournalABatchState.batch_program jrn = ok (some amount) ∧
+    amount.units = finishedController n granted bytes + batchDebitPerPair*n ∧ amount.units < 2^111
+  controller : quote.controller.units = finishedController n granted bytes
+  low : 628673*n ≤ quote.controller.units
+  high : quote.controller.units ≤ 2788018*n + 13123
+  session : quote.total.units = finishedController n granted bytes + q.counts.price rates
+
+theorem finishedLimits (small : n ≤ 2^64) {bytes : ℕ}
+    (lo : 100140*n ≤ bytes) (hi : bytes ≤ 532009*n) :
+    628673*n ≤ finishedController n granted bytes ∧
+    finishedController n granted bytes ≤ 2788018*n + 13123 ∧
+    finishedController n granted bytes + batchDebitPerPair*n < 2^111 := by
+  unfold finishedController batchDebitPerPair
+  split <;> omega
+end
+end v13_kernel

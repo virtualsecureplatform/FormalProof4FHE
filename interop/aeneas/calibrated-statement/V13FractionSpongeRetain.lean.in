@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+def SpongeSpec.ready (pre : Input) (c : PrefixCache H) : Prop :=
+  spec.holds c.saved (pre ++ octets c.input.val)
+
+theorem SpongeSpec.retain (h : spec.holds state pre) (ready : spec.ready ops pre c)
+    (msg : Slice U8) (k : Usize)
+    (part : k ≠ 0#usize → msg.val.take k.val = c.input.val) :
+    ∃ x v,
+      (if k = 0#usize then do
+         let s ← (Saved).reset_to c.saved state
+         let z ← Vec.resize core.clone.CloneU8 c.input 0#usize 0#u8
+         ok (s,z)
+       else ok (c.saved,c.input)) = ok (x,v) ∧
+      v.val = msg.val.take k.val ∧ spec.holds x (pre ++ octets v.val) := by
+  by_cases e : k = 0#usize
+  · obtain ⟨v,hv,eq⟩ := WP.spec_imp_exists
+      (Vec.resize_spec core.clone.CloneU8 c.input 0#usize 0#u8 rfl)
+    have empty : v.val = [] := by
+      rw [eq]
+      change c.input.val.resize 0 _ = []
+      simp [List.resize]
+    obtain ⟨b,snap,hb⟩ := spec.copy h
+    refine ⟨b,v,?_,?_,?_⟩
+    · simp only [ite_eq_left e,PrefixState.Blanket.reset_to,snap,hv,bind_tc_ok]
+    · rw [empty,e]; exact List.take_zero.symm
+    · simpa only [empty,octets,List.map_nil,List.append_nil] using hb
+  · exact ⟨c.saved,c.input,ite_eq_right e,(part e).symm,ready⟩
+
+end
+end v13_kernel

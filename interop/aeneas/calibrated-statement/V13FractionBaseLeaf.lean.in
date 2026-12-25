@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open TranscriptFrame (littleEndian)
+open WhirMultiProof (array raw plain header)
+open NativeTranscript (utf8)
+
+theorem baseHeaderExact :
+    ∃ tag ctx round, base_header = ok (tag,ctx,round) ∧
+      octets tag.val = utf8 "WHB1" ∧ octets ctx.val = List.ofFn aux ∧
+      octets round.val = littleEndian 4 0 := by
+  refine ⟨_,_,_,rfl,?_,?_,word32 0#u32⟩ <;> decide +kernel
+
+def baseWords (v : Fin 4 → Raw) : Array U64 4#usize :=
+  Array.make 4#usize [trunc64 (v 0).val,trunc64 (v 1).val,
+    trunc64 (v 2).val,trunc64 (v 3).val]
+
+theorem baseSpelling (u : Raw) :
+    octets (core.num.U64.to_le_bytes (trunc64 u.val)).val = raw u := by
+  rw [word,trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt u.isLt]
+  rfl
+
+def baseBytes (b : Array (Array U8 8#usize) 6#usize) :=
+  b.val.flatMap fun x => octets x.val
+
+theorem baseLeafExact (i : U64) (v : Fin 4 → Raw) :
+    ∃ b, base_leaf i (baseWords v) = ok b ∧
+      baseBytes b = littleEndian 8 i.val ++ littleEndian 8 4 ++ array raw v := by
+  refine ⟨_,rfl,?_⟩
+  change (octets (core.num.U64.to_le_bytes i).val ++
+    (octets (core.num.U64.to_le_bytes 4#u64).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 0).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 1).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 2).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 3).val)).val ++ [])))))) = _
+  simp only [baseSpelling]
+  simp only [word,List.append_assoc]
+  rfl
+
+end
+end v13_kernel

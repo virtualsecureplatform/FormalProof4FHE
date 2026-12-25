@@ -389,7 +389,7 @@ theorem failure_le_expected_observations {A : Type} (dummy : Digest) (ctx : Cont
     _ ≤ ∑' position : ℕ, law {world | NativeGoldBatchFieldExposure.event profile OracleProgramMachine.step
         predicate (OracleProgram.runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, risk (OracleProgram.runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position =>
+      tsum_le_tsum (fun position =>
         NativeGoldBatchFieldExposure.averaged_event_le profile OracleProgramMachine.step predicate
           (OracleProgram.prefix_replay position program))
     _ = ∫⁻ world, ∑' position : ℕ, risk (OracleProgram.runPrefix position program world).run ∂law := by
@@ -658,7 +658,7 @@ theorem failure_le_expected_observations {A : Type} (bits : ℕ) (domainSize : 2
   calc
     _ ≤ ∑' position, law (atPosition position) := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, score (OracleProgram.runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum averaged
+      tsum_le_tsum averaged
     _ = ∫⁻ world, ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law :=
       (lintegral_tsum (fun position =>
         (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)).symm

@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+include law in
+theorem WhirDriver.Refines.middle (src : SumState) :
+    guardedMiddle e w src shape = guardedMiddle Model w src shape := by
+  funext
+  have root : rootPacked e w shape = rootPacked Model w shape := rfl
+  unfold guardedMiddle
+  rw [law.checks,root,law.point shape,law.nonce,law.reply shape,driverShift (w := w) shape]
+
+include law in
+theorem WhirDriver.Refines.remaining :
+    guardedRemaining e w = guardedRemaining Model w := by
+  funext
+  simp only [guardedRemaining,law.middle]
+
+include law in
+theorem WhirDriver.Refines.terminal : guardedTerminal e = guardedTerminal Model := by
+  funext
+  unfold guardedTerminal
+  rw [oracleCheckedRounds law.stream,law.descriptor,law.seek,law.indices]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.finish : guardedFinish e = guardedFinish Model := by
+  funext
+  simp only [guardedFinish,law.terminal]
+
+end
+end v13_kernel

@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+theorem transferExact (a b : Volume) (u v : U128) (hu : u.val < 2^127) :
+    ∃ out high, transferParts a b u v = ok (out,high) ∧
+      high.val * 2^128 + out.val = u.val + v.val + volumeNat a + volumeNat b := by
+  have ax : a.low.val < 2^64 := a.low.bv.isLt
+  have bx : b.low.val < 2^64 := b.low.bv.isLt
+  have h1 := fullPrepaid a.high
+  have h2 := fullPrepaid b.high
+  have hv := fullPrepaid v
+  have vv := lowBound v
+  have aa := lowBound a.high
+  have bb := lowBound b.high
+  have max := U128.max_eq
+  obtain ⟨x,add1,vx⟩ := workSum u (UScalar.cast .U128 a.low) (by rw [workLow]; omega)
+  rw [workLow] at vx
+  obtain ⟨y,add2,vy⟩ := workSum x (UScalar.cast .U128 b.low) (by rw [workLow]; omega)
+  rw [workLow] at vy
+  obtain ⟨low,add3,vlo⟩ := workSum y (lowPart v) (by omega)
+  obtain ⟨l,sh1,vl⟩ := upperWord low
+  obtain ⟨f,sh2,vf⟩ := upperWord v
+  obtain ⟨w,add4,vw⟩ := workSum l f (by omega)
+  obtain ⟨z,add5,vz⟩ := workSum w (lowPart a.high) (by omega)
+  obtain ⟨mid,add6,vmd⟩ := workSum z (lowPart b.high) (by omega)
+  obtain ⟨c,sh3,vc⟩ := upperWord mid
+  obtain ⟨p,sh4,vp⟩ := upperWord a.high
+  obtain ⟨cp,add7,vcp⟩ := workSum c p (by omega)
+  obtain ⟨q,sh5,vq⟩ := upperWord b.high
+  obtain ⟨high,add8,vhi⟩ := workSum cp q (by omega)
+  obtain ⟨d,out,sh6,add9,val⟩ := remoteBottom mid low
+  refine ⟨out,high,?_,?_⟩
+  · simp only [transferParts,add1,add2,add3,sh1,sh2,add4,add5,add6,
+      sh3,sh4,add7,sh5,add8,sh6,add9,bind_tc_ok]
+  exact remoteDigits a.low.val b.low.val a.high.val b.high.val u.val v.val low.val mid.val
+    high.val out.val (by rw [vlo,vy,vx,lowValue])
+    (by rw [vmd,vz,vw,vl,vf,lowValue,lowValue]) (by rw [vhi,vcp,vc,vp,vq]) val
+
+end
+end v13_kernel

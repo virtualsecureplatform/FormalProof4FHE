@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+def chargedGateLinear : Charged (unitLimit .scalar) LiveResult :=
+  .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage bl (Vec.new U8)) fun v =>
+  .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage dr v) fun payload =>
+  let s := Vec.deref payload
+  .after (stage_frame
+        (Array.make 42#usize [
+          72#u8, 97#u8, 115#u8, 116#u8, 101#u8, 66#u8, 111#u8, 111#u8, 116#u8,
+          115#u8, 32#u8, 65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8,
+          116#u8, 99#u8, 104#u8, 32#u8, 109#u8, 117#u8, 108#u8, 116#u8, 32#u8,
+          116#u8, 105#u8, 108#u8, 100#u8, 101#u8, 32#u8, 99#u8, 108#u8, 97#u8,
+          105#u8, 109#u8, 115#u8, 32#u8, 118#u8, 49#u8
+          ]) s) fun v1 =>
+  let s1 := Vec.deref v1
+  .after (Vec.extend_from_slice core.clone.CloneU8 input s1) fun input1 =>
+  .after (lift (Array.to_slice
+        (Array.make 23#usize [
+          65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+          104#u8, 32#u8, 103#u8, 97#u8, 109#u8, 109#u8, 97#u8, 95#u8, 108#u8,
+          105#u8, 110#u8, 32#u8, 118#u8, 49#u8
+          ]))) fun s2 =>
+  chargedScalar live d s2 fuel input1 desc cap
+
+theorem chargedGateLinearRun :
+    (chargedGateLinear live d desc fuel cap input bl dr).run =
+      gate_linear live d input desc fuel bl dr := rfl
+
+def chargedGateFold : Charged (unitLimit .scalar) LiveResult :=
+  .after (lift (Array.to_slice
+        (Array.make 29#usize [
+          65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+          104#u8, 32#u8, 114#u8, 111#u8, 111#u8, 116#u8, 32#u8, 102#u8, 111#u8,
+          108#u8, 100#u8, 32#u8, 103#u8, 97#u8, 109#u8, 109#u8, 97#u8, 32#u8,
+          118#u8, 49#u8
+          ]))) fun s =>
+  chargedScalar live d s fuel input desc cap
+
+theorem chargedGateFoldRun :
+    (chargedGateFold live d desc fuel cap input).run =
+      gate_fold live d input desc fuel := rfl
+
+def chargedGateBeta (cross : Vec Four) : Charged (unitLimit .scalar) LiveResult :=
+  .after (alloc.vec.Vec.Insts.V13_kernelStageWrite.write_stage
+        ArrayU644.Insts.V13_kernelStageWrite cross (Vec.new U8)) fun payload =>
+  let s := Vec.deref payload
+  .after (stage_frame
+        (Array.make 25#usize [
+          65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+          104#u8, 32#u8, 99#u8, 114#u8, 111#u8, 115#u8, 115#u8, 32#u8, 101#u8,
+          118#u8, 97#u8, 108#u8, 115#u8, 32#u8, 118#u8, 49#u8
+          ]) s) fun v =>
+  let s1 := Vec.deref v
+  .after (Vec.extend_from_slice core.clone.CloneU8 input s1) fun post1 =>
+  .after (lift (Array.to_slice
+        (Array.make 24#usize [
+          65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8, 99#u8,
+          104#u8, 32#u8, 115#u8, 116#u8, 97#u8, 103#u8, 101#u8, 32#u8, 98#u8,
+          101#u8, 116#u8, 97#u8, 32#u8, 118#u8, 49#u8
+          ]))) fun s2 =>
+  chargedScalar live d s2 fuel post1 desc cap
+
+theorem chargedGateBetaRun (cross : Vec Four) :
+    (chargedGateBeta live d desc fuel cap input cross).run =
+      gate_beta live d input desc fuel cross := rfl
+end
+end v13_kernel

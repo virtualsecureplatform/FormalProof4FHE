@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+open WhirNativeFractionTree (address atRow childAddress)
+variable {T : Type} (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (u : Row s) (slot : Usize) (bins : Slice Four)
+
+def fracLeavesBody (count : Usize) (a : Vec FracPair × Usize) :=
+  fraction_leaves_loop.body readers tr rot slot bins count a.1 a.2
+
+def FracLeavesPath (count : Usize) (out : Vec FracPair) :=
+  WriterLoop (fracLeavesBody readers tr rot slot bins count)
+    (Vec.with_capacity _ count,0#usize) (out,count) count.val
+
+variable (indexed : FracReads p readers tr rot u slot) (table : FracBins c p bins)
+include indexed table
+
+theorem fractionLeafPath (count : Usize) (width : 2*count.val = 2^s.layers)
+    (room : 2*count.val ≤ Usize.max)
+    (a : Vec FracPair) (j : Usize) (le : j.val ≤ count.val)
+    (rep : a.val = writerList j.val (fracPair ∘ fracQ c p u)) :
+    ∃ out, WriterLoop (fracLeavesBody readers tr rot slot bins count) (a,j) (out,count)
+      (count.val-j.val) ∧ out.val = writerList count.val (fracPair ∘ fracQ c p u) := by
+  induction rem : count.val-j.val generalizing a j with
+  | zero =>
+    have h : j = count := by scalar_tac
+    subst j
+    refine ⟨a,.stop ?_,rep⟩
+    simp only [fracLeavesBody,fraction_leaves_loop.body,lt_self_iff_false,ite_false]
+  | succ k ih =>
+    have lt : j.val < count.val := by omega
+    obtain ⟨i,ei,vi⟩ := writerDouble j (by omega)
+    obtain ⟨i',ei',vi'⟩ := writerSucc i (by omega)
+    obtain ⟨j',ej,vj⟩ := writerSucc j (by omega)
+    have lo := fractionReadExact c p readers tr rot u slot bins indexed table i (by omega)
+    have hi := fractionReadExact c p readers tr rot u slot bins indexed table i' (by omega)
+    have loIdx : address (s.layers+1) i.val = (false,address s.layers j.val) := by
+      rw [vi]; exact childAddress _ false
+    rw [loIdx] at lo
+    rw [vi',vi,show address (s.layers+1) (2*j.val+1) = (true,address s.layers j.val)
+      from childAddress _ true] at hi
+    obtain ⟨b,push,hb⟩ := writerAppend a rep (by omega)
+    obtain ⟨out,path,post⟩ := ih b j' (by omega) (by rw [hb,vj]) (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [fracLeavesBody,fraction_leaves_loop.body,ite_eq_left (show j < count from lt),
+      ei,lo,ei',hi,bind_tc_ok]
+    change Vec.push a (bankCell (leaves c p u 1 (false,address s.layers j.val)),
+      bankCell (leaves c p u 1 (true,address s.layers j.val))) = _ at push
+    simp only [push,ej,bind_tc_ok]
+
+end
+end v13_kernel

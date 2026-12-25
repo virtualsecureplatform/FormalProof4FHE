@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirNativeFractionMeter (Log starts absorbed answers)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+structure StageRecording (l : Log) (t : ℕ) (tape : ReplyTape) : Prop where
+  capture : ∃ init, ReplyTape.new (Vec.new U8) = ok init ∧ FracRecorded init l tape
+  replies : octets tape.bytes.val = answers l
+  trials : 876 ≤ t ∧ t ≤ 1971
+  width : tape.bytes.val.length = 14016 + 8*t
+  room : tape.bytes.val.length ≤ 29784
+  debit : tape.commands.val = l.length
+  commands : tape.commands.val = 657 + t
+  starts : tape.starts.val = 438
+  sent : tape.absorbed.val = 29594929 + 8*t
+  padded : tape.blocks.val = rateBlocks l
+  bound : tape.blocks.val ≤ 218298
+
+set_option maxRecDepth 8192 in
+theorem stageFees :
+    stageFee 14108 6005 186 + stageFee 18401 851 25 = 29594929 := by
+  decide +kernel
+
+theorem stageRecording {l r : Log} {a b : ℕ}
+    (rot : Traffic l 190 a (stageFee 14108 6005 186))
+    (sw : Traffic r 29 b (stageFee 18401 851 25)) :
+    ∃ tape, StageRecording (l ++ r) (a+b) tape := by
+  have full := WhirNativeFractionMeter.append rot sw
+  rw [stageFees] at full
+  let empty : ReplyTape := ⟨Vec.new U8,0#usize,0#usize,0#usize,0#usize⟩
+  obtain ⟨valid,low,high,cost,opened,received,sent⟩ := full
+  have pad := WhirNativeFractionMeter.blockBound (l ++ r)
+  rw [opened,sent] at pad
+  have cap : 29610739 ≤ Usize.max := by scalar_tac
+  obtain ⟨z,h⟩ := fractionRecordFull (l ++ r) valid empty
+    (by change 0+(l ++ r).length ≤ _; omega) (by change 0+starts (l ++ r) ≤ _; omega)
+    (by change 0+absorbed (l ++ r)+42 ≤ _; omega) (by change 0+rateBlocks (l ++ r) ≤ _; omega)
+    (by change 0+(answers (l ++ r)).length ≤ _; omega)
+  have bytes : octets z.bytes.val = answers (l ++ r) := h.written
+  have len := congrArg List.length bytes
+  simp only [octets,List.length_map,received] at len
+  have n : z.commands.val = 0 + (l ++ r).length := h.commands
+  have k : z.starts.val = 0 + starts (l ++ r) := h.opened
+  have s : z.absorbed.val = 0 + absorbed (l ++ r) := h.sent
+  have bnd : z.blocks.val = 0 + rateBlocks (l ++ r) := h.padded
+  refine ⟨z,⟨empty,rfl,h⟩,bytes,⟨low,high⟩,by omega,by omega,by omega,by omega,by omega,
+    by omega,by omega,by omega⟩
+
+end
+end v13_kernel

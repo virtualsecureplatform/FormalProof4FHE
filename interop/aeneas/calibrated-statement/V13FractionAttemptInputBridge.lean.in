@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+variable (eng : WhirDriver D X) (gates : RecordedClaims × GatePackage)
+    (result : OutputWords) (state : SharedColumn × SumState)
+theorem batchPreserves {v : RecordedClaims × OpenResult} {x : PostedBatch}
+    (eq : batchRecorded v = ok (some x)) :
+    x.result.previous.post = v.2.post := by
+  unfold batchRecorded at eq
+  obtain ⟨values,_,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨_|res,h,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  cases eq
+  unfold installedBatch at h
+  obtain ⟨⟨_|claim,ws⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  cases h
+  rfl
+
+theorem mixPreserves {v : SharedColumn} {x : SharedColumn × SumState}
+    (eq : mixRecorded v = ok (some x)) :
+    x.2.post = v.shared.post := by
+  unfold mixRecorded at eq
+  obtain ⟨_|q,h,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  cases eq
+  unfold installedMix at h
+  obtain ⟨⟨valid,cs⟩,_,h⟩ := (returnedBind ..).mp h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨claim,_,h⟩ := (returnedBind ..).mp h
+  cases h
+  rfl
+
+theorem inputCombine (start : gates.2.body.post.val.length = 37623) :
+    InputSpec (chargedCombine tmp eng gates result w) 80000
+      (OnValue (fun v => v.1.2.dst.post.val.length ≤ 72000)) := by
+  unfold chargedCombine
+  apply InputSpec.next (inputMode tmp eng gates result start)
+  rintro ⟨opened,mode⟩ _ size
+  apply InputSpec.tryThen
+  intro batch eq
+  apply InputSpec.step (P := fun sent => sent.1 = batch)
+  · apply InputSpec.mark
+    intro r h
+    exact ⟨Nat.zero_le _,by cases h; rfl⟩
+  intro sent _ committed
+  apply InputSpec.next (inputEta eng sent (by rw [committed,batchPreserves eq]; exact size))
+  intro eta _ size
+  apply InputSpec.tryThen
+  intro mixed h
+  apply InputSpec.last (inputFirstFold eng mixed (by rw [mixPreserves h,size]))
+  intro folded _ short out eq
+  cases eq
+  exact short
+end
+end v13_kernel

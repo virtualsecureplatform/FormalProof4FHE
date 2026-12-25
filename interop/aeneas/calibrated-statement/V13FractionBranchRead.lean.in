@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+abbrev TableReply := FracCursor × OrderedPairs × LookupGroups
+
+def readComparisons (pre : Vec U8) : Result (Option TableReply) := do
+  let some ts ← loadedTables rot | ok none
+  let some (head,pairs,groups,k) ← live_tables e.ops shiftTest e.domain pre
+    e.descriptor e.fuel 1#usize ts | ok none
+  return some ((head,k),pairs,groups)
+
+variable {c e} {pre : Vec U8} {v : OrderedRows (rows s.keys)}
+    {first : Input} {l : SeedLog} {cur : FracCursor} {k : ℕ}
+    {pairs : OrderedPairs} {groups : LookupGroups}
+
+theorem FracRetries.read (loaded : FracOrdered rot s.keys v)
+    (size : count s.keys = (if rot then 3 else 5))
+    (h : FracRetries c e 1#usize pre v first l cur pairs groups k) :
+    readComparisons e rot pre = ok (some (cur,pairs,groups)) := by
+  obtain ⟨ts,val,run⟩ := h.tables
+  simp only [readComparisons,loadedTablesExact rot v loaded size ts val,run,bind_tc_ok]
+  rfl
+
+variable {a p aux fit readers tr rot} {t : LookupTop} {shape : TopShape t (slots s.keys)}
+    {z : FracOnline s} {mu : Four} {rho : Vec Four} {mid : Input}
+
+theorem FracFront.rhoSize (h : FracFront c a p aux e fit readers tr rot groups t shape cur
+    z mu rho mid l) : rho.val.length = s.layers := by
+  obtain ⟨_,_,_,_,session⟩ := h.build
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,layers⟩ := session.init
+  exact layers.width
+
+end
+end v13_kernel

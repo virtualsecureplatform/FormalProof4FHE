@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R P D Q V : Type} (small : n ≤ Usize.max) (bank : Fin n → R)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+
+def rngBank : Slice R := ⟨List.ofFn bank,by rw [List.length_ofFn]; exact small⟩
+
+local notation "Seeds" => rngBank small bank
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+
+theorem bankLength : (Seeds).len.val = n := by
+  rw [Slice.len_val]
+  exact List.length_ofFn
+
+include hi small in
+theorem bankPosition : (Pos).val = i.val := by
+  rw [UScalar.cast_val_eq,hi]
+  exact Nat.mod_eq_of_lt (i.isLt.trans_le (small.trans (by scalar_tac)))
+
+include hi in
+theorem bankRead : Slice.index_usize Seeds Pos = ok (bank i) := by
+  have eq := bankPosition small i idx hi
+  have lt : (Pos).val < (List.ofFn bank).length := by rw [List.length_ofFn,eq]; exact i.isLt
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem (show (Pos).val < (Seeds).val.length from lt)]
+  change ok ((List.ofFn bank)[(Pos).val]'lt) = _
+  rw [List.getElem_ofFn]
+  exact congrArg (fun k => ok (bank k)) (Fin.ext eq)
+
+include hi in
+theorem bankSet (item : R) :
+    (Seeds).set Pos item = rngBank small (Function.update bank i item) := by
+  apply Subtype.ext
+  change (List.ofFn bank).set (Pos).val item = List.ofFn (Function.update bank i item)
+  rw [bankPosition small i idx hi]
+  apply List.ext_getElem
+  · simp
+  · intro j h h'
+    rw [List.getElem_set,List.getElem_ofFn,List.getElem_ofFn]
+    split
+    next eq => subst j; rw [Function.update_self]
+    next ne => rw [Function.update_of_ne (by intro eq; exact ne (congrArg Fin.val eq.symm))]
+
+end
+end v13_kernel

@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+theorem returnedForkSize {finish : ForkFinish}
+    (run : fork_finish parent finish = ok out) :
+    out.val.length ≤ parent.val.length + 331 := by
+  unfold fork_finish at run
+  obtain ⟨a,h₁,run⟩ := (returnedBind ..).mp run
+  obtain ⟨b,h₂,run⟩ := (returnedBind ..).mp run
+  obtain ⟨c,h₃,run⟩ := (returnedBind ..).mp run
+  obtain ⟨d,h₄,run⟩ := (returnedBind ..).mp run
+  obtain ⟨e,h₅,run⟩ := (returnedBind ..).mp run
+  obtain ⟨f,h₆,run⟩ := (returnedBind ..).mp run
+  obtain ⟨g,h₇,run⟩ := (returnedBind ..).mp run
+  obtain ⟨h,h₈,run⟩ := (returnedBind ..).mp run
+  have l₁ : a.val.length ≤ 9 := returnedStageLength h₁
+  have l₂ := returnedStageLength h₂
+  have l₃ := returnedStageLength h₃
+  rw [returnedAppendSize run,returnedStageSize h₈,returnedEmitSize h₇,returnedEmitSize h₆,
+    returnedEmitSize h₅,returnedEmitSize h₄]
+  change parent.val.length + (17 + 31 + (c.val.length + 64 + 64 + 64 + 64)) ≤ _
+  omega
+
+theorem inputGateChild (finish : ForkFinish) (f : ForkParts 112#usize 349#usize)
+    (small : parent.val.length ≤ 117143) :
+    InputSpec (chargedGateChild fork domain parent finish f) 120000
+      (fun v => v.val.length ≤ 3000) := by
+  unfold chargedGateChild
+  apply InputSpec.after
+  intro buf h
+  have le := returnedForkSize parent h
+  refine InputSpec.weaken (inputChild fork domain buf f (limit := 120000) (by omega)) le_rfl ?_
+  intro v _ size
+  rw [size]
+  decide
+end
+end v13_kernel

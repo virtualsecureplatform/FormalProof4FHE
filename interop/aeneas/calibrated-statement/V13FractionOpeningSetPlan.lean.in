@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row Table)
+open WhirHonestSource (Rows)
+variable {N W depth : Usize} {draws : Array Usize N}
+    {q : Queries} {ids : Ids} {plan : NodePlan}
+theorem scheduledPlan (depth : Usize) (draws : Array Usize N) :
+    opening_set.schedule draws depth = makePlan depth draws := by
+  unfold opening_set.schedule makePlan
+  apply bind_congr
+  intro v
+  obtain ⟨_,clone,rfl⟩ := WP.spec_imp_exists
+    (Slice.clone_spec (s := v) (clone := core.clone.CloneUsize.clone) (fun x _ => rfl))
+  have copy : alloc.vec.CloneVec.clone core.clone.CloneUsize v = ok v := clone
+  rw [copy,bind_tc_ok]
+  rfl
+
+theorem openStored {small : depth.val ≤ 15} {cp : core.marker.Copy T}
+    {cell : ℕ → T} :
+    retained_tree.Tree.opening cp (cellTree w depth.val cell f small) ids plan =
+      readStored w (depth := depth) small cp cell f ids plan := rfl
+
+theorem OpeningOrder.scheduled (order : OpeningOrder depth draws q ids plan) :
+    opening_set.schedule draws depth = ok (ids,plan) := by
+  rw [scheduledPlan,order.executed]
+
+theorem TreeOpening.run {small : depth.val ≤ 15} {cp : core.marker.Copy T}
+    {cell : ℕ → T} {read : T → A} {target : ℕ → A} {g : Layer}
+    {blocks : Vec T} {nodes : AuthLayer}
+    (p : TreeOpening w depth small q ids plan cp cell read target f g blocks nodes) :
+    retained_tree.Tree.opening cp (cellTree w depth.val cell f small) ids plan =
+      ok (blocks,nodes) := by
+  rw [openStored]
+  exact TreeOpening.executed w p
+end
+end v13_kernel

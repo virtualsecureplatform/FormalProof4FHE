@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+def Contact.span (v : Contact S) := v.work + v.keys + 1
+
+/-- Stop after a fixed instruction budget. Looking up the key charges
+one instruction even when it returns the same public value. -/
+def pollService : ℕ → S → Option (Contact S)
+  | 0, _ => none
+  | k+1, s =>
+    match prog s with
+    | .halt => none
+    | .issue cmd => some ⟨0,0,cmd⟩
+    | .localStep t => (pollService k t).map Contact.step
+    | .publicKey f => (pollService k (f key)).map Contact.lookup
+
+theorem FirstContact.poll (h : FirstContact key prog s v)
+    {k : ℕ} (enough : v.span ≤ k) : pollService key prog k s = some v := by
+  induction h generalizing k with
+  | issue now =>
+    cases k with
+    | zero => simp [Contact.span] at enough
+    | succ k => simp [pollService,now]
+  | step move _ ih =>
+    cases k with
+    | zero => simp [Contact.span] at enough
+    | succ k =>
+      rw [pollService,move]
+      simp only [ih (k:=k) (by simp only [Contact.step,Contact.span] at *; omega)]
+      rfl
+  | lookup get _ ih =>
+    cases k with
+    | zero => simp [Contact.span] at enough
+    | succ k =>
+      rw [pollService,get]
+      simp only [ih (k:=k) (by simp only [Contact.lookup,Contact.span] at *; omega)]
+      rfl
+
+theorem pollService_iff {k : ℕ} :
+    pollService key prog k s = some v ↔ FirstContact key prog s v ∧ v.span ≤ k := by
+  refine ⟨?_,fun h => h.1.poll key prog h.2⟩
+  induction k generalizing s v with
+  | zero => simp [pollService]
+  | succ k ih =>
+    rw [pollService]
+    cases h : prog s with
+    | halt => simp
+    | issue cmd =>
+      intro eq
+      cases eq
+      exact ⟨.issue h,Nat.succ_le_succ (Nat.zero_le _)⟩
+    | localStep t =>
+      simp only [Option.map_eq_some_iff]
+      rintro ⟨u,yes,rfl⟩
+      obtain ⟨rest,le⟩ := ih yes
+      exact ⟨.step h rest, by simp only [Contact.step,Contact.span] at *; omega⟩
+    | publicKey f =>
+      simp only [Option.map_eq_some_iff]
+      rintro ⟨u,yes,rfl⟩
+      obtain ⟨rest,le⟩ := ih yes
+      exact ⟨.lookup h rest, by simp only [Contact.lookup,Contact.span] at *; omega⟩
+
+end
+end v13_kernel

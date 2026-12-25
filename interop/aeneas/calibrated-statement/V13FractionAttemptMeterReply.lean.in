@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+def chargedGamma (spent : Usize) : Charged (unitLimit .scalar) (Option Gamma) :=
+  (chargedWhirGamma eng.live eng.domain eng.desc 9#usize
+    (by exact Nat.le_refl 9) post).inspectLast (ok none) fun (after,z,used) => do
+      let total ← spent + used
+      ok (some ⟨z,after,total⟩)
+
+theorem chargedGammaRun (spent : Usize) :
+    (chargedGamma eng post spent).run = drawGamma eng.live eng.domain eng.desc post spent := by
+  simp only [chargedGamma,Charged.inspectLast,Charged.endWith,Charged.step,Charged.reserve,
+    Charged.liftRun,chargedWhirGammaRun eng.live eng.domain eng.desc 9#usize
+      (by exact Nat.le_refl 9),drawGamma]
+  apply stepEq
+  rintro (_|⟨after,z,used⟩) _ <;> rfl
+
+def chargedReply (bound : shape.N.val ≤ 848) (nonce : PackedNonce k) :
+    Charged (unitLimit .coset + unitLimit .scalar) (Option (PackedReply k shape.T)) :=
+  (chargedIndices eng shape.N bound nonce.after nonce.id shape.T shape.mask).next
+    fun (buf,ls) =>
+      (chargedGamma eng buf nonce.evaluation.point.dst.trials).inspectLast (ok none)
+        fun gamma => ok (some ⟨nonce,ls,gamma⟩)
+
+theorem chargedReplyRun (bound : shape.N.val ≤ 848) (nonce : PackedNonce k) :
+    (chargedReply shape eng bound nonce).run = replyPacked eng shape nonce := by
+  simp only [chargedReply,Charged.next,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedIndicesRun eng shape.N bound,chargedGammaRun,replyPacked]
+  apply stepEq
+  rintro (_|⟨buf,ls⟩) _
+  · rfl
+  apply stepEq
+  rintro (_|c) _ <;> rfl
+end
+end v13_kernel

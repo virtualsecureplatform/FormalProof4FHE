@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {A M B : Type} (dst : AuxWords)
+    (initial : A → Result (Option (RecordedRows × M)))
+    (publish : FinishedProof → M → Result (Option B))
+    (folded : SharedColumn × QuadPacket 2)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+local notation "Game" => gameDriver w (ServiceScratch.mask tmp)
+include law in
+theorem roundsProject (fft : e.fft = tmp.mask) :
+    SearchProjection (chargedRounds e folded w) (inspectRounds w tmp dst initial publish folded) := by
+  unfold chargedRounds inspectRounds
+  refine .value _ _ ?_ rfl ?_
+  · change ok (folded.1,(⟨folded.2,commitChecked e w shape1 folded.2⟩ : PackedRoot 2)) =
+      ok (folded.1,(⟨folded.2,commitChecked Game w shape1 folded.2⟩ : PackedRoot 2))
+    simp only [commitChecked,gameDriver,fft]
+  intro root
+  refine .next (.simple _ ?_ rfl) ?_ (by decide)
+  · rw [chargedCarryRun _ _ (chargedPointRun shape1 e),law.point,fft]
+    rfl
+  intro o
+  refine .next (pointProjects law tmp fft o) ?_ (by decide)
+  intro n
+  refine .next (.simple _ ?_ rfl) ?_ (by decide)
+  · rw [chargedCarryRun _ _ (chargedReplyRun shape1 e (by decide)),law.reply,fft]
+    rfl
+  intro reply
+  refine .next (.simple _ ?_ rfl) ?_ (by decide)
+  · simp only [Charged.liftRun,driverShift (w := w) shape1 (e := e),fft]
+    rfl
+  intro first
+  exact .next (shiftsProject law tmp fft first) (lastProjects law tmp fft) (by decide)
+end
+end v13_kernel

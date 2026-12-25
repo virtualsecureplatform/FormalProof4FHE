@@ -1,0 +1,28 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+def storedLimit : Option RetryLimit :=
+  some ⟨cap,st.retries,st.used⟩
+
+theorem storedAllowance : retry.allowance (storedLimit cap st) = ok (some cap) := rfl
+
+theorem freshLimit (small : n ≤ Usize.max) (width : j.val = n) :
+    retry.RetryLimit.new j cap = ok ⟨cap,cap,fracVector (fun _ : Fin n => false) small⟩ := by
+  obtain ⟨v,create,words,_⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneBool false j rfl)
+  have eq : v = fracVector (fun _ : Fin n => false) small := by
+    apply Subtype.ext
+    exact words.trans ((congrArg (fun k => List.replicate k false) width).trans
+      (List.ofFn_const n false).symm)
+  simp only [retry.RetryLimit.new,create,bind_tc_ok,eq]
+end
+end v13_kernel

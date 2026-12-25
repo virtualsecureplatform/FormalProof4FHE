@@ -80,7 +80,7 @@ theorem low_bound {A : Type} (program : Program A) (threshold : ℕ) :
     _ ≤ ∑' position : ℕ, law {world | (runPrefix position program world).run.2.length < threshold ∧
         event OracleProgramMachine.step (runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, lowRisk threshold (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id
+      tsum_le_tsum (fun position => MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id
         (fun packet => packet.2.length < threshold) {world | event OracleProgramMachine.step (runPrefix position program world).run world}
         (risk OracleProgramMachine.step) (fun world => conditional OracleProgramMachine.step (OracleProgram.prefix_replay position program) world))
     _ = _ := (lintegral_tsum (fun position => (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)

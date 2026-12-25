@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Item items)
+
+abbrev TermVec := Vec lanes.LookupTerm
+abbrev LookupGroups := Slice lanes.LookupGroup
+variable (q : lanes.LookupGroup) (f : K)
+
+inductive GroupSteps : TermVec → Usize → TermVec → ℕ → Prop
+  | stop {a i} (halt : lanes.lookup_group_loop.body q (bankCell f) a i = ok (done a)) :
+      GroupSteps a i a 0
+  | more {a i b j out n}
+      (step : lanes.lookup_group_loop.body q (bankCell f) a i = ok (cont (b,j)))
+      (tail : GroupSteps b j out n) : GroupSteps a i out (n+1)
+
+theorem groupStepsRun {a i out n} (path : GroupSteps q f a i out n) :
+    lanes.lookup_group_loop a q (bankCell f) i = ok out := by
+  unfold lanes.lookup_group_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+def groupItem (i : ℕ) : Item :=
+  ⟨q.start.val+i,f,if h : i < q.denominators.val.length then
+    fromColumn q.denominators.val[i] else 0⟩
+
+def groupItems (n : ℕ) := List.ofFn fun i : Fin n => groupItem q f i.val
+
+private theorem appendLoop (xs : List Item) (a : TermVec) (i : Usize)
+    (pos : q.start.val + q.denominators.val.length ≤ Usize.max)
+    (room : xs.length + q.denominators.val.length ≤ Usize.max)
+    (le : i.val ≤ q.denominators.val.length)
+    (ha : a.val.map lookupMeaning = xs ++ groupItems q f i.val) :
+    ∃ out, GroupSteps q f a i out (q.denominators.val.length-i.val) ∧
+      out.val.map lookupMeaning = xs ++ groupItems q f q.denominators.val.length := by
+  induction rem : q.denominators.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = q.denominators.val.length := by omega
+    have stop : ¬ i < Vec.len q.denominators := Nat.not_lt.mpr eq.ge
+    rw [eq] at ha
+    exact ⟨a,.stop (by simp only [lanes.lookup_group_loop.body,ite_eq_right stop]),ha⟩
+  | succ n ih =>
+    have lt : i.val < q.denominators.val.length := by omega
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec q.denominators i lt)
+    obtain ⟨p,add,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := q.start) (y := i) (by omega))
+    have len := congrArg List.length ha
+    simp only [List.length_map,List.length_append,groupItems,List.length_ofFn] at len
+    let t : lanes.LookupTerm := ⟨p,bankCell f,q.denominators.val[i.val]⟩
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists (Vec.push_spec a t (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have val : lookupMeaning t = groupItem q f i.val := by
+      simp only [lookupMeaning,t,groupItem,vp,decodeGateWord,dite_eq_left lt]
+    have next : b.val.map lookupMeaning = xs ++ groupItems q f j.val := by
+      rw [hb,List.map_append,ha,vj,groupItems,groupItems,List.ofFn_succ',List.concat_eq_append,
+        List.append_assoc,List.map_singleton,val]
+      rfl
+    obtain ⟨out,path,post⟩ := ih b j (by omega) next (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.lookup_group_loop.body,ite_eq_left (show i < Vec.len q.denominators from lt),
+      add,Vec.index_slice_index,read,bind_tc_ok]
+    unfold t at push
+    rw [push]
+    simp only [ej,bind_tc_ok]
+
+theorem groupAppendExact (a : TermVec)
+    (pos : q.start.val + q.denominators.val.length ≤ Usize.max)
+    (room : a.val.length + q.denominators.val.length ≤ Usize.max) :
+    ∃ out, lanes.lookup_group a q (bankCell f) = ok out ∧
+      GroupSteps q f a 0#usize out q.denominators.val.length ∧
+      out.val.map lookupMeaning = a.val.map lookupMeaning ++ groupItems q f q.denominators.val.length := by
+  obtain ⟨out,path,h⟩ := appendLoop q f (a.val.map lookupMeaning) a 0#usize pos
+    (by rw [List.length_map]; exact room) (Nat.zero_le _) (by simp [groupItems])
+  rw [show (0#usize).val = 0 from rfl,Nat.sub_zero] at path
+  exact ⟨out,groupStepsRun q f path,path,h⟩
+
+end
+end v13_kernel

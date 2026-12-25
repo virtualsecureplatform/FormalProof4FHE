@@ -1,0 +1,148 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check Series next scalar)
+open WhirGoldFour (K basis)
+open WhirGateTransfer (rTag)
+open WhirGateReplay (rhoTag)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+
+abbrev SeedWords := Array Four 11#usize
+abbrev PointResult := Option (Vec U8 × SeedWords × Usize)
+
+private def seedR := Array.make 27#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,103#u8,97#u8,116#u8,101#u8,32#u8,122#u8,101#u8,
+  114#u8,111#u8,99#u8,104#u8,101#u8,99#u8,107#u8,32#u8,114#u8]
+
+set_option maxRecDepth 8192 in
+private theorem seedRStride (pr : Digest) : WhirRowReplay.stride pr rTag = 1350 := by
+  change WhirRowReplay.stride (fun _ => 0) rTag = _
+  decide +kernel
+
+private def seedSeries (pr : Digest) (fuel : Usize) (n : ℕ) (v : Vec U8) :=
+  draw pr fuel.val rTag n empty (octets v.val)
+
+private theorem seedSeriesStep (pr : Digest) (fuel : Usize) (n : ℕ) (v : Vec U8) :
+    seedSeries pr fuel (n+1) v =
+      next (scalar pr fuel.val rTag (octets v.val)) fun x =>
+      next (draw pr fuel.val rTag n empty x.1) fun t =>
+        .pure (some ⟨t.post,Fin.cons x.2 t.xs⟩) := by
+  rw [seedSeries,draw]
+  simp only [empty,List.append_nil]
+  rfl
+
+private inductive PointMatch (pr : Digest) (fuel : Usize) (w : World) (n : ℕ)
+    (v : Vec U8) (p : SeedWords) (sum i : Usize) : PointResult → SeedLog → Prop
+  | stop {log} (run : SeedRun w (seedSeries pr fuel n v) none log)
+      (limit : seedLimit fuel n log) : PointMatch pr fuel w n v p sum i none log
+  | ok {post : Vec U8} {q : SeedWords} {total : Usize} {log : SeedLog} {xs : Fin n → K}
+      (run : SeedRun w (seedSeries pr fuel n v) (some ⟨octets post.val,xs⟩) log)
+      (values : q.val = p.val.take i.val ++ List.ofFn (fun j => bankCell (xs j)))
+      (len : post.val.length = v.val.length + n*1350)
+      (limit : total.val ≤ 11*fuel.val)
+      (commands : sum.val + log.length = total.val + n*3)
+      (output : 8*sum.val + (log.map liveOutput).sum = 8*total.val + n*64) :
+      PointMatch pr fuel w n v p sum i (some (post,q,total)) log
+
+private theorem seedStore (p : SeedWords) (i : Usize) (x : Four) (lt : i.val < 11) :
+    (p.set i x).val.take (i.val+1) = p.val.take i.val ++ [x] := by
+  have fit : i.val < p.val.length := by rw [Array.length_eq]; exact lt
+  rw [Array.set_val_eq,List.take_succ_eq_append_getElem (by rw [List.length_set]; exact fit),
+    List.getElem_set_self,List.take_set_of_le (by rfl)]
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+private theorem seedAdd (sum used : Usize) (cap : sum.val + used.val ≤ Usize.max) :
+    ∃ room total, core.num.Usize.MAX - sum = ok room ∧ ¬ used > room ∧
+      sum + used = ok total ∧ total.val = sum.val+used.val := by
+  obtain ⟨room,run,vr,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := sum) (by change sum.val ≤ Usize.max; omega))
+  change room.val = Usize.max - sum.val at vr
+  obtain ⟨total,add,vt⟩ := WP.spec_imp_exists (Usize.add_spec (x := sum) (y := used) cap)
+  exact ⟨room,total,run,by change ¬ used.val > room.val; omega,add,vt⟩
+
+include spec prefixEq in
+private theorem pointLoop (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 12*fuel.val ≤ Usize.max)
+    (n : ℕ) (v : Vec U8) (p : SeedWords) (sum i : Usize)
+    (idx : i.val+n = 11) (cap : sum.val ≤ i.val*fuel.val)
+    (fit : v.val.length + n*1350 ≤ Usize.max) :
+    ∃ out log, gate_point_loop ops d v descriptor fuel p sum i = ok out ∧
+      PointMatch pr fuel w n v p sum i out log := by
+  induction n generalizing v p sum i with
+  | zero =>
+    have stop : ¬ i < 11#usize := by change ¬ i.val < 11; omega
+    have endIdx : i.val = 11 := by omega
+    rw [endIdx] at cap
+    refine ⟨some (v,p,sum),[],?_,.ok (xs := Fin.elim0) rfl ?_ (by simp) cap (by simp) (by simp)⟩
+    · unfold gate_point_loop
+      rw [loop]
+      simp only [gate_point_loop.body,ite_eq_right stop]
+    · rw [List.take_of_length_le (by rw [Array.length_eq]; exact endIdx.ge),List.ofFn_zero,
+        List.append_nil]
+  | succ n ih =>
+    have lt : i.val < 11 := by omega
+    have prior := Nat.mul_le_mul_right fuel.val (show i.val ≤ 10 by omega)
+    obtain ⟨out,log,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+      (Array.to_slice seedR) rTag (by decide +kernel)
+      (by change v.val.length + 2*27 + 1296 ≤ _; omega) space
+    unfold seedR at drawn
+    unfold gate_point_loop
+    rw [loop]
+    simp only [gate_point_loop.body,ite_eq_left (show i < 11#usize from lt),lift,drawn,bind_tc_ok]
+    cases h with
+    | stop run bound =>
+      refine ⟨none,log,rfl,.stop ?_ ?_⟩
+      · rw [seedSeriesStep]
+        exact seedStop run
+      · unfold seedLimit at *
+        rw [Nat.succ_mul,Nat.succ_mul]
+        omega
+    | @ok post x used _ run size le commands output =>
+      rw [seedRStride] at size
+      obtain ⟨room,total,sub,safe,add,vt⟩ := seedAdd sum used (by omega)
+      have max : 11 ≤ Usize.max := by scalar_tac
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+      change j.val = i.val+1 at vj
+      obtain ⟨q,ev,rfl⟩ := WP.spec_imp_exists (Array.update_spec p i (bankCell x)
+        (by rw [Array.length,Array.length_eq]; exact lt))
+      obtain ⟨res,tail,step,rel⟩ := ih post (p.set i (bankCell x)) total j (by omega)
+        (by rw [vj,Nat.succ_mul]; omega) (by omega)
+      refine ⟨res,log ++ tail,?_,?_⟩
+      · simp only [sub,bind_tc_ok,ite_eq_right safe,add,ev,ej]
+        exact step
+      cases rel with
+      | stop rest lim =>
+        refine .stop ?_ ?_
+        · rw [seedSeriesStep]
+          exact seedJoin run (seedStop rest)
+        · unfold seedLimit at *
+          rw [List.length_append,List.map_append,List.sum_append,Nat.succ_mul,Nat.succ_mul]
+          omega
+      | @ok last arr final _ xs rest values length limit count bytes =>
+        refine .ok (xs := Fin.cons x xs) ?_ ?_ (by omega) limit ?_ ?_
+        · rw [seedSeriesStep]
+          have both := seedJoin (f := fun a : Series n =>
+            (.pure (some (⟨a.post,Fin.cons x a.xs⟩ : Series (n+1))))) rest
+            (y := some ⟨octets last.val,Fin.cons x xs⟩) (r := []) rfl
+          rw [List.append_nil] at both
+          exact seedJoin run both
+        · rw [values,vj,seedStore p i _ lt,List.ofFn_succ,List.append_assoc]
+          simp only [Fin.cons_zero,Fin.cons_succ,List.singleton_append]
+        · rw [List.length_append]
+          omega
+        · rw [List.map_append,List.sum_append]
+          omega
+
+end
+end v13_kernel

@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+theorem chargedPointRank :
+    CountDown (chargedPointBody live d desc fuel cap) (fun s => 11 - s.2.2.2.val) where
+  less := by
+    rintro ⟨buf,xs,total,i⟩ next run
+    rw [chargedPointBodyRun,gate_point_loop.body] at run
+    split at run
+    · obtain ⟨lab,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_|⟨post,x,n⟩,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨room,_,run⟩ := (returnedBind ..).mp run
+      split at run
+      · cases run
+      obtain ⟨total',_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨a,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+        (by scalar_tac))
+      rw [inc,bind_tc_ok] at run
+      cases run
+      dsimp only
+      scalar_tac
+    · cases run
+  endTest := by
+    rintro ⟨buf,xs,total,i⟩ z empty run
+    have no : ¬i < 11#usize := by dsimp only at empty; scalar_tac
+    simp only [chargedPointBody,Charged.branch,ite_eq_right no,Charged.liftRun,
+      bind_tc_ok] at run ⊢
+    rw [← Result.ok.inj run]
+
+def chargedGatePoint : Charged (11 • unitLimit .scalar) GatePointResult :=
+  .repeatLoop _ _ (chargedPointRank live d desc fuel cap)
+    (input,Array.repeat 11#usize (Array.repeat 4#usize 0#u64),0#usize,0#usize)
+
+theorem chargedGatePointRun :
+    (chargedGatePoint live d desc fuel cap input).run = gate_point live d input desc fuel := by
+  let zero := Array.repeat 11#usize (Array.repeat 4#usize 0#u64)
+  unfold gate_point gate_point_loop
+  apply congrArg (fun body => loop body (input,zero,0#usize,0#usize))
+  funext ⟨s,xs,n,i⟩
+  exact chargedPointBodyRun live d desc fuel cap s n xs i
+end
+end v13_kernel

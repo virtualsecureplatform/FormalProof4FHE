@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+
+open scoped Classical
+variable {b : U128} {credit rem : U128} {flags : Fin n → Bool}
+    {cmd : Cmd ClientRequest} {m : Cmd ServiceRequest} {size : Option Usize}
+    {acct : Account} {pairs : List Pair} {verdict : Bool}
+local notation "Rows" => verifierSlots (ServiceConfig.small c) v
+local notation "Online" => Domain.Online (ServiceConfig.id c i) s
+local notation "Public" => Prod.snd (ServiceConfig.x c)
+local notation "OnlineWorld" => tape Public Online
+
+def clientSize : Cmd ClientRequest → Option Usize
+  | .Register _ => none
+  | .Submit req => req.lengthHint
+
+theorem ServiceConfig.invokeProjected :
+    c.invoke j cmd db x =
+      control.issue BackendAt saltSupply Trusted x.entropy x.account x.records j
+        (clientCommand cmd) (clientSize cmd) := by
+  cases cmd with
+  | Register => rfl
+  | Submit y =>
+    cases y with
+    | typed => rfl
+    | encoded req =>
+      simp only [ServiceConfig.invoke,control.submit,control.issue,wireDispatch,
+        wireCommand,clientCommand,ClientRequest.project,clientSize,ClientRequest.lengthHint]
+end
+end v13_kernel

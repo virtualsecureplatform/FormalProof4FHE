@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGkrTree (Nonzero)
+open WhirNativeFractionOutput (top finalRow nonzero restore headerFits headerWords)
+open WhirLookupLayout (slots)
+open WhirTopFraction (start)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+  (pos : 0 < s.layers) (copies : Copies (leaves c p)) (aux : AuxWords) (valid : HistogramRow aux a)
+
+theorem fractionNonzero (i : Row s) :
+    node (top c p i) 1 ≠ 0 ↔ Nonzero (leaves c p) i := by
+  refine ⟨fun nz => (WhirGkrTree.descend _ i ?_).1,nonzero c p i⟩
+  change top c p i 2 * top c p i 3 ≠ 0 at nz
+  rintro ⟨b,⟨⟩⟩
+  cases b
+  · exact left_ne_zero_of_mul nz
+  · exact right_ne_zero_of_mul nz
+
+private theorem fracTopExt {k : ℕ} {x y : WhirLookupTop.Top k}
+    (e : x.evals = y.evals) (s : x.sums = y.sums)
+    (d : x.dens = y.dens) (i : x.invs = y.invs) : x = y := by
+  cases x
+  cases y
+  congr
+
+include valid copies
+
+theorem fractionHeaderWritten (i : Row s) (off : Usize) (loc : off.val = start s + 28*i.val) :
+    lanes.fractions.header aux off (sentWords (finalRow c p i pos)) =
+      ok (if node (top c p i) 1 = 0 then none
+        else some (fracHeader a off.val (top c p i))) := by
+  have cap := headerFits c i
+  change start s + 28*i.val+28 ≤ 32264 at cap
+  rw [fractionHeaderExact aux a valid off _ (by omega),restore c p i pos copies]
+
+def fracTopRow (t : LookupTop) (h : TopShape t (slots s.keys)) (i : Row s) :=
+  (topVector id t.evals h.evals i,topVector id t.sums h.sums i,
+    topVector id t.dens h.dens i,topVector id t.invs h.invs i)
+
+/-- Each successful row is placed in the four corresponding vectors.
+A failed row cannot produce a registered top. -/
+theorem fractionTopExact (t : LookupTop) (h : TopShape t (slots s.keys))
+    (rows : ∀ i : Row s, ∃ off : Usize, off.val = start s + 28*i.val ∧
+      lanes.fractions.header aux off (sentWords (finalRow c p i pos)) =
+        ok (some (fracTopRow t h i))) :
+    topMeaning t h = WhirHonestChainWriter.header c a p (fracFlags s) ∧ ∀ i, Nonzero (leaves c p) i := by
+  have rep (i : Row s) : fracTopRow t h i = fracHeader a (start s+28*i.val) (top c p i) ∧
+      Nonzero (leaves c p) i := by
+    obtain ⟨off,loc,run⟩ := rows i
+    rw [fractionHeaderWritten c a p pos copies aux valid i off loc,loc] at run
+    by_cases z : node (top c p i) 1 = 0
+    · rw [ite_eq_left z] at run
+      cases run
+    · rw [ite_eq_right z] at run
+      exact ⟨(Option.some.inj (Result.ok.inj run)).symm,(fractionNonzero c p i).mp z⟩
+  refine ⟨?_,fun i => (rep i).2⟩
+  have each (i : Row s) := headerWords c a p i (rep i).2
+  apply fracTopExt
+  · funext i
+    change (arrayRep 4#usize scalarRep).read (fracTopRow t h i).1 = _
+    rw [(rep i).1,fracHeader,sentWire,(each i).1]
+    rfl
+  · funext i
+    change scalarRep.read (fracTopRow t h i).2.1 = _
+    rw [(rep i).1,fracHeader,bankCellClaims,(each i).2.1]
+  · funext i
+    change scalarRep.read (fracTopRow t h i).2.2.1 = _
+    rw [(rep i).1,fracHeader,bankCellClaims,(each i).2.2.1]
+  · funext i
+    change scalarRep.read (fracTopRow t h i).2.2.2 = _
+    rw [(rep i).1,fracHeader,bankCellClaims,(each i).2.2.2]
+
+end
+end v13_kernel

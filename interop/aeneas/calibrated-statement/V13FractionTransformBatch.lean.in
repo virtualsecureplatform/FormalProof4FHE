@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Key (Key)
+open work (ServiceWork)
+noncomputable section
+
+
+/-- Arbitrary backend and input per transformed row. This includes
+the masked gate update, whose row replaces the initial gate row. -/
+structure ProofBatch where
+  backend : ProofLayer → ℕ → FFTBackend
+  row : ProofLayer → ℕ → ℕ → Goldilocks
+
+variable (batch : ProofBatch) (k : ProofLayer) (i : ℕ)
+
+def ProofBatch.run :=
+  runRow (batch.backend k i) k.domain k.bits k.fit k.small (batch.row k i)
+
+def ProofBatch.cell :=
+  match batch.run k i with
+  | ok pair => pair.2
+  | _ => 0
+
+theorem ProofBatch.correct :
+    batch.run k i = ok (fftCell k.domain k.bits (batch.row k i),batch.cell k i) ∧
+    batch.cell k i ≤ denseSlots k.bits ∧
+    metered k.domain 1 (fun j : Fin (2^k.domain) => batch.row k i j.val) =
+      (lift_budget.Mobius.transform k.domain 1 (fun j => batch.row k i j.val),
+       differences (2^k.domain) k.domain 1) := by
+  obtain ⟨cost,eq,le⟩ := runRowExact (batch.backend k i) k.domain k.bits k.fit k.small
+    (batch.row k i)
+  simp only [cell,run,eq]
+  exact ⟨trivial,le,meteredExact ..⟩
+
+def ProofBatch.layer := ∑ j ∈ Finset.range k.rows, batch.cell k j
+
+theorem ProofBatch.layerBound : batch.layer k ≤ k.limit := by
+  unfold layer ProofLayer.limit
+  refine (Finset.sum_le_sum (fun j _ => (batch.correct k j).2.1)).trans ?_
+  simp
+
+def ProofBatch.butterflies := proofAggregate batch.layer
+
+theorem ProofBatch.bounded : batch.butterflies ≤ 13565952 := by
+  rw [← proofGeometry.2.2.2.2]
+  unfold butterflies proofAggregate
+  exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+    (batch.layerBound _) (batch.layerBound _)) (batch.layerBound _)) (batch.layerBound _))
+      (batch.layerBound _)
+
+end
+end v13_kernel

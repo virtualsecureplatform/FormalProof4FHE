@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation left right)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (a : Allocation N.val) (coins : Pads)
+
+/-- Count continuing loop steps, including the inner columns separately
+from the outer writes. The final test of each loop is excluded. -/
+def TailColumns (ws : Array Four N) (mem : WhirOtp.Memory)
+    (rows : Option (Array U64 5700#usize)) (out : Fin 228 → Four) (count : ℕ) : Prop :=
+  match rows with
+  | none => count = 0 ∧ ∀ k, out k = bankCell (WhirOtp.pad mem (4*k.val))
+  | some r => ∃ work : Fin 228 → ℕ, (∑ k, work k) = count ∧
+      ∀ k, ColumnPath ws r 228#usize (switchIndex k) (bankCell (WhirOtp.pad mem (4*k.val)))
+        0#usize (out k) (work k)
+
+private theorem tailColumnsSome (ws : Array Four N) (mem : WhirOtp.Memory)
+    (r : Array U64 5700#usize) (out : Fin 228 → Four) (work : Fin 228 → ℕ)
+    (total : (∑ k, work k) = 5700)
+    (paths : ∀ k, ColumnPath ws r 228#usize (switchIndex k)
+      (bankCell (WhirOtp.pad mem (4*k.val))) 0#usize (out k) (work k)) :
+    TailColumns ws mem (some r) out 5700 := ⟨work,total,paths⟩
+
+def BankLoopWork (off : Usize) (tail : Fin 9) (rows : Option (Array U64 5700#usize))
+    (xs : Slice (Vec U64)) (x : K) (ts : Fin N.val → K) (steps macs : ℕ) : Prop :=
+  let ws := bankWeights (N := N) ts
+  ∃ (cols : Fin 4 → Four) (out : Fin 228 → Four) (work : Fin 4 → ℕ) (reads writes inner : ℕ),
+    bankFinish coins N off tail rows xs =
+      ok ⟨bankCell (veilOtp a (coins 0) x ts),tailWords out⟩ ∧
+    WeightPath xs (Array.repeat N emptyColumn) 0#usize ws reads ∧
+    (∀ k, ColumnPath ws (bankMemory (coins 0) 32768#usize) 4#usize (otpIndex a k)
+      emptyColumn 0#usize (cols k) (work k)) ∧
+    WhirOtp.pad (coins 0) (a.off + N.val*4) + otpHorner x (fromColumn ∘ cols) =
+      veilOtp a (coins 0) x ts ∧
+    TailColumns ws (coins tail) rows out inner ∧
+    TailWritePath ws (coins tail) rows (Vec.with_capacity Four 228#usize) 0#usize
+      (tailWords out) writes ∧
+    steps = reads + (∑ k, work k) + writes + inner ∧
+    macs = 4 * ((∑ k, work k) + inner)
+
+theorem bankLoopWorkExact (off : Usize) (offset : off.val = a.off) (tail : Fin 9)
+    (rows : Option (Array U64 5700#usize)) (xs : Slice (Vec U64))
+    (x y : K) (ts : Fin N.val → K) (valid : ∀ row ∈ xs.val, rowValid row)
+    (hist : xs.val.map coordinates = x :: y :: List.ofFn ts)
+    (out : Fin 228 → Four) (inner : ℕ)
+    (tc : TailColumns (bankWeights (N := N) ts) (coins tail) rows out inner) :
+    BankLoopWork a coins off tail rows xs x ts (N.val + 4*N.val + 228 + inner)
+      (4 * (4*N.val + inner)) := by
+  have step : ∀ k, tailStep (bankWeights (N := N) ts) (coins tail) rows k = ok (out k) := by
+    cases rows with
+    | none => intro k; rw [tc.2 k]; rfl
+    | some r =>
+      obtain ⟨work,_,paths⟩ := tc
+      intro k
+      exact columnPathRun _ _ _ _ (paths k)
+  obtain ⟨run,path⟩ := bankTailExact _ _ _ out step
+  obtain ⟨cols,work,exec,total,val⟩ := otpColumnsExact a (coins 0) ts (bankWeights ts)
+    (bankMemory (coins 0) 32768#usize) (bankWeightsExact ts)
+    (bankMemoryExact (coins 0) 32768#usize) (otpIndex a)
+    (fun j => by simp only [otpIndex,Usize.ofNatCore_val_eq]) x
+  exact ⟨cols,out,work,N.val,228,inner,
+    bankOutputExact a coins off offset tail rows x y ts _ run List.length_ofFn xs valid hist,
+    (bankChallengesExact xs valid x y ts hist).2,fun k => (exec k).2,val,tc,path,
+    by rw [total],by rw [total]⟩
+
+theorem registeredBankWork (xy : Pair) (l r : Slice (Vec U64)) (x y u v : K)
+    (ts : Fin 186 → K) (us : Fin 25 → K)
+    (vl : ∀ row ∈ l.val, rowValid row) (vr : ∀ row ∈ r.val, rowValid row)
+    (hl : l.val.map coordinates = x :: y :: List.ofFn ts)
+    (hr : r.val.map coordinates = u :: v :: List.ofFn us) :
+    ∃ sl sr ml mr,
+      BankLoopWork (N := 186#usize) left coins 29000#usize 4 none l x ts sl ml ∧
+      BankLoopWork (N := 25#usize) right coins 30000#usize 6
+        (some (bankMemory (coins 7) 5700#usize)) r u us sr mr ∧
+      sl + sr = 7211 ∧ ml + mr = 26176 := by
+  obtain ⟨out,work,run,total,_⟩ := tailBankExact (bankWeights us) (bankMemory (coins 7) 5700#usize)
+    coins xy us (bankWeightsExact (N := 25#usize) us) (bankMemoryExact (coins 7) 5700#usize)
+    (fun k => bankCell (WhirOtp.pad (coins 6) (4*k.val))) (fun k => bankCellField _)
+    switchIndex (fun j => by simp only [switchIndex,Usize.ofNatCore_val_eq])
+  have rot :=
+    bankLoopWorkExact (N := 186#usize) left coins 29000#usize rfl 4 none l x y ts vl hl
+      (fun k => bankCell (WhirOtp.pad (coins 4) (4*k.val))) 0 ⟨rfl,fun _ => rfl⟩
+  have sw :=
+    bankLoopWorkExact (N := 25#usize) right coins 30000#usize rfl 6
+      (some (bankMemory (coins 7) 5700#usize)) r u v us vr hr out 5700
+      (tailColumnsSome (bankWeights (N := 25#usize) us) (coins 6)
+        (bankMemory (coins 7) 5700#usize) out work total (fun k => (run k).2))
+  exact ⟨_,_,_,_,rot,sw,by decide +kernel,by decide +kernel⟩
+
+end
+end v13_kernel

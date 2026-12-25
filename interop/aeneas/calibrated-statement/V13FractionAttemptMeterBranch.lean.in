@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def Charged.branch (test : Prop) [Decidable test] (p q : Charged a A) : Charged a A where
+  run := if test then p.run else q.run
+  record := if test then p.record else q.record
+  valid := by
+    by_cases check : test
+    · simp only [ite_eq_left check]
+      exact p.valid
+    · simp only [ite_eq_right check]
+      exact q.valid
+
+def Charged.optionAt (x : Option B) (empty : Result A) (more : B → Charged a A) :
+    Charged a A where
+  run := match x with
+    | none => empty
+    | some b => (more b).run
+  record := match x with
+    | none => (liftRun empty a).record
+    | some b => (more b).record
+  valid := by
+    cases x with
+    | none => exact (liftRun empty a).valid
+    | some b => exact (more b).valid
+
+def Charged.inspect (x : Charged a (Option B)) (empty : Result A)
+    (more : B → Charged b A) : Charged (a+b) A :=
+  x.step fun y => optionAt y empty more
+
+def Charged.inspectLast (x : Charged a (Option B)) (empty : Result A)
+    (more : B → Result A) : Charged a A :=
+  x.endWith fun y =>
+    match y with
+    | none => empty
+    | some b => more b
+
+end
+end v13_kernel

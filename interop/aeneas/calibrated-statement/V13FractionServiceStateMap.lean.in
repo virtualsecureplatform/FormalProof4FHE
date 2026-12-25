@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+def ServiceConfig.represents (d : Registry n) := registry Dials Slots = d
+
+theorem ServiceConfig.agreesAt (d : Registry n) (same : c.represents z d) :
+    entry Coins (Slots i) = d i := congrFun same i
+
+theorem ServiceConfig.waiting (d : Registry n) (ready : c.canPrepare d) :
+    ∃ a, c.represents a d ∧ c.consistent a ∧ c.verifiers a = fun _ => none := by
+  have pick (k : Fin n) : ∃ state : SessionState, (state = .vacant ∧ d k = none) ∨
+      ∃ p, state = .bound p ∧ d k = entry (c.pads k) (c.cell k p) := by
+    rcases ready k with h|⟨p,h,_⟩
+    · exact ⟨.vacant,.inl ⟨rfl,h⟩⟩
+    · exact ⟨.bound p,.inr ⟨p,rfl,h⟩⟩
+  choose a h using pick
+  refine ⟨a,?_,?_,?_⟩
+  · funext k
+    change entry (c.pads k) (c.slots a k) = d k
+    rcases h k with ⟨state,eq⟩|⟨p,state,eq⟩ <;> simp only [ServiceConfig.slots,state,eq,entry]
+  · intro k
+    rcases h k with ⟨state,_⟩|⟨_,state,_⟩ <;> rw [state] <;> exact True.intro
+  · funext k
+    rcases h k with ⟨state,_⟩|⟨_,state,_⟩ <;> rw [ServiceConfig.verifiers,state]
+
+theorem ServiceConfig.forPair (p : Pair) (d : Registry n) (same : c.represents z d)
+    (ready : c.canPrepare d) (h : z i = .bound p) :
+    DeliveredSlot c.trusted p Coins (c.slot i) := by
+  have eq := c.agreesAt z i d same
+  rw [ServiceConfig.slots,h] at eq
+  rcases ready i with none|⟨q,atPair,proof⟩
+  · rw [none] at eq
+    cases eq
+  · rw [atPair] at eq
+    have pair : WhirConcreteV13Protocol.job Coins p = WhirConcreteV13Protocol.job Coins q :=
+      congrArg Prod.fst (Option.some.inj eq)
+    have samePair : p = q := Prod.ext (congrArg WhirMultiComplete.Job.x pair)
+      (congrArg WhirMultiComplete.Job.y pair)
+    rw [samePair]
+    exact proof
+
+end
+end v13_kernel

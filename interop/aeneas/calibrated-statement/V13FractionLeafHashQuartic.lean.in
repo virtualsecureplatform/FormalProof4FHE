@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirHonestSiblings (Layer)
+
+def packQuartic {W : Usize} {n : ℕ} (slots : W.val = n)
+    (x : Fin n → Quartic) : Array (Array U64 4#usize) W :=
+  ⟨List.ofFn fun i => baseWords (x i),by rw [List.length_ofFn,slots]⟩
+
+theorem SpongeSpec.quarticWidth (h : spec.holds state pre) {W : Usize} {n : ℕ}
+    (slots : W.val = n) (fit : W.val ≤ 8) (r : U8) :
+    ∃ s, leaf_hash.extension_seed Extend state r = ok s ∧
+      ∀ i (x : Fin n → Quartic), leaf_hash.extension Fork s i (packQuartic slots x) =
+        ok (baseArray (WhirHonestTree.digest (leafDomain w pre) (extensionFrame r i x))) := by
+  subst n
+  obtain ⟨s,run,read⟩ := spec.extensionLeaves ops h r
+  exact ⟨s,run,fun i x => read x i fit⟩
+
+variable {b k d t : ℕ} (shape : RoundShape b k d t) (fft : MaskFFT) (a : ℕ → K)
+local notation "Cells" => extensionCells fft (RoundShape.height shape)
+    (RoundShape.step shape) d (RoundShape.fit shape) (RoundShape.span shape) a
+
+def ExtensionPass (state : H) (w : World) :=
+  StandaloneTree ops state w shape.height (88 + shape.W.val * 40)
+    (leaf_hash.extension_seed Extend state shape.tag)
+    (fun s i => leaf_hash.extension Fork s (trunc64 i) (packQuartic shape.slots (Cells i)))
+    (fun i => extensionFrame shape.tag (trunc64 i) (Cells i))
+    (extensionLeaves fft shape.height shape.step d shape.tag shape.fit shape.span a w)
+    (extensionTree fft shape.height shape.step d shape.tag shape.fit shape.span a w)
+
+theorem SpongeSpec.extensionPass (h : spec.holds state pre) (small : shape.W.val ≤ 8) :
+    ExtensionPass ops shape fft a state (leafDomain w pre) := by
+  obtain ⟨s,call,leaves⟩ := spec.quarticWidth ops h shape.slots small shape.tag
+  refine ⟨⟨s,call,fun i => leaves _ _⟩,fun j => ⟨rfl,?_⟩,
+    parentLayers (spec.fork ops h) _ _ _ (by simpa using shape.depth)⟩
+  rw [shape.slots]
+  exact extensionFrameLength _ _ _ (shape.slots ▸ small)
+
+end
+end v13_kernel

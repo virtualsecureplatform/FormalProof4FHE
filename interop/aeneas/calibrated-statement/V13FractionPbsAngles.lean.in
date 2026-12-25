@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+def pbsAnglesAt (p : Pair) (v : PbsAngles) (n : ℕ) :=
+  ∀ j : Fin 728, j.val < n → v.val[j.val]? = some (angle (pbsInput p j))
+
+theorem pbsAngleLoop (p : Pair) (r : ℕ) (i : Usize) (v : PbsAngles)
+    (sum : i.val + r = 728) (rep : pbsAnglesAt p v i.val) :
+    ∃ o, WriterLoop (pbsAngleStep p) (v,i) o r ∧ pbsAnglesAt p o 728 := by
+  induction r generalizing i v with
+  | zero =>
+    have stop : ¬ i < 728#usize := by change ¬ i.val < 728; omega
+    refine ⟨v,.stop ?_,by rwa [show i.val = 728 by omega] at rep⟩
+    simp only [pbsAngleStep,ledger_angles_loop.body,stop,ite_false]
+  | succ r ih =>
+    have h : i.val < 728 := by omega
+    let e := angle (pbsInput p ⟨i.val,h⟩)
+    have fits : i.val < v.val.length := by rw [Array.length_eq]; exact h
+    obtain ⟨k,u,x,first,plus,second,combine,rot,cast⟩ := pbsPair p i h
+    obtain ⟨_,write,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i e fits)
+    obtain ⟨next,add,eq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+    change next.val = i.val + 1 at eq
+    have store : pbsAnglesAt p (v.set i e) next.val := by
+      intro j lt
+      rw [Array.set_val_eq,List.getElem?_set]
+      by_cases hit : i.val = j.val
+      · have iden : j = ⟨i.val,h⟩ := Fin.ext hit.symm
+        subst j
+        simp only [ite_true,ite_eq_left fits,e]
+      · rw [ite_eq_right hit]
+        exact rep j (by omega)
+    obtain ⟨o,path,complete⟩ := ih next _ (by omega) store
+    refine ⟨o,.more ?_ path,complete⟩
+    have test : i < 728#usize := h
+    unfold e at write
+    simp only [pbsAngleStep,ledger_angles_loop.body,test,ite_true,first,plus,second,combine,
+      rot,cast,lift,write,add,bind_tc_ok,e]
+
+theorem pbsAnglesExact (p : Pair) :
+    ∃ v, ledger_angles (pack p) = ok v ∧
+      WriterLoop (pbsAngleStep p) (Array.repeat 728#usize 0#usize,0#usize) v 728 ∧
+      PbsShifts (pbsShifts p) v := by
+  obtain ⟨v,path,h⟩ := pbsAngleLoop p 728 0#usize (Array.repeat 728#usize 0#usize)
+    rfl (fun j lt => False.elim ((Nat.not_lt_zero j.val) lt))
+  refine ⟨v,path.run,path,⟨?_,?_⟩⟩
+  · rw [pbsShifts,List.length_ofFn]
+  · intro j lt
+    have fit : j.val < v.val.length := by rw [Array.length_eq]; exact lt
+    obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec v j fit)
+    have value := h ⟨j.val,lt⟩ lt
+    rw [List.getElem?_eq_getElem fit,Option.some.injEq] at value
+    rw [value] at run
+    refine ⟨_,run,?_,?_⟩
+    · rw [angleExact]
+      exact NativePublic.roundModulus_lt _ _ _ (by decide)
+    · rw [pbsShifts,List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact lt),
+        List.getElem_ofFn,angleExact]
+
+end
+end v13_kernel

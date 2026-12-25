@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+section
+variable (t)
+
+/-- A single reported amount prices every admissible dispatch. Its
+readers use the same key and the actual pairs in activation order. -/
+structure TransformReceipt (r : TransformWork) : Prop where
+  reported : TransformReport finish retry r
+  registrations : (Seq).length = finish.installations.val
+  concrete : PbsKey c.built c.cpu Key (blindStorage c.built c.cpu Key) (switchStorage c.built c.cpu Key)
+  measured : ∀ {bs sw : Slice ProductPair}, PbsKey c.built c.cpu Key bs sw →
+    ∀ (e : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+      (runs : ℕ → FFTDispatch) (jobs : ℕ → ProofBatch),
+    ∃ b, BuiltBatch c t bs sw e fft runs jobs b ∧
+      ∀ extra ≤ retry.val,
+        b.total (Seq).length (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val ∧
+        ∀ tail : List Pair, tail.length ≤ extra →
+          DispatchAllowance c e bs sw r (calculations t ++ tail)
+end
+
+theorem HostExecution.price (h : Registered) :
+    ∃ r, TransformReceipt c finish t retry r := by
+  obtain ⟨r,ok,_⟩ := (h.transformLedger c maker host finish retry).result
+  refine ⟨r,ok,(h.registrationOrder c maker host finish).2.2,pbsKeyReady _ _ _,?_⟩
+  intro bs sw ready e fft runs jobs
+  obtain ⟨b,z,actual,run,_,cost⟩ := h.readout c maker host finish retry e fft runs jobs ready
+  have eq : z = r := Result.ok.inj (run.run.symm.trans ok.run)
+  subst z
+  exact ⟨b,actual,cost⟩
+
+end
+end v13_kernel

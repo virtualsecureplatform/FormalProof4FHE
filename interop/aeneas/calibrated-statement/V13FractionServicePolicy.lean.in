@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13RustCost (bill prepaid)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+
+def modelService (x : Ω × Raw n) : ServiceConfig n :=
+  fixedService fit small x.2 (configuredKey (F.key x.1) x.2.2) (F.pads x.1)
+
+theorem modelKey (x : Ω × Raw n) : FixedPublic (modelService fit small F x).trusted :=
+  slotKey x.2 (F.key x.1)
+
+theorem modelImplements (x : Ω × Raw n) (fuel : ℕ)
+    (sup : (modelService fit small F x).covers)
+    (ok : ¬ (output fit F x fuel).bad) :
+    (modelService fit small F x).implementable (output fit F x fuel).registry := by
+  let svc := modelService fit small F x
+  exact svc.implement _ (modelKey fit small F x)
+    (svc.afterRun (F.code x.1) (fun _ => none) sup fuel (F.initial x.1)
+      (fun _ => Or.inl rfl) ok)
+
+def failedPrefix (w : ℕ) :=
+  {x : Ω × Raw n | ∃ fuel,
+    let out := output fit F x fuel
+    (out.bad ∨ ¬ (modelService fit small F x).implementable out.registry) ∧ bill out.trace ≤ w}
+
+theorem failedPrefixExact (sup : ∀ x, (modelService fit small F x).covers) (w : ℕ) :
+    failedPrefix fit small F w = WhirConcreteV13RustCost.failure fit F w := by
+  ext x
+  constructor
+  · rintro ⟨fuel,fail,bound⟩
+    refine ⟨fuel,?_,bound⟩
+    exact fail.elim id (fun no => Classical.byContradiction fun ok =>
+      no (modelImplements fit small F x fuel (sup x) ok))
+  · rintro ⟨fuel,fail,bound⟩
+    exact ⟨fuel,Or.inl fail,bound⟩
+
+end
+end v13_kernel

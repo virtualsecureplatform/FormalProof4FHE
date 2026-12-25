@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+theorem inputRead (small : pre.val.length ≤ 2000) :
+    InputSpec (chargedRead e cap rot pre) 80000
+      (OnValue (fun v => v.1.1.val.length ≤ 16000)) := by
+  unfold chargedRead
+  apply InputSpec.afterSome
+  intro ts h
+  have len : ts.len.val ≤ 5 := by rw [loadedCount rot h]; split <;> decide
+  apply InputSpec.reserve
+  apply InputSpec.finish (inputTables _ _ _ _ _ cap pre ts len small)
+  rintro (_|⟨head,pairs,gs,k⟩) _ size out eq <;> cases eq
+  · exact trivial
+  exact size
+end
+end v13_kernel

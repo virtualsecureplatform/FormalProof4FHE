@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+variable {raw : pbs.Step U64} {saved : SavedRound}
+    {side col idx row : Usize} {source : RowSource}
+local notation "Load" => core.slice.index.SliceIndexUsizeSlice U64
+local notation "Steps" => core.slice.index.SliceIndexUsizeSlice (pbs.Step U64)
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+
+local notation "At" => row_access.cell accWord raw col
+local notation "Bit" => decide (side.val = 1)
+variable {level kind : Usize}
+
+theorem KeptSteps.witness (h : KeptSteps true trace.steps r) (length : r.length = 728)
+    (rows : row.val < 84 ∨ 180 ≤ row.val ∧ row.val < 186) (limit : col.val < 262144) :
+    rowResult (row_access.witness accWord trace row col) = readWitness r row col := by
+  have position := positionExact row col limit
+  dsimp only at position
+  split at position
+  · obtain ⟨i,j,call,idx,pos⟩ := position
+    have valid : i.val < r.length := by omega
+    have inside : j.val < 1024 := by omega
+    have get := List.getElem?_eq_getElem valid
+    obtain ⟨entry,load,rep⟩ := h.entry get
+    obtain ⟨src,which,ok⟩ := sourceReady row rows
+    simp only [row_access.witness,readWitness,call,get,load,which,bind_tc_ok,dite_eq_left inside]
+    exact rep.read ok inside
+  · simp only [row_access.witness,readWitness,position,bind_tc_ok]
+    rfl
+
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativePhysical (rows)
+variable (trusted : Trusted)
+
+theorem KeptSteps.physical (h : KeptSteps true trace.steps r) (length : r.length = 728)
+    (order : ∀ j : Fin 728, r[j.val]? = some (savedAt trusted pair j))
+    (u : Fin 186) (pos : row.val = u.val)
+    (inside : u.val < 84 ∨ 180 ≤ u.val) (limit : col.val < 262144) :
+    rowResult (row_access.witness accWord trace row col) =
+      ok (rows trusted pair.1 pair.2 u col.val) := by
+  rw [h.witness length (by omega) limit]
+  exact witnessExact trusted pair r order u row col pos inside limit
+
+end
+end v13_kernel

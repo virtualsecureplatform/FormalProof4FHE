@@ -1,0 +1,126 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+theorem linkedInstance {res : BatchResult} (eq : L = fn par)
+    (hit : BatchMatch l r L s b e o t lin root m k seed res)
+    (mf : MaskFFT) {x : Square} (claims : fourRep.read x = honestClaims D k) :
+    res.weights = lookupWeights (WhirInstanceFrame.weights D k) ∧
+      framedInstance par x (maskTree w mf m) res.claim = I := by
+  subst L
+  obtain ⟨cols,mask⟩ := batchFrame l r (fn par) s b e o t lin root m k aux fn par
+    (wire (fn par) s b e lin t.rs t.rho t.zs root seed) seed res rfl hit
+  refine ⟨cols,?_⟩
+  change WhirSharedPath.Instance.mk _ _ (fourRep.read x) _ (scalarRep.read res.claim) = _
+  change scalarRep.read res.claim = maskClaim R D k at mask
+  rw [claims,maskTreeExact,mask]
+  dsimp only [WhirNativeFractionInstanceWire.sharedInstance,WhirForkVerifier.inst,
+    WhirNativeFractionInstanceWire.completed,wire,WhirHonestMasked.update,
+    WhirNativeFractionInstanceWire.canonical,publicData,honestClaims]
+
+variable {E S : Type}
+
+def etaInst (ops : LiveXof E S) (domain : E) (desc : Array U8 1158#usize)
+    (f : ForkFinish) (rt : Digest) (x : Square) (res : BatchResult) :=
+  instance_eta ops domain res.previous.post desc 9#usize f x (baseArray rt) res.claim
+
+structure SharedResult where
+  batch : BatchResult
+  claims : Square
+  challenge : Four
+  post : Vec U8
+  trials : Usize
+
+def sendEta (ops : LiveXof E S) (domain : E) (desc : Array U8 1158#usize)
+    (f : ForkFinish) (rt : Digest) (x : Square) (res : BatchResult) :
+    Result (Option SharedResult) := do
+  let some (post,z,used) ← etaInst ops domain desc f rt x res | ok none
+  if post.val.length ≠ 41668 then return none
+  let total ← res.previous.trials + used
+  ok (some ⟨res,x,z,post,total⟩)
+
+end
+end v13_kernel

@@ -1,0 +1,104 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+
+open WhirHonestDraw (Valid queries)
+open WhirNativeFractionCosets (verifyDraw)
+open WhirNativeFractionCosets renaming verifier → drawLog
+open WhirNativeFractionSearch (passed test)
+open WhirNativeFractionMining (seeds)
+open WhirProofRounds (draw)
+open WhirNativeFractionAuthPrice (Charged)
+variable (tr : Transcript) (v : Vec U8) (id : U64)
+local notation "S0" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "ValidAt" => Valid w tr (nonceOf id) 18
+local notation "Chosen" => queries w tr (nonceOf id) b (UScalar.val T)
+local notation "TestLog" => seeds w tr ++ [test w S0 (UScalar.val id)]
+local notation "FullLog" => drawLog w tr (nonceOf id) (UScalar.val T)
+local notation "CheckAt" => draw tr (nonceOf id) 18 b (UScalar.val T)
+local notation "Call" => whir_draw N T ops fork domain v id mask
+
+variable {out : Option (QueryPair T)} {res : Option Queries} {log : SeedLog}
+local notation "Receipt" => DrawReplay ops fork domain w N T mask b tr v id
+
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sent padded sentBytes rateBlocks)
+open WhirNativeFractionVerifyScalar (scalarPrice)
+open WhirHonestNativeReplies (bytesOf)
+open WhirForkExecution (scalar)
+
+theorem BelowBill.ofEq {l : SeedLog} {x : SenderBill} {c s o p : ℕ}
+    (eq : SenderBill.replayLog l = x) (a : x.calls ≤ c)
+    (b : x.sent ≤ s) (d : x.received ≤ o) (e : 136*x.padded ≤ p) :
+    BelowBill l c s o p := by
+  subst x
+  exact ⟨a,b,d,e⟩
+
+def responseFee (size e n : ℕ) : SenderBill :=
+  ⟨2,size+186+e,n,1+(size+228+e)/136+(n-1)/136⟩
+
+theorem repliedFee (s : Seed) (p : ℕ) (len : s.2.input.length = p+106) :
+    cosetBill s id T.val = responseFee p (NativeUsizeMessage.encode (nonceOf id)).length (8*T.val) := by
+  have size : (afterNonce s (nonceOf id)).input.length =
+      p+140+(NativeUsizeMessage.encode (nonceOf id)).length := by
+    simp only [afterNonce,NativeTranscript.appendBytes,absorb,TranscriptFrame.encode,
+      TranscriptFrame.sized,List.length_append,List.length_cons,TranscriptFrame.littleEndian_length,
+      len,show (utf8 "WHIR PoW nonce v1").length = 17 by decide +kernel]
+    omega
+  simp only [responseFee,cosetBill,challengePrice,size,
+    show (utf8 "WHIR coset queries v1").length = 21 by decide +kernel]
+  congr 1 <;> omega
+
+theorem replyLimit {l : SeedLog} {size n e : ℕ} (limit : e ≤ 9)
+    (charge : SenderBill.replayLog l = (tested size).join (responseFee size e n)) :
+    BelowBill l 5 (2*size+287) (96+n) (2*size+n+728) := by
+  apply BelowBill.ofEq charge <;> simp only [SenderBill.join,tested,responseFee] <;> omega
+
+theorem DrawReplay.bound (got : Receipt out res log) :
+    BelowBill log 5 (2*tr.input.length+287) (96+8*T.val) (2*tr.input.length+8*T.val+728) := by
+  cases got with
+  | stop start testNo bad =>
+    apply BelowBill.ofEq (checkedFee (w := w) tr id) <;> simp only [tested] <;> omega
+  | full start testYes pass selected =>
+    have len : (S0).2.input.length = tr.input.length+106 := by
+      have h := congrArg List.length start.cursor
+      rw [octets,List.length_map,start.size] at h
+      exact h.symm
+    apply replyLimit (NativeUsizeMessage.encode_length (nonceOf id))
+    rw [verifiedFee,repliedFee id S0 _ len]
+
+end
+end v13_kernel

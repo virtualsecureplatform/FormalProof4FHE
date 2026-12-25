@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair) (roots : groups.Roots) (part : Section)
+    (width : ℕ) (cache : Slice AuthHash)
+
+theorem groupWrite {a : Slice AuthHash} {i : Usize} {f : ℕ → AuthHash}
+    (pre : WriterSlice a i.val f) (room : i.val < a.val.length) :
+    ∃ b, a.update i (f i.val) = ok b ∧ b.val.length = a.val.length ∧
+      WriterSlice b (i.val + 1) f := by
+  obtain ⟨_,written,rfl⟩ := WP.spec_imp_exists (Slice.update_spec a i (f i.val) room)
+  have len : (a.set i (f i.val)).val.length = a.val.length := Slice.set_length _ _ _
+  refine ⟨_,written,len,by omega,?_⟩
+  intro j hj
+  change (a.val.set i.val (f i.val))[j]'_ = _
+  erw [List.getElem_set]
+  split
+  · next e => subst j; rfl
+  · exact pre.entry j (by omega)
+
+include access in
+theorem bindingSteps {n : ℕ} (src : GroupSource t p roots part width w n)
+    (saved : WriterSlice cache cache.val.length (groupValue t p part w))
+    (a : Slice AuthHash) (i : Usize) (len : a.val.length = n)
+    (pre : WriterSlice a i.val (groupValue t p part w)) :
+    ∃ out cost, BindingWalk ops domain roots part cache (trees t p w) width a i out cost ∧
+      WriterSlice out n (groupValue t p part w) := by
+  induction rem : n - i.val generalizing a i with
+  | zero =>
+    have le := pre.room
+    have eq : i.val = n := by omega
+    refine ⟨a,0,.stop (by omega) ?_,eq ▸ pre⟩
+    have stop : ¬ i < a.len := Nat.not_lt.mpr (by change a.val.length ≤ i.val; omega)
+    simp only [groups.fill_loop.body,ite_eq_right stop]
+  | succ m ih =>
+    have lt : i.val < n := by omega
+    have room : i.val < a.val.length := by omega
+    obtain ⟨b,write,same,post⟩ := groupWrite pre room
+    obtain ⟨j,move,val⟩ := writerSucc i (room.trans_le a.property)
+    obtain ⟨out,cost,more,final⟩ := ih b j (same.trans len) (by rw [val]; exact post) (by omega)
+    have go : i < a.len := room
+    by_cases hit : i.val < cache.val.length
+    · obtain ⟨_,copy,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec cache i hit)
+      rw [saved.entry i.val hit] at copy
+      refine ⟨out,cost,.reuse hit copy write move ?_ more,final⟩
+      simp only [groups.fill_loop.body,ite_eq_left go,ite_eq_left (show i < cache.len from hit),
+        copy,bind_tc_ok,write,move]
+    · obtain ⟨msg,shape,data,read,fetch⟩ := groupMemberRead access t p roots part width src i lt
+      refine ⟨out,cost+1,.fresh msg (Nat.le_of_not_gt hit) shape data read fetch write move ?_ more,final⟩
+      simp only [groups.fill_loop.body,ite_eq_left go,ite_eq_right (show ¬ i < cache.len from hit),
+        lift,fetch,bind_tc_ok,write,move]
+
+end
+end v13_kernel

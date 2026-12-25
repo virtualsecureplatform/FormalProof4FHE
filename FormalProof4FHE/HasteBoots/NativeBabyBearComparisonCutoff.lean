@@ -2399,7 +2399,7 @@ private theorem wrongDigit_le_shared_add_three_linear_of_observations
           ENNReal.coe_div (by positivity : (2 : NNReal)^152 ≠ 0)] at lifted
         rw [lifted])
   have stoppedBound : law (⋃ stage, ⋃ position, stopped stage position) ≤ (3 * (1 / (2 : ENNReal)^152)) * work := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum perStage).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum perStage).trans ?_)
     simp [tsum_fintype, Finset.sum_const, nsmul_eq_mul, mul_assoc]
   have included : wrongDigit ⊆ SharedRadixFailures ambient profile dummy comparisonAlgebra ∪
       ⋃ stage, ⋃ position, stopped stage position := by
@@ -17933,7 +17933,7 @@ private theorem comparisonSetup_score_le_work {S A : Type}
   have paid := comparisonSetup_readKeys_charge_le_work setup code publicData privateData fuel keyCap verify eligible rate
     (fun world => setupQuiet world eligible) budget
   exact (lintegral_mono (fun world =>
-    (ENNReal.tsum_le_tsum (fun position => bound (runPrefix position ambient world).run)).trans
+    (tsum_le_tsum (fun position => bound (runPrefix position ambient world).run)).trans
       (lookup_factor_first_read_charge_le_budget ambient world eligible rate _
         ((LookupFactorKeyBudget.iff_readKeys_card_le ambient world eligible _).mpr le_rfl)))).trans paid
 
@@ -19010,7 +19010,7 @@ theorem comparisonAdaptive_radixStops_le_work {A : Type}
       ctx.relations ctx.fits (event stage)
       (fun _ _ member => member.2) (fun _ _ member => member.1.receipt) (fun _ _ member => member.1.roots)
     exact bounded.trans paid
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum perStage).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum perStage).trans ?_)
   simp [tsum_fintype, Finset.sum_const, nsmul_eq_mul, mul_assoc]
 
 open NativeBabyBearRadixProgram (SharedOpeningFailure SharedRadixFailures sharedRadixFailures_le) in
@@ -25114,7 +25114,7 @@ theorem comparisonProfiled_verifierOpeningField_le_budget {A : Type} (queries : 
     rintro world ⟨offset, hit⟩
     refine Set.mem_iUnion.mpr ⟨offset, ?_⟩
     simpa only [tested, Set.mem_ofPred_eq, event, same] using hit
-  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum charge).trans ?_))
+  refine (measure_mono cover).trans ((measure_iUnion_le _).trans ((tsum_le_tsum charge).trans ?_))
   rw [← lintegral_tsum (fun offset =>
     (OracleExecutionLaw.score_measurable (replay offset) (roleCharge step candidate)).aemeasurable)]
   refine (lintegral_mono (f := fun world => ∑' offset, roleCharge step candidate (packet offset world).run)
@@ -25168,7 +25168,7 @@ theorem comparisonProfiled_attackerOpeningField_le_work (queries : Fin 4 → Usi
       ⋃ offset, tested offset := by ext world; simp [tested]
   change law {world | ∃ offset, event dummy step candidate (past offset world).run world} ≤ _
   rw [union]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum localBound).trans ?_)
   rw [← lintegral_tsum (fun offset =>
     (OracleExecutionLaw.score_measurable (replay offset) (charge step candidate)).aemeasurable)]
   have pointwise (world : World) :
@@ -25656,7 +25656,7 @@ theorem comparisonProfiledNttArithmetic_le_observations {A : Type} (queries : Fi
     have allCompression :
         law (⋃ (index : Fin 7), ⋃ position, babyBearNttCompressionEventAtProfile ambient comparisonProfileAt dummy (compressionRoots index) transform index position) ≤
           (7 * (1 / (2 : ENNReal)^216)) * work := by
-      refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum compressed).trans ?_)
+      refine (measure_iUnion_le _).trans ((tsum_le_tsum compressed).trans ?_)
       simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
         Nat.cast_ofNat, mul_assoc, le_refl]
     have row := (babyBearNttRowMissProfile_le_observations ambient comparisonProfileAt dummy rowRoots transform).trans_eq (scale _)
@@ -25716,7 +25716,7 @@ theorem comparisonProfiledBlindRotationNttArithmetic_le_observations {A : Type} 
     have allCompression :
         law (⋃ (index : Fin 7), ⋃ position, babyBearBlindRotationNttCompressionEventAtProfile ambient comparisonProfileAt dummy (compressionRoots index) transform index position) ≤
           (7 * (1 / (2 : ENNReal)^216)) * work := by
-      refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum compressed).trans ?_)
+      refine (measure_iUnion_le _).trans ((tsum_le_tsum compressed).trans ?_)
       simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
         Nat.cast_ofNat, mul_assoc, le_refl]
     have row := (babyBearBlindRotationNttRowMissProfile_le_observations ambient comparisonProfileAt dummy rowRoots transform).trans_eq (scale _)
@@ -25915,7 +25915,7 @@ theorem comparisonProfiled_sparseBatchIndex_le_work_add_budget {A : Type} (queri
     ext world
     simp [eventAt]
   rw [H]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum localBound).trans ?_)
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   let eligible (input : Input) := ∃ quote, parse input = some quote
@@ -26025,7 +26025,7 @@ theorem comparisonProfiled_singleIndex_le_work_add_budget {A : Type} (queries : 
     simp [eventAt]
   change law {world | ∃ position, event program (profile world) dummy position world} ≤ _
   rw [H]
-  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum localBound).trans ?_)
+  refine (measure_iUnion_le _).trans ((tsum_le_tsum localBound).trans ?_)
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   let eligible (input : Input) := ∃ quote, parseColumnQuote input = some quote

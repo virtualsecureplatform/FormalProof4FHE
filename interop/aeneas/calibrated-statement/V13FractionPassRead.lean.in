@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+/-- Read the packed fold result, retaining the exact lane order.
+Nothing outside the active length contributes to an evaluation. -/
+def foldedCells (x : PackedWords) (i : ℕ) : K :=
+  if h : i < (32768#usize).val then
+    extValue (scalarRep.read (x.val[i]'(by rw [x.property]; exact h)))
+  else 0
+
+theorem foldedAt (n : ℕ) (bound : n ≤ 32768) (x : PackedWords)
+    (a : ℕ → K) (hit : sumCells x a n) {i : ℕ} (lt : i < n) :
+    foldedCells x i = a i := by
+  have size : 32768 ≤ 2^UScalarTy.Usize.numBits := by scalar_tac
+  let j := Usize.ofNatCore i (by omega)
+  have eq : j.val = i := Usize.ofNatCore_val_eq ..
+  have small : i < (32768#usize).val := lt.trans_le bound
+  have get := hit j (eq.symm ▸ lt)
+  rw [emitIndex _ _ (eq.symm ▸ small)] at get
+  have same : x.val[i]'(by rw [x.property]; exact small) = bankCell (a i) := by
+    simpa only [eq] using Result.ok.inj get
+  rw [foldedCells,dite_eq_left small,same,bankCellClaims,decoded]
+
+theorem foldedValue (x : PackedWords) (a : ℕ → K) (hit : sumCells x a (2^d))
+    (bound : d ≤ 13) (z : K) :
+    value d (foldedCells x) z = value d a z := by
+  unfold value WhirSharedSumcheck.dot
+  refine Finset.sum_congr rfl ?_
+  intro i hi
+  rw [foldedAt (2^d) ((Nat.pow_le_pow_right (by decide) bound).trans
+    (by decide : 2^13 ≤ 32768)) x a hit (Finset.mem_range.mp hi)]
+
+end
+end v13_kernel

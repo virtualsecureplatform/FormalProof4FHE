@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestStreamDesign renaming Request → SentRequest
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestHeader (Header)
+open WhirForkVerifier (Wire)
+open WhirHonestNativeDispatch (fill)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestCompleteBody renaming body → strip
+open WhirHonestCommitPlan (Gap)
+variable (t : Trusted) (p : Pair) (r : Recipe) (h : Header) (s : SentRequest)
+    (saved candidate : body.Fields)
+
+variable (ending : ForkFinish) (expected : OutputWords)
+    (check : OutputWords → body.Fields → Result (Option WhirReport)) (accept : SentRequest → Prop)
+
+def Envelope (submitted : OutputWords) (fields : body.Fields) :=
+  expected = submitted ∧ fields.prefix.val = saved.prefix.val ∧
+  RegisteredLayout fields.body (orderedRoots ending)
+
+def Validates :=
+  ∀ submitted fields, (∃ r, check submitted fields = ok (some r)) ↔
+    Envelope saved ending expected submitted fields ∧
+    ∃ q, reattach s fields = some q ∧ accept q
+
+theorem validatesIff (fromFields : body.Fields → SentRequest)
+    (restores : ∀ msg : body.Fields, msg.prefix.val = saved.prefix.val →
+      reattach s msg = some (fromFields msg))
+    (decides : ∀ output msg, (∃ r, check output msg = ok (some r)) ↔
+      ExactEnvelope expected saved.prefix.deref output msg ∧
+        RegisteredLayout msg.body (orderedRoots ending) ∧ accept (fromFields msg)) :
+    Validates s saved ending expected check accept := by
+  intro output msg
+  rw [decides]
+  constructor
+  · rintro ⟨⟨out,pre⟩,layout,yes⟩
+    exact ⟨⟨out,pre,layout⟩,_,restores msg pre,yes⟩
+  · rintro ⟨⟨out,pre,layout⟩,z,eq,yes⟩
+    rw [Option.some.inj (eq.symm.trans (restores msg pre))] at yes
+    exact ⟨⟨out,pre⟩,layout,yes⟩
+
+end
+end v13_kernel

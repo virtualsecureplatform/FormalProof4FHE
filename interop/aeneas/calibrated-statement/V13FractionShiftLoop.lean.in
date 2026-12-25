@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+open WhirNativeFractionShiftTotals (Fee first samples total samplesMore weightZero claimZero
+  weightStep claimStep weightEnd claimEnd)
+open WhirNativeFractionShiftTotals renaming weight → addedWeight, claim → addedClaim
+variable {W T : Usize} (n : Usize) (g : K) (cells : Slice (Array Four W)) (bits : Usize)
+  (locs : Array Usize T) (c : Shift)
+local notation "Current" => addedWeight c g
+local notation "Amount" => addedClaim c g
+
+variable (small : n.val ≤ 8192) (size : n.val = 2^c.vars)
+    (len : c.count = T.val+1) (data : selectedReads cells bits locs c)
+
+theorem shiftContinue (i b : Usize) (z x p u a : K) (v y : PackedWords) (f : ℕ → K) (d : ℕ)
+    (lt : i.val < T.val) (next : i + 1#usize = ok b)
+    (read : BaseRead cells bits locs i z x)
+    (increment : lanes.gate_product (bankCell p) (bankCell g) (Array.repeat 4#usize 0#u64) =
+      ok (bankCell u))
+    (weights : ShiftOneWork n f z true u d v y) :
+    shiftBody n g cells bits locs (v,bankCell a,bankCell p,i) =
+      ok (cont (y,bankCell (u*x+a),bankCell u,b)) := by
+  obtain ⟨j,w,idx,hit,cal,repr⟩ := read.lookup
+  have pt := embedWord w cal.canonical
+  rw [repr] at pt
+  simp only [shiftBody,lanes.opening.shift_loop.body,ite_eq_left (show i < T from lt),idx,hit,
+    bind_tc_ok,pt,increment,weights.execute,gateProductExact,decodeGateWord,next]
+
+include small size len data in
+theorem shiftLoop (k : ℕ) (i : Usize) (v : PackedWords) (sum : i.val+k = T.val)
+    (prior : sumCells v (Current (i.val+1)) n.val) :
+    ∃ y, ShiftCharges n g cells bits locs c.vars
+      (v,bankCell (Amount (i.val+1)),bankCell (g^(i.val+1)),i)
+      (some (bankCell (c.next g).sigma),y) k (samples n.val c.vars bits.val k) ∧
+        sumCells y (c.next g).weight n.val := by
+  induction k generalizing v i with
+  | zero =>
+    have endAt : i.val+1 = c.count := by omega
+    rw [endAt,weightEnd] at prior
+    rw [endAt,claimEnd]
+    refine ⟨v,.stop ?_,prior⟩
+    simp only [shiftBody,lanes.opening.shift_loop.body,ite_eq_right
+      (show ¬ i < T by change ¬ i.val < T.val; omega)]
+  | succ k ih =>
+    have lt : i.val < T.val := by omega
+    have pos : i.val+1 < c.count := by omega
+    have read := data i lt pos
+    have base : BasePoint true (c.point ⟨i.val+1,pos⟩) := by
+      intro _
+      obtain ⟨_,x,_,_,_,h⟩ := read.lookup
+      exact ⟨laneField x,h.symm⟩
+    obtain ⟨y,one⟩ := shiftOne n _ _ true small base (g^(i.val+1+1)) c.vars size v prior
+    have valid : sumCells y (Current (i.val+1+1)) n.val := by
+      rw [weightStep c g pos]
+      exact one.values
+    have inc : lanes.gate_product (bankCell (g^(i.val+1))) (bankCell g)
+        (Array.repeat 4#usize 0#u64) = ok (bankCell (g^(i.val+1+1))) := by
+      rw [gateProductExact,decodeGateWord,decodeGateWord,emitZero,add_zero,pow_succ g (i.val+1)]
+    obtain ⟨b,step,wb⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; scalar_tac))
+    change b.val = i.val+1 at wb
+    obtain ⟨out,tail,all⟩ := ih b y (by omega) (by rw [wb]; exact valid)
+    rw [wb,claimStep c g pos] at tail
+    rw [← samplesMore]
+    exact ⟨out,.more read inc one (by rw [gateProductExact,decodeGateWord,decodeGateWord,
+        decodeGateWord]) (shiftContinue n g cells bits locs _ _ _ _ _ _ _ _ _ _ _ lt step read inc one)
+        tail,all⟩
+
+end
+end v13_kernel

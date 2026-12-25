@@ -20,7 +20,7 @@ theorem bound {T P : Type} {past : World → Execution T} (replay : ObservationR
   intro world
   by_cases eligible : gate (project (past world).run)
   · simp only [eligible,ite_true]
-    exact (measure_mono (fun _ occurred => occurred.2)).trans (conditional world)
+    exact (measure_mono (s := {world | gate (project (past world).run) ∧ world ∈ event}) (fun _ occurred => occurred.2)).trans (conditional world)
   · simp only [eligible,ite_false]
     have equal := NativeShakeProjection.conditional_event_congr replay world
       (fun other => gate (project (past other).run) ∧ other ∈ event) (fun _ => False) (by

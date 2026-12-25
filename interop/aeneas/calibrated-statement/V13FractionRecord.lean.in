@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+theorem fracPushPrefix {T : Type} {k : ℕ} (g : Fin k → T) (i : Fin k)
+    (v : Vec T) (rep : v.val = (List.ofFn g).take i.val) (safe : k ≤ Usize.max) :
+    ∃ out, Vec.push v (g i) = ok out ∧ out.val = (List.ofFn g).take (i.val+1) := by
+  have len : v.val.length = i.val := by
+    rw [rep,List.length_take,List.length_ofFn,min_eq_left i.isLt.le]
+  obtain ⟨out,push,h⟩ := WP.spec_imp_exists (Vec.push_spec v (g i) (by omega))
+  refine ⟨out,push,?_⟩
+  rw [h,rep,List.take_succ_eq_append_getElem (by rw [List.length_ofFn]; exact i.isLt),
+    List.getElem_ofFn]
+
+theorem fracHistoryPush {k : ℕ} {ls ys : Vec LayerProof} (l : LayerProof)
+    (hist : FracHistory c a p aux k ls) (len : ls.val.length = k) (post : ys.val = ls.val ++ [l]) :
+    FracHistory c a p aux k ys ∧ ys.val.length = k+1 ∧ ys.val.getLast? = some l := by
+  refine ⟨?_,by rw [post,List.length_append,len]; rfl,by simp [post]⟩
+  intro j lt
+  rw [post,List.getElem?_append_left (by omega)]
+  exact hist j lt
+
+theorem fracHistorySet {k : ℕ} {ls : Vec LayerProof}
+    (hist : FracHistory c a p aux k ls) (len : ls.val.length = k+1)
+    (i : Usize) (idx : i.val = k) (l : LayerProof) :
+    let out := Vec.set ls i l
+    FracHistory c a p aux k out ∧ out.val.length = k+1 ∧ out.val.getLast? = some l := by
+  refine ⟨?_,by rw [Vec.set_val_eq,List.length_set,len],?_⟩
+  · intro j lt
+    rw [Vec.set_val_eq,List.getElem?_set_ne (by omega)]
+    exact hist j lt
+  · rw [Vec.set_val_eq,List.getLast?_eq_getElem?,List.length_set,len,
+      Nat.add_sub_cancel,← idx,List.getElem?_set_self (by omega)]
+
+theorem fracHistoryNext {j : Index s} {ls : Vec LayerProof} {l : LayerProof}
+    (hist : FracHistory c a p aux j.val ls) (len : ls.val.length = j.val+1)
+    (last : ls.val.getLast? = some l)
+    (rep : FracRecord c a p j (j.val+1) (j.val+1) l) (kids : FracKids c p aux j l.children)
+    (mu : l.mu = bankCell (c.layers j).mu) :
+    FracHistory c a p aux (j.val+1) ls := by
+  intro k lt
+  by_cases eq : k = j
+  · subst k
+    rw [List.getLast?_eq_getElem?,len,Nat.add_sub_cancel] at last
+    exact ⟨l,last,rep,kids,mu⟩
+  exact hist k (Nat.lt_of_le_of_ne (Nat.le_of_lt_succ lt) (fun h => eq (Fin.ext h)))
+
+end
+end v13_kernel

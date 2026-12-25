@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+open WhirHonestNativeKeys (coefficients borrows)
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pads)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+variable {row col h r : Usize}
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+local notation "Model" => ServiceConfig.trusted c
+local notation "Run" => PbsEvaluation p (ServiceConfig.built c) (ServiceConfig.cpu c) e Key out bs sw true actual
+local notation "Input" => PbsTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key true (ResultAt,trace) actual
+
+theorem ServiceConfig.readBlind (ready : Loaded)
+    (lt : row.val < 96) (valid : col.val < 262144) :
+    rowResult (row_access.blind accWord bs row col) =
+      readBlindKey c.built c.cpu Model row col := by
+  have whereAt := positionExact row col valid
+  dsimp only at whereAt
+  split at whereAt
+  · obtain ⟨u,j,call,control,pos⟩ := whereAt
+    obtain ⟨a,side,loc,_,_,index,half⟩ := blindEntryExact u row (by omega) lt
+    have inside : j.val < 1024 := by omega
+    obtain ⟨z,cell,rep⟩ := ready.blind.row ⟨a.val,index⟩
+    have read := sliceAtCell (s := bs) (i := a) cell
+    obtain ⟨v,w,atH,atJ,eq⟩ := rep.coefficient half inside
+    simp only [rowResult,row_access.blind,readBlindKey,call,loc,read,atH,atJ,bind_tc_ok,
+      cachedBlind,dite_eq_left index,ite_eq_left half,dite_eq_left inside,eq]
+    rfl
+  · simp only [row_access.blind,readBlindKey,whereAt,bind_tc_ok]
+    rfl
+
+theorem ServiceConfig.readSwitch (ready : Loaded)
+    (k : Fin 13) (address : row.val = k.val) (valid : col.val < 2048) :
+    rowResult (row_access.switching accWord sw row col) =
+      readSwitchKey c.built c.cpu Model k col := by
+  obtain ⟨side,j,call,half,pos⟩ := switchPositionExact col
+  have inside : j.val < 1024 := by omega
+  have below : side.val < 2 := by omega
+  obtain ⟨z,cell,rep⟩ := ready.switching.row k
+  rw [← address] at cell
+  have read := sliceAtCell (s := sw) (i := row) cell
+  obtain ⟨v,w,atH,atJ,eq⟩ := rep.coefficient below inside
+  simp only [rowResult,row_access.switching,readSwitchKey,call,read,atH,atJ,bind_tc_ok,
+    ite_eq_left below,dite_eq_left inside,eq]
+  rfl
+
+end
+end v13_kernel

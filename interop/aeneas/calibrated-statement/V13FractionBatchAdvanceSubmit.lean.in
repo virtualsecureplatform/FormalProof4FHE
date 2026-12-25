@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable {rep : Reply} {p : Pair} {job : FrozenJob} {proof : WhirHonestStreamDesign.Request}
+    {fields : body.Fields} {id : Fin n}
+theorem BatchActive.sent (h : BatchActive c data full a credit (batchStep pos (.Submit message)))
+    (read : batchRecord pos.rest = some (words,rest)) (emit : batchEncode message.proof = some bytes)
+    {salt : Bytes32} {imageOut : Slice Stored}
+    (call : c.clientDispatch a pos.slot credit salt
+      (.Submit (.encoded (batchSubmitted words message bytes))) =
+      ok (some rep,rem,imageOut)) :
+    rep = .Decision true ∧ rem.val + 110580000000001 = credit.val ∧
+      bytes.val.length ≤ 532009 := by
+  have valid := h.valid
+  change BatchPhaseOK c a credit pos (.Submit message) at valid
+  cases valid with
+  | submit _ _ _ _ parsed _ output saved bound after debit seen =>
+    cases Option.some.inj (parsed.symm.trans read)
+    cases Option.some.inj (saved.symm.trans emit)
+    cases Result.ok.inj ((seen salt).symm.trans call)
+    exact ⟨rfl,debit,bound⟩
+
+theorem submitBatchDebit {b r full j : ℕ} (debit : r + 110580000000001 = b)
+    (used : b + (110580000000003 * j + 2) = full) :
+    r + (110580000000003 * (j+1) + 0) = full := by
+  rw [Nat.mul_succ,Nat.add_zero,← used,← debit]
+  rw [show 110580000000003 = 110580000000001 + (2:ℕ) from rfl]
+  ac_rfl
+
+theorem BatchActive.submit (h : BatchActive c data full a credit (batchStep pos (.Submit message)))
+    (read : batchRecord pos.rest = some (words,rest)) (debit : rem.val + 110580000000001 = credit.val) :
+    BatchActive c data full a rem (batchAdvance pos) ∧
+      batchIndex (batchAdvance pos) = batchIndex (batchStep pos (.Submit message)) + 1 := by
+  obtain ⟨next,inc,phase⟩ := h.cursor.advance data pos (h.cursor.input read).1
+  refine ⟨⟨h.input,h.enough,?_,next,h.registry,?_,?_⟩,?_⟩
+  · have used := h.used
+    simp only [batchStep,batchDebit,batchDebitPerPair,inc,phase] at used ⊢
+    exact submitBatchDebit debit used
+  · intro j lt
+    apply h.later
+    change pos.slot.val < _
+    omega
+  · rw [phase]
+    refine .register ?_
+    intro j eq
+    apply h.later
+    change pos.slot.val < _
+    omega
+  simp only [batchStep,batchIndex,inc,phase]
+  omega
+end
+end v13_kernel

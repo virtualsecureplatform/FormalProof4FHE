@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+/-- Every machine history starting with an empty registry and a fixed
+private installer state is certified by the extracted implementation. -/
+theorem ScheduledRun.issued
+    (run : ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+      last y rem final closed) :
+    ∃ w t count report,
+      HostExecution c maker Schedule b prv fuel state (machineEvents history) last y rem final
+        closed w t count ∧ MachineInvoice history b rem w report := by
+  obtain ⟨w,t,k,h⟩ := HostRun.certified c b maker Schedule prv (run.host key prog c maker)
+  obtain ⟨log,r,other,_,invoice⟩ := h.machine key prog c maker
+  cases (run.unique key prog c maker c.initial other).1
+  exact ⟨w,t,k,r,h,invoice⟩
+
+theorem MachineInvoice.determined {r r' : RemoteWork} {rem' : U128} {u : ServiceWork}
+    (one : MachineInvoice history b rem w r)
+    (two : MachineInvoice history b rem' u r') :
+    rem = rem' ∧ r.requests.val = r'.requests.val ∧ r.prepaid.val = r'.prepaid.val ∧
+      r.total = r'.total := by
+  have requests := one.events.trans two.events.symm
+  have charge := one.payment.trans two.payment.symm
+  have traffic := one.offer.trans two.offer.symm
+  refine ⟨UScalar.eq_of_val_eq ?_,requests,charge,?_⟩
+  · have before := one.balance
+    have after := two.balance
+    omega
+  · have same := one.exactCost.symm.trans two.exactCost
+    omega
+
+theorem ScheduledRun.length (run : Running) : history.length ≤ fuel := by
+  induction run with
+  | pause | quiet | close => simp
+  | paid | skip | prepare => simp; assumption
+
+end
+end v13_kernel

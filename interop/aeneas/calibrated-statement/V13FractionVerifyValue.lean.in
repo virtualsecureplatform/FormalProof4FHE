@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : Four)
+
+include hr ord in
+theorem rawEvalBytes :
+    ∃ u v out,
+      emit_block (Vec.new U8) (oodTag i) = ok u ∧
+      ArrayU644.Insts.V13_kernelStageWrite.write_stage z u = ok v ∧
+      stage_frame oodValueLabel v.deref = ok out ∧ out.val.length = 67 ∧
+      ∀ post, post ++ octets out.val =
+        (afterPoint profile r ⟨root,scalarRep.read z,0⟩ post).input := by
+  obtain ⟨u,run,bytes⟩ := (emitBlockExact (oodTag i)).2 (Vec.new U8)
+    (by change 0+1 ≤ _; scalar_tac)
+  have size : u.val.length = 1 := by
+    have h := congrArg List.length bytes
+    rw [octets,List.length_map,List.length_append,(emitBlockExact _).1] at h
+    exact h
+  obtain ⟨v,send,evaluated⟩ := (gateScalarBytes z).2 u (by rw [size]; scalar_tac)
+  have len := congrArg List.length evaluated
+  rw [octets,List.length_map,List.length_append,(gateScalarBytes _).1,octets,List.length_map,size] at len
+  obtain ⟨out,wrap,eq,width⟩ := stageFrameExact oodValueLabel v.deref
+    (by change 17+16+v.val.length ≤ _; rw [len]; scalar_tac)
+  change out.val.length = 17+16+v.val.length at width
+  refine ⟨u,v,out,run,send,wrap,by omega,?_⟩
+  intro post
+  rw [eq,show octets oodValueLabel.val = utf8 "WHIR ood eval v1" by decide +kernel]
+  change post ++ TranscriptFrame.encode ⟨1,utf8 "WHIR ood eval v1",octets v.val⟩ = _
+  rw [evaluated,bytes,oodOrdinal i r hr ord]
+  rfl
+
+include hr ord in
+theorem rawEvalFrame (v : Vec U8) (fit : v.val.length + 67 ≤ Usize.max) :
+    ∃ out, whir_evaluation v i z = ok out ∧
+      out.val.length = v.val.length + 67 ∧
+      octets out.val = (afterPoint profile r ⟨root,scalarRep.read z,0⟩ (octets v.val)).input := by
+  obtain ⟨u,y,msg,run,send,wrap,size,bytes⟩ := rawEvalBytes i r hr ord root z
+  obtain ⟨out,append,eq⟩ := appendCursor v msg.deref
+    (by change v.val.length + msg.val.length ≤ _; omega)
+  change out.val = v.val ++ msg.val at eq
+  refine ⟨out,?_,by rw [eq,List.length_append,size],?_⟩
+  · unfold oodTag at run
+    unfold oodValueLabel at wrap
+    simp only [whir_evaluation,run,send,wrap,bind_tc_ok,append]
+  · rw [eq,← bytes]
+    simp only [octets,List.map_append]
+
+end
+end v13_kernel

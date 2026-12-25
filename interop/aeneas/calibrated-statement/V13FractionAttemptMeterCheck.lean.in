@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+def chargedChecks (r : ℕ) : (k : ℕ) → ℕ → SumState →
+    Charged (k • unitLimit .scalar) (Option (QuadPacket k))
+  | 0,_,q => .liftRun (ok (some (quadNil q))) _
+  | n+1,i,q =>
+    .reserve ((n+1) • unitLimit .scalar)
+      ((chargedSumStep eng q r i).next fun step =>
+        (chargedChecks r n (i+1) step.state).inspectLast (ok none) fun tail =>
+          ok (some (quadCons step tail))) (by rw [succ_nsmul,add_comm])
+
+theorem chargedChecksRun :
+    (chargedChecks eng r k j src).run = checkedRounds eng.live eng.domain eng.desc r k j src := by
+  induction k generalizing j src with
+  | zero => rw [chargedChecks,checkedRounds]; rfl
+  | succ k ih =>
+    rw [chargedChecks,checkedRounds]
+    simp only [Charged.next,Charged.reserve,Charged.endWith,Charged.step,Charged.inspectLast,
+      Charged.liftRun,chargedSumStepRun,ih]
+    apply stepEq
+    rintro (_|step) _
+    · rfl
+    apply stepEq
+    rintro (_|tail) _ <;> rfl
+
+theorem chargedFirstRun :
+    (chargedChecks eng shape.r k 0 src).run = checkPacked eng src shape :=
+  chargedChecksRun ..
+end
+end v13_kernel

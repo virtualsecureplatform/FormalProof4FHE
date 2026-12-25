@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+def billedTables (rot : Bool) : OracleLimits :=
+  (if rot then 3 else 5 : ℕ) • tableLimit 1#usize
+
+theorem loadedCount {ts : Slice RetryTable} (eq : loadedTables rot = ok (some ts)) :
+    ts.len.val = if rot then 3 else 5 := by
+  unfold loadedTables comparisonList at eq
+  obtain ⟨_|f,_,h⟩ := (returnedBind ..).mp eq
+  · cases h
+  · cases h
+    change (List.ofFn f).length = _
+    exact List.length_ofFn
+
+def chargedRead : Charged (billedTables rot) (Option TableReply) :=
+  Charged.afterSome (loadedTables rot) fun ts h =>
+    Charged.reserve _
+      ((chargedTables e.ops shiftTest e.domain e.descriptor e.fuel cap pre 1#usize ts).endWith
+        fun
+        | none => ok none
+        | some (head,pairs,gs,k) => ok (some ((head,k),pairs,gs)))
+      (by rw [loadedCount rot h]; exact le_rfl)
+
+theorem chargedReadRun :
+    (chargedRead e cap rot pre).run = readComparisons e rot pre := by
+  unfold chargedRead readComparisons
+  rw [Charged.afterSomeRun (A := Slice RetryTable) (B := TableReply) (go := fun ts => do
+    let some (head,pairs,gs,k) ← live_tables e.ops shiftTest e.domain pre e.descriptor
+      e.fuel 1#usize ts | ok none
+    return some ((head,k),pairs,gs))]
+  · apply stepEq
+    rintro (_|_) _ <;> rfl
+  intro ts h
+  simp only [Charged.reserve,Charged.endWith,Charged.step,Charged.liftRun,chargedTablesRun]
+  apply stepEq
+  rintro (_|⟨_,_,_,_⟩) _ <;> rfl
+
+end
+end v13_kernel

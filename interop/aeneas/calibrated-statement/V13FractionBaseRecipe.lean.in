@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+def baseRequest := setup t p.1 p.2 V
+theorem baseReady : (baseRequest t p a b bd v).table.ready = true := ready t p.1 p.2 V
+
+local notation "request" => baseRequest t p a b bd v
+local notation "good" => baseReady t p a b bd v
+local notation "seed" => base request good
+
+def baseCase := compiled (fixed seed)
+def baseRotation := bl (fixed seed) (plans seed)
+def baseSwitching := dr (fixed seed) (plans seed)
+def baseStart := start request good
+
+theorem baseRoute : baseStart t p a b bd v =
+    baseProgram (baseCase t p a b bd v) (v 0)
+      (baseRotation t p a b bd v) (baseSwitching t p a b bd v) := by
+  rfl
+
+open WhirHonestMultiplicity (prepare)
+open WhirHonestEntries (row)
+open WhirHonestNativeLookup (keys)
+
+theorem baseRotationExact (r : Digest) :
+    baseRotation t p a b bd v r = prepare 1 (v 0) (row L (v 0)) 0 1534 := by
+  unfold baseRotation bl WhirHonestCompiledFields.br WhirHonestHistograms.br
+    WhirHonestRegistered.br WhirHonestMultiplicity.row
+  refine congrArg₂ (fun (m : Memory) (n : ℕ) => prepare 1 (v 0) m 0 n) ?_ ?_
+  · exact congrArg (fun i => row i (v 0)) (show
+      WhirHonestPointers.input (WhirHonestPackageSampler.left (plans seed r)) = L from
+        congrArg WhirHonestPointers.input (fractionRecipeLeft t p a b bd v))
+  · exact WhirNativeTableLayout.rotationLength
+
+theorem baseSwitchingExact (r : Digest) :
+    baseSwitching t p a b bd v r = prepare 2 (v 0) (row R (v 0)) 21504 255 := by
+  unfold baseSwitching dr WhirHonestCompiledFields.ks WhirHonestHistograms.ks
+    WhirHonestRegistered.ks WhirHonestMultiplicity.row
+  refine congrArg₂ (fun (m : Memory) (n : ℕ) => prepare 2 (v 0) m 21504 n) ?_ ?_
+  · exact congrArg (fun i => row i (v 0)) (show
+      WhirHonestPointers.input (WhirHonestPackageSampler.right (plans seed r)) = R from
+        congrArg WhirHonestPointers.input (fractionRecipeRight t p a b bd v))
+  · exact WhirNativeTableLayout.switchingLength
+
+end
+end v13_kernel

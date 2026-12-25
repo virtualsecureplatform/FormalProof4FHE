@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open CachedFFT
+open SparseFFT (pad low high goldPair)
+noncomputable section
+
+def rowSlots (backend : FFTBackend) (d n : ℕ) (bits : n ≤ 20) :=
+  match whir_square_n (BuiltinFn _ _) (encodeWord goldilocksTop)
+      (wordIndex (32-n) (by omega)) DomainRoot.square with
+  | .ok w => plannedSlots backend.refresh n backend.cache w (2^d)
+  | _ => 0
+
+theorem runRowSlots (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) :
+    runRow backend d n fit bits a = ok (fftCell d n a,rowSlots backend d n bits) ∧
+    rowSlots backend d n bits ≤ denseSlots n := by
+  obtain ⟨slots,run,small⟩ := runRowExact backend d n fit bits a
+  suffices same : slots = rowSlots backend d n bits by
+    rw [← same]
+    exact ⟨run,small⟩
+  let input := rowInput d a
+  let len := (packedCoeffs (fit.trans bits) input).len
+  obtain ⟨v,stages,_⟩ := Mobius.driver _ Mobius.decode (StagedFFT.applies (2^d))
+    len (show len.val = 2^d from List.length_ofFn) input d rfl
+  let coeff := packedCoeffs (fit.trans bits) v
+  have num : coeff.len.val = 2^d := List.length_ofFn
+  obtain ⟨w,sq,_⟩ := DomainRoot.squares_exact _ _ DomainRoot.gold_squares
+    (encodeWord goldilocksTop) (wordIndex (32-n) (by omega)) (32-n) (indexVal _ _)
+  obtain ⟨data,copy,size,_⟩ := preparedExact fit bits v
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  unfold len input at stages
+  simp only [runRow,stages,whir_square_n,sq,copy,bind_tc_ok] at run
+  obtain ⟨⟨out,cost⟩,fft,done⟩ := (returnedBind ..).mp run
+  have paid := countedFFTSlots backend.choose backend.refresh n _ w data coeff.len size (by omega) fft
+  rw [num] at paid
+  rw [← (Prod.mk.inj (Result.ok.inj done)).2,paid]
+  simp only [rowSlots,whir_square_n,sq]
+
+theorem rowSlotsBound (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20) :
+    rowSlots backend d n bits ≤ denseSlots n :=
+  (runRowSlots backend d n fit bits 0).2
+end
+end v13_kernel

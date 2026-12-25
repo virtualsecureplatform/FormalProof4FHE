@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind End auxCols gateCols weights Other)
+open WhirGateLayout (Circuit book)
+open WhirHonestNativeAllocation (equations gates)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestBatch (endData)
+
+variable (c : Circuit equations gates 11) (s : Memory) (lin : K) (r : Fin 11 → K)
+    (rho : K) (z : Fin 11 → K) (a g : SparseWords) (aliases : ℕ)
+local notation "E" => endData c s lin r rho z
+local notation "LeftT" => liveAux E a
+local notation "RightT" => liveGate E g
+variable (root : K) (other : Other) (u v : PackedWords)
+local notation "WS" => weights (book c) E other lin root
+
+structure CompactFolds (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize) :
+    Prop where
+  left : PackWork (N := 6#usize) LeftT aux root false u (lookupWeights (WS 0))
+  right : PackWork (N := 2#usize) RightT gate root true v (lookupWeights (WS 3))
+  sizes : packTerms (N := 6#usize) LeftT + 2*aliases = 42065 ∧
+    packTerms (N := 2#usize) RightT = 14696
+
+theorem compactFolds (first : FirstAux c lin a aliases) (last : FirstGate c lin g)
+    (cost : InstalledFactors c z) (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize)
+    (ha : aux.val.map sparseTerms = List.ofFn LeftT) (hg : gate.val.map sparseTerms = List.ofFn RightT) :
+    CompactFolds c s lin r rho z a g aliases root other u v aux gate := by
+  have valid : WhirStageWeights.Valid (book c) E := WhirGateLayout.valid c _
+  have left := foldColumnsExact (N := 6#usize) LeftT aux ha
+    (liveAuxFits c E lin a aliases valid first) root false u
+  have right := foldColumnsExact (N := 2#usize) RightT gate hg
+    (liveGateFits c E lin g valid last) root true v
+  change PackWork _ _ root false u
+    (lookupWeights (WhirStageWeights.install (packed LeftT root) (blind 0))) at left
+  change PackWork _ _ root true v
+    (lookupWeights (WhirStageWeights.install (packed RightT root) (blind 3))) at right
+  rw [compactAux c E lin a aliases first] at left
+  rw [compactGate c E lin g last] at right
+  exact ⟨left,right,compactSizes c s lin r rho z a g aliases first last cost⟩
+
+end
+end v13_kernel

@@ -20,7 +20,7 @@ noncomputable section
 private theorem loop_enough (base : ℕ) (large : 2 ≤ base) (x : ℕ) :
     x < base ^ NativeGoldPbsDigits.loop base large x := by
   induction x using Nat.strong_induction_on with
-  | h x ih =>
+  | ind x ih =>
     cases x with
     | zero => simp [NativeGoldPbsDigits.loop]
     | succ x =>

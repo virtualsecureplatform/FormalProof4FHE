@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+theorem samplesAssoc (r : Draw S A) (k : A → S → Draw S B) (l : B → S → Draw S C) :
+    samplesThen (samplesThen r k) l =
+      samplesThen r (fun x t => samplesThen (k x t) l) := by
+  rcases r with ⟨(_|_),_⟩|_|_ <;> rfl
+
+theorem samplesMap (f : A → B) (r : Draw S A) (l : B → S → Draw S C) :
+    samplesThen (renderSamples f r) l =
+      samplesThen r (fun x t => l (f x) t) := by
+  rcases r with ⟨(_|_),_⟩|_|_ <;> rfl
+
+theorem sampleListAppend (ns ms : List Usize) :
+    sampleList source (ns ++ ms) s =
+      samplesThen (sampleList source ns s) (fun xs t =>
+        renderSamples (xs ++ ·) (sampleList source ms t)) := by
+  induction ns generalizing s with
+  | nil =>
+    simp only [List.nil_append,sampleList]
+    change _ = renderSamples (fun xs => [] ++ xs) (sampleList source ms s)
+    rcases sampleList source ms s with ⟨(_|_),_⟩|_|_ <;> rfl
+  | cons n ns ih =>
+    rw [List.cons_append,sampleList,sampleList.eq_2,samplesAssoc]
+    apply samplesCongr
+    intro a u
+    rw [samplesMap,ih,renderThen]
+    apply samplesCongr
+    intro l t
+    rw [renderCompose]
+    rfl
+
+end
+end v13_kernel

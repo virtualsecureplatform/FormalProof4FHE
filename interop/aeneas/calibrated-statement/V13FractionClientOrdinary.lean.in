@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (Volume ServiceWork)
+
+variable (w : ServiceWork)
+
+theorem registrationIncrement (first : Bool)
+    (fit : meterFits (observedWork w + (PaidCall.register first).charge)) :
+    chargedWork w (.register first) := by
+  obtain ⟨i,ei,vi⟩ := workSum w.registrations 1#u128 (fit.narrow .registrations rfl)
+  change i.val = w.registrations.val + 1 at vi
+  cases first with
+  | false =>
+    refine ⟨{w with registrations := i},?_,?_⟩
+    · simp only [PaidCall.update,ServiceWork.add_registration,ei,bind_tc_ok,
+        Bool.false_eq_true,↓reduceIte]
+    · funext f
+      cases f <;> simp only [Pi.add_apply,observedWork,PaidCall.charge,vi,
+        Bool.false_eq_true,↓reduceIte,Nat.add_zero]
+  | true =>
+    obtain ⟨j,ej,vj⟩ := workSum w.installations 1#u128 (fit.narrow .installations rfl)
+    change j.val = w.installations.val + 1 at vj
+    refine ⟨{w with registrations := i, installations := j},?_,?_⟩
+    · simp only [PaidCall.update,ServiceWork.add_registration,ei,ej,bind_tc_ok,↓reduceIte]
+    · funext f
+      cases f <;> simp only [Pi.add_apply,observedWork,PaidCall.charge,vi,vj,↓reduceIte,Nat.add_zero]
+
+theorem typedIncrement (fit : meterFits (observedWork w + (PaidCall.submit none).charge)) :
+    chargedWork w (.submit none) := by
+  obtain ⟨i,ei,vi⟩ := workSum w.submissions 1#u128 (fit.narrow .submissions rfl)
+  change i.val = w.submissions.val + 1 at vi
+  refine ⟨{w with submissions := i},?_,?_⟩
+  · simp only [PaidCall.update,ServiceWork.add_submission,ei,bind_tc_ok]
+  · funext f
+    cases f <;> simp only [Pi.add_apply,observedWork,PaidCall.charge,vi,Nat.add_zero]
+
+end
+end v13_kernel

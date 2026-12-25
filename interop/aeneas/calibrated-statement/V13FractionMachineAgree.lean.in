@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem FirstContact.sameAction {x y : HostAction S}
+    (first : FirstContact key prog s v) (chosen : v.action.invoke = x)
+    (second : FirstContact key prog s u) (picked : u.action.invoke = y) :
+    v = u ∧ x = y := by
+  cases first.unique key prog second
+  exact ⟨rfl, chosen.symm.trans picked⟩
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+theorem Preparation.sameJob {i j : Fin n} {idx : Usize} {p p' : Pair} {f f' : FrozenJob}
+    {q q' : PlanMessage} {m m' : body.Fields} {after later : T}
+    (same : idx.val = i.val) (first : Preparation c a i p f q m)
+    (one : maker.make prv (c.id i) p (saltBytes (c.slot i).1) (c.packetAt i p) =
+      ok (some (c.published p m,⟨c.id i,saltBytes (c.slot i).1,f⟩),after))
+    (slot : idx.val = j.val) (second : Preparation c a j p' f' q' m')
+    (two : maker.make prv (c.id j) p' (saltBytes (c.slot j).1) (c.packetAt j p') =
+      ok (some (c.published p' m',⟨c.id j,saltBytes (c.slot j).1,f'⟩),later)) :
+    i = j ∧ p = p' ∧ f = f' ∧ q = q' ∧ m = m' ∧ after = later := by
+  cases Fin.ext (same.symm.trans slot)
+  cases SessionState.bound.inj (first.waiting.symm.trans second.waiting)
+  obtain ⟨rfl,rfl,_⟩ := c.sameRequest _ _ _ _ _ _ _ _ first.closed second.closed
+  rw [one] at two
+  cases Result.ok.inj two
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem contactSlice (x : World) (input : Input) (size off : ℕ) (fit : off ≤ size) :
+    (bytes x input 0 size).drop off = bytes x input off (size-off) := by
+  conv_lhs => arg 2; rw [← Nat.add_sub_of_le fit]
+  rw [InputIndexedOracle.bytes_append,Nat.zero_add]
+  conv_lhs => arg 1; rw [← InputIndexedOracle.bytes_length x input 0 off]
+  exact List.drop_left
+
+end
+end v13_kernel

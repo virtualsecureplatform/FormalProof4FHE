@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+open WhirProofRounds (Queries)
+open WhirHonestTree (layer proof)
+open WhirConcreteV13Profile (aux)
+open WhirMultiProof (Raw Quartic plain ext)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirOpeningRows (lanes Flat)
+variable {T : Usize} {data : Array Usize T} {q : Queries} {v : Ids} {p : NodePlan}
+    (w : World)
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+variable {ordered : Array Usize 106#usize} (h : OpeningOrder 15#usize ordered q v p)
+    (fft : FFTBackend) (a : Rows) (r : Row) (mf : MaskFFT) (m : Memory)
+local notation "RowAt" => WhirHonestSource.blocks (generator 17) a baseHalf r
+local notation "MaskAt" => WhirHonestSource.mask (generator 17) (fun k => pad m (4*k))
+
+theorem readMaskWords (x : Flat) (j : ℕ) :
+    (arrayRep 16#usize rawRep).read (maskWords (lanes x j)) = x j := by
+  funext i
+  change Fin 16 at i
+  fin_cases i <;> exact readBaseRaw _
+
+def copyBase := Array.Insts.CoreMarkerCopy 4#usize core.marker.CopyU64
+def copyMask := Array.Insts.CoreMarkerCopy 16#usize core.marker.CopyU64
+
+def baseOpened (q : Queries) (v : Ids) (p : NodePlan) :=
+  TreeOpening w 15#usize le_rfl q v p copyBase (baseWords ∘ baseCells fft (a r))
+    scalarRep.read RowAt (baseLeaves w fft (a r))
+    (layer w (fun i => plain aux i) (fun i (_ : Fin 1) => RowAt i))
+
+def maskOpened (q : Queries) (v : Ids) (p : NodePlan) :=
+  TreeOpening w 15#usize le_rfl q v p copyMask (maskWords ∘ maskCells mf m)
+    (arrayRep 16#usize rawRep).read MaskAt (maskLeaves w mf m)
+    (layer w (fun i => plain aux i) (lanes MaskAt))
+
+include h in
+theorem readBaseTree : ∃ blocks nodes, baseOpened w fft a r q v p blocks nodes := by
+  apply openTree w h le_rfl le_rfl
+  · intro j _
+    rw [Function.comp_apply,readBaseWords,baseCellsExact]
+  · intro i hi
+    change i < 2^15 at hi
+    simp only [baseLeaves,baseFrameExact,baseCellsExact,trunc64,U64.ofNatCore_val_eq,
+      Nat.mod_eq_of_lt (show i < 2^64 by omega)]
+    rfl
+
+include h in
+theorem readMaskTree : ∃ blocks nodes, maskOpened w mf m q v p blocks nodes := by
+  apply openTree w h le_rfl le_rfl
+  · intro j _
+    rw [Function.comp_apply,maskCellsExact,readMaskWords]
+  · intro i hi
+    change i < 2^15 at hi
+    simp only [maskLeaves,maskFrameExact,maskCellsExact,trunc64,U64.ofNatCore_val_eq,
+      Nat.mod_eq_of_lt (show i < 2^64 by omega)]
+    rfl
+
+end
+end v13_kernel

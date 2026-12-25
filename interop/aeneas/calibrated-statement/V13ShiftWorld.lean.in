@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Table group items accepts)
+open WhirMultiplicity (Registration)
+open InputIndexedOracle (World Input)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirLookupRetry (retry label)
+open WhirHonestLoop (Run parts)
+open WhirForkExecution (scalar)
+
+variable {n : ℕ} (pr : Digest) (fuel : ℕ) (w : World)
+
+/-- Each successful scalar read consumes the previous receipt and extends
+the same observation log, including draws that fail the table predicate. -/
+inductive ShiftReads : Input → List K → Input → List Observation → Prop
+  | nil (pre) : ShiftReads pre [] pre []
+  | cons {pre mid post z xs left right}
+      (draw : Run w (scalar pr fuel (label false) pre) (mid,z) left)
+      (tail : ShiftReads mid xs post right) :
+      ShiftReads pre (z :: xs) post (left ++ right)
+
+variable (t : Table n) {pre : Input} {out : Input × K} {log : List Observation}
+
+theorem retryReadsExact {attempts : ℕ} (run : Run w (retry pr fuel t attempts pre) out log) :
+    ∃ xs, ShiftReads pr fuel w pre xs out.1 log ∧ xs.length ≤ attempts ∧
+      xs.find? (accepts t) = some out.2 ∧ shiftTrials t xs = xs.length := by
+  induction attempts generalizing pre log with
+  | zero =>
+    change (none,[]) = (some out,log) at run
+    cases run
+  | succ k ih =>
+    rw [retry] at run
+    obtain ⟨⟨mid,z⟩,l,r,draw,rest,rfl⟩ := parts run
+    dsimp only at rest
+    split at rest
+    · rename_i good
+      obtain ⟨rfl,rfl⟩ := WhirHonestLoop.done rest
+      exact ⟨[z],.cons draw (.nil mid),by simp,by simp [good],
+        by simp [shiftTrials,good]⟩
+    · rename_i bad
+      obtain ⟨xs,path,fit,found,count⟩ := ih rest
+      have skip : accepts t z = false := Bool.eq_false_iff.mpr bad
+      exact ⟨z :: xs,.cons draw path,by simpa using fit,by simp [skip,found],
+        by simp [shiftTrials,skip,count]⟩
+
+/-- The actual successful retry supplies its own input slice. No draws
+after the selected shift are needed, even if the attempt budget is larger. -/
+theorem retrySelectExact (s : TableData n) (width : n ≤ Usize.max) {attempts : ℕ}
+    (fit : attempts ≤ Usize.max) (run : Run w (retry pr fuel s.table attempts pre) out log) :
+    ∃ ds : Slice Four, ShiftReads pr fuel w pre (ds.val.map fromColumn) out.1 log ∧
+      ds.val.length ≤ attempts ∧
+      lanes.LookupGroup.select s.start s.rows s.y ds =
+        ok (some (Slice.len ds,bankCell out.2,shiftOutput s (bankCell out.2))) ∧
+      ShiftPath s ds 0#usize (some (Slice.len ds,bankCell out.2,shiftOutput s (bankCell out.2)))
+        ds.val.length := by
+  obtain ⟨xs,reads,size,found,count⟩ := retryReadsExact pr fuel w s.table run
+  let ds : Slice Four := ⟨xs.map bankCell,by rw [List.length_map]; exact size.trans fit⟩
+  have len : ds.val.length = xs.length := List.length_map bankCell
+  have map : ds.val.map fromColumn = xs := by
+    change (xs.map bankCell).map fromColumn = xs
+    simp only [List.map_map,Function.comp_def,decodeGateWord]
+    exact List.map_id _
+  obtain ⟨j,hj,_,exec,path⟩ := lookupSelectExact s ds width
+  rw [map,count,← len] at hj
+  have idx : j = Slice.len ds := UScalar.eq_of_val_eq hj
+  rw [idx,map,shiftAnswer,found,Option.map_some] at exec path
+  exact ⟨ds,by rw [map]; exact reads,by rw [len]; exact size,exec,path⟩
+
+end
+end v13_kernel

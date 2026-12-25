@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+include spec linked loaded in
+theorem ServiceConfig.journalPair (ask : U128) (all : All) (known : (Known) finish book offered) :
+    ∃ store stream next out,
+      finish = device.Port.mk store (some stream) () ∧
+      c.journalAction ops source p bs sw engine fft scratch (savedGroups c.trusted)
+        (liveJournal advice book) store stream () ask =
+        ok ((ledgerStatus next,out),liveJournal advice next) ∧
+      c.advanceSession ops source p finish book ask = ok (some next,out) ∧
+      (Known) out next (offered + ask.val) := by
+  obtain ⟨store,stream,rfl⟩ := c.journalOwners ops spec state limit prover entropy balance width
+    arr source linked p finish book offered known
+  obtain ⟨next,out,ran,ready⟩ := c.ledgerNext ops spec state arr source linked p _ _ book ask
+    offered all known
+  refine ⟨store,stream,next,out,rfl,?_,ran,ready⟩
+  rw [← c.loadedAdvanceExact ops spec source p _ bs sw engine fft scratch _ loaded rfl] at ran
+  exact journalAdvanced advice book _ _ _ _ _ _ store stream () ask ran ready.1.fit
+
+include spec linked loaded in
+theorem ServiceConfig.journalSteps (all : All) (known : (Known) finish book offered) :
+    ∃ next out,
+      journalRequests (c.journalAction ops source p bs sw engine fft scratch
+        (savedGroups c.trusted)) asks finish (liveJournal advice book) =
+        ok (some (liveJournal advice next,out)) ∧
+      c.ledgerRequests ops source p finish book asks = ok (some next,out) ∧
+      (Known) out next (offered + requestedFuel asks) := by
+  induction asks generalizing finish book offered with
+  | nil => exact ⟨book,finish,rfl,rfl,by simpa [requestedFuel] using known⟩
+  | cons k ks ih =>
+    obtain ⟨store,stream,mid,d,rfl,ran,step,ready⟩ := c.journalPair ops spec state limit prover
+      entropy balance width arr source linked p advice finish book offered bs sw engine fft
+      scratch loaded k all known
+    obtain ⟨next,out,rest,tail,valid⟩ := ih d mid _ ready
+    refine ⟨next,out,?_,?_,?_⟩
+    · simp only [journalRequests,ran,bind_tc_ok,rest]
+    · rw [ledgerRequests] at tail ⊢
+      simp only [runLedger,step,bind_tc_ok,tail]
+    simpa [requestedFuel,Nat.add_assoc] using valid
+end
+end v13_kernel

@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+/-- The two parallel jobs use the same ordered weights. Both paths
+start at the worker state that produced the polynomial, and the bind
+job ends at the state used by the next round. -/
+structure FracJobs (i : Fin (j.val+1)) (x y : FracOnline s) : Prop where
+  samples : ∃ ws, ws.val = fracWeightList (point c j) i ∧
+    FracSampleWork c p j i x.writer.workers ws
+  bind : ∃ ws, ws.val = fracWeightList (point c j) i ∧
+    FracBindWork c j i x.writer.workers ws y.writer.workers
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+include valid stored copies depth in
+theorem fractionTurn (i : Fin (j.val+1)) (x : FracOnline s)
+    (live : FracRoundState c a p aux f j i.val x) {es post log}
+    (tape : FracTape e x.cursor (fracEvent c a p j i :: es) post log) :
+    ∃ y : FracOnline s, ∃ k work t, k.val = i.val ∧
+      RhoTrace (fracCursor e) (fracWriter fit) x d k (some (bankCell ((c.layers j).rho i))) y work ∧
+      FracRoundState c a p aux f j (i.val+1) y ∧ FracJobs c p j i x y ∧
+      FracTape e y.cursor es post t ∧
+      ∀ z, FracCharge e y.cursor z es post t →
+        FracCharge e x.cursor z (fracEvent c a p j i :: es) post log := by
+  let k := counter i.val
+  have small := live.state.fixed.small
+  have idx : k.val = i.val := counterVal (by have := j.isLt; omega)
+  obtain ⟨out,send,state,same,sample⟩ :=
+    fractionSend c a p aux f fit j valid i x.writer copies live.state k idx x.claim
+  obtain ⟨check,next⟩ := fractionOnlineClaim c a p aux f j i x live
+  obtain ⟨cur,t,read,rest,cost⟩ := fractionConsume _ (ev := fracEvent c a p j i)
+    (fractionRhoMessage c a p j i d k depth idx).1 tape
+  obtain ⟨w,recv,afterBind,bind⟩ := fractionReceive c a p aux f fit j valid stored i out state
+  rw [same] at bind
+  let y : FracOnline s := ⟨cur,w,x.slots,some (fracClaim c a p j (i.val+1))⟩
+  have path := RhoTrace.finish (draw := fracCursor e) (writer := fracWriter fit) (s := x) (d := d) (k := k)
+    (x := bankCell ((c.layers j).rho i)) send check read recv
+  rw [next] at path
+  exact ⟨y,k,_,t,idx,path,⟨afterBind,rfl,live.width⟩,⟨sample,bind⟩,rest,cost⟩
+
+end
+end v13_kernel

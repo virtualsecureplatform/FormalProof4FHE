@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (x : RecordedClaims × GatePackage)
+    (z : PostedBatch × Digest) {M : Type} (m : M)
+def chargedOpen :
+    Charged (unitLimit .scalar) (Option (RecordedClaims × OpenResult)) :=
+  let a := x.1.installed
+  let v := a.data
+  .tryThen (auxiliaryColumn v.p v.l v.r v.pl v.pr x.1.br x.1.ks v.rot v.sw x.2.linear)
+    fun aux =>
+      (chargedCompact eng.live eng.domain eng.desc x.2 tmp.a tmp.b a.words x.1.br x.1.ks
+        a.gs.deref aux).inspectLast (ok none) fun r => ok (some (x.1,r))
+
+theorem chargedOpenRun :
+    (chargedOpen tmp eng x).run = eng.openWith tmp x := by
+  simp only [chargedOpen,Charged.tryThen,Charged.after,Charged.step,Charged.reserve,
+    Charged.liftRun,Charged.inspectLast,Charged.endWith,WhirDriver.openWith,installedOpen,
+    chargedCompactRun,bind_assoc]
+  apply stepEq
+  rintro (_|aux) _
+  · rfl
+  apply stepEq
+  rintro (_|r) _ <;> rfl
+
+def chargedMode :
+    Charged (unitLimit .scalar) (Option ((RecordedClaims × OpenResult) × M)) :=
+  (chargedOpen tmp eng x).inspectLast (ok none) fun r => ok (some (r,m))
+
+theorem chargedModeRun :
+    (chargedMode tmp eng x m).run = eng.modeWith tmp x m := by
+  simp only [chargedMode,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedOpenRun,WhirDriver.modeWith]
+  apply stepEq
+  rintro (_|r) _ <;> rfl
+end
+end v13_kernel

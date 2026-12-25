@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem multiGroup (rot : Bool) (i : Usize) :
+    ∃ g, lanes.ledger.mult_group rot i = ok g ∧ g.val = groupAt rot i.val := by
+  cases rot
+  · have zero : i = 0#usize ↔ i.val = 0 := ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
+    have six : i = 6#usize ↔ i.val = 6 := ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
+    have small : i < 6#usize ↔ i.val < 6 := Iff.rfl
+    have mid : i < 12#usize ↔ i.val < 12 := Iff.rfl
+    simp only [lanes.ledger.mult_group,groupAt,Bool.false_eq_true,ite_false,zero,six,small,mid]
+    split_ifs <;> exact ⟨_,rfl,rfl⟩
+  · obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.rem_spec i (y := 9#usize) (by decide))
+    change d.val = i.val % 9 at vd
+    have small : d < 4#usize ↔ d.val < 4 := Iff.rfl
+    have mid : d < 8#usize ↔ d.val < 8 := Iff.rfl
+    simp only [lanes.ledger.mult_group,groupAt,ite_true,ed,bind_tc_ok,small,mid,vd]
+    split_ifs <;> exact ⟨_,rfl,rfl⟩
+
+theorem multiGroupBound (rot : Bool) (i : ℕ) : groupAt rot i < 5 := by
+  unfold groupAt
+  split_ifs <;> decide
+
+def multPowers (p d : K) :=
+  Array.make 5#usize [bankCell (-p*d), bankCell (-p*d*d), bankCell (-p*d*d*d),
+    bankCell (-p*d*d*d*d), bankCell (-p*d*d*d*d*d)]
+
+theorem multiPowerAt (p d : K) (g : Usize) (lt : g.val < 5) :
+    Array.index_usize (multPowers p d) g = ok (bankCell (groupWeight p d g.val)) := by
+  obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists (Array.index_usize_spec (multPowers p d) g lt)
+  rw [ew,vw]
+  have aux (i : ℕ) (hi : i < 5) :
+      (multPowers p d).val[i]'(by exact hi) =
+        bankCell (groupWeight p d i) := by
+    interval_cases i <;> simp [multPowers,Array.make,groupWeight] <;> congr 1 <;> ring
+  exact congrArg ok (aux _ lt)
+
+end
+end v13_kernel

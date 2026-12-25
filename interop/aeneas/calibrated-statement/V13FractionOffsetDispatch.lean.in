@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    {Q : Type} (decode : Q → Request) (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (k : Fin n) (d d' : Fin n → Cell) (cmd : Cmd Q) (rep : PeerReply)
+    (j : Usize) (atK : j.val = k.val)
+local notation "Fresh" => isRegistration cmd && Option.isNone (store (d k))
+local notation "Server" => backend decode (Prod.snd world)
+local notation "Tags" => saltBytes (Prod.fst world k)
+local notation "Public" => (key,pads k)
+
+def classicalFresh {Q : Type} (op : Cmd Q) (v : Cell) :=
+  isRegistration op && (store v).isNone
+
+include atK in
+theorem classicalSlot (can : 2 ≤ b.val) :
+    control.new_slot b (image small d) j (isRegistration cmd) = ok (classicalFresh cmd (d k)) := by
+  have paid : ¬ b < 2#u128 := Nat.not_lt.mpr can
+  cases cmd with
+  | Submit => rfl
+  | Register p =>
+    simp only [control.new_slot,classicalFresh,isRegistration,↓reduceIte,ite_eq_right paid,
+      ite_eq_right (inBounds k small d j atK),readable k small d j atK,bind_tc_ok]
+    rfl
+
+include atK in
+theorem classicalDispatch :
+    dispatch Server Public b (image small d) j (useSalt (classicalFresh cmd (d k)) Tags) cmd =
+      dispatch Server Public b (image small d) j Tags cmd := by
+  let fresh := classicalFresh cmd (d k)
+  have same : step Server Public b (UScalar.cast .U64 j)
+      (useSalt fresh Tags) (store (d k)) cmd =
+      step Server Public b (UScalar.cast .U64 j) Tags (store (d k)) cmd := by
+    by_cases eq : fresh = true
+    · rw [eq];rfl
+    apply ignored
+    rintro p rfl vacant
+    apply eq
+    unfold fresh
+    rw [vacant]
+    rfl
+  simp only [dispatch,ite_eq_right (inBounds k small d j atK),lift,bind_tc_ok,
+    Slice.index_mut_usize,readable k small d j atK]
+  rw [show fresh = classicalFresh cmd (d k) from rfl] at same
+  rw [same]
+
+end
+end v13_kernel

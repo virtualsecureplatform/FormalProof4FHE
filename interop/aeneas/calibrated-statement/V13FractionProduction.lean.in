@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+open WhirDeltaExecution (beginChild)
+variable (fit : slots s.keys ≤ Usize.max)
+
+open WhirHonestBranchProducer (install produce)
+open WhirHonestLookupReplay (reg)
+open WhirHonestDeltaSampler (generate completed)
+open WhirDeltaExecution (Built)
+open WhirLookupWeights (items build)
+open WhirLookupRegistration (register Sums)
+variable (par : Parent) (seed : Chain s n m)
+local notation "G" => generate e.pr e.fuel.val attempts.val par seed a p (fracFlags s)
+  (suffix a p d (terminal d))
+local notation "B" => produce e.pr e.fuel.val attempts.val par seed a p (fracFlags s) d (terminal d)
+
+structure FracProduction (reader : LookupTrace T) (tr : T) (rot : Bool)
+    (deliver : Chain s n m → FracDelivery) (out : FracResponse) (result : Built) (log : SeedLog) : Prop where
+  run : ∃ base delta post first rest k v, c = install base delta ∧
+    Run e.w (beginChild e.pr par) (child e.pr par e.w) first ∧ log = first++rest ∧
+    FracBranch base a p aux e attempts pre d fit reader tr rot v (deliver base) out delta post rest k
+  header : ∃ shape : TopShape out.top (slots s.keys),
+    topMeaning out.top shape = (fracWrite c a p (fracFlags s)).stage.top
+  delta : out.delta = bankCell c.stage.delta
+  registry : result.1 = reg (fracWrite c a p (fracFlags s))
+  groups : GroupsMatch result.1 out.groups out.delta
+  weights : build result.1 = some result.2
+  size : result.1.length = WhirLookupLayout.length s.keys
+  products : (items result.1).length = result.1.length
+
+include cfg valid in
+theorem fractionProduce (deliver : Chain s n m → FracDelivery)
+    (source : ∀ z, FracTerminal z p d width (deliver z))
+    (room : FracRoom e attempts pre s d.bank.size)
+    (prior : octets pre.val = (child e.pr par e.w).input)
+    {result : Built} {log : SeedLog} (prod : Run e.w B (c,result) log) :
+    ∃ out, FracProduction c a p aux e attempts pre d fit par reader tr rot deliver out result log := by
+  obtain ⟨base,z,vs,gen,weights,rfl,rfl⟩ :=
+    (WhirHonestBranchProducer.exact_run _ _ _ _ _ _ _ _ _ _).mp prod
+  obtain ⟨out,post,h,t,k,beg,eq,path⟩ := fractionBranch base a p aux valid e attempts cfg pre d width
+    fit (deliver base) (source base) room par prior seed gen
+  let b := completed a p (fracFlags s) base z
+  obtain ⟨groups,_,size⟩ := fractionGroupLink base a p e attempts cfg d par seed gen path.tableGroups
+    (fun i => WhirMultiProof.extValue (b.stage.top.sums i))
+  refine ⟨out,⟨base,z,post,h,t,k,v,rfl,beg,eq,path⟩,?_,path.challenge,?_,?_,weights,rfl,size⟩
+  · rw [WhirHonestBranchProducer.written]
+    exact path.header
+  · rw [WhirHonestBranchProducer.written]
+  · rw [path.challenge]
+    exact groups
+
+end
+end v13_kernel

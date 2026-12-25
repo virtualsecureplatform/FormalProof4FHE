@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+/-- Missing private streams act like out-of-range requests. Leave all
+    indices unchanged when every slot has its own stream. -/
+def guardedIndex (width : Usize) (available : Option Usize) (j : Usize) : Usize :=
+  match available with
+  | none => j
+  | some k => if k ≤ j ∧ j < width then width else j
+
+theorem fullStreams (sufficient : width ≤ count) :
+    guardedIndex width (some count) j = j := by
+  have h : ¬ (count ≤ j ∧ j < width) :=
+    fun ⟨a,b⟩ => (not_lt_of_ge (le_trans sufficient a)) b
+  simp only [guardedIndex,ite_eq_right h]
+
+theorem invokeIndex (size : db.len = width) :
+    retry.invoke maker acct slots db j policy available first =
+      retry.install maker acct slots db (guardedIndex width available j) policy first := by
+  subst width
+  cases available with
+  | none => rfl
+  | some k =>
+    by_cases short : k ≤ j
+    · rw [skippedStream _ _ _ _ _ _ _ _ short]
+      by_cases inside : j < db.len
+      · simp only [guardedIndex,ite_eq_left (And.intro short inside)]
+        exact (installOutOfCache _ _ _ _ _ _ _ (le_refl _)).symm
+      simp only [guardedIndex,inside,and_false,ite_false]
+      exact (installOutOfCache _ _ _ _ _ _ _ (le_of_not_gt inside)).symm
+    simp only [retry.invoke,ge_iff_le,short,guardedIndex,false_and,ite_false]
+end
+end v13_kernel

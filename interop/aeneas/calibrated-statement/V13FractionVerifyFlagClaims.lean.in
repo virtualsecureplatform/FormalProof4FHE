@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (stage)
+variable {n m : ℕ} (pub : Public n m 11) (par : Parent) (b : body.Body)
+    (x : WhirBatch) (u : BatchedFork) (c : QuadCells)
+local notation "G" => body.Body.gates b
+local notation "Y" => body.Gate.y G
+local notation "H" => body.Gate.sent G
+local notation "T" => BatchedFork.batch u
+local notation "C" => WhirForkPath.Public.circuit pub par
+local notation "E" => terminal C (WhirGateLoop.result T)
+local notation "Scale" => BatchedFork.fold u
+local notation "Lin" => BatchedFork.lin u
+local notation "Bx" => WhirBatch.fold x
+local notation "First" => combine (WhirAuxLinear.Terminal.claim0 (End.bind E 0 0) (Book.bind (book C) 0 0) Lin) Scale
+
+open WhirStageWeights renaming entry → claimed
+open WhirConcreteV13Profile (profile)
+variable (bl dr : Four)
+local notation "W" => bodyWire b (linearClaims bl dr)
+local notation "V" => WhirForkVerifier.stage pub par W T Lin Scale
+local notation "Mat" => body.Body.cross b
+local notation "Claims" => WhirClaimWords.combine V (BatchedFork.beta u) (fun _ _ => false)
+
+theorem representClaims (u : Square) (flags : U16) (d : WhirBatchBridge.Data) (beta : K)
+    (eq : fourRep.read u = WhirClaimWords.combine d beta (fun _ _ => false)) :
+    ∃ out, whir_represent_claims u flags = ok out ∧
+      fourRep.read out = WhirClaimWords.combine d beta (readFlags flags) := by
+  have one (i : Usize) (r : Fin 4) (ix : i.val = r.val) :=
+    representRow (item4 u r) flags i r ix (WhirInstanceFrame.weighted (d.sent r) beta) (congrFun eq r)
+  obtain ⟨a,ra,ea⟩ := one 0#usize 0 rfl
+  obtain ⟨b,rb,eb⟩ := one 1#usize 1 rfl
+  obtain ⟨c,rc,ec⟩ := one 2#usize 2 rfl
+  obtain ⟨z,rz,ez⟩ := one 3#usize 3 rfl
+  simp only [whir_represent_claims,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ra,rb,rc,rz,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  funext j
+  change Fin 4 at j
+  fin_cases j
+  · exact ea
+  · exact eb
+  · exact ec
+  · exact ez
+
+def verifyRowClaims : Result Square := do
+  let vals ← canonicalClaims b x c bl dr
+  whir_represent_claims vals b.flags
+
+theorem verifyClaimsRead (known : BatchRead b x u) (fixed : GateConstants pub par u c) :
+    ∃ out, verifyRowClaims b x c bl dr = ok out ∧
+      fourRep.read out = WhirClaimWords.combine V u.beta (W).flags := by
+  obtain ⟨y,call,claims⟩ := canonicalClaimsRead pub par b x u c bl dr known fixed
+  obtain ⟨z,run,h⟩ := representClaims y b.flags V u.beta claims
+  exact ⟨z,by simp only [verifyRowClaims,call,bind_tc_ok,run],h⟩
+
+end
+end v13_kernel

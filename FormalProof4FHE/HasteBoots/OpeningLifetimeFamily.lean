@@ -89,7 +89,7 @@ theorem bound [Countable I] (HelperMemory SourceMemory : Type) (dummy : Digest)
   have sources : law {world | ∃ i, SourceEvents (clean state) id dummy (source i) (sourceOrigin i) (sourceRadius i) step world} ≤
       ∑' i, NativeGoldBatchLifetimeSoundness.exposureCharge (clean state) id dummy (source i) ((sourceOrigin i).primitiveAt _ rfl) (sourceRadius i) step := by
     rw [union]
-    exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun i => SharedNativeOpeningLifetime.source_events_bound
+    exact (measure_iUnion_le _).trans (tsum_le_tsum (fun i => SharedNativeOpeningLifetime.source_events_bound
       (ObservationReplay.pure_replay state) id dummy (source i) (sourceOrigin i) (sourceRadius i) step (sourceSmall i)))
   exact (measure_mono included).trans ((measure_union_le _ _).trans (add_le_add hash
     ((measure_union_le _ _).trans (add_le_add

@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+variable {a y : Sessions n} {credit rem : U128} {event : SessionEvent n}
+local notation "Active" => SessionStep c a credit event y rem
+
+theorem SessionStep.consistent (known : c.consistent a) (h : Active) : c.consistent y := by
+  cases h with
+  | prefixRead => exact known
+  | remote k act => exact (c.advance a k act known).1
+  | prepared prep => exact (Preparation.install _ _ _ _ _ _ _ prep known).1
+
+theorem SessionStep.debit (known : c.consistent a) (h : Active) :
+    rem.val + event.price = credit.val := by
+  cases h with
+  | prefixRead msg len paid =>
+    have sub : credit.checked_sub 2#u128 = some rem := Result.ok.inj paid
+    have e := U128.checked_sub_bv_spec credit 2#u128
+    rw [sub] at e
+    change rem.val + (2#u128 : U128).val = credit.val
+    rw [e.2.1,Nat.sub_add_cancel e.1]
+  | remote k act rep ls idx atSlot salt call =>
+    by_cases le : (reserve act).val ≤ credit.val
+    · obtain ⟨r,pay,eq⟩ := v13_kernel.debit credit (reserve act) le
+      obtain ⟨_,same,_⟩ := c.funded a k idx atSlot credit r salt act known pay
+      rw [same] at call
+      have value : r = rem := congrArg (fun t => t.2.1) (Result.ok.inj call)
+      rw [← value]
+      exact eq
+    · rw [dispatchUnpaid c.small (c.slots a) k idx atSlot (c.backend a) c.trusted
+        credit (c.usedSalt a k salt act) act (Nat.lt_of_not_ge le)] at call
+      cases congrArg Prod.fst (Result.ok.inj call)
+  | prepared => rfl
+
+theorem SessionStep.responses (h : Active) :
+    ResponseAllowance (event.runs a) event.responses ∧ event.runs a ≤ event.attempts := by
+  cases h with
+  | prefixRead | prepared => exact ⟨noResponses _,le_rfl⟩
+  | remote k act rep ls _ _ _ _ _ recorded =>
+    exact ⟨c.auditCost a k act rep ls recorded,checksAt_le a k act⟩
+
+theorem SessionStep.correct (h : Active) (k : Fin n) (req : ServiceRequest) (ls : SeedLog)
+    (yes : event = .remote k (.Submit req) (.Decision true) ls) :
+    c.canonicalAt a k req := by
+  subst event
+  cases h with
+  | remote _ _ _ _ _ _ _ _ obs => exact c.accepted a k req obs
+
+end
+end v13_kernel

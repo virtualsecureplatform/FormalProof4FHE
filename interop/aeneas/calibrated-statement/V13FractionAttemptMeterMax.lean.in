@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+def peakInput : List RequestMark → ℕ
+  | [] => 0
+  | m::xs => max m.width (peakInput xs)
+
+theorem peakInputBound : peakInput x ≤ peak ↔ ∀ m ∈ x, RequestMark.width m ≤ peak := by
+  induction x with
+  | nil => simp [peakInput]
+  | cons m xs ih => simp only [peakInput,max_le_iff,ih,List.forall_mem_cons]
+
+theorem pendingWeighted (h : peakInput x ≤ peak) :
+    pendingSum x ≤ peak * (x.map (fun m => m.kind.copies)).sum := by
+  induction x with
+  | nil => simp [pendingSum,markSum]
+  | cons m xs ih =>
+    rw [peakInput,max_le_iff] at h
+    simp only [pendingSum,markSum,List.map_cons,List.sum_cons,Nat.mul_add]
+    exact Nat.add_le_add (Nat.mul_le_mul_right _ h.1) (ih h.2)
+
+theorem Within.peakBound (h : Within a x) : peakInput x ≤ Usize.max :=
+  peakInputBound.mpr fun _ mem => (h.valid _ mem).widthBound
+
+theorem Within.pendingBound (h : Within attemptCeiling x) :
+    pendingSum x ≤ 618 * peakInput x := by
+  have le := h.price RequestClass.copies
+  rw [tariffTotals.1] at le
+  rw [mul_comm]
+  exact (pendingWeighted (x := x) le_rfl).trans (Nat.mul_le_mul_left _ le)
+end
+end v13_kernel

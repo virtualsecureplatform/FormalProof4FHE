@@ -1,0 +1,122 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupTop (Top frame)
+open WhirGateWire (ordinal four)
+open WhirMultiProof (Quartic extValue)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+open WhirLookupRegistration (Setup Branch verify Draws register)
+open WhirLookupLayout (rows slots)
+open WhirLookupRetry (challenges)
+open WhirLookupWeights (build items)
+open WhirDeltaExecution (beginChild)
+open NativeTranscript (Transcript)
+open WhirHonestLoop (Run)
+
+private theorem topStart {n : ℕ} (v : Vec U8) (k : Usize) (eq : k.val = n)
+    (t : LookupTop) (h : TopShape t n) (fit : v.val.length + topSize n ≤ Usize.max) :
+    ∃ post, lookup_top v k t = ok (some post) ∧
+      octets post.val = octets v.val ++ frame (topMeaning t h) ∧
+      post.val.length = v.val.length + topSize n := by
+  subst n
+  obtain ⟨post,run,msg,len,_⟩ := lookupTopExact v k t h fit
+  exact ⟨post,run,msg,len⟩
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel attempts : Usize) (pr : Digest)
+    (s : Setup) (input : OrderedRows (rows s.keys))
+
+include spec prefixEq in
+theorem branchRegistrationExact (b : Branch s) (t : LookupTop)
+    (k : Usize) (eq : k.val = slots s.keys) (h : TopShape t (slots s.keys))
+    (top : b.top = topMeaning t h)
+    (v : Vec U8) (ds : Draws s) (groups : OrderedGroups)
+    (hg : groups.val = orderedGroups input ds)
+    (count : WhirLookupLayout.count s.keys ≤ Usize.max)
+    (width : WhirLookupLayout.length s.keys ≤ Usize.max)
+    (child : Transcript) (l0 l1 : SeedLog)
+    (start : Run w (beginChild pr b.parent) child l0)
+    (tables : Run w (challenges pr fuel.val attempts.val _ (rows s.keys) child.input)
+      (octets v.val,ds) l1)
+    (fit : v.val.length + topSize k.val ≤ Usize.max) :
+    ∃ mid, lookup_top v k t = ok (some mid) ∧
+      octets mid.val = octets v.val ++ frame b.top ∧
+      ∀ (rest : Slice U8) (l2 : SeedLog) (spent : Usize),
+      Run w (b.layers (octets mid.val) ds) (octets rest.val) l2 →
+      mid.val.length + rest.val.length + 1378 ≤ Usize.max →
+      spent.val + fuel.val ≤ Usize.max → 34+8*fuel.val ≤ Usize.max →
+      ∃ pre out log, Vec.extend_from_slice core.clone.CloneU8 mid rest = ok pre ∧
+        live_delta ops d pre descriptor fuel spent = ok out ∧
+        let whole := verify s pr fuel.val attempts.val b
+        let trace := l0 ++ (l1 ++ (l2 ++ log))
+        match out with
+        | none => SeedRun w whole none trace ∧ seedLimit fuel 1 log
+        | some (post,z,total) =>
+          let reg := register s ds (fun i => extValue ((topMeaning t h).sums i)) (fromColumn z)
+          post.val.length = pre.val.length + 1378 ∧
+          total.val ≤ spent.val + fuel.val ∧ log.length + spent.val = total.val + 3 ∧
+          (log.map liveOutput).sum + 8*spent.val = 8*total.val + 64 ∧
+          ((items reg).length ≤ Usize.max →
+            ∃ weights batch, Run w whole (reg,weights) trace ∧
+              tableGroups reg batch = Vec.deref groups ∧ TablesBuilt reg batch ∧
+              GroupsMatch reg (Vec.deref groups) z) := by
+  rw [eq] at fit
+  obtain ⟨mid,run,msg,len⟩ := topStart v k eq t h fit
+  rw [← top] at msg
+  refine ⟨mid,run,msg,?_⟩
+  intro rest l2 spent layers cap budget space
+  rw [msg] at layers
+  obtain ⟨pre,append,bytes⟩ := appendCursor mid rest (by omega)
+  have same : octets pre.val = octets v.val ++ (frame b.top ++ octets rest.val) := by
+    rw [bytes,octets,List.map_append]
+    change octets mid.val ++ octets rest.val = _
+    rw [msg,List.append_assoc]
+  obtain ⟨out,log,exec,path⟩ := liveDeltaExact spec descriptor prefixEq fuel pr pre spent
+    (by rw [bytes,List.length_append]; exact cap) budget space
+  rw [same] at path
+  refine ⟨pre,out,log,append,exec,?_⟩
+  rcases out with _ | ⟨post,z,total⟩
+  · obtain ⟨stop,bound⟩ := path
+    refine ⟨?_,bound⟩
+    unfold verify
+    apply seedJoin start
+    apply seedJoin tables
+    apply seedJoin layers
+    exact seedStop stop
+  obtain ⟨x,rfl,draw,size,_,limit,cmd,cost⟩ := path
+  dsimp only
+  rw [decodeGateWord,← top]
+  refine ⟨size,limit,cmd,cost,?_⟩
+  intro room
+  let sums := fun i => extValue (b.top.sums i)
+  obtain ⟨batch,vals,_⟩ := orderedBatchExact s input sums x tables (by scalar_tac) count room
+  have sameGroups : tableGroups _ batch = Vec.deref groups := Subtype.ext (vals.trans hg.symm)
+  obtain ⟨valid,ready⟩ := tableGroupsExact _ batch width (bankCell x) (decodeGateWord x)
+  rw [sameGroups] at valid
+  cases built : build (register s ds sums x) with
+  | none => exact (ready built).elim
+  | some weights =>
+    refine ⟨weights,batch,?_,sameGroups,tablesBuiltExact _ batch width,valid⟩
+    unfold verify
+    apply seedJoin start
+    apply seedJoin tables
+    apply seedJoin layers
+    rw [← List.append_nil log]
+    apply seedJoin draw
+    change Run w (next (.pure (build (register s ds sums x))) _) _ []
+    rw [built]
+    rfl
+
+end
+end v13_kernel

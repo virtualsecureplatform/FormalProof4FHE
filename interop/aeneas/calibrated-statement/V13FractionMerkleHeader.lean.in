@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+theorem leafStart (buf : Slice U8) (loc count : Array U8 8#usize)
+    (room : 16 ≤ buf.val.length) :
+    ∃ i b j c, groups.put buf 0#usize loc.to_slice = ok (i,b) ∧
+      groups.put b i count.to_slice = ok (j,c) ∧ c.val.length = buf.val.length ∧
+      j.val = 16 ∧ octets (c.val.take j.val) = octets loc.val ++ octets count.val := by
+  have z : (0#usize).val = 0 := rfl
+  have a : loc.to_slice.val.length = 8 := Array.length_eq loc
+  have d : count.to_slice.val.length = 8 := Array.length_eq count
+  obtain ⟨i,b,first,m,l,pre⟩ := putSlice buf 0#usize loc.to_slice [] rfl (by omega)
+  obtain ⟨j,c,second,n,k,out⟩ := putSlice b i count.to_slice _ pre (by omega)
+  rw [List.nil_append] at out
+  exact ⟨i,b,j,c,first,second,k.trans l,by omega,out⟩
+
+theorem leafFinal {tag : Input} {ctx : Digest}
+    (read : ForkSpec ops domain (leafDomain w (tag ++ List.ofFn ctx)))
+    (buf : Slice U8) (i n : U64) (loc count : Array U8 8#usize) (data : Input)
+    (header : leaf_words i n = ok (loc,count))
+    (bytes : octets buf.val = octets loc.val ++ octets count.val ++ data) :
+    ops.read64 domain buf = ok (baseArray (digest w (leafFrame tag ctx i n data))) := by
+  obtain ⟨out,call,same⟩ := read.read buf
+  rw [call]
+  apply congrArg ok
+  apply wireRecovery
+  rw [same,bytes,baseArrayExact]
+  simp only [leafFrame,header,List.append_assoc]
+  rw [← List.append_assoc tag (List.ofFn ctx)]
+  rfl
+
+def leafPayload (data : Fin rows → Fin width → Raw) :=
+  WhirMultiProof.array (WhirMultiProof.array raw) data
+
+theorem leafWriteAll {base stop : Usize} {matrix : Slice (Vec T)}
+    (data : Fin rows → Fin width → Raw) (h : LeafColumn words matrix base.val data)
+    (endAt : stop.val = base.val + width)
+    (init : Slice U8) (start : Usize) (beginAt : start.val = 16)
+    (size : init.val.length = 16 + 8 * (rows * width)) :
+    ∃ b i, merkle.leaf_loop words matrix init start base stop 0#usize = ok (b,i) ∧
+      b.val.length = init.val.length ∧ i.val = b.val.length ∧
+      octets b.val = octets (init.val.take start.val) ++ leafPayload data := by
+  have len : start.val + rows*(width*8) = init.val.length := by
+    rw [beginAt,size,← Nat.mul_assoc,Nat.mul_comm (rows*width)]
+  obtain ⟨b,i,call,_,same,advance,out⟩ := leafColumnWritten h endAt init start len.le
+  have eq := advance.trans (len.trans same.symm)
+  rw [eq,List.take_length] at out
+  exact ⟨b,i,call,same,eq,out⟩
+
+end
+end v13_kernel

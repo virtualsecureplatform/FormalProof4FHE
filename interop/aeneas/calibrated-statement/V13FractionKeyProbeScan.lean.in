@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+variable {step expect : U64} (byTwo : laneField step = probeRoot^2)
+    (read : ProductRow input p) (atI : laneField expect = oddProbe i.val)
+def ProbeSuffix (p : Polynomial) (n : ℕ) := ∀ j : Fin 1024, n ≤ j.val → ProbeCell p j
+
+theorem probeSuffix (p : Polynomial) (k : Fin 1024) :
+    ProbeSuffix p k.val ↔ ProbeCell p k ∧ ProbeSuffix p (k.val+1) := by
+  refine ⟨fun h => ⟨h k le_rfl,fun j le => h j (by omega)⟩,?_⟩
+  rintro ⟨cell,rest⟩ j bound
+  by_cases eq : k.val = j.val
+  · rwa [← Fin.ext eq]
+  exact rest j (by omega)
+
+theorem probeAll : ProbeSuffix p 0 ↔ p = ntt probePolynomial := by
+  constructor
+  · intro h
+    funext j
+    have same : p (reverseIndex 10 (reverseIndex 10 j)) =
+        ntt probePolynomial (reverseIndex 10 (reverseIndex 10 j)) :=
+      (h (reverseIndex 10 j) (Nat.zero_le _)).trans (probeMapping _).symm
+    rwa [probeInvolution] at same
+  rintro rfl j _
+  exact probeMapping j
+
+include byTwo read atI in
+theorem probeScan (n : ℕ) (room : i.val + n = 1024) :
+    ∃ answer iterations, WriterLoop (probeCheck input step) (expect,i) answer iterations ∧
+      iterations ≤ n ∧ (answer = true ↔ ProbeSuffix p i.val) ∧
+      (answer = true → iterations = n) := by
+  induction n generalizing i expect with
+  | zero =>
+    refine ⟨true,0,.stop ?_,le_rfl,iff_of_true rfl ?_,fun _ => rfl⟩
+    · simp only [probeCheck,key_setup.agrees_loop.body,
+        ite_eq_right (show ¬i < 1024#usize by scalar_tac)]
+    intro j bound
+    omega
+  | succ n ih =>
+    let k : Fin 1024 := ⟨i.val,by omega⟩
+    obtain ⟨y,u,pos,val,go,stop⟩ := probeCheckCell (k := k) byTwo read atI rfl
+    by_cases ok : ProbeCell p k
+    · obtain ⟨b,count,path,le,eq,yes⟩ := ih val (by omega)
+      refine ⟨b,count+1,.more (go ok) path,by omega,?_,fun h => by rw [yes h]⟩
+      rw [eq,pos]
+      exact ((probeSuffix p k).trans (and_iff_right ok)).symm
+    refine ⟨false,0,.stop (stop ok),Nat.zero_le _,?_,by simp⟩
+    exact iff_of_false (by decide) (fun all => ok (all k le_rfl))
+
+end
+end v13_kernel

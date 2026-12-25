@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar loop cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag foldTag betaTag)
+open WhirAuxWire (multFrame crossFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+include spec layout in
+theorem alignedLinear (fit : v.val.length + 1467 ≤ Usize.max) :
+    Aligned w (scalar profile 9 linTag (octets v.val ++ multFrame Multi))
+      (gate_linear ops domain v desc 9#usize bl dr) (ScalarRead (v.val.length+1467))
+      (scalarCap (v.val.length+148)) := by
+  obtain ⟨pre,out,ls,run,req,len,path⟩ := linearDraw spec desc layout 9#usize profile v bl dr fit
+    (by change 34+8*9 ≤ _; scalar_tac)
+  have a := alignedScalar run path
+  rw [req,len,show linTag.length = 23 by decide +kernel] at a
+  exact a
+
+include spec layout in
+theorem alignedRoot (fit : v.val.length + 1354 ≤ Usize.max) :
+    Aligned w (scalar profile 9 WhirAuxBatch.foldTag (octets v.val)) (gate_fold ops domain v desc 9#usize)
+      (ScalarRead (v.val.length+1354)) (scalarCap (v.val.length+29)) := by
+  obtain ⟨out,ls,run,path⟩ := rootDraw spec desc layout 9#usize profile v fit
+    (by change 34+8*9 ≤ _; scalar_tac)
+  have a := alignedScalar run path
+  rw [show WhirAuxBatch.foldTag.length = 29 by decide +kernel] at a
+  exact a
+
+include spec layout in
+theorem alignedBeta (fit : v.val.length + 1783 ≤ Usize.max) :
+    Aligned w (scalar profile 9 betaTag (octets v.val ++ WhirAuxWire.crossFrame Cross))
+      (gate_beta ops domain v desc 9#usize (matrixVec Matrix))
+      (ScalarRead (v.val.length+1783)) (scalarCap (v.val.length+463)) := by
+  obtain ⟨pre,out,ls,run,req,len,path⟩ := betaDraw spec desc layout 9#usize profile v Matrix fit
+    (by change 34+8*9 ≤ _; scalar_tac)
+  have a := alignedScalar run path
+  rw [req,len,show betaTag.length = 24 by decide +kernel] at a
+  exact a
+
+end
+end v13_kernel

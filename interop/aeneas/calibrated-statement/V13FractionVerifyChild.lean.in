@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar loop cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag foldTag betaTag)
+open WhirAuxWire (multFrame crossFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+def allowSome {X : Type} (call : Result X) : Result (Option X) := do
+  let a ← call
+  ok (some a)
+
+def childCap : VerifyCap := ⟨7,236936,192,136*1747⟩
+
+structure ChildRead (dst : Vec U8) (t : Transcript) : Prop where
+  equal : t = ⟨octets dst.val,profile⟩
+  len : dst.val.length = 1716
+
+include access in
+theorem alignedFork (encoded : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (h : FinishMatch f p.fields) (shape : FrameMatch frames profile)
+    (room : v.val.length ≤ 117143) :
+    Aligned w (beginChild profile p) (allowSome Child) ChildRead childCap := by
+  obtain ⟨dst,obs,c⟩ := senderChild access p v f frames encoded h shape room
+  have eq : obs = forkLog w (forkKey profile p) (forkCheck profile p w) (forkPending profile p w) :=
+    congrArg Prod.snd (c.generated.symm.trans (forkNative profile p w))
+  have valid : Valid obs := by
+    rw [eq]
+    simp [forkLog,Valid,Allowed,InputIndexedOracle.bytes_length]
+  have bytes : (collectedBytes obs).length = 192 := by
+    rw [eq]
+    simp [forkLog,collectedBytes,WhirHonestNativeReplies.bytesOf,InputIndexedOracle.bytes_length]
+  have same : WhirNativeFractionMeter.input = forkAbsorb := by funext i; cases i <;> rfl
+  refine ⟨_,_,obs,?_,c.generated,.some ⟨rfl,c.length⟩,c.commands.le,?_,bytes.le,?_⟩
+  · simp only [allowSome,c.extracted,bind_tc_ok]
+  · rw [(short valid).1,absorbed,same]
+    exact c.bound
+  · rw [(short valid).2]
+    exact Nat.mul_le_mul_left 136 (claimForkBlocks c.generated c.bound)
+
+end
+end v13_kernel

@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirConcreteV13Profile (aux)
+open WhirOpeningRows (lanes)
+open WhirGroupSlots (Table Row Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionAuthBase (row mask chain)
+open WhirCacheAgreement (Commitments)
+open WhirMultiProof (Raw plain)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+variable (ids : Ids) (roots : RootArray) (mr : AuthHash) (b : body.Base) (j : Row)
+local notation "Indices" => locationsOf ids
+local notation "Decoded" => Representation.read baseRep b
+local notation "MaskCells" => body.Base.masks b
+local notation "MaskAt" => lanes (WhirProofProgram.Base.mask Decoded Indices)
+local notation "RowAt" => (fun i (_ : Fin 1) => WhirProofProgram.Base.blocks Decoded Indices j i)
+local notation "RowCells" => getArray id (body.Base.rows b) j
+local notation "PlainAt" => (fun i => plain aux i (m := 1) (n := 4))
+local notation "MaskForm" => (fun i => plain aux i (m := 4) (n := 4))
+local notation "RootAt" => getArray id roots j
+local notation "MaskPath" => body.Base.mask_path b
+
+local notation "BaseCommit" => Commitments.mk aux (Representation.read (arrayRep 4#usize hashRep) roots)
+local notation "RowTest" => row BaseCommit Indices Decoded
+local notation "MaskTest" => mask BaseCommit (hashRep.read mr) Indices Decoded
+local notation "Price" => (List.length (Subtype.val ids) + visits 15 Indices)
+variable (path : AuthLayer) (k : Usize)
+
+local notation "BaseStep" => whir_base_loop.body ops domain roots mr ids (body.Base.rows b)
+  MaskCells (body.Base.paths b) MaskPath
+local notation "ChainTest" => chain RowTest MaskTest
+variable (shape : Shape 15 (locationsOf ids))
+
+open WhirNativeFractionAuthPrice (Charged accepted)
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+open WhirForkExecution (Check)
+variable (rs : List Row) {yes : Bool} {calls : ℕ}
+
+local notation "FourRows" => ([0,1,2,3] : List Row)
+local notation "RawLoop" => whir_base_loop ops domain roots mr ids (body.Base.rows b)
+  MaskCells (body.Base.paths b) MaskPath 0#usize
+local notation "WhirBase" => whir_base ops domain roots mr ids b
+
+variable (t : Table)
+local notation "LeanBase" => WhirProofProgram.base (groups BaseCommit) BaseCommit (hashRep.read mr)
+  t Indices Decoded
+
+
+open WhirNativeFractionHashPaths (forExtension forRows)
+open WhirNativeFractionAuthTraffic (capAt)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+open WhirNativeFractionAuthBudget (baseWeight extWeight)
+
+include access in
+theorem alignedBase (size : b.paths.val.length = 4) (prepared : Accepted (groups BaseCommit) t)
+    {draws : ℕ} (sched : PathSchedule 15 draws Indices) :
+    Aligned w LeanBase (checkedUnit WhirBase) Eq (hashCap (baseFee draws)) := by
+  obtain ⟨yes,calls,pass⟩ := checkBase w access ids roots mr b sched.shape t size prepared
+  refine alignedHash (forRows _ _ _ _ _ prepared) ?_ pass.call pass.charge
+  intro f
+  exact (baseWeight w f _ _ _ _ _ prepared sched.shape).upper.trans
+    (Nat.add_le_add (Nat.mul_le_mul_left _ (capAt f sched 120)) (capAt f sched 212))
+
+end
+end v13_kernel

@@ -94,7 +94,7 @@ theorem batch_lifetime_work (coins : Measure Tape) (fuel : ℕ → ℕ) (role : 
       exact Set.mem_iUnion.mpr (cover (t,w) member)
     apply ((measure_mono sub).trans (measure_iUnion_le _)).trans
     rw [←ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum (fun n => submitted_batch_probability ctx key decode a t n (fuel n) (role n) dummy)
+    exact tsum_le_tsum (fun n => submitted_batch_probability ctx key decode a t n (fuel n) (role n) dummy)
   rw [Measure.prod_apply meas]
   apply (lintegral_mono sliced).trans
   have costMeas (n : ℕ) : Measurable (cost n) := measurable_measure_prodMk_left (ν := law) (sent_measurable ctx.bundle pre a n)

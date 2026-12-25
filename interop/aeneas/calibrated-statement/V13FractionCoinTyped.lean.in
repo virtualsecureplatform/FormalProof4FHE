@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+/-- The output layout determines all nine finite arrays and all their
+uses in the prover. The slot and ciphertext pair can be chosen later. -/
+structure AlignedCoins (v : ProofCoins) (a : Pads) : Prop where
+  exactList : coinLists v = proofBuffers a
+  finite : FinitePads a
+  masks : ∀ p, ProofMasks a p
+  job : ∀ p, SameJob a p
+
+theorem PrivateBatch.aligned {xs : List PrivateChunk} {t : S} {v : ProofCoins}
+    (h : PrivateBatch m s proofSizes xs t (some (coinLists v))) :
+    AlignedCoins v (ProofCoins.asPads v) := by
+  obtain ⟨a,eq,full⟩ := proofBuffersExact m h
+  rw [ProofCoins.asPads,eq,storedPadsExact a full]
+  exact ⟨eq,full,proofMasksExact a full,finiteJobExact a full⟩
+
+/-- All calls, including rejected candidates and partial buffers. -/
+structure SampledCoins (xs : List PrivateChunk) (t : S) (v : Option ProofCoins) : Prop where
+  extracted : control.proof_buffers (wordSource m) s = ok (v,t)
+  batch : PrivateBatch m s proofSizes xs t (v.map coinLists)
+  calls : PrivateDraws m s xs t
+  work : xs.length ≤ 14004312
+
+theorem sampledCoins (total : ∀ u, ∃ x t, m.word u = ok (x,t)) :
+    ∃ xs t v, SampledCoins m s xs t v := by
+  obtain ⟨xs,t,result,batch,calls,work⟩ := privateBatchTotal m total s proofSizes
+  obtain ⟨v,got,rfl⟩ := batch.control m s
+  exact ⟨_,_,_,got,batch,calls,work⟩
+
+theorem SampledCoins.aligned {xs : List PrivateChunk} {t : S} {v : ProofCoins}
+    (h : SampledCoins m s xs t (some v)) : AlignedCoins v (ProofCoins.asPads v) :=
+  PrivateBatch.aligned m s h.batch
+
+end
+end v13_kernel

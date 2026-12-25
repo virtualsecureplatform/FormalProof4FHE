@@ -403,7 +403,7 @@ theorem peak (q : VectorP F D A m B J) (weight : ∀ i, Weight i.1.val Z (q i))
     rw [jet,finsetSum_coeff]
     apply sum_eq_zero
     intro i _
-    rw [coeff_monomial]
+    rw [coeff_monomial, Finsupp.single_apply]
     split
     · rename_i h
       have eq : q i = 0 := by

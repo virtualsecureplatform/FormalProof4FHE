@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+def controllerLines : List ResourceLine :=
+  [.count decoded 1#u32,.count paid 1#u32,.count (UScalar.cast .U128 advice.len) 1#u32,
+    .count extra 1#u32]
+
+def controllerUnits := decoded.val + paid.val + advice.val.length + extra.val
+
+theorem controllerUnitsExact :
+    ((controllerLines advice extra decoded paid).map ResourceLine.amount).sum =
+      controllerUnits advice extra decoded paid := by
+  simp only [controllerLines,clockCountLine,List.map_nil,List.sum_nil,workWide,controllerUnits]
+  change decoded.val + (paid.val + (advice.val.length + (extra.val+0))) = _
+  omega
+
+theorem controllerLimit : controllerUnits advice extra decoded paid < 2^130 := by
+  have h := workUsizeSmall advice.len
+  have cap : U128.max = 2^128-1 := by scalar_tac
+  have a : decoded.val ≤ U128.max := by scalar_tac
+  have b : paid.val ≤ U128.max := by scalar_tac
+  have c : extra.val ≤ U128.max := by scalar_tac
+  change advice.val.length < 2^64 at h
+  unfold controllerUnits
+  omega
+end
+end v13_kernel

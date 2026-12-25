@@ -1,0 +1,128 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirHonestMining (Good)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestPostReplay (first_state second_state third_state)
+variable (e : WhirDriver D X) (src : SumState) (backend : e.Refines w) (fuel : st.fuel = 9)
+  (good : Good 18 267 w)
+local notation "P1" => plan1 c ref w st
+local notation "P2" => plan2 c ref w st x
+local notation "P3" => plan3 c ref w st x y
+local notation "First" => WhirHonestPostChain.one A st 267
+local notation "Second" => WhirHonestPostChain.two A st 267 x
+local notation "Third" => WhirHonestPostChain.three A st 267 x y
+
+open WhirJointQueries (Nonce)
+local notation "Id1" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage x))
+local notation "Id2" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage y))
+local notation "Id3" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage z))
+
+open WhirHonestChain (Nonces)
+open WhirHonestPostChain (transcript)
+open WhirHonestMining (win winner)
+open WhirHonestPrepare (success)
+variable (ns : Nonces) (o : WhirHonestExecute.Result 1)
+local notation "Fourth" => WhirHonestPostChain.last A st x y z
+local notation "Job" => WhirHonestPostChain.program A st 267
+local notation "StateAt" => put (state3 A w st x y z) (row3 st x y z)
+local notation "PreAt" => WhirProofRounds.Reply.post (WhirProofLoop.Output.reply (WhirHonestStage.Result.out z))
+local notation "LastAt" => FinalReply e w StateAt PreAt
+local notation "Issue" => transcript A st x y z o
+
+open WhirHonestChain (proof build Valid)
+variable {v : SumState}
+local notation "Trace" => WhirContinuation.Trace.mk (WhirHonestStage.Result.out x)
+  (WhirHonestStage.Result.out y) (WhirHonestStage.Result.out z) (Prod.snd o)
+
+open WhirGroupSlots (Row Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirOtp (Memory pad)
+open WhirNativeFractionExtensionCode (code)
+open WhirHonestSiblings (Shape)
+open WhirProofRounds (Queries)
+variable (be : Row → FFTBackend) (mf : MaskFFT) (m : Memory)
+    (postRun : PostRun c ref w st x y z e src ns o)
+local notation "Stages" => PostRun.rounds postRun
+local notation "LastRun" => PostRun.final postRun
+local notation "Qa" => WhirProofRounds.Reply.queries (WhirProofLoop.Output.reply (WhirHonestStage.Result.out x))
+local notation "Qb" => WhirProofRounds.Reply.queries (WhirProofLoop.Output.reply (WhirHonestStage.Result.out y))
+local notation "Qc" => WhirProofRounds.Reply.queries (WhirProofLoop.Output.reply (WhirHonestStage.Result.out z))
+
+open WhirHonestDraw (queries)
+local notation "Checks" => FinalReply.checks LastRun
+local notation "LastNonce" => nonceOf (FinalReply.id LastRun)
+local notation "EndTr" => lastTranscript StateAt PreAt (FinalChecks.o Checks)
+local notation "Qd" => queries w EndTr LastNonce 13 34
+
+local notation "FinalProof" => WhirProofLoop.Proof.final (proof A w st x y z o LastNonce)
+local notation "Pkt" => FinalChecks.packet Checks
+local notation "Terminal" => QuadPacket.checks Pkt 0
+local notation "SentLast" => first64 (SumState.coeff (QuadPacket.dst Pkt))
+
+variable (one : RoundResult e (plan1 c ref w st) w src)
+  (two : RoundResult e (plan2 c ref w st x) w postRun.rounds.first)
+  (three : RoundResult e (plan3 c ref w st x y) w postRun.rounds.second)
+local notation "Initial" => RoundResult.packed e P1 w src one
+local notation "Middle" => RoundResult.packed e P2 w (ThreeShifts.first Stages) two
+local notation "ThirdAt" => RoundResult.packed e P3 w (ThreeShifts.second Stages) three
+local notation "LastAtCursor" => FinalReply.packed e w (ThreeShifts.third Stages) StateAt PreAt LastRun
+local notation "Paths" => RetainedShifts.mk Initial Middle ThirdAt
+local notation "CompleteAt" => RetainedFinal.mk Paths LastAtCursor
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 130000 in
+theorem threePacked
+    (sz1 : (P1).s.size = 2^2 * 2^13)
+    (sz2 : (P2).s.size = 2^3 * 2^10)
+    (sz3 : (P3).s.size = 2^3 * 2^7)
+    (s1 : one.state = (Stages).first) (s2 : two.state = (Stages).second)
+    (s3 : three.state = (Stages).third) :
+    ThroughRounds e w src CompleteAt := by
+
+  exact allCursors e w src Initial Middle ThirdAt LastAtCursor
+    (Stages).first (Stages).second (Stages).third s1 s2 s3
+    (RoundResult.middleRun e P1 w src one sz1)
+    (RoundResult.middleRun e P2 w (Stages).first two sz2)
+    (RoundResult.middleRun e P3 w (Stages).second three sz3)
+    (FinalReply.finalRun e w (Stages).third StateAt PreAt LastRun)
+
+end
+end v13_kernel

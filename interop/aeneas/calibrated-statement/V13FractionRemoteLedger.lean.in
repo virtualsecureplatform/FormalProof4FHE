@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+open work (RemoteWork)
+variable {w : ServiceWork} {batch : List PaidCall} {r : RemoteWork}
+
+def PaidCall.traffic : PaidCall → ℕ
+  | .read x y => x.val + y.val
+  | _ => 0
+
+def remoteResources (l : List PaidCall) := l.length + fees l + (l.map PaidCall.traffic).sum
+
+theorem paidTraffic (l : List PaidCall) :
+    paidCounts l .reads + paidCounts l .registrations + paidCounts l .submissions = l.length ∧
+      paidCounts l .rawInput + paidCounts l .rawOutput = (l.map PaidCall.traffic).sum := by
+  induction l with
+  | nil => simp [paidCounts]
+  | cons e l ih =>
+    simp only [paidCounts,List.map_cons,List.sum_cons,Pi.add_apply,List.length_cons] at *
+    cases e with
+    | read => simp only [PaidCall.charge,PaidCall.traffic];omega
+    | register => simp only [PaidCall.charge,PaidCall.traffic];omega
+    | submit len => cases len <;> simp only [PaidCall.charge,PaidCall.traffic] <;> omega
+
+theorem RemoteReport.counted (price : RemoteReport w r)
+    (paid : observedWork w = paidCounts batch) :
+    r.requests.val = batch.length ∧ r.prepaid.val = v13_kernel.fees batch ∧ r.total = remoteResources batch := by
+  obtain ⟨calls,bytes⟩ := paidTraffic batch
+  have debits := paidDebits batch
+  rw [← paid] at calls bytes debits
+  simp only [observedWork] at calls bytes debits
+  rw [price.total,price.fees,price.calls,remoteResources,remoteCalls,remoteCharge]
+  omega
+
+theorem HostExecution.clientPaid (h : Registered) :
+    observedWork finish = paidCounts (l.map ClientEvent.paid) := by
+  rw [h.exactWork,clientCounters,paidCounts,List.map_map]
+  rfl
+
+theorem HostExecution.remote (h : Registered) :
+    ∃ report, RemoteReport finish report ∧
+      report.requests.val = l.length ∧ rem.val + report.prepaid.val = balance.val ∧
+      report.total = remoteResources (l.map ClientEvent.paid) := by
+  have bound := h.limits.debit
+  simp only [observedWork] at bound
+  obtain ⟨report,e⟩ := remoteExact (w := finish) (by
+    have := fullPrepaid balance
+    unfold remoteCharge
+    omega)
+  obtain ⟨len,_,value⟩ := e.counted (h.clientPaid c maker host finish)
+  rw [List.length_map] at len
+  exact ⟨report,e,len,by rw [e.fees,remoteCharge];omega,value⟩
+
+end
+end v13_kernel

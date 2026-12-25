@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (start finish : ServiceWork) (tail : List Bytes32)
+local notation "Run" => runClock key (ServiceInstruction.decode ∘ prog) (ServiceConfig.hostCall c maker)
+local notation "Begin" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c (machineEvents history) ++ tail)
+    (control.Account.mk b false start)
+local notation "End" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+variable (seq slots : Fin n → Salt) (rest extra : List Bytes32)
+    (retry : U64) {advice : Input} {report : RemoteWork}
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Clocked" => clockedSchedule key prog clock
+theorem contactCount (h : List (MachineEntry n S)) :
+    (h.map MachineEntry.overhead).sum + (machineEvents h).length = instructionCount h := by
+  induction h with
+  | nil => rfl
+  | cons e tail ih =>
+    rw [countSplit,List.map_cons,List.sum_cons]
+    unfold machineEvents at ih ⊢
+    cases e with
+    | mk x cmd resp =>
+      cases resp <;>
+        simp only [List.filterMap_cons,MachineEntry.event,MachineEntry.overhead,Contact.span,
+          List.length_cons] <;> omega
+
+/-- Add the paid contact count on the left because those transitions were
+already included in the public remote total. -/
+theorem TimeReceipt.tickCost
+    (bill : MachineInvoice history b rem w report)
+    (time : TimeReceipt key prog advice clock history last closed w report ending i j) :
+    let r := billTicks Ticks.zero history i j
+    r.total ≤ clock ∧ r.calls = history.length ∧
+    advice.length + r.total ≤ machineCharge advice history i j ∧
+    machineCharge advice history i j + report.requests.val =
+      advice.length + r.total + report.total + volumeNat w.offered := by
+  have size : (billTicks Ticks.zero history i j).total = instructionCount history + i + j := by
+    rw [billTicksTotal,show Ticks.zero.total = 0 by rfl,Nat.zero_add]
+  dsimp only
+  rw [size]
+  refine ⟨time.limit,?_,by simpa only [Nat.add_assoc] using time.paid,?_⟩
+  · simp [billTicks,Ticks.zero,Ticks.add]
+  rw [time.exactCost,bill.events]
+  have eq := contactCount history
+  omega
+end
+end v13_kernel

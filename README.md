@@ -1,5 +1,9 @@
 # FormalProof4FHE
 
+See [registered Protocol 13](docs/RegisteredV13Service.md) for the measured
+batch and programmable service, trusted local installation, conditional
+probability bounds and work receipts from the extracted Rust code.
+
 Lean 4 formalizations of security reductions used by lattice-based fully homomorphic encryption.
 The repository currently contains decisional LWE and finite negacyclic RLWE interfaces, executable
 centered-binomial RLWE errors, concrete Regev and ring-Regev one-time IND-CPA reductions, the

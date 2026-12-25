@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {S : Type} {depth : Usize} {cell : ℕ → T}
+
+variable {src : retained_tree.Source S D T} {input : S} {small : h ≤ 15}
+    (pass : HeldCommit ops src domain depth input w h cell f small) (cp : core.marker.Copy T)
+local notation "Commit" => buildHeld ops src domain depth input
+include pass in
+theorem HeldCommit.root :
+    (do
+      let tree ← Commit
+      retained_tree.Tree.root cp tree depth) =
+        ok (baseArray (reduceLayers w h 0 f)) := by
+  have same : ∀ j < 2^h, f j = f j := fun _ _ => rfl
+  rw [pass.run,bind_tc_ok,merkleExact w h 0 f f (by omega) same]
+  exact heldRoot cp _ small pass.size same
+
+open WhirNativeFractionPath (plan)
+open WhirHonestSiblings (Shape)
+include pass in
+theorem HeldCommit.opening (ids : Ids) (schedule : NodePlan) (js : List ℕ)
+    {g : Layer} (eq : ∀ j < 2^h, f j = g j) (shape : Shape h js)
+    (atIds : locationsOf ids = js) (layout : layersOf schedule = plan h js)
+    (cap : (plan h js).flatten.length ≤ Usize.max) :
+    ∃ values : Vec T, ∃ nodes,
+      (do
+        let tree ← Commit
+        retained_tree.Tree.opening cp tree ids schedule) = ok (values,nodes) ∧
+      values.val = js.map cell ∧
+      GatherWork cp (2^h) cell (layerFits h small) ids js (Vec.new T) values ∧
+      NodeWork w h f g small schedule js nodes := by
+  rw [pass.run]
+  exact heldOpening cp cell small ids schedule js eq shape atIds layout cap
+end
+end v13_kernel

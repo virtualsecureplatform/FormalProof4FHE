@@ -1,0 +1,25 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+open retained (ClosingProof)
+variable (tmp : ServiceScratch) (w : World) (x : SharedColumn)
+    (raw : body.Proof) (f : ForkFinish) (prior : Vec U8)
+    (decoder : StoredRecord)
+
+theorem sealedPublicationExact {sent : WireRequest}
+    (run : closeSealed idx salt expected packed tmp w = ok (some (sent,decoder))) :
+    publishStored w tmp idx salt packed expected =
+      ok (some (asPublished packed.1.job.installed.data.p (sent,decoder))) := by
+  refine (closeInstalledExact idx salt expected packed tmp w).symm.trans ?_
+  simp only [closeInstalled,run,bind_tc_ok,Option.map]
+end
+end v13_kernel

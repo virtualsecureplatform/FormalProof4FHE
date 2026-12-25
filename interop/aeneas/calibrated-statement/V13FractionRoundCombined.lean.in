@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirHonestMining (Good)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestPostReplay (first_state second_state third_state)
+variable (e : WhirDriver D X) (src : SumState) (backend : e.Refines w) (fuel : st.fuel = 9)
+  (good : Good 18 267 w)
+local notation "P1" => plan1 c ref w st
+local notation "P2" => plan2 c ref w st x
+local notation "P3" => plan3 c ref w st x y
+local notation "First" => WhirHonestPostChain.one A st 267
+local notation "Second" => WhirHonestPostChain.two A st 267 x
+local notation "Third" => WhirHonestPostChain.three A st 267 x y
+
+open WhirJointQueries (Nonce)
+local notation "Id1" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage x))
+local notation "Id2" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage y))
+local notation "Id3" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage z))
+
+variable (r : ThreeShifts c ref w st x y z e src)
+local notation "Final" => ThreeShifts.third r
+
+def shiftBill := (r.fee1.join r.fee2).join r.fee3
+
+def shiftQuote (i j l : Nonce) :=
+  ((exchangeBudget 13 3 2 106 41668 i).join
+    (exchangeBudget 12 3 3 78 (48529+nonceWidth i) j)).join
+    (exchangeBudget 13 1 3 47 (56645+nonceWidth i+nonceWidth j) l)
+
+structure ThreeReceipt (v : SumState) (bill : SenderBill) : Prop where
+  history : ∃ p : ThreeShifts c ref w st x y z e src, v = p.third ∧ bill = shiftBill c ref w st x y z e src p
+  next : CursorAt (state3 A w st x y z) (row3 st x y z) z.out.reply.post v
+  length : v.post.val.length = 64513+nonceWidth Id1+nonceWidth Id2+nonceWidth Id3
+  room : v.post.val.length ≤ 64540
+  trials : 164 ≤ v.trials.val ∧ v.trials.val ≤ 369
+  cap : IoBound bill 210018481 13441175112
+  work : Rated bill (shiftQuote Id1 Id2 Id3) (v.trials.val - src.trials.val)
+
+theorem roundLimit1 {bill : SenderBill} (h : RoundBound 13 3 2 106 bill) :
+    IoBound bill 70008883 4480566608 := by
+  unfold RoundBound at h
+  rw [extensionCosts1.2.1] at h
+  exact h
+
+theorem roundLimit2 {bill : SenderBill} (h : RoundBound 12 3 3 78 bill) :
+    IoBound bill 70000703 4480042232 := by
+  unfold RoundBound at h
+  rw [extensionCosts2.2.1] at h
+  exact h
+
+theorem roundLimit3 {bill : SenderBill} (h : RoundBound 13 1 3 47 bill) :
+    IoBound bill 70008895 4480566272 := by
+  unfold RoundBound at h
+  rw [extensionCosts3.2.1] at h
+  exact h
+
+theorem tripleLimits : IoBound (shiftBill c ref w st x y z e src r) 210018481 13441175112 := by
+  have a : IoBound r.fee1 70008883 4480566608 := roundLimit1 r.one.cap
+  have b : IoBound r.fee2 70000703 4480042232 := roundLimit2 r.two.cap
+  have h : IoBound r.fee3 70008895 4480566272 := roundLimit3 r.three.cap
+  exact (a.join b).join h
+
+end
+end v13_kernel

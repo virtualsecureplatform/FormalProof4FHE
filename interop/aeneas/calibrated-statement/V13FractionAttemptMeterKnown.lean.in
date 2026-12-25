@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+def Charged.proceed (x : Charged a (Option A))
+    (more : ∀ v, x.run = ok (some v) → Charged b (Option B)) :
+    Charged (a+b) (Option B) := by
+  classical
+  exact x.inspect (ok none) fun v =>
+    if h : x.run = ok (some v) then more v h else liftRun (ok none) _
+
+theorem Charged.proceedRun (x : Charged a (Option A))
+    (more : ∀ v, x.run = ok (some v) → Charged b (Option B))
+    (go : A → Result (Option B)) (eq : ∀ v h, (more v h).run = go v) :
+    (x.proceed more).run = (do
+      let some v ← x.run | ok none
+      go v) := by
+  simp only [proceed,inspect,step,optionAt]
+  apply stepEq
+  rintro (_|val) call
+  · rfl
+  · simp only [dite_eq_left call,eq]
+
+end
+end v13_kernel

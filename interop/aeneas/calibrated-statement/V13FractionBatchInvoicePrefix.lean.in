@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+
+open resources (ResourceWeights CappedResources)
+open journal
+variable {granted used : ℕ} {events : List PayloadStep}
+    {q : CappedResources} {rates : ResourceWeights} {quote : traffic.SessionCost}
+
+/-- Facts about one returned journal for a funded canonical batch.
+The clock can end between any two requests, or just before halt. -/
+structure FundedBatch (n granted : ℕ) (data : Slice U8) (full rem : U128)
+    (t : BatchState) (book : Ledger BatchState) (jrn : Journal BatchState)
+    (events : List PayloadStep) : Prop where
+  width : n ≤ 2^64
+  input : CanonicalBatch n data
+  views : JournalViews data book jrn
+  active : jrn.state = ok (some t)
+  status : jrn.status = ok (batchStatus n granted)
+  ticks : book.receipt.ticks.toCounts = ⟨0,0,min granted (3*n)⟩
+  decoded : book.receipt.decoded.val = min granted (3*n+1)
+  balance : rem.val + book.receipt.prepaid.val = full.val
+  debit : book.receipt.prepaid.val = batchPriceAt (min granted (3*n))
+  accepted : t.«at».slot.val = min granted (3*n) / 3
+  complete : t.complete = ok true ↔ 3*n ≤ granted
+  flow : BatchFlow (batchBegin data) t (sentBytes events) (receivedBytesCount events)
+
+theorem FundedBatch.finished (h : FundedBatch n granted data full rem t book jrn events)
+    (enough : 3*n ≤ granted) :
+    t.«at».slot.val = n ∧ t.phase = .Register ∧
+      book.receipt.prepaid.val = batchDebitPerPair*n := by
+  have calls := h.accepted
+  have cost := h.debit
+  rw [min_eq_right enough] at calls cost
+  have finish := h.complete.mpr enough
+  refine ⟨by omega,?_,?_⟩
+  · obtain ⟨p,phase⟩ := t
+    cases phase <;> first | rfl | cases finish
+  rw [cost,batchPriceAt,show 3*n / 3 = n by omega,show 3*n % 3 = 0 by omega]
+  simp only [ite_true,Nat.add_zero]
+end
+end v13_kernel

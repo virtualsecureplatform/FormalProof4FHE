@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+
+open WhirHonestDraw (Valid queries)
+open WhirNativeFractionCosets (verifyDraw)
+open WhirNativeFractionCosets renaming verifier → drawLog
+open WhirNativeFractionSearch (passed test)
+open WhirNativeFractionMining (seeds)
+open WhirProofRounds (draw)
+open WhirNativeFractionAuthPrice (Charged)
+variable (tr : Transcript) (v : Vec U8) (id : U64)
+local notation "S0" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "ValidAt" => Valid w tr (nonceOf id) 18
+local notation "Chosen" => queries w tr (nonceOf id) b (UScalar.val T)
+local notation "TestLog" => seeds w tr ++ [test w S0 (UScalar.val id)]
+local notation "FullLog" => drawLog w tr (nonceOf id) (UScalar.val T)
+local notation "CheckAt" => draw tr (nonceOf id) 18 b (UScalar.val T)
+local notation "Call" => whir_draw N T ops fork domain v id mask
+
+abbrev QueryPair (T : Usize) := Vec U8 × Array Usize T
+
+inductive DrawReplay (ops : ChallengeOracle D) (fork : ForkOracle D) (domain : D)
+    (w : World) (N T : Usize) (mask : U64) (b : ℕ) (tr : Transcript) (v : Vec U8) (id : U64) :
+    Option (QueryPair T) → Option Queries → SeedLog → Prop
+  | stop {post seed}
+      (start : SeedPhase (ops := ops) (domain := domain) (w := w) v tr post seed)
+      (testNo : pow_valid fork domain seed id = ok false)
+      (bad : ¬ (Valid w tr (nonceOf id) 18)) :
+      DrawReplay ops fork domain w N T mask b tr v id none none (seeds w tr ++ [test w (WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w) (UScalar.val id)])
+  | full {post seed cursor positions}
+      (start : SeedPhase (ops := ops) (domain := domain) (w := w) v tr post seed)
+      (testYes : pow_valid fork domain seed id = ok true)
+      (pass : (Valid w tr (nonceOf id) 18))
+      (selected : CosetWork (ops := ops) (domain := domain) (w := w) (N := N)
+        mask b (WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w) post id cursor positions) :
+      DrawReplay ops fork domain w N T mask b tr v id (some (cursor,positions)) (some (queries w tr (nonceOf id) b (UScalar.val T))) (drawLog w tr (nonceOf id) (UScalar.val T))
+
+variable {out : Option (QueryPair T)} {res : Option Queries} {log : SeedLog}
+local notation "Receipt" => DrawReplay ops fork domain w N T mask b tr v id
+
+theorem DrawReplay.call (got : Receipt out res log) : Call = ok out := by
+  cases got with
+  | stop start testNo bad =>
+    simp only [whir_draw,start.draw,bind_tc_ok,testNo,Bool.false_eq_true,ite_false]
+  | full start testYes pass selected =>
+    obtain ⟨bytes,read,pos⟩ := selected.bytes
+    simp only [whir_draw,start.draw,bind_tc_ok,testYes,ite_true,read.run,pos.run]
+
+theorem DrawReplay.leanRun (got : Receipt out res log) : SeedRun w CheckAt res log := by
+  cases got with
+  | stop start testNo bad => exact drawFailed b tr id bad
+  | full start testYes pass selected => exact verifyDraw w tr (nonceOf id) b T.val pass
+
+include spec access bits field width in
+theorem replayDraw (prior : octets v.val = tr.input)
+    (fit : v.val.length + 233 + N.val ≤ Usize.max) :
+    ∃ out res log, Receipt out res log := by
+  obtain ⟨post,seed,start⟩ := whirSeed spec v tr prior (by omega)
+  obtain ⟨ok',run,eq⟩ := powValid access S0 seed start.bytes id
+  have iff : ok' = true ↔ ValidAt := eq.trans (drawValid tr id)
+  cases ok' with
+  | false => exact ⟨_,_,_,.stop start run (fun h => Bool.false_ne_true (iff.mpr h))⟩
+  | true =>
+    have room : post.val.length + 127 + N.val ≤ Usize.max := by
+      have len := congrArg List.length prior
+      rw [octets,List.length_map] at len
+      rw [start.size,← len]; omega
+    obtain ⟨z,locs,work⟩ := cosetWork spec mask b bits field width S0 post id start.cursor room
+    exact ⟨_,_,_,.full start run (iff.mp rfl) work⟩
+
+end
+end v13_kernel

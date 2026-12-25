@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (g : body.Gate)
+local notation "Prior" => (octets (Subtype.val v) ++ yFrame
+  (Representation.read scalarRep (body.Gate.y g)))
+local notation "Seeds" => gate_seeds ops domain v desc 9#usize (body.Gate.y g)
+local notation "WireGate" => Representation.read gateRep g
+local notation "FullGate" => whir_gate ops whirField domain () desc v g
+
+theorem emptyPointLoop (k : ℕ) (pre : Input) (claim : K) :
+    WhirForkExecution.loop profile 9 rTag k (fun _ => ⟨[],fun _ => True,id⟩) pre claim =
+      draw profile 9 rTag k empty pre := by
+  induction k generalizing pre claim with
+  | zero => rfl
+  | succ k ih =>
+    rw [WhirForkExecution.loop,WhirForkExecution.guard,ite_eq_left trivial,draw]
+    simp only [Fin.tail_def,ih]
+    rfl
+
+structure GateSeedsRead (x : GateSeeds) (pre : Input) (r : Fin 11 → K) (rho : K) : Prop where
+  point : x.point = gatePoints r
+  mask : x.rho = bankCell rho
+  nonzero : rho ≠ 0
+  bytes : pre = octets x.input.val
+  len : x.input.val.length = v.val.length + 16278
+  trials : x.trials.val ≤ 108
+
+include spec layout in
+theorem gateSeedsMore {A X : Type} {rel : X → A → Prop} {s : VerifyCap}
+    (cont : SeedCont A) (after : GateSeeds → Result (Option X))
+    (tail : ∀ x pre r rho, GateSeedsRead v x pre r rho →
+      Aligned w (cont pre r rho) (after x) rel s)
+    (fit : v.val.length + 16278 ≤ Usize.max) :
+    Aligned w (seedProgram profile 9#usize Prior cont) (onSuccess Seeds after) rel
+      ((gateCoinCap (v.val.length+74)).plus s) := by
+  obtain ⟨out,log,run,h⟩ := gateSeedsExact spec desc layout 9#usize profile v g.y fit
+    (by change 34+8*9 ≤ _; scalar_tac) (by change 12*9 ≤ _; scalar_tac)
+  have price := gateCoinPrice (w := w) Prior
+  have size : (Prior).length = v.val.length+74 := by
+    rw [List.length_append,octets,List.length_map,
+      (sizes 0 (by decide) (scalarRep.read g.y) (fourRep.read g.sent)).1]
+    rfl
+  rw [size] at price
+  rw [run]
+  cases out with
+  | none =>
+    have fail := h.2
+    have bill := price.bill (z := none) (ls := log) (fail GateCoins
+      (fun post r rho => .pure (some (post,r,rho))))
+    exact ⟨none,none,log,rfl,fail A cont,.none,
+      BelowBill.raise bill (Nat.le_add_right ..) (Nat.le_add_right ..)
+        (Nat.le_add_right ..) (Nat.le_add_right ..)⟩
+  | some x =>
+    obtain ⟨r,rho,point,mask,nz,len,tr,_,_,more⟩ := h
+    have total := more GateCoins (fun post a b => .pure (some (post,a,b)))
+    simp only [OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil] at total
+    have bill := price.bill (z := some (octets x.input.val,r,rho)) (ls := log) total
+    rw [size] at len
+    obtain ⟨y,a,us,ok',rest,eq,cost⟩ :=
+      tail x _ r rho ⟨point,mask,nz,rfl,by omega,tr⟩
+    refine ⟨y,a,log++us,ok',?_,eq,BelowBill.add bill cost⟩
+    unfold SeedRun at rest ⊢
+    rw [more A cont,rest]
+
+end
+end v13_kernel

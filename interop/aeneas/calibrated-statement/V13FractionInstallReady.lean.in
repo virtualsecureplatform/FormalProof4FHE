@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+
+open WhirNativeFractionActivationGame (View Schedule)
+
+variable (p : Pair) (req : ServiceRequest) (frozen : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "BoundAt" => LocalSpec TrustedAt p Coins Current (ServiceConfig.built c)
+    (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) frozen plan code
+local notation "CheckView" => decisionView TrustedAt p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+open control (Account Installer)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (state after : T) (acct : Account)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) Db
+local notation "Apply" => control.prepare maker acct Image Cache j state
+local notation "Updated" => Function.update z i (SessionState.ready p frozen plan code)
+local notation "Installed" => LocalJob.mk (ServiceConfig.id c i) SaltAt frozen
+
+def ServiceConfig.canMake :=
+  FixedPublic c.trusted ∧ WhirNativeFractionActivationIssue.ready TrustedAt Coins p
+    (c.slot i).1 ((c.slot i).2 (c.slot i).1)
+
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.availableOn (h : c.canMake i p) (tmp : ServiceScratch) :
+    ReadyJob TrustedAt p Coins c.built c.cpu (c.slot i) c.ha c.hg := by
+  apply installedSpec TrustedAt p Coins c.built c.cpu tmp.transforms Current tmp.equality tmp.core
+    tmp.a tmp.b c.ha c.hg tmp.blind tmp.switch tmp.mask
+  exact togetherImplies TrustedAt p Coins c.built c.cpu tmp.transforms Current tmp.equality tmp.core
+    tmp.a tmp.b c.ha c.hg tmp.blind tmp.switch tmp.mask h.1 h.2
+
+/-- Includes all the private prover states and arbitrary state updates
+of a successful prover. The obligation applies to tapes and pairs that
+support a complete job. -/
+def ServiceConfig.produces (f : Installer T Pair Packet ServiceRequest LocalJob) :=
+  ∀ (st : T) (k : Fin n) (pair : Pair), c.canMake k pair →
+    ∃ job q msg st', LocalSpec TrustedAt pair (c.pads k) (c.slot k) c.built c.cpu c.ha c.hg
+      job q msg ∧ f.make st (c.id k) pair (saltBytes (c.slot k).1) (c.packetAt k pair) =
+        ok (some (c.published pair msg,⟨c.id k,saltBytes (c.slot k).1,job⟩),st')
+
+include hj in
+theorem ServiceConfig.preparedBy (known : c.consistent z) (given : z i = .bound p)
+    (yes : c.canMake i p) (live : acct.stopped = false) (created : c.produces maker) :
+    ∃ job q msg next, Preparation c z i p job q msg ∧
+      Apply = ok (some (c.published p msg),
+        verifierSlots c.small (c.verifiers (Function.update z i (.ready p job q msg))),next) := by
+  obtain ⟨job,q,msg,next,h,done⟩ := created state i p yes
+  have prep : Preparation c z i p job q msg := ⟨given,h⟩
+  exact ⟨job,q,msg,next,prep,Preparation.written c z i j hj p job q msg maker state next acct
+    known prep live done⟩
+
+end
+end v13_kernel

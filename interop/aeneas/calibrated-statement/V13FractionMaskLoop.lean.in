@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMaskRows (bankRow bank geometric expand)
+open WhirNativeFractionMaskPackage (column)
+open WhirStageExecution (Trace)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (n o : Usize) (p : K) (t : Trace n.val) (fit : o.val+4*n.val+4 ≤ 32264)
+
+include fit in
+theorem maskLoop (x : SparseWords)
+    (room : (sparseTerms x).length+n.val*4 ≤ Usize.max) :
+    ∃ y, lanes.ledger.stage_mask_loop x o (bankCell p) (bankCell t.gamma.2)
+        (bankWeights t.fold.xs) 0#usize = ok y ∧
+      WriterLoop (stageMaskBody n o p t) (x,0#usize) y n.val ∧
+      ColumnEmit x y (joined (bankRow o.val p t.gamma.2 t.fold.xs)) (n.val*4) := by
+  have aux (r : ℕ) (out : SparseWords) (i : Usize)
+      (eq : i.val+r = n.val) (size : (sparseTerms out).length + r*4 ≤ Usize.max) :
+      ∃ y, WriterLoop (stageMaskBody n o p t) (out,i) y r ∧
+        ColumnEmit out y (factorSuffix (bankRow o.val p t.gamma.2 t.fold.xs) i.val) (r*4) := by
+    induction r generalizing out i with
+    | zero =>
+      have fin : i.val = n.val := by omega
+      have no : ¬ i < n := by change ¬ i.val < n.val; omega
+      refine ⟨out,.stop ?_,?_⟩
+      · simp only [stageMaskBody,lanes.ledger.stage_mask_loop.body,no,ite_false]
+      · rw [fin,factorStop,Nat.zero_mul]
+        exact .empty _
+    | succ r ih =>
+      have lt : i.val < n.val := by omega
+      rw [Nat.succ_mul] at size
+      obtain ⟨y,j,step,pos,part⟩ := maskStep n o p t fit out i lt (by omega)
+      obtain ⟨u,path,rest⟩ := ih y j (by omega) (by rw [part.length]; omega)
+      rw [pos] at rest
+      refine ⟨u,.more step path,?_⟩
+      rw [factorStep _ lt,Nat.succ_mul,Nat.add_comm (r*4) 4]
+      exact part.append rest
+  obtain ⟨y,path,done⟩ := aux n.val x 0#usize (Nat.zero_add _) room
+  rw [show (0#usize).val = 0 by rfl,factorStart] at done
+  refine ⟨y,?_,path,done⟩
+  exact path.run
+
+end
+end v13_kernel

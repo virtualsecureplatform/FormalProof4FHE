@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+open work (ServiceWork)
+open control (Account)
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "BeginAt" => ServiceConfig.memory c a (ServiceConfig.consumedSalts c l ++ tail)
+  (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.memory c y tail (control.Account.mk rem closed finish)
+
+theorem meterStep (e : ClientEvent n) (l : List (ClientEvent n))
+    (bill : applyCounters w (e::l) = ok finish) :
+    ∃ u, PaidCall.update w e.paid = ok u ∧ applyCounters u l = ok finish := by
+  rw [applyCounters] at bill
+  cases h : PaidCall.update w e.paid <;> rw [h] at bill
+  · rw [bind_tc_ok] at bill
+    exact ⟨_,rfl,bill⟩
+  · rw [bind_tc_fail] at bill
+    contradiction
+  · rw [bind_tc_div] at bill
+    contradiction
+
+/- An entire adaptive Rust execution, with one verifier array, one
+meter and a single salt stream. Even an unused suffix is preserved. -/
+set_option maxHeartbeats 60000 in
+theorem ClientRun.executed (known : c.consistent a) (h : Mixed)
+    (bill : applyCounters w l = ok finish) :
+    c.runClient (c.verifiers a) client fuel state BeginAt = ok (last,EndAt) := by
+  induction h generalizing w with
+  | pause =>
+    rw [applyCounters] at bill
+    cases Result.ok.inj bill
+    rfl
+  | halt done =>
+    rw [applyCounters] at bill
+    cases Result.ok.inj bill
+    rw [ServiceConfig.runClient,done]
+    rfl
+  | close no =>
+    rw [applyCounters] at bill
+    cases Result.ok.inj bill
+    simp only [ServiceConfig.runClient,ServiceConfig.consumedSalts,List.foldr_nil,
+      List.nil_append,ClientClosed.invoked c _ _ finish tail _ known no,bind_tc_ok]
+  | cons call _ ih =>
+    obtain ⟨u,debit,rest⟩ := meterStep w finish _ _ bill
+    have same := ClientCall.sameVerifiers c _ _ _ known call
+    have last := ih u (ClientCall.keeps c _ _ _ known call) rest
+    rw [same] at last
+    rw [ServiceConfig.runClient,c.saltCons,ClientCall.invoked c _ _ _ w _ _ known call u debit,bind_tc_ok]
+    exact last
+
+end
+end v13_kernel

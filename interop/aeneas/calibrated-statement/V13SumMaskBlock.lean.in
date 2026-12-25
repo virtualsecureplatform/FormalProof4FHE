@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+open WhirGateLayout (ew sw)
+open WhirGoldFour (basis_power)
+
+private theorem sumMaskScalar (n : ℕ) (w : U64) (small : n ≤ 2048) (hw : w.val = n) :
+    Array.make 4#usize [w,0#u64,0#u64,0#u64] = bankCell (n : K) := by
+  have one : basis 0 = 1 := by rw [basis_power,Fin.val_zero,pow_zero]
+  rw [show (n : K) = n • basis 0 by rw [one,nsmul_eq_mul,mul_one]]
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 4 at hi
+  simp only [bankCell,List.getElem_ofFn,map_nsmul,Module.Basis.equivFun_self,Pi.smul_apply]
+  interval_cases i
+  · change w = encodeWord (n • (1 : NativeFields.Goldilocks))
+    rw [nsmul_eq_mul,mul_one]
+    apply UScalar.eq_of_val_eq
+    rw [hw,encodeWord,U64.ofNatCore_val_eq,ZMod.val_natCast,Nat.mod_eq_of_lt]
+    exact lt_of_le_of_lt small (by decide)
+  all_goals change 0#u64 = encodeWord (n • (0 : NativeFields.Goldilocks)); rw [smul_zero]; rfl
+
+def cubicTerms (off : ℕ) (a b c : K) :=
+  scaled a (block off) ++ (scaled b (block (off+4)) ++ scaled c (block (off+8)))
+
+def CubicWrites (out : SparseWords) (off : Usize) (a b c : K) (r : SparseWords) :=
+  ∃ u v i j, off + 4#usize = ok i ∧ off + 8#usize = ok j ∧
+    EmitSteps (lanes.append_block_loop.body off (bankCell a)) out 0#usize u 4 ∧
+    EmitSteps (lanes.append_block_loop.body i (bankCell b)) u 0#usize v 4 ∧
+    EmitSteps (lanes.append_block_loop.body j (bankCell c)) v 0#usize r 4
+
+theorem appendCubicExact (out : SparseWords) (off : Usize) (a b c : K)
+    (cap : off.val+12 ≤ 32264) (room : (sparseTerms out).length+12 ≤ Usize.max) :
+    ∃ r, lanes.append_cubic out off (bankCell a) (bankCell b) (bankCell c) = ok r ∧
+      CubicWrites out off a b c r ∧
+      sparseTerms r = sparseTerms out ++ cubicTerms off.val a b c := by
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := 4#usize)
+    (by change off.val+4 ≤ _; omega))
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := 8#usize)
+    (by change off.val+8 ≤ _; omega))
+  change i.val = off.val+4 at vi
+  change j.val = off.val+8 at vj
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨u,pu,hu⟩ := emitBlock off a (by omega) out 0#usize (by decide) (by rw [zero]; omega)
+  obtain ⟨v,pv,hv⟩ := emitBlock i b (by omega) u 0#usize (by decide)
+    (by simp only [hu,zero,List.drop_zero,List.length_append,scaled,List.length_map,block,List.length_ofFn]; omega)
+  obtain ⟨r,pr,hr⟩ := emitBlock j c (by omega) v 0#usize (by decide)
+    (by simp only [hv,hu,zero,List.drop_zero,List.length_append,scaled,List.length_map,block,List.length_ofFn]; omega)
+  have ua : lanes.append_block out off (bankCell a) = ok u := emitStepsRun pu
+  have vb : lanes.append_block u i (bankCell b) = ok v := emitStepsRun pv
+  have rc : lanes.append_block v j (bankCell c) = ok r := emitStepsRun pr
+  refine ⟨r,?_,⟨u,v,i,j,ei,ej,pu,pv,pr⟩,?_⟩
+  · simp only [lanes.append_cubic,ua,ei,vb,ej,rc,bind_tc_ok]
+  simp only [hr,hv,hu,zero,List.drop_zero,vi,vj,cubicTerms,List.append_assoc]
+
+def sumMaskTerms (gm : ℕ) (w : Fin (1+3*11) → K) (j : Fin (1+3*11)) :=
+  scaled (w j) (coeffs gm j)
+
+private theorem sumMaskStep (gm : ℕ) (w : Fin (1+3*11) → K) (i : Fin 11) :
+    factorSuffix (sumMaskTerms gm w) (1+3*i.val) =
+      cubicTerms (gm+4+12*i.val) (w ⟨1+3*i.val,by omega⟩)
+        (w ⟨1+3*i.val+1,by omega⟩) (w ⟨1+3*i.val+1+1,by omega⟩) ++
+      factorSuffix (sumMaskTerms gm w) (1+3*(i.val+1)) := by
+  let j := 1+3*i.val
+  rw [factorStep _ (show j < 1+3*11 by unfold j; omega),
+    factorStep _ (show j+1 < 1+3*11 by unfold j; omega),
+    factorStep _ (show j+1+1 < 1+3*11 by unfold j; omega)]
+  simp only [cubicTerms,sumMaskTerms,coeffs,List.append_assoc,j]
+  ring_nf
+
+end
+end v13_kernel

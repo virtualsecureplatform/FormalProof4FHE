@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupTop (Top frame)
+open WhirGateWire (ordinal four)
+open WhirMultiProof (Quartic extValue)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+
+def topVector {T A : Type} {n : ℕ} (read : T → A) (v : Vec T) (len : v.val.length = n)
+    (i : Fin n) := read (v.val[i.val]'(by rw [len]; exact i.isLt))
+
+private theorem topVectorWriter {T A : Type} {n : ℕ} (read : T → A) (encode : A → Input)
+    (m : StageWrite T) (v : Vec T) (len : v.val.length = n)
+    (entry : ∀ t, Emits (m.write_stage t) (encode (read t))) :
+    Emits (V13_kernelStageWrite.write_stage m v)
+      (ordinal n ++ WhirMultiProof.array encode (topVector read v len)) := by
+  have val : (UScalar.cast .U64 v.len).val = n % 2^64 := by
+    rw [UScalar.cast_val_eq]
+    change v.val.length % (2^64) = _
+    rw [len]
+  have header := stageLengthExact _ ⟨n % 2^64,Nat.mod_lt _ (by decide)⟩ val
+  have rest := stageLoop m v (List.ofFn fun i => encode (topVector read v len i))
+    (by rw [List.length_ofFn,len]) (by
+      intro i hi
+      rw [List.getElem_ofFn]
+      exact entry _) 0#usize (Nat.zero_le _)
+  unfold Emits at rest
+  rw [WhirMultiProof.array,List.flatMap_def,List.map_ofFn]
+  exact (header.seq rest).emits
+
+structure TopShape (t : LookupTop) (n : ℕ) : Prop where
+  evals : t.evals.val.length = n
+  sums : t.sums.val.length = n
+  dens : t.dens.val.length = n
+  invs : t.invs.val.length = n
+
+def topMeaning (t : LookupTop) {n : ℕ} (h : TopShape t n) : Top n where
+  evals := topVector (arrayRep 4#usize scalarRep).read t.evals h.evals
+  sums := topVector scalarRep.read t.sums h.sums
+  dens := topVector scalarRep.read t.dens h.dens
+  invs := topVector scalarRep.read t.invs h.invs
+
+def topPayload (t : LookupTop) (v : Vec U8) := do
+  let a ← V13_kernelStageWrite.write_stage ArrayArrayU6444.Insts.V13_kernelStageWrite t.evals v
+  let b ← V13_kernelStageWrite.write_stage ArrayU644.Insts.V13_kernelStageWrite t.sums a
+  let c ← V13_kernelStageWrite.write_stage ArrayU644.Insts.V13_kernelStageWrite t.dens b
+  V13_kernelStageWrite.write_stage ArrayU644.Insts.V13_kernelStageWrite t.invs c
+
+def topData {n : ℕ} (x : Top n) :=
+  WhirLookupTop.header x ++ (WhirMultiProof.array WhirGateWire.scalar x.sums ++ WhirLookupTop.tail x)
+
+theorem topPayloadExact (t : LookupTop) {n : ℕ} (h : TopShape t n) :
+    Writes (topPayload t) (4*(ordinal n).length + 231*n) (topData (topMeaning t h)) := by
+  have ev := topVectorWriter (arrayRep 4#usize scalarRep).read four
+    ArrayArrayU6444.Insts.V13_kernelStageWrite t.evals h.evals (fun x => (gateFourBytes x).emits)
+  have vec (v : Vec Four) (len : v.val.length = n) :=
+    topVectorWriter scalarRep.read WhirGateWire.scalar ArrayU644.Insts.V13_kernelStageWrite v len
+      (fun x => (gateScalarBytes x).emits)
+  have a := vec t.sums h.sums
+  have b := vec t.dens h.dens
+  have c := vec t.invs h.invs
+  unfold Emits at ev a b c
+  have result := ev.seq (a.seq (b.seq c))
+  have len : (topData (topMeaning t h)).length = 4*(ordinal n).length + 231*n := by
+    simp only [topData,WhirLookupTop.header,WhirLookupTop.tail,List.length_append,
+      WhirMultiProof.array_len four WhirGateWire.four_size,
+      WhirMultiProof.array_len WhirGateWire.scalar WhirGateWire.scalar_size]
+    omega
+  rw [← len]
+  have emit := result.emits
+  simp only [topData,WhirLookupTop.header,WhirLookupTop.tail,topMeaning,List.append_assoc] at emit ⊢
+  exact emit
+
+end
+end v13_kernel

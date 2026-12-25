@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+open WhirForkExecution (next scalar)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSource (Rows)
+open WhirHonestFourRoots (Roots)
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+open WhirOtp (Memory)
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} {p : Parent} {z : Vec U8} {f : ForkFinish} {frames : ForkFrames}
+    {dst : Vec U8} {obs : SeedLog} {q : Claims} {bl dr : Four} {b d : Memory}
+    {x y : Built} {l r : FracResponse} {g : OracleProgram.Program Roots} {c s : ReplyTape}
+    {u : Rows} {n : ℕ}
+
+include spec layout in
+theorem claimStart (child : SenderChild fork domain w p z f frames dst obs)
+    (ready : SenderClaims b d x y l r q bl dr)
+    (base : SenderCharge (w := w) g c s u obs n) :
+    ∃ out log, gate_linear ops domain dst desc 9#usize bl dr = ok out ∧
+      SenderLinear p q.2.2 w obs out log ∧ ClaimCharge w g c s u obs log n out := by
+  obtain ⟨pre,out,log,run,wire,len,draw⟩ := linearDraw spec desc layout 9#usize profile dst bl dr
+    (by rw [child.length]; scalar_tac) (by scalar_tac)
+  rw [ready.words] at wire
+  rw [child.length] at len
+  have h := senderLinear p q.2.2 w obs dst pre child.generated wire len draw
+  exact ⟨out,log,run,h,claimCharge g c s u n base child.generated child.bound h⟩
+
+end
+end v13_kernel

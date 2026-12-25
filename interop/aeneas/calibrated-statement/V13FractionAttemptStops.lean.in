@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (ProofStages)
+noncomputable section
+
+variable {Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+  Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output : Type}
+  (f : ProofStages Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+    Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output)
+  (start : Start) (g : Gates) (buffer : Work) (folded : Fold) (mode : Mode) (ending : Round)
+  (out : Output)
+
+/-- Normal exhaustion at each fallible boundary, in evaluation order.
+These characterizations exclude exceptional Result.fail and divergence. -/
+def GateStop :=
+  f.record start = ok none ∨
+  ∃ a w, f.record start = ok (some (a,w)) ∧
+    (f.install a = ok none ∨ ∃ i, f.install a = ok (some i) ∧
+    (f.begin_gate i = ok none ∨ ∃ t, f.begin_gate i = ok (some t) ∧ f.prove t = ok none))
+
+theorem gateStopExact : control.gates f start = ok none ↔ GateStop f start := by
+  simp [control.gates,returnedBind,Option.exists,Prod.exists,GateStop]
+
+def FoldStop :=
+  f.open g buffer = ok none ∨
+  ∃ a m, f.open g buffer = ok (some (a,m)) ∧
+    (f.batch a = ok none ∨ ∃ b, f.batch a = ok (some b) ∧
+    ∃ c, f.commit_mask b = ok c ∧
+    (f.sample_eta c = ok none ∨ ∃ s, f.sample_eta c = ok (some s) ∧
+    (f.mix s = ok none ∨ ∃ r, f.mix s = ok (some r) ∧ f.first_fold r = ok none)))
+
+theorem foldStopExact : control.combine f g buffer = ok none ↔ FoldStop f g buffer := by
+  simp [control.combine,returnedBind,Option.exists,Prod.exists,FoldStop]
+
+end
+end v13_kernel

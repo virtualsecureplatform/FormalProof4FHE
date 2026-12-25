@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open work (ServiceWork RemoteWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {fuel : ℕ} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)} {w : ServiceWork} {report : RemoteWork}
+    {book : Ledger BatchState} {jrn : Journal BatchState}
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Start" => batchBegin data
+local notation "Bytes" => octets (Subtype.val data)
+
+
+open resources (ResourceWeights CappedResources)
+open journal
+variable {granted used : ℕ} {events : List PayloadStep}
+    {q : CappedResources} {rates : ResourceWeights} {quote : traffic.SessionCost}
+
+/-- Per-encoding variable cost at a prefix. A proof still in the
+client contributes to the incoming bytes through batchReceivedBase. -/
+def prefixController (n granted : ℕ) (s : BatchState) (bytes : ℕ) :=
+  11664*n + 13123*min granted (3*n+1) +
+    batchSentBase s + 4*batchReceivedBase s + 5*bytes
+
+theorem FundedBatch.prefix (h : FundedBatch n granted data full rem t book jrn events) :
+    ∃ bytes, 100140 * t.«at».slot.val ≤ bytes ∧ bytes ≤ 532009 * t.«at».slot.val ∧
+      sentBytes events = batchSentBase t + bytes ∧
+      receivedBytesCount events = batchReceivedBase t + bytes ∧
+      batchControllerCost data book.receipt events = prefixController n granted t bytes := by
+  obtain ⟨bytes,lo,hi,tx,rx⟩ := h.flow
+  have zero : (batchBegin data).«at».slot.val = 0 := rfl
+  rw [zero,Nat.mul_zero,Nat.zero_add] at lo hi
+  rw [show batchSentBase (batchBegin data) = 0 from rfl,Nat.zero_add] at tx
+  rw [show batchReceivedBase (batchBegin data) = 0 from rfl,Nat.zero_add] at rx
+  refine ⟨bytes,lo,hi,tx,rx,?_⟩
+  rw [batchControllerCost,h.input.size,h.decoded,tx,rx,batchAllowance,prefixController]
+  omega
+
+/-- Observing halt costs one more decode than completing all submissions. -/
+def finishedController (n granted bytes : ℕ) :=
+  127973*n + 5*bytes + if 3*n < granted then 13123 else 0
+
+theorem FundedBatch.cost (h : FundedBatch n granted data full rem t book jrn events)
+    (enough : 3*n ≤ granted) :
+    ∃ bytes, 100140*n ≤ bytes ∧ bytes ≤ 532009*n ∧
+      sentBytes events = 29160*n + bytes ∧ receivedBytesCount events = 11945*n + bytes ∧
+      batchControllerCost data book.receipt events = finishedController n granted bytes := by
+  obtain ⟨bytes,low,high,sent,received,cost⟩ := h.prefix
+  obtain ⟨slots,phase,_⟩ := h.finished enough
+  simp only [slots,prefixController,batchSentBase,batchReceivedBase,phase,Nat.add_zero]
+    at low high sent received cost
+  refine ⟨bytes,low,high,sent,received,cost.trans ?_⟩
+  unfold finishedController
+  split <;> omega
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirStageWeights (auxCols gateCols weights fits_append fits_scaled fits_block fits_joined)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit book)
+
+def packedStage {α : Type} (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize)
+    (root : Four) (u v : PackedWords)
+    (next : PackedWords → PackedWords → Result (Option α)) : Result (Option α) := do
+  let (true,left) ← lanes.fold_columns aux root false u | ok none
+  let (true,right) ← lanes.fold_columns gate root true v | ok none
+  next left right
+
+/-- Both folds finish before the matrix is read. This equality applies to
+any continuation, including one that exhausts its sampling fuel. -/
+theorem packedStageExact {α : Type} {n m : ℕ} (c : Circuit n m 11) (a : Memory)
+    (lin : K) (r : Fin 11 → K) (rho : K) (z : Fin 11 → K) (root : K)
+    (other : WhirStageWeights.Other)
+    (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize)
+    (u v : PackedWords) (next : PackedWords → PackedWords → Result (Option α)) :
+    let t := WhirHonestBatch.endData c a lin r rho z
+    let left := auxCols (book c) t lin
+    let right := gateCols (book c) t lin
+    let ws := weights (book c) t other lin root
+    aux.val.map sparseTerms = List.ofFn left →
+    gate.val.map sparseTerms = List.ofFn right →
+    PackWork (N := 6#usize) left aux root false u (lookupWeights (ws 0)) ∧
+    PackWork (N := 2#usize) right gate root true v (lookupWeights (ws 3)) ∧
+    packedStage aux gate (bankCell root) u v next =
+      next (lookupWeights (ws 0)) (lookupWeights (ws 3)) := by
+  intro t left right ws ha hg
+  have valid : WhirStageWeights.Valid (book c) t := WhirGateLayout.valid c _
+  have fa : ∀ j, Fits usable (left j) := by
+    refine Fin.cases ?_ (fun j => ?_)
+    · unfold left
+      rw [auxCols,Fin.cons_zero]
+      exact fits_append (fits_scaled _ (fits_block valid.j4a))
+        (fits_joined (fun i => fits_scaled _ (valid.aux i)))
+    · unfold left
+      rw [auxCols,Fin.cons_succ]
+      exact valid.pieces j
+  have fg : ∀ j, Fits usable (right j) := by
+    refine Fin.cases ?_ (fun j => ?_)
+    · unfold right
+      rw [gateCols,Fin.cons_zero]
+      exact fits_append (fits_block valid.j4g) (fits_joined (fun i => fits_scaled _ (valid.gate i)))
+    · unfold right
+      rw [gateCols,Fin.cons_succ]
+      exact valid.gateC
+  have aWork := foldColumnsExact (N := 6#usize) left aux ha fa root false u
+  have gWork := foldColumnsExact (N := 2#usize) right gate hg fg root true v
+  refine ⟨aWork,gWork,?_⟩
+  simp only [packedStage,aWork.run,gWork.run,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

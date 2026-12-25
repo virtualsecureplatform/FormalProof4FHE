@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+def ArrayMachine.inspector (m : ArrayMachine S Q A) : device.Inspect Q Trusted S :=
+  ⟨fun q k => ok (m.read q k)⟩
+
+def ServiceConfig.activePort : clock.Access (Device T) S Q (clock.Request A) :=
+  V13_kernelClockAccessSQRequest (c.deviceStorage ops) source (spongeRaw ops) p.inspector
+    p.resume.callbacks
+
+theorem ServiceConfig.activePortExact :
+    c.activePort ops source p = accessDevice c.trusted p.read (c.deviceIssue ops source p) := rfl
+
+include linked in
+theorem ServiceConfig.resumeDevice :
+    clock.run (instructionSource p.code) (c.activePort ops source p) store.device state budget =
+      carryResult (mapRun ArrayService.device)
+        (clock.run (instructionSource p.code) (accessDevice c.trusted p.read
+          (c.arrayIssue ops arr p)) store state budget) := by
+  rw [activePortExact]
+  exact (c.deviceIssueExact ops arr source linked p).run c.trusted state budget p.code p.read
+    _ _ _ store
+
+/-- The same clock port used by the native serial and indexed entry points.
+The initial prover value is a borrow of the supplied stream or bank. -/
+def ServiceConfig.runDevice := do
+  let cache ← Prepared.new StoredRecord width (some limit)
+  let client ← Client.new retained.Pair PacketWords entropy width balance
+  let d ← device.Port.new (client,cache) prover ()
+  clock.run (instructionSource p.code) (c.activePort ops source p) d state budget
+
+include linked in
+theorem ServiceConfig.runDeviceExact :
+    c.runDevice ops state limit budget prover entropy balance width source p =
+      carryResult (mapRun ArrayService.device)
+        (c.runArrays ops c.trusted state limit budget prover entropy balance width arr p) := by
+  unfold runDevice runArrays
+  apply carrySame
+  intro ca
+  apply carrySame
+  intro cl
+  rw [ArrayService.portNew,bind_tc_ok]
+  exact c.resumeDevice ops state budget arr ⟨cl,ca,prover⟩ source linked p
+end
+end v13_kernel

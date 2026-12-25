@@ -126,7 +126,7 @@ theorem suspensionRisk_le (p fuel count minimum : ℕ) (enough : minimum + count
       rw [Finset.prod_const, scalar]
       exact pow_le_pow_of_le_one (by positivity) (prEvent_le_one _) size
     · simp
-  refine ((measure_mono cover).trans (measure_iUnion_le _)).trans ((ENNReal.tsum_le_tsum per).trans ?_)
+  refine ((measure_mono cover).trans (measure_iUnion_le _)).trans ((tsum_le_tsum per).trans ?_)
   simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_finset,
     Fintype.card_fin, nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat, le_refl]
 

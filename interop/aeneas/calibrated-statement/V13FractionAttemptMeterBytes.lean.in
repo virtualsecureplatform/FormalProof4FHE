@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+def chargedBytes :
+    Charged (unitLimit .coset) (Vec U8 × Array U8 n) :=
+  .after (lift (UScalar.cast .U64 n)) fun i =>
+  .after (lift (core.num.U64.to_le_bytes i)) fun a =>
+  .after (whir_absorb post 2#u8 label a) fun pending =>
+    (Charged.single .coset (eng.challenge.bytes n eng.domain pending.deref)
+      (fun _ => .coset pending.val.length n.val)
+      (fun _ _ => ⟨⟨pending.property,fits⟩,rfl⟩)).endWith fun bytes => do
+        let v ← whir_absorb pending 3#u8 label bytes
+        ok (v,bytes)
+
+theorem chargedBytesRun :
+    (chargedBytes eng n fits post label).run =
+      whir_bytes n eng.challenge eng.domain post label := rfl
+
+def chargedQueries : Charged (unitLimit .coset) (Vec U8 × Array U8 n) :=
+  .after (stage_length (Vec.new U8) id) fun encoded =>
+  .after (stage_frame
+      (Array.make 17#usize [
+        87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 80#u8, 111#u8, 87#u8, 32#u8, 110#u8,
+        111#u8, 110#u8, 99#u8, 101#u8, 32#u8, 118#u8, 49#u8
+        ]) encoded.deref) fun v =>
+  .after (Vec.extend_from_slice core.clone.CloneU8 post v.deref) fun post1 =>
+    chargedBytes eng n fits post1
+      (Array.make 21#usize [
+      87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 99#u8, 111#u8, 115#u8, 101#u8, 116#u8,
+      32#u8, 113#u8, 117#u8, 101#u8, 114#u8, 105#u8, 101#u8, 115#u8, 32#u8,
+      118#u8, 49#u8
+      ])
+
+theorem chargedQueriesRun :
+    (chargedQueries eng n fits post id).run =
+      whir_queries n eng.challenge eng.domain post id := rfl
+
+def chargedIndices : Charged (unitLimit .coset) (Option (Vec U8 × Array Usize m)) :=
+  (chargedQueries eng n fits post id).endWith fun (buf,x) => do
+    let some ls ← whir_positions m x mask | ok none
+    return some (buf,ls)
+
+theorem chargedIndicesRun :
+    (chargedIndices eng n fits post id m mask).run = packedIndices eng n m mask post id := rfl
+end
+end v13_kernel

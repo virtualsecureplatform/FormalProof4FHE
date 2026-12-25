@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Slot" => ServiceConfig.id c (LocalTry.index job)
+local notation "Salt" => LocalTry.salt job
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+local notation "PairAt" => LocalTry.pair job
+local notation "Registered" => LocalTry.packet job
+local notation "World" => miningTape c job
+local notation "Driver" => reuseDriver Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Oracles" => packetEvents Trusted PairAt v World Registered
+local notation "Run" => reusePacket Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Begin" => recordSource Trusted PairAt
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst Registered))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst Registered)))) v Built Cpu World (Prod.snd Registered) tmp
+local notation "Emit" => publishStored World tmp Slot Salt
+
+section
+variable (job v)
+
+def AttemptOutcome : Option Published → Prop
+  | none => ProofStop Driver Oracles
+  | some out => GuardedIssue World tmp dst Begin Emit Oracles out
+
+theorem attemptOutcomeExact (result : Option Published) :
+    Run = ok result ↔ AttemptOutcome c tmp dst job v result := by
+  cases result with
+  | none => exact reuseExhausted ..
+  | some r => exact guardedDriverExact World tmp dst Begin Emit Oracles r
+end
+
+/-- The exact sampled buffer supplies the private pads to the driver
+using this slot, packet and online domain. The sampler can itself
+return empty before the online stages. -/
+def SampledAttempt (job : LocalTry n) : Option ProofCoins → Prop
+  | none => job.result = none
+  | some x => AttemptOutcome c tmp dst job (ProofCoins.asPads x) job.result
+
+def AttemptWords (a : R) (job : LocalTry n) (xs : List PrivateChunk) (b : R) :=
+  ∃ coins, SampledCoins m a xs b coins ∧ SampledAttempt c tmp dst job coins
+
+theorem AttemptWords.took (h : AttemptWords c tmp dst m a job xs b) :
+    TookWords m a job xs b := by
+  obtain ⟨v,draw,path⟩ := h
+  exact ⟨v,draw,fun eq => by subst v; exact path⟩
+
+end
+end v13_kernel

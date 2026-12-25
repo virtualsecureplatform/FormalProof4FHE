@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R P D Q V : Type} (small : n ≤ Usize.max) (bank : Fin n → R)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+
+variable {K : Type} (f : control.ProvingKey K R P D Q V)
+    (key : K) (pair : P) (salt : Bytes32) (packet : D)
+local notation "Seeds" => rngBank small bank
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+local notation "Try" => control.indexed f key Seeds idx pair salt packet
+
+theorem bankOutside (outside : n ≤ idx.val) : Try = ok (none,Seeds) := by
+  by_cases same : UScalar.cast UScalarTy.U64 Pos = idx
+  · have high : Pos ≥ (Seeds).len := by
+      have eq := congrArg UScalar.val same
+      rw [UScalar.cast_val_eq] at eq
+      change (Seeds).len.val ≤ (Pos).val
+      rw [bankLength]
+      exact outside.trans (eq.ge.trans (Nat.mod_le _ _))
+    simp only [control.indexed,lift,bind_tc_ok,same,bne_self_eq_false,Bool.false_eq_true,
+      ite_false,ite_eq_left high]
+  · have diff : (UScalar.cast UScalarTy.U64 Pos != idx) = true := bne_iff_ne.mpr same
+    simp only [control.indexed,lift,bind_tc_ok,diff,ite_true]
+
+include hi in
+theorem bankRun (result : Option (Q × V)) (after : R)
+    (exec : f.produce key (bank i) idx pair salt packet = ok (result,after)) :
+    Try = ok (result,rngBank small (Function.update bank i after)) := by
+  have pos := bankPosition small i idx hi
+  have same : UScalar.cast UScalarTy.U64 Pos = idx := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq,pos,← hi]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  have low : ¬Pos ≥ (Seeds).len := by
+    change ¬ (Pos).val ≥ (Seeds).len.val
+    rw [bankLength,pos]
+    exact Nat.not_le.mpr i.isLt
+  simp only [control.indexed,lift,bind_tc_ok,same,bne_self_eq_false,Bool.false_eq_true,
+    ite_false,ite_eq_right low,Slice.index_mut_usize,bankRead small bank i idx hi,exec,
+    bankSet small bank i idx hi]
+
+end
+end v13_kernel

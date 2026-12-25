@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleWhirCubicDraw :
+    whir_cubic_draw live d =
+      whir_cubic_draw gameXof w := by
+  funext
+  simp only [whir_cubic_draw, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleWhirCubicsLoopBody {M : Type} (WhirFieldInst : WhirField M) :
+    whir_cubics_loop.body live WhirFieldInst d =
+      whir_cubics_loop.body gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_cubics_loop.body, oracleWhirCubicDraw streamLaw]
+
+include streamLaw in
+theorem oracleWhirCubicsLoop {M : Type} (WhirFieldInst : WhirField M) :
+    whir_cubics_loop live WhirFieldInst d =
+      whir_cubics_loop gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_cubics_loop, oracleWhirCubicsLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleWhirCubics {M : Type} (WhirFieldInst : WhirField M) :
+    whir_cubics live WhirFieldInst d =
+      whir_cubics gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_cubics, oracleWhirCubicsLoop streamLaw]
+
+include streamLaw in
+theorem oracleWhirGate {M : Type} (WhirFieldInst : WhirField M) :
+    whir_gate live WhirFieldInst d =
+      whir_gate gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_gate, oracleGateSeeds streamLaw, oracleWhirCubics streamLaw]
+
+include streamLaw in
+theorem oracleGateFold :
+    gate_fold live d =
+      gate_fold gameXof w := by
+  funext
+  simp only [gate_fold, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleGateBeta :
+    gate_beta live d =
+      gate_beta gameXof w := by
+  funext
+  simp only [gate_beta, streamLaw.scalarGame]
+
+include streamLaw forkLaw in
+theorem oracleWhirBatch {M : Type} (WhirFieldInst : WhirField M) :
+    whir_batch live fork WhirFieldInst d =
+      whir_batch gameXof gameFork WhirFieldInst w := by
+  funext
+  simp only [whir_batch, oracleForkChild forkLaw, oracleGateLinear streamLaw,
+    oracleWhirGate streamLaw, oracleGateFold streamLaw, oracleGateBeta streamLaw]
+
+end
+end v13_kernel

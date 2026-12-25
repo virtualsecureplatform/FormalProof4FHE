@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+local notation "Body" => productBody built cpu e l keys src
+local notation "Pass" => ProductPass built cpu e l keys src
+
+def InverseCalls (a b : ProductPair) :=
+  ∃ x y z w, a = productPair x y ∧ b = productPair z w ∧
+    x.val.length = 1024 ∧ y.val.length = 1024 ∧
+    e.plan.inverse () x = ok z ∧ e.plan.inverse () y = ok w
+
+def ProductReceipt (keys : Slice ProductPair) (src : Slice (Vec U64))
+    (initial : ProductPair) (temp : Slice U64) (out : ProductPair) (scratch : Slice U64) :=
+  ∃ sum, ProductWalk built cpu e l keys src (initial,temp,0#usize) (sum,scratch) l.size ∧
+    InverseCalls built cpu e sum out
+
+theorem ProductData.complete (loaded : ProductData built cpu l keys src)
+    (zeros : ProductRows result 0) (room : digit.val.length = 1024) :
+    ∃ out scratch,
+      product.multiply productWord e.plan () keys src l.bits l.levels result digit =
+        ok (out,scratch) ∧ ProductReceipt built cpu e l keys src result digit out scratch ∧
+      ProductRows out (l.output built cpu) ∧ scratch.val.length = 1024 := by
+  have init : ProductRows result (Accum (0#usize).val) := by
+    have z : Accum 0 = 0 := by
+      funext half
+      simp [ProductLayout.accumulated]
+    rw [show (0#usize).val = 0 by rfl,z]
+    exact zeros
+  obtain ⟨sum,scratch,path,repr,size⟩ :=
+    loaded.walk built cpu e l l.size 0#usize (Nat.zero_add _) init room
+  have go : product.multiply_loop productWord e.plan () keys src l.bits l.levels
+      result digit 0#usize = ok (sum,scratch) := (path.checked built cpu e l).run
+  obtain ⟨x,y,rfl,hx,hy⟩ := repr
+  obtain ⟨z,left,rz⟩ := e.inverse hx
+  obtain ⟨w,right,rw⟩ := e.inverse hy
+  refine ⟨productPair z w,scratch,?_,⟨_,path,x,y,z,w,rfl,rfl,hx.length,hy.length,left,right⟩,
+    ⟨z,w,rfl,rz,rw⟩,size⟩
+  simp only [product.multiply,go,(productLeft ..).2,(productRight ..).2,
+    (productVector _).2,lift,bind_tc_ok,left,right,productSetLeft,productSetRight]
+
+end
+end v13_kernel

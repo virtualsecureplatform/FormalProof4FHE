@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+open journal (Journal)
+open ledger (Ledger)
+variable (feed : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+    (wire : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → ArrayPort T)
+    (sources : ∀ {A B : Type} (f : xof.Sponge A B) (spec : SpongeSpec f c.x.2),
+      CorrespondingSource (feed f spec) (wire f spec))
+    {coins : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (width : Usize) (size : width.val = n) (encoded : batch_client.width input = ok (some width))
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (extra : List Bytes32)
+local notation "Coverage" => BatchCoverage key Q inspect c maker seq tmp dst m which first embed
+  input feed b prv
+local notation "Entropy" => saltStream seq ++ extra
+local notation "Initial" => freshDevice 0#u64 prv (Entropy) b width
+local notation "Port" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  (feed ops spec) (spongeRaw ops)
+local notation "Well" => CanonicalBatch n input ∧ batchDebitPerPair * n ≤ b.val
+local notation "Client" => liftInstruction (batchDecode Q) inspect
+
+
+open journal
+variable {bank : Option Usize} {asks : List U128}
+local notation "Horizon" => sessionHorizon (requestedFuel asks)
+
+/-- Public execution and prices use the same returned state, work log
+and resource snapshot. Prices exist even for interrupted or rejected
+batches. The exact completion formula is conditional on canonical
+records, sufficient credits and enough instructions. -/
+def PricedBatch (last : BatchState) (y : Sessions n) (b rem : U128) (prv final : T)
+    (history : List (MachineEntry n BatchState)) (closed : Bool) (w : ServiceWork)
+    (report : RemoteWork) (width : Usize) (extra : List Bytes32) (bank : Option Usize)
+    (asks : List U128) : Prop :=
+  let entropy := saltStream seq ++ extra
+  let mem := (D).liveMemory y (tickets c.small (tried y) 0#u64 final) (rest ++ extra)
+    ⟨rem,closed,w⟩
+  let initial := freshDevice 0#u64 prv entropy b width
+  let out := (savedMemory 0#u64 mem).owners.direct.arrays.device
+  let reply := resumeAt closed last
+  let work := machineCharge Bytes history 0 0
+  ∃! j, c.batchJournal ops prv entropy b source input (Ntt) fft scratch asks blind switch
+      inspect bank = ok (some (.Ready (some (j,out)))) ∧
+    j.state = ok reply ∧
+    ∃ book, JournalViews input book j ∧ AtHorizon (requestedFuel asks) book ∧
+      book.receipt.ticks.toCounts = billTicks Ticks.zero history 0 0 ∧
+      ∃! q, deviceSnapshot out = ok (some q) ∧ q.slots = width ∧ q.remote = report ∧
+        ∃ payload events finish checks, embed finish = final ∧
+          c.auditHost maker (clockedSchedule key Impl budget.val) history.length Start
+            (c.liveMemory Fresh (tickets c.small (fun _ => false) 0#u64 prv) entropy
+              ⟨b,false,emptyMeter⟩) = ok ((last,mem),checks) ∧
+          c.PortReport ops Start budget reply source P initial out book.receipt payload ∧
+          CalibratedMeasurement input work w report book.receipt payload ∧
+          ReachedUsage c tmp dst m which ops spec checks first finish events
+            (savedMemory 0#u64 mem).owners.view q ∧
+          BatchVolumeLimit payload ∧
+          (CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val →
+            closed = false ∧ FundedBatch n (requestedFuel asks) input b rem last book j payload) ∧
+          ∀ rates : ResourceWeights,
+            BatchPrices input book.receipt payload q rates
+              (batchControllerUsed Q inspect input book.receipt payload (Bound) budget.val initial reply) ∧
+            ∃! quote, JournalABatchState.batch_session j q rates = ok (some quote) ∧
+                BatchSessionPrice input book.receipt payload q rates quote ∧
+                DispatchUsage c tmp dst m which ops spec checks first finish events
+                  (savedMemory 0#u64 mem).owners.view q rates quote ∧
+                (CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val →
+                  3*n ≤ requestedFuel asks → ∃! bytes,
+                    FinishedPrice n (requestedFuel asks) bytes book j q rates quote)
+end
+end v13_kernel

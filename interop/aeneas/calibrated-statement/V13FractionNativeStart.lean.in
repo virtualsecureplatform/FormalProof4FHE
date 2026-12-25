@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+variable (a : ActiveRows) (x y : Built) (bl dr : Four) (r : LinearWords)
+
+def columnsAt : RecordedClaims :=
+  ⟨a, shortWeights x.1 1534#usize, shortWeights y.1 255#usize,bl,dr⟩
+
+set_option maxRecDepth 4096 in
+theorem startRecordedExact (child : Vec U8) (q : Claims)
+    (fork : fork_child (E).fork (E).domain a.data.pre a.finish (gameFrames profile) = ok child)
+    (claims : SenderClaims a.data.second a.data.third x y a.data.l a.data.r q bl dr)
+    (linear : gate_linear (E).live (E).domain child (E).desc 9#usize bl dr = ok (some r)) :
+    startRecorded w tmp a = ok (some (columnsAt a x y bl dr,r)) := by
+  have pair : lanes.lookup_claims (a.words 1) (a.words 2) (shortWeights x.1 1534#usize)
+      (shortWeights y.1 255#usize) = ok (Array.make 2#usize [bl,dr]) := claims.pair
+  have fst : shortPair (Array.make 2#usize [bl,dr]) 0 = bl := rfl
+  have snd : shortPair (Array.make 2#usize [bl,dr]) 1 = dr := rfl
+  simp only [startRecorded,fork,bind_tc_ok,claims.groups.columns,pair,fst,snd,linear]
+  rfl
+
+end
+end v13_kernel

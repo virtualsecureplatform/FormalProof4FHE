@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable (tables : Slice T)
+    (pairs : Vec (Four × Four)) (groups : Vec G) (i : Usize)
+
+def chargedTables :
+    Charged (tables.len.val • tableLimit attempts) (Option (TablesAnswer G)) :=
+  Charged.repeatLoop _ _ (debitTablesRank live test d desc fuel cap attempts tables)
+    (input,Vec.with_capacity _ tables.len,Vec.with_capacity _ tables.len,0#usize,0#usize)
+
+theorem chargedTablesRun :
+    (chargedTables live test d desc fuel cap input attempts tables).run =
+      live_tables live test d input desc fuel attempts tables := by
+  unfold live_tables live_tables_loop
+  let start : TablesProgress G :=
+    (input,Vec.with_capacity _ tables.len,Vec.with_capacity _ tables.len,0#usize,0#usize)
+  change loop (fun x => (debitTable live test d desc fuel cap attempts tables x).run)
+    start = _
+  apply congrArg (fun body => loop body start)
+  funext ⟨buf,qs,gs,n,j⟩
+  exact debitTableRun _ _ _ _ _ _ _ _ _ _ _ _ _
+
+end
+end v13_kernel

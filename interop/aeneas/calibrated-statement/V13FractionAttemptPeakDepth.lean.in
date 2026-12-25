@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+variable {start : ℕ}
+variable (last : Bool) (retained : Vec Four) (i : Usize) (mu : Four)
+local notation "Steps" => layerCharges e cap writer
+def layerBytes : ℕ → ℕ
+  | 0 => 24200
+  | i+1 => layerBytes i + 1600 + 1600*(i+1) + 4000
+
+theorem layerBytesMono : Monotone layerBytes :=
+  monotone_nat_of_le_succ fun i => by rw [layerBytes]; omega
+
+theorem layerBytesCap (n : ℕ) (le : n ≤ 20) : layerBytes n ≤ 472200 :=
+  layerBytesMono le
+
+def layerRoom (s : LayerCursor (OnlineLayers FracCursor W)) :=
+  s.2.2.2.val ≤ 20 ∧ LayerSpace s.1 (layerBytes s.2.2.2.val)
+
+def layerDoneRoom (x : LayerDone (OnlineLayers FracCursor W)) :=
+  LayerSpace x.2 472200
+
+theorem inputAtDepth (ready : LayerSpace src (layerBytes i.val)) (k : Usize)
+    (advance : k.val = i.val + 1) (le : k.val ≤ 20) :
+    InputSpec (chargedAtDepth Steps depth src retained k) 500000
+      (ContinueSpec layerRoom layerDoneRoom) := by
+  have fits := layerBytesCap k.val le
+  have size : layerBytes k.val = layerBytes i.val + 1600 + 1600*k.val + 4000 := by
+    rw [advance,layerBytes]
+  rw [size] at fits
+  unfold chargedAtDepth
+  apply InputSpec.step (inputAlphaLayer e cap writer src k ready (by omega))
+  rintro ⟨_|x,entered⟩ _ first
+  · refine ⟨fun run => ?_⟩
+    cases run
+    exact ⟨[],rfl,Nat.zero_le _,first.1.trans (by omega),first.2⟩
+  dsimp only [Charged.optionAt]
+  apply InputSpec.step (inputInner e cap writer entered k _ retained first (by omega))
+  rintro ⟨_|rows,post⟩ _ second
+  · refine ⟨fun run => ?_⟩
+    cases run
+    exact ⟨[],rfl,Nat.zero_le _,second.1.trans (by omega),second.2⟩
+  dsimp only [Charged.optionAt]
+  apply InputSpec.finish (inputMuLayer e cap writer post k second (by omega))
+  rintro ⟨_|mu,final⟩ _ done out eq <;> cases eq
+  · exact ⟨done.1.trans fits,done.2⟩
+  exact ⟨le,by change LayerSpace final (layerBytes k.val); rw [size]; exact done⟩
+end
+end v13_kernel

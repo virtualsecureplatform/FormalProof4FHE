@@ -1,0 +1,1107 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+private def bitWord : (n : ℕ) → (Fin n → Bool) → BitVec n
+  | 0, _ => 0
+  | n+1, f => (bitWord n (Fin.tail f)).concat (f 0)
+
+private theorem bitWordRead (n : ℕ) (f : Fin n → Bool) (i : Fin n) :
+    (bitWord n f).getLsbD i.val = f i := by
+  induction n with
+  | zero => exact Fin.elim0 i
+  | succ n ih =>
+    cases i using Fin.cases with
+    | zero => exact BitVec.getLsbD_concat_zero
+    | succ j =>
+      rw [bitWord,Fin.val_succ,BitVec.getLsbD_concat_succ]
+      exact ih (Fin.tail f) j
+
+def packFlags (f : WhirClaimWords.Flags) : U16 :=
+  ⟨bitWord 16 (fun i => f ⟨i.val/4,by omega⟩ ⟨i.val%4,by omega⟩)⟩
+
+def readFlags (x : U16) : WhirClaimWords.Flags :=
+  fun i j => x.bv.getLsbD (4*i.val+j.val)
+
+theorem flagsExact (f : WhirClaimWords.Flags) : readFlags (packFlags f) = f := by
+  funext i j
+  let k : Fin 16 := ⟨4*i.val+j.val,by omega⟩
+  have a : k.val/4 = i.val := by unfold k; dsimp; omega
+  have b : k.val%4 = j.val := by unfold k; dsimp; omega
+  unfold readFlags packFlags
+  rw [bitWordRead _ _ k]
+  exact congrArg₂ f (Fin.ext a) (Fin.ext b)
+
+theorem flagsRepack (x : U16) : packFlags (readFlags x) = x := by
+  apply UScalar.eq_of_val_eq
+  change (bitWord 16 _).toNat = x.bv.toNat
+  apply congrArg BitVec.toNat
+  apply BitVec.eq_of_getLsbD_eq
+  intro i h
+  rw [bitWordRead _ _ ⟨i,h⟩]
+  change x.bv.getLsbD (4*(i/4)+i%4) = _
+  rw [Nat.div_add_mod]
+
+theorem flagExact (x : U16) (i j : Usize) (a : i.val < 4) (b : j.val < 4) :
+    body.flag x i j = ok (readFlags x ⟨i.val,a⟩ ⟨j.val,b⟩) := by
+  have lim : 16 ≤ Usize.max := by scalar_tac
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 4#usize) (y := i) (by change 4 * i.val ≤ _; omega))
+  change r.val = 4 * i.val at vr
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.add_spec (x := r) (y := j) (by omega))
+  obtain ⟨t,et,vt⟩ := WP.spec_imp_exists (U16.ShiftRight_spec (x := x) (y := s) (by omega))
+  simp only [body.flag,ite_eq_left (show i < 4#usize from a),ite_eq_left (show j < 4#usize from b),
+    er,es,et,bind_tc_ok]
+  have ht : t.bv = x.bv >>> (4*i.val+j.val) := by rw [← vr,← vs]; exact vt.2
+  have bit : ((t &&& 1#u16) != 0#u16) = t.bv.getLsbD 0 := by
+    have aux (z : BitVec 16) : ((z &&& 1#16) != 0#16) = z.getLsbD 0 := by
+      have clear : z.getLsbD 0 = false ↔ (z.toNat &&& 1) = 0 := by
+        simp [BitVec.getLsbD,Nat.testBit,Nat.and_comm]
+      have eq : z &&& 1#16 = 0#16 ↔ (z.toNat &&& 1) = 0 := by
+        rw [← BitVec.toNat_inj,BitVec.toNat_and]
+        rfl
+      by_cases h : z &&& 1#16 = 0#16
+      · rw [clear.mpr (eq.mp h),h]; rfl
+      · have bit := mt clear.mp (mt eq.mpr h)
+        cases e : z.getLsbD 0 with
+        | false => exact (bit e).elim
+        | true => exact bne_iff_ne.mpr h
+    exact aux t.bv
+  change ok ((t &&& 1#u16) != 0#u16) = _
+  rw [bit,ht,BitVec.getLsbD_ushiftRight]
+  simp [readFlags]
+
+private def getArray {n : Usize} {A B : Type} (f : B → A) (x : Array B n) (i : Fin n.val) :=
+  f (x.val[i.val]'(by rw [Array.length_eq]; exact i.isLt))
+
+/-- A data representation with a proof of the physical storage limits.
+The proof argument prevents truncation or an unchecked fallback on oversized lists. -/
+structure Representation (A B : Type) where
+  fits : A → Prop
+  read : B → A
+  write : (a : A) → fits a → B
+  bounded : ∀ b, fits (read b)
+  decode : ∀ a h, read (write a h) = a
+  encode : ∀ b, write (read b) (bounded b) = b
+
+variable {A B : Type}
+
+def fixedRep (f : A → B) (g : B → A) (l : ∀ a, g (f a) = a) (r : ∀ b, f (g b) = b) :
+    Representation A B :=
+  ⟨fun _ => True,g,fun a _ => f a,fun _ => trivial,fun a _ => l a,r⟩
+
+def arrayRep (n : Usize) (c : Representation A B) :
+    Representation (Fin n.val → A) (Array B n) where
+  fits x := ∀ i, c.fits (x i)
+  read := getArray c.read
+  write x h := ⟨List.ofFn (fun i => c.write (x i) (h i)),by rw [List.length_ofFn]⟩
+  bounded _ _ := c.bounded _
+  decode x h := by
+    funext i
+    simp only [getArray,List.getElem_ofFn,c.decode]
+  encode x := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · simp only [List.length_ofFn,Array.length_eq]
+    · intro i _ _
+      simp only [List.getElem_ofFn,getArray,c.encode]
+
+def vectorRep (c : Representation A B) : Representation (List A) (Vec B) where
+  fits xs := xs.length ≤ Usize.max ∧ ∀ a ∈ xs, c.fits a
+  read x := x.val.map c.read
+  write xs h := ⟨xs.attach.map (fun a => c.write a.val (h.2 _ a.property)),by
+    rw [List.length_map,List.length_attach]; exact h.1⟩
+  bounded x := by
+    refine ⟨by rw [List.length_map]; exact x.property,?_⟩
+    intro a ha
+    obtain ⟨b,_,rfl⟩ := List.mem_map.mp ha
+    exact c.bounded b
+  decode xs h := by
+    simp only [List.map_map,Function.comp_def,c.decode]
+    apply List.ext_getElem
+    · simp only [List.length_map,List.length_attach]
+    · intro i _ _
+      simp only [List.getElem_map,List.getElem_attach]
+  encode x := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · simp only [List.length_map,List.length_attach]
+    · intro i _ _
+      simp only [List.getElem_map,List.getElem_attach,c.encode]
+
+def rawRep : Representation WhirMultiProof.Raw U64 :=
+  fixedRep (fun x => ⟨BitVec.ofFin x⟩) (fun y => y.bv.toFin) (fun _ => rfl) (fun _ => rfl)
+
+def indexRep : Representation (Fin (2^32)) U32 :=
+  fixedRep (fun x => ⟨BitVec.ofFin x⟩) (fun y => y.bv.toFin) (fun _ => rfl) (fun _ => rfl)
+
+def byteRep : Representation InputIndexedOracle.Byte U8 :=
+  fixedRep (fun x => ⟨BitVec.ofFin x⟩) (fun y => y.bv.toFin) (fun _ => rfl) (fun _ => rfl)
+
+def hashRep := arrayRep 64#usize byteRep
+def scalarRep := arrayRep 4#usize rawRep
+def polyRep := arrayRep 3#usize scalarRep
+def fourRep := arrayRep 4#usize scalarRep
+def flagsRep := fixedRep packFlags readFlags flagsExact flagsRepack
+
+private def widthRep (k : ℕ) (n : Usize) (len : n.val = 2^k) :
+    Representation (Fin (2^k) → WhirMultiProof.Quartic) (Array (Array U64 4#usize) n) :=
+  len ▸ arrayRep n scalarRep
+
+private def terminalRep :
+    Representation (Fin 1 → WhirPublicRounds.Poly) (Array (Array U64 4#usize) 3#usize) where
+  fits x := polyRep.fits (x 0)
+  read x _ := polyRep.read x
+  write x h := polyRep.write (x 0) h
+  bounded x := polyRep.bounded x
+  decode x h := by
+    funext i
+    exact (polyRep.decode (x 0) h).trans (congrArg x (Subsingleton.elim _ _))
+  encode x := polyRep.encode x
+
+def gateRep :
+    Representation (WhirForkExecution.Gate 11) body.Gate where
+  fits x :=
+    scalarRep.fits x.y ∧
+    (arrayRep 11#usize fourRep).fits x.polys ∧
+    fourRep.fits x.sent
+  read x := ⟨scalarRep.read x.y,
+    (arrayRep 11#usize fourRep).read x.polys,
+    fourRep.read x.sent⟩
+  write x h := {
+    y := scalarRep.write x.y h.1
+    polys := (arrayRep 11#usize fourRep).write x.polys h.2.1
+    sent := fourRep.write x.sent h.2.2 }
+  bounded x := ⟨scalarRep.bounded x.y,
+    (arrayRep 11#usize fourRep).bounded x.polys,
+    fourRep.bounded x.sent⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.y,x.polys,x.sent⟩ : (WhirForkExecution.Gate 11))) ?_ rfl
+    congr 1
+    · exact scalarRep.decode x.y h.1
+    · exact (arrayRep 11#usize fourRep).decode x.polys h.2.1
+    · exact fourRep.decode x.sent h.2.2
+  encode x := by simp only [Representation.encode]
+
+def descriptorRep :
+    Representation WhirMultiProof.Descriptor body.Descriptor where
+  fits x :=
+    hashRep.fits x.tree ∧
+    indexRep.fits x.slot ∧
+    indexRep.fits x.count
+  read x := ⟨hashRep.read x.tree,
+    indexRep.read x.slot,
+    indexRep.read x.count⟩
+  write x h := {
+    tree := hashRep.write x.tree h.1
+    slot := indexRep.write x.slot h.2.1
+    count := indexRep.write x.count h.2.2 }
+  bounded x := ⟨hashRep.bounded x.tree,
+    indexRep.bounded x.slot,
+    indexRep.bounded x.count⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.tree,x.slot,x.count⟩ : WhirMultiProof.Descriptor)) ?_ rfl
+    congr 1
+    · exact hashRep.decode x.tree h.1
+  encode x := by simp only [Representation.encode]
+
+def stageRep (n : Usize) :
+    Representation (WhirProofLoop.Stage n.val) (body.Stage n) where
+  fits x :=
+    (arrayRep n polyRep).fits x.checks ∧
+    hashRep.fits x.msg.nextRoot ∧
+    scalarRep.fits x.msg.ood ∧
+    rawRep.fits x.msg.nonce
+  read x := ⟨(arrayRep n polyRep).read x.checks,
+    ⟨hashRep.read x.next_root,scalarRep.read x.ood,rawRep.read x.nonce⟩⟩
+  write x h := {
+    checks := (arrayRep n polyRep).write x.checks h.1
+    next_root := hashRep.write x.msg.nextRoot h.2.1
+    ood := scalarRep.write x.msg.ood h.2.2.1
+    nonce := rawRep.write x.msg.nonce h.2.2.2 }
+  bounded x := ⟨(arrayRep n polyRep).bounded x.checks,
+    hashRep.bounded x.next_root,
+    scalarRep.bounded x.ood,
+    rawRep.bounded x.nonce⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.checks,⟨x.msg.nextRoot,x.msg.ood,x.msg.nonce⟩⟩ : (WhirProofLoop.Stage n.val))) ?_ rfl
+    congr 1
+    · exact (arrayRep n polyRep).decode x.checks h.1
+    · congr 1
+      · exact hashRep.decode x.msg.nextRoot h.2.1
+      · exact scalarRep.decode x.msg.ood h.2.2.1
+  encode x := by simp only [Representation.encode]
+
+def baseRep :
+    Representation WhirProofProgram.Base body.Base where
+  fits x :=
+    (arrayRep 4#usize (vectorRep scalarRep)).fits x.rows ∧
+    (vectorRep (arrayRep 16#usize rawRep)).fits x.masks ∧
+    (vectorRep (vectorRep hashRep)).fits x.paths ∧
+    (vectorRep hashRep).fits x.maskPath
+  read x := ⟨(arrayRep 4#usize (vectorRep scalarRep)).read x.rows,
+    (vectorRep (arrayRep 16#usize rawRep)).read x.masks,
+    (vectorRep (vectorRep hashRep)).read x.paths,
+    (vectorRep hashRep).read x.mask_path⟩
+  write x h := {
+    rows := (arrayRep 4#usize (vectorRep scalarRep)).write x.rows h.1
+    masks := (vectorRep (arrayRep 16#usize rawRep)).write x.masks h.2.1
+    paths := (vectorRep (vectorRep hashRep)).write x.paths h.2.2.1
+    mask_path := (vectorRep hashRep).write x.maskPath h.2.2.2 }
+  bounded x := ⟨(arrayRep 4#usize (vectorRep scalarRep)).bounded x.rows,
+    (vectorRep (arrayRep 16#usize rawRep)).bounded x.masks,
+    (vectorRep (vectorRep hashRep)).bounded x.paths,
+    (vectorRep hashRep).bounded x.mask_path⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.rows,x.masks,x.paths,x.maskPath⟩ : WhirProofProgram.Base)) ?_ rfl
+    congr 1
+    · exact (arrayRep 4#usize (vectorRep scalarRep)).decode x.rows h.1
+    · exact (vectorRep (arrayRep 16#usize rawRep)).decode x.masks h.2.1
+    · exact (vectorRep (vectorRep hashRep)).decode x.paths h.2.2.1
+    · exact (vectorRep hashRep).decode x.maskPath h.2.2.2
+  encode x := by simp only [Representation.encode]
+
+def openingRep (k : ℕ) (n : Usize) (len : n.val = 2^k) :
+    Representation (WhirProofRounds.Opening k) (body.Opening n) where
+  fits x :=
+    (vectorRep (widthRep k n len)).fits x.blocks ∧
+    (vectorRep hashRep).fits x.path
+  read x := ⟨(vectorRep (widthRep k n len)).read x.blocks,
+    (vectorRep hashRep).read x.path⟩
+  write x h := {
+    blocks := (vectorRep (widthRep k n len)).write x.blocks h.1
+    path := (vectorRep hashRep).write x.path h.2 }
+  bounded x := ⟨(vectorRep (widthRep k n len)).bounded x.blocks,
+    (vectorRep hashRep).bounded x.path⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.blocks,x.path⟩ : (WhirProofRounds.Opening k))) ?_ rfl
+    congr 1
+    · exact (vectorRep (widthRep k n len)).decode x.blocks h.1
+    · exact (vectorRep hashRep).decode x.path h.2
+  encode x := by simp only [Representation.encode]
+
+def finalRep :
+    Representation WhirProofRounds.Final body.Final where
+  fits x :=
+    (arrayRep 64#usize scalarRep).fits x.poly ∧
+    rawRep.fits x.nonce ∧
+    (openingRep 1 2#usize rfl).fits x.opening
+  read x := ⟨(arrayRep 64#usize scalarRep).read x.poly,
+    rawRep.read x.nonce,
+    (openingRep 1 2#usize rfl).read x.opening⟩
+  write x h := {
+    poly := (arrayRep 64#usize scalarRep).write x.poly h.1
+    nonce := rawRep.write x.nonce h.2.1
+    opening := (openingRep 1 2#usize rfl).write x.opening h.2.2 }
+  bounded x := ⟨(arrayRep 64#usize scalarRep).bounded x.poly,
+    rawRep.bounded x.nonce,
+    (openingRep 1 2#usize rfl).bounded x.opening⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.poly,x.nonce,x.opening⟩ : WhirProofRounds.Final)) ?_ rfl
+    congr 1
+    · exact (arrayRep 64#usize scalarRep).decode x.poly h.1
+    · exact (openingRep 1 2#usize rfl).decode x.opening h.2.2
+  encode x := by simp only [Representation.encode]
+
+def proofRep :
+    Representation WhirProofLoop.Proof body.Proof where
+  fits x :=
+    (stageRep 2#usize).fits x.initial ∧
+    (stageRep 3#usize).fits x.second ∧
+    (stageRep 3#usize).fits x.third ∧
+    terminalRep.fits x.terminal ∧
+    baseRep.fits x.firstPath ∧
+    (openingRep 3 8#usize rfl).fits x.secondPath ∧
+    (openingRep 3 8#usize rfl).fits x.thirdPath ∧
+    finalRep.fits x.final
+  read x := ⟨(stageRep 2#usize).read x.initial,
+    (stageRep 3#usize).read x.second,
+    (stageRep 3#usize).read x.third,
+    terminalRep.read x.terminal,
+    baseRep.read x.first_path,
+    (openingRep 3 8#usize rfl).read x.second_path,
+    (openingRep 3 8#usize rfl).read x.third_path,
+    finalRep.read x.last⟩
+  write x h := {
+    initial := (stageRep 2#usize).write x.initial h.1
+    second := (stageRep 3#usize).write x.second h.2.1
+    third := (stageRep 3#usize).write x.third h.2.2.1
+    terminal := terminalRep.write x.terminal h.2.2.2.1
+    first_path := baseRep.write x.firstPath h.2.2.2.2.1
+    second_path := (openingRep 3 8#usize rfl).write x.secondPath h.2.2.2.2.2.1
+    third_path := (openingRep 3 8#usize rfl).write x.thirdPath h.2.2.2.2.2.2.1
+    last := finalRep.write x.final h.2.2.2.2.2.2.2 }
+  bounded x := ⟨(stageRep 2#usize).bounded x.initial,
+    (stageRep 3#usize).bounded x.second,
+    (stageRep 3#usize).bounded x.third,
+    terminalRep.bounded x.terminal,
+    baseRep.bounded x.first_path,
+    (openingRep 3 8#usize rfl).bounded x.second_path,
+    (openingRep 3 8#usize rfl).bounded x.third_path,
+    finalRep.bounded x.last⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.initial,x.second,x.third,x.terminal,x.firstPath,x.secondPath,x.thirdPath,x.final⟩ : WhirProofLoop.Proof)) ?_ rfl
+    congr 1
+    · exact (stageRep 2#usize).decode x.initial h.1
+    · exact (stageRep 3#usize).decode x.second h.2.1
+    · exact (stageRep 3#usize).decode x.third h.2.2.1
+    · exact terminalRep.decode x.terminal h.2.2.2.1
+    · exact baseRep.decode x.firstPath h.2.2.2.2.1
+    · exact (openingRep 3 8#usize rfl).decode x.secondPath h.2.2.2.2.2.1
+    · exact (openingRep 3 8#usize rfl).decode x.thirdPath h.2.2.2.2.2.2.1
+    · exact finalRep.decode x.final h.2.2.2.2.2.2.2
+  encode x := by simp only [Representation.encode]
+
+def bodyRep :
+    Representation (WhirMultiplicity.Body 11) body.Body where
+  fits x :=
+    gateRep.fits x.gates ∧
+    (arrayRep 12#usize scalarRep).fits x.cross ∧
+    (arrayRep 4#usize descriptorRep).fits x.groups ∧
+    flagsRep.fits x.flags ∧
+    hashRep.fits x.root ∧
+    scalarRep.fits x.mask ∧
+    proofRep.fits x.proof
+  read x := ⟨gateRep.read x.gates,
+    (arrayRep 12#usize scalarRep).read x.cross,
+    (arrayRep 4#usize descriptorRep).read x.groups,
+    flagsRep.read x.flags,
+    hashRep.read x.root,
+    scalarRep.read x.mask,
+    proofRep.read x.proof⟩
+  write x h := {
+    gates := gateRep.write x.gates h.1
+    cross := (arrayRep 12#usize scalarRep).write x.cross h.2.1
+    groups := (arrayRep 4#usize descriptorRep).write x.groups h.2.2.1
+    flags := flagsRep.write x.flags h.2.2.2.1
+    root := hashRep.write x.root h.2.2.2.2.1
+    mask := scalarRep.write x.mask h.2.2.2.2.2.1
+    proof := proofRep.write x.proof h.2.2.2.2.2.2 }
+  bounded x := ⟨gateRep.bounded x.gates,
+    (arrayRep 12#usize scalarRep).bounded x.cross,
+    (arrayRep 4#usize descriptorRep).bounded x.groups,
+    flagsRep.bounded x.flags,
+    hashRep.bounded x.root,
+    scalarRep.bounded x.mask,
+    proofRep.bounded x.proof⟩
+  decode x h := by
+    refine Eq.trans (b := (⟨x.gates,x.cross,x.groups,x.flags,x.root,x.mask,x.proof⟩ : (WhirMultiplicity.Body 11))) ?_ rfl
+    congr 1
+    · exact gateRep.decode x.gates h.1
+    · exact (arrayRep 12#usize scalarRep).decode x.cross h.2.1
+    · exact (arrayRep 4#usize descriptorRep).decode x.groups h.2.2.1
+    · exact flagsRep.decode x.flags h.2.2.2.1
+    · exact hashRep.decode x.root h.2.2.2.2.1
+    · exact scalarRep.decode x.mask h.2.2.2.2.2.1
+    · exact proofRep.decode x.proof h.2.2.2.2.2.2
+  encode x := by simp only [Representation.encode]
+
+def pathLimits (b : WhirProofProgram.Base) :=
+  (∀ i, (b.rows i).length ≤ Usize.max) ∧ b.masks.length ≤ Usize.max ∧
+    (b.paths.length ≤ Usize.max ∧ ∀ p ∈ b.paths, p.length ≤ Usize.max) ∧
+    b.maskPath.length ≤ Usize.max
+
+def openingLimits {k : ℕ} (o : WhirProofRounds.Opening k) :=
+  o.blocks.length ≤ Usize.max ∧ o.path.length ≤ Usize.max
+
+def bodyLimits (b : WhirMultiplicity.Body 11) :=
+  pathLimits b.proof.firstPath ∧ openingLimits b.proof.secondPath ∧
+    openingLimits b.proof.thirdPath ∧ openingLimits b.proof.final.opening
+
+set_option maxHeartbeats 3000000 in
+theorem bodyFits (b : WhirMultiplicity.Body 11) : bodyRep.fits b ↔ bodyLimits b := by
+  simp [bodyRep,bodyLimits,proofRep,gateRep,descriptorRep,flagsRep,stageRep,terminalRep,
+    baseRep,pathLimits,openingLimits,finalRep,openingRep,widthRep,scalarRep,hashRep,
+    polyRep,fourRep,arrayRep,vectorRep,rawRep,indexRep,byteRep,fixedRep]
+  rfl
+
+def packBody (b : WhirMultiplicity.Body 11) (h : bodyLimits b) :=
+  bodyRep.write b ((bodyFits b).mpr h)
+
+theorem bodyRoundtrip (b : WhirMultiplicity.Body 11) (h : bodyLimits b) :
+    bodyRep.read (packBody b h) = b := bodyRep.decode b _
+
+theorem bodyBounded (b : body.Body) : bodyLimits (bodyRep.read b) :=
+  (bodyFits _).mp (bodyRep.bounded b)
+
+theorem bodyRepack (b : body.Body) : packBody (bodyRep.read b) (bodyBounded b) = b :=
+  bodyRep.encode b
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair Pads prove job)
+open WhirDynamicScript (Slot)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestCommitPlan (Fields Gap)
+open WhirHonestNativeMaskSend (submit)
+open InputIndexedOracle (World)
+noncomputable section
+
+def profileFields {i k : ℕ} (hi : 0 = i) (hk : 11 = k) (prior : Gap)
+    (b : WhirMultiplicity.Body 11) : Fields i k :=
+  ⟨WhirHonestNativeContext.gap,hi,15,WhirHonestNativeContext.gap,
+    WhirHonestNativeContext.gap,WhirHonestNativeResult.header prior 0,hk ▸ b⟩
+
+def fixedProfile {i k : ℕ} (f : Fields i k) :=
+  ∃ hi hk prior b, profileFields hi hk prior b = f
+
+private theorem submitProfile (t : Trusted) (p : Pair) (r : WhirHonestNativeSeed.Recipe) (w : World)
+    (h : WhirHonestHeader.Header) (mask : ℕ → WhirGoldFour.K) (q : Request)
+    (sent : submit t p.1 p.2 r w h mask = some q)
+    (idx : 0 = r.c.index) (dim : 11 = r.c.k)
+    (m : r.fields.m = 15) (br : r.fields.br = WhirHonestNativeContext.gap)
+    (ks : r.fields.ks = WhirHonestNativeContext.gap)
+    (header : h = WhirHonestNativeResult.header ⟨h.prior,h.valid⟩ 0) :
+    fixedProfile (freeze q).fields := by
+  obtain ⟨f,_,rfl⟩ := Option.map_eq_some_iff.mp sent
+  have gap : r.fields.prior = WhirHonestNativeContext.gap := by
+    have emp := List.eq_nil_of_length_eq_zero (r.fields.atIndex.trans idx.symm)
+    cases g : r.fields.prior with
+    | mk fs ok =>
+      rw [g] at emp
+      cases emp
+      rfl
+  let b : WhirMultiplicity.Body r.c.k := WhirHonestCompleteBody.body f
+  refine ⟨idx,dim,⟨h.prior,h.valid⟩,dim.symm ▸ b,?_⟩
+  change profileFields idx dim _ _ = { r.fields with header := h, body := b }
+  have back {n : ℕ} (e : 11 = n) (x : WhirMultiplicity.Body n) :
+      (e ▸ (e.symm ▸ x : WhirMultiplicity.Body 11) : WhirMultiplicity.Body n) = x := by
+    subst n
+    rfl
+  simp only [profileFields,gap,m,br,ks,header.symm]
+  exact congrArg (fun z => (⟨WhirHonestNativeContext.gap,idx,15,
+    WhirHonestNativeContext.gap,WhirHonestNativeContext.gap,h,z⟩ : Fields r.c.index r.c.k)) (back dim b)
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 3000000 in
+theorem profileSender (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (q : Request)
+    (sent : prove t a p u = some q) : fixedProfile (freeze q).fields := by
+  unfold prove WhirConcreteV13Protocol.guarded at sent
+  split at sent
+  · unfold WhirConcreteV13Protocol.sender WhirHonestNativeMaskProtocol.send
+      WhirHonestNativeMaskSender.send WhirHonestNativeMaskSender.fromJob
+      WhirHonestNativeMaskSend.send at sent
+    dsimp only at sent
+    split at sent
+    · exact submitProfile t p _ _ _ _ q sent rfl rfl rfl rfl rfl rfl
+    · cases sent
+  · cases sent
+
+open Aeneas.Std.alloc.vec (Vec)
+open TranscriptFrame (decodeAll encodeMany)
+
+def unpackGap (bytes : Vec U8) : Option Gap :=
+  (decodeAll ((vectorRep byteRep).read bytes)).attach.map fun frames =>
+    ⟨frames.val,(TranscriptFrame.decodeAll_sound _ _ frames.property).1⟩
+
+def packGap (prior : Gap) (h : (encodeMany prior.frames).length ≤ Usize.max) : Vec U8 :=
+  (vectorRep byteRep).write (encodeMany prior.frames) ⟨h,fun _ _ => trivial⟩
+
+theorem gapExact (bytes : Vec U8) (prior : Gap) :
+    unpackGap bytes = some prior ↔
+      (vectorRep byteRep).read bytes = encodeMany prior.frames := by
+  constructor
+  · intro ok
+    unfold unpackGap at ok
+    obtain ⟨⟨fs,eq⟩,_,h⟩ := Option.map_eq_some_iff.mp ok
+    subst prior
+    exact (TranscriptFrame.decodeAll_sound _ _ eq).2
+  · intro h
+    have ok := (TranscriptFrame.decodeAll_eq_some_iff _ _).mpr ⟨prior.valid,h⟩
+    apply Option.map_eq_some_iff.mpr
+    refine ⟨⟨prior.frames,ok⟩,?_,rfl⟩
+    exact Option.attach_eq_some _ _
+
+theorem gapRoundtrip (prior : Gap) (h : (encodeMany prior.frames).length ≤ Usize.max) :
+    unpackGap (packGap prior h) = some prior :=
+  (gapExact _ _).mpr ((vectorRep byteRep).decode _ _)
+
+def decodeFields {i k : ℕ} (hi : 0 = i) (hk : 11 = k) (v : body.Fields) : Option (Fields i k) :=
+  (unpackGap v.prefix).map fun prior => profileFields hi hk prior (bodyRep.read v.body)
+
+def fieldsFit {i k : ℕ} (f : Fields i k) :=
+  (encodeMany f.header.prior).length ≤ Usize.max ∧
+    ∀ hk : 11 = k, bodyLimits (hk.symm ▸ f.body)
+
+theorem fieldsRoundtrip {i k : ℕ} (f : Fields i k) (shape : fixedProfile f) (fit : fieldsFit f) :
+    ∃ hi hk v, decodeFields hi hk v = some f := by
+  obtain ⟨hi,hk,g,b,rfl⟩ := shape
+  subst i
+  subst k
+  refine ⟨rfl,rfl,⟨packGap g fit.1,packBody b (fit.2 rfl)⟩,?_⟩
+  unfold decodeFields
+  exact Option.map_eq_some_iff.mpr ⟨g,gapRoundtrip g fit.1,
+    congrArg (profileFields rfl rfl g) (bodyRoundtrip b (fit.2 rfl))⟩
+
+theorem fieldsUnique {i k : ℕ} (hi : 0 = i) (hk : 11 = k) (x y : body.Fields) (f : Fields i k)
+    (hx : decodeFields hi hk x = some f) (hy : decodeFields hi hk y = some f) :
+    x = y := by
+  subst i
+  subst k
+  unfold decodeFields at hx hy
+  obtain ⟨g,eg,rfl⟩ := Option.map_eq_some_iff.mp hx
+  obtain ⟨l,el,eq⟩ := Option.map_eq_some_iff.mp hy
+  have he := congrArg (fun a : Fields 0 11 => a.header.prior) eq
+  have be := congrArg (fun a : Fields 0 11 => a.body) eq
+  change l.frames = g.frames at he
+  change bodyRep.read y.body = bodyRep.read x.body at be
+  have inj {A B : Type} (r : Representation A B) : Function.Injective r.read := by
+    intro a b h
+    calc
+      a = r.write (r.read a) (r.bounded a) := (r.encode a).symm
+      _ = r.write (r.read b) (r.bounded b) := by
+        have same (x y : A) (hx : r.fits x) (hy : r.fits y) (e : x = y) :
+            r.write x hx = r.write y hy := by subst y; rfl
+        exact same _ _ _ _ h
+      _ = b := r.encode b
+  have pre := inj (vectorRep byteRep) (((gapExact _ _).mp eg).trans
+    (by rw [(gapExact _ _).mp el,he]))
+  exact congrArg₂ body.Fields.mk pre (inj bodyRep be.symm)
+
+/-- The remaining design data stay typed until their own encoders are supplied. -/
+structure PlanRequest where
+  c : WhirLogSelection.Case
+  idx : 0 = c.index
+  dim : 11 = c.k
+  output : ClaimedOutput
+  aux : WhirOtp.Memory
+  br : WhirHonestEncodedReader.Bank c.rl
+  ks : WhirHonestEncodedReader.Bank c.rr
+  seed : WhirHonestQueryInputs.Seed c br ks
+  fields : body.Fields
+
+def readPlanRequest (v : PlanRequest) : Option RegisteredRequest :=
+  (decodeFields v.idx v.dim v.fields).map fun f =>
+    ⟨v.c,v.output,v.aux,v.br,v.ks,v.seed,f⟩
+
+theorem planRequestExact (v : RegisteredRequest) (fixed : fixedProfile v.fields)
+    (fit : fieldsFit v.fields) : ∃ x, readPlanRequest x = some v := by
+  obtain ⟨hi,hk,u,eq⟩ := fieldsRoundtrip _ fixed fit
+  refine ⟨⟨v.c,hi,hk,v.output,v.aux,v.br,v.ks,v.seed,u⟩,?_⟩
+  simp only [readPlanRequest,eq,Option.map_some]
+
+open WhirConcreteV13Profile (config)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestStreamPrice (cap)
+
+theorem planRequestChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a)))
+    (fit : ∀ q, prove t a p u = some q → fieldsFit (freeze q).fields) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ x v, readPlanRequest x = some v ∧ ((prove t a p u).map freeze).bind stripClaim = some v ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand (restoreClaim t p v)))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand (restoreClaim t p v))) w = cap := by
+  obtain ⟨v,sent,hit,check⟩ := staticChecked t a p u good
+  obtain ⟨q,proof,rfl⟩ := Option.map_eq_some_iff.mp sent
+  obtain ⟨r,eq,restore⟩ := matchedRequest t a p (freeze q) hit
+  have hf := fit q proof
+  have hs := profileSender t a p u q proof
+  rw [← restore] at hf hs
+  obtain ⟨x,hx⟩ := planRequestExact r hs hf
+  refine ⟨x,r,hx,?_,?_⟩
+  · rw [proof]; exact eq
+  · rw [restore]; exact check
+
+open WhirDynamicScript (Salt)
+
+theorem planRequestFault (cpu : PBSBackend) (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (s : Salt) (packet : WhirMultiRegistration.Public) (x : PlanRequest) (v : RegisteredRequest)
+    (parsed : readPlanRequest x = some v)
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) = WhirDynamicScript.bit true)
+    (wrong : x.output.val ≠ packOutput (evaluateKey cpu t.key p)) :
+    WhirDynamicCharge.fault t config u (some (job a p,s,packet))
+      (.submit (expand (restoreClaim t p v))) := by
+  unfold readPlanRequest at parsed
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some_iff.mp parsed
+  exact wrongOutputFault cpu t a p u s packet _ yes wrong
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Raw Quartic raw array raw_len array_len)
+open TranscriptFrame (littleEndian littleEndian_length)
+noncomputable section
+
+/- The transfer format omits lengths of fixed arrays. Its bytes are separate
+from the framed strings hashed by the Fiat–Shamir transcript. -/
+private def wireScalar := array (n := 4) raw
+private def wirePoly := array (n := 3) wireScalar
+private def wireHash (d : Digest) := List.ofFn d
+
+private theorem scalarSize (x : Quartic) : (wireScalar x).length = 32 :=
+  array_len _ raw_len x
+
+private theorem hashSize (x : Digest) : (wireHash x).length = 64 := List.length_ofFn
+
+private theorem polySize (x : WhirPublicRounds.Poly) : (wirePoly x).length = 96 :=
+  array_len _ scalarSize x
+
+private def wireGate (x : WhirForkExecution.Gate 11) :=
+  wireScalar x.y ++ array (array wireScalar) x.polys ++ array wireScalar x.sent
+
+private def wireGroup (x : WhirMultiProof.Descriptor) :=
+  wireHash x.tree ++ littleEndian 4 x.slot.val ++ littleEndian 4 x.count.val
+
+private def wireStage {n : ℕ} (x : WhirProofLoop.Stage n) :=
+  array wirePoly x.checks ++ wireHash x.msg.nextRoot ++ wireScalar x.msg.ood ++ raw x.msg.nonce
+
+private theorem gateSize (x : WhirForkExecution.Gate 11) : (wireGate x).length = 1568 := by
+  simp only [wireGate,List.length_append,scalarSize,array_len _ scalarSize,
+    array_len _ (array_len _ scalarSize)]
+
+private theorem groupSize (x : WhirMultiProof.Descriptor) : (wireGroup x).length = 72 := by
+  simp only [wireGroup,List.length_append,hashSize,littleEndian_length]
+
+private theorem stageSize {n : ℕ} (x : WhirProofLoop.Stage n) :
+    (wireStage x).length = n * 96 + 104 := by
+  simp only [wireStage,List.length_append,array_len _ polySize,hashSize,scalarSize,raw_len]
+
+private def wireList {A : Type} (f : A → Input) (xs : List A) :=
+  littleEndian 8 xs.length ++ xs.flatMap f
+
+private theorem listSize {A : Type} {n : ℕ} {f : A → Input}
+    (len : ∀ x, (f x).length = n) (xs : List A) :
+    (wireList f xs).length = 8 + xs.length * n := by
+  have aux : (xs.flatMap f).length = xs.length * n := by
+    induction xs with
+    | nil => simp
+    | cons a l ih => simp only [List.flatMap_cons,List.length_append,len,ih,List.length_cons,
+        Nat.succ_mul,Nat.add_comm n]
+  rw [wireList,List.length_append,littleEndian_length,aux]
+
+private theorem pathsSize (xs : List (List Digest)) :
+    (wireList (wireList wireHash) xs).length =
+      8 + xs.length * 8 + xs.flatten.length * 64 := by
+  simp only [wireList,List.length_append,littleEndian_length]
+  induction xs with
+  | nil => rfl
+  | cons p ps ih =>
+    rw [List.flatMap_cons,List.length_append,List.flatten_cons,List.length_append,
+      List.length_cons]
+    have h := listSize hashSize p
+    omega
+
+private def wireBase (p : WhirProofProgram.Base) :=
+  wireList wireScalar (p.rows 0) ++ wireList wireScalar (p.rows 1) ++
+    wireList wireScalar (p.rows 2) ++ wireList wireScalar (p.rows 3) ++
+    wireList (array raw) p.masks ++ wireList (wireList wireHash) p.paths ++
+    wireList wireHash p.maskPath
+
+private def wireOpening {k : ℕ} (p : WhirProofRounds.Opening k) :=
+  wireList (array wireScalar) p.blocks ++ wireList wireHash p.path
+
+private def wireProof (p : WhirProofLoop.Proof) :=
+  wireStage p.initial ++ wireStage p.second ++ wireStage p.third ++ wirePoly (p.terminal 0) ++
+    wireBase p.firstPath ++ wireOpening p.secondPath ++ wireOpening p.thirdPath ++
+    array wireScalar p.final.poly ++ raw p.final.nonce ++ wireOpening p.final.opening
+
+def bodyBytes (b : WhirMultiplicity.Body 11) : Input :=
+  wireGate b.gates ++ array wireScalar b.cross ++ array wireGroup b.groups ++
+    littleEndian 2 (packFlags b.flags).val ++ wireHash b.root ++ wireScalar b.mask ++ wireProof b.proof
+
+def variableBytes (p : WhirProofLoop.Proof) :=
+  let a := p.firstPath
+  let b := p.secondPath
+  let c := p.thirdPath
+  let d := p.final.opening
+  32 * ((a.rows 0).length + (a.rows 1).length + (a.rows 2).length + (a.rows 3).length) +
+    128 * a.masks.length + 8 * a.paths.length +
+    64 * (a.paths.flatten.length + a.maskPath.length + b.path.length + c.path.length + d.path.length) +
+    256 * (b.blocks.length + c.blocks.length) + 64 * d.blocks.length
+
+theorem bodyBytesExact (b : WhirMultiplicity.Body 11) :
+    (bodyBytes b).length = 5674 + variableBytes b.proof := by
+  simp only [bodyBytes,wireProof,wireBase,wireOpening,List.length_append,gateSize,
+    array_len _ scalarSize,array_len _ groupSize,littleEndian_length,hashSize,scalarSize,
+    stageSize,polySize,raw_len,pathsSize,listSize scalarSize,listSize hashSize,
+    listSize (array_len _ raw_len),listSize (array_len _ scalarSize),variableBytes]
+  omega
+
+def fieldsBytes (v : body.Fields) :=
+  let data := (vectorRep byteRep).read v.prefix
+  littleEndian 8 data.length ++ data ++ bodyBytes (bodyRep.read v.body)
+
+theorem fieldsBytesExact (v : body.Fields) :
+    (fieldsBytes v).length =
+      5682 + v.prefix.val.length + variableBytes (bodyRep.read v.body).proof := by
+  simp only [fieldsBytes,List.length_append,littleEndian_length,bodyBytesExact]
+  have eq : ((vectorRep byteRep).read v.prefix).length = v.prefix.val.length :=
+    by simp only [vectorRep,List.length_map]
+  omega
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirForkVerifier (Wire)
+open WhirEnvelope (Roots)
+open WhirWireRecovery (Fits)
+open InputIndexedOracle (Input)
+noncomputable section
+
+def bodyWire (b : body.Body) (m : WhirAuxWire.Pair) : Wire 11 :=
+  let a := bodyRep.read b
+  ⟨m,a.gates,a.cross,a.groups,a.flags,a.root,a.mask,a.proof⟩
+
+theorem wireFits (b : body.Body) (m : WhirAuxWire.Pair) : Fits (bodyWire b m).proof := by
+  have le : Usize.max < 2^64 := by
+    rcases Usize.bounds_eq with h|h <;> rw [h] <;> scalar_tac
+  obtain ⟨⟨rows,masks,⟨paths,sibs⟩,mp⟩,⟨u,v⟩,⟨x,y⟩,⟨a,c⟩⟩ := bodyBounded b
+  exact ⟨fun i => (rows i).trans_lt le,masks.trans_lt le,paths.trans_lt le,
+    fun l h => (sibs l h).trans_lt le,mp.trans_lt le,⟨u.trans_lt le,v.trans_lt le⟩,
+    ⟨x.trans_lt le,y.trans_lt le⟩,⟨a.trans_lt le,c.trans_lt le⟩⟩
+
+/-- Multiplicities and flags are supplied by the surrounding protocol.
+Only the two parent roots and the auxiliary batch enter these bytes. -/
+def auxiliaryBytes (roots : Roots) (b : body.Body) : Input :=
+  (WhirEnvelope.batch (k := 11) (by decide)).encode
+    (WhirEnvelope.fields roots (bodyWire b 0) (wireFits b 0))
+
+theorem auxiliaryRoundtrip (roots : Roots) (b : body.Body) (m : WhirAuxWire.Pair) :
+    WhirEnvelope.read (by decide) (bodyWire b m) (auxiliaryBytes roots b) =
+      some (roots,bodyWire b m) :=
+  WhirEnvelope.roundtrip (by decide) roots (bodyWire b 0) (bodyWire b m) (wireFits b 0)
+
+theorem auxiliaryUnique (roots : Roots) (b : body.Body) (m : WhirAuxWire.Pair) (data : Input) :
+    WhirEnvelope.read (by decide) (bodyWire b m) data = some (roots,bodyWire b m) ↔
+      data = auxiliaryBytes roots b := by
+  constructor
+  · intro h
+    obtain ⟨_,eq⟩ := WhirEnvelope.canonical _ h
+    exact eq.symm
+  · rintro rfl
+    exact auxiliaryRoundtrip _ _ _
+
+theorem acceptedBody (wide : Usize.max = U64.max) (b : WhirMultiplicity.Body 11)
+    (ok : Fits b.proof) : ∃ v, bodyRep.read v = b := by
+  have small {n : ℕ} (h : n < 2^64) : n ≤ Usize.max := by
+    rw [wide,U64.max_eq]
+    omega
+  have fit : bodyLimits b := ⟨⟨fun i => small (ok.rows i),small ok.masks,
+    ⟨small ok.paths,fun l h => small (ok.siblings l h)⟩,small ok.maskPath⟩,
+    ⟨small ok.second.1,small ok.second.2⟩,⟨small ok.third.1,small ok.third.2⟩,
+    ⟨small ok.last.1,small ok.last.2⟩⟩
+  exact ⟨packBody b fit,bodyRoundtrip b fit⟩
+
+open InputIndexedOracle (World)
+open NativeTranscript (Observation)
+open WhirForkExecution (Passed)
+
+theorem acceptedContinuation {S R : Type} {q g fuel : ℕ}
+    {aux : WhirOodBinding.Auxiliary S R q g} {inst : WhirSharedPath.Instance}
+    {data : WhirBatchBridge.Data} {beta eta : WhirGoldFour.K} {pre : Input}
+    {tab : WhirGroupSlots.Table} {w : World} {log : List Observation}
+    (wide : Usize.max = U64.max) (b : WhirMultiplicity.Body 11)
+    (setup : Passed w log
+      (WhirProofProgram.prepare inst.groups inst.commitments b.proof.firstPath.paths.length) tab)
+    (ok : Passed w log (WhirContinuation.check aux fuel inst data beta eta pre b.proof tab) ()) :
+    ∃ v, bodyRep.read v = b :=
+  acceptedBody wide b (WhirWireBounds.accepted setup ok)
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirForkExecution (Passed returned)
+open WhirForkVerifier (Wire)
+open WhirHonestParentReplay (respond)
+open WhirHonestAdaptivePlan (value)
+open WhirWireRecovery (Fits)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+noncomputable section
+
+private theorem preparedResponse {n m k : ℕ} [NeZero k] (pr : NativeRootMessage.Digest)
+    (pub : WhirForkPath.Public n m k) (fuel : ℕ) (a : WhirAuxFork.Parent) (v : Wire k)
+    (o : WhirForkVerifier.Output k) {w : World} {log : List Observation}
+    (h : Passed w log (WhirForkVerifier.verify pr pub a v fuel) o) :
+    Passed w log (WhirProofProgram.prepare v.groups (WhirForkCache.commits pub.ctx a)
+      v.proof.firstPath.paths.length) o.table := by
+  unfold WhirForkVerifier.verify at h
+  iterate 5
+    obtain ⟨_,_,h⟩ := WhirForkExecution.split h
+  obtain ⟨_,prep,h⟩ := WhirForkExecution.split h
+  obtain ⟨_,_,ret⟩ := WhirForkExecution.split h
+  rw [← returned ret]
+  exact prep
+
+theorem responseFits {n m k : ℕ} [NeZero k] (pow18 : Bool) (pr : NativeRootMessage.Digest)
+    (pub : WhirForkPath.Public n m k) (q fuel : ℕ) (a : WhirAuxFork.Parent) (v : Wire k)
+    (w : World) (r : WhirForkVerifier.Result k)
+    (ok : value (respond pow18 pr pub q fuel a v) w = some r) : Fits v.proof := by
+  have pass : Passed w
+      (OracleProgram.run (respond pow18 pr pub q fuel a v) (WhirSharedMachine.shared w)).run.2
+      (respond pow18 pr pub q fuel a v) r := ⟨ok,List.Sublist.refl _⟩
+  unfold respond at pass
+  obtain ⟨o,mid,tail⟩ := WhirForkExecution.split pass
+  obtain ⟨⟨⟩,check,_⟩ := WhirForkExecution.split tail
+  have prep := preparedResponse pr pub fuel a v o mid
+  let d := WhirForkVerifier.stage pub a v o.batch o.lin o.fold
+  let inst := WhirForkVerifier.inst pub a v d o.beta
+  let aux := WhirRepresentative.setup pr pub q
+    (WhirRepresentative.empty (WhirConcreteDomain.geometry pow18))
+  exact WhirWireBounds.accepted (inst := inst) (p := v.proof) (aux := aux) (data := d)
+    (fuel := fuel) (beta := o.beta) (eta := o.eta) (pre := o.post) (tab := o.table) prep check
+
+theorem checkedWireFits (r : WhirHonestStreamProfile.Profile)
+    (parse : Input → Option WhirPbsCase.Request) (fuel : ℕ) (a : WhirHonestStreamDesign.Request)
+    (w : World) (ok : WhirHonestParentChecked.accepted r parse fuel a w) :
+    ∃ p v, value (WhirHonestParentChecked.initial r fuel a) w = some (p,v) ∧ Fits v.proof := by
+  let _ := r.nz
+  obtain ⟨p,v,e,start,_,_,j,o,hit,_⟩ :=
+    WhirHonestParentChecked.decodeAccepted r parse fuel a w ok
+  exact ⟨p,v,start,responseFits r.pow18 r.d (WhirHonestParentRegistry.data e)
+    WhirHonestParentPrice.bound fuel p v w (p,j,o) hit⟩
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirForkExecution (Passed returned)
+open WhirForkVerifier (Wire)
+open WhirHonestAdaptivePlan (value)
+open WhirWireRecovery (Fits)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirLookupRegistration (Prelude)
+open WhirProofLoop (Proof)
+open WhirHonestParentChecked (initial staged)
+open WhirHonestStreamProfile (Profile profile)
+open WhirHonestStreamDesign (Request)
+open WhirFixedAssignment (Fixed compiled)
+noncomputable section
+
+def sendsProof {br ks : WhirLookupRegistration.Setup} {i k : ℕ}
+    (mode : Prelude br ks i k) (proof : Proof) : Prop :=
+  ∀ st l x r y w log f, Passed w log (mode.finish st l x r y) f → f.body.proof = proof
+
+private theorem extendProof {br ks : WhirLookupRegistration.Setup} {i k : ℕ}
+    (mode : Prelude br ks i k) (proof : Proof) (ok : sendsProof mode proof)
+    (check : WhirAuxFork.Parent → WhirForkExecution.Check Unit) :
+    sendsProof (WhirWirePrelude.extend mode check) proof := by
+  intro st l x r y w log f h
+  obtain ⟨fin,first,rest⟩ := WhirForkExecution.split h
+  obtain ⟨_,_,ret⟩ := WhirForkExecution.split rest
+  rw [← returned ret]
+  exact ok _ _ _ _ _ _ _ _ first
+
+private theorem bootProof {r : Profile} (c : WhirLogSelection.Case)
+    (proof : Proof) (ok : sendsProof c.mode proof) (s : WhirHonestStreamProfile.Choice r)
+    (dec : WhirHonestParentCase.decode r (staged c) = some s) (w : World)
+    (a : WhirAuxFork.Parent) (v : Wire r.k)
+    (hit : let _ := r.nz; value (WhirHonestParentChoice.boot r.d s) w = some (a,v)) :
+    v.proof = proof := by
+  unfold WhirHonestParentCase.decode at dec
+  split at dec
+  · rename_i same
+    subst r
+    split at dec
+    · rename_i hl
+      split at dec
+      · rename_i hr
+        cases Option.some.inj dec
+        let _ := c.nz
+        let choice := WhirHonestAdaptiveWire.wire (staged c) hl hr
+        have run : Passed w (OracleProgram.run (WhirHonestParentChoice.boot c.d choice)
+            (WhirSharedMachine.shared w)).run.2
+            (WhirHonestParentChoice.boot c.d choice) (a,v) := ⟨hit,List.Sublist.refl _⟩
+        obtain ⟨⟨parent,b⟩,before,ret⟩ := WhirForkExecution.split run
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (returned ret)
+        have raw := (WhirLookupRegistration.released c.d choice.fuel choice.attempts
+          c.br c.ks choice.mode before).2
+        obtain ⟨⟨st,l⟩,_,rest⟩ := WhirForkExecution.split raw
+        obtain ⟨x,_,rest⟩ := WhirForkExecution.split rest
+        obtain ⟨r,_,rest⟩ := WhirForkExecution.split rest
+        obtain ⟨y,_,rest⟩ := WhirForkExecution.split rest
+        obtain ⟨f,done,ret⟩ := WhirForkExecution.split rest
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (returned ret)
+        obtain ⟨fin,first,rest⟩ := WhirForkExecution.split done
+        obtain ⟨_,_,ret⟩ := WhirForkExecution.split rest
+        cases returned ret
+        exact extendProof c.mode proof ok (WhirHonestParentChecked.receipts c)
+          st l x r y _ _ _ first
+      · cases dec
+    · cases dec
+  · cases dec
+
+open WhirHonestPackageRun (InputPlan)
+open WhirHonestRegistryPlacement (Within)
+open WhirHonestFourRoots (Roots)
+open WhirHonestCommitPlan (Fields)
+
+private theorem chosenFields (u : Fixed) (recipes : NativeRootMessage.Digest → InputPlan u)
+    (space : ∀ r, Within u r (recipes r).base) (fields : Roots → Fields u.base.index u.base.k)
+    (t : WhirHonestQueryPhases.Prefix) :
+    (WhirHonestQueryPhases.read u recipes space fields t).1.h = fields t.1 := by
+  unfold WhirHonestQueryPhases.read WhirHonestQueryPhases.job WhirHonestQueryPhases.derive
+    WhirHonestQuerySchedule.build
+  dsimp only
+  split
+  · rfl
+  · split <;> rfl
+
+private theorem chosenProof (u : Fixed) (recipes : NativeRootMessage.Digest → InputPlan u)
+    (space : ∀ r, Within u r (recipes r).base) (fields : Roots → Fields u.base.index u.base.k)
+    (t : WhirHonestQueryState.State) :
+    sendsProof (compiled (WhirHonestQueryState.decode u recipes space fields t)).mode
+      (fields t.1.1).body.proof := by
+  intro st l x r y w log f h
+  have ret := returned h
+  rw [← ret]
+  change (WhirHonestQueryPhases.read u recipes space fields t.1).1.h.body.proof = _
+  rw [chosenFields]
+
+open WhirHonestStreamDesign (prepare finish collect)
+open WhirHonestQueryInputs (fixed plans space)
+open WhirHonestGateTable (inputs)
+
+private theorem collectedProof (a : Request) (w : World) (f : Fixed)
+    (eq : value (prepare a) w = some f) :
+    ∃ roots, sendsProof (compiled f).mode (a.fields roots).body.proof := by
+  unfold prepare WhirHonestGateVerifier.guard at eq
+  split at eq
+  · rename_i h
+    rw [WhirHonestAdaptivePlan.result] at eq
+    have same : finish a h (value (collect a h) w) = f := Option.some.inj eq
+    subst f
+    let i := inputs a.table h
+    let t := value (collect a h) w
+    exact ⟨t.1.1,chosenProof (fixed i) (plans i) (space i) a.fields t⟩
+  · cases eq
+
+theorem initialProof (r : Profile) (fuel : ℕ) (a : Request) (w : World)
+    (p : WhirAuxFork.Parent) (v : Wire r.k) (hit : value (initial r fuel a) w = some (p,v)) :
+    ∃ roots, v.proof = (a.fields roots).body.proof := by
+  let _ := r.nz
+  unfold initial at hit
+  dsimp only at hit
+  split at hit
+  · have passed {A : Type} {x : A} {c : WhirForkExecution.Check A} (h : value c w = some x) :
+        Passed w (OracleProgram.run c (WhirSharedMachine.shared w)).run.2 c x := ⟨h,List.Sublist.refl _⟩
+    have pass := passed hit
+    obtain ⟨f,got,rest⟩ := WhirForkExecution.split pass
+    obtain ⟨roots,ok⟩ := collectedProof a w f got.1
+    refine ⟨roots,?_⟩
+    split at rest
+    · rename_i s dec
+      split at rest
+      · exact bootProof (compiled f) _ ok s dec w p v rest.1
+      · cases rest.1
+    · cases rest.1
+  · cases hit
+
+theorem acceptedFieldsFit (r : Profile) (parse : Input → Option WhirPbsCase.Request)
+    (fuel : ℕ) (a : Request) (w : World) (ok : WhirHonestParentChecked.accepted r parse fuel a w) :
+    ∃ roots, Fits (a.fields roots).body.proof := by
+  obtain ⟨p,v,run,fit⟩ := checkedWireFits r parse fuel a w ok
+  obtain ⟨roots,eq⟩ := initialProof r fuel a w p v run
+  exact ⟨roots,eq ▸ fit⟩
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair Pads prove job)
+open WhirConcreteV13Profile (config)
+open WhirDynamicScript (Slot)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestStreamPrice (cap)
+noncomputable section
+
+theorem sentFieldsFit (wide : Usize.max = U64.max) (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) (q : Request)
+    (sent : prove t a p u = some q)
+    (size : (TranscriptFrame.encodeMany (freeze q).fields.header.prior).length ≤ Usize.max) :
+    fieldsFit (freeze q).fields := by
+  obtain ⟨r,hr,yes⟩ := WhirConcreteV13Protocol.complete t a p u good
+  have same := Option.some.inj (hr.symm.trans sent)
+  subst q
+  rw [← honestRoundtrip t a p u r hr] at yes
+  unfold WhirConcreteV13Protocol.verify WhirDynamicGame.decideReply at yes
+  dsimp only at yes
+  split at yes
+  · simp only [WhirDynamicScript.bit,Sum.inr.injEq,Sum.inl.injEq] at yes
+    obtain ⟨roots,ok⟩ := acceptedFieldsFit _ _ _ _ _ ((WhirMultiFeedback.response _ _ _ _).mp yes)
+    change WhirWireRecovery.Fits (freeze r).fields.body.proof at ok
+    refine ⟨size,?_⟩
+    have lift {n : ℕ} (b : WhirMultiplicity.Body n) (fit : WhirWireRecovery.Fits b.proof)
+        (hk : 11 = n) : bodyLimits (hk.symm ▸ b) := by
+      subst n
+      obtain ⟨v,rfl⟩ := acceptedBody wide b fit
+      exact bodyBounded v
+    exact lift _ ok
+  · cases yes
+
+theorem checkedPlan64 (wide : Usize.max = U64.max) (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a)))
+    (size : ∀ q, prove t a p u = some q →
+      (TranscriptFrame.encodeMany (freeze q).fields.header.prior).length ≤ Usize.max) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ x v, readPlanRequest x = some v ∧ ((prove t a p u).map freeze).bind stripClaim = some v ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand (restoreClaim t p v)))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand (restoreClaim t p v))) w = cap :=
+  planRequestChecked t a p u good fun q sent => sentFieldsFit wide t a p u good q sent (size q sent)
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativeFrames (chunk label splitBytes gap)
+open InputIndexedOracle NativeTranscript TranscriptFrame
+
+theorem replaySize (bs : Input) :
+    (encodeMany (splitBytes bs)).length = bs.length + 45 * (1 + (bs.length - 1) / 65536) := by
+  have size (b : Input) : (encode (chunk b)).length = 45 + b.length := by
+    rw [encode_length]
+    have h : label.length = 28 := by decide
+    change 17 + label.length + b.length = _
+    rw [h]
+  induction bs using splitBytes.induct with
+  | case1 bs h =>
+    rw [splitBytes,ite_eq_left h,encodeMany,List.length_append,size,encodeMany,List.length_nil]
+    omega
+  | case2 bs h ih =>
+    rw [splitBytes,ite_eq_right h,encodeMany,List.length_append,size,ih,List.length_take,List.length_drop]
+    omega
+
+theorem replayPrefixFits (front : List Frame) (bs : Input)
+    (limit : (encodeMany front).length + bs.length + 45 * (1 + (bs.length - 1) / 65536) < 2^64) :
+    (encodeMany (front ++ (gap bs).frames)).length < 2^64 := by
+  have app (a b : List Frame) : encodeMany (a ++ b) = encodeMany a ++ encodeMany b := by
+    induction a with
+    | nil => rfl
+    | cons f fs ih => simp only [List.cons_append,encodeMany,ih,List.append_assoc]
+  rw [app,List.length_append]
+  change (encodeMany front).length + (encodeMany (splitBytes bs)).length < _
+  rw [replaySize]
+  omega
+
+end v13_kernel

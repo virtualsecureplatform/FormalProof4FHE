@@ -516,7 +516,7 @@ theorem probOutput_fst_map_eq_sum {α β : Type} [Fintype β] (mx : ProbComp (α
     probOutput (Prod.fst <$> mx) x = ∑ y, probOutput mx (x, y) := by
   classical
   rw [probOutput_eq_outputPMF, ProbComp.outputPMF_map, PMF.monad_map_eq_map,
-    PMF.map_apply, ENNReal.tsum_prod', ENNReal.tsum_comm]
+    PMF.map_apply, tsum_prod', tsum_comm]
   simp [probOutput_eq_outputPMF]
 
 theorem mem_support_iff {α : Type} (mx : ProbComp α) (x : α) :

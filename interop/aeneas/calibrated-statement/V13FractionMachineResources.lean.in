@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+/-- Interaction cost observed by the machine. Accepted and rejected
+paid calls incur the same tariff. Private computation, key inspection
+and every attempt to interact each consume instruction units. -/
+def MachineEntry.cost (e : MachineEntry n S) :=
+  e.reached.work + e.reached.keys + 1 + match e.response with
+    | .paid _ => e.reached.action.price + e.reached.action.returnedTraffic +
+        e.reached.action.offered
+    | _ => 0
+
+def MachineEntry.overhead (e : MachineEntry n S) :=
+  e.reached.work + e.reached.keys + match e.response with
+    | .paid _ => 0
+    | _ => 1
+
+def MachineEntry.skipped (e : MachineEntry n S) : ℕ :=
+  match e.response with
+  | .paid _ => e.reached.action.skipped
+  | _ => 0
+
+def machinePaid (h : List (MachineEntry n S)) := (machineEvents h).map ClientEvent.paid
+
+theorem ScheduledRun.resources (run : Running) :
+    (history.map MachineEntry.cost).sum + (history.map MachineEntry.skipped).sum =
+    remoteResources (machinePaid history) + (history.map MachineEntry.overhead).sum +
+      ((machinePaid history).map PaidCall.offered).sum := by
+  induction run with
+  | pause | quiet => rfl
+  | close =>
+    simp [machinePaid,machineEvents,List.filterMap_cons,MachineEntry.event,MachineEntry.cost,MachineEntry.skipped,
+      MachineEntry.overhead,remoteResources,fees]
+  | skip _ _ _ _ ih | prepare _ _ _ _ _ _ ih =>
+    simp only [machinePaid,machineEvents,List.filterMap_cons,MachineEntry.event,
+      List.map_cons,List.sum_cons,MachineEntry.cost,MachineEntry.skipped,MachineEntry.overhead] at *
+    omega
+  | paid _ pick call _ ih =>
+    obtain ⟨fee,traffic,offered⟩ := call.priced c pick
+    simp only [machinePaid,machineEvents,List.filterMap_cons,MachineEntry.event,List.map_cons,
+      List.sum_cons,MachineEntry.cost,MachineEntry.skipped,MachineEntry.overhead,
+      remoteResources,fees,List.length_cons] at *
+    omega
+
+end
+end v13_kernel

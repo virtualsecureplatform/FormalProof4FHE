@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+
+abbrev MaskedTrees := TreeRow × SavedMask
+abbrev PreMasked := PostedBatch × Digest
+abbrev MixedStep := SharedColumn × SumState
+abbrev PendingFold := SharedColumn × QuadPacket 2
+
+def holdMask (w : World) (tmp : ServiceScratch) (c : RecordedClaims) : MaskedTrees :=
+  (installedForest w tmp.transforms c.installed,savedMaskTree w tmp.mask c.installed.data.mask)
+
+def withMask (w : World) (tmp : ServiceScratch) (x : PreMasked) :=
+  attachTrees (holdMask w tmp x.1.claims) x
+
+def withSharedTrees (w : World) (tmp : ServiceScratch) (x : SharedColumn) :=
+  attachTrees (holdMask w tmp x.job) x
+
+def withMixedTrees (w : World) (tmp : ServiceScratch) (x : SharedColumn × A) :=
+  attachTrees (holdMask w tmp x.1.job) x
+
+def commitMaskTree (ops : xof.Sponge H R) (s : H) (x : PostedBatch × TreeRow) :
+    Result (PreMasked × MaskedTrees) := do
+  let (digest,tree) ← readMaskMemory ops s tmp.mask x.1.claims.installed.data.mask
+  ok ((x.1,digest),(x.2,tree))
+
+include fr in
+theorem SpongeSpec.Frame.committedMask (x : PostedBatch) :
+    commitMaskTree tmp ops state (batchTrees WorldAt tmp.transforms x) =
+      carryResult (withMask WorldAt tmp) (maskRecorded WorldAt tmp x) := by
+  simp only [commitMaskTree,readMaskMemoryExact,fr.takeMask,bind_tc_ok,maskRecorded,carryOk]
+  rfl
+end
+end v13_kernel

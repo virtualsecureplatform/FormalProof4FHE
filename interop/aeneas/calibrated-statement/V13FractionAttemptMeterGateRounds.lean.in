@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+theorem chargedRoundsRank :
+    CountDown (chargedRoundsBody live d desc fuel cap eng)
+      (fun s => 11 - s.2.2.2.2.2.2.val) where
+  less := by
+    rintro ⟨en,buf,claim,total,polys,z,i⟩ next run
+    rw [chargedRoundsBodyRun,gate_rounds_loop.body] at run
+    split at run
+    · obtain ⟨_|p,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨i1,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_|fr,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨b,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨lab,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_|⟨post,x,n⟩,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨room,_,run⟩ := (returnedBind ..).mp run
+      split at run
+      · cases run
+      obtain ⟨total',_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨⟨_|val,en'⟩,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨a,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨a1,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+        (by scalar_tac))
+      rw [inc,bind_tc_ok] at run
+      cases run
+      dsimp only
+      scalar_tac
+    · obtain ⟨⟨_|sent,en'⟩,_,run⟩ := (returnedBind ..).mp run
+      · cases run
+      obtain ⟨v,_,run⟩ := (returnedBind ..).mp run
+      obtain ⟨post,_,run⟩ := (returnedBind ..).mp run
+      cases run
+  endTest := by
+    rintro ⟨en,buf,claim,total,polys,z,i⟩ val empty run
+    have no : ¬i < 11#usize := by dsimp only at empty; scalar_tac
+    simp only [chargedRoundsBody,Charged.branch,ite_eq_right no,Charged.liftRun] at run ⊢
+    rw [run,bind_tc_ok]
+
+def chargedGateRounds :
+    Charged (11 • unitLimit .scalar) (Option GateTrace × E) :=
+  let zero := Array.repeat 4#usize 0#u64
+  .repeatLoop _ _ (chargedRoundsRank live d desc fuel cap eng)
+    (engine,input,y,spent,Array.repeat 11#usize (Array.repeat 4#usize zero),
+     Array.repeat 11#usize zero,0#usize)
+
+theorem chargedGateRoundsRun :
+    (chargedGateRounds live d desc fuel cap y input spent eng engine).run =
+      gate_rounds live eng d desc fuel engine input y spent := by
+  let zero := Array.repeat 4#usize 0#u64
+  let state : GateProgress E := (engine,input,y,spent,
+    Array.repeat 11#usize (Array.repeat 4#usize zero),Array.repeat 11#usize zero,0#usize)
+  unfold gate_rounds gate_rounds_loop
+  apply congrArg (fun body => loop body state)
+  funext ⟨en,buf,cl,n,ps,z,i⟩
+  exact chargedRoundsBodyRun live d desc fuel cap cl buf n eng en ps z i
+end
+end v13_kernel

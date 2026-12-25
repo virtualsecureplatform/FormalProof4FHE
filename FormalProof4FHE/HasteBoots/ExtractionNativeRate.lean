@@ -437,7 +437,7 @@ theorem final_source_executed_weighted {F Left Response Result Payload : Type} [
   dsimp only
   refine (InteractiveSampling.earlier_event_le enc dummy shape coins respond _ next state _).trans ?_
   rw [InteractiveSampling.run_program, prEvent_map, InteractiveSampling.experiment, prEvent_bind_eq_tsum]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro h
   apply mul_le_mul' le_rfl
   simpa only [prEvent_norm, InteractiveSampling.restore] using
@@ -1623,8 +1623,9 @@ theorem final_source_reached_history_radius_eight {History Left Response Result 
   intro opening bad
   rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite, prEvent_eq_tsum_ite,
     ← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro h
+  dsimp only
   rw [prEvent_map]
   by_cases active : reached h
   swap
@@ -2294,7 +2295,7 @@ theorem selected_weighted_bound
   classical
   dsimp only
   rw [prEvent_bind_eq_tsum]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro before
   by_cases present : before ∈ support prior
   · apply mul_le_mul' le_rfl

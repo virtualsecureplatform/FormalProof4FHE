@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+def TookWords (a : R) (job : LocalTry n) (xs : List PrivateChunk) (b : R) :=
+  ∃ coins, SampledCoins m a xs b coins ∧ (coins = none → job.result = none)
+
+theorem ServiceConfig.took (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (ran : (Serial).make a (c.id job.index) job.pair job.salt job.packet = ok (job.result,b)) :
+    ∃ ys, TookWords m a job ys b := by
+  obtain ⟨ys,r,w,draw⟩ := sampledCoins m a total
+  simp only [straight,provingKey,draw.extracted,bind_tc_ok] at ran
+  cases w with
+  | none =>
+    have same := Result.ok.inj ran
+    have eq : r = b := congrArg Prod.snd same
+    have no : none = job.result := congrArg Prod.fst same
+    exact ⟨ys,none,eq ▸ draw,fun _ => no.symm⟩
+  | some ch =>
+    obtain ⟨_,_,eq⟩ := (returnedBind ..).mp ran
+    have same : r = b := congrArg Prod.snd (Result.ok.inj eq)
+    exact ⟨ys,some ch,same ▸ draw,by simp⟩
+
+theorem TookWords.count (h : TookWords m a job xs b) :
+    PrivateDraws m a xs b ∧ 2334052 * job.done.toNat ≤ xs.length ∧ xs.length ≤ 14004312 := by
+  obtain ⟨coins,draw,needed⟩ := h
+  refine ⟨draw.calls,?_,draw.work⟩
+  cases coins with
+  | none => simp [LocalTry.done,needed rfl]
+  | some ch =>
+    have lo := PrivateBatch.minWords m _ draw.batch (by simp)
+    rw [allPrivateWords] at lo
+    cases h : job.done <;> simp [lo]
+
+/-- One chronological record of all actual draw sequences. Address
+a single generator with Unit or a bank with Fin n. -/
+inductive StreamReads (m : lanes.PrivateWords R) (which : Fin n → K) (start : K → R) :
+    List (LocalTry n) → List (K × List PrivateChunk) → (K → R) → Prop where
+  | empty : StreamReads m which start [] [] start
+  | next {jobs log mid} {item : LocalTry n} {ys t}
+      (past : StreamReads m which start jobs log mid)
+      (step : TookWords m (mid (which item.index)) item ys t) :
+      StreamReads m which start (jobs ++ [item]) (log ++ [(which item.index,ys)])
+        (Function.update mid (which item.index) t)
+
+end
+end v13_kernel

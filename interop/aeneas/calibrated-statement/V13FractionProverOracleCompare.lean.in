@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+variable {s : Setup} (aux : AuxWords) (fit : slots s.keys ≤ Usize.max)
+    {T : Type}
+local notation "Left" => comparisonEngine (WhirDriver.Refines.stream law)
+  (WhirDriver.Refines.layout law)
+local notation "Ideal" => gameBackend w (WhirDriver.fft e)
+local notation "Right" => comparisonEngine (WhirDriver.Refines.stream Ideal)
+  (WhirDriver.Refines.layout Ideal)
+
+theorem WhirDriver.Refines.readTables : readComparisons Left = readComparisons Right := by
+  funext
+  simp only [readComparisons,comparisonEngine,oracleLiveTables law.stream,law.descriptor]
+  rfl
+
+theorem WhirDriver.Refines.delta :
+    finalComparison aux Left = finalComparison aux Right := by
+  funext
+  simp only [finalComparison,comparisonEngine,oracleLiveDelta law.stream,law.descriptor]
+  rfl
+
+theorem WhirDriver.Refines.comparison :
+    runComparison (T := T) aux Left fit = runComparison aux Right fit := by
+  funext
+  simp only [runComparison,law.readTables,law.top aux fit,law.delta aux]
+
+end
+end v13_kernel

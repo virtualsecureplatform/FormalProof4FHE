@@ -201,7 +201,7 @@ theorem failure_implies_availability {Cfg : Type} (dummy : Digest) (height : Cfg
     view.geometry view.width view.random view.structured view.test view.evaluation checked)
 
 section Runtime
-variable {Cfg : Type} [SampleableType Digest] {ι : Type} {base : OracleSpec ι}
+variable {Cfg : Type} {ι : Type} {base : OracleSpec ι}
 
 /-- All columns and both families share the existing root-wide hash charge;
 projection introduces no additional per-worker/lane/coordinate union loss. -/

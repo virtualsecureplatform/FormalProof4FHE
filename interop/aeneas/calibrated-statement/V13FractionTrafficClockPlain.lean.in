@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+theorem measuredPayload :
+    carryResult recorded (measuredContact f endpoint req m) =
+      carryResult (recordedStep (transferUnits m.log)) (payloadContact f endpoint req m.inner) := by
+  cases req with
+  | Read => exact measuredRead _ _ _ _ _ _
+  | Prepare => exact measuredPrepare _ _ _ _ _
+  | Execute => exact measuredExecute _ _ _ _ _ _
+  | Submit => exact measuredSubmit _ _ _ _ _ _ _ _
+
+theorem payloadErases (state : E) :
+    carryResult Prod.fst (payloadContact f endpoint req state) =
+      clock.dispatch f.callbacks endpoint state req := by
+  cases req with
+  | Read t x y =>
+    simp only [payloadContact,clock.dispatch,lift,bind_tc_ok]
+    cases endpoint.read state x.deref y.deref_mut.1 with
+    | fail | div => rfl
+    | ok z => rcases z with ⟨_|_,_,_⟩ <;> rfl
+  | Prepare t i =>
+    simp only [payloadContact,clock.dispatch]
+    cases endpoint.prepare state i with
+    | fail | div => rfl
+    | ok z => rcases z with ⟨_,_⟩; rfl
+  | Execute t i command =>
+    simp only [payloadContact,clock.dispatch]
+    cases endpoint.execute state i command with
+    | fail | div => rfl
+    | ok z => rcases z with ⟨_|_,_⟩ <;> rfl
+  | Submit t i x y v =>
+    simp only [payloadContact,clock.dispatch]
+    cases endpoint.submit state i ⟨x,y,v.deref⟩ with
+    | fail | div => rfl
+    | ok z => rcases z with ⟨_|_,_⟩ <;> rfl
+
+theorem measuredErases :
+    clock.dispatch f.callbacks endpoint m.inner req =
+      carryResult (fun x => (x.1,x.2.inner)) (measuredContact f endpoint req m) := by
+  rw [← payloadErases]
+  have h := congrArg (carryResult Prod.fst) (measuredPayload f endpoint req m)
+  generalize measuredContact f endpoint req m = a at h ⊢
+  generalize payloadContact f endpoint req m.inner = b at h ⊢
+  cases a <;> cases b <;> exact h.symm
+end
+end v13_kernel

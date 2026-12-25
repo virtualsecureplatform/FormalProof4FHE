@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+structure SumStep where
+  msg : QuadCells
+  point : Four
+  state : SumState
+
+def afterAlpha (p : QuadCells) (post : Vec U8) (alpha : Four) (used : Usize) :
+    Result (Option SumStep) := do
+  let (ra,ca) ← lanes.opening.bind q.coeff n alpha
+  if !ra then return none
+  let (rb,cb) ← lanes.opening.bind q.weights n alpha
+  if !rb then return none
+  let total ← q.trials + used
+  let claim ← lanes.opening.evaluate p alpha
+  return some ⟨p,alpha,ca,cb,claim,n,post,total⟩
+
+structure AlphaWork (z : K) (out : SumStep) : Prop where
+  poly : out.msg = quadMessage s
+  point : out.point = bankCell z
+  row : BindWork n s.row z q.coeff out.state.coeff
+  weight : BindWork n s.weight z q.weights out.state.weights
+  eval : lanes.opening.evaluate out.msg out.point = ok out.state.claim
+
+include h size in
+theorem boundAlpha (v : Vec U8) (z : K) (used : Usize) (fit : trials + used.val ≤ Usize.max) :
+    ∃ out, afterAlpha q n (quadMessage s) v (bankCell z) used = ok (some out) ∧
+      AlphaWork s q n z out ∧ SumInputs (Next z) (octets v.val) (trials+used.val) out.state ∧
+      (Next z).Correct := by
+  have cap := h.fit
+  have bound : n.val ≤ 16384 := by omega
+  have row := h.coeff
+  have weight := h.weights
+  rw [size] at row weight
+  obtain ⟨a,x⟩ := bindSum n s.row z q.coeff bound row
+  obtain ⟨b,y⟩ := bindSum n s.weight z q.weights bound weight
+  obtain ⟨t,et,vt⟩ := WP.spec_imp_exists (Usize.add_spec (x := q.trials) (y := used)
+    (by rw [h.trials]; exact fit))
+  have eval : lanes.opening.evaluate (quadMessage s) (bankCell z) =
+      ok (bankCell (Next z).sigma) := by
+    rw [WhirHonestExecute.decoded]
+    exact quadEvaluate _ _
+  have count : (Next z).size = n.val := by change s.size/2 = _; omega
+  refine ⟨⟨quadMessage s,bankCell z,a,b,bankCell (Next z).sigma,n,v,t⟩,?_,
+    ⟨rfl,rfl,x,y,eval⟩,⟨?_,count.symm,?_,?_,rfl,rfl,vt.trans (congrArg (·+used.val) h.trials)⟩,
+    WhirHonestExecute.correct s z⟩
+  · simp only [afterAlpha,x.run,y.run,et,eval,bind_tc_ok]
+    rfl
+  · omega
+  · rw [count]; exact x.cells
+  · rw [count]; exact y.cells
+
+end
+end v13_kernel

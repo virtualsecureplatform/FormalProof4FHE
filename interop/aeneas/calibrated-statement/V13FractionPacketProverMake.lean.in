@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable {convert : D → X} (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type}
+    {src : Installer T P D Q V} {dst : Installer T P X Q V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R P X Q V}
+    (k : K) (seed : R) (bank : Slice R) (p : P) (d : D)
+/-- Packet conversion commutes with proof issuance, including failure,
+the verifier saved privately and the portion of the random stream consumed. -/
+def PacketInstaller (convert : D → X)
+    (src : Installer T P D Q V) (dst : Installer T P X Q V) : Prop :=
+  ∀ t i p s d, dst.make t i p s (convert d) = src.make t i p s d
+
+theorem PacketInstaller.capped (h : PacketInstaller convert src dst) :
+    PacketInstaller convert (Capped.Insts.V13_kernelControlInstaller src)
+      (Capped.Insts.V13_kernelControlInstaller dst) := by
+  intro t i p s d
+  simp only [Capped.Insts.V13_kernelControlInstaller.make,lift,bind_tc_ok,h t.inner i p s d]
+end
+end v13_kernel

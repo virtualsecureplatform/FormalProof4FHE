@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} (T : Type) (width : Usize) (small : n ≤ Usize.max)
+    {k : ℕ} {entries : Vec (Option T)}
+
+local notation "Vacancies" => fracVector (fun _ : Fin n => (none : Option T)) small
+local notation "Body" => control.vacant_loop.body (T := T) width
+
+theorem vacantCost (size : width.val = n) :
+    WriterLoop Body (Vec.with_capacity (Option T) width) Vacancies n :=
+  vacantSteps T width small size (Nat.zero_add n) rfl
+
+theorem vacantExact (size : width.val = n) :
+    control.vacant T width = ok Vacancies :=
+  (vacantCost T width small size).run
+
+theorem openedRegistry (P D : Type) (balance : U128) (size : width.val = n) :
+    control.start P D width balance =
+      ok (fracVector (fun _ : Fin n => (none : Option (P × Bytes32 × D))) small,
+        ⟨balance,false,emptyMeter⟩) := by
+  simp only [control.start,vacantExact _ width small size,serviceStart,bind_tc_ok]
+
+theorem openCache (size : width.val = n) :
+    retry.initialize T width none = ok (Vacancies,none) := by
+  simp only [retry.initialize,vacantExact _ width small size,bind_tc_ok]
+
+theorem limitedCache (cap : U64) (size : width.val = n) :
+    retry.initialize T width (some cap) =
+      ok (Vacancies,some ⟨cap,cap,fracVector (fun _ : Fin n => false) small⟩) := by
+  simp only [retry.initialize,vacantExact _ width small size,freshLimit cap width small size,
+    bind_tc_ok]
+end
+end v13_kernel

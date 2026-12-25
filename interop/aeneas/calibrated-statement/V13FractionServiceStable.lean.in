@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+variable {a y : Sessions n} {credit rem : U128} {event : SessionEvent n}
+local notation "Active" => SessionStep c a credit event y rem
+
+/-- The ghost installation and the local verifier can only be added.
+A successful remote reply stays attributable to the same job. -/
+def PreservesReady (fromState toState : Sessions n) :=
+  ∀ i p f q code, fromState i = .ready p f q code → toState i = .ready p f q code
+
+theorem updatePreserves (newState : SessionState)
+    (waiting : ∀ p f q code, z i ≠ .ready p f q code) :
+    PreservesReady z (Function.update z i newState) := by
+  intro k p f q code present
+  by_cases same : k = i
+  · subst k
+    exact (waiting _ _ _ _ present).elim
+  · rwa [Function.update_of_ne same]
+
+theorem SessionStep.keeps (h : Active) : PreservesReady a y := by
+  cases h with
+  | prefixRead => exact fun _ _ _ _ _ ok => ok
+  | remote k act =>
+    unfold remoteUpdate
+    cases e : a k <;> cases act <;> try exact fun _ _ _ _ _ ok => ok
+    apply updatePreserves
+    simp [e]
+  | prepared prep =>
+    apply updatePreserves
+    simp [prep.waiting]
+
+theorem PreservesReady.thenKeep {u : Sessions n}
+    (p : PreservesReady a y) (q : PreservesReady y u) : PreservesReady a u :=
+  fun k pair f plan code h => q k pair f plan code (p k pair f plan code h)
+
+theorem ServiceConfig.stillCanonical {req : ServiceRequest}
+    (keep : PreservesReady a y) (ok : c.canonicalAt a i req) : c.canonicalAt y i req := by
+  obtain ⟨p,f,q,code,known,rest⟩ := ok
+  exact ⟨p,f,q,code,keep i p f q code known,rest⟩
+
+end
+end v13_kernel

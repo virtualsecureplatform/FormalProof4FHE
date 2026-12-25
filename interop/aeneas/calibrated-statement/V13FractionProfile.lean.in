@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+open WhirLookupLayout (slots)
+variable {T : Type} (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+def fracWidth (rot : Bool) : Usize := if rot then 1534#usize else 255#usize
+def fracSlots (rot : Bool) : Usize := if rot then 18#usize else 13#usize
+
+structure FracProfile (v : OrderedRows (rows s.keys)) : Prop where
+  dim : (fracLimit rot).val = s.layers
+  len : (fracWidth rot).val = WhirLookupLayout.length s.keys
+  requests : (fracSlots rot).val = slots s.keys
+  layout : ∃ (key : Fin (if rot then 3 else 5) → Key) (size : Fin (if rot then 3 else 5) → ℕ), Layout s.keys key size
+  tables : FracOrdered rot s.keys v
+  full : Full p
+  rep : Repeated p
+  reads : ∀ (u : Row s) (slot : Usize), slot.val = u.val → FracReads p readers tr rot u slot
+
+variable {readers tr rot p} {v : OrderedRows (rows s.keys)} (cfg : FracProfile p readers tr rot v)
+include cfg
+
+theorem FracProfile.limits : 2 ≤ s.layers ∧ s.layers ≤ 20 ∧ slots s.keys ≤ 18 := by
+  rw [← cfg.dim,← cfg.requests]
+  cases rot <;> decide
+
+theorem FracProfile.groups : count s.keys = (if rot then 3 else 5) := by
+  obtain ⟨_,_,layout⟩ := cfg.layout
+  exact WhirNativeFractionGroups.draws layout
+
+theorem FracProfile.copies : WhirNativeFractionTree.Copies (leaves c p) :=
+  WhirNativeFractionSource.copies c p cfg.full cfg.rep
+
+theorem FracProfile.nonzero (accepted : WhirHonestRetries.Accepted c.stage.draws)
+    (u : Row s) : WhirGkrTree.Nonzero (leaves c p) u :=
+  fun x => WhirHonestRetries.active c.stage.draws p accepted u x (cfg.full _ _)
+
+end
+end v13_kernel

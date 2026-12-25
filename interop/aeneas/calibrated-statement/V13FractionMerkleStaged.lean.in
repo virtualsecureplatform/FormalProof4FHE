@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open WhirJointSource (Values)
+open NativeTranscript (utf8)
+variable {seed : merkle.Prefix D} (expand : PrefixSpec ops seed domain w)
+  (fft : FFTDispatch) (kind : Tree) (ctx : Digest) (v : Values rows)
+
+def treeTag (name : Input) (size : name.length = 4) := octetArray 4#usize name size
+
+include access expand in
+theorem buildLiftTree (r : Usize)
+    (shape : geometry kind = ok (19#u32,r,2#usize,treeTag (utf8 "LWH1") rfl))
+    (count : r.val = rows) (fit : rows ≤ 96) :
+    TransformedTree fft kind v ops seed domain ctx (stagedLift fft kind w ctx v) := by
+  have small := fit.trans (show 96 ≤ Usize.max by scalar_tac)
+  have info : dimensions kind = (19,rows,2,utf8 "LWH1") := by
+    simp only [dimensions,shape,count]
+    rfl
+  refine ⟨_,encodeForLeaves fft kind v 18 20 (by decide) (by decide) small rfl
+    (by rw [treeBits,info]; exact (show 20 = Nat.log2 (2^19 * 2) by decide +kernel)) (by rw [info]),?_⟩
+  have result := matrixBuilt access expand ctx (h := 19) (k := 1) kind 19#u32 r 2#usize _
+    shape rfl count rfl small (by decide) (by decide)
+    (show 16 + 8*(rows*2^1) ≤ Usize.max from
+      le_trans (show _ ≤ 1552 by omega) (by scalar_tac))
+    (rowCells fft kind v 18 20 (by decide) (by decide))
+  exact result
+
+include access expand in
+theorem buildPlainTree (r : Usize)
+    (shape : geometry kind = ok (11#u32,r,4#usize,treeTag (utf8 "WHG1") rfl))
+    (count : r.val = rows) (fit : rows ≤ 15) :
+    TransformedTree fft kind v ops seed domain ctx (stagedPlain fft kind w ctx v) := by
+  have small := fit.trans (show 15 ≤ Usize.max by scalar_tac)
+  have info : dimensions kind = (11,rows,4,utf8 "WHG1") := by
+    simp only [dimensions,shape,count]
+    rfl
+  refine ⟨_,encodeForLeaves fft kind v 11 13 (by decide) (by decide) small rfl
+    (by rw [treeBits,info]; exact (show 13 = Nat.log2 (2^11 * 4) by decide +kernel)) (by rw [info]),?_⟩
+  have result := matrixBuilt access expand ctx (h := 11) (k := 2) kind 11#u32 r 4#usize _
+    shape rfl count rfl small (by decide) (by decide)
+    (show 16 + 8*(rows*2^2) ≤ Usize.max from
+      le_trans (show _ ≤ 496 by omega) (by scalar_tac))
+    (rowCells fft kind v 11 13 (by decide) (by decide))
+  exact result
+
+end
+end v13_kernel

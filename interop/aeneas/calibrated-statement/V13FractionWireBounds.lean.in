@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def WireStorage {S : Type} (op : transport.Storage S) :=
+  ∀ (T : Type) (n : Usize), ∃ v, op.empty T n = ok (some v) ∧ v.val = []
+
+abbrev boundedStore := transport.Bounded.Insts.V13_kernelTransportStorage
+
+theorem boundedStoreEmpty : WireStorage boundedStore :=
+  fun T n => ⟨Vec.with_capacity T n,rfl,rfl⟩
+
+theorem wireSizeCast (s : Usize) : (UScalar.cast .U64 s).val = s.val := by
+  have lim : Usize.max < 2^64 := by
+    rcases Usize.bounds_eq with h|h <;> rw [h] <;> scalar_tac
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt (lt_of_le_of_lt (show s.val ≤ Usize.max by scalar_tac) lim)
+
+theorem wireVecCast (x : Vec A) :
+    (UScalar.cast .U64 (Vec.len x)).val = x.val.length := wireSizeCast _
+
+theorem wireListMin (f : A → Input) (width : ℕ) (bound : ∀ a, width ≤ (f a).length)
+    (xs : List A) : xs.length * width ≤ (xs.flatMap f).length := by
+  induction xs with
+  | nil => simp only [List.length_nil,List.flatMap_nil,Nat.zero_mul,le_refl]
+  | cons a as ih =>
+    rw [List.length_cons,List.flatMap_cons,List.length_append,Nat.succ_mul,Nat.add_comm]
+    exact Nat.add_le_add (bound a) ih
+
+theorem wireVectorRoom (f : A → Input) (width : Usize) (nz : 0 < width.val)
+    (bound : ∀ a, width.val ≤ (f a).length) (x : Vec A) (s t : Slice U8)
+    {c : U64} (decl : UScalar.cast .U64 (Vec.len x) = c)
+    (data : octets s.val = x.val.flatMap f ++ octets t.val) :
+    c.val ≤ s.val.length / width.val := by
+  rw [← decl,wireVecCast,Nat.le_div_iff_mul_le nz]
+  have len := congrArg List.length data
+  rw [octets,List.length_map,List.length_append] at len
+  rw [len]
+  exact (wireListMin f width.val bound x.val).trans (Nat.le_add_right _ _)
+
+theorem wireCountVal (c : U64) (fit : c.val ≤ Usize.max) :
+    (UScalar.cast .Usize c).val = c.val := by
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt (fit.trans_lt (by scalar_tac))
+
+end
+end v13_kernel

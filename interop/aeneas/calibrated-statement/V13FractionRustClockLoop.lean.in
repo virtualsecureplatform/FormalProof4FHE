@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+theorem clockLoopPath (length : budget.val = n)
+    (space : i.val + j.val + k.val + n ≤ U128.max)
+    (run : Loop n state (ticksOf i j k) device = ok (answer,paid,final)) :
+    ClockPath key code read issue device state budget i j k answer paid final := by
+  induction n generalizing budget i j k state device with
+  | zero =>
+    rw [runClock] at run
+    cases Result.ok.inj run
+    apply clockStop
+    have e : budget = 0#u128 := UScalar.eq_of_val_eq length
+    simp only [clockBody,clock.run_loop.body,e,bne_self_eq_false,Bool.false_eq_true,↓reduceIte]
+  | succ n ih =>
+    obtain ⟨fuel,dec,rest,nonempty⟩ := clockDecrement length
+    have step : fuel.val + 1 = budget.val := by omega
+    have test := bne_iff_ne.mpr nonempty
+    rw [runClock,liftInstruction] at run
+    cases h : code state with
+    | Halt =>
+      rw [h] at run
+      cases Result.ok.inj run
+      apply clockStop
+      simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,instructionSource,h]
+    | Local next =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := i) (by omega)
+      rw [h] at run
+      have ticks : (ticksOf i j k).add 1 0 0 = ticksOf a j k := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      change Loop n next ((ticksOf i j k).add 1 0 0) device = _ at run
+      rw [ticks] at run
+      refine clockAdvance key code read issue ?_ ?_ step (ih rest (by omega) run)
+      · simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+          instructionSource,h,inc]
+      · simp only [Ticks.total,ticksOf]; omega
+    | PublicKey q =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := j) (by omega)
+      rw [h] at run
+      have ticks : (ticksOf i j k).add 0 1 0 = ticksOf i a k := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      change Loop n (read q key) ((ticksOf i j k).add 0 1 0) device = _ at run
+      rw [ticks] at run
+      refine clockAdvance key code read issue ?_ ?_ step (ih rest (by omega) run)
+      · simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+          instructionSource,h,inc,accessDevice]
+      · simp only [Ticks.total,ticksOf]; omega
+    | Issue cmd =>
+      obtain ⟨a,inc,eq⟩ := clockIncrement (i := k) (by omega)
+      have ticks : (ticksOf i j k).add 0 0 1 = ticksOf i j a := by
+        simp only [Ticks.add,ticksOf,eq,Nat.add_zero]
+      simp only [h,ticks] at run
+      obtain ⟨⟨r,m⟩,hit,tail⟩ := (returnedBind ..).mp run
+      cases r with
+      | none =>
+        cases Result.ok.inj tail
+        refine ⟨i,j,a,0,rfl,.stop ?_,?_,?_⟩
+        · simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+            instructionSource,h,inc,accessDevice,hit]
+        · simp only [Ticks.total,ticksOf,show denial (none : Option S) = 1 by rfl]; omega
+        · simp only [Ticks.total,ticksOf]; omega
+      | some t =>
+        refine clockAdvance key code read issue ?_ ?_ step (ih rest (by omega) tail)
+        · simp only [clockBody,clock.run_loop.body,test,↓reduceIte,dec,bind_tc_ok,
+            instructionSource,h,inc,accessDevice,hit]
+        · simp only [Ticks.total,ticksOf]; omega
+end
+end v13_kernel

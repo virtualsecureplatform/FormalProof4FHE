@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestChain (Nonces)
+open WhirJointQueries (Nonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open Aeneas.Std.alloc.vec (Vec)
+
+def proofAttempts (ns : Nonces) :=
+  ns.one.val + ns.two.val + ns.three.val + ns.final.val + 4
+
+def wholeQuote (ns : Nonces) :=
+  (SenderBill.mk 395010 148788673 25203968 1492979).join (sumQuote ns)
+
+structure FullQuote (v : SenderBill) (tests : ℕ) : Prop where
+  calls : v.calls = 436028 + tests
+  bytes : v.received = 27828424 + 64*tests
+  sent : v.sent ≤ 159204637 + 51*tests
+  blocks : v.padded ≤ 1608959 + tests
+
+def fourPrices (a b c d x y z t : ℕ) :=
+  (SenderBill.mk 395010 148788673 25203968 1492979).join
+    ((((roundCost 13 3 2 41668 (x+1) a 106).join
+       (roundCost 12 3 3 (48529+a) (y+1) b 78)).join
+       (roundCost 13 1 3 (56645+a+b) (z+1) c 47)).join
+       (lastCost (64513+a+b+c) (t+1) d))
+
+set_option maxHeartbeats 265000 in
+theorem quoteArithmetic (a b c d x y z t : ℕ) (ha : a ≤ 9) (hb : b ≤ 9)
+    (hc : c ≤ 9) (hd : d ≤ 9) :
+    FullQuote (fourPrices a b c d x y z t) (x+y+z+t+4) := by
+  constructor
+  · simp only [fourPrices,roundCost,selectedCost,evalCost,checkCost,lastCost,queryCost,
+      mineCost,sampleCost,extensionCosts1.2.1,extensionCosts2.2.1,extensionCosts3.2.1,
+      SenderBill.join]
+    omega
+  · simp only [fourPrices,roundCost,selectedCost,evalCost,checkCost,lastCost,queryCost,
+      mineCost,sampleCost,extensionCosts1.2.1,extensionCosts2.2.1,extensionCosts3.2.1,
+      SenderBill.join]
+    omega
+  · simp only [fourPrices,roundCost,selectedCost,evalCost,checkCost,lastCost,cosetPostLength,queryCost,
+      mineCost,sampleCost,extensionCosts1.2.1,extensionCosts2.2.1,extensionCosts3.2.1,
+      fixed,SenderBill.join]
+    omega
+  · refine le_trans (b := (fourPrices 9 9 9 9 x y z t).padded) ?_ ?_
+    · simp only [fourPrices,roundCost,selectedCost,evalCost,checkCost,lastCost,cosetPostLength,
+        queryCost,mineCost,sampleCost,fixed,SenderBill.join]
+      gcongr
+    · simp only [fourPrices,roundCost,selectedCost,evalCost,checkCost,lastCost,cosetPostLength,
+        queryCost,mineCost,sampleCost,extensionCosts1.2.1,extensionCosts2.2.1,extensionCosts3.2.1,
+        fixed,SenderBill.join]
+      omega
+
+theorem wholeLimits (ns : Nonces) : FullQuote (wholeQuote ns) (proofAttempts ns) :=
+  quoteArithmetic _ _ _ _ _ _ _ _ (NativeUsizeMessage.encode_length ns.one)
+    (NativeUsizeMessage.encode_length ns.two) (NativeUsizeMessage.encode_length ns.three)
+    (NativeUsizeMessage.encode_length ns.final)
+
+end
+end v13_kernel

@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "Funds" => control.Account.mk b false w
+local notation "Start" => ServiceConfig.liveMemory c z st tail Funds
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+local notation "Running" => HostRun c maker host fuel state a balance prv l last y rem final closed
+local notation "BeginAt" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c l ++ tail) (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+variable {t : List (SessionEvent n)} {count : ℕ}
+local notation "Counts" => clientCounters l
+local notation "Reports" => List.flatMap SessionEvent.responses t
+
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open SessionEvent (proofs searches draws payloadSize sender)
+open work (Volume)
+variable (m : Meters) (events : List (SessionEvent n))
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open work (TransformWork)
+
+variable (retry : U64)
+
+structure TransformLedger (n : ℕ) (b : U128) (meter : ServiceWork)
+    (history : List (SessionEvent n)) (retry : U64) : Prop where
+  registrations : meter.installations.val = sessionSum SessionEvent.issued history
+  capacity : meter.installations.val ≤ min n (b.val / 2)
+  result : ∃ r, TransformReport meter retry r ∧
+    ∀ extra ≤ retry.val, HandlesTransforms r (sessionSum SessionEvent.issued history)
+      (sessionSum SessionEvent.proofs history + extra)
+
+theorem HostExecution.transformLedger (h : Registered) :
+    TransformLedger n balance finish t retry := by
+  have limit : finish.installations.val ≤ min n (balance.val / 2) := by
+    change observedWork finish .installations ≤ _
+    have cost := h.limits.debit
+    have ok := h.limits.installed
+    exact le_min h.capacity.2 (by omega)
+  have same : finish.installations.val = sessionSum SessionEvent.issued t := by
+    change observedWork finish .installations = _
+    rw [h.exactWork,h.paired.issued]
+  obtain ⟨r,valid⟩ := BudgetFits.transforms finish retry (HostExecution.fits c maker host finish h)
+  refine ⟨same,limit,r,valid,fun extra le => ?_⟩
+  exact valid.covers finish retry r _ _ same.symm (Nat.add_le_add h.capacity.1 le)
+
+/-- All three reports use exactly the same end-of-prefix counters.
+This includes one reusable key, fresh installations, preparations,
+public reads and every funded submission. -/
+theorem HostExecution.workReports (h : Registered) :
+    (∃ quote, AccountedRun finish t quote) ∧
+    (∃ p, PrivateReport finish retry p) ∧
+    TransformLedger n balance finish t retry ∧
+    (∀ (key : WhirConcreteV13Key.Key) (pair : WhirConcreteV13Protocol.Pair),
+      runPBS c.built c.cpu key pair =
+        ok (CanonicalPBS.evaluate 8 5 1 (by decide) key pair,728)) :=
+  ⟨h.reported c maker host finish,
+    BudgetFits.privateReport finish retry (h.fits c maker host finish),
+    h.transformLedger c maker host finish retry,
+    runPBSExact c.built c.cpu⟩
+
+end
+end v13_kernel

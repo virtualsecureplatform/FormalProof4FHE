@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+open WhirForkExecution (next scalar)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSource (Rows)
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirConcreteV13Profile (aux)
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestFourRoots (Roots)
+variable {w : World} {p : Parent} {v : Vec U8} {obs ls : SeedLog}
+
+theorem claimForkStarts
+    (run : Run w (beginChild profile p) ⟨octets v.val,profile⟩ obs) :
+    starts obs = 4 := by
+  have eq : obs = forkLog w (forkKey profile p) (forkCheck profile p w) (forkPending profile p w) :=
+    congrArg Prod.snd (run.symm.trans (forkNative profile p w))
+  rw [eq]
+  rfl
+
+theorem claimForkBlocks
+    (run : Run w (beginChild profile p) ⟨octets v.val,profile⟩ obs)
+    (bound : (obs.map forkAbsorb).sum ≤ 236936) :
+    WhirNativeFractionMeter.blocks obs ≤ 1747 := by
+  have h := blockBound obs
+  have e : WhirNativeFractionMeter.input = forkAbsorb := by funext i; cases i <;> rfl
+  rw [claimForkStarts run,absorbed,e] at h
+  omega
+
+variable (g : OracleProgram.Program Roots) (c s : ReplyTape) (u : Rows) (n : ℕ)
+structure ClaimCharge (w : World) (g : OracleProgram.Program Roots) (c s : ReplyTape)
+    (u : Rows) (obs ls : SeedLog) (n : ℕ) (out : LiveResult) : Prop where
+  calls : cost g w + c.commands.val + s.commands.val +
+    cost (selector standalone aux (baseBlocks u) 3) w + obs.length + ls.length ≤ 334500
+  output : meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length +
+    meter w (fun _ => 64) (selector standalone aux (baseBlocks u) 3) +
+    (obs.map liveOutput).sum + (ls.map liveOutput).sum ≤ 21048888
+  success : ∀ post a k, out = some (post,a,k) →
+    (4 ≤ k.val ∧ k.val ≤ 9) ∧
+    cost g w + c.commands.val + s.commands.val +
+      cost (selector standalone aux (baseBlocks u) 3) w + obs.length + ls.length = 329397 + n + k.val ∧
+    meter w id g + c.absorbed.val + s.absorbed.val +
+      meter w id (selector standalone aux (baseBlocks u) 3) + (obs.map forkAbsorb).sum +
+      absorbed ls ≤ 136876397 + 8*(n+k.val) ∧
+    meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length +
+      meter w (fun _ => 64) (selector standalone aux (baseBlocks u) 3) +
+      (obs.map liveOutput).sum + (ls.map liveOutput).sum = 21008064 + 8*(n+k.val) ∧
+    meter w (fun n => 1+(42+n)/136) g + c.blocks.val + s.blocks.val +
+      meter w (fun n => 1+(42+n)/136) (selector standalone aux (baseBlocks u) 3) +
+      WhirNativeFractionMeter.blocks obs + WhirNativeFractionMeter.blocks ls ≤ 1357601
+
+theorem claimCharge {q : WhirAuxWire.Pair} {out : LiveResult}
+    (base : SenderCharge (w := w) g c s u obs n)
+    (run : Run w (beginChild profile p) ⟨octets v.val,profile⟩ obs)
+    (bound : (obs.map forkAbsorb).sum ≤ 236936)
+    (scalar : SenderLinear p q w obs out ls) :
+    ClaimCharge w g c s u obs ls n out := by
+  have trials := base.trials.2
+  have used := base.total
+  have budget := base.received
+  cases scalar with
+  | failure _ calls output =>
+    refine ⟨by omega,by omega,?_⟩
+    intro _ _ _ bad
+    cases bad
+  | @success ls post z k _ _ calls words bill sponge =>
+    have high := bill.high
+    have low := bill.low
+    refine ⟨by omega,by omega,?_⟩
+    intro _ _ _ eq
+    cases eq
+    have a := base.calls
+    have i := base.absorbed
+    have j := bill.hashed
+    have b := base.beforeFork
+    have f := claimForkBlocks run bound
+    exact ⟨⟨low,high⟩,by omega,by omega,by omega,by omega⟩
+
+end
+end v13_kernel

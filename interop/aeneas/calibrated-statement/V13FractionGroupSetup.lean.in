@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair)
+
+def publishedGroups : groups.Key :=
+  ⟨(arrayRep 16#usize hashRep).write t.br (fun _ _ => trivial),
+   (arrayRep 13#usize hashRep).write t.ks (fun _ _ => trivial)⟩
+
+theorem publishedGroupsBound : keyPacketBound t (publishedGroups t) :=
+  ⟨(arrayRep 16#usize hashRep).decode t.br _,(arrayRep 13#usize hashRep).decode t.ks _⟩
+
+theorem publishedUnique (k : groups.Key) (bound : keyPacketBound t k) :
+    k = publishedGroups t := by
+  have unique {n : Usize} (x : Array AuthHash n) (f : Fin n.val → Digest)
+      (h : getArray hashRep.read x = f) :
+      x = (arrayRep n hashRep).write f (fun _ _ => trivial) := by
+    subst f
+    exact ((arrayRep n hashRep).encode x).symm
+  obtain ⟨b,s⟩ := k
+  exact congrArg₂ groups.Key.mk (unique b t.br bound.1) (unique s t.ks bound.2)
+
+/-- Key construction uses only the two key trees. -/
+def bindKey (ops : ForkOracle D) (domain : D) (w : World) : Result (Option groups.Key) := do
+  let (lc,rc) ← profile_contexts
+  let br := liftRoot w config.lc (WhirHonestNativeRegistry.evaluationKey t)
+  let ks := plainRoot w config.rc (WhirHonestNativeKeys.evaluationKey t)
+  groups.key ops domain ⟨lc,rc⟩ (baseArray br) (baseArray ks)
+
+include access in
+theorem bindKeyExact (a : WhirConcreteV13Key.Coins) :
+    let key := WhirConcreteV13Setup.setup a w
+    bindKey key ops domain w = ok (some (publishedGroups key)) := by
+  let key := WhirConcreteV13Setup.setup a w
+  let pair := unpack (Array.repeat 1458#usize 0#u64)
+  have call := (keyWorkExact access key pair).built
+  rw [publishedUnique key _ (keyFromGroupsExact a pair)] at call
+  unfold groupRoot at call
+  rw [← rootsExact] at call
+  simp only [bindKey,groupHeaderBytes,bind_tc_ok]
+  exact call
+
+end
+end v13_kernel

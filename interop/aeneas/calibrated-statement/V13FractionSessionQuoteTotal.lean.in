@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+
+open resources (CappedResources ResourceWeights)
+variable (q : CappedResources) (rates : ResourceWeights)
+    (payload : Transfers) (measured internal : WeightedCost)
+structure SessionPrice (amount base : ℕ) (quoted : traffic.SessionCost) : Prop where
+  controller : quoted.controller.units = base
+  service : quoted.service.units = amount
+  total : quoted.total.units = base + amount
+  fits : quoted.total.units < 2^230
+
+theorem sessionQuote (same : first.prepaid = q.remote.prepaid)
+    (present : first.payload = some payload)
+    (tx : payload.sent.units < 2^193) (rx : payload.received.units < 2^193) :
+    ∃! out, first.session_cost q rates advice extra = ok (some out) ∧
+      SessionPrice (q.counts.price rates) (controllerWork advice extra first payload) out := by
+  obtain ⟨volume,hvol,hv⟩ := wideCheckedSum payload.sent payload.received (by omega)
+  obtain ⟨localCost,hcost,hc⟩ := controllerCharge advice extra first.decoded 0#u128
+  have lim := controllerLimit advice extra first.decoded 0#u128
+  obtain ⟨controller,hp,cp⟩ := wideCheckedSum volume localCost (by omega)
+  obtain ⟨service,⟨hs,sp,hmax⟩,_⟩ := weightedPrice rates q
+  obtain ⟨total,ht,et⟩ := wideCheckedSum controller service (by omega)
+  let quote : traffic.SessionCost := ⟨controller,service,total⟩
+  have eq : first.session_cost q rates advice extra = ok (some quote) := by
+    simp only [Measurement.session_cost,same,bne_self_eq_false,Bool.false_eq_true,
+      ite_false,present,hvol,hcost,hp,hs,ht,bind_tc_ok]
+    rfl
+  have price : controller.units = controllerWork advice extra first payload := by
+    unfold controllerWork
+    omega
+  exact ⟨quote,⟨eq,price,sp,et.trans (congrArg₂ (· + ·) price sp),show total.units < 2^230 by
+      omega⟩,fun _ h => Option.some.inj (Result.ok.inj (h.1.symm.trans eq))⟩
+end
+end v13_kernel

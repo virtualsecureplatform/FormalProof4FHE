@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+variable {o : Vec U8}
+theorem gateYSize (h : gate_y_frame y = ok o) : o.val.length = 74 := by
+  unfold gate_y_frame at h
+  obtain ⟨v,data,h⟩ := (returnedBind ..).mp h
+  rw [returnedStageSize h,returnedFourSize data (by change 0 + 33 ≤ Usize.max; scalar_tac)]
+  rfl
+
+theorem gatePolySize {i : U8} {p : Square} (h : gate_poly_frame i p = ok (some o)) :
+    o.val.length = 176 := by
+  unfold gate_poly_frame at h
+  split at h
+  · cases h
+  obtain ⟨v,one,h⟩ := (returnedBind ..).mp h
+  obtain ⟨data,payload,h⟩ := (returnedBind ..).mp h
+  obtain ⟨frame,written,h⟩ := (returnedBind ..).mp h
+  cases h
+  have size : v.val.length = 1 := returnedEmitSize one
+  rw [returnedStageSize written,(gateFourBytes p).lengthAt (v := v)
+    (by rw [size]; scalar_tac) payload,size]
+  rfl
+
+theorem gateEndSize {p : Square} (h : gate_end_frame p = ok o) :
+    o.val.length = 176 := by
+  unfold gate_end_frame at h
+  obtain ⟨v,payload,h⟩ := (returnedBind ..).mp h
+  rw [returnedStageSize h,(gateFourBytes p).lengthAt (v := Vec.new U8)
+    (by change 0 + 132 ≤ Usize.max; scalar_tac) payload]
+  rfl
+
+theorem shortScalar (small : input.val.length ≤ 50000) (label : Slice U8)
+    (le : label.val.length ≤ 44) :
+    InputSpec (chargedScalar live d label fuel input desc cap) 80000
+      (OnValue (fun a => a.1.val.length ≤ input.val.length + 1400)) := by
+  refine InputSpec.onSome (inputScalar _ _ _ _ _ _ _ ?_) ?_
+  · omega
+  intro val _ eq
+  omega
+end
+end v13_kernel

@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+
+def fracDenoms (a : lanes.LookupGroup) := a.denominators.val
+def fracFlat (gs : List lanes.LookupGroup) := (gs.map fracDenoms).flatten
+def fracBefore (gs : List lanes.LookupGroup) (n : ℕ) := fracFlat (gs.take n)
+
+def FracAligned (gs : List lanes.LookupGroup) :=
+  ∀ (i : ℕ) (h : i < gs.length), gs[i].start.val = (fracBefore gs i).length
+
+private theorem fracExtend {gs : List lanes.LookupGroup} {i : ℕ} (lt : i < gs.length) :
+    fracBefore gs (i+1) = fracBefore gs i ++ fracDenoms gs[i] := by
+  rw [fracBefore,fracBefore,List.take_succ_eq_append_getElem lt]
+  rw [fracFlat,fracFlat,List.map_append,List.flatten_append]
+  simp only [List.map_singleton,List.flatten_singleton]
+
+private theorem fracAfter (gs : List lanes.LookupGroup) (i : ℕ) :
+    fracFlat gs = fracBefore gs i ++ fracFlat (gs.drop i) := by
+  simp only [fracFlat,fracBefore,← List.flatten_append,← List.map_append,List.take_append_drop]
+
+private theorem fracFits {gs : List lanes.LookupGroup} {i : ℕ} (lt : i < gs.length) :
+    (fracBefore gs i).length + gs[i].denominators.val.length ≤ (fracFlat gs).length := by
+  conv_rhs => rw [fracAfter gs (i+1),fracExtend lt,List.length_append,List.length_append]
+  exact Nat.le_add_right _ _
+
+theorem fractionFlatRead {gs : List lanes.LookupGroup} (aligned : FracAligned gs)
+    {i : ℕ} (lt : i < gs.length) (j : ℕ) {x : Four}
+    (read : (fracDenoms gs[i])[j]? = some x) :
+    (fracFlat gs)[gs[i].start.val+j]? = some x := by
+  have h : j < (fracDenoms gs[i]).length := by
+    by_contra e
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt e)] at read
+    cases read
+  rw [fracAfter gs (i+1),fracExtend lt,aligned i lt,
+    List.getElem?_append_left (by rw [List.length_append]; omega),
+    List.getElem?_append_right (Nat.le_add_right _ _),Nat.add_sub_cancel_left,read]
+
+private theorem fracBeforeSize {m : ℕ} (f : Fin m → lanes.LookupGroup) (i : Fin m) :
+    (fracBefore (List.ofFn f) i.val).length =
+      baseAt (fun j => (f j).denominators.val.length) i := by
+  have take : (List.ofFn f).take i.val =
+      List.ofFn fun j : Fin i.val => f (Fin.castLE i.isLt.le j) := by
+    apply List.ext_getElem
+    · rw [List.length_take,List.length_ofFn,List.length_ofFn,min_eq_left i.isLt.le]
+    intro j hj _
+    rw [List.getElem_take,List.getElem_ofFn,List.getElem_ofFn]
+    rfl
+  rw [fracBefore,take,fracFlat,List.length_flatten,List.map_ofFn,List.map_ofFn,List.sum_ofFn]
+  rfl
+
+variable {s : Setup} (v : OrderedRows (rows s.keys)) (ds : Draws s)
+
+private theorem fracDenomsExact (i : Fin (count s.keys)) :
+    fracDenoms (shiftOutput (liveAttach (v i) (ds i).1) (bankCell (ds i).2)) =
+      (WhirNativeFractionSource.stored s ds i).map bankCell := by
+  rw [fracDenoms,shiftCells]
+  apply congrArg (List.map bankCell)
+  rw [shiftDenoms,WhirNativeFractionSource.stored]
+  apply congrArg List.ofFn
+  funext j
+  rw [WhirLookupWeights.row_add _ _ (ds i).2]
+  rfl
+
+theorem fractionAlignment {m : ℕ} {key : Fin m → Key} {size : Fin m → ℕ}
+    (layout : Layout s.keys key size) :
+    FracAligned (orderedGroups v ds) ∧
+    (fracFlat (orderedGroups v ds)).length = WhirLookupLayout.length s.keys := by
+  let f := fun i => shiftOutput (liveAttach (v i) (ds i).1) (bankCell (ds i).2)
+  have len (i) : (f i).denominators.val.length = (rows s.keys i).rows := by
+    change (fracDenoms _).length = _
+    rw [fracDenomsExact,WhirNativeFractionSource.stored,List.length_map,List.length_ofFn]
+  constructor
+  · intro i lt
+    change i < (List.ofFn f).length at lt
+    rw [List.length_ofFn] at lt
+    let j : Fin (count s.keys) := ⟨i,lt⟩
+    unfold orderedGroups
+    rw [List.getElem_ofFn]
+    change (v j).start.val = (fracBefore (List.ofFn f) j.val).length
+    rw [(v j).origin,fracBeforeSize,WhirNativeFractionGroups.contiguous layout]
+    simp only [len]
+  · change (fracFlat (List.ofFn f)).length = _
+    rw [fracFlat,List.length_flatten,List.map_ofFn,List.map_ofFn,List.sum_ofFn,
+      ← WhirNativeFractionGroups.span layout]
+    exact Finset.sum_congr rfl fun i _ => len i
+
+end
+end v13_kernel

@@ -1,0 +1,27 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+theorem columnGatherExact (input : ColumnReads ops source lane value n) :
+    transform_input.gather gatherWord ops source lane = ok (columnWords value n) ∧
+      WriterLoop (columnPass ops source lane n) (Vec.with_capacity Goldilocks n,0#usize)
+        (columnWords value n) n.val := by
+  have path := columnGatherPath ops source lane value input n.val 0#usize (Nat.zero_add _)
+  refine ⟨?_,path⟩
+  rw [transform_input.gather,input.cells,bind_tc_ok]
+  exact path.run
+
+theorem columnWordsLength :
+    (columnWords value n).val.length = n.val := by
+  rw [columnWords,List.length_map,List.length_range]
+
+theorem columnWordsAt {i : ℕ} (h : i < (columnWords value n).val.length) :
+    (columnWords value n).val[i] = value i := by
+  simp only [columnWords,List.getElem_map,List.getElem_range]
+end
+end v13_kernel

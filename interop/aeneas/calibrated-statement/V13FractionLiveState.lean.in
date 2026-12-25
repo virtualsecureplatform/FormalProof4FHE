@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View Schedule)
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+/-- Public control state. The private plan, cache and stored packet are
+absent. The compiler consults the packet only in an oracle observation. -/
+inductive Occupancy where
+  | empty
+  | waiting (p : Pair)
+  | installed (p : Pair)
+
+abbrev Roster (n : ℕ) := Fin n → Occupancy
+
+def SessionState.visible : SessionState → Occupancy
+  | .vacant => .empty
+  | .bound pair => .waiting pair
+  | .ready pair .. => .installed pair
+
+def roster : Roster n := fun k => (z k).visible
+
+def unused (a : Roster n) (k : Fin n) : Prop := a k = .empty
+
+def ServiceConfig.enabled :=
+  c.consistent z ∧ ∀ k pair, z k = .bound pair → c.canMake k pair
+
+theorem ServiceConfig.beginEnabled : c.enabled (fun _ => .vacant) := by
+  refine ⟨c.initial,?_⟩
+  intro k pair eq
+  cases eq
+
+theorem ServiceConfig.newBinding (known : c.enabled z) (ok : c.canMake i p) :
+    c.enabled (Function.update z i (.bound p)) := by
+  refine ⟨c.preserve z i known.1 (show c.valid i (.bound p) from True.intro),?_⟩
+  intro k pair eq
+  by_cases h : k = i
+  · subst k
+    rw [Function.update_self] at eq
+    cases eq
+    exact ok
+  · rw [Function.update_of_ne h] at eq
+    exact known.2 k pair eq
+
+variable (job : FrozenJob) (q : PlanMessage) (fields : body.Fields)
+
+theorem Preparation.enabled (known : c.enabled z) (prep : Preparation c z i p job q fields) :
+    c.enabled (Function.update z i (.ready p job q fields)) := by
+  refine ⟨(Preparation.install c z i p job q fields prep known.1).1,?_⟩
+  intro k pair eq
+  by_cases h : k = i
+  · subst k
+    rw [Function.update_self] at eq
+    cases eq
+  · rw [Function.update_of_ne h] at eq
+    exact known.2 k pair eq
+
+theorem rosterUpdate (x : SessionState) :
+    roster (Function.update z i x) = Function.update (roster z) i x.visible := by
+  funext k
+  by_cases h : k = i
+  · subst k
+    simp only [roster,Function.update_self]
+  · simp only [roster,Function.update_of_ne h]
+
+theorem rosterFewer (a : Roster n) (o : Occupancy) (used : o ≠ .empty) :
+    unused (Function.update a i o) = fun k => unused a k ∧ i ≠ k := by
+  funext k
+  by_cases h : k = i
+  · subst k
+    simp [unused,used]
+  · simp [unused,h,Ne.symm h]
+
+end
+end v13_kernel

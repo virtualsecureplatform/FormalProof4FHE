@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (Volume ServiceWork)
+
+variable (w : ServiceWork) (l : List (ClientEvent n))
+
+theorem applyCountersExact (fits : meterFits (observedWork w + clientCounters l)) :
+    ∃ u, applyCounters w l = ok u ∧ observedWork u = observedWork w + clientCounters l := by
+  induction l generalizing w with
+  | nil => exact ⟨w,rfl,by simp [clientCounters]⟩
+  | cons e l ih =>
+    rw [clientCountersCons,← add_assoc] at fits ⊢
+    have room : meterFits (observedWork w + e.paid.charge) := by
+      intro f
+      exact le_trans (Nat.le_add_right _ (clientCounters l f)) (fits f)
+    obtain ⟨v,ev,vv⟩ := PaidCall.exactUpdate w e.paid room
+    rw [← vv] at fits ⊢
+    obtain ⟨u,run,eq⟩ := ih v fits
+    exact ⟨u,by rw [applyCounters,ev,bind_tc_ok,run],eq⟩
+
+theorem applyCountersAppend (more : List (ClientEvent n)) :
+    applyCounters w (l ++ more) = (do let v ← applyCounters w l; applyCounters v more) := by
+  induction l generalizing w with
+  | nil => simp only [List.nil_append,applyCounters,bind_tc_ok]
+  | cons e l ih => simp only [List.cons_append,applyCounters,ih,bind_assoc]
+
+theorem clientMeter (funded : clientPrice l ≤ U128.max) :
+    ∃ u, (do let initial ← ServiceWork.new; applyCounters initial l) = ok u ∧
+      observedWork u = clientCounters l := by
+  have fits := clientCountersFit l funded
+  obtain ⟨u,actual,eq⟩ := applyCountersExact emptyMeter l
+    (by rw [emptyMeterExact,zero_add];exact fits)
+  rw [emptyMeterExact,zero_add] at eq
+  exact ⟨u,by rw [emptyMeterRun,bind_tc_ok,actual],eq⟩
+
+end
+end v13_kernel

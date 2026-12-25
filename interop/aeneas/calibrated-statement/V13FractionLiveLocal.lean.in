@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+variable (k : Option ServiceRequest → Roster n → MonitorTree n)
+    (job : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+local notation "Bound" => SessionState.ready p job plan code
+local notation "After" => Function.update z i Bound
+
+theorem Preparation.protects (prep : Preparation c z i p job plan code) :
+    unused (roster After) = G := by
+  funext m
+  by_cases e : m = i
+  · subst m
+    simp [unused,roster,prep.waiting,SessionState.visible]
+  · simp only [unused,roster,Function.update_of_ne e]
+
+theorem Preparation.proceed (prep : Preparation c z i p job plan code)
+    (h : c.coveredBy z v b (localPlan i D (roster z) k)) :
+    c.coveredBy After v b (k (some (c.published p code)) (roster After)) := by
+  have status : roster z i = .waiting p := by rw [roster,prep.waiting]; rfl
+  have used : ¬G i := by simp [unused,status]
+  simp only [localPlan,status] at h
+  have yes := c.observeLookup z i v b (deliveryView Key p Coins)
+    (fun val => k ((D).resume p (replyBytes val)) (Function.update (roster z) i (.installed p))) used h
+  rw [prep.closed.delivered,show replyBytes (WhirDynamicScript.bytes (fieldsBytes code)) =
+    fieldsBytes code from rfl,c.resumeStored i p code job plan prep.closed] at yes
+  unfold ServiceConfig.coveredBy
+  rw [Preparation.protects c z i p job plan code prep,rosterUpdate]
+  exact yes
+
+end
+end v13_kernel

@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+open WhirHonestNativeComparisons (rotation)
+
+/-- One of the three distinct rotation tables. The value j is a row
+index within that table, not a trace address. -/
+theorem fractionRotationEntry (g : Fin 3) (group : Usize) (hg : group.val = g.val)
+    (j : U64) (lt : j.val < rotationSize g) :
+    FracEntry (comparison_entry true group j) (WhirHonestNativeComparisons.rotation (![0,4,8] g) j.val) := by
+  fin_cases g
+  · have eq : group = 0#usize := by change group.val = 0 at hg; scalar_tac
+    rw [eq]
+    change FracEntry _ (if j.val < 256 then [↑j.val,0] else [0,1])
+    by_cases low : j.val < 256
+    · simp only [comparison_entry,ite_true,ite_eq_left (show j < 256#u64 from low),ite_eq_left low]
+      rw [← fracZero]
+      exact fracEntryTwo _ _
+    · simp only [comparison_entry,ite_true,ite_eq_right (show ¬ j < 256#u64 from low),
+        ite_eq_right low]
+      rw [← fracZero,← fracOneWord]
+      exact fracEntryTwo _ _
+  · have eq : group = 1#usize := by change group.val = 1 at hg; scalar_tac
+    rw [eq]
+    exact fracEntryOne j
+  · have eq : group = 2#usize := by change group.val = 2 at hg; scalar_tac
+    rw [eq]
+    change j.val < 1021 at lt
+    obtain ⟨x,add,vx⟩ := WP.spec_imp_exists (U64.add_spec (x := j) (y := 1#u64)
+      (by change j.val + 1 ≤ _; scalar_tac))
+    change x.val = j.val + 1 at vx
+    have entry := fracEntryOne x
+    rw [laneField,vx] at entry
+    change FracEntry (do let i ← j + 1#u64; Vec.push (Vec.with_capacity U64 3#usize) i)
+      [↑(j.val+1)]
+    rw [add]
+    exact entry
+
+end
+end v13_kernel

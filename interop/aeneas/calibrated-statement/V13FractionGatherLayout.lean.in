@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+def gatherShape (k : Tree) : Result row_access.Layout := do
+  let (depth,rows,width,tag) ← geometry k
+  let leaves ← 1#usize <<< depth
+  let widthAll ← leaves * width
+  let cells ← widthAll / 4#usize
+  ok ⟨depth,rows,width,tag,leaves,cells⟩
+
+theorem gatherShapeExact {k : Tree} (kind : ops.kind source = ok k) :
+    row_access.layout ops source = gatherShape k := by
+  simp only [row_access.layout,kind,bind_tc_ok,gatherShape]
+
+def LayoutFits (k : Tree) (l : row_access.Layout) :=
+  (l.depth.val,l.rows.val,l.width.val,octets l.tag.val) = dimensions k ∧
+  l.leaves.val = 2^l.depth.val ∧
+  l.leaves.val*l.width.val = 2^treeBits k ∧
+  l.cells.val = 2^(treeBits k - 2) ∧
+  l.rows.val ≤ 96 ∧ l.cells.val ≤ 262144
+
+theorem gatherDimensions (k : Tree) :
+    ∃ d r w tag, geometry k = ok (d,r,w,tag) := by
+  cases k <;> exact ⟨_,_,_,_,rfl⟩
+
+theorem gatherConstants (k : Tree) :
+    (dimensions k).1 ≤ 19 ∧ (dimensions k).2.1 ≤ 96 ∧
+      2^(dimensions k).1 * (dimensions k).2.2.1 = 2^treeBits k ∧
+      2^treeBits k / 4 = 2^(treeBits k - 2) ∧ 2^(treeBits k - 2) ≤ 262144 := by
+  cases k <;> decide +kernel
+
+theorem layoutShape (k : Tree) : ∃ l, gatherShape k = ok l ∧ LayoutFits k l := by
+  obtain ⟨h,r,w,tag,run⟩ := gatherDimensions k
+  have sizes : dimensions k = (h.val,r.val,w.val,octets tag.val) := by
+    simp only [dimensions,run]
+  have constants := gatherConstants k
+  rw [sizes] at constants
+  obtain ⟨height,count,area,input,limit⟩ := constants
+  have lt : h.val < System.Platform.numBits := by
+    change h.val ≤ 19 at height
+    rcases System.Platform.numBits_eq with eq|eq <;> omega
+  obtain ⟨m,shift,s,_⟩ := WP.spec_imp_exists (Usize.ShiftLeft_spec 1#usize h lt)
+  have within : 2^h.val < Usize.size := by
+    rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    exact Nat.pow_lt_pow_right (by decide) lt
+  rw [Nat.shiftLeft_eq,show (1#usize).val = 1 by rfl,one_mul,Nat.mod_eq_of_lt within] at s
+  change 2^h.val * w.val = 2^treeBits k at area
+  have sz : 2^treeBits k ≤ Usize.max :=
+    (Nat.pow_le_pow_right (by decide) (treeBitsFit k)).trans (by scalar_tac)
+  obtain ⟨v,mul,eq⟩ := WP.spec_imp_exists (Usize.mul_spec (x := m) (y := w) (by rwa [s,area]))
+  obtain ⟨u,div,exactSize⟩ := WP.spec_imp_exists (Usize.div_spec v (y := 4#usize) (by decide))
+  change u.val = v.val / 4 at exactSize
+  rw [eq,s,area,input] at exactSize
+  refine ⟨⟨h,r,w,tag,m,u⟩,?_,sizes.symm,s,?_,exactSize,count,exactSize.le.trans limit⟩
+  · simp only [gatherShape,run,shift,mul,div,bind_tc_ok]
+  · change m.val * w.val = _
+    rw [s,area]
+
+theorem rowLayout {k : Tree} (kind : ops.kind source = ok k) :
+    ∃ l, row_access.layout ops source = ok l ∧ LayoutFits k l := by
+  rw [gatherShapeExact ops source kind]
+  exact layoutShape k
+
+end
+end v13_kernel

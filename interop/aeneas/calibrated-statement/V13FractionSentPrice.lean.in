@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestChain (Nonces)
+open WhirJointQueries (Nonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open Aeneas.Std.alloc.vec (Vec)
+
+/-- All protocol oracle I/O on the successful path from the first four
+trees through the last cosets, before returning the request. -/
+structure ProofCharge (paid : SenderBill) (ns : Nonces) (trials : ℕ) : Prop where
+  rated : Rated paid (wholeQuote ns) trials
+  scalars : 2432 ≤ trials ∧ trials ≤ 5472
+  tests : 4 ≤ proofAttempts ns ∧ proofAttempts ns ≤ 279969792
+  commands : paid.calls = 436028 + proofAttempts ns + trials
+  output : paid.received = 27828424 + 64 * proofAttempts ns + 8 * trials
+  input : paid.sent ≤ 159204637 + 51 * proofAttempts ns + 8 * trials
+  sponge : paid.padded ≤ 1608959 + proofAttempts ns
+  limit : IoBound paid 280411292 17945938888
+  maxInput : paid.sent ≤ 14437707805
+  maxBlocks : paid.padded ≤ 281578751
+
+theorem proofCharge {a b : SenderBill} {n k : ℕ} {src : SumState} {ns : Nonces} {post : Vec U8}
+    (before : 2264 ≤ n ∧ n ≤ 5094)
+    (first : PrefixPrice a (n+src.trials.val) 395010 148788673 25203968 1492979)
+    (last : LastPrice src ns b k post) (le : src.trials.val ≤ k)
+    (attempts : proofAttempts ns ≤ 279969792) :
+    ProofCharge (a.join b) ns (n+k) := by
+  have early : Rated a ⟨395010,148788673,25203968,1492979⟩ (n+src.trials.val) := first
+  have bill := early.append last.work
+  rw [show n+src.trials.val+(k-src.trials.val) = n+k by omega] at bill
+  have pay : Rated (a.join b) (wholeQuote ns) (n+k) := bill
+  obtain ⟨counts,bytes,padded,sponge⟩ := pay
+  obtain ⟨c,o,i,s⟩ := wholeLimits ns
+  have span := last.trials
+  have pos : 4 ≤ proofAttempts ns := Nat.le_add_left _ _
+  refine ⟨bill,by omega,⟨pos,attempts⟩,?_,?_,?_,?_,⟨?_,?_⟩,?_,?_⟩ <;> omega
+
+end
+end v13_kernel

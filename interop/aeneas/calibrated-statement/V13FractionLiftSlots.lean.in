@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (x : SparseWords) (i : Usize) (z p : K)
+
+theorem liftSwitching (lt : i.val < 25)
+    (room : (sparseTerms x).length+8 ≤ Usize.max) :
+    ∃ y, lanes.ledger.lift_slot x i (bankCell z) (bankCell p) none = ok y ∧
+      ColumnEmit x y (slot z none i.val p) 8 := by
+  obtain ⟨k,mul,vk⟩ := liftFour i (by omega)
+  obtain ⟨b,u,eb,eu,h⟩ := geomOffsets x 26727#usize k (-p) z
+    (by change 26727 + k.val + 4 ≤ _; omega) (by omega)
+  obtain ⟨c,y,ec,ey,g⟩ := geomOffsets u 30000#usize k p z
+    (by change 30000 + k.val + 4 ≤ _; omega) (by rw [h.length]; omega)
+  rw [vk] at h g
+  refine ⟨y,?_,h.append g⟩
+  simp only [lanes.ledger.lift_slot,auxMinus,mul,eb,eu,ec,ey,bind_tc_ok]
+
+theorem liftRotation (w : LiftTriple) (lt : i.val < 18)
+    (room : (sparseTerms x).length+16 ≤ Usize.max) :
+    ∃ y, lanes.ledger.lift_slot x i (bankCell z) (bankCell p) (some (liftMatrices w)) = ok y ∧
+      ColumnEmit x y (slot z (some w) i.val p) 16 := by
+  obtain ⟨k,mul,vk⟩ := liftFour i (by omega)
+  obtain ⟨b,u,eb,eu,h⟩ := geomOffsets x 15082#usize k (-p) z
+    (by change 15082 + k.val + 4 ≤ _; omega) (by omega)
+  obtain ⟨j,ej,vj,ltj⟩ := rotationBaseExact ⟨i.val,lt⟩ i rfl
+  change j.val = firstRow i.val at vj
+  obtain ⟨q,step,vq⟩ := liftFour j (by omega)
+  obtain ⟨c,v,ec,ev,r0⟩ := liftOffsets u 29000#usize q p w.1
+    (by change 29000 + q.val + 4 ≤ _; omega) (by rw [h.length]; omega)
+  obtain ⟨d,r,ed,er,r1⟩ := liftOffsets v 29004#usize q p w.2.1
+    (by change 29004 + q.val + 4 ≤ _; omega) (by rw [r0.length,h.length]; omega)
+  obtain ⟨g,y,eg,ey,r2⟩ := liftOffsets r 29008#usize q p w.2.2
+    (by change 29008 + q.val + 4 ≤ _; omega) (by rw [r1.length,r0.length,h.length]; omega)
+  rw [vk] at h
+  rw [vq,vj] at r0 r1 r2
+  refine ⟨y,?_,h.append ((r0.append r1).append r2)⟩
+  obtain ⟨a0,a1,a2⟩ := liftReads w
+  simp only [lanes.ledger.lift_slot,auxMinus,mul,eb,eu,ej,step,ec,a0,ev,ed,a1,er,eg,a2,ey,
+    bind_tc_ok]
+
+end
+end v13_kernel

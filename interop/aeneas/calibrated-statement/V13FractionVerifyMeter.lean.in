@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+
+open WhirHonestDraw (Valid queries)
+open WhirNativeFractionCosets (verifyDraw)
+open WhirNativeFractionCosets renaming verifier → drawLog
+open WhirNativeFractionSearch (passed test)
+open WhirNativeFractionMining (seeds)
+open WhirProofRounds (draw)
+open WhirNativeFractionAuthPrice (Charged)
+variable (tr : Transcript) (v : Vec U8) (id : U64)
+local notation "S0" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "ValidAt" => Valid w tr (nonceOf id) 18
+local notation "Chosen" => queries w tr (nonceOf id) b (UScalar.val T)
+local notation "TestLog" => seeds w tr ++ [test w S0 (UScalar.val id)]
+local notation "FullLog" => drawLog w tr (nonceOf id) (UScalar.val T)
+local notation "CheckAt" => draw tr (nonceOf id) 18 b (UScalar.val T)
+local notation "Call" => whir_draw N T ops fork domain v id mask
+
+variable {out : Option (QueryPair T)} {res : Option Queries} {log : SeedLog}
+local notation "Receipt" => DrawReplay ops fork domain w N T mask b tr v id
+
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sent padded sentBytes rateBlocks)
+open WhirNativeFractionVerifyScalar (scalarPrice)
+open WhirHonestNativeReplies (bytesOf)
+open WhirForkExecution (scalar)
+
+def SenderBill.replayLog (ls : SeedLog) : SenderBill :=
+  ⟨ls.length,sentBytes ls,(collectedBytes ls).length,rateBlocks ls⟩
+
+theorem replayAppend (xs ys : SeedLog) :
+    SenderBill.replayLog (xs ++ ys) =
+      (SenderBill.replayLog xs).join (SenderBill.replayLog ys) := by
+  simp only [SenderBill.replayLog,SenderBill.join,List.length_append,sentBytes,
+    rateBlocks,collectedBytes,List.flatMap_append,List.map_append,List.sum_append]
+
+structure BelowBill (l : SeedLog) (calls sent read blocks : ℕ) : Prop where
+  callsLe : l.length ≤ calls
+  sentLe : sentBytes l ≤ sent
+  readLe : (collectedBytes l).length ≤ read
+  blockLe : 136 * rateBlocks l ≤ blocks
+
+theorem BelowBill.add {xs ys : SeedLog} {c s o p c' s' o' p' : ℕ}
+    (x : BelowBill xs c s o p) (y : BelowBill ys c' s' o' p') :
+    BelowBill (xs++ys) (c+c') (s+s') (o+o') (p+p') := by
+  refine ⟨?_,?_,?_,?_⟩
+  · rw [List.length_append];exact Nat.add_le_add x.callsLe y.callsLe
+  · rw [sentBytes,List.map_append,List.sum_append];exact Nat.add_le_add x.sentLe y.sentLe
+  · rw [collectedBytes,List.flatMap_append,List.length_append];exact Nat.add_le_add x.readLe y.readLe
+  · rw [rateBlocks,List.map_append,List.sum_append,Nat.mul_add];exact Nat.add_le_add x.blockLe y.blockLe
+
+theorem BelowBill.raise {xs : SeedLog} {c s o p c' s' o' p' : ℕ}
+    (x : BelowBill xs c s o p) (a : c ≤ c') (b : s ≤ s') (d : o ≤ o') (e : p ≤ p') :
+    BelowBill xs c' s' o' p' :=
+  ⟨x.callsLe.trans a,x.sentLe.trans b,x.readLe.trans d,x.blockLe.trans e⟩
+
+theorem scalarFee {pre label : Input} {pr : Digest} {z : Option (Input × K)}
+    (run : SeedRun w (scalar pr 9 label pre) z log) :
+    BelowBill log 12 (pre.length+label.length+1305) 136 (pre.length+label.length+1661) := by
+  have fee := scalarPrice run
+  exact ⟨fee.commands,fee.sent,fee.received,fee.blocks⟩
+
+theorem challengeAudit (tag : Input) (n : ℕ) :
+    SenderBill.replayLog (asked w tr tag n) = challengePrice tr tag n := by
+  simp only [SenderBill.replayLog,asked,challengePrice,sentBytes,collectedBytes,rateBlocks,sent,padded,
+    List.length_cons,List.length_nil,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,
+    List.flatMap_cons,List.flatMap_nil,bytesOf,List.nil_append,List.append_nil,bytes,List.length_ofFn,
+    pendingSize,Nat.add_zero]
+
+end
+end v13_kernel

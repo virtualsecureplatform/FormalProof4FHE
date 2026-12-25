@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def WideLength (run : Result U128) (n : ℕ) :=
+  ∃ r, run = ok r ∧ r.val = n
+
+theorem payloadAdd {x y : U128} {a b : ℕ} (ex : x.val = a) (ey : y.val = b)
+    (cap : a + b ≤ U128.max) : WideLength (x + y) (a + b) := by
+  subst a b
+  exact workSum x y cap
+
+theorem payloadTimes {x y : U128} {a b : ℕ} (ex : x.val = a) (ey : y.val = b)
+    (cap : a * b ≤ U128.max) : WideLength (x * y) (a * b) := by
+  subst a b
+  exact workTimes x y cap
+
+theorem payloadVec (v : Vec A) :
+    (UScalar.cast .U128 (Vec.len v)).val = v.val.length := workWide _
+
+theorem payloadVecBound (v : Vec A) : v.val.length < 2^64 := by
+  exact workUsizeSmall (Vec.len v)
+
+theorem payloadRow (rows : Array A 4#usize) (i : Usize) (j : Fin 4)
+    (eq : i.val = j.val) : Array.index_usize rows i = ok (wireAtFour rows j) := by
+  have lt : i.val < rows.val.length := by
+    rw [eq,Array.length_eq]
+    exact j.isLt
+  obtain ⟨v,read,e⟩ := WP.spec_imp_exists (Array.index_usize_spec rows i lt)
+  rw [read,e]
+  unfold wireAtFour
+  congr 2
+end
+end v13_kernel

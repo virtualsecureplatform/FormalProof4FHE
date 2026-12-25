@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionWeights (prior)
+open WhirNativeFractionMask (running)
+open WhirNativeFractionMessages (unmasked message written)
+open WhirNativeFractionSamples (summary)
+open WhirLookupLayout (slots)
+open WhirHonestChainWriter renaming write → fracWrite
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (j : Index s) (i : Fin (j.val+1))
+    (aux : AuxWords) (valid : HistogramRow aux a)
+
+    (base round : Usize) (first : base.val = maskBase s j)
+    (idx : round.val = i.val) (xs : Slice Four) (rep : FracPoint (point c j) xs)
+
+def fracState (h : ℕ) : FracPair := (fracPrefix c a j h,fracEq c j h)
+
+include valid first idx rep
+
+theorem fractionEmit (copies : Copies (leaves c p)) (small : s.layers ≤ 20)
+    (vs : Slice FracSamples)
+    (values : vs.val = List.ofFn (fun u => fracSamples (fracRoundValues c p j i u))) :
+    lanes.fractions.polynomial aux (base,round) xs (fracState c a j i.val)
+      (bankCell c.zk) (bankCell (c.layers j).alpha) vs = ok (fracSent c a p j i) := by
+  have h := WhirGkrLayout.maskFits s j
+  change _ ≤ 32264 at h
+  have len : xs.len.val = j.val+1 := by
+    change xs.val.length = _
+    rw [rep,List.length_ofFn]
+  have read := fracPointRead (point c j) xs rep round (by omega)
+  rw [show (⟨round.val,by omega⟩ : Fin (j.val+1)) = i from Fin.ext idx] at read
+  have off := fractionMaskOffset base round (by omega)
+  have stop := fractionMaskOffset base xs.len (by omega)
+  obtain ⟨d,shift,count,ed,esh,ec,scale⟩ :=
+    fractionScaleExact xs.len round (by omega) (by omega)
+  refine Eq.trans ?_ (fractionPolynomialExact c a p j i aux valid copies vs values
+    (counter (base.val+4+12*round.val)) (counter (base.val+4+12*xs.len.val))
+    (by rw [counterVal (by omega),first,idx,fracOff])
+    (by rw [counterVal (by omega),first,len]) count (by rw [scale,len,idx,Nat.add_sub_cancel]))
+  simp only [lanes.fractions.polynomial,fracState,read,off,stop,ed,esh,ec,bind_tc_ok,fracPolynomial]
+
+theorem fractionUpdate (z : Four) (hz : z = bankCell ((c.layers j).rho i)) :
+    lanes.fractions.update aux (base,round) xs (fracState c a j i.val) z =
+      ok (fracState c a j (i.val+1)) := by
+  have h := WhirGkrLayout.maskFits s j
+  change _ ≤ 32264 at h
+  have read := fracPointRead (point c j) xs rep round (by omega)
+  rw [show (⟨round.val,by omega⟩ : Fin (j.val+1)) = i from Fin.ext idx] at read
+  have off := fractionMaskOffset base round (by omega)
+  simp only [lanes.fractions.update,fracState,off,read,bind_tc_ok,hz]
+  exact fractionUpdateExact c a j i aux valid _ (by rw [counterVal (by omega),first,idx,fracOff])
+
+end
+end v13_kernel

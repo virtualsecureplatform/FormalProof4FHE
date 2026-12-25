@@ -1,0 +1,26 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+def layerCharges : ChargedLayers (OnlineLayers FracCursor W) where
+  alpha := chargedAlpha e cap writer
+  rho := chargedRho e cap writer
+  mu := chargedMu e cap writer
+
+theorem layerChargesExact :
+    (layerCharges e cap writer).erase = onlineSource (fracCursor e) writer := by
+  have eq : ∀ x : LayerSource (OnlineLayers FracCursor W),
+      LayerSource.mk x.alpha x.rho x.mu = x := fun _ => rfl
+  rw [← eq (onlineSource (fracCursor e) writer)]
+  unfold ChargedLayers.erase layerCharges
+  simp only [chargedAlphaRun,chargedMuRun,chargedRhoRun]
+
+end
+end v13_kernel

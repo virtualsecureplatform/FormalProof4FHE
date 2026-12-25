@@ -1,0 +1,131 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+
+open WhirHonestNativeResult (accumulator)
+open WhirGroupSlots (Row)
+open WhirNativeTableLayout (rotationLength switchingLength)
+
+open WhirHonestPhaseReplay (exec)
+variable (d : Fin 23 → Digest) (tmp : ServiceScratch)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Proofs" => gameBackend w (ServiceScratch.mask tmp)
+local notation "Stream" => WhirDriver.Refines.stream Proofs
+local notation "Frame" => WhirDriver.Refines.layout Proofs
+local notation "VBase" => baseTree w (ServiceScratch.transforms tmp 0) (v 0)
+local notation "Sel" => value (selectedHeaders t p a b bd v) w
+local notation "Saved" => savedProgram t p a b bd v
+local notation "Events" => Prod.fst (exec (Saved roots Sel) w)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "CurrentInitial" => InitialRows.mk (BR VBase) (KS VBase) roots
+
+variable (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog) (prior : Vec U8)
+    (o : OpenPacket)
+local notation "InputsAt" => recordedInputs t p a b bd v roots w tmp o
+local notation "F" => ServiceScratch.transforms tmp
+local notation "Primary" => InitialProducts (template C VBase) (v 0)
+local notation "Header" => publicCall t p d built cpu
+local notation "Begin" => RecordIssued (issuedBytes t p a b bd v Sel) P roots w prior
+  (OpenPacket.pre o) (OpenPacket.c o) (OpenPacket.s o)
+local notation "Data" => observedReplies t p a b bd v w
+local notation "BuiltRows" => commitRows t p v built cpu buf w F
+local notation "Layed" => SourcePair a b (OpenPacket.rot o) (OpenPacket.sw o)
+local notation "Obs" => Run w Q ((lc,x),(rc,y)) obs
+local notation "SamplesAt" => stageAccept t p a b v w lc rc Sel
+local notation "Histories" => recordPhases (Data roots) prior roots
+local notation "BaseAt" => template C VBase
+local notation "Raw" => recordSource t p a b v built cpu w d tmp
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (lh rh : Vec U8)
+local notation "L" => ProvenComparison.mk (OpenPacket.l o) lh
+local notation "R" => ProvenComparison.mk (OpenPacket.r o) rh
+local notation "Lookup" => proveComparisons t p roots Stream Frame built cpu V0
+local notation "DrawsAt" => sampleComparisons v gameXof (shared w) gameDescriptor (L,R)
+local notation "AccNow" => accumulator t (Prod.fst p) (Prod.snd p)
+local notation "Produced" => finishRecord t p a b v built cpu w d AccNow CurrentInitial (L,R)
+local notation "MatchStages" => RetainedStages t p a b bd v roots w Stream Frame lc rc
+  (OpenPacket.l o) (OpenPacket.r o) (OpenPacket.pl o) (OpenPacket.pr o) (OpenPacket.s o)
+local notation "Branches" => FracComparisons t p a b bd v roots Stream Frame built cpu V0
+  (baseArray (roots 0)) (baseArray (roots 1)) (baseArray (roots 2)) lc rc x y obs
+  gameFork (gameLookup profile) (OpenPacket.l o) (OpenPacket.r o)
+
+set_option maxRecDepth 4096 in
+theorem recordFinish (header : Header = ok prior) (sources : Layed)
+    (history : SeedLog × SeedLog)
+    (tapes : recordPhases history prior roots = ok (some o.pre))
+    (draws : DrawsAt = ok (some (o.pl,o.pr))) :
+    Produced history = ok (some (InputsAt,Expected)) := by
+  simp only [finishRecord,capturedOutputExact t p built cpu,capturedFramesExact,header,draws,
+    tapes,sources.left,sources.right,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

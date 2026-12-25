@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+include valid stored copies depth in
+theorem fractionRunRounds (remaining k : ℕ) (stop : k+remaining = j.val+1)
+    (x : FracOnline s) (live : FracRoundState c a p aux f j k x) {post log}
+    (tape : FracTape e x.cursor ((fracRoundEvents c a p j).drop k) post log) :
+    ∃ y work cost, FracTurns c a p e fit j d x k y work cost ∧
+      FracRoundState c a p aux f j (j.val+1) y ∧
+      FracCharge e x.cursor y.cursor ((fracRoundEvents c a p j).drop k) post log := by
+  induction remaining generalizing k x log with
+  | zero =>
+    rw [Nat.add_zero] at stop
+    subst k
+    have nil : (fracRoundEvents c a p j).drop (j.val+1) = [] := by
+      exact List.drop_of_length_le (by rw [fracRoundEvents,fracEventsOf,List.length_ofFn])
+    rw [nil] at tape ⊢
+    exact ⟨x,[],0,.done x,live,fractionEmpty tape⟩
+  | succ l ih =>
+    let i : Fin (j.val+1) := ⟨k,by omega⟩
+    have split : (fracRoundEvents c a p j).drop k = fracEvent c a p j i ::
+        (fracRoundEvents c a p j).drop (k+1) :=
+      fractionDrop (fracEvent c a p j) i
+    rw [split] at tape ⊢
+    obtain ⟨y,num,work,t,idx,step,state,jobs,rest,charge⟩ :=
+      fractionTurn c a p aux f e fit j valid stored copies d depth i x live tape
+    obtain ⟨z,tail,cost,path,done,paid⟩ := ih (k+1) (by omega) y state rest
+    exact ⟨z,_,_,.step i num idx step live.claim jobs path,done,charge _ paid⟩
+
+end
+end v13_kernel

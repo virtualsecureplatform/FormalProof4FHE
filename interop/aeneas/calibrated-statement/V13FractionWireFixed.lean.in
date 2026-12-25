@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+variable {S : Type} {store : transport.Storage S} {reader : transport.Decode A}
+  {f : A → Input} (one : ReadsWire (reader.take store) f)
+
+include one in
+theorem wireFixedLoop {n : Usize} (s : Slice U8) (v : Array A n) (i : Usize)
+    (pos : i.val ≤ n.val) :
+    ReadsSeries s (transport.fixed_loop store reader s v i) (fun b => b.val)
+      f n.val i.val (v.val.take i.val) := by
+  generalize e : n.val - i.val = rem
+  induction rem generalizing s v i with
+  | zero =>
+    have endAt : i.val = n.val := by omega
+    unfold transport.fixed_loop
+    rw [loop]
+    simp only [transport.fixed_loop.body,ite_eq_right (show ¬ i < n from Nat.not_lt.mpr endAt.ge)]
+    rw [endAt,List.take_of_length_le (Array.length_eq v).le]
+    exact ReadsSeries.finished (fun b : Array A n => b.val) (fun _ _ h => Subtype.ext h)
+      f n.val v (Array.length_eq v)
+  | succ rem ih =>
+    have lt : i.val < n.val := by omega
+    have l : (v.val.take i.val).length = i.val := by rw [List.length_take,Array.length_eq,min_eq_left pos]
+    unfold transport.fixed_loop
+    rw [loop]
+    refine ReadsSeries.step one lt l ?_ ?_
+    · intro bad
+      simp only [transport.fixed_loop.body,ite_eq_left (show i < n from lt),bad,bind_tc_ok]
+    · intro a t get
+      obtain ⟨val,back,hit,same,put,keep⟩ := wirePut v i a lt
+      have cap : n.val ≤ Usize.max := by scalar_tac
+      obtain ⟨j,jv,inc⟩ := incBounded i (lt.trans_le cap)
+      have hyp := ih t (v.set i a) j (by omega) (by omega)
+      rw [jv,keep] at hyp
+      simp only [transport.fixed_loop.body,ite_eq_left (show i < n from lt),get,bind_tc_ok,
+        massert,hit,same,put,inc]
+      exact hyp
+
+include one in
+theorem wireFixed {n : Usize} (v : Array A n) :
+    ReadsWire (fun s => transport.fixed store reader s v) (fun b => b.val.flatMap f) := by
+  intro s
+  apply (wireFixedLoop one s v 0#usize (Nat.zero_le _)).rewrite
+  intro b t
+  change ((b.val.length = n.val ∧ b.val.take 0 = v.val.take 0) ∧
+    octets s.val = (b.val.drop 0).flatMap f ++ octets t.val) ↔ _
+  simp only [Array.length_eq,List.take_zero,List.drop_zero,and_self]
+
+end
+end v13_kernel

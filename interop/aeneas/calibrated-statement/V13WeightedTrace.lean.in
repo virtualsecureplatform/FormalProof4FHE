@@ -1,0 +1,131 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+open WhirNativeAddressCoverage (rotationCells switchingCells)
+open WhirWeightedLookup (flat rotationSum switchingSum)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open NativeFields (Goldilocks)
+noncomputable section
+
+variable {T : Type} (access : LookupTrace T) (tr : T) (t : Trusted) (p : Pair)
+    (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+private theorem twoWeight : laneField 2#u64 = 2 := by
+  change ((2 : ℕ) : Goldilocks) = 2
+  simp
+
+private theorem padWeight : laneField 1212416#u64 = 1212416 := by
+  change ((1212416 : ℕ) : Goldilocks) = 1212416
+  norm_num
+
+theorem weightedSwitching (reads : LookupReads access tr t p) :
+    WeightedWork R access tr false (v 0) 21504#usize 255#usize 255 13312 := by
+  have full : ∀ c, lookupActive R c := fun c => (FlatMatrixFold.index _ c.2).isLt
+  have event := switchingUpdate access tr t p a b bd v reads
+  apply weightedWorkExact R (v 0) 21504#usize 255#usize rfl switchingLength.symm (by decide)
+  · apply stepsFromCells R full (switchingLength.le.trans (by decide))
+    intro n hn
+    change n < 13312 at hn
+    let l : Fin 13 := ⟨n%13,by omega⟩
+    let j : Fin 1024 := ⟨n/13,by omega⟩
+    have h := event l j 0
+    rw [show l.val+13*j.val = n by exact Nat.mod_add_div n 13] at h
+    exact ⟨_,_,h⟩
+  intro k
+  rw [allBinCount R (switchingCells a b) full]
+  apply switchingSum
+  intro l j c
+  rw [(event l j c).term (by omega),twoWeight]
+  rfl
+
+theorem weightedRotation (reads : LookupReads access tr t p) :
+    WeightedWork L access tr true (v 0) 0#usize 1534#usize 1534 13418505 := by
+  have full : ∀ c, lookupActive L c := fun c => (FlatMatrixFold.index _ c.2).isLt
+  have event := rotationUpdate access tr t p a b bd v reads
+  have pad := paddingUpdate access tr t p a b bd v
+  have last := pad 728 (by decide) 0 0
+  apply weightedWorkExact L (v 0) 0#usize 1534#usize rfl rotationLength.symm (by decide)
+  · apply stepsFromCells L full (rotationLength.le.trans (by decide))
+    intro n hn
+    change n < 13418505 at hn
+    by_cases lo : n < 13418496
+    · let l : Fin 9 := ⟨n%9,by omega⟩
+      let j : Fin 1024 := ⟨(n/9)%1024,by omega⟩
+      let h : Fin 2 := ⟨(n/9216)%2,by omega⟩
+      let r : Fin 728 := ⟨n/18432,by omega⟩
+      have step := event r h j l 0
+      rw [show l.val+9*j.val+9216*h.val+18432*r.val = n by
+        simp only [l,j,h,r]; omega] at step
+      exact ⟨_,_,step⟩
+    let l : Fin 9 := ⟨n-13418496,by omega⟩
+    have step := last l 0
+    rw [show 13418496+l.val = n by unfold l; simp only; omega] at step
+    exact ⟨_,_,step⟩
+  intro k
+  rw [allBinCount L (rotationCells a b) full]
+  apply rotationSum _ _ (fun l => hit (lookupBin L (rotationCells a b ((0,l),0,728,0))) k)
+  · intro r h j l
+    have lt : flat r.val h j l < 13418505 := by unfold flat; omega
+    unfold flat
+    erw [(event r h j l 0).term lt,twoWeight,(event r h j l 0).same (event r h j l 1) lt,two_mul]
+    rfl
+  · intro r hr h j l c
+    exact congrArg (fun z => hit z k) ((pad r hr h j l c).same (last l 0) (by omega))
+  · intro l
+    rw [(last l 0).term (by omega),padWeight]
+
+theorem registeredLookupWork (reads : LookupReads access tr t p) :
+    ∃ lw sw, rotation_width = ok lw ∧ switching_width = ok sw ∧
+      WeightedWork L access tr true (v 0) 0#usize lw 1534 13418505 ∧
+      WeightedWork R access tr false (v 0) 21504#usize sw 255 13312 ∧
+      1534 + 13418505 + 255 + 13312 = 13433606 := by
+  exact ⟨_,_,nativeWidths.1,nativeWidths.2.1,weightedRotation access tr t p a b bd v reads,
+    weightedSwitching access tr t p a b bd v reads,by decide⟩
+
+open WhirHonestNativeResult (accumulator)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend)
+
+def lookupReads : LookupTrace (List SavedRound) where
+  delta buf r h j :=
+    match buf[r.val]? with
+    | none => fail .panic
+    | some s =>
+      if h.val < 2 then
+        if hj : j.val < 1024 then ok (encodeWord (s.delta (h.val == 1) ⟨j.val,hj⟩))
+        else fail .panic
+      else fail .panic
+  mask _ j := switchReads.nonce (switchBuffers built cpu t (accumulator t p.1 p.2)) j
+
+theorem capturedLookupReads (buf : List SavedRound)
+    (get : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i)) :
+    LookupReads (lookupReads t p built cpu) buf t p := by
+  constructor
+  · intro r h j half hr hh hj
+    have saved : buf[r.val]? = some (savedAt t p ⟨r.val,hr⟩) := get ⟨r.val,hr⟩
+    simp only [lookupReads,saved,ite_eq_left half.isLt,dite_eq_left hj,
+      WhirHonestNativeSources.atPos,ite_eq_left (show 1024*r.val+j.val < 745472 by omega),
+      savedAt,hh,show (1024*r.val+j.val)/1024 = r.val by omega,
+      show (1024*r.val+j.val)%1024 = j.val by omega]
+  · intro j hj
+    exact nonceExact built cpu t p j j (Nat.mod_eq_of_lt hj).symm
+
+theorem capturedLookupWork :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      WeightedWork L (lookupReads t p built cpu) buf true (v 0) 0#usize 1534#usize 1534 13418505 ∧
+      WeightedWork R (lookupReads t p built cpu) buf false (v 0) 21504#usize 255#usize 255 13312 := by
+  obtain ⟨buf,run,len,get⟩ := capturedExact built cpu t p
+  have reads := capturedLookupReads t p built cpu buf get
+  exact ⟨buf,run,len,weightedRotation _ _ t p a b bd v reads,weightedSwitching _ _ t p a b bd v reads⟩
+
+end
+end v13_kernel

@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+include valid stored copies in
+theorem fractionRunLayer (x : FracOnline s) (state : FracBefore c a p aux f j.val x.writer)
+    (width : x.slots.val = slots s.keys)
+    {post log} (tape : FracTape e x.cursor (fracLayer W j (c.layers j)) post log) :
+    ∃ y : FracOnline s, ∃ work cost, FracPass c a p aux e fit j x y work cost ∧
+      FracBefore c a p aux f (j.val+1) y.writer ∧ y.slots.val = slots s.keys ∧
+      FracCharge e x.cursor y.cursor (fracLayer W j (c.layers j)) post log := by
+  let d := counter (j.val+1)
+  have depth : d.val = j.val+1 := counterVal (by have := state.fixed.small; have := j.isLt; omega)
+  obtain ⟨cur,t,read,rest,charge⟩ := fractionConsume W (ev := alpha (c.layers j).alpha) .alpha tape
+  obtain ⟨w,start,next,table,_⟩ :=
+    fractionBegin c a p aux f fit j valid stored x.writer state d depth
+  let y : FracOnline s := ⟨cur,w,x.slots,none⟩
+  have init := AlphaTrace.done (draw := R) (writer := B) (s := x) (d := d)
+    (x := bankCell (c.layers j).alpha) read start
+  have live : FracRoundState c a p aux f j 0 y := ⟨next,rfl,width⟩
+  obtain ⟨mid,h,u,eq,rounds,more⟩ := fractionSplit (xs := fracRoundEvents c a p j)
+    (ys := [fold W j (c.layers j).mu]) rest
+  obtain ⟨z,ops,cost,path,final,paid⟩ :=
+    fractionRunRounds c a p aux f e fit j valid stored copies d depth (j.val+1) 0
+      (Nat.zero_add _) y live rounds
+  obtain ⟨out,work,kids,finish,done,count,loop,rows,tail⟩ :=
+    fractionEndLayer c a p aux f e fit j valid copies d depth z final (more _ paid)
+  refine ⟨out,_,_,.done depth init table path loop rows finish,done,count,charge _ ?_⟩
+  rw [eq]
+  exact fractionConcat paid tail
+
+end
+end v13_kernel

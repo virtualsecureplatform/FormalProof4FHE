@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+
+variable {W : Usize} {data : Fin n → Quartic} {j : Usize}
+abbrev LeafBlock (W : Usize) := Array (Array U64 4#usize) W
+
+def LeafPrefix (data : Fin n → Quartic) (a : LeafBlock W) (count : ℕ) : Prop :=
+  ∀ k : Fin n, k.val < count → a.val[k.val]? = some (baseWords (data k))
+
+theorem LeafPrefix.push {a : LeafBlock W} (p : LeafPrefix data a j.val) (slots : W.val = n)
+    (k : Fin n) (ix : j.val = k.val) :
+    ∃ out, Array.update a j (baseWords (data k)) = ok out ∧ LeafPrefix data out (j.val+1) := by
+  have lt : j.val < a.val.length := by rw [a.property]; omega
+  obtain ⟨out,run,eq⟩ := WP.spec_imp_exists (Array.update_spec a j (baseWords (data k)) lt)
+  refine ⟨out,run,?_⟩
+  intro m bound
+  rw [eq]
+  change (a.val.set j.val (baseWords (data k)))[m.val]? = _
+  rw [List.getElem?_set,ite_eq_left lt]
+  split
+  · have same : k = m := Fin.ext (by omega)
+    rw [same]
+  · exact p m (by omega)
+
+theorem LeafPrefix.full {a : LeafBlock W} (p : LeafPrefix data a n) (slots : W.val = n) :
+    a = packQuartic slots data := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · exact a.property.trans (packQuartic slots data).property.symm
+  intro i h _
+  have lt : i < n := by rw [← slots,← a.property]; exact h
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem,p ⟨i,lt⟩ lt]
+  simp only [packQuartic,List.getElem_ofFn]
+
+theorem LeafColumn.capacity {data : Fin 4 → Fin n → Raw} {start : ℕ}
+    (input : LeafColumn words lanes start data) :
+    start+n ≤ Usize.max := by
+  obtain ⟨limit,-⟩ := input.cells 0
+  exact limit.trans (lanes.val[0]'(by rw [input.size]; decide)).property
+end
+end v13_kernel

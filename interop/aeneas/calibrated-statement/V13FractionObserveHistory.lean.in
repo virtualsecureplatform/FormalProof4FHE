@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+theorem SearchHistory.recorded {log : List MiningEvent} {calls : SearchCalls}
+    (h : SearchHistory e.challenge e.fork e.domain w q₀ calls q₁ log) :
+    log.length ≤ calls.length := by
+  induction calls generalizing log q₀ with
+  | nil =>
+    obtain ⟨_,rfl⟩ := h
+    exact le_rfl
+  | cons p tail ih =>
+    obtain ⟨v,res⟩ := p
+    obtain ⟨s,ls,t,first,rest,rfl⟩ := h
+    have small : ls.length ≤ 1 := by
+      rcases first with ⟨_,_,_,rfl⟩|⟨_,_,_,_,_,_,_,_,_,_,rfl⟩ <;> simp
+    have next := ih rest
+    rw [List.length_cons,List.length_append]
+    omega
+
+/-- The list of invocations comes from the measured evaluation of
+the actual driver, even on early return. A guard rejection contributes
+an invocation but no oracle traffic. -/
+structure ObservedAttempt (out : Option B) (calls : SearchCalls) (left : Searches)
+    (log : List MiningEvent) : Prop where
+  actual : control.attempt Protected a = ok out
+  counted : (inspectAttempt w tmp dst initial publish a).trace = ok (out,calls,left)
+  start : Searches.new = ok ⟨4#u8⟩
+  history : SearchHistory (Engine).challenge (Engine).fork (Engine).domain w ⟨4#u8⟩ calls left log
+  replay : SearchReplay (Engine).challenge (Engine).fork (Engine).domain ⟨4#u8⟩ calls left
+  capacity : log.length ≤ calls.length ∧ calls.length ≤ 4
+  spent : left.remaining.val + log.length = 4
+  complete : out.isSome = true → log.length = 4 ∧ calls.length = 4
+  allowed : ∀ e ∈ log, MiningEvent.Valid e
+  charges : SearchCharges log
+
+end
+end v13_kernel

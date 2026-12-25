@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirNativeFractionAuth (leavesAtRoot incomplete order measured)
+open WhirProofProgram renaming tree → authTreeProgram
+variable (rt : AuthHash) (depth : Usize) (path : AuthLayer) (n l : Usize)
+local notation "Nodes" => List.map readNode (Subtype.val a)
+local notation "Places" => List.map Prod.fst Nodes
+local notation "T" => authTreeProgram (hashRep.read rt)
+local notation "HashTail" => restHashes path n
+
+local notation "Action" => treeBody ops domain rt depth path
+local notation "Here" => treeBody ops domain rt depth path (a,n,l)
+local notation "CheckAt" => authTreeProgram (hashRep.read rt)
+
+local notation "AtWorld" => AuthWork ops domain w rt depth path
+variable (rem : ℕ)
+local notation "ProgramAt" => T rem (UScalar.val l) Nodes HashTail
+
+local notation "Initial" => T (UScalar.val depth) 0 Nodes (restHashes path 0#usize)
+
+/-- The leaf builder supplies the sorted positions. The supplied
+sibling list and expected root are arbitrary, including on rejection. -/
+structure TreeCheck (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) : Prop where
+  call : whir_tree ops domain rt depth a path = ok yes
+  phases : AuthWork ops domain w rt depth path a 0#usize 0#usize yes calls
+  levels : ∃ steps, WriterLoop (treeBody ops domain rt depth path) (a,0#usize,0#usize)
+    yes steps ∧ steps ≤ depth.val
+  output : yes = (value Initial w).isSome
+  count : calls = cost Initial w
+  upper : calls ≤ visits depth.val Places
+  exactCost : yes = true → calls = visits depth.val Places
+
+include access in
+theorem checkTree (small : depth.val ≤ 31) (shape : Shape depth.val Places) :
+    ∃ yes calls, TreeCheck w a rt depth path ops domain yes calls := by
+  have run := authRun w access a rt depth path 0#usize 0#usize depth.val small
+    (Nat.zero_add _) (Nat.zero_le _) shape
+  obtain ⟨num,loop,le⟩ := AuthWork.extracted w a rt depth path 0#usize 0#usize run
+  obtain ⟨upper,exactCost⟩ := measured w (hashRep.read rt) depth.val 0 Nodes (restHashes path 0#usize)
+  exact ⟨_,_,loop.run,run,⟨num,loop,by change 0 + num ≤ _ at le; omega⟩,rfl,rfl,upper,exactCost⟩
+
+end
+end v13_kernel

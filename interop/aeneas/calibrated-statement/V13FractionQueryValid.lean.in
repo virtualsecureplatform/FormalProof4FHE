@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+theorem powOctet (x : InputIndexedOracle.Byte) :
+    replayByte x = 0#u8 ↔ x = 0 := by
+  constructor
+  · intro h
+    exact Fin.ext (congrArg UScalar.val h)
+  · rintro rfl
+    rfl
+
+theorem powRule (x : InputIndexedOracle.Byte) :
+    (replayByte x < 64#u8) ↔ x.val < 64 := Iff.rfl
+
+include access in
+theorem powValid (s : Seed) (seed : Array U8 32#usize)
+    (shape : octets seed.val = s.1) (id : U64) :
+    ∃ b, pow_valid fork domain seed id = ok b ∧
+      (b = true ↔ powPass (2^(24-18)) (sha512 (shared w) (cycle s id.val))) := by
+  obtain ⟨x,run,eq⟩ := powFrame seed id
+  obtain ⟨d,read,response⟩ := access.read (Array.to_slice x)
+  have msg : octets x.val = cycle s id.val := by
+    change _ = powInput s (WhirGroundQueries.nonce id.val)
+    rw [eq,shape,← nonceOfEq]
+    rfl
+  let h := sha512 (shared w) (cycle s id.val)
+  have ok : d = baseArray h := by
+    apply wireRecovery
+    rw [baseArrayExact,response]
+    change bytes (shared w) (octets x.val) 0 64 = List.ofFn h
+    rw [msg]
+    rfl
+  rw [ok] at read
+  change ∃ b, _ ∧ (b = true ↔ powPass 64 h)
+  simp only [pow_valid,run,lift,bind_tc_ok,read,digAt _ 0#usize 0 rfl,digAt _ 1#usize 1 rfl,
+    digAt _ 2#usize 2 rfl,powOctet]
+  split
+  · rename_i h0
+    split
+    · rename_i h1
+      exact ⟨_,rfl,by rw [decide_eq_true_iff,powRule,powPass,h0,h1]; simp⟩
+    · rename_i h1
+      exact ⟨false,rfl,by simp [powPass,h1]⟩
+  · rename_i h0
+    exact ⟨false,rfl,by simp [powPass,h0]⟩
+
+end
+end v13_kernel

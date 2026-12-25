@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionPbsRun renaming run → pbsRun, result → pbsValue
+variable (z : K) (v : PbsAngles) (tab : Vec Four) (es : List ℕ)
+    (rep : PbsShifts es v) (table : PbsTable z tab)
+
+include table rep in
+theorem pbsCorrections :
+    lanes.ledger.corrections v (Vec.deref tab) (bankCell (pbsPairWeight z))
+      (bankCell (pbsStride z)) (bankCell (endValue z 1024 728)) =
+      ok (some (bankCell (pbsRun z 1024 728 es.tail))) ∧
+    WriterLoop (pbsCorrStep z v tab) (bankCell (endValue z 1024 728),728#usize)
+      (some (bankCell (pbsRun z 1024 728 es.tail))) 727 := by
+  have aux (n : ℕ) (i : Usize) (pos : i.val = n+1) (limit : i.val ≤ 728) :
+      WriterLoop (pbsCorrStep z v tab) (bankCell (pbsRun z 1024 728 (es.drop i.val)),i)
+        (some (bankCell (pbsRun z 1024 728 es.tail))) n := by
+    induction n generalizing i with
+    | zero =>
+      have stop : ¬ i > 1#usize := by change ¬ 1 < i.val; omega
+      apply WriterLoop.stop
+      simp only [pbsCorrStep,lanes.ledger.corrections_loop.body,stop,ite_false,pos,Nat.zero_add,List.drop_one]
+    | succ n ih =>
+      obtain ⟨j,eq,step⟩ := pbsCorrOne z v tab es rep table i (by omega) limit
+      exact .more step (ih j (by omega) (by omega))
+  have path := aux 727 728#usize rfl le_rfl
+  have stop : es.drop (728#usize).val = [] := List.drop_eq_nil_of_le rep.length.le
+  rw [stop,pbsRun] at path
+  exact ⟨path.run,path⟩
+
+theorem pbsPowers (z : K) :
+    z^1024 * z^1024 = z^(2*1024) ∧
+    z^(2*1024) * z^(2*1024) = pbsStride z := by
+  rw [← pow_add,← pow_add]
+  exact ⟨rfl,rfl⟩
+
+include table rep in
+theorem pbsExact : lanes.ledger.pbs (bankCell z) v = ok (some (bankCell (native z es))) := by
+  have corr := (pbsCorrections z v tab es rep table).1
+  have p := (ledgerPower z 1752#usize).1
+  change lanes.ledger.power _ _ = ok (bankCell (z^1752)) at p
+  have q := (ledgerPower z 262332#usize).1
+  change lanes.ledger.power _ _ = ok (bankCell (z^262332)) at q
+  have last := table.last
+  unfold pbsGeom at last
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  unfold pbsPairWeight endValue at corr
+  have eq : 0 - (1 + z^1024) * z^(2*1024) * geo z 1024 = leading z 1024 := zero_sub _
+  simp only [lanes.ledger.pbs,table.sums,gateOne,zero,ledgerTimes,bind_tc_ok,gateAddExact,
+    decodeGateWord,(pbsPowers z).1,(pbsPowers z).2,last,p,q,gateDifferenceExact,corr,eq,
+    gateProductExact,canonicalCellExact,coreCanon]
+  rw [native,pbsValue,add_comm (leading z 1024)]
+  rfl
+
+end
+end v13_kernel

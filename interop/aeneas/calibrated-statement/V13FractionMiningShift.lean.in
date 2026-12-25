@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+def shiftQuery {t : Usize} (z : PackedShift k t) : Vec U8 × SearchResult :=
+  let n := z.answers.nonce
+  (n.evaluation.point.dst.post,some (n.after,n.seed,n.id))
+
+def PaidSearch (before after : U8) (pair : Vec U8 × SearchResult) (price : MiningEvent) :=
+  ObservedSearch e.challenge e.fork e.domain w ⟨before⟩ pair.1 pair.2 ⟨after⟩ [price]
+
+theorem RoundResult.mining (v : RoundResult e p w src)
+    (room : v.state.post.val.length ≤ 68672) (before after : U8)
+    (step : after.val + 1 = before.val) :
+    ∃ price, PaidSearch e w before after (shiftQuery (RoundResult.packed e p w src v)) price := by
+  have n := (evalSize e p w src v.received.mined.eval).1
+  have len := (roundRated e p w src v).len
+  unfold cosetPostLength at len
+  let m := v.received.mined
+  have can : CanSearch ⟨before⟩ m.eval.u.dst.post := by
+    refine ⟨?_,?_⟩
+    · change before ≠ 0#u8
+      intro zero
+      rw [zero] at step
+      have eq : (0#u8).val = 0 := rfl
+      omega
+    · unfold m
+      omega
+  exact ⟨_,.inr ⟨can,preSearch m.eval.u,m.endAt,m.seed,some m.id,m.attempts,
+    rfl,m.mined,rfl,step,rfl⟩⟩
+
+end
+end v13_kernel

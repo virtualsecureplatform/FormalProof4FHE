@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+abbrev FracOnline (s : Setup) := lanes.OnlineLayers FracCursor (FracWriter s)
+
+structure FracRoundState (k : ℕ) (x : FracOnline s) : Prop where
+  state : FracDuring c a p aux f j k k x.writer
+  claim : x.claim = if k = 0 then none else some (fracClaim c a p j k)
+  width : x.slots.val = slots s.keys
+
+def fracEvent (i : Fin (j.val+1)) : Event :=
+  ⟨(WhirGkrExecution.step (wires c a p (fracFlags s)) j i).extra,
+    WhirGkrExecution.rhoTag,(c.layers j).rho i⟩
+
+def fracRoundEvents := fracEventsOf (WhirGkrExecution.step (wires c a p (fracFlags s)) j) (c.layers j).rho
+
+open scoped Classical
+theorem fractionOnlineClaim (i : Fin (j.val+1)) (x : FracOnline s)
+    (live : FracRoundState c a p aux f j i.val x) :
+    (∀ u, x.claim = some u → bankCell (boolean (onlineMsg (fracSent c a p j i))) = u) ∧
+      bankCell (horner (onlineMsg (fracSent c a p j i)) (fromColumn (bankCell ((c.layers j).rho i)))) =
+        fracClaim c a p j (i.val+1) := by
+  obtain ⟨chk,next⟩ := fractionClaimExact c a p j i
+  rw [onlineClaimExact] at chk
+  rw [onlineNextExact] at next
+  refine ⟨?_,Result.ok.inj next⟩
+  intro u hu
+  rw [live.claim] at hu
+  split at hu
+  · contradiction
+  · obtain rfl := Option.some.inj hu
+    exact of_decide_eq_true (Result.ok.inj chk)
+
+end
+end v13_kernel

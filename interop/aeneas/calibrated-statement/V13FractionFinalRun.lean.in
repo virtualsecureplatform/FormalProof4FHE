@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+variable (ready : FinalInputs s pre src) (f : FinalChecks e w s pre src)
+local notation "TrAt" => lastTranscript s pre (FinalChecks.o f)
+local notation "SeedAt" => stageValue (WhirGroundQueries.seedProgram TrAt) w
+
+include backend ready f in
+theorem afterFinalChecks : finalOutcome e w s pre src := by
+  have space := ready.room
+  have room : f.cursor.val.length + 106 ≤ Usize.max := by
+    rw [f.frame.len,f.receipt.length]
+    omega
+  obtain ⟨v,seed,out,ls,mined⟩ := whirMine backend.access backend.bytes TrAt f.cursor f.frame.bytes room
+  cases out with
+  | none => exact .inl ⟨_,.nonce f (after := v) (seed := seed) (log := ls) mined⟩
+  | some id =>
+    have width := mined.start.size
+    rw [finalCommittedSize] at width
+    obtain ⟨cursor,locs,cosets⟩ := cosetWork backend.bytes (N := 272#usize) (T := 34#usize)
+      8191#u64 13 (by decide) (by decide) rfl SeedAt v id mined.start.cursor
+      (by change v.val.length+127+272 ≤ _; omega)
+    exact .inr ⟨⟨f,v,seed,id,ls,cursor,locs,mined,cosets⟩⟩
+
+include backend ready in
+theorem runFinal : finalOutcome e w s pre src := by
+  have space := ready.room
+  have cap := ready.cap
+  obtain ⟨out,log,n,run,ledger,path⟩ := quadBlock s src ready.native ready.valid backend.stream
+    backend.layout 3 0 1 64 (by decide) (by decide) ready.size (by omega) (by omega)
+  cases out with
+  | none => exact .inl ⟨_,.alpha run ledger path⟩
+  | some h =>
+    cases path with
+    | @full _ o _ j receipt =>
+      have size := receipt.finalSize
+      rw [ready.size] at size
+      have read := lastCells s pre o h.dst receipt.state size
+      obtain ⟨cursor,frame⟩ := finalFrame (first64 h.dst.coeff) (lastInput pre o) h.dst.post
+        (lastMessage s o 0) receipt.state.afterDraw (by rw [receipt.length]; omega) (read 0)
+      exact afterFinalChecks e w s pre src backend ready
+        ⟨h,o,log,n,j,cursor,run,ledger,receipt,receipt.state.size.trans size,read,frame⟩
+
+end
+end v13_kernel

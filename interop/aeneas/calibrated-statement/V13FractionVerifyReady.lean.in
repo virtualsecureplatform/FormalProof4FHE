@@ -1,0 +1,147 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+open WhirForkPath (Public)
+open WhirForkVerifier (inst stage)
+open WhirProofProgram (prepare)
+open WhirSharedSumcheck (etaTag)
+open WhirSharedPath (suffix)
+variable {n m : ℕ} (pub : Public n m 11) (u : BatchedFork)
+local notation "W" => bodyWire b Multi
+local notation "V" => stage pub p W (BatchedFork.batch u) (BatchedFork.lin u) (BatchedFork.fold u)
+local notation "I" => inst pub p W V (BatchedFork.beta u)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Request" => WhirProofLoop.Proof.firstPath (WhirForkVerifier.Wire.proof W)
+
+open WhirSharedPath (initialState)
+open WhirForkVerifier (Output verify)
+open WhirInstanceFrame (sigma)
+variable (x : WhirBatch) (c : QuadCells)
+local notation "Pre" => BatchedFork.post u ++ suffix I
+local notation "Claims" => WhirSharedPath.Instance.claims I
+local notation "CheckEta" => instance_eta ops domain (WhirBatch.post x) desc 9#usize f
+
+theorem nextReassoc {A B C : Type} (p : Check A) (f : A → Check B) (g : B → Check C) :
+    next (next p f) g = next p (fun a => next (f a) g) := by
+  rw [next,next,NativeProgramComposition.bind_assoc]
+  unfold next
+  congr 1
+  funext a
+  cases a <;> rfl
+
+theorem nextValue {A B : Type} (a : A) (g : A → Check B) :
+    next (.pure (some a)) g = g a := rfl
+
+def finishBatch : Check (Output 11) :=
+  next (prepare (I).groups (I).commitments (Request).paths.length) fun tab =>
+  next (scalar profile 9 etaTag Pre) fun t =>
+  .pure (some ⟨u.batch,u.lin,u.fold,u.beta,t.2,Pre,t.1,tab⟩)
+
+theorem verifySplit :
+    verify profile pub p W 9 = next (beforeInstance p bl dr b) (finishBatch p bl dr b pub) := by
+  simp only [beforeInstance,nextReassoc,nextValue]
+  rfl
+
+def returnReady (vals : Square) (a : LiveTriple) : Result (Option WhirReady) := do
+  let z ← lanes.opening.sigma a.2.1 vals Mask
+  let t ← x.trials + a.2.2
+  ok (some ⟨a.1,a.2.1,z,t⟩)
+
+structure ReadyRead (y : WhirReady) (o : Output 11) : Prop where
+  batch : o.batch = u.batch
+  lin : o.lin = u.lin
+  fold : o.fold = u.fold
+  beta : o.beta = u.beta
+  eta : y.eta = bankCell o.eta
+  pre : o.preEta = Pre
+  post : octets y.post.val = o.post
+  len : y.post.val.length = 41668
+  trials : y.trials.val ≤ 243
+  prepared : PreparedContinuation b.proof Expected Root I o.table
+  initial : y.sigma = bankCell (initialState I V u.beta o.eta).sigma
+
+theorem readReady {tab : Table} {vals : Square} {raw : LiveTriple} {t : Input × K}
+    (known : BatchRead b x u) (ready : ReadyTable p f bl dr b pub u tab)
+    (frame : framedInstance p vals (hashRep.read Root) Mask = I)
+    (read : ScalarRead 41668 raw t) :
+    ∃ y, returnReady b x vals raw = ok (some y) ∧
+      ReadyRead p f bl dr b pub u y ⟨u.batch,u.lin,u.fold,u.beta,t.2,Pre,t.1,tab⟩ := by
+  have bound := known.trials
+  have used := read.used
+  have space : 243 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,call,hi⟩ := fracOffset x.trials raw.2.2 (by omega)
+  have eq := mixSigma t.2 vals Mask
+  change lanes.opening.sigma _ _ _ = ok (bankCell (sigma
+    (framedInstance p vals (hashRep.read Root) Mask).claims
+    (framedInstance p vals (hashRep.read Root) Mask).maskClaim t.2)) at eq
+  rw [frame] at eq
+  refine ⟨⟨raw.1,raw.2.1,bankCell (sigma (I).claims (I).maskClaim t.2),i⟩,?_,
+    rfl,rfl,rfl,rfl,read.word,rfl,read.post,read.len,?_,ready.prepared,rfl⟩
+  · simp only [returnReady,read.word,eq,call,bind_tc_ok]
+  · change i.val ≤ 243
+    omega
+
+end
+end v13_kernel

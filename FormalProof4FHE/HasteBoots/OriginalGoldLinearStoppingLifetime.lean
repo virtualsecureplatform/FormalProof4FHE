@@ -65,7 +65,7 @@ theorem lifetime {A Memory : Type} (program : Program A) (bundle : Bundle) (stag
   calc
     _ ≤ ∑' position : ℕ, law {world | Hazard program bundle stage bits single dummy position world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, risk bundle stage (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => averaged program bundle stage bits single dummy position)
+      tsum_le_tsum (fun position => averaged program bundle stage bits single dummy position)
     _ = _ := (lintegral_tsum (fun position =>
       (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (risk bundle stage)).aemeasurable)).symm
 

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (x : Usize) (d : AuthHash) (xs : List RawNode)
+local notation "Whole" => ((x,d) :: xs)
+local notation "Here" => groupBody data path (n,ps,i)
+local notation "Work" => GroupStep data path n ps i Whole
+
+def useSibling (path : AuthLayer) (n : Usize) (ps : GroupList)
+    (top x next : Usize) (d : AuthHash) : Result (ControlFlow SiblingState SiblingResult) := do
+  if n ≥ Vec.len path then return done none
+  let e ← Vec.index_usize path n
+  let qs ← Vec.push ps (top,adjacentHashes x d e)
+  let k ← n + 1#usize
+  return cont (k,qs,next)
+
+theorem groupOne (s : GroupState data path n ps i Whole) (single : isolatedNode x xs)
+    (top j : Usize) (val : top.val = x.val / 2) (tail : data.val.drop j.val = xs)
+    (step : Here = useSibling path n ps top x j d) : Work := by
+  cases h : path.val.drop n.val with
+  | nil =>
+    have ge : n ≥ Vec.len path := by
+      have len := congrArg List.length h
+      rw [List.length_drop,List.length_nil] at len
+      change path.val.length ≤ n.val
+      omega
+    refine Or.inl ⟨by rw [step]; simp only [useSibling,ite_eq_left ge]; rfl,?_⟩
+    unfold groupTodo restHashes
+    rw [groupSolo x d xs single,h]
+    rfl
+  | cons e es =>
+    obtain ⟨lt,found⟩ := openHead path n h
+    obtain ⟨k,add,advance,rest⟩ := openNext path n h
+    have len := congrArg List.length h
+    have room := s.room
+    rw [List.length_cons] at room
+    obtain ⟨qs,pushed,used⟩ := nextGroup ps (top,adjacentHashes x d e) (by omega)
+    refine Or.inr ⟨k,qs,j,xs,?_,⟨?_,tail,?_,?_⟩,by simp only [List.length_cons,Nat.lt_succ_self],
+      groupAdjacent path n ps x d xs single e top k val (by rw [h,rest]) qs used⟩
+    · rw [step]
+      simp only [useSibling,ite_eq_right (not_le_of_gt lt),found,pushed,add,bind_tc_ok]
+      rfl
+    · rw [List.length_drop,List.length_cons] at len
+      omega
+    · rw [used,List.length_append,List.length_singleton]
+      omega
+    · exact fun y m => s.small y (List.mem_cons_of_mem (x,d) m)
+
+end
+end v13_kernel

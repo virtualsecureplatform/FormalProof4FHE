@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+theorem inputWhirPoint (dest : U8) (root : Array U8 64#usize)
+    (small : input.val.length + 1430 ≤ limit) :
+    InputSpec (chargedWhirPoint live d desc fuel cap input dest root) limit
+      (OnValue (fun o => o.1.val.length = input.val.length + 1430)) := by
+  unfold chargedWhirPoint
+  apply InputSpec.branch
+  · exact fun _ => .exit _
+  intro _
+  apply InputSpec.branch
+  · exact fun _ => .exit _
+  intro _
+  apply InputSpec.after
+  intro v h₁
+  apply InputSpec.after
+  intro data h₂
+  apply InputSpec.after
+  intro frame h₃
+  apply InputSpec.after
+  intro post h₄
+  have size : post.val.length = input.val.length + 100 := by
+    rw [returnedAppendSize h₄,returnedStageSize h₃,returnedEmitSize h₂,returnedEmitSize h₁]
+    rfl
+  refine InputSpec.onSome (inputTagged live d desc fuel cap post _ ?_) ?_
+  · change post.val.length + 17 + 1199 ≤ limit
+    omega
+  intro x _ eq
+  change x.1.val.length = post.val.length + 2*17 + 1296 at eq
+  omega
+
+theorem returnedEvaluationSize {post buf : Vec U8} {i : U8} {x : Four}
+    (eq : whir_evaluation post i x = ok buf) :
+    buf.val.length = post.val.length + 67 := by
+  unfold whir_evaluation at eq
+  obtain ⟨v,h₁,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨data,h₂,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨frame,h₃,eq⟩ := (returnedBind ..).mp eq
+  have size : v.val.length = 1 := returnedEmitSize h₁
+  rw [returnedAppendSize eq,returnedStageSize h₃,returnedFourSize h₂ (by rw [size]; scalar_tac),
+    size]
+  rfl
+end
+end v13_kernel

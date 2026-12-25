@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+open WithSearches (follow fromValue simple mapValue)
+
+def inspectTerminal : WithSearches e 1#u8 0#u8 PackedFinal :=
+  follow e (simple e 1#u8 (checkedRounds e.live e.domain e.desc 3 1 0 src)) fun pkt =>
+    if pkt.dst.size.val ≠ 64 then WithSearches.returnNone e 1#u8 0#u8 PackedFinal
+    else fromValue e (whir_final pkt.dst.post (first64 pkt.dst.coeff)) fun prepared =>
+      follow e (WithSearches.seek e 1#u8 0#u8 prepared) fun (post,_,id) =>
+        mapValue e (simple e 0#u8 (packedIndices e 272#usize 34#usize 8191#u64 post id))
+          (fun (after,ls) => ⟨pkt,after,id,ls⟩)
+
+theorem inspectTerminalRun :
+    (inspectTerminal e src).run = guardedTerminal e src := by
+  simp only [inspectTerminal,WithSearches.continueRun,WithSearches.simpleRun,guardedTerminal]
+  congr 1
+  funext x
+  cases x with
+  | none => rfl
+  | some pkt =>
+    simp only
+    split
+    · rfl
+    simp only [WithSearches.valueRun,WithSearches.continueRun,WithSearches.mapRun,
+      WithSearches.simpleRun,WithSearches.seek]
+    congr 1
+    funext prepared
+    congr 1
+    funext res
+    cases res with
+    | none => rfl
+    | some r =>
+      obtain ⟨post,seed,id⟩ := r
+      simp only
+      congr 1
+      funext loc
+      cases loc with
+      | none => rfl
+      | some t => obtain ⟨after,idx⟩ := t; rfl
+
+def inspectFinish (a : RetainedShifts) : WithSearches e 1#u8 0#u8 RetainedFinal :=
+  mapValue e (inspectTerminal e a.third.state) (fun out => ⟨a,out⟩)
+
+theorem inspectFinishRun (a : RetainedShifts) :
+    (inspectFinish e a).run = guardedFinish e a := by
+  simp only [inspectFinish,WithSearches.mapRun,inspectTerminalRun,guardedFinish]
+  congr 1
+  funext x
+  cases x <;> rfl
+
+end
+end v13_kernel

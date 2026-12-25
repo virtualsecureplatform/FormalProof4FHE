@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+
+open WhirMultiProof (extValue)
+variable (l : Fin 4)
+variable {t : ℕ} (shape : RoundShape b k d t)
+
+include shape in
+theorem RoundShape.coefficients : 2^d ≤ 32768 :=
+  (Nat.pow_le_pow_right (by decide : 0 < 2) shape.limit).trans (by decide)
+
+theorem runFoldColumns (p : PackedWords) (size : n.val = 2^d) (h : depth.val = shape.height) :
+    FourExecutions extensionColumns (columnPrefix p n) shape.fit shape.span fft
+      (WhirNativeFractionExtension.lane (foldedCells p)) n depth shape.W :=
+  fourExecutions _ _ _ _ _ _ (fun i => rawFoldReads i p
+    (by rw [size]; exact shape.coefficients)) size h shape.slots
+
+theorem runWrittenColumns (p : PackedWords) (a : ℕ → K)
+    (size : n.val = 2^d) (h : depth.val = shape.height) (writes : sumCells p a (2^d)) :
+    FourExecutions extensionColumns (columnPrefix p n) shape.fit shape.span fft
+      (WhirNativeFractionExtension.lane a) n depth shape.W :=
+  fourExecutions _ _ _ _ _ _ (fun i => extensionColumnReads i p a
+    (by rw [size]; exact shape.coefficients) (by rw [size]; exact writes)) size h shape.slots
+end
+end v13_kernel

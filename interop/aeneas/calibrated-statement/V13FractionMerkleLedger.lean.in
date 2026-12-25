@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+variable (fft : FFTDispatch) (runs : ℕ → FFTDispatch) (jobs : ℕ → ProofBatch)
+local notation "Seq" => openingPairs t
+local notation "Batch" => ServiceConfig.commitmentBatch c fft runs jobs t
+
+/-- Only successful first registrations contribute tree builds. The
+    ordered slot indices are exactly the ones assigned the salt stream. -/
+theorem HostExecution.registrationOrder (h : Registered) :
+    (Seq).map Prod.fst = activationOrder l ∧
+      ((Seq).map Prod.fst).Nodup ∧ (Seq).length = finish.installations.val := by
+  have slots : (Seq).length = (observedWork finish) .installations := by
+    rw [openingCount,h.exactWork,h.paired.issued]
+  have salts := h.counted
+  rw [c.drawOrder,List.length_map] at salts
+  have order := h.paired.openings.eq_of_length
+    ((List.length_map ..).trans (slots.trans salts.symm))
+  exact ⟨order,order.symm ▸ h.fresh,slots⟩
+
+theorem HostExecution.registrationWork (h : Registered) :
+    (∃ quote, AccountedRun finish t quote) ∧
+    (∃ r, TransformReport finish retry r ∧
+      ∀ extra ≤ retry.val, (Batch).total (Seq).length
+        (sessionSum SessionEvent.proofs t + extra) ≤ r.butterflies.val) ∧
+    ((Seq).map Prod.fst = activationOrder l ∧ ((Seq).map Prod.fst).Nodup ∧
+      (Seq).length = finish.installations.val) ∧
+    (∀ j (valid : j < (Seq).length),
+      let (index,pair) := (Seq)[j]
+      (∃ buf, c.PacketBuild (runs j) index pair buf ∧
+        (Batch).registration j = c.jobBatch (runs j) pair buf) ∧
+      ∀ k, ChargedTree gameFork gamePrefix (c.treeTape index k)
+        ((Batch).registration j) k (treeContext k) (trees c.trusted pair (c.treeTape index k) k)) := by
+  obtain ⟨r,ok,work⟩ := (HostExecution.transformLedger c maker host finish retry h).result
+  refine ⟨h.reported c maker host finish,⟨r,ok,?_⟩,h.registrationOrder c maker host finish,
+    c.atRegistration fft runs jobs t⟩
+  intro extra le
+  rw [openingCount]
+  exact (work extra le).butterflies Batch
+
+end
+end v13_kernel

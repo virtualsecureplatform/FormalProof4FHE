@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+variable {o : Vec U8}
+def gateInvariant (s : GateProgress E) :=
+  s.2.2.2.2.2.2.val ≤ 11 ∧
+    s.2.1.val.length ≤ 23000 + 1600*s.2.2.2.2.2.2.val
+
+def gateSmall (out : Option GateTrace × E) :=
+  OnValue (fun r => r.post.val.length ≤ 41000) out.1
+
+theorem gateInduct (s : GateProgress E) (ready : gateInvariant s) :
+    InputSpec (chargedRoundsBody live d desc fuel cap eng s) 80000
+      (ContinueSpec gateInvariant gateSmall) := by
+  obtain ⟨en,buf,claim,total,polys,z,i⟩ := s
+  obtain ⟨le,size⟩ := ready
+  dsimp only at le size
+  unfold chargedRoundsBody
+  apply InputSpec.branch
+  · intro lt
+    apply InputSpec.after
+    rintro (_|p) _
+    · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+    dsimp only [Charged.optionAt]
+    apply InputSpec.after
+    intro id _
+    apply InputSpec.after
+    rintro (_|frame) h
+    · exact ⟨fun h => by cases h; exact ⟨[],rfl,Nat.zero_le _,trivial⟩⟩
+    dsimp only [Charged.optionAt]
+    apply InputSpec.after
+    intro pre append
+    have psize : pre.val.length = buf.val.length + 176 := by
+      rw [returnedAppendSize append,gatePolySize h]
+    apply InputSpec.after
+    intro lab eq
+    have tag : lab.val.length = 20 := labelSize _ eq
+    apply InputSpec.finish (shortScalar live d desc fuel cap pre (by omega) lab (by omega))
+    rintro (_|⟨post,x,n⟩) _ val out run
+    · cases run; exact trivial
+    obtain ⟨room,_,run⟩ := (returnedBind ..).mp run
+    split at run
+    · cases run; exact trivial
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨_|next,en'⟩,_,run⟩ := (returnedBind ..).mp run
+    · cases run; exact trivial
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by scalar_tac))
+    rw [inc,bind_tc_ok] at run
+    cases run
+    change post.val.length ≤ pre.val.length + 1400 at val
+    change j.val ≤ 11 ∧ post.val.length ≤ 23000 + 1600*j.val
+    have step : j.val = i.val + 1 := hj
+    constructor
+    · scalar_tac
+    omega
+  intro _
+  apply InputSpec.free
+  intro out h
+  obtain ⟨⟨_|sent,en'⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h; exact trivial
+  obtain ⟨frame,made,h⟩ := (returnedBind ..).mp h
+  obtain ⟨post,append,h⟩ := (returnedBind ..).mp h
+  cases h
+  change post.val.length ≤ 41000
+  rw [returnedAppendSize append,gateEndSize made]
+  omega
+end
+end v13_kernel

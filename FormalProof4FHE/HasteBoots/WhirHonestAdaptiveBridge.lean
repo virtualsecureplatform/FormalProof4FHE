@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestWorkEta
 public import FormalProof4FHE.HasteBoots.WhirHonestScalarScope
 public import FormalProof4FHE.HasteBoots.WhirForkGates
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
@@ -75,11 +76,13 @@ theorem charge (cfg : X → Config 15 2 13 106 g) (tag : Input) (plan : X → Fi
 /-- Direct opening evidence already accounts for the WHIR rounds. Only
 the two batching challenges and the fork cache remain here. -/
 def directCost (q : ℕ) :=
-  (q : ENNReal) * (1 / 2^170) +
+  (q : ENNReal) * (1 / 2^184) +
     (q * (1 / 2^215) + WhirForkCache.budget q)
 
 theorem directCost_le (q : ℕ) (hq : q ≤ 2^128) : directCost q ≤ WhirBatchBridge.budget q :=
-  add_le_add le_add_self (add_le_add le_rfl (WhirForkCache.numeric q hq))
+  add_le_add ((mul_le_mul_of_nonneg_left (by gcongr <;> norm_num : (1 / 2^184 : ENNReal) ≤ 1 / 2^170)
+    (bot_le : (0 : ENNReal) ≤ q)).trans le_add_self)
+    (add_le_add le_rfl (WhirForkCache.numeric q hq))
 
 theorem sound (betaPlan : X → Fin r → Request) (etaPlan : X → Fin s → Request)
     (data : X → Parent → Input → View r → Data) (restore : X → Parent → Input → View s → Data × K)
@@ -111,14 +114,14 @@ theorem sound (betaPlan : X → Fin r → Request) (etaPlan : X → Fin s → Re
     let a := select pr pb old
     table (cfg x) (commits ctx a) old (data x a pb vb)
   obtain ⟨f,sf,hf⟩ := WhirHonestAdaptiveScalar.charge prep q step start pr etaTag (fun _ => s) etaPlan
-    (fun x pe old ve => WhirEtaTransfer.bad ((make x pe old ve).frame (cfg x))) (2^85)
-    (fun _ _ _ _ => WhirEtaTransfer.good_count _)
+    (fun x pe old ve => WhirEtaTransfer.bad ((make x pe old ve).frame (cfg x))) (2^71)
+    (fun _ _ _ _ => WhirHonestWorkEta.good_count _)
   obtain ⟨c,sc,hc⟩ := WhirHonestAdaptiveScalar.charge prep q step start pr betaTag (fun _ => r) betaPlan
     (fun x pb old vb => WhirBetaCandidates.bad (tab x pb old vb)) (4 * 2^36 * 3)
     (fun _ _ _ _ => WhirBetaCandidates.bound _)
   obtain ⟨d,sd,hd⟩ := WhirForkCache.sound pr ctx step start q
   refine ⟨f ∪ (c ∪ d),(measure_union_le _ _).trans (add_le_add
-    (sf.trans (WhirEtaTransfer.numeric q))
+    (sf.trans (WhirHonestWorkEta.numeric q))
     ((measure_union_le _ _).trans (add_le_add (sc.trans (WhirBetaCandidates.numeric q))
       sd))),?_⟩
   intro u out le x

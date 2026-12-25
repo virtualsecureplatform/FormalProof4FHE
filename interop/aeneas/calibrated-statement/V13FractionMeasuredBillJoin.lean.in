@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+def MeasurementFits :=
+  TickCapacity first.ticks second.ticks ∧ first.decoded.val + second.decoded.val ≤ U128.max ∧
+  first.prepaid.val + second.prepaid.val ≤ U128.max ∧
+  ∀ x y, first.payload = some x → second.payload = some y →
+    x.sent.units + y.sent.units < 2^256 ∧ x.received.units + y.received.units < 2^256
+
+structure JoinedReceipt (first second out : Measurement) : Prop where
+  ticks : out.ticks.toCounts = first.ticks.toCounts.join second.ticks.toCounts
+  decoded : out.decoded.val = first.decoded.val + second.decoded.val
+  prepaid : out.prepaid.val = first.prepaid.val + second.prepaid.val
+  payload : combineTransfers first.payload second.payload = ok out.payload
+
+theorem measuredJoin (fit : MeasurementFits first second) :
+    ∃ out, first.checked_sum second = ok (some out) ∧ JoinedReceipt first second out := by
+  obtain ⟨ht,hd,hp,valid⟩ := fit
+  obtain ⟨t,time,et,_⟩ := tickSum _ _ ht
+  obtain ⟨d,decs,ed⟩ := tickWord _ _ hd
+  obtain ⟨p,paid,ep⟩ := tickWord _ _ hp
+  simp only [Measurement.checked_sum,time,lift,decs,paid,bind_tc_ok]
+  cases a : first.payload with
+  | none => exact ⟨⟨t,d,p,none⟩,rfl,et,ed,ep,by rw [a]; rfl⟩
+  | some x =>
+    cases b : second.payload with
+    | none => exact ⟨⟨t,d,p,none⟩,rfl,et,ed,ep,by rw [a,b]; rfl⟩
+    | some y =>
+      obtain ⟨s,r⟩ := valid x y a b
+      obtain ⟨z,e,_⟩ := transferSum _ _ s r
+      exact ⟨⟨t,d,p,some z⟩,by simp only [e,bind_tc_ok],et,ed,ep,by rw [a,b]; exact e⟩
+end
+end v13_kernel

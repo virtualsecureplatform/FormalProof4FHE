@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+def placeAndAdvance (a : Slice U64) (pos : Usize) (value : U64) :
+    Result (ControlFlow (Slice U64 × Usize) (Slice U64)) := do
+  let row ← Slice.update a pos value
+  let j ← pos + 1#usize
+  ok (.cont (row,j))
+
+/-- An entire row is initialized before a later pass can read it. -/
+structure CoefficientWriter (body : ProductBody) (coeffs : Polynomial) : Prop where
+  endAt : ∀ a (t : Usize), t.val = 1024 → body (a,t) = ok (.done a)
+  value : ∀ (t : Usize) (k : Fin 1024), t.val = k.val →
+    ∃ v, laneField v = coeffs k ∧ ∀ a, body (a,t) = placeAndAdvance a t v
+
+variable {body : ProductBody}
+
+theorem CoefficientWriter.scan (h : CoefficientWriter body p) (old : Polynomial) :
+    ProductScan body old p := by
+  refine ⟨h.endAt,?_⟩
+  intro a t k atK prior
+  obtain ⟨z,value,step⟩ := h.value t k atK
+  obtain ⟨edit,rep⟩ := prior.write atK value
+  obtain ⟨u,next,pos⟩ := productNext atK
+  refine ⟨a.set t z,u,?_,pos,by rwa [pos]⟩
+  simp only [step,placeAndAdvance,edit,next,bind_tc_ok]
+
+theorem CoefficientWriter.writes (h : CoefficientWriter body p)
+    (room : input.val.length = 1024) :
+    ∃ out, loop body (input,0#usize) = ok out ∧
+      WriterLoop body (input,0#usize) out 1024 ∧ ProductRow out p :=
+  (h.scan _).run (productRowOfLength room)
+
+theorem shiftAt (p : Polynomial) (small : shift.val < 2048) (pos : i.val = k.val) :
+    ∃ t neg, rotation_source i shift = ok (t,neg) ∧
+      ∃ h : t.val < 1024, readSigned p k shift =
+        if neg then -p ⟨t.val,h⟩ else p ⟨t.val,h⟩ := by
+  have index : wordIndex k.val (by omega) = i := UScalar.eq_of_val_eq
+    ((indexVal k.val (by omega)).trans pos.symm)
+  obtain ⟨t,neg,go,ok,_⟩ := rotateExact p i shift (by omega) small
+  exact ⟨t,neg,go,ok,by rw [readSigned,index,go]; simp only [dite_eq_left ok]⟩
+
+end
+end v13_kernel

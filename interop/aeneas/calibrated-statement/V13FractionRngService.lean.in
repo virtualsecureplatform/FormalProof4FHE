@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+local notation "Final" => ServiceConfig.bank c start out y
+
+open work (PrivateWork WorkBound)
+variable (w : ServiceWork) (retry : U64) (bill : PrivateWork)
+
+variable (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+
+/-- One execution accounts for the key, private samples, sequential
+salts, public traffic, installed verifier table and all replies. -/
+def ServiceConfig.provisioned :=
+  Supplied m start c.pads traces out ∧
+  ∃ slots log stop z credit closed counters events k rest report,
+    let installed := (c.forSalts slots).bank start out z
+    HostExecution (c.forSalts slots) Drive host b Initial fuel state log stop z credit
+      installed closed counters events k ∧
+    AccountedRun counters events report ∧ PrivateLedger m traces z counters events ∧
+    report.salt_bytes.val = 32 * ((c.forSalts slots).consumedSalts log).length ∧
+    saltStream seq = (c.forSalts slots).consumedSalts log ++ rest ∧
+    ∀ spare : List Bytes32,
+      c.runWithBudget b Drive host Initial seq fuel state spare =
+        ok (stop,(c.forSalts slots).liveMemory z installed (rest ++ spare)
+          ⟨credit,closed,counters⟩,report)
+
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.provision (provided : Supplied m start c.pads traces out)
+    (run : c.metered b Maker host () seq fuel state) :
+    c.provisioned tmp dst m start traces out host b seq fuel state := by
+  obtain ⟨slots,log,stop,z,credit,after,closed,counters,events,k,rest,bill,h,paid,bytes,supply,_⟩ := run
+  cases after
+  have fresh : HostExecution (c.forSalts slots) Drive host b Initial fuel state log stop z credit
+      ((c.forSalts slots).bank start out z) closed counters events k :=
+    HostExecution.indexed (c.forSalts slots) tmp dst m start traces out host provided h
+  have privateCost := HostExecution.privateLedger (c.forSalts slots) tmp dst m start traces out
+    host provided fresh
+  refine ⟨provided,slots,log,stop,z,credit,closed,counters,events,k,rest,bill,
+    fresh,paid,privateCost,bytes,supply,?_⟩
+  intro spare
+  rw [runWithBudget,← independentStart _ _ _ _ _ slots,supply,List.append_assoc,
+    fresh.execution,bind_tc_ok]
+  change (do let report ← counters.bound
+             ok (stop,_,report)) = _
+  rw [paid.reported]
+  rfl
+
+end
+end v13_kernel

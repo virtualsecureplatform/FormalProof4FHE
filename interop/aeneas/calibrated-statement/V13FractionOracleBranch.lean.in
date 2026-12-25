@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include forkLaw in
+theorem oracleDetachedChild {A : Usize} {C : Usize} :
+    detached_child (A := A) (C := C) fork d =
+      detached_child (A := A) (C := C) gameFork w := by
+  funext
+  simp only [detached_child, forkLaw.readGame, forkLaw.startGame]
+
+include forkLaw in
+theorem oracleForkChild :
+    fork_child fork d =
+      fork_child gameFork w := by
+  funext
+  simp only [fork_child, oracleDetachedChild forkLaw]
+
+include streamLaw in
+theorem oracleGateLinear :
+    gate_linear live d =
+      gate_linear gameXof w := by
+  funext
+  simp only [gate_linear, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleGatePointLoopBody :
+    gate_point_loop.body live d =
+      gate_point_loop.body gameXof w := by
+  funext
+  simp only [gate_point_loop.body, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleGatePointLoop :
+    gate_point_loop live d =
+      gate_point_loop gameXof w := by
+  funext
+  simp only [gate_point_loop, oracleGatePointLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleGatePoint :
+    gate_point live d =
+      gate_point gameXof w := by
+  funext
+  simp only [gate_point, oracleGatePointLoop streamLaw]
+
+include streamLaw in
+theorem oracleGateSeeds :
+    gate_seeds live d =
+      gate_seeds gameXof w := by
+  funext
+  simp only [gate_seeds, oracleGatePoint streamLaw, streamLaw.scalarGame]
+
+end
+end v13_kernel

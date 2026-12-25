@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+variable (s : State K) (q : SumState) (d : ℕ)
+    {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q)
+local notation "Draw" => WhirForkExecution.scalar profile 9 pointTag
+  (WhirProofRounds.key r (WhirProofRounds.Message.mk root 0 0) pre)
+
+include spec layout h hr in
+theorem sampledOod (pos : 0 < d) (sz : s.size = 2^d) (bound : s.size ≤ 8192)
+    (length : pre.length + 1497 ≤ Usize.max) (fits : trials+9 ≤ Usize.max) :
+    ∃ out log, samplePoint ops domain desc r root q = ok out ∧
+      PointPath w r root s q d pre trials out log := by
+  have offset : q.post.val.length = pre.length := by rw [← h.afterDraw,octets,List.length_map]
+  obtain ⟨v,out,log,step,sent,size,draw⟩ := oodDraw (sumByte (r+1)) r hr
+    (sumSmall _ (by omega)) root spec layout q.post (by omega)
+  rw [h.afterDraw] at sent
+  cases draw with
+  | stop fail cap =>
+    rw [sent] at fail
+    refine ⟨none,log,?_,.stop fail cap⟩
+    simp only [samplePoint,step,bind_tc_ok]
+  | @ok post z used log hit _ cap calls bytes =>
+    change used.val ≤ 9 at cap
+    have read : Run w (WhirForkExecution.scalar profile 9 pointTag (octets v.val))
+        (octets post.val,z) log := hit
+    have len := WhirNativeFractionTraffic.grow read
+    obtain ⟨t,traffic⟩ := WhirNativeFractionScalar.requests read
+    have eq : t = used.val := by have := traffic.commands; omega
+    subst t
+    have tag : pointTag.length = 17 := by decide +kernel
+    have old : (octets v.val).length = pre.length+100 := by rw [octets,List.length_map,size,offset]
+    rw [tag,old] at len traffic
+    rw [sent] at read
+    have after : post.val.length = pre.length+1430 := by
+      rw [octets,List.length_map] at len
+      omega
+    obtain ⟨p,run,result⟩ := computedOod r hr root z s q d h pos sz bound post used (by omega) (by omega)
+    refine ⟨some p,log,?_,.full read traffic bytes len result⟩
+    simp only [samplePoint,step,run,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ledger (Ledger RunStatus)
+open traffic (Measurement Transfers)
+noncomputable section
+
+variable {S : Type} (s : S) (log : Ledger S) (ask grant : U128)
+    (receipt : Measurement)
+    (fit : log.receipt.ticks.toCounts.total ≤ log.fuel.val)
+def reservedSteps :=
+  match ledgerStatus log with
+  | .Running => min ask.val (U128.max - log.fuel.val)
+  | _ => 0
+
+include fit in
+theorem ledgerCanStep :
+    ledgerStatus log = .Running ↔
+      log.state ≠ none ∧ log.receipt.ticks.toCounts.total = log.fuel.val ∧
+      log.fuel.val < U128.max := by
+  have top : log.fuel.val ≤ U128.max := by scalar_tac
+  cases state : log.state with
+  | none => simp [ledgerStatus,state]
+  | some s =>
+    simp [ledgerStatus,state]
+    split <;> simp_all <;> omega
+
+include fit in
+theorem grantedSteps :
+    ∃ out, log.grant ask = ok out ∧ out.val = reservedSteps log ask := by
+  have h : log.fuel.val ≤ core.num.U128.MAX.val := by
+    rw [horizonMax]
+    scalar_tac
+  obtain ⟨rem,available,size⟩ := wideUnder _ _ h
+  rw [horizonMax] at size
+  rw [Ledger.grant,ledgerStatusExact log fit,bind_tc_ok,reservedSteps]
+  cases ledgerStatus log with
+  | Denied | Halted | Exhausted | Interrupted => exact ⟨0#u128,rfl,rfl⟩
+  | Running =>
+    simp only [available,bind_tc_ok]
+    by_cases less : ask < rem
+    · rw [ite_eq_left less]
+      exact ⟨ask,rfl,(min_eq_left ((show ask.val < rem.val from less).le.trans_eq size)).symm⟩
+    rw [ite_eq_right less]
+    refine ⟨rem,rfl,?_⟩
+    rw [← size,min_eq_right (Nat.le_of_not_lt (show ¬ ask.val < rem.val from less))]
+end
+end v13_kernel

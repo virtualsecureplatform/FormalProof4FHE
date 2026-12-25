@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable (pending : S) (left right : U128) (item : Measurement)
+include spec linked in
+theorem ServiceConfig.measureTerminal
+    (room : left.val ≤ budget.val)
+    (stop : answer = none ∨ receipt.ticks.toCounts.total < left.val)
+    (initial : c.measurePort ops state left source p start = ok ((answer,receipt),finish)) :
+    BillPort = ok ((answer,receipt),finish) := by
+  obtain ⟨_,h,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ initial
+  have trace := h.measured
+  unfold MeasuredSegment measureSegment at trace
+  have ext := rustClockTerminal c.trusted _ _ _ room stop trace
+  have credit := h.paid.charged
+  obtain ⟨total,run,cal⟩ := c.issuedReport ops state budget answer source p receipt.payload start
+    finish receipt.ticks ext (by omega) ((h.paid.counts.trans h.paid.bounded).trans room)
+  rw [h.paid.terminal budget answer receipt _ _ left total cal room stop] at run
+  exact run
+
+theorem ServiceConfig.measureZero :
+    c.measurePort ops state 0#u128 source p start = ok ((some state,blankReceipt),start) := by
+  have prior : MeasuredSegment c ops state 0#u128 (some state) source p
+      blankReceipt.payload blankReceipt.ticks start start := by
+    unfold MeasuredSegment measureSegment
+    rw [rustClockReturned]
+    rfl
+  obtain ⟨total,run,cal⟩ := c.issuedReport ops state 0#u128 (some state) source p _ start
+    start _ prior le_rfl (by decide)
+  have zero : InvoicedSegment (deviceCredit start) (deviceCredit start) 0#u128 true
+      blankReceipt.ticks blankReceipt.payload blankReceipt :=
+    ⟨rfl,rfl,Nat.zero_add _,rfl,le_rfl,le_rfl⟩
+  have paid := cal.charged
+  have pre : total.prepaid = blankReceipt.prepaid :=
+    UScalar.eq_of_val_eq (Nat.add_right_cancel (paid.trans zero.charged.symm))
+  have dec : total.decoded = blankReceipt.decoded :=
+    UScalar.eq_of_val_eq (cal.decoded.trans zero.decoded.symm)
+  have same : total = blankReceipt := by
+    obtain ⟨time,payload,_⟩ := cal
+    cases total
+    unfold blankReceipt
+    rw [Measurement.mk.injEq]
+    exact ⟨time,dec,pre,payload⟩
+  rw [same] at run
+  exact run
+end
+end v13_kernel

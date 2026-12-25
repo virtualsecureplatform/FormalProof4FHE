@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+theorem publishedFields (packed : FinishedProof) (out : OutputWords)
+    (raw : body.Proof) (job : FrozenJob) (fields : body.Fields)
+    (bodyRun : outputBody w tmp packed = ok raw)
+    (freeze : sealedJob w tmp packed.1.job.installed out = ok (some job))
+    (same : job.output = out)
+    (parts : (packed.1.header job.prior).message raw = fields) :
+    publishRegistered w tmp idx salt packed out =
+      ok (some (⟨pack packed.1.job.installed.data.p,out,fields⟩,⟨idx,salt,job⟩)) := by
+  have sent : (packed.1.header job.prior).issue raw = ok fields := by
+    rw [← parts]
+    exact SentHead.emit _ _
+  simp only [publishRegistered,bodyRun,freeze,bind_tc_ok,sent,same]
+  rfl
+
+theorem installedSources (v : RecordedRows) (gs : Vec lanes.Gate) (z : Memory)
+    (c : WhirGateLayout.Circuit equations gates 11) (row : z = balanced c v.first) :
+    (activeFrom w tmp v gs z).sources = ![v.first,v.second,v.third,balanced c v.first] := by
+  simp only [ActiveRows.sources,activeFrom,row,unpackSource]
+
+theorem installedHeader (a : RecordedClaims) (root : Digest) (shared : SharedResult)
+    (res : BatchResult) (m : Memory) (rs : Roots) (tree : Digest) (pre : Vec U8)
+    (f : a.installed.finish = installedFinish rs tree)
+    (b : shared.batch = res) (r : root = maskTree w tmp.mask m) :
+    (SharedColumn.mk a root shared).header pre = sentHead m w res tmp.mask rs tree pre := by
+  simp only [SharedColumn.header,f,b,r]
+  rfl
+
+end
+end v13_kernel

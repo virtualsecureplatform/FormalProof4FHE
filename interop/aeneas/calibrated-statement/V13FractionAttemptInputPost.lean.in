@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+theorem liveEndLength
+    (run : live_scalar_loop.body ops d label fuel pending s words count used =
+      ok (done (some (z,words,used)))) (le : used.val ≤ fuel.val) :
+    z.val.length = pending.val.length + label.val.length + 97 := by
+  by_cases h : count < 4#usize
+  · by_cases eq : used = fuel
+    · simp only [live_scalar_loop.body,ite_eq_left h,ite_eq_left eq,Result.ok.injEq,
+        ControlFlow.done.injEq,reduceCtorEq] at run
+    have lt := Nat.lt_of_le_of_ne le (fun k => eq (UScalar.eq_of_val_eq k))
+    obtain ⟨_,_,_,_,_,_,_,_,_,same⟩ := trialCallback ops d label fuel pending h lt run
+    cases same
+  simp only [live_scalar_loop.body,ite_eq_right h] at run
+  obtain ⟨digest,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨i,_,run⟩ := (returnedBind ..).mp run
+  simp only [lift,bind_tc_ok] at run
+  obtain ⟨post,emit,run⟩ := (returnedBind ..).mp run
+  cases run
+  exact returnedFinishSize _ (by change digest.val.length = _; rw [Array.length_eq]; rfl) emit
+
+theorem livePostLength {log t}
+    (path : LivePath ops d label fuel pending s words count used out log t) :
+    OnValue (fun o => o.1.val.length = pending.val.length + label.val.length + 97) out := by
+  induction path with
+  | stop => exact trivial
+  | finish halt size cap => exact liveEndLength ops d label fuel pending halt cap
+  | more _ _ _ _ _ ih => exact ih
+end
+end v13_kernel

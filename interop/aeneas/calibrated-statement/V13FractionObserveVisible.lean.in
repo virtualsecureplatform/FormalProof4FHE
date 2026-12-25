@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+
+open MiningEvent (tests commands absorbed squeezed spongeRate)
+open mining (MiningWork)
+variable {calls : SearchCalls} {left : Searches} {log : List MiningEvent}
+
+/-- The post size and the successful nonce determine the fee of
+each admitted search. A returned failure on an admitted transcript
+has exhausted the nonce range. -/
+def visibleSearch (input : Vec U8 × SearchResult) : Option (ℕ × ℕ) :=
+  if input.1.val.length ≤ 68672 then
+    some (input.1.val.length,match input.2 with
+      | none => 69992448
+      | some (_,_,id) => id.val + 1)
+  else none
+
+def MiningEvent.measure (m : MiningEvent) := (m.input.input.length,m.nonces.length)
+
+theorem ObservedSearch.measured {v : Vec U8} {answer : SearchResult}
+    (room : 0 < q₀.remaining.val)
+    (h : ObservedSearch e.challenge e.fork e.domain w q₀ v answer q₁ log) :
+    log.map MiningEvent.measure = (visibleSearch (v,answer)).toList ∧
+      q₀.remaining.val ≤ q₁.remaining.val + 1 := by
+  rcases h with ⟨cannot,rfl,rfl,rfl⟩|⟨can,t,post,seed,out,ls,bytes,run,rfl,paid,rfl⟩
+  · have big : ¬ v.val.length ≤ 68672 :=
+      fun le => cannot ⟨by intro eq; rw [eq] at room; exact Nat.lt_irrefl 0 room,le⟩
+    simp only [visibleSearch,ite_eq_right big,List.map_nil,Option.toList_none]
+    exact ⟨trivial,by omega⟩
+  have size : v.val.length = t.input.length := by rw [← bytes,octets,List.length_map]
+  refine ⟨?_,by omega⟩
+  obtain ⟨fail,hit⟩ := run.outcome seed t v
+  cases out with
+  | none =>
+    simp only [visibleSearch,ite_eq_left can.2,searchValue,MiningEvent.measure,
+      List.map_cons,List.map_nil,Option.map_none,Option.toList_some,(fail rfl).1,← size]
+  | some id =>
+    have total := (hit id rfl).2.1
+    simp only [visibleSearch,ite_eq_left can.2,searchValue,MiningEvent.measure,
+      List.map_cons,List.map_nil,Option.map_some,Option.toList_some,total,← size]
+
+end
+end v13_kernel

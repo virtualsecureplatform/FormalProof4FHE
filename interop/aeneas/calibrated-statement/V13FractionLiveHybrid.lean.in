@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+/-- Only the activation alarm is compared to the random-oracle model.
+The instantiated host and its budget are fixed throughout. -/
+def HostHashBound (δ : ENNReal) :=
+  ∀ fuel, pool μ n (plug H ⁻¹' activationFault b fit f fuel) ≤
+    ideal μ n (activationFault b fit f fuel) + δ
+
+def HostSamplerBound (δ : ENNReal) :=
+  ν (fixedHostFailure b fit small f H) ≤ pool μ n (fixedHostFailure b fit small f H) + δ
+
+omit [IsProbabilityMeasure μ] in
+theorem hostCoupling (δ : ENNReal) (κ : Measure (Seed Ω n × Seed Ω n))
+    (fst : MeasurePreserving Prod.fst κ ν) (snd : MeasurePreserving Prod.snd κ (pool μ n))
+    (loss : κ {x | x.1 ≠ x.2} ≤ δ) : HostSamplerBound b fit small μ f ν H δ := by
+  let E := fixedHostFailure b fit small f H
+  have measurable : MeasurableSet E := (Set.to_countable E).measurableSet
+  change ν E ≤ pool μ n E + δ
+  rw [← fst.measure_preimage measurable.nullMeasurableSet,
+    ← snd.measure_preimage measurable.nullMeasurableSet]
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl loss))
+  intro x hx
+  by_cases e : x.1 = x.2
+  · exact Or.inl (show x.2 ∈ E from e ▸ (show x.1 ∈ E from hx))
+  · exact Or.inr e
+
+theorem hostEndToEnd (δH δR : ENNReal)
+    (hash : HostHashBound b fit μ f H δH)
+    (rng : HostSamplerBound b fit small μ f ν H δR) :
+    ν (fixedHostFailure b fit small f H) ≤ (b.val : ENNReal) / 2^128 + δH + δR := by
+  refine LE.le.trans rng (add_le_add ?_ le_rfl)
+  have same : fixedHostFailure b fit small f H = ⋃ k, fixedAttempt b fit small f H k := by
+    ext x
+    rw [Set.mem_iUnion]
+    rfl
+  rw [same,(fixedAttemptMono b fit small f H).measure_iUnion]
+  refine iSup_le fun k => (measure_mono (fixedAttemptLe b fit small f H k)).trans ?_
+  exact (hash k).trans (add_le_add (activationRisk b fit μ f k) le_rfl)
+
+end
+end v13_kernel

@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "Funds" => control.Account.mk b false w
+local notation "Start" => ServiceConfig.liveMemory c z st tail Funds
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+local notation "Running" => HostRun c maker host fuel state a balance prv l last y rem final closed
+local notation "BeginAt" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c l ++ tail) (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+variable {t : List (SessionEvent n)} {count : ℕ}
+local notation "Counts" => clientCounters l
+local notation "Reports" => List.flatMap SessionEvent.responses t
+
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open SessionEvent (proofs searches draws payloadSize sender)
+open work (Volume)
+variable (m : Meters) (events : List (SessionEvent n))
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open work (WorkBound)
+
+set_option maxRecDepth 4096 in
+theorem BudgetFits.report (h : BudgetFits w) :
+    ∃ result, w.bound = ok result ∧ result.model = serviceBudget (observedWork w) := by
+  obtain ⟨onl,onlRun,onlSize,onlPaid⟩ :=
+    h.allowance w 0#u128 0#u128 280411292#u128 7336#u128 (by decide)
+  obtain ⟨setup,setRun,setSize,setPaid⟩ :=
+    h.allowance w 1052699#u128 2105390#u128 0#u128 0#u128 (by decide)
+  obtain ⟨inp,inRun,inSize,inPaid⟩ :=
+    h.allowance w 921957270#u128 1074661582#u128 14437707805#u128 3049837#u128 (by decide)
+  obtain ⟨out,outRun,outSize,outPaid⟩ :=
+    h.allowance w 67372736#u128 134744960#u128 17945938888#u128 443928#u128 (by decide)
+  obtain ⟨pad,padRun,padSize,padPaid⟩ :=
+    h.allowance w 6826040#u128 8939612#u128 281578751#u128 29446#u128 (by decide)
+  obtain ⟨_,n,a,b,commands⟩ := h.fixed w setup onl setSize onlSize
+  obtain ⟨_,net,c,d,charged,room⟩ := domainAllowance inp onl inSize onlSize
+  obtain ⟨x,f,xi⟩ := volumeIncreased w.raw_input net h.sent room
+  obtain ⟨y,g,yo⟩ := volumeIncreased w.raw_output out h.returned (outSize.trans (by decide))
+  obtain ⟨z,j,zp⟩ := volumeIncreased w.raw_blocks pad h.padded (padSize.trans (by decide))
+  obtain ⟨tests,k,tk⟩ := h.amount w 279969792#u128 (by decide)
+  obtain ⟨trials,l,tl⟩ := h.amount w 5472#u128 (by decide)
+  obtain ⟨fields,m,fm⟩ := h.amount w 532009#u128 (by decide)
+  obtain ⟨salts,p,sp⟩ := h.amount w 32#u128 (by decide)
+  refine ⟨⟨n,x,y,z,tests,trials,fields,salts⟩,?_,?_⟩
+  · simp only [ServiceWork.bound,onlRun,setRun,inRun,outRun,padRun,bind_tc_ok,
+      a,b,c,d,f,g,j,k,l,m,p]
+  · simp only [WorkBound.model,commands,xi,yo,zp,tk,tl,fm,sp,charged,setPaid,onlPaid,
+      inPaid,outPaid,padPaid]
+    rfl
+
+end
+end v13_kernel

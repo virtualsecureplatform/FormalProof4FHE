@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupTop (Top frame)
+open WhirGateWire (ordinal four)
+open WhirMultiProof (Quartic extValue)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+private def lookupTopLabel := Array.make 27#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,104#u8,118#u8,122#u8,107#u8,32#u8,116#u8,111#u8,112#u8,32#u8,101#u8,118#u8,97#u8,108#u8,115#u8,32#u8,118#u8,49#u8]
+private def branchDeltaLabel := Array.make 41#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,104#u8,118#u8,122#u8,107#u8,32#u8,99#u8,111#u8,109#u8,109#u8,105#u8,116#u8,116#u8,101#u8,100#u8,32#u8,109#u8,117#u8,108#u8,116#u8,32#u8,98#u8,97#u8,116#u8,99#u8,104#u8,32#u8,100#u8,101#u8,108#u8,116#u8,97#u8]
+
+def topSize (n : ℕ) := 44 + 4*(ordinal n).length + 231*n
+
+theorem lookupTopSize (n : ℕ) : topSize n ≤ 80 + 231*n := by
+  have len : (ordinal n).length ≤ 9 := NativeUsizeMessage.encode_length _
+  unfold topSize
+  omega
+
+theorem lookupTopReject (v : Vec U8) (slots : Usize) (t : LookupTop)
+    (bad : ¬ TopShape t slots.val) : lookup_top v slots t = ok none := by
+  simp only [lookup_top,bne_iff_ne]
+  split
+  · rfl
+  split
+  · rfl
+  split
+  · rfl
+  split
+  · rfl
+  rename_i a b c d
+  exact (bad ⟨congrArg UScalar.val (not_not.mp a),congrArg UScalar.val (not_not.mp b),
+    congrArg UScalar.val (not_not.mp c),congrArg UScalar.val (not_not.mp d)⟩).elim
+
+theorem lookupTopExact (v : Vec U8) (slots : Usize) (t : LookupTop)
+    (h : TopShape t slots.val) (fit : v.val.length + topSize slots.val ≤ Usize.max) :
+    ∃ post, lookup_top v slots t = ok (some post) ∧
+      octets post.val = octets v.val ++ frame (topMeaning t h) ∧
+      post.val.length = v.val.length + topSize slots.val ∧
+      ∀ rest, WhirLookupTop.read slots.val ((octets post.val).drop v.val.length ++ rest) =
+        fun i => fromColumn (t.sums.val[i.val]'(by rw [h.sums]; exact i.isLt)) := by
+  unfold topSize at fit ⊢
+  have pay := topPayloadExact t h
+  obtain ⟨bytes,write,data⟩ := pay.2 (Vec.new U8)
+    (by rw [show (Vec.new U8).val.length = 0 from rfl]; omega)
+  change octets bytes.val = topData (topMeaning t h) at data
+  have len := congrArg List.length data
+  rw [octets,List.length_map,pay.1] at len
+  obtain ⟨fr,make,body,width⟩ := stageFrameExact lookupTopLabel (Vec.deref bytes)
+    (by change 17+27+bytes.val.length ≤ _; omega)
+  change fr.val.length = 17+27+bytes.val.length at width
+  obtain ⟨post,append,eq⟩ := appendCursor v (Vec.deref fr)
+    (by change v.val.length + fr.val.length ≤ _; omega)
+  change post.val = v.val ++ fr.val at eq
+  have msg : octets post.val = octets v.val ++ frame (topMeaning t h) := by
+    rw [eq,octets,List.map_append]
+    change octets v.val ++ octets fr.val = _
+    rw [body]
+    change _ ++ TranscriptFrame.encode ⟨1,_,octets bytes.val⟩ = _
+    rw [data]
+    rfl
+  refine ⟨post,?_,msg,by rw [eq,List.length_append]; omega,?_⟩
+  · have ev : t.evals.len = slots := UScalar.eq_of_val_eq h.evals
+    have sm : t.sums.len = slots := UScalar.eq_of_val_eq h.sums
+    have dn : t.dens.len = slots := UScalar.eq_of_val_eq h.dens
+    have iv : t.invs.len = slots := UScalar.eq_of_val_eq h.invs
+    unfold lookupTopLabel at make
+    simp only [lookup_top,ev,sm,dn,iv,bne_self_eq_false,Bool.false_eq_true,ite_false]
+    have result := congrArg (fun x : Result (Vec U8) => do
+      let payload ← x
+      let f ← stage_frame lookupTopLabel (Vec.deref payload)
+      let z ← Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref f)
+      ok (some z)) write
+    unfold lookupTopLabel at result
+    simpa only [topPayload,bind_assoc,bind_tc_ok,make,append] using result
+  · intro rest
+    rw [msg,show v.val.length = (octets v.val).length by rw [octets,List.length_map],
+      List.drop_left,WhirLookupTop.extracted]
+    rfl
+
+end
+end v13_kernel

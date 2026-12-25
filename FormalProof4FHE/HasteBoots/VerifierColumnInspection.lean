@@ -624,8 +624,9 @@ private theorem large_key_sparse_bound {A : Type} (program : Program A) :
     intro w
     refine le_trans ?_ (mul_le_mul' (ScalarLogWork.program_bytes program w) (le_rfl : rate ≤ rate))
     rw [ScalarEquationWork.totalBytes, ← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro n
+    dsimp only
     unfold ScalarEquationWork.selectedBytes
     cases CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix n program w).run <;> simp
   · intro packet key
@@ -1115,8 +1116,9 @@ private theorem quoted_support_byte_bound {A : Type} (program : Program A)
     intro w
     refine le_trans ?_ (mul_le_mul' (ScalarLogWork.program_bytes program w) (le_rfl : rate ≤ rate))
     rw [ScalarEquationWork.totalBytes, ← ENNReal.tsum_mul_right]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro n
+    dsimp only
     unfold ScalarEquationWork.selectedBytes
     cases CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix n program w).run <;> simp
   · intro packet key
@@ -2119,7 +2121,7 @@ theorem joint_checkpoint_pair_budget {A : Type} (program : Program A) (dummy : D
   apply (measure_iUnion_le _).trans
   have each (i : Fin 4) := NativeFinalColumnWork.attacker_pair_bytes program dummy ctx primitive size quota
     (18+i.val) (21-i.val) cap (by have h := i.isLt; omega) eligible bounded
-  exact (ENNReal.tsum_le_tsum each).trans_eq (by simp [tsum_fintype, nsmul_eq_mul])
+  exact (tsum_le_tsum each).trans_eq (by simp [tsum_fintype, nsmul_eq_mul])
 
 /-- The public-input and reconstruction first reads may occur in either
 order. Reversing them permutes the four joint limits, preserving the charge. -/
@@ -2593,7 +2595,7 @@ theorem affordable_confinement_lifetime {A : Type} (program : Program A) (dummy 
   change law {w | ∃ position, w ∈ sliced position} ≤ _
   rw [show {w | ∃ position, w ∈ sliced position} = ⋃ position, sliced position by ext; simp]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge (condBound position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) charge).aemeasurable)]
@@ -3029,7 +3031,7 @@ theorem sharp_joint_checkpoint_pair_budget {A : Type} (program : Program A) (dum
   have estimate (i : Fin 4) := (each i).trans (show _ ≤ work * ((cap : ENNReal) * (1/2^(exponent i))) from by
     rw [lintegral_mul_const _ measured]
     exact mul_le_mul' le_rfl (mul_le_mul' le_rfl (rate i)))
-  apply (ENNReal.tsum_le_tsum estimate).trans_eq
+  apply (tsum_le_tsum estimate).trans_eq
   rw [ENNReal.tsum_mul_left, ENNReal.tsum_mul_left, tsum_fintype, Fin.sum_univ_four]
   change work * (↑cap * (1/2^196 + 1/2^195 + 1/2^195 + 1/2^196)) = _
   congr 2

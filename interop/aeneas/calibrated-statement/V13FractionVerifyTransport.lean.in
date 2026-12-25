@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+theorem slopeBase (h : BasePoint true z) : BasePoint true (z-(1-z)) := by
+  obtain ⟨t,rfl⟩ := h rfl
+  exact fun _ => ⟨t-(1-t),by rw [map_sub,map_sub,map_one]⟩
+
+include legit in
+theorem transportPoint (alpha : K) :
+    whir_transport whirField verifyScale () (bankCell z) (bankCell p) (bankCell alpha) base =
+      ok (bankCell (z*z),bankCell (p*eqTerm z alpha)) := by
+  have zero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := gateZero
+  have factor : alpha*(z-(1-z))+(1-z) = eqTerm z alpha := by unfold eqTerm;ring
+  cases base
+  · simp only [whir_transport,whirField,gateOne,gateDifferenceExact,bind_tc_ok,
+      Bool.false_eq_true,ite_false,gateProductExact,decodeGateWord,zero,add_zero,factor]
+  · have m := scaleBase alpha _ (slopeBase z legit)
+    have sq := scaleBase z z legit
+    simp only [whir_transport,whirField,gateOne,gateDifferenceExact,bind_tc_ok,ite_true,
+      verifyScale,read4 _ 0#usize 0 rfl,m,sq,gateAddExact,decodeGateWord,factor,gateProductExact,
+      zero,add_zero]
+
+end
+end v13_kernel

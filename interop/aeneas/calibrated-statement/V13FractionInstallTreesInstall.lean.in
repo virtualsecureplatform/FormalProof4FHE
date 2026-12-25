@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+abbrev SavedInstallation := ActiveRows × TreeRow
+
+def installedForest (w : World) (fft : Row → FFTBackend) (a : ActiveRows) : TreeRow :=
+  fun j => savedBaseTree w (fft j) (a.sources j)
+
+def attachTrees (trees : C) (value : A) := (value,trees)
+
+def addInstalled (w : World) (fft : Row → FFTBackend) (x : ActiveRows) :=
+  attachTrees (installedForest w fft x) x
+
+/-- The first three trees survive unchanged. The fourth codeword
+belongs to the installed gate row and its root enters the finish. -/
+def installTrees (ops : xof.Sponge H R) (s : H) (record : SavedRecord) :
+    Result (Option SavedInstallation) := do
+  let v := record.1
+  let some gates ← lanes.installed.build (installedView v.l) (installedView v.r) | ok none
+  let (success,row) ← lanes.gate_row (bankMemory v.first 32768#usize) gates.deref dst
+  if !success then return none
+  let (root,tree) ← readBaseBuffer ops s (tmp.transforms 3) row
+  let finish ← registered_finish (recordArray v.roots) (baseArray root)
+  let old := record.2
+  return some (⟨v,gates,row,finish⟩,![old 0,old 1,old 2,tree])
+
+theorem replaceFourth (a : ActiveRows) :
+    let old := (withRecordedTrees w fft a.data).2
+    ![old 0,old 1,old 2,savedBaseTree w (fft 3) (unpackBank a.fourth)] =
+      installedForest w fft a := by
+  exact baseFour (installedForest w fft a)
+end
+end v13_kernel

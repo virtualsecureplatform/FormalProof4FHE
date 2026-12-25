@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+
+open TranscriptFrame (Frame Valid encodeMany decodeAll)
+
+theorem recordFramed {before after : Vec U8} (ready : IsFramed before)
+    (eq : recordPhases logs before init.roots = ok (some after)) :
+    IsFramed after := by
+  unfold recordPhases at eq
+  obtain ⟨_|c,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  obtain ⟨_|s,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  change append_record before (recordArray init.roots) c.bytes.deref s.bytes.deref =
+    ok (some after) at eq
+  have valid := eq
+  simp only [append_record] at valid
+  split at valid
+  · cases valid
+  rename_i prior
+  have size : before.val.length = 39437 := by simpa using prior
+  split at valid
+  · cases valid
+  rename_i cmp
+  split at valid
+  · cases valid
+  rename_i stg
+  have hc : c.bytes.val.length ≤ 47576 := le_of_not_gt cmp
+  have hs : s.bytes.val.length ≤ 29784 := le_of_not_gt stg
+  obtain ⟨out,h⟩ := openRecordExact init.roots _ c s size hc hs
+  rw [h.append] at eq
+  cases eq
+  obtain ⟨frames,front⟩ := ready
+  refine ⟨frames ++ WhirHonestNativeFrames.splitBytes (rootBlock init.roots ++ recordPayload c s),?_⟩
+  rw [h.wire,WhirAuxFork.concat,front]
+  rfl
+end
+end v13_kernel

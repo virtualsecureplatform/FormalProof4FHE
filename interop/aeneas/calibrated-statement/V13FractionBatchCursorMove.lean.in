@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+def batchBegin : BatchState := ⟨⟨0#usize,data⟩,.Register⟩
+def batchStep (phase : Phase) : BatchState := ⟨pos,phase⟩
+
+def batchRemainder (s : Slice U8) : Slice U8 :=
+  ⟨s.val.drop 11664,by rw [List.length_drop]; exact (Nat.sub_le _ _).trans s.property⟩
+
+def batchAdvance : BatchState :=
+  if h : pos.rest.val.length ≥ 11664 ∧ pos.slot.val < Usize.max then
+    ⟨⟨Usize.ofNatCore (pos.slot.val+1) (by scalar_tac),batchRemainder pos.rest⟩,.Register⟩
+  else batchStep pos .Failed
+
+theorem batchStart : BatchState.begin data = ok (batchBegin data) := rfl
+
+theorem batchAdvanceExact : pos.advance = ok (batchAdvance pos) := by
+  simp only [batch_client.Position.advance,batchRecordSize,bind_tc_ok]
+  split
+  next h =>
+    change pos.rest.val.length < 11664 at h
+    rw [batchAdvance,dite_eq_right (by omega)]
+    rfl
+  next h =>
+    change ¬ pos.rest.val.length < 11664 at h
+    split
+    next full =>
+      have last : pos.slot.val = Usize.max := congrArg UScalar.val full
+      rw [batchAdvance,dite_eq_right (by omega)]
+      rfl
+    next free =>
+      have room : pos.slot.val < Usize.max := by
+        have ne : pos.slot.val ≠ Usize.max := fun e => free (UScalar.eq_of_val_eq e)
+        scalar_tac
+      obtain ⟨slot,inc,idx⟩ := WP.spec_imp_exists
+        (UScalar.add_spec (x := pos.slot) (y := 1#usize) (by scalar_tac))
+      obtain ⟨front,tail,cut,_,rest⟩ := splitCursor pos.rest 11664#usize (Nat.le_of_not_gt h)
+      rw [inc,bind_tc_ok,cut,bind_tc_ok,batchAdvance,dite_eq_left (by omega)]
+      have same : tail = batchRemainder pos.rest := Subtype.ext rest
+      subst tail
+      exact congrArg (fun n => ok (batchStep ⟨n,batchRemainder pos.rest⟩ .Register))
+        (UScalar.eq_of_val_eq idx)
+end
+end v13_kernel

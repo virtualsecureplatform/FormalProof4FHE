@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+structure ServicePlan (n : ℕ) (S : Type) where
+  key : Coins
+  host : Trusted → S → HostAction S
+  start : Trusted → S
+
+def ServicePlan.usePads (d : ServicePlan n S) (a : Fin n → Pads) : Interaction n S :=
+  ⟨d.key,a,d.host,d.start⟩
+
+variable (plan : Ω → ServicePlan n S)
+
+def freshPlan (o : Ω × PadBank n) :=
+  (plan o.1).usePads (fun i => (o.2 i).pads)
+
+def wordPlan (o : Ω × (Fin n → R)) :=
+  (plan o.1).usePads (fun i => jobPads (sampledJob m (o.2 i)))
+
+def Interaction.served (x : Raw n) :=
+  ∃ xs after, Supplied m start g.pads xs after ∧
+    ∀ tmp dst fuel,
+      let t := configuredKey g.key x.2
+      (g.service fit small x).provisioned tmp dst m start xs after (g.host t)
+        b x.1 fuel (g.start t)
+
+theorem Interaction.serve (x : Raw n) (provided : Supplied m start g.pads traces out)
+    (ok : ∀ tmp dst fuel, g.metered b fit small tmp dst fuel x) :
+    g.served b fit small m start x := by
+  refine ⟨traces,out,provided,fun tmp dst fuel => ?_⟩
+  exact ServiceConfig.provision _ tmp dst m start traces out _ _ _ _ _ provided (ok tmp dst fuel)
+
+/-- One stopped word trace per slot, one public salt sequence, one
+shared byte oracle. Covers all initial caches and all finite prefixes. -/
+def freshFailure := {x : (Ω × PadBank n) × Raw n |
+  ¬(freshPlan plan x.1).served b fit small privateTape (initialWords x.1.2) x.2}
+
+def nativeRngFailure := {x : (Ω × (Fin n → R)) × Raw n |
+  ¬(wordPlan m plan x.1).served b fit small m x.1.2 x.2}
+
+end
+end v13_kernel

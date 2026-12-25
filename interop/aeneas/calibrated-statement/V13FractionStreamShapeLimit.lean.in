@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+variable {R K : Type}
+
+theorem BankInvariant.capped (h : BankInvariant maker bank) :
+    BankInvariant (limited maker) (fun s => bank s.inner) := by
+  intro src i p salt d r dst run
+  change Capped.Insts.V13_kernelControlInstaller.make maker src i p salt d = ok (r,dst) at run
+  unfold Capped.Insts.V13_kernelControlInstaller.make at run
+  obtain ⟨index,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨slot,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · cases Result.ok.inj run
+    rfl
+  dsimp only at run
+  split at run
+  · cases Result.ok.inj run
+    rfl
+  obtain ⟨used,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · split at run
+    · cases Result.ok.inj run
+      rfl
+    obtain ⟨left,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨⟨out,next⟩,invoke,run⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj run
+    exact h _ _ _ _ _ _ _ invoke
+  obtain ⟨⟨_,replace⟩,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨out,next⟩,invoke,run⟩ := (returnedBind ..).mp run
+  cases Result.ok.inj run
+  exact h _ _ _ _ _ _ _ invoke
+end
+end v13_kernel

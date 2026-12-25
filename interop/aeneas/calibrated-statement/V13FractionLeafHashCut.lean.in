@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (Quartic)
+variable {W : Usize} (v : Fin W.val → Quartic)
+
+theorem extSlice (buf : ExtBuffer) (p : Usize) (fit : p.val ≤ 336) :
+    ∃ part, core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice U8)) buf
+        { start := 0#usize, «end» := p } = ok part ∧ part.val = buf.val.take p.val := by
+  obtain ⟨cut,call,data,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+      ⟨0#usize,p⟩ buf.to_slice (show 0#usize ≤ p from Nat.zero_le _)
+      (show p.val ≤ buf.val.length by rw [Array.length_eq]; exact fit))
+  exact ⟨cut,call,by rw [data]; rfl⟩
+
+def extData (i : U64) : Input :=
+  match leaf_words i (trunc64 W.val) with
+  | ok (loc,num) => octets loc.val ++ octets num.val ++ WhirMultiProof.array extensionBytes v
+  | _ => []
+
+theorem extHeaderWrite (a b : PackedOctets) :
+    let buffer := Array.repeat 336#usize 0#u8
+    let data := Array.make 2#usize [a,b]
+    ∃ dst i, leaf_hash.write buffer.to_slice 0#usize data.to_slice = ok (i,dst) ∧
+      i.val = 16 ∧
+      octets ((buffer.from_slice dst).val.take i.val) = octets a.val ++ octets b.val := by
+  intro buffer data
+  obtain ⟨dst,i,run,_,count,text⟩ := octetArrayWrite buffer 0#usize data (by decide)
+  refine ⟨dst,i,run,count,?_⟩
+  rw [text]
+  change octets a.val ++ (octets b.val ++ []) = _
+  rw [List.append_nil]
+
+end
+end v13_kernel

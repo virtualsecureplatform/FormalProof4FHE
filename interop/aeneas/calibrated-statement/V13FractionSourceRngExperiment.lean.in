@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+
+def stoppedPool (n : ℕ) := μ.prod (iid padLaw n)
+
+instance (n : ℕ) : IsProbabilityMeasure (stoppedPool μ n) := by unfold stoppedPool; infer_instance
+
+def missingPad (Ω : Type) (n : ℕ) : Set (Ω × PadBank n) := Set.univ ×ˢ incomplete n
+
+omit [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem missingPrice {Z : Type} [MeasurableSpace Z] (law : Measure Z) [IsProbabilityMeasure law] :
+    ((stoppedPool μ n).prod law) (missingPad Ω n ×ˢ Set.univ) ≤ (n : ENNReal) * padLoss := by
+  rw [missingPad,stoppedPool,Measure.prod_prod,Measure.prod_prod,measure_univ,measure_univ,
+    one_mul,mul_one]
+  exact bankSuspension
+
+def sampledRisk (n W : ℕ) := risk n W + (n : ENNReal) * padLoss
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem sampleSubset : freshFailure b fit small plan ⊆
+    meteredFailure b fit small (freshPlan plan) ∪ (missingPad Ω n ×ˢ Set.univ) := by
+  rintro ⟨⟨o,bank⟩,x⟩ bad
+  by_cases missing : bank ∈ incomplete n
+  · exact Or.inr ⟨⟨trivial,missing⟩,trivial⟩
+  left
+  by_contra good
+  apply bad
+  apply Interaction.serve b fit small privateTape (initialWords bank) _ (initialWords bank)
+    (fun _ => []) x (idealSupply bank (not_not.mp missing))
+  exact fun tmp dst fuel => Classical.byContradiction fun no => good ⟨tmp,dst,fuel,no⟩
+
+theorem sampledSecurity :
+    ideal (stoppedPool μ n) n (freshFailure b fit small plan) ≤ sampledRisk n b.val :=
+  (measure_mono (sampleSubset b fit small plan)).trans
+    ((measure_union_le _ _).trans (add_le_add
+      (meteredRisk b fit small (stoppedPool μ n) (freshPlan plan))
+      (missingPrice μ ((iid WhirDynamicScript.coins n).prod InputIndexedOracle.law))))
+
+end
+end v13_kernel

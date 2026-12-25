@@ -1,0 +1,302 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open Payload.Insts (V13_kernelRecordUsizeVecU8)
+noncomputable section
+variable {T S B : Type}
+
+def Payload.Valid (r : Payload B) (bs : Input) :=
+  CursorValid r.bytes r.pos.val r.avail.val r.left.val bs
+
+def Reservations (alloc : AnswerBuffer B) (reliable : Bool) :=
+  ∀ (buf : B) (n : Usize),
+    (∃ v, alloc.«reserve» buf n = ok (some v) ∧ v.val = []) ∨
+    (reliable = false ∧ alloc.«reserve» buf n = ok none)
+
+theorem payloadTake (alloc : AnswerBuffer B) (reliable : Bool)
+    (mem : Reservations alloc reliable) (r : Payload B) (bs : Input) (n : Usize)
+    (inv : r.Valid bs) :
+    let read := (V13_kernelRecordUsizeVecU8 alloc).take r n
+    if n.val ≤ bs.length then
+      (∃ tail v, read = ok (some (tail,v)) ∧ tail.Valid (bs.drop n.val) ∧
+        octets v.val = bs.take n.val ∧
+        tail.pos.val = r.pos.val + n.val + 45 * skippedFrames r.avail.val n.val) ∨
+        (reliable = false ∧ read = ok none)
+    else read = ok none := by
+  have size := inv.2.1
+  dsimp only [V13_kernelRecordUsizeVecU8]
+  split
+  · rename_i h
+    have enough : ¬ r.left < n := Nat.not_lt.mpr (by omega : n.val ≤ r.left.val)
+    obtain ⟨left,sub,eq⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := r.left) (y := n) (by omega))
+    rcases mem r.buffers n with ⟨v,get,empty⟩|⟨no,get⟩
+    · obtain ⟨q,a,z,run,next,data,move⟩ :=
+        cursorRead _ _ _ n _ _ inv (by omega) v empty
+      left
+      refine ⟨⟨r.bytes,q,a,left,r.buffers⟩,z,?_,?_,?_,move⟩
+      · simp only [V13_kernelRecordUsizeVecU8.take,ite_eq_right enough,sub,get,run,bind_tc_ok]
+      · unfold Payload.Valid
+        simp only [eq.1]
+        exact next
+      · rw [octets,data,List.map_map]
+        exact List.map_id _
+    · right
+      exact ⟨no,by simp only [V13_kernelRecordUsizeVecU8.take,ite_eq_right enough,sub,get,bind_tc_ok]⟩
+  · have short : r.left < n := (by omega : r.left.val < n.val)
+    simp only [V13_kernelRecordUsizeVecU8.take,ite_eq_left short]
+
+theorem payloadInit (alloc : AnswerBuffer B)
+    (s : Slice U8) (buf : B) (state : S) (b : U64) (bs : Input)
+    (inv : CursorValid s 301 (min (s.val.length - 45) 65536 - 256)
+      (s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256) bs) :
+    ∃ r : Payload B, r.Valid bs ∧ ∀ {T : Type} (c : Collector S Usize (Vec U8) T),
+      replay_payload c alloc s buf state b =
+      replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b := by
+  let len := Slice.len s
+  have h : len.val = s.val.length := rfl
+  have minLen := inv.1
+  have maxLen := s.property
+  obtain ⟨k,dec,hk⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := len) (y := 1#usize) (by change 1 ≤ len.val; omega))
+  have kh : k.val = len.val - 1 := hk.1
+  obtain ⟨q,div,hq⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 65581#usize) (by decide))
+  change q.val = k.val / 65581 at hq
+  obtain ⟨f,add,hf⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 1#usize) (y := q) (by change 1 + q.val ≤ _; omega))
+  change f.val = 1 + q.val at hf
+  have count : f.val = (s.val.length + 65580) / 65581 := by omega
+  obtain ⟨first,sub,hfirst⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := len) (y := 45#usize) (by change 45 ≤ len.val; omega))
+  have hh : first.val = len.val - 45 := hfirst.1
+  obtain ⟨width,select,widthEq⟩ : ∃ w : Usize,
+      (if first > 65536#usize then ok 65536#usize else ok first) = ok w ∧
+      w.val = min (s.val.length - 45) 65536 := by
+    by_cases gt : first > 65536#usize
+    · refine ⟨_,ite_eq_left gt,?_⟩
+      change 65536 < first.val at gt
+      change 65536 = _
+      omega
+    · refine ⟨_,ite_eq_right gt,?_⟩
+      change ¬65536 < first.val at gt
+      omega
+  obtain ⟨avail,subA,hA⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := width) (y := 256#usize) (by change 256 ≤ width.val; omega))
+  have av : avail.val = width.val - 256 := hA.1
+  obtain ⟨headers,mul,hm⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 45#usize) (y := f) (by change 45*f.val ≤ _; omega))
+  change headers.val = 45*f.val at hm
+  obtain ⟨data,subD,hD⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := len) (y := headers) (by omega))
+  have dh := hD.1
+  obtain ⟨left,subL,hL⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := data) (y := 256#usize) (by change 256 ≤ data.val; omega))
+  have lh : left.val = data.val - 256 := hL.1
+  refine ⟨⟨s,301#usize,avail,left,buf⟩,?_,?_⟩
+  · change CursorValid s 301 avail.val left.val bs
+    rw [av,widthEq,lh,dh,h,hm,count]
+    exact inv
+  · intro T c
+    dsimp only [len] at dec sub subD
+    simp only [replay_payload,dec,div,add,sub,bind_tc_ok]
+    split at select <;> rename_i gt <;> cases Result.ok.inj select <;>
+      simp only [gt,↓reduceIte,subA,mul,subD,subL,bind_tc_ok]
+
+
+theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+    (s : Slice U8) (buf : B) (state : S) (b : U64) (bs : Input)
+    (inv : CursorValid s 301 (min (s.val.length - 45) 65536 - 256)
+      (s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256) bs) :
+    ∃ r : Payload B, r.Valid bs ∧ replay_payload c alloc s buf state b =
+      replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b := by
+  obtain ⟨r,valid,run⟩ := payloadInit alloc s buf state b bs inv
+  exact ⟨r,valid,run c⟩
+
+/-- A collector may use any state representation. Only completed outputs,
+requested widths and transitions on answers of that width are observable. -/
+def CollectorStep (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop)
+    (state : S) (p : OracleProgram.Program T) : Prop :=
+    (∃ x, p = .pure x ∧ c.step state = ok (.Done x)) ∨
+    ∃ (pending : S) (n : Usize) (next : Input → OracleProgram.Program T),
+      c.step state = ok (.Need pending n) ∧
+      collector.step p = ok (.Need p n.val) ∧
+      (∀ a, collector.resume p a = ok (next a)) ∧
+      ∀ v : Vec U8, v.val.length = n.val →
+        ∃ t, c.resume pending v = ok t ∧ rel t (next (octets v.val))
+
+def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop) :=
+  ∀ state p, rel state p → CollectorStep c rel state p
+
+/-- A failed reservation rejects immediately after the command debit.
+It can never make an unsuccessful replay succeed. -/
+def ReplayOutcome (reliable : Bool) (b : U64)
+    (actual spec : Result (Option T × U64)) :=
+  actual = spec ∨ (reliable = false ∧ ∃ r : U64, actual = ok (none,r) ∧
+    r.val < b.val ∧ ∃ x q, spec = ok (x,q) ∧ q.val ≤ r.val)
+
+private theorem payloadFinish (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+    (r : Payload B) (bs : Input) (inv : r.Valid bs) (state : S) (x : T)
+    (done : c.step state = ok (.Done x)) (b : U64) :
+    replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b =
+      localRun (.pure x) bs b := by
+  have test : r.left = 0#usize ↔ bs = [] := by
+    have size := inv.2.1
+    rw [← List.length_eq_zero_iff,← size]
+    exact ⟨fun e => by rw [e]; rfl,fun e => UScalar.eq_of_val_eq e⟩
+  rw [recordDone]
+  unfold replay_record replay_record_loop
+  rw [loop]
+  simp only [replay_record_loop.body,done,bind_tc_ok,
+    V13_kernelRecordUsizeVecU8.empty,decide_eq_true_eq,test]
+  by_cases h : bs = [] <;> simp only [h,↓reduceIte]
+
+theorem payloadLoop (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+    (rel : S → OracleProgram.Program T → Prop) (view : CollectorView c rel)
+    (reliable : Bool) (mem : Reservations alloc reliable)
+    (r : Payload B) (bs : Input) (inv : r.Valid bs)
+    (state : S) (p : OracleProgram.Program T) (model : rel state p) (b : U64) :
+    ReplayOutcome reliable b
+      (replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b) (localRun p bs b) := by
+  rcases view state p model with ⟨x,rfl,done⟩|⟨pending,n,next,need,step,resume,back⟩
+  · exact Or.inl (payloadFinish _ _ _ _ inv _ x done b)
+  by_cases z : b = 0#u64
+  · subst b
+    left
+    unfold localRun replay_record replay_record_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    simp only [replay_record_loop.body,need,step,bind_tc_ok,ite_true]
+  obtain ⟨q,charge,spec⟩ := recordStep p n.val next step resume bs b z
+  have pos : 1 ≤ b.val := by
+    by_contra h
+    exact z (UScalar.eq_of_val_eq (show b.val = 0 by omega))
+  obtain ⟨d,sub,hd⟩ := WP.spec_imp_exists (U64.sub_spec (x := b) (y := 1#u64) pos)
+  have dec : d.val = b.val - 1 := hd.1
+  have eq : d = q := UScalar.eq_of_val_eq (by omega)
+  subst d
+  have read := payloadTake alloc reliable mem r bs n inv
+  dsimp only at read
+  rw [spec]
+  unfold replay_record replay_record_loop
+  rw [loop]
+  by_cases fit : n.val ≤ bs.length
+  · rw [ite_eq_left fit] at read ⊢
+    rcases read with ⟨tail,v,get,valid,answer,_⟩|⟨fault,get⟩
+    · have len := congrArg List.length answer
+      rw [octets,List.length_map,List.length_take,Nat.min_eq_left fit] at len
+      obtain ⟨t,go,rep⟩ := back v len
+      rw [answer] at rep
+      simp only [replay_record_loop.body,need,bind_tc_ok,ite_eq_right z,sub,get,go]
+      have ih := payloadLoop c alloc rel view reliable mem tail _ valid t _ rep q
+      rcases ih with same|⟨bad,u,run,lt,rest⟩
+      · exact Or.inl same
+      · exact Or.inr ⟨bad,u,run,by omega,rest⟩
+    · obtain ⟨x,t,run,spent⟩ := replayTotal (next (bs.take n.val)) (bs.drop n.val) q
+      refine Or.inr ⟨fault,q,?_,by omega,x,t,run,by omega⟩
+      simp only [replay_record_loop.body,need,bind_tc_ok,ite_eq_right z,sub,get]
+  · rw [ite_eq_right fit] at read ⊢
+    left
+    simp only [replay_record_loop.body,need,bind_tc_ok,ite_eq_right z,sub,read]
+termination_by b.val
+decreasing_by omega
+
+open WhirHonestFourRoots (Roots)
+open WhirHonestNativeRecord (codec recover readBack)
+variable (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+    (rel : S → OracleProgram.Program T → Prop) (view : CollectorView c rel)
+    (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots) (bs : Input)
+    (opened : Opened s pub suffix roots rs bs)
+    (buf : B) (state : S) (p : OracleProgram.Program T) (model : rel state p) (b : U64)
+
+include view mem opened model in
+theorem payloadOutcome :
+    ReplayOutcome reliable b (replay_payload c alloc suffix buf state b) (localRun p bs b) := by
+  obtain ⟨r,inv,run⟩ := payloadStart c alloc suffix buf state b bs opened.2.2.2
+  rw [run]
+  exact payloadLoop _ _ _ view _ mem r bs inv _ _ model b
+
+include view mem opened model in
+theorem payloadWork :
+    ∃ x r, replay_payload c alloc suffix buf state b = ok (x,r) ∧
+      b.val - replayWork p bs ≤ r.val ∧ r.val ≤ b.val ∧
+      (reliable = true ∨ x ≠ none → r.val = b.val - replayWork p bs) := by
+  obtain ⟨x,r,run,cost⟩ := replayTotal p bs b
+  rcases payloadOutcome c alloc rel view reliable mem s pub suffix roots rs bs opened buf state p model b
+    with same|⟨fault,q,fail,lt,y,t,spec,le⟩
+  · exact ⟨x,r,same.trans run,by omega,by omega,fun _ => cost⟩
+  · obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (run.symm.trans spec))
+    exact ⟨none,q,fail,by omega,lt.le,by simp [fault]⟩
+
+include view mem opened in
+theorem payloadSound {Y : Type} (k : Roots → OracleProgram.Program T) (f : Roots × T → Y)
+    (matchesState : rel state (k rs)) (x : T) (r : U64)
+    (hit : replay_payload c alloc suffix buf state b = ok (some x,r)) :
+    readBack k f (rootBlock rs ++ bs) = some (f (rs,x)) ∧
+      r.val = b.val - replayWork (k rs) bs := by
+  rcases payloadOutcome c alloc rel view reliable mem s pub suffix roots rs bs opened buf state
+      (k rs) matchesState b with same|⟨_,_,fail,_⟩
+  · have run := same.symm.trans hit
+    obtain ⟨_,_,spec,cost⟩ := replayTotal (k rs) bs b
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (run.symm.trans spec))
+    refine ⟨(replayReceiptSound k f _ b r _ ?_).1,cost⟩
+    exact ⟨WhirHonestNativeRecord.pack rs,bs,x,codec.read_encode _ _,by rw [recover]; exact run,by rw [recover]⟩
+  · rw [hit] at fail
+    cases fail
+
+open WhirHonestAdaptivePlan (cost value)
+open WhirHonestNativeReplies (replies)
+open WhirSharedMachine (shared)
+
+include view opened model in
+theorem payloadHonest (available : Reservations alloc true) (w : InputIndexedOracle.World)
+    (honest : bs = replies p (shared w)) (budget : cost p w ≤ b.val) :
+    ∃ r, replay_payload c alloc suffix buf state b = ok (some (value p w),r) ∧
+      r.val + cost p w = b.val := by
+  obtain ⟨r,hit,spent⟩ := replayHonest p w b budget
+  rcases payloadOutcome c alloc rel view true available s pub suffix roots rs bs opened buf state
+    p model b with same|⟨bad,_⟩
+  · rw [honest] at same
+    exact ⟨r,same.trans hit,spent⟩
+  · cases bad
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestNativePublic (Trusted)
+open WhirPbsRows (Ciphertext)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans space)
+open WhirHonestPhaseReplay (Log)
+
+include opened in
+/-- Instantiate the physical replay loop with the two log-producing
+phases of a registered submission. The initial trees are never replayed. -/
+theorem profilePayload (logs : Collector S Usize (Vec U8) (Log × Log))
+    (sim : S → OracleProgram.Program (Log × Log) → Prop) (steps : CollectorView logs sim)
+    (available : Reservations alloc true)
+    (t : Trusted) (x y : Ciphertext 728) (v : WhirHonestNativeSeed.Recipe) (w : InputIndexedOracle.World)
+    (honest : rootBlock rs ++ bs =
+      value (WhirHonestNativeRecord.issue (setup t x y v) (ready t x y v)) w)
+    (startState : sim state (WhirHonestNativeRecord.rest (setup t x y v) (ready t x y v) rs)) :
+    let q := setup t x y v
+    let h := ready t x y v
+    let i := base q h
+    ∃ budget left result, replay_limit = ok budget ∧ budget.val = 2^45 ∧
+      replay_payload logs alloc suffix buf state budget = ok (some result,left) ∧
+      WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields (rs,result) =
+        value (WhirHonestNativeCoverage.replay q h) w ∧
+      left.val + cost (WhirHonestNativeCoverage.replay q h) w =
+        budget.val + cost (WhirHonestNativeRecord.start q h) w := by
+  obtain ⟨budget,left,lim,size,receipt,spent⟩ := profileReplay t x y v w
+  rw [← honest] at receipt
+  obtain ⟨pair,tail,result,parse,run,out⟩ := receipt
+  rw [rootBlock,codec.read_encode] at parse
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj parse)
+  rw [recover] at run out
+  rcases payloadOutcome logs alloc sim steps true available s pub suffix roots rs bs opened
+      buf state _ startState budget with same|⟨bad,_⟩
+  · exact ⟨budget,left,result,lim,size,same.trans run,out,spent⟩
+  · cases bad
+
+end
+end v13_kernel

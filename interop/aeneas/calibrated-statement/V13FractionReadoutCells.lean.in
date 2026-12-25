@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+variable {raw : pbs.Step U64} {saved : SavedRound}
+    {side col idx row : Usize} {source : RowSource}
+local notation "Load" => core.slice.index.SliceIndexUsizeSlice U64
+local notation "Steps" => core.slice.index.SliceIndexUsizeSlice (pbs.Step U64)
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+
+local notation "At" => row_access.cell accWord raw col
+local notation "Bit" => decide (side.val = 1)
+variable {level kind : Usize}
+
+def rowResult (z : Result U64) : Result Goldilocks := do
+  let v ← z
+  ok (laneField v)
+
+theorem rowResultSmall (w : Result U64) :
+    rowResult (do let z ← w; accWord.from_word z) =
+      (do let z ← w; ok (z.val : Goldilocks)) := by
+  cases w <;> rfl
+
+theorem rowResultBool (w : Result Bool) :
+    rowResult (do let z ← w
+                  let i ← lift (UScalar.cast_fromBool .U64 z)
+                  accWord.from_word i) =
+      (do let z ← w; ok (z.toNat : Goldilocks)) := by
+  cases w with
+  | ok b => cases b <;> rfl
+  | _ => rfl
+
+theorem MatchesStep.readDigit (h : MatchesStep raw saved) (half : side.val < 2)
+    (pos : col.val < 1024) :
+    rowResult (At (.Digit side level)) = readSource saved ⟨col.val,pos⟩ (.Digit side level) := by
+  obtain ⟨v,z,atH,atJ,value⟩ := h.2.1.coefficient half pos
+  simp only [row_access.cell,atH,atJ,accWordCanonical,value,bind_tc_ok,readSource,
+    fromHalf,ite_eq_left half]
+  exact rowResultSmall _
+
+theorem MatchesStep.difference (h : MatchesStep raw saved) (half : side.val < 2)
+    (pos : col.val < 1024) :
+    rowResult (At (.Difference side)) = readSource saved ⟨col.val,pos⟩ (.Difference side) := by
+  obtain ⟨v,z,atH,atJ,value⟩ := h.2.1.coefficient half pos
+  simp only [row_access.cell,atH,atJ,rowResult,value,bind_tc_ok,readSource,fromHalf,ite_eq_left half]
+
+theorem MatchesStep.flag (h : MatchesStep raw saved) (half : side.val < 2)
+    (pos : col.val < 1024) :
+    rowResult (At (.Flag side)) = readSource saved ⟨col.val,pos⟩ (.Flag side) := by
+  obtain ⟨v,z,atH,atJ,value⟩ := h.2.1.coefficient half pos
+  simp only [row_access.cell,atH,atJ,accWordCanonical,value,bind_tc_ok,readSource,
+    fromHalf,ite_eq_left half]
+  exact rowResultBool _
+
+end
+end v13_kernel

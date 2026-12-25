@@ -1,0 +1,120 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirHonestMining (Good)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestPostReplay (first_state second_state third_state)
+variable (e : WhirDriver D X) (src : SumState) (backend : e.Refines w) (fuel : st.fuel = 9)
+  (good : Good 18 267 w)
+local notation "P1" => plan1 c ref w st
+local notation "P2" => plan2 c ref w st x
+local notation "P3" => plan3 c ref w st x y
+local notation "First" => WhirHonestPostChain.one A st 267
+local notation "Second" => WhirHonestPostChain.two A st 267 x
+local notation "Third" => WhirHonestPostChain.three A st 267 x y
+
+open WhirJointQueries (Nonce)
+local notation "Id1" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage x))
+local notation "Id2" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage y))
+local notation "Id3" => WhirProofRounds.Message.nonce (WhirProofLoop.Stage.msg (WhirHonestStage.Result.stage z))
+
+open WhirHonestChain (Nonces)
+open WhirHonestPostChain (transcript)
+open WhirHonestMining (win winner)
+open WhirHonestPrepare (success)
+variable (ns : Nonces) (o : WhirHonestExecute.Result 1)
+local notation "Fourth" => WhirHonestPostChain.last A st x y z
+local notation "Job" => WhirHonestPostChain.program A st 267
+local notation "StateAt" => put (state3 A w st x y z) (row3 st x y z)
+local notation "PreAt" => WhirProofRounds.Reply.post (WhirProofLoop.Output.reply (WhirHonestStage.Result.out z))
+local notation "LastAt" => FinalReply e w StateAt PreAt
+local notation "Issue" => transcript A st x y z o
+
+open WhirHonestChain (proof build Valid)
+variable {v : SumState}
+local notation "Trace" => WhirContinuation.Trace.mk (WhirHonestStage.Result.out x)
+  (WhirHonestStage.Result.out y) (WhirHonestStage.Result.out z) (Prod.snd o)
+
+def sumQuote (ns : Nonces) : SenderBill :=
+  (shiftQuote ns.one ns.two ns.three).join
+    (lastCost (64513+nonceWidth ns.one+nonceWidth ns.two+nonceWidth ns.three)
+      (ns.final.val+1) (nonceWidth ns.final))
+
+def sumLength (ns : Nonces) :=
+  68636+nonceWidth ns.one+nonceWidth ns.two+nonceWidth ns.three+nonceWidth ns.final
+
+structure LastPrice (paid : SenderBill) (count0 : ℕ) (post : Vec U8) : Prop where
+  len : post.val.length = sumLength ns
+  room : post.val.length ≤ 68672
+  trials : 168 ≤ count0 ∧ count0 ≤ 378
+  cap : IoBound paid 280010945 17920692224
+  work : Rated paid (sumQuote ns) (count0-src.trials.val)
+
+set_option maxHeartbeats 173000 in
+theorem allPrices {bill} (h : ThreeReceipt c ref w st x y z e src v bill)
+    (u : LastAt v) :
+    LastPrice src ⟨Id1,Id2,Id3,nonceOf u.id⟩
+      (bill.join (finalBill e w StateAt PreAt v u)) u.checks.packet.dst.trials.val u.cursor := by
+  have price := finalPrice e w StateAt PreAt v u
+  have len : (PreAt).length = v.post.val.length := by
+    rw [← h.next.native.afterDraw,octets,List.length_map]
+  have bound := NativeUsizeMessage.encode_length (nonceOf u.id)
+  have space := h.room
+  have steps := h.trials
+  have final := price.trials
+  have size := price.len
+  rw [encodedLength] at size
+  refine ⟨?_,by omega,by omega,h.cap.join (finalLimit e w StateAt PreAt v u),?_⟩
+  · rw [len,h.length] at size
+    change _ = 68636 + nonceWidth Id1 + nonceWidth Id2 + nonceWidth Id3 +
+      (NativeUsizeMessage.encode (nonceOf u.id)).length
+    omega
+  · obtain ⟨r,rfl,rfl⟩ := h.history
+    have a := r.one.trials
+    have b := r.two.trials
+    have l := r.three.trials
+    have combined := h.work.append price.charge
+    rw [len,h.length,show r.third.trials.val - src.trials.val +
+      (u.checks.packet.dst.trials.val - r.third.trials.val) =
+      u.checks.packet.dst.trials.val - src.trials.val by omega] at combined
+    exact combined
+
+end
+end v13_kernel

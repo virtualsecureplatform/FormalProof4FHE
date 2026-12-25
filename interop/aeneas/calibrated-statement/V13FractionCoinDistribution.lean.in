@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+/-- One finite, stopped private trace. The sampler reads the words in
+order and leaves the untouched suffix available to its caller. -/
+structure PadTape where
+  words : List PrivateChunk
+
+instance : Countable PadTape :=
+  Function.Injective.countable (f := PadTape.words) (by intro a b h; cases a; cases b; cases h; rfl)
+
+instance : MeasurableSpace PadTape := ⊤
+instance : DiscreteMeasurableSpace PadTape := by unfold instMeasurableSpacePadTape; infer_instance
+
+def padProgram : ProbComp PadTape :=
+  (fun r => PadTape.mk r.chunks) <$> program goldilocksModulus 6 2334052
+
+def padLaw : Measure PadTape := 𝒟[padProgram]
+
+instance : IsProbabilityMeasure padLaw := by unfold padLaw; infer_instance
+
+def PadTape.pads (c : PadTape) : Pads :=
+  match readCoins [] c.words with
+  | none => 0
+  | some v => ProofCoins.asPads v
+
+def PadTape.complete (c : PadTape) :=
+  ∃ v, SampledCoins privateTape c.words c.words [] (some v) ∧
+    AlignedCoins v c.pads ∧ readCoins [] c.words = some v
+
+theorem completeTrial (r : PrivateTrial) (hit : r ∈ support (program goldilocksModulus 6 2334052))
+    (success : r.values ≠ none) : (PadTape.mk r.chunks).complete := by
+  obtain ⟨v,h,eq⟩ := trialRealizes [] r hit
+  cases v with
+  | none =>
+    have none : r.values = none := Option.map_eq_none_iff.mp eq.symm
+    exact False.elim (success none)
+  | some x =>
+    have got := h.read []
+    have aligned := h.aligned privateTape _
+    change ∃ v, SampledCoins privateTape r.chunks r.chunks [] (some v) ∧ _
+    refine ⟨x,by simpa only [List.append_nil] using h,?_,got⟩
+    simp only [PadTape.pads,got]
+    exact aligned
+
+end
+end v13_kernel

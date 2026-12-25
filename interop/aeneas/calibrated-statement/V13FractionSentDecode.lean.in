@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open WhirForkCache (commits)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirConcreteV13Profile (aux)
+open WhirAuxFork (Parent)
+open WhirHonestCommitPlan (Gap)
+open TranscriptFrame (encodeMany)
+open WhirForkVerifier (Wire)
+open WhirHonestCompleteBody renaming body → strip
+
+open WhirHonestStreamDesign (Request)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestNativeDispatch (fill)
+open WhirHonestHeader (Header)
+open WhirHonestNativeMaskSend (submit)
+open InputIndexedOracle (World)
+
+theorem headDecode {s : SentHead} {wire : Wire 11} {par : Parent} (a : body.Proof)
+    (prior : octets s.prior.val = encodeMany par.prior) (data : Contains s wire) :
+    decodeFields rfl rfl (s.message a) = some
+      (profileFields rfl rfl ⟨par.prior,par.valid⟩ (strip {wire with proof := proofRep.read a})) := by
+  rw [s.recover a (sentPrior prior),data]
+
+theorem headSubmit (t : Trusted) (p : Pair) (r : WhirHonestNativeSeed.Recipe) (w : World)
+    (h : WhirHonestHeader.Header) (mask : ℕ → K) (f : Wire r.c.k)
+    (sent : WhirHonestNativeMaskSubmit.generate t p.1 p.2 r w h mask = some f)
+    (idx : 0 = r.c.index) (dim : 11 = r.c.k)
+    (m : r.fields.m = 15) (br : r.fields.br = WhirHonestNativeContext.gap)
+    (ks : r.fields.ks = WhirHonestNativeContext.gap)
+    (header : h = WhirHonestNativeResult.header ⟨h.prior,h.valid⟩ 0)
+    (v : body.Fields)
+    (read : decodeFields idx dim v = some
+      (profileFields idx dim ⟨h.prior,h.valid⟩ (dim.symm ▸ strip f))) :
+    ∃ q, submit t p.1 p.2 r w h mask = some q ∧
+      ∃ hi hk, decodeFields hi hk v = some (freeze q).fields := by
+  refine ⟨fill (setup t p.1 p.2 r) h f,Option.map_eq_some_iff.mpr ⟨_,sent,rfl⟩,idx,dim,?_⟩
+  have gap : r.fields.prior = WhirHonestNativeContext.gap := by
+    have emp := List.eq_nil_of_length_eq_zero (r.fields.atIndex.trans idx.symm)
+    cases g : r.fields.prior with
+    | mk fs ok =>
+      rw [g] at emp
+      cases emp
+      rfl
+  refine read.trans ?_
+  change some _ = some {r.fields with header := h, body := strip f}
+  have back {n : ℕ} (e : 11 = n) (x : WhirMultiplicity.Body n) :
+      (e ▸ (e.symm ▸ x : WhirMultiplicity.Body 11) : WhirMultiplicity.Body n) = x := by
+    subst n
+    rfl
+  simp only [profileFields,gap,m,br,ks,header.symm]
+  exact congrArg (fun z => some (⟨WhirHonestNativeContext.gap,idx,15,
+    WhirHonestNativeContext.gap,WhirHonestNativeContext.gap,h,z⟩ : WhirHonestCommitPlan.Fields
+      r.c.index r.c.k)) (back dim (strip f))
+
+end
+end v13_kernel

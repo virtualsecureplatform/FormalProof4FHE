@@ -1,0 +1,127 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+open work (Volume ServiceWork)
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+local notation "Counts" => clientCounters l
+local notation "Reports" => List.flatMap SessionEvent.responses t
+
+theorem clientCounterOrder (l : List (ClientEvent n)) :
+    clientCounters l .installations ≤ clientCounters l .registrations ∧
+    clientCounters l .encoded ≤ clientCounters l .submissions ∧
+    clientCounters l .eligible ≤ clientCounters l .offered ∧ clientCounters l .eligible ≤ 532009 * clientCounters l .encoded := by
+  have one (e : ClientEvent n) :
+      e.paid.charge .installations ≤ e.paid.charge .registrations ∧
+      e.paid.charge .encoded ≤ e.paid.charge .submissions ∧
+      e.paid.charge .eligible ≤ e.paid.charge .offered ∧
+      e.paid.charge .eligible ≤ 532009 * e.paid.charge .encoded := by
+    cases e.paid with
+    | read => exact ⟨le_rfl,le_rfl,le_rfl,le_rfl⟩
+    | register made => cases made <;> decide
+    | submit size =>
+      cases size with
+      | none => decide
+      | some v =>
+        simp only [PaidCall.charge]
+        split <;> omega
+  induction l with
+  | nil => exact ⟨le_rfl,le_rfl,le_rfl,le_rfl⟩
+  | cons e l ih =>
+    have o := one e
+    simp only [clientCountersCons,Pi.add_apply]
+    omega
+
+/-- Public resource report for a sequence of paid calls. The raw SHAKE
+traffic depends on requested lengths. The verifier log records only
+work in the response checker and is private. -/
+structure ServiceLimits (credit remaining : ℕ) (m : Meters) (k : ℕ) (ls : SeedLog) : Prop where
+  debit : remaining + 2 * (m .reads + m .registrations) + 110580000000001 * m .submissions = credit
+  installed : m .installations ≤ m .registrations
+  encoded : m .encoded ≤ m .submissions
+  offered : m .eligible ≤ m .offered
+  parser : m .eligible ≤ 532009 * m .encoded
+  raw : 136 * m .rawBlocks ≤ 136 * m .reads + m .rawInput + m .rawOutput
+  active : k ≤ m .submissions
+  calls : ls.length ≤ 7336*k
+  input : sentBytes ls ≤ 3049837*k
+  output : (collectedBytes ls).length ≤ 443928*k
+  blocks : rateBlocks ls ≤ 29446*k
+
+theorem SessionHistory.limits {k : ℕ} (known : c.consistent a)
+    (h : SessionHistory c a balance t y rem k) (pair : Paired l t) :
+    ServiceLimits balance.val rem.val Counts k Reports := by
+  obtain ⟨_,attempts,simple,reads,rawInput,rawOutput,rawBlocks⟩ := Paired.totals pair
+  obtain ⟨paid,active,calls,input,output,blocks⟩ := SessionHistory.resources c h known
+  obtain ⟨inst,enc,within,parse⟩ := clientCounterOrder l
+  refine ⟨?_,inst,enc,within,parse,?_,?_,calls,input,output,blocks⟩
+  · rw [attempts,simple,Nat.add_assoc]
+    exact paid
+  · rw [rawBlocks,reads,rawInput,rawOutput]
+    exact (SessionHistory.shared c h).2
+  · rw [attempts]
+    exact active
+
+theorem ClientRun.resources (known : c.consistent a) (h : Mixed) :
+    ∃ w t k, (do let start ← ServiceWork.new; applyCounters start l) = ok w ∧
+      observedWork w = Counts ∧ Paired l t ∧ SessionHistory c a balance t y rem k ∧
+      ServiceLimits balance.val rem.val (observedWork w) k (t.flatMap SessionEvent.responses) := by
+  obtain ⟨w,run,eq⟩ := ClientRun.measured c client known h
+  obtain ⟨t,k,pair,hist,_⟩ := ClientRun.history c client known h
+  exact ⟨w,t,k,run,eq,pair,hist,by rw [eq];exact SessionHistory.limits c known hist pair⟩
+
+end
+end v13_kernel

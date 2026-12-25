@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open SessionEvent (price responses runs attempts proofs simple sender searches draws payloadSize)
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+
+/-- k counts invocations of the expensive response check, separately
+from the number of funded submissions. Every event starts in the state
+left by the previous one. -/
+inductive SessionHistory (c : ServiceConfig n) :
+    Sessions n → U128 → List (SessionEvent n) → Sessions n → U128 → ℕ → Prop where
+  | nil (a : Sessions n) (b : U128) : SessionHistory c a b [] a b 0
+  | cons {a y w b u v e tail k}
+      (head : SessionStep c a b e y u) (rest : SessionHistory c y u tail w v k) :
+      SessionHistory c a b (e :: tail) w v (e.runs a + k)
+
+def sessionSum (f : SessionEvent n → ℕ) (l : List (SessionEvent n)) := (l.map f).sum
+
+theorem sessionCons (f : SessionEvent n → ℕ) (e : SessionEvent n) (l : List (SessionEvent n)) :
+    sessionSum f (e :: l) = f e + sessionSum f l := rfl
+
+theorem sessionPrice (l : List (SessionEvent n)) :
+    sessionSum price l = 2 * sessionSum simple l + 110580000000001 * sessionSum attempts l := by
+  induction l with
+  | nil => simp [sessionSum]
+  | cons e es ih =>
+    rw [sessionCons,SessionEvent.priceEq,ih,sessionCons,sessionCons,Nat.mul_add,Nat.mul_add]
+    omega
+
+def EveryAccepted (l : List (SessionEvent n)) (a : Sessions n) :=
+  ∀ i req ls, SessionEvent.remote i (.Submit req) (.Decision true) ls ∈ l →
+    c.canonicalAt a i req
+
+variable {a y : Sessions n} {credit rem : U128} {l : List (SessionEvent n)} {k : ℕ}
+
+theorem SessionHistory.registry (h : SessionHistory c a credit l y rem k)
+    (known : c.consistent a) :
+    c.consistent y ∧ PreservesReady a y ∧ EveryAccepted c l y := by
+  induction h with
+  | nil => exact ⟨known,fun _ _ _ _ _ e => e,fun _ _ _ bad => (List.not_mem_nil bad).elim⟩
+  | cons head _ ih =>
+    obtain ⟨ok,keep,correct⟩ := ih (SessionStep.consistent c known head)
+    refine ⟨ok,(SessionStep.keeps c head).thenKeep keep,?_⟩
+    intro i req ls yes
+    rcases List.mem_cons.mp yes with eq|rest
+    · exact c.stillCanonical i ((SessionStep.keeps c head).thenKeep keep) (SessionStep.correct c head i req ls eq.symm)
+    · exact correct i req ls rest
+
+end
+end v13_kernel

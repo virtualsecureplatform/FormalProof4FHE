@@ -1,0 +1,64 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open resources (ResourceWeights CappedResources)
+open work (ServiceWork RemoteWork)
+variable {c : ServiceConfig n} {input : Slice U8} {granted : ℕ}
+    {b rem : U128} {last : BatchState} {closed : Bool} {w : ServiceWork} {report : RemoteWork}
+    {width : Usize} {final : T} {j : Journal BatchState} {out : OwnerPort T}
+    {book : Ledger BatchState} {payload : List PayloadStep} {q : CappedResources}
+
+/-- All observations use the same returned handle. Weights may be
+selected after the caller has read the final service snapshot. -/
+structure OwnedReceipt (n granted : ℕ) (input : Slice U8) (b rem : U128)
+    (last : BatchState) (closed : Bool) (book : Ledger BatchState) (payload : List PayloadStep)
+    (q : CappedResources) (live : OwnedBatch P) : Prop where
+  status : live.status = ok (ledgerStatus book)
+  state : live.state = ok (resumeAt closed last)
+  remaining : live.remaining = ok rem
+  measurement : live.measurement = ok (some book.receipt)
+  resources : live.resources = ok (some q)
+  reserve : ∃! extra, runner.SessionAKJRDPBatchState.reserve live = ok (some extra) ∧
+    extra.units = batchAllowance book.receipt.decoded.val (receivedBytesCount payload) ∧
+    extra.units < 2^195
+  program : ∃! charge, runner.SessionAKJRDPBatchState.program live = ok (some charge) ∧
+    charge.units = batchControllerCost input book.receipt payload + book.receipt.prepaid.val ∧
+    charge.units < 2^197
+  session : ∀ rates : ResourceWeights, ∃! quote, runner.SessionAKJRDPBatchState.session live rates = ok (some quote) ∧
+    BatchSessionPrice input book.receipt payload q rates quote ∧ quote.total.units < 2^230 ∧
+    (CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
+      ∃! bytes, FinishedPrice n granted bytes book live.book q rates quote)
+
+theorem RegistryReceipt.readBatch
+    (receipt : RegistryReceipt c input granted b rem last closed w report width final
+      j out book payload q) (pack : T → Streams P) :
+    OwnedReceipt n granted input b rem last closed book payload q
+      (mountedBatch j out.store (pack final)) := by
+  have snap : (mountedBatch j out.store (pack final)).resources = ok (some q) := by
+    simp only [mountedBatch,runner.Session.resources,receipt.measurement,bind_tc_ok,receipt.resources]
+  let zero : ResourceWeights := by constructor <;> exact 0#u32
+  have costs := (receipt.priced zero).1.available receipt.transfers.available
+  refine ⟨receipt.views.status,receipt.state,receipt.balance,receipt.measurement,snap,?_,?_,?_⟩
+  · simp only [mountedBatch,runner.SessionAKJRDPBatchState.reserve,receipt.views.reserve]
+    exact costs.1
+  · simp only [mountedBatch,runner.SessionAKJRDPBatchState.program,receipt.views.program]
+    exact costs.2.1
+  · intro rates
+    obtain ⟨billing,quote,⟨issued,price,finished⟩,_⟩ := receipt.priced rates
+    have paid : runner.SessionAKJRDPBatchState.session (mountedBatch j out.store (pack final)) rates = ok (some quote) := by
+      rw [runner.SessionAKJRDPBatchState.session,snap,bind_tc_ok]
+      exact issued
+    refine ⟨quote,⟨paid,price,?_,finished⟩,fun other h => ?_⟩
+    · exact BatchSessionPrice.tight q billing receipt.transfers.available price
+    · exact Option.some.inj (Result.ok.inj (h.1.symm.trans paid))
+end
+end v13_kernel

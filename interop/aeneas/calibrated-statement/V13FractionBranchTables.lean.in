@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+
+variable (rot : Bool)
+def loadedTables : Result (Option (Slice RetryTable)) :=
+  comparisonList rot (if rot then 3 else 5) (by cases rot <;> simp <;> scalar_tac)
+
+theorem comparisonListExact {keys : List WhirLookupLayout.Key}
+    (set : OrderedRows (rows keys)) (loaded : FracOrdered rot keys set)
+    {k : ℕ} (size : count keys = k) (lim : k ≤ Usize.max) (small : k ≤ 5)
+    (ts : Slice RetryTable) (val : ts.val = orderedInput set) :
+    comparisonList rot k lim = ok (some ts) := by
+  subst k
+  have hit (i : Fin (count keys)) :
+      comparisonAt rot i.val = ok (some ((set i).start,(set i).rows)) := by
+    obtain ⟨_,_,_,exec,view,_⟩ := loaded i _ (counterVal (by omega))
+    simp only [comparisonAt,exec,bind_tc_ok,view]
+    rfl
+  have read := collectChoicesExact (f := fun i : Fin (count keys) => comparisonAt rot i.val)
+    (fun i => ((set i).start,(set i).rows)) hit
+  simp only [comparisonList,read,bind_tc_ok]
+  exact congrArg (fun q : Slice RetryTable => ok (some q)) (Subtype.ext val.symm)
+
+theorem loadedTablesExact {keys : List WhirLookupLayout.Key}
+    (set : OrderedRows (rows keys)) (loaded : FracOrdered rot keys set)
+    (size : count keys = (if rot then 3 else 5))
+    (ts : Slice RetryTable) (val : ts.val = orderedInput set) :
+    loadedTables rot = ok (some ts) :=
+  comparisonListExact rot set loaded size _ (by cases rot <;> decide) ts val
+
+end
+end v13_kernel

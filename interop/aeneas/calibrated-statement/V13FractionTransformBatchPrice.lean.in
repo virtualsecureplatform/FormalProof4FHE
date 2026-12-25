@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+/-- A worker schedule can change the order of execution. Counting
+the actual iterations and butterfly slots still gives one charge for
+each lane, for every permutation. -/
+theorem FourExecutions.price (job : FourExecutions ops source fit bits fft rows n depth width)
+    (order : Equiv.Perm (Fin 4)) (steps slots : Fin 4 → ℕ)
+    (visits : ∀ j, WriterLoop (columnPass ops source (laneNumber (order j)) n)
+      (Vec.with_capacity Goldilocks n,0#usize) (columnWords (rows (order j)) n) (steps j))
+    (actual : ∀ j, transformVector (fft (order j)) fit bits (columnWords (rows (order j)) n)
+      (UScalar.cast .U32 depth) width =
+      ok (transformedWords (rows (order j)) (fft (order j)) fit bits,slots j)) :
+    (∑ j, steps j) = 4 * 2^d ∧ (∑ j, slots j) ≤ 4 * denseSlots (b+k) := by
+  have count (j : Fin 4) : steps j = 2^d := by
+    have one := job.each (order j)
+    exact ((visits j).unique one.path).2.trans one.size
+  have bound (j : Fin 4) : slots j ≤ denseSlots (b+k) := by
+    obtain ⟨s,run,cap⟩ := (job.each (order j)).count
+    rw [actual j] at run
+    rwa [(Prod.mk.inj (Result.ok.inj run)).2]
+  constructor
+  · simp only [count,Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+  · calc
+      _ ≤ ∑ _ : Fin 4, denseSlots (b+k) := Finset.sum_le_sum fun j _ => bound j
+      _ = _ := by rw [Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+end
+end v13_kernel

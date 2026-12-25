@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+variable (roots : Roots) (buf : List SavedRound) (f : LookupFrames)
+local notation "Engine" => comparisonEngine (WhirDriver.Refines.stream law)
+  (WhirDriver.Refines.layout law)
+def comparisonsLimit : OracleLimits :=
+  unitLimit .child + (branchDraws true + (unitLimit .child + branchDraws false))
+
+theorem comparisonsLimitExact :
+    comparisonsLimit = 2 • unitLimit .child + 347 • unitLimit .scalar := by
+  rw [comparisonsLimit,← branchDrawsCount,two_smul]
+  ac_rfl
+
+def chargedBranches :
+    Charged comparisonsLimit (Option (ProvenComparison × ProvenComparison)) :=
+  let readers := lookupReads t p built cpu
+  let stage := traceRead built cpu t p
+  (chargedLookupChild e.fork e.domain (baseArray (roots 0)) (baseArray (roots 1)) f).step
+    fun left =>
+      (chargedComparison dst Engine (by exact Nat.le_refl 9) fractionLeftFit readers buf true left stage).inspect
+        (ok none) fun l =>
+          (chargedLookupChild e.fork e.domain (baseArray (roots 0)) (baseArray (roots 2)) f).step
+            fun right =>
+              (chargedComparison dst Engine (by exact Nat.le_refl 9) fractionRightFit readers buf false right stage).inspectLast
+                (ok none) fun r => ok (some (l,r))
+
+theorem chargedBranchesRun :
+    (chargedBranches law t p built cpu dst roots buf f).run =
+      proveComparisons t p roots law.stream law.layout built cpu dst buf e.fork f := by
+  simp only [chargedBranches,Charged.step,Charged.inspect,Charged.optionAt,
+    Charged.inspectLast,Charged.endWith,Charged.liftRun,Charged.reserve,
+    chargedLookupChildRun,proveComparisons]
+  apply stepEq
+  intro left _
+  erw [chargedComparisonRun]
+  apply stepEq
+  rintro (_|l) _
+  · rfl
+  apply stepEq
+  intro right _
+  erw [chargedComparisonRun]
+  apply stepEq
+  rintro (_|r) _ <;> rfl
+
+end
+end v13_kernel

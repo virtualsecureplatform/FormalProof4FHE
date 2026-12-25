@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestStreamDesign renaming Request → SentRequest
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestHeader (Header)
+open WhirForkVerifier (Wire)
+open WhirHonestNativeDispatch (fill)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestCompleteBody renaming body → strip
+open WhirHonestCommitPlan (Gap)
+variable (t : Trusted) (p : Pair) (r : WhirHonestNativeSeed.Recipe) (h : WhirHonestHeader.Header) (s : SentRequest)
+    (saved candidate : body.Fields)
+
+variable (x y : Wire r.c.k)
+local notation "Q" => (fun g => fill (setup t (Prod.fst p) (Prod.snd p) r) h g)
+
+theorem reattachFilled (read : DecodedAt saved (Q x))
+    (prior : candidate.prefix.val = saved.prefix.val)
+    (content : ∀ hk : 11 = r.c.k, hk ▸ bodyRep.read candidate.body = strip y) :
+    reattach (Q x) candidate = some (Q y) := by
+  obtain ⟨hi,hk,read⟩ := read
+  obtain ⟨gap,ok,eq⟩ := Option.map_eq_some_iff.mp read
+  have same : candidate.prefix = saved.prefix := Subtype.ext prior
+  have decoded : decodeFields hi hk candidate = some (freeze (Q y)).fields := by
+    refine Option.map_eq_some_iff.mpr ⟨gap,by rw [same,ok],?_⟩
+    change profileFields hi hk gap (bodyRep.read candidate.body) = {r.fields with header := h, body := strip y}
+    have edited := congrArg (fun a => {a with body := strip y}) eq
+    change _ = {r.fields with header := h, body := strip y} at edited
+    refine Eq.trans ?_ edited
+    exact congrArg (fun b => {(profileFields hi hk gap (bodyRep.read saved.body)) with body := b})
+      (content hk)
+  simp only [reattach,dite_eq_left hi,dite_eq_left hk,decoded]
+  rfl
+
+end
+end v13_kernel

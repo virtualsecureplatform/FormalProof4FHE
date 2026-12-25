@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (client : S → NextCommand S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (SessionEvent n)} {closed : Bool}
+local notation "Play" => Dialogue c client fuel state a balance l last y rem closed
+
+open WhirDynamicGame (Registry)
+
+theorem ServiceConfig.reuseAfter (d : Registry n)
+    (usable : c.reusable a d) (keep : PreservesReady a y) : c.reusable y d := by
+  intro k live
+  obtain ⟨p,f,q,code,here,inDb,sent,work,yes⟩ := usable k live
+  refine ⟨p,f,q,code,keep k p f q code here,inDb,sent,work,?_⟩
+  intro w credit left idx salt later current okIdx pay
+  exact yes w credit left idx salt (keep.thenKeep later) current okIdx pay
+
+/-- All subsequent decisions from this state can be made under the same key.
+The client can register new slots. Only the trusted installation operation
+can add a prepared verifier. -/
+def ServiceConfig.operational (d : Registry n) :=
+  c.consistent z ∧ c.reusable z d ∧
+  ∀ (T : Type) (client : T → NextCommand T) fuel state credit,
+    (∃ l last y left closed, Dialogue c client fuel state z credit l last y left closed) ∧
+    ∀ l last y left closed, Dialogue c client fuel state z credit l last y left closed →
+      c.consistent y ∧ c.reusable y d ∧ EveryAccepted c l y ∧
+      left.val + sessionSum SessionEvent.price l = credit.val ∧
+      ∃ k, SessionHistory c z credit l y left k ∧ k ≤ sessionSum SessionEvent.attempts l ∧
+        ResponseAllowance k (l.flatMap SessionEvent.responses)
+
+theorem ServiceConfig.operate (d : Registry n) (known : c.consistent z)
+    (live : c.reusable z d) : c.operational z d := by
+  refine ⟨known,live,?_⟩
+  intro T client fuel state credit
+  refine ⟨Dialogue.existsRun c z credit client fuel state known,?_⟩
+  intro l last y left closed played
+  obtain ⟨k,hist,_⟩ := Dialogue.history c client played
+  obtain ⟨ok,keep,all⟩ := SessionHistory.registry c hist known
+  exact ⟨ok,c.reuseAfter d live keep,all,SessionHistory.balance c hist known,k,hist,
+    SessionHistory.meter c hist⟩
+
+def ServiceConfig.deployable (d : Registry n) :=
+  ∃ a, c.represents a d ∧ c.consistent a ∧ c.verifiers a = (fun _ => none) ∧
+    ∀ credit, ∃ finalState l, SessionHistory c a credit l finalState credit 0 ∧
+      c.represents finalState d ∧ DeliveryTotals l ∧ c.operational finalState d
+
+theorem ServiceConfig.deploy (d : Registry n) (ok : c.implementable d) : c.deployable d := by
+  obtain ⟨a,eq,good,empty,start⟩ := ok
+  refine ⟨a,eq,good,empty,?_⟩
+  intro credit
+  obtain ⟨y,l,hist,same,live,ready,totals⟩ := start credit
+  exact ⟨y,l,hist,same,totals,c.operate y d live ready⟩
+
+end
+end v13_kernel

@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirNativeFractionSaltPublic (sequential preserved ordered)
+open WhirConcreteV13ClassicalRandom (ideal mix)
+variable (g : Interaction n S)
+
+
+variable (tmp : ServiceScratch) (dst : AuxWords) (seq : Fin n → Salt) (fuel : ℕ)
+    (host : S → HostAction S) (state : S)
+
+def ServiceConfig.nativeRun :=
+  c.deliveredRun b (c.nativeMaker tmp dst) host () seq fuel state
+
+theorem ServiceConfig.withNative (h : c.streamed b host seq fuel state) :
+    c.nativeRun b tmp dst seq fuel host state :=
+  h Unit (c.nativeMaker tmp dst) (c.nativeStream tmp dst) ()
+
+variable (x : Raw n)
+
+def Interaction.executed :=
+  let t := configuredKey g.key x.2
+  (g.service fit small x).nativeRun b tmp dst x.1 fuel (g.host t) (g.start t)
+
+theorem Interaction.driver (h : g.driven b fit small x fuel) :
+    g.executed b fit small tmp dst fuel x := by
+  exact (g.service fit small x).withNative b tmp dst x.1 fuel
+    (g.host (configuredKey g.key x.2)) (g.start (configuredKey g.key x.2)) h
+
+end
+end v13_kernel

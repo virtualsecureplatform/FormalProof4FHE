@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+theorem whirOutputExact (p q : OutputWords) :
+    whir_output p q = ok (flag (p = q)) := by
+  let P := fun j : Fin 729 => wordAt p j = wordAt q j
+  have eq : p = q ↔ (∀ j : Fin 729, (0#usize).val ≤ j.val → P j) := by
+    constructor
+    · rintro rfl j _; rfl
+    · intro h
+      apply Subtype.ext
+      apply List.ext_getElem
+      · rw [Array.length_eq,Array.length_eq]
+      · intro i hi _
+        rw [Array.length_eq] at hi
+        exact h ⟨i,hi⟩ (Nat.zero_le _)
+  rw [eq]
+  refine walk 729 (whir_output_loop.body p q) P ?_ ?_ ?_ 0#usize
+  · intro i h
+    simp only [whir_output_loop.body,ite_eq_right (show ¬ i < 729#usize from h)]
+  · intro i h hp
+    obtain ⟨z,hz,add⟩ := inc i (h.trans_le (by decide))
+    change wordAt p ⟨i.val,h⟩ = wordAt q ⟨i.val,h⟩ at hp
+    exact ⟨z,hz,by simp only [whir_output_loop.body,ite_eq_left (show i < 729#usize from h),
+      lookupWord p i h,lookupWord q i h,bind_tc_ok,hp,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,add]⟩
+  · intro i h no
+    have ne : (wordAt p ⟨i.val,h⟩ != wordAt q ⟨i.val,h⟩) = true := bne_iff_ne.mpr no
+    simp only [whir_output_loop.body,ite_eq_left (show i < 729#usize from h),
+      lookupWord p i h,lookupWord q i h,bind_tc_ok,ne,↓reduceIte]
+
+
+end
+end v13_kernel

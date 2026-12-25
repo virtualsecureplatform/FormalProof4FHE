@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (f : Resumption A S) (req : clock.Request A)
+local notation "Endpoint" => ServiceConfig.endpoint c ops port
+local notation "Dispatch" => clock.dispatch (Resumption.callbacks f) Endpoint service
+theorem ServiceConfig.dispatchBuffer (input output : Vec U8) :
+    Dispatch (.Read tag input output) =
+    (do
+      let (reply,client) ← readContinuation ops service input.deref output.deref
+        (fun a => f.read tag (receivedBytes a))
+      ok (reply,DirectService.mk client service.cache service.prover)) := by
+  simp only [clock.dispatch,lift,bind_tc_ok,endpoint,Resumption.callbacks,readContinuation]
+  have borrow : output.deref_mut.1 = output.deref := rfl
+  rw [borrow]
+  cases Client.read (spongeRaw ops) service.client () input.deref output.deref with
+  | ok triple =>
+    obtain ⟨reply,client,bytes⟩ := triple
+    cases reply with
+    | none => rfl
+    | some marker =>
+      cases marker
+      simp only [bind_tc_ok,Option.map_some,receivedBytesExact bytes output]
+  | fail | div => rfl
+
+include spec in
+theorem ServiceConfig.dispatchRead (input output : Vec U8) :
+    Dispatch (.Read tag input output) =
+      c.directStep ops (.remote (.ask input.deref output.len
+        (fun a => f.read tag (receivedBytes a)))) service port := by
+  have len : output.deref.len = (blankDestination output.len).len := (blankSize output.len).symm
+  rw [c.dispatchBuffer ops port service tag f,
+    readContinuation.sameSize c ops spec service _ _ _ len]
+  rfl
+
+include spec in
+theorem ServiceConfig.dispatchDirect (valid : availableRequest req) :
+    Dispatch req = c.directStep ops (issueMove f req valid).invoke service port := by
+  cases req with
+  | Read t a b => simpa only [issueMove,DirectMove.invoke,List.drop_zero] using
+      c.dispatchRead ops spec port service t f a b
+  | Execute t i cmd => exact c.dispatchExecute ops port service t i f cmd valid
+  | Submit t i x y v => exact c.dispatchSubmit ops port service t i f x y v
+  | Prepare t i => exact c.dispatchPrepared ops port service t i f
+end
+end v13_kernel

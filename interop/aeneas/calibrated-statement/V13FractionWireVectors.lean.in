@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+variable (storage : WireStorage store)
+
+include storage in
+theorem wireNodes :
+    ReadsWire (alloc.vec.VecArrayU864.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList wireHash ((vectorRep hashRep).read x)) :=
+  wireVectorRep storage hashRep wireHash
+    ArrayU864.Insts.V13_kernelTransportDecode
+    (wireDigest store) 64#usize (by decide)
+    (fun x => le_of_eq (hashSize x).symm)
+
+include storage in
+theorem wirePaths :
+    ReadsWire (alloc.vec.VecVecArrayU864.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList (wireList wireHash) ((vectorRep (vectorRep hashRep)).read x)) :=
+  wireVectorRep storage (vectorRep hashRep) (wireList wireHash)
+    alloc.vec.VecArrayU864.Insts.V13_kernelTransportDecode
+    (wireNodes storage) 8#usize (by decide)
+    (fun x => by
+      simp only [wireList,List.length_append,littleEndian_length]
+      exact Nat.le_add_right _ _)
+
+include storage in
+theorem wireRows :
+    ReadsWire (alloc.vec.VecArrayU644.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList wireScalar ((vectorRep scalarRep).read x)) :=
+  wireVectorRep storage scalarRep wireScalar
+    (ArrayU64N.Insts.V13_kernelTransportDecode 4#usize)
+    (wireWords store 4#usize) 32#usize (by decide)
+    (fun x => le_of_eq (scalarSize x).symm)
+
+include storage in
+theorem wireMasks :
+    ReadsWire (alloc.vec.VecArrayU6416.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList (array raw) ((vectorRep (arrayRep 16#usize rawRep)).read x)) :=
+  wireVectorRep storage (arrayRep 16#usize rawRep) (array raw)
+    (ArrayU64N.Insts.V13_kernelTransportDecode 16#usize)
+    (wireWords store 16#usize) 128#usize (by decide)
+    (fun x => le_of_eq (array_len _ raw_len x).symm)
+
+include storage in
+theorem wireBlocks2 :
+    ReadsWire (alloc.vec.VecArrayArrayU6442.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList (array wireScalar) ((vectorRep (arrayRep 2#usize scalarRep)).read x)) :=
+  wireVectorRep storage (arrayRep 2#usize scalarRep) (array wireScalar)
+    (ArrayArrayU644N.Insts.V13_kernelTransportDecode 2#usize)
+    (wireScalars store 2#usize) 64#usize (by decide)
+    (fun x => le_of_eq (array_len _ scalarSize x).symm)
+
+include storage in
+theorem wireBlocks8 :
+    ReadsWire (alloc.vec.VecArrayArrayU6448.Insts.V13_kernelTransportDecode.take store)
+      (fun x => wireList (array wireScalar) ((vectorRep (arrayRep 8#usize scalarRep)).read x)) :=
+  wireVectorRep storage (arrayRep 8#usize scalarRep) (array wireScalar)
+    (ArrayArrayU644N.Insts.V13_kernelTransportDecode 8#usize)
+    (wireScalars store 8#usize) 256#usize (by decide)
+    (fun x => le_of_eq (array_len _ scalarSize x).symm)
+
+end
+end v13_kernel

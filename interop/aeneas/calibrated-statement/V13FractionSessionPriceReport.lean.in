@@ -1,0 +1,111 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p)))
+local notation "Running" => ScheduledRun key (projectedCode (RustMachine.direct (ArrayMachine.view p))) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p))) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k (RustMachine.direct (ArrayMachine.view p))
+
+variable (budget : U128)
+
+variable (input : Slice U8)
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr dest)
+
+variable (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (sameKey : c.trusted = key)
+
+open traffic (Measurement)
+variable {start finish : Device T} {receipt piece : Measurement} {events : List PayloadStep}
+    {rs : Receipts} {r : clock.Ticks} (extra : U128)
+
+
+variable (snapshot : CappedResources) (rates : ResourceWeights) (base : ℕ)
+    (quote : traffic.SessionCost)
+def SessionQuotes (input : Slice U8) (snapshot : CappedResources) (base : ℕ)
+    (w : ServiceWork) (receipt : Measurement) (events : List PayloadStep) :=
+  ∀ (rates : ResourceWeights) (extra : U128),
+    (receipt.session_cost snapshot rates input extra = ok none ↔ ¬ LengthsAvailable events) ∧
+    (LengthsAvailable events →
+      ∃! out, PricedSession input extra snapshot rates base w receipt events out)
+
+theorem BilledTrace.quotes
+    (path : BilledTrace budget start finish receipt events)
+    (cal : CalibratedMeasurement input base w report receipt events)
+    (reported : snapshot.remote = report) :
+    SessionQuotes input snapshot base w receipt events := by
+  rw [← reported] at cal
+  intro weights extra
+  have price := path.charge budget input extra snapshot weights base cal
+  refine ⟨⟨?_,?_⟩,price⟩
+  · intro no existsLength
+    obtain ⟨_,quoted,_⟩ := price existsLength
+    rw [quoted.issued] at no
+    cases Result.ok.inj no
+  intro no
+  exact sessionMissing input extra receipt snapshot weights
+    ((payloadReport _ _ path.traffic.units).1.mpr no)
+
+theorem SessionQuotes.replay {out : Measurement}
+    (same : receipt.prepaid = out.prepaid)
+    (checks : out.decoded.val = receipt.decoded.val + k)
+    (change : measurementExtra w out events = measurementExtra w receipt events + k)
+    {other : traffic.SessionCost}
+    (before : PricedSession input extra snapshot rates base w receipt events quote)
+    (after : PricedSession input extra snapshot rates base w out events other) :
+    other.total.units = quote.total.units + k ∧
+    other.total.units + receipt.decoded.val = quote.total.units + out.decoded.val := by
+  have a := before.reconcile input extra snapshot rates base quote
+  have b := after.reconcile input extra snapshot rates base other
+  rw [same] at a
+  omega
+end
+end v13_kernel

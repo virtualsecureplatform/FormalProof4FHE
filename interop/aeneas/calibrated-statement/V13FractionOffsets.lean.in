@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+/-- Each checked machine operation succeeds. The 32,768-word array
+bound implies the target word-size bounds even on a 32-bit platform. -/
+theorem fractionRowOffset (base i : Usize) (fit : base.val + 28*i.val ≤ 32768) :
+    lanes.fractions.row_offset base i = ok (counter (base.val + 28*i.val)) := by
+  obtain ⟨len,pos,mul,add,h⟩ := fracScaledAdd base 28#usize i fit
+  change pos.val = base.val + 28*i.val at h
+  have hi : (counter (base.val+28*i.val)).val = base.val+28*i.val := counterVal (by omega)
+  simp only [lanes.fractions.row_offset,mul,add,bind_tc_ok]
+  congr 1
+  scalar_tac
+
+theorem fractionMaskOffset (base i : Usize) (fit : base.val + 4 + 12*i.val ≤ 32768) :
+    lanes.fractions.mask_offset base i = ok (counter (base.val + 4 + 12*i.val)) := by
+  obtain ⟨a,init,ha⟩ := fracOffset base 4#usize (by change base.val+4 ≤ _; omega)
+  change a.val = base.val+4 at ha
+  obtain ⟨len,pos,mul,add,h⟩ := fracScaledAdd a 12#usize i
+    (by change a.val+12*i.val ≤ _; omega)
+  change pos.val = a.val + 12*i.val at h
+  have hi : (counter (base.val+4+12*i.val)).val = base.val+4+12*i.val := counterVal (by omega)
+  simp only [lanes.fractions.mask_offset,init,mul,add,bind_tc_ok]
+  congr 1
+  scalar_tac
+
+theorem fractionHeaderBase (base rounds depth : Usize)
+    (fit : base.val + 12*rounds.val + 4*depth.val ≤ 32768) :
+    lanes.fractions.header_base base rounds depth =
+      ok (counter (base.val + 12*rounds.val + 4*depth.val)) := by
+  obtain ⟨_,pos,mul,add,h⟩ := fracScaledAdd base 12#usize rounds
+    (by change base.val+12*rounds.val ≤ _; omega)
+  change pos.val = base.val + 12*rounds.val at h
+  obtain ⟨_,stop,mul',add',h'⟩ := fracScaledAdd pos 4#usize depth
+    (by change pos.val+4*depth.val ≤ _; omega)
+  change stop.val = pos.val + 4*depth.val at h'
+  have hi := counterVal (n := base.val+12*rounds.val+4*depth.val) (by omega)
+  simp only [lanes.fractions.header_base,mul,add,mul',add',bind_tc_ok]
+  congr 1
+  scalar_tac
+
+theorem fractionChildBase (hdr slots : Usize) (fit : hdr.val + 48*slots.val ≤ 32768) :
+    lanes.fractions.child_base hdr slots = ok (counter (hdr.val + 48*slots.val)) := by
+  obtain ⟨_,pos,mul,add,h⟩ := fracScaledAdd hdr 48#usize slots fit
+  change pos.val = hdr.val + 48*slots.val at h
+  have hi := counterVal (n := hdr.val+48*slots.val) (by omega)
+  simp only [lanes.fractions.child_base,mul,add,bind_tc_ok]
+  congr 1
+  scalar_tac
+
+end
+end v13_kernel

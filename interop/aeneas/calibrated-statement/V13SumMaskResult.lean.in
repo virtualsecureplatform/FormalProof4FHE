@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+open WhirGateLayout (ew sw)
+
+private theorem sumMaskFirst (gm : ℕ) (w : Fin (1+3*11) → K) :
+    joined (sumMaskTerms gm w) = scaled (w 0) (block gm) ++ factorSuffix (sumMaskTerms gm w) 1 := by
+  rw [← factorStart,factorStep _ (show 0 < 1+3*11 by decide)]
+  simp only [sumMaskTerms,coeffs,Nat.zero_mul,Nat.add_zero]
+  rfl
+
+/-- Two initial blocks followed by eleven pairs of cubic writes.
+Every block has exactly four iterations, including zero coefficients. -/
+theorem sumcheckColumnsExact (gm : Usize) (z : Fin 11 → K) (cap : gm.val ≤ 32128) :
+    let empty : SparseWords := Vec.with_capacity _ 136#usize
+    ∃ u v e s, lanes.sumcheck_columns gm (gatePoints z) = ok (some (u,v)) ∧
+      EmitSteps (lanes.append_block_loop.body gm (bankCell 1)) empty 0#usize e 4 ∧
+      EmitSteps (lanes.append_block_loop.body gm (bankCell 2048)) empty 0#usize s 4 ∧
+      SumMaskPath gm z e s 0#usize u v 11 ∧
+      sparseTerms u = joined (sumMaskTerms gm.val (ew z)) ∧
+      sparseTerms v = joined (sumMaskTerms gm.val (sw (k := 11))) := by
+  intro empty
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  have first : sparseTerms empty = [] := rfl
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨e,pe,he⟩ := emitBlock gm 1 (by omega) empty 0#usize (by decide)
+    (by rw [first,zero,List.length_nil]; omega)
+  obtain ⟨s,ps,hs⟩ := emitBlock gm 2048 (by omega) empty 0#usize (by decide)
+    (by rw [first,zero,List.length_nil]; omega)
+  simp only [first,zero,List.drop_zero,List.nil_append] at he hs
+  obtain ⟨u,v,path,hu,hv⟩ := sumMaskLoop gm z cap e s 0#usize (by decide)
+    (by simp only [he,scaled,List.length_map,block,List.length_ofFn,zero]; omega)
+    (by simp only [hs,scaled,List.length_map,block,List.length_ofFn,zero]; omega)
+  refine ⟨u,v,e,s,?_,pe,ps,path,?_,?_⟩
+  · have startE : lanes.append_block empty gm (bankCell 1) = ok e := emitStepsRun pe
+    have startS : lanes.append_block empty gm (bankCell 2048) = ok s := emitStepsRun ps
+    have hi := sumMaskScalar 2048 2048#u64 (by decide) rfl
+    have lo := sumMaskScalar 1024 1024#u64 (by decide) rfl
+    rw [Nat.cast_ofNat] at hi lo
+    unfold empty at startE startS
+    simp only [lanes.sumcheck_columns,ite_eq_right (show ¬ gm > 32128#usize from Nat.not_lt.mpr cap),
+      gateOne,hi,lo,startE,startS,sumMaskPathRun gm z path,bind_tc_ok]
+  · rw [hu,he,sumMaskFirst]
+    rfl
+  · have sum : sw (k := 11) 0 = 2048 := by norm_num [sw]
+    rw [hv,hs,sumMaskFirst,sum]
+    rfl
+
+end
+end v13_kernel

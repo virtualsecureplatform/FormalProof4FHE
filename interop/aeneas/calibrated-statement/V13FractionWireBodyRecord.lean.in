@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+variable (storage : WireStorage store)
+
+include storage in
+theorem wireGetBody :
+    ReadsWire (body.Body.Insts.V13_kernelTransportDecode.take store)
+      (fun x => bodyBytes (bodyRep.read x)) := by
+  intro s
+  simp only [bodyBytes,bodyRep,List.append_assoc,flagsRep,fixedRep,flagsRepack,
+    body.Body.Insts.V13_kernelTransportDecode.take]
+  refine ReadsAt.member (wireGetGate store) (fun b : body.Body => b.gates) rfl ?_
+  intro v₁ s₁
+  refine ReadsAt.member (wireScalars store 12#usize) (fun b : body.Body => b.cross) rfl ?_
+  intro v₂ s₂
+  refine ReadsAt.member (wireGroups store) (fun b : body.Body => b.groups) rfl ?_
+  intro v₃ s₃
+  refine ReadsAt.member (wireU16 store) (fun b : body.Body => b.flags) rfl ?_
+  intro v₄ s₄
+  refine ReadsAt.member (wireDigest store) (fun b : body.Body => b.root) rfl ?_
+  intro v₅ s₅
+  refine ReadsAt.member (wireWords store 4#usize) (fun b : body.Body => b.mask) rfl ?_
+  intro v₆ s₆
+  refine ReadsAt.last (wireGetProof storage) (fun b : body.Body => b.proof) rfl ?_
+  intro v₇ s₇
+  apply ReadsAt.finish
+  intro b
+  cases b
+  simp only [true_and,and_assoc,body.Body.mk.injEq,eq_comm]
+
+end
+end v13_kernel

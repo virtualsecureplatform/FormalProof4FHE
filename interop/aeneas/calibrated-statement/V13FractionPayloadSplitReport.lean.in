@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+
+open WhirHonestNativePublic (Trusted)
+
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords) (key : Trusted)
+    (decode : S → clock.Instruction S Q (clock.Request A)) (read : Q → Trusted → S)
+    {state : S} {d out : E} {cuts : Segments} {logs : List (Option Transfers)} {answer : Option S}
+    (path : MeterSegments f endpoint key decode read d state cuts logs answer out)
+local notation "Plain" => (fun q x => clock.dispatch (ArrayResume.callbacks f) endpoint x q)
+local notation "Program" => liftInstruction decode read
+include path in
+theorem MeterSegments.plain :
+    Segmented key decode read Plain d state cuts answer out ∧ cuts.length = logs.length := by
+  induction path with
+  | last run => exact ⟨.last (observeSegment _ _ _ _ _ _ _ _ _ _ _ _ run).1,rfl⟩
+  | more run _ ih =>
+    exact ⟨.more (observeSegment _ _ _ _ _ _ _ _ _ _ _ _ run).1 ih.1,
+      congrArg Nat.succ ih.2⟩
+
+include path in
+theorem MeterSegments.report (cap : segmentFuel cuts ≤ U128.max) :
+    ∃ rows count, payloadHistory f endpoint key Program (segmentFuel cuts) state d = ok rows ∧
+      sumReports logs = ok count ∧ transferUnits count = payloadTotals rows ∧
+      rows.length ≤ segmentFuel cuts ∧ ∀ item ∈ rows, item.bounded := by
+  induction path with
+  | @last s d y z limit r bill run =>
+    obtain ⟨_,rows,tr,sum⟩ := observeSegment _ _ _ _ _ _ _ _ _ _ _ _ run
+    have eq : segmentFuel [(limit,r)] = limit.val := by simp [segmentFuel]
+    rw [eq]
+    refine ⟨rows,bill,tr.history,?_,sum,tr.calls.2.1,tr.bounded⟩
+    exact addNoTraffic bill
+  | @more s d t mid limit r bill cuts logs y out run later ih =>
+    obtain ⟨_,head,tr,part⟩ := observeSegment _ _ _ _ _ _ _ _ _ _ _ _ run
+    have eq : segmentFuel ((limit,r)::cuts) = limit.val + segmentFuel cuts := rfl
+    rw [eq] at cap ⊢
+    obtain ⟨tail,sum,rest,due,count,len,bounded⟩ := ih (by omega)
+    have le : (head++tail).length ≤ limit.val + segmentFuel cuts := by
+      have := tr.calls.2.1
+      rw [List.length_append]
+      omega
+    have good : ∀ item ∈ head++tail, item.bounded :=
+      List.forall_mem_append.mpr ⟨tr.bounded,bounded⟩
+    have bound := transferLimits good
+    rw [U128.max_eq] at cap
+    obtain ⟨report,result,n⟩ := joinPayloads head tail bill sum part count (by omega) (by omega)
+    refine ⟨head++tail,report,tr.continuing rfl rest,?_,n,le,good⟩
+    rw [sumReports,due,bind_tc_ok,result]
+end
+end v13_kernel

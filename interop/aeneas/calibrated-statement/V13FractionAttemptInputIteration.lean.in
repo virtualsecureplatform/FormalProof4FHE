@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+variable (budget : I → OracleLimits) (body : ∀ i, Charged (budget i) (ControlFlow I A))
+    (rank : I → ℕ) {Inv : I → Prop} {start : I} {out : A}
+def ContinueSpec (Inv : I → Prop) (post : A → Prop) : ControlFlow I A → Prop
+  | cont s => Inv s
+  | done y => post y
+
+theorem inputsIteration
+    (less : ∀ i j, (body i).run = ok (cont j) → rank j < rank i)
+    (step : ∀ i, Inv i → InputSpec (body i) limit (ContinueSpec Inv P))
+    (ready : Inv start) (h : loop (fun i => (body i).run) start = ok out) :
+    ∃ log, (∀ xs, loop (variableIteration budget body) (start,xs) = ok (out,xs++log)) ∧
+      peakInput log ≤ limit ∧ P out := by
+  induction n : rank start using Nat.strong_induction_on generalizing start with
+  | h n ih =>
+    rw [loop] at h
+    cases one : (body start).run with
+    | fail e => rw [one] at h; contradiction
+    | div => rw [one] at h; contradiction
+    | ok r =>
+      rw [one] at h
+      obtain ⟨log,recorded,small,holds⟩ := (step start ready).check one
+      cases r with
+      | done val =>
+        cases h
+        refine ⟨log,fun xs => ?_,small,holds⟩
+        rw [loop,variableIteration]
+        simp only [recorded,bind_tc_ok]
+      | cont z =>
+        subst n
+        obtain ⟨after,rest,size,post⟩ :=
+          ih (rank z) (less start z one) holds h rfl
+        refine ⟨log++after,fun xs => ?_,peakJoin small size,post⟩
+        rw [loop,variableIteration]
+        simp only [recorded,bind_tc_ok]
+        rw [rest,List.append_assoc]
+end
+end v13_kernel

@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+theorem miningCommand (a x y : U128)
+    (k : a.val ≤ 68755) (small : x.val < 2^67) (cap : y.val < 2^94) :
+    ∃ i z, a * x = ok i ∧ i + y = ok z ∧ z.val = a.val * x.val + y.val := by
+  have bound := Nat.mul_le_mul k small.le
+  have full := U128.max_eq
+  obtain ⟨i,mul,eq⟩ := paidProduct a x (by omega)
+  obtain ⟨z,add,sum⟩ := workSum i y (by omega)
+  exact ⟨i,z,mul,add,by rw [sum,eq]⟩
+
+theorem miningVolume (a b x y : U128)
+    (k : a.val ≤ 68755) (l : b.val ≤ 93) (small : x.val < 2^67) (cap : y.val < 2^94) :
+    ∃ i j z, a * x = ok i ∧ b * y = ok j ∧ i + j = ok z ∧ z.val = a.val*x.val + b.val*y.val := by
+  have first := Nat.mul_le_mul k small.le
+  have second := Nat.mul_le_mul l cap.le
+  have full := U128.max_eq
+  obtain ⟨i,ma,na⟩ := paidProduct a x (by omega)
+  obtain ⟨j,mb,nb⟩ := paidProduct b y (by omega)
+  obtain ⟨z,add,sum⟩ := workSum i j (by omega)
+  exact ⟨i,j,z,ma,mb,add,by rw [sum,na,nb]⟩
+
+theorem BudgetFits.mining (h : BudgetFits counter) :
+    ∃ report, MiningReport counter retry report := by
+  obtain ⟨a,s,t,add,four,tests,sz,tz,small,cap⟩ := miningCounts counter retry h
+  obtain ⟨c,d,cc,dd,cost⟩ := miningCommand 2#u128 s t (by decide) small cap
+  obtain ⟨i,j,f,ia,jb,ij,inputs⟩ := miningVolume 68755#u128 93#u128 s t
+    (by decide) (by decide) small cap
+  obtain ⟨k,l,g,ka,lb,kl,outputs⟩ := miningVolume 32#u128 64#u128 s t
+    (by decide) (by decide) small cap
+  obtain ⟨u,z,uu,zz,rate⟩ := miningCommand 506#u128 s t (by decide) small cap
+  obtain ⟨g1,g2,g3,g4,g5,g6,g7⟩ := miningConstants
+  refine ⟨⟨s,t,d,f,g,z⟩,?_,sz,tz,cost,inputs,outputs,rate⟩
+  simp only [mining.ServiceWork.mining_bound,lift,bind_tc_ok,nonceLimit,
+    g1,g2,g3,g4,g5,g6,g7,add,four,tests,cc,dd,ia,jb,ij,ka,lb,kl,uu,zz]
+
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {worker : RowWorker} {batch : RowBatch} {kind : Tree}
+    {l : row_access.Layout} {k : ℕ} {leaves : Layer}
+    {matrix : Vec (Vec Goldilocks)} {root ctx : Digest}
+    {seed : merkle.Prefix D} (held : ℕ → Slice U8 → Slice U8)
+    (lengths : ∀ i x, (held i x).val.length = x.val.length)
+local notation "Pass" => MatrixPass ops seed domain ctx (Vec.deref matrix)
+    (row_access.Layout.depth l) (row_access.Layout.rows l) (row_access.Layout.width l)
+    (row_access.Layout.tag l) leaves root k
+
+theorem workerOrdinal {m : Usize} {i : ℕ} (lt : i < m.val) :
+    (workerIndex .Usize i).val = i := by
+  change (BitVec.ofNat _ i).toNat = i
+  rw [BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (lt.trans m.bv.isLt)
+
+/-- The scratch at each invocation may contain arbitrary previous
+bytes of the correct size. A leaf returns only its digest. -/
+def parallelLeaf (ops : ForkOracle D) (child : D) (shape : row_access.Layout)
+    (symbols : Vec (Vec Goldilocks)) (i : ℕ) : Result AuthHash := do
+  let buf ← merkle.scratch shape.rows shape.width
+  let (digest,_) ← merkle.leaf ops fieldWord child symbols.deref shape.width
+    (workerIndex .Usize i) (held i buf.deref)
+  ok digest
+
+def parallelLeaves (ops : ForkOracle D) (child : D) (shape : row_access.Layout)
+    (symbols : Vec (Vec Goldilocks)) :=
+  orderedResults shape.leaves.val (parallelLeaf held ops child shape symbols)
+
+include lengths in
+theorem MatrixPass.seeded (width : l.leaves.val = 2^l.depth.val)
+    (pass : Pass) :
+    ∃ child nodes, merkle.seed seed domain l.tag (baseArray ctx) = ok child ∧
+      parallelLeaves held ops child l matrix = ok nodes ∧ HasLayer l.depth.val leaves nodes := by
+  obtain ⟨buf,init,size⟩ := pass.init
+  obtain ⟨child,make,leaf⟩ := pass.columns
+  refine ⟨child,fracVector (digestRow leaves) pass.depth,make,?_,rfl⟩
+  refine orderedCollect width pass.depth (digestRow leaves) ?_
+  intro i
+  have idx := workerOrdinal (m := l.leaves) (i := i.val) (by rw [width]; exact i.isLt)
+  obtain ⟨out,e,_⟩ := leaf (workerIndex .Usize i.val) (by rw [idx]; exact i.isLt)
+    (held i.val buf.deref) ((lengths _ _).trans size)
+  simp only [parallelLeaf,init,bind_tc_ok,e,idx,digestRow]
+end
+end v13_kernel

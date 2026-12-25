@@ -1,0 +1,27 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (forkLaw : ForkSpec fork d w)
+    (readLaw : ChallengeSpec sha d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem StreamSpec.scalarGame : live_scalar live d = live_scalar gameXof w := by
+  funext input desc label fuel
+  unfold live_scalar
+  apply stepEq
+  intro v _
+  apply stepEq
+  intro pending _
+  generalize Array.make 34#usize _ _ = tag
+  obtain ⟨s,run,track⟩ := streamLaw.start pending.deref tag
+  simp only [gameXof,run,bind_tc_ok]
+  exact streamLaw.loopGame track label fuel pending _ _ _ (Nat.zero_le _)
+
+end
+end v13_kernel

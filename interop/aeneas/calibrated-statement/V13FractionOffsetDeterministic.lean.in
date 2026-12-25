@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+theorem MeasuredStep.deterministic {t : U128} {v : ServiceWork} {a : Fin n → Cell}
+    (e : Receipt n) (first : MeasuredStep world key small pads d d' b r w u e)
+    (second : MeasuredStep world key small pads d a b t w v e) :
+    r = t ∧ u = v ∧ d' = a := by
+  cases e with
+  | localStep | publicKey =>
+    obtain ⟨rfl,rfl,rfl⟩ := first
+    exact ⟨second.1,second.2.2,second.2.1⟩
+  | read msg off len data =>
+    obtain ⟨rfl,x⟩ := first
+    obtain ⟨same,y⟩ := second
+    have h := x.deterministic y
+    exact ⟨h.1,h.2,same⟩
+  | register k p rep =>
+    exact BilledCmd.deterministic world key (Q := Empty) Empty.elim small pads k d d'
+      (.Register p) rep first second
+  | submit k q rep _ =>
+    exact BilledCmd.deterministic world key (Q := Unit) (fun _ => q) small pads k d d'
+      (.Submit ()) rep first second
+
+theorem MeasuredReplay.deterministic {t : U128} {v : ServiceWork} {a : Fin n → Cell}
+    (l : List (Receipt n)) (first : MeasuredReplay world key small pads b w d l r u d')
+    (second : MeasuredReplay world key small pads b w d l t v a) :
+    r = t ∧ u = v ∧ d' = a := by
+  induction l generalizing b w d with
+  | nil =>
+    obtain ⟨rfl,rfl,rfl⟩ := first
+    exact second
+  | cons e l ih =>
+    obtain ⟨z,next,db,call,tail⟩ := first
+    obtain ⟨z',next',db',run,rest⟩ := second
+    obtain ⟨rfl,rfl,rfl⟩ := MeasuredStep.deterministic world key small pads d db e call run
+    exact ih _ tail rest
+
+end
+end v13_kernel

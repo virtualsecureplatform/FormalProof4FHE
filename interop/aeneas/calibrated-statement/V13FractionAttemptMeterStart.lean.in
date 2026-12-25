@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (a : ActiveRows) (v : RecordedGate)
+def beginGateLimit := unitLimit .child + unitLimit .scalar
+
+def chargedStart : Charged beginGateLimit (Option (RecordedClaims × LinearWords)) :=
+  let v := a.data
+  (chargedGateChild eng.fork eng.domain v.pre a.finish (gameFrames profile)).step fun child =>
+    .tryThen (groupedColumns v.l.groups v.r.groups v.l.delta v.r.delta tmp.blind tmp.switch)
+      fun (br,ks) =>
+      .after (lanes.lookup_claims (a.words 1) (a.words 2) br ks) fun pair =>
+        let bl := shortPair pair 0
+        let dr := shortPair pair 1
+        (chargedGateLinear eng.live eng.domain eng.desc 9#usize (by exact Nat.le_refl 9)
+          child bl dr).inspectLast (ok none) fun receipt =>
+            ok (some (⟨a,br,ks,bl,dr⟩,receipt))
+
+theorem chargedStartRun :
+    (chargedStart tmp eng a).run = eng.startWith tmp a := by
+  simp only [chargedStart,WhirDriver.startWith,Charged.after,Charged.step,Charged.tryThen,
+    Charged.reserve,Charged.inspectLast,Charged.endWith,Charged.liftRun,
+    chargedGateChildRun,chargedGateLinearRun eng.live eng.domain eng.desc 9#usize
+      (by exact Nat.le_refl 9)]
+  apply stepEq
+  intro child _
+  apply stepEq
+  rintro (_|⟨br,ks⟩) _
+  · rfl
+  apply stepEq
+  intro pair _
+  apply stepEq
+  rintro (_|receipt) _ <;> rfl
+
+def chargedBeginGate : Charged beginGateLimit (Option RecordedGate) :=
+  (chargedStart tmp eng a).inspectLast (ok none) firstClaim
+
+theorem chargedBeginGateRun :
+    (chargedBeginGate tmp eng a).run = eng.beginWith tmp a := by
+  simp only [chargedBeginGate,WhirDriver.beginWith,Charged.inspectLast,Charged.endWith,
+    Charged.step,Charged.reserve,Charged.liftRun,chargedStartRun]
+  apply stepEq
+  rintro (_|x) _ <;> rfl
+
+def chargedProveGate : Charged proveGateLimit (Option (RecordedClaims × GatePackage)) :=
+  let a := v.claims.installed
+  (chargedInstalledRounds eng.live eng.domain eng.desc v.first v.linear.1 v.linear.2.2
+    (a.words 0) a.gs.deref (a.words 3) tmp.equality tmp.core).inspectLast (ok none)
+    fun out => ok (some (v.claims,⟨v.linear.2.1,v.column,out⟩))
+
+theorem chargedProveGateRun :
+    (chargedProveGate tmp eng v).run = eng.proveWith tmp v := by
+  simp only [chargedProveGate,WhirDriver.proveWith,Charged.inspectLast,Charged.endWith,
+    Charged.step,Charged.reserve,Charged.liftRun,chargedInstalledRoundsRun]
+  apply stepEq
+  rintro (_|x) _ <;> rfl
+end
+end v13_kernel

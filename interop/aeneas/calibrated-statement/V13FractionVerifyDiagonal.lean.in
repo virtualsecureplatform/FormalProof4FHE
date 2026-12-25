@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+def gateFormula (g rho e y a b c d initial current offset left right : K) :=
+  let eval := (current-e*(a*b-(c-d))) * rho⁻¹
+  let sum := initial * rho⁻¹
+  g * (g * (g * (g * (g * sum + eval) + d) + (b-right)) + (a-left)) + (0-(offset+y))
+
+set_option maxHeartbeats 95000 in
+theorem diagonalFormula (g rho e : K) (y : Four) (s : Square) (initial current : K)
+    (c : QuadCells) :
+    lanes.opening.gate_diagonal (bankCell g) (bankCell rho) (bankCell e) y s
+      (bankCell initial) (bankCell current) c =
+    ok (bankCell (gateFormula g rho e (fromColumn y)
+      (fromColumn (item4 s 0)) (fromColumn (item4 s 1))
+      (fromColumn (item4 s 2)) (fromColumn (item4 s 3))
+      initial current (fromColumn (quadCell c 0))
+      (fromColumn (quadCell c 1)) (fromColumn (quadCell c 2)))) := by
+  simp only [lanes.opening.gate_diagonal,verifierInverse,bind_tc_ok,
+    read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,
+    quadAccess _ 0#usize 0 rfl,quadAccess _ 1#usize 1 rfl,quadAccess _ 2#usize 2 rfl,
+    lanes.opening.weighted,gateProductExact,rawDifference,gateAddExact,
+    decodeGateWord,emitZero,add_zero,gateFormula]
+
+theorem matchesGateFormula {n : ℕ} (book : Book n) (t : End) (lin g : K) :
+    gateFormula g t.rho t.eqRZ t.y (t.sent 0) (t.sent 1) (t.sent 2) (t.sent 3)
+      t.initial t.current ((book.bind 0 0).constant lin) t.publicA t.publicB =
+    combine ((t.bind 0 0).claim0 (book.bind 0 0) lin) g := by
+  simp only [combine,Fin.sum_univ_succ,Fin.val_zero,Fin.val_succ,
+    WhirAuxLinear.Terminal.claim0,WhirAuxLinear.Terminal.sentMask,End.bind,gateFormula,
+    Matrix.cons_val_zero,Matrix.cons_val_succ]
+  ring
+
+end
+end v13_kernel

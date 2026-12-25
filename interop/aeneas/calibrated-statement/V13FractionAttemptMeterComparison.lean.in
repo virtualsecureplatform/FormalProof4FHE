@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+def chargedComparison :
+    Charged (branchDraws rot) (Option ProvenComparison) :=
+  (chargedRead e cap rot pre).inspect (ok none) fun start =>
+    let (c,pairs,gs) := start
+    (chargedTop aux e cap fit readers tr rot c gs).inspect (ok none) fun checked =>
+      let (z,x,rho) := checked.layers
+      Charged.tryThen (deliverTerminal aux tr stageRead x rho) fun last =>
+        let (values,stage) := last
+        (chargedComparisonEnd aux e cap z.cursor s values).inspectLast (ok none) fun t =>
+          let (frame,delta,finish) := t
+          ok (some ⟨⟨finish,pairs,gs,checked.top,frame,delta,z.writer.first,
+            z.writer.zk,z.writer.layers,stage⟩,checked.head⟩)
+
+theorem chargedComparisonRun :
+    (chargedComparison aux e cap fit readers tr rot pre stageRead).run =
+      runComparison aux e fit readers tr rot stageRead pre := by
+  simp only [chargedComparison,Charged.inspect,Charged.optionAt,Charged.tryThen,
+    Charged.after,Charged.step,Charged.liftRun,Charged.reserve,Charged.endWith,
+    Charged.inspectLast,chargedReadRun,chargedTopRun,runComparison]
+  apply stepEq
+  rintro (_|⟨c,pairs,gs⟩) _
+  · rfl
+  apply stepEq
+  rintro (_|first) _
+  · rfl
+  apply stepEq
+  rintro (_|⟨values,x⟩) _
+  · rfl
+  simp only [chargedComparisonEndRun]
+  apply stepEq
+  rintro (_|⟨_,_,_⟩) _ <;> rfl
+
+end
+end v13_kernel

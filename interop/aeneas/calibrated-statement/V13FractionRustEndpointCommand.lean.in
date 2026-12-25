@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (f : Resumption A S) (req : clock.Request A)
+local notation "Endpoint" => ServiceConfig.endpoint c ops port
+local notation "Dispatch" => clock.dispatch (Resumption.callbacks f) Endpoint service
+theorem ServiceConfig.dispatchCommand (cmd : PublicCall) (valid : cmd.available) :
+    (do
+      let (reply,d) ← c.rustCommand ops service slot cmd
+      match reply with
+      | none => ok (none,d)
+      | some r => do
+        let t ← f.callbacks.response tag r
+        ok (some t,d)) =
+      c.directStep ops (.remote (.execute slot cmd valid (f.response tag))) service port := by
+  simp only [rustCommand,directStep,Prepared.impl.entries,bind_tc_ok,directClient]
+  cases c.directCall ops slot cmd service.cache.entries.deref service.client with
+  | ok z =>
+    obtain ⟨r,_⟩ := z
+    cases r <;> rfl
+  | fail | div => rfl
+
+theorem ServiceConfig.dispatchExecute
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (valid : (PublicCall.typed cmd).available) :
+    Dispatch (.Execute tag slot cmd) =
+      c.directStep ops (.remote (.execute slot (.typed cmd) valid (f.response tag))) service port := by
+  refine Eq.trans ?_ (c.dispatchCommand ops port service tag slot f _ valid)
+  simp only [clock.dispatch,endpoint]
+  refine congrArg₂ Bind.bind rfl ?_
+  funext z
+  rcases z with ⟨_|_,_⟩ <;> rfl
+
+theorem ServiceConfig.dispatchSubmit (x : retained.Pair) (y : retained.ClaimedOutput)
+    (v : Vec U8) :
+    Dispatch (.Submit tag slot x y v) =
+      c.directStep ops (.remote (.execute slot (.bytes ⟨x,y,v.deref⟩) trivial (f.response tag)))
+        service port := by
+  refine Eq.trans ?_ (c.dispatchCommand ops port service tag slot f (.bytes ⟨x,y,v.deref⟩) trivial)
+  simp only [clock.dispatch,endpoint]
+  refine congrArg₂ Bind.bind rfl ?_
+  funext z
+  rcases z with ⟨_|_,_⟩ <;> rfl
+end
+end v13_kernel

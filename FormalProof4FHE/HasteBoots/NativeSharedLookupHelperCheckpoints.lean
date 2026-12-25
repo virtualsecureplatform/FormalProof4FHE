@@ -114,7 +114,6 @@ def program (ctx : Context count) (reader : NativeCheckpointProgram.Reader) (tag
   NativeCheckpointBoundary.program reader ctx.lookup (selected ctx tag) ctx.tail
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
-variable [SampleableType Digest]
 
 theorem native_replay (ctx : Context count) (reader : NativeCheckpointProgram.Reader) (tag : Fin ctx.roots.val.length → Cfg)
     (dummy : Digest) (shape : Cfg → Skeleton)

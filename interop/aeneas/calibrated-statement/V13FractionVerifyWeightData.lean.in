@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirMultiplicity (Registration vector)
+open WhirBatchBridge (Data)
+open WhirInstanceFrame (weights)
+variable (beta : K) (d : Data) (br ks : Registration)
+local notation "W0" => WhirBatchBridge.Data.weights d 0
+local notation "W3" => WhirBatchBridge.Data.weights d 3
+local notation "LeftV" => shortWeights br 1534#usize
+local notation "RightV" => shortWeights ks 255#usize
+
+theorem verifyWeightData (hl : br.length = 1534) (hr : ks.length = 255)
+    (h1 : d.weights 1 = vector br 1) (h2 : d.weights 2 = vector ks 2) :
+    lanes.opening.public_weights (bankCell beta) (lookupWeights W0) LeftV RightV
+      (lookupWeights W3) = ok (lookupWeights (weights d beta)) := by
+  have vec : (![W0,vector br 1,vector ks 2,W3] : Fin 4 → ℕ → K) = d.weights := by
+    rw [← h1,← h2]
+    funext j
+    fin_cases j <;> rfl
+  have same : combinedAt beta W0 br ks W3 = weights d beta := by
+    funext j
+    unfold combinedAt weights
+    rw [vec]
+  rw [← same]
+  exact (publicWeights beta W0 br ks W3 hl hr).run
+
+end
+end v13_kernel

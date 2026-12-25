@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+theorem childOutputSize (run : detached_child fork domain parent frames = ok out) :
+    out.val.length = C.val + 1367 := by
+  unfold detached_child at run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨seed,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨body,h₁,run⟩ := (returnedBind ..).mp run
+  obtain ⟨child,h₂,run⟩ := (returnedBind ..).mp run
+  obtain ⟨pending,h₃,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨⟩,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨prior,h₄,run⟩ := (returnedBind ..).mp run
+  rw [returnedEmitSize run,returnedEmitSize h₄,returnedEmitSize h₃,returnedEmitSize h₂,
+    returnedEmitSize h₁]
+  change 0 + C.val + 64 + 1182 + 57 + 64 = _
+  omega
+
+theorem inputChild {limit : ℕ} (small : parent.val.length ≤ limit) :
+    InputSpec (chargedChild fork domain parent frames) limit
+      (fun v => v.val.length = C.val + 1367) := by
+  unfold chargedChild
+  apply InputSpec.mark
+  intro v h
+  exact ⟨small,childOutputSize fork domain parent frames h⟩
+end
+end v13_kernel

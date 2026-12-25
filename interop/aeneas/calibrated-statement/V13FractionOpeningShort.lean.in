@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirStageWeights (blind)
+open WhirMultiplicity (Registration vector)
+open WhirInstanceFrame (weighted)
+open WhirSharedSumcheck (dot)
+open WhirNativeFractionShortWeight (pad blindBasis gap)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem openingMul (a b c : K) :
+    lanes.gate_product (bankCell a) (bankCell b) (bankCell c) = ok (bankCell (a*b+c)) := by
+  rw [gateProductExact,decodeGateWord,decodeGateWord,decodeGateWord]
+
+theorem openingUnit (i j : Usize) (lo : j.val ≤ i.val) (hi : i.val < j.val + 4) :
+    ∃ k, i - j = ok k ∧
+      Array.update (Array.repeat 4#usize 0#u64) k 1#u64 =
+        ok (bankCell (basis ⟨i.val-j.val,by omega⟩)) := by
+  obtain ⟨k,run,hk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := j) lo)
+  change k.val = i.val-j.val at hk
+  refine ⟨k,run,?_⟩
+  rw [packUnit k (by omega)]
+  congr 3
+  exact Fin.ext hk
+
+theorem openingShort (acc p : K) (r : Registration) (s : Fin 4) (n off i : Usize)
+    (len : n.val = r.length) (slot : off.val = blind s)
+    (sep : n.val + 4 ≤ off.val) (bound : off.val + 4 ≤ 32768) :
+    lanes.opening.add_short (bankCell acc) (bankCell p) (shortWeights r n) off i =
+      ok (bankCell (p * vector r s i.val + acc)) := by
+  unfold lanes.opening.add_short
+  by_cases small : i < n
+  · have lt : i.val < r.length := len ▸ (show i.val < n.val from small)
+    rw [ite_eq_left small,multShortRead r n i small lt,bind_tc_ok,openingMul]
+    rw [WhirMultiplicity.entry r s ⟨i.val,lt⟩]
+  have le : n.val ≤ i.val := Nat.le_of_not_gt small
+  obtain ⟨a,ha,va⟩ := fracOffset n 4#usize (by change n.val + 4 ≤ _; omega)
+  change a.val = n.val + 4 at va
+  rw [ite_eq_right small,ha,bind_tc_ok]
+  by_cases prior : i < a
+  · have limit : i.val < n.val + 4 := by rw [← va]; exact prior
+    obtain ⟨k,sub,unit⟩ := openingUnit i n le limit
+    simp only [ite_eq_left prior,sub,bind_tc_ok,unit,openingMul,
+      pad r s i.val (by omega) (by omega) (by omega)]
+    congr 5
+    exact Fin.ext (congrArg (i.val - ·) len)
+  have hi : n.val + 4 ≤ i.val := by rw [← va]; exact Nat.le_of_not_gt prior
+  rw [ite_eq_right prior]
+  by_cases after : off ≤ i
+  · have lo : off.val ≤ i.val := after
+    obtain ⟨a',ha',va'⟩ := fracOffset off 4#usize bound
+    change a'.val = off.val + 4 at va'
+    rw [ite_eq_left after,ha',bind_tc_ok]
+    by_cases last : i < a'
+    · have limit : i.val < off.val + 4 := by rw [← va']; exact last
+      obtain ⟨k,sub,unit⟩ := openingUnit i off lo limit
+      simp only [ite_eq_left last,sub,bind_tc_ok,unit,openingMul,
+        blindBasis r s i.val (by omega) (by omega)]
+      congr 5
+      exact Fin.ext (congrArg (i.val - ·) slot)
+    have past : a'.val ≤ i.val := Nat.le_of_not_gt last
+    rw [ite_eq_right last,gap r s i.val (by omega) (by omega),mul_zero,zero_add]
+  · have lt : i.val < off.val := Nat.lt_of_not_le after
+    rw [ite_eq_right after,gap r s i.val (by omega) (by omega),mul_zero,zero_add]
+
+end
+end v13_kernel

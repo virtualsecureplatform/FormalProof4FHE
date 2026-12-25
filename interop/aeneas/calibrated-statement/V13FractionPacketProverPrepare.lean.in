@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (convert : D → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type}
+    {src : Installer T P D Q V} {dst : Installer T P X Q V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R P X Q V}
+    (k : K) (seed : R) (bank : Slice R) (p : P) (d : D)
+theorem PacketInstaller.prepare (h : PacketInstaller convert src dst) :
+    control.prepare dst account (packetTable convert slots) entries j prover =
+      control.prepare src account slots entries j prover := by
+  simp only [control.prepare]
+  split
+  · rfl
+  split
+  · rfl
+  refine congrArg₂ Bind.bind rfl ?_
+  funext current
+  rcases current with ⟨entry,save⟩
+  split
+  · rfl
+  refine carryThrough (installedPacket convert j slots) ?_
+  rintro (_|⟨i,p,s,d⟩)
+  · rfl
+  simp only [packetEntry,Option.map_some,h prover i p s d]
+
+theorem PacketInstaller.install (h : PacketInstaller convert src dst) :
+    retry.install dst account (packetTable convert slots) entries j policy prover =
+      retry.install src account slots entries j policy prover := by
+  cases policy with
+  | none =>
+    simp only [retry.install]
+    rw [h.prepare convert j slots account entries prover]
+  | some limit =>
+    have bound := h.capped
+    simp only [retry.install,core.mem.replace]
+    rw [bound.prepare convert j slots account entries ⟨limit.used,limit.remaining,prover⟩]
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+/-- Every output buffer of the required length gives the same
+classical answer after discarding the extra prefix. -/
+def OffsetRead (x : World) (b r : U128) (w u : ServiceWork)
+    (msg : Input) (off len : ℕ) (data : Input) :=
+  ∃ src : Slice U8, octets src.val = msg ∧
+    (∃ buf : Slice U8, buf.len.val = skipBytes off len + len) ∧
+    ∀ buf : Slice U8, buf.len.val = skipBytes off len + len →
+      ∃ dst, control.query rawService x ⟨b,false,w⟩ src buf = ok (true,⟨r,false,u⟩,dst) ∧
+        dst.len = buf.len ∧ (octets dst.val).drop off = data
+
+theorem offsetRead (before : FundedPrefix cap b w) (paid : read b = ok (some r))
+    (cost : r.val + 2 = b.val) (hx : msg.length ≤ Usize.max)
+    (fits : skipBytes off len + len ≤ Usize.max) (answer : data = bytes x msg off len) :
+    ∃ next, OffsetRead x b r w next msg off len data ∧ FundedPrefix cap r next ∧
+      MeterChange w next 1 2 (msg.length + len + skipBytes off len) := by
+  let src := offsetInput msg hx
+  let tmp := offsetScratch _ fits
+  have repr : octets src.val = msg := inspectedOctets msg hx
+  obtain ⟨m,n⟩ := offsetLength hx _ fits
+  obtain ⟨v,call,ready,eq⟩ := before.canPay (r := r) (.read src.len tmp.len) cost
+  refine ⟨v,⟨src,repr,⟨tmp,n⟩,?_⟩,ready,?_⟩
+  · intro buf size
+    have same : tmp.len = buf.len := UScalar.eq_of_val_eq (n.trans size.symm)
+    rw [PaidCall.update,same] at call
+    refine ⟨_,controlPaidQuery b r w src buf x paid v call,?_,?_⟩
+    · exact UScalar.eq_of_val_eq (destinationLength ..)
+    rw [destinationBytes,repr,answer,← prefixPart x msg off len]
+    exact congrArg (fun k => (bytes x msg 0 k).drop off) size
+  have paid := MeterChange.paid _ eq
+  change MeterChange w v 1 2 (src.len.val + tmp.len.val) at paid
+  rw [show src.len.val = msg.length from m,show tmp.len.val = _ from n] at paid
+  rwa [show msg.length + len + skipBytes off len =
+    msg.length + (skipBytes off len + len) by omega]
+
+end
+end v13_kernel

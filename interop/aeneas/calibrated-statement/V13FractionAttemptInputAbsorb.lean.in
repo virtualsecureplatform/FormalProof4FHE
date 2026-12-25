@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem returnedAbsorbSize {n : Usize} {kind : U8} {x y : Vec U8}
+    {l : Array U8 L} {data : Array U8 n}
+    (eq : whir_absorb x kind l data = ok y) :
+    y.val.length = x.val.length + 17 + L.val + n.val := by
+  simp only [whir_absorb,lift,bind_tc_ok] at eq
+  obtain ⟨p,h₁,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨q,h₂,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨r,h₃,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨s,h₄,eq⟩ := (returnedBind ..).mp eq
+  rw [returnedEmitSize eq,returnedEmitSize h₄,returnedEmitSize h₃,returnedEmitSize h₂,
+    returnedEmitSize h₁]
+  change x.val.length + 1 + 8 + L.val + 8 + n.val = _
+  omega
+
+theorem returnedWhirSize {n : Usize} {x y : Vec U8} {l : Array U8 L} {data : Array U8 n}
+    (eq : whir_bytes n eng.challenge eng.domain x l = ok (y,data)) :
+    y.val.length = x.val.length + 42 + 2*L.val + n.val := by
+  simp only [whir_bytes,lift,bind_tc_ok] at eq
+  obtain ⟨pending,s,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨bytes,_,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨buf,t,eq⟩ := (returnedBind ..).mp eq
+  cases eq
+  rw [returnedAbsorbSize t,returnedAbsorbSize s]
+  change x.val.length + 17 + L.val + 8 + 17 + L.val + n.val = _
+  omega
+end
+end v13_kernel

@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Installer Capped)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V : Type} (small : n ≤ Usize.max) (used : Fin n → Bool)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+    (maker : Installer T P D Q V) (pair : P) (salt : Bytes32) (packet : D)
+    (left : U64) (state after : T) (result : Option (Q × V))
+local notation "Flags" => fracVector used small
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+
+def limited := Capped.Insts.V13_kernelControlInstaller maker
+
+def tickets : Capped T := ⟨Flags,left,state⟩
+
+include hi in
+theorem ticketIndex :
+    UScalar.cast UScalarTy.U64 Pos = idx ∧ ¬Pos ≥ (Flags).len ∧
+    Vec.index_usize Flags Pos = ok (used i) ∧
+    Vec.index_mut_usize Flags Pos = ok (used i,Vec.set Flags Pos) := by
+  have pos := bankPosition small i idx hi
+  refine ⟨?_,?_,fracVecIndex Flags Pos ?_⟩
+  · apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq,pos,← hi]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  · change ¬(Pos).val ≥ (Flags).val.length
+    rw [fracVectorLength,pos]
+    exact Nat.not_le.mpr i.isLt
+  · rw [pos]
+    simp [fracVector]
+
+include hi in
+theorem ticketSet :
+    Vec.set Flags Pos true = fracVector (Function.update used i true) small := by
+  apply Subtype.ext
+  change (List.ofFn used).set (Pos).val true = List.ofFn (Function.update used i true)
+  rw [bankPosition small i idx hi]
+  apply List.ext_getElem
+  · simp
+  · intro j h h'
+    rw [List.getElem_set,List.getElem_ofFn,List.getElem_ofFn]
+    split
+    next eq => subst j; rw [Function.update_self]
+    next ne => rw [Function.update_of_ne (by intro e; exact ne (congrArg Fin.val e.symm))]
+
+end
+end v13_kernel

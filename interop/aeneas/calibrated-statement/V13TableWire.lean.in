@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Table group items accepts)
+open WhirMultiplicity (Registration)
+
+structure TableSource (n : ℕ) extends TableData n where
+  draws : Slice Four
+  ready : (draws.val.map fromColumn).find? (accepts table) ≠ none
+
+def TableSource.z {n : ℕ} (s : TableSource n) :=
+  bankCell (((s.draws.val.map fromColumn).find? (accepts s.table)).getD 0)
+
+theorem TableSource.picked {n : ℕ} (s : TableSource n) :
+    (s.draws.val.map fromColumn).find? (accepts s.table) = some (fromColumn s.z) := by
+  rw [TableSource.z,decodeGateWord]
+  cases h : (s.draws.val.map fromColumn).find? (accepts s.table) with
+  | none => exact (s.ready h).elim
+  | some => rfl
+
+def tableOutput {n : ℕ} (s : TableSource n) := shiftOutput s.toTableData s.z
+
+theorem tableOutputExact {n : ℕ} (s : TableSource n) (width : n ≤ Usize.max) :
+    lanes.LookupGroup.from_table s.start s.rows s.y s.z = ok (some (tableOutput s)) ∧
+    TableSteps s.rows s.y s.z (Vec.with_capacity _ (Slice.len s.rows)) 0#usize
+      (tableOutput s).denominators s.table.rows (s.rows.val.map tableWidth).sum :=
+  shiftOutputExact s.toTableData s.z width
+
+variable (r : Registration)
+structure TableBatch where
+  source : Fin r.count → TableSource r.length
+  registered : ∀ i, r.groups i = group (source i).table (fromColumn (source i).z)
+  count : r.count ≤ Usize.max
+  space : (items r).length ≤ Usize.max
+
+def tableGroups (a : TableBatch r) : LookupGroups :=
+  ⟨List.ofFn (fun i => tableOutput (a.source i)),by rw [List.length_ofFn]; exact a.count⟩
+
+theorem tableGroupsExact (a : TableBatch r) (width : r.length ≤ Usize.max)
+    (d : Four) (delta : fromColumn d = r.delta) :
+    GroupsMatch r (tableGroups r a) d ∧ WhirLookupWeights.build r ≠ none := by
+  constructor
+  · refine ⟨delta,by simp only [tableGroups,List.length_ofFn],width,a.space,?_⟩
+    intro g lt
+    have hg : g < r.count := by simpa only [tableGroups,List.length_ofFn] using lt
+    let i : Fin r.count := ⟨g,hg⟩
+    let s := a.source i
+    have val : (tableGroups r a).val[g] = tableOutput s := by
+      simp only [tableGroups,List.getElem_ofFn]; rfl
+    dsimp only
+    rw [val,a.registered]
+    change s.start.val = s.table.start ∧ (s.rows.val.map (tableDen s.y s.z)).length = s.table.rows ∧ _
+    refine ⟨s.origin,by rw [List.length_map,s.size],?_⟩
+    intro j h
+    change j.val < (s.rows.val.map (tableDen s.y s.z)).length at h
+    rw [List.length_map] at h
+    change fromColumn ((s.rows.val.map (tableDen s.y s.z))[j.val]'(by rw [List.length_map]; exact h)) =
+      WhirLookupWeights.row s.table.y 1 (fromColumn s.z) (s.table.data j)
+    rw [List.getElem_map,tableDen,decodeGateWord,s.challenge,s.data j h]
+  · intro bad
+    obtain ⟨i,j,h⟩ := (WhirLookupWeights.rejected r).mp bad
+    have nz : ∀ j, (r.groups i).denom j ≠ 0 := by
+      rw [a.registered]
+      exact (WhirLookupWeights.selected _ (a.source i).picked).2
+    exact nz j h
+
+def ShiftBuilt {n : ℕ} (s : TableSource n) : Prop :=
+  ∃ j : Usize, j.val = shiftTrials s.table (s.draws.val.map fromColumn) ∧
+    j.val ≤ s.draws.val.length ∧
+    lanes.LookupGroup.select s.start s.rows s.y s.draws = ok (some (j,s.z,tableOutput s)) ∧
+    ShiftPath s.toTableData s.draws 0#usize (some (j,s.z,tableOutput s)) j.val
+
+theorem shiftBuiltExact {n : ℕ} (s : TableSource n) (width : n ≤ Usize.max) :
+    ShiftBuilt s := by
+  obtain ⟨j,hj,fit,run,path⟩ := lookupSelectExact s.toTableData s.draws width
+  have eq : shiftAnswer s.toTableData j (s.draws.val.map fromColumn) =
+      some (j,s.z,tableOutput s) := by
+    have canon : bankCell (fromColumn s.z) = s.z := by rw [TableSource.z,decodeGateWord]
+    rw [shiftAnswer,s.picked,Option.map_some,canon]
+    rfl
+  rw [eq] at run path
+  exact ⟨j,hj,fit,run,path⟩
+
+def TablesBuilt (a : TableBatch r) : Prop :=
+  ∀ i, let s := a.source i
+       ShiftBuilt s ∧
+       lanes.LookupGroup.from_table s.start s.rows s.y s.z = ok (some (tableOutput s)) ∧
+       TableSteps s.rows s.y s.z (Vec.with_capacity _ (Slice.len s.rows)) 0#usize
+         (tableOutput s).denominators s.table.rows (s.rows.val.map tableWidth).sum
+
+theorem tablesBuiltExact (a : TableBatch r) (width : r.length ≤ Usize.max) :
+    TablesBuilt r a := fun i =>
+      ⟨shiftBuiltExact (a.source i) width,tableOutputExact (a.source i) width⟩
+
+end
+end v13_kernel

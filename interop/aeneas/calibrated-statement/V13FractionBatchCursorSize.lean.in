@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+theorem batchRecordSize : batch_client.PAIR_BYTES = ok 11664#usize := by
+  unfold batch_client.PAIR_BYTES
+  obtain ⟨v,run,val⟩ := WP.spec_imp_exists
+    (UScalar.mul_spec (x := 8#usize) (y := 1458#usize) (by scalar_tac))
+  rw [run,UScalar.eq_of_val_eq (show v.val = (11664#usize).val from val)]
+
+def batchWidth (data : Slice U8) :=
+  if data.val.length % 11664 = 0 then sizeOption (data.val.length / 11664) else none
+
+theorem batchWidthExact : batch_client.width data = ok (batchWidth data) := by
+  obtain ⟨r,rem,m⟩ := WP.spec_imp_exists
+    (UScalar.rem_spec data.len (y := 11664#usize) (by decide))
+  obtain ⟨q,div,d⟩ := UScalar.div_spec data.len (y := 11664#usize) (by decide)
+  change r.val = data.val.length % 11664 at m
+  change q.val = data.val.length / 11664 at d
+  have zero : r = 0#usize ↔ data.val.length % 11664 = 0 := by
+    rw [← m]
+    exact ⟨fun eq => congrArg UScalar.val eq,fun eq => UScalar.eq_of_val_eq eq⟩
+  simp only [batch_client.width,batchRecordSize,bind_tc_ok,rem,zero,batchWidth]
+  split
+  · rw [div,bind_tc_ok,(sizeOptionEq _ _).mpr d.symm]
+  rfl
+
+theorem batchWidthSome (count : Usize) :
+    batch_client.width data = ok (some count) ↔ data.val.length = 11664 * count.val := by
+  rw [batchWidthExact,batchWidth,Result.ok.injEq]
+  split
+  · rw [sizeOptionEq]
+    omega
+  next h =>
+    simp only [reduceCtorEq,false_iff]
+    intro eq
+    rw [eq,Nat.mul_mod_right] at h
+    contradiction
+end
+end v13_kernel

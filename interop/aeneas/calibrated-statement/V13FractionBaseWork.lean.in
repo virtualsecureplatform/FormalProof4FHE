@@ -1,0 +1,118 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+open WhirNativeFractionRootMeter (meter)
+
+/-- Each tree commits a canonical input bank with its own transform
+backend. Charge the actual number of visited butterfly slots. -/
+def BaseTransforms (backend : Row → FFTBackend) (rows : Rows) : Prop :=
+  ∃ slots : Row → ℕ,
+    (∀ r, runRow (backend r) 15 17 (by decide) (by decide) (rows r) =
+      ok (fftCell 15 17 (rows r),slots r)) ∧
+    (∑ r, slots r) ≤ 4456448 ∧ 4 * differences 32768 15 1 = 983040
+
+theorem baseTransforms (backend : Row → FFTBackend) (rows : Rows) :
+    BaseTransforms backend rows := by
+  have h (r : Row) := runRowExact (backend r) 15 17 (by decide) (by decide) (rows r)
+  choose slots run cap using h
+  refine ⟨slots,run,?_,by decide +kernel⟩
+  calc
+    _ ≤ ∑ _ : Row, denseSlots 17 := Finset.sum_le_sum fun i _ => cap i
+    _ = 4456448 := by
+      rw [Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+      decide +kernel
+
+def baseArray (d : Digest) : Array U8 64#usize :=
+  ⟨(List.ofFn d).map replayByte,by rw [List.length_map,List.length_ofFn]; rfl⟩
+
+theorem baseArrayExact (d : Digest) : octets (baseArray d).val = List.ofFn d := by
+  simp only [octets,baseArray,List.map_map]
+  exact List.map_id _
+
+def baseRows : Rows := sources C A0 (v 0) (BR A0) (KS A0)
+local notation "P" => baseStart t p a b bd v
+
+structure BaseMeter : Prop where
+  issued : value P w = Inputs
+  commands : cost P w = 262140
+  sent : meter w id P = 33291752
+  received : meter w (fun _ => 64) P = 16776960
+  blocks : meter w (fun n => 1+(42+n)/136) P = 524280
+  transforms : BaseTransforms fft (baseRows t p a b bd v w fft)
+
+theorem baseMeter : BaseMeter t p a b bd v w fft := by
+  obtain ⟨read,bill⟩ := baseSchedule w fft C (v 0) BR KS
+  refine ⟨?_,?_,?_,?_,?_,baseTransforms _ _⟩ <;> rw [baseRoute]
+  · exact read
+  · exact bill
+  · exact WhirNativeFractionRootCost.bytes _ _ _ _
+  · exact WhirNativeFractionRootCost.output _ _ _ _
+  · exact WhirNativeFractionRootCost.padded _ _ _ _
+
+end
+end v13_kernel

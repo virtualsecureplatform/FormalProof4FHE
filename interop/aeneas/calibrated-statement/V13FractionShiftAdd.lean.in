@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+variable (p : K) (d : ℕ)
+
+def addWeightBody (u : PackedWords × Usize) :=
+  lanes.opening.add_weights_loop.body n u.1 u.2
+
+structure AddingWeights (v : PackedWords) (i : ℕ) : Prop where
+  fresh : sumCells v (fun j => f j + a j) i
+  old : portion v f 0 i n.val
+  scratch : portion v a 8192 0 n.val
+
+include small in
+theorem addWeightStep (v : PackedWords) (i : Usize) (lt : i.val < n.val)
+    (start : AddingWeights n f a v i.val) :
+    ∃ y b, addWeightBody n (v,i) = ok (cont (y,b)) ∧ b.val = i.val+1 ∧
+      AddingWeights n f a y b.val := by
+  obtain ⟨b,inc,hb⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨l,idx,hl⟩ := fracOffset 8192#usize i (by change 8192+i.val ≤ _; omega)
+  change b.val = i.val+1 at hb
+  change l.val = 8192+i.val at hl
+  have first := start.old i (by omega) (by omega)
+  have second := start.scratch l (by omega) (by omega)
+  rw [show l.val - 8192 = i.val by omega] at second
+  obtain ⟨y,write,atI,other⟩ := sumWrite v i (by omega) (bankCell (f i.val + a i.val))
+  refine ⟨y,b,?_,hb,?_,?_,?_⟩
+  · simp only [addWeightBody,lanes.opening.add_weights_loop.body,ite_eq_left (show i < n from lt),
+      first,Nat.sub_zero,bind_tc_ok,idx,second,gateAddExact,decodeGateWord,write,inc]
+  · intro j hj
+    by_cases same : i.val = j.val
+    · rw [← UScalar.eq_of_val_eq same]
+      exact atI
+    exact other j (by omega) same _ (start.fresh j (by omega))
+  · intro j lo hi
+    exact other j (by omega) (by omega) _ (start.old j (by omega) hi)
+  · intro j lo hi
+    exact other j (by omega) (by omega) _ (start.scratch j lo hi)
+
+include small in
+theorem addWeightLoop (steps : ℕ) (v : PackedWords) (i : Usize) (len : i.val+steps = n.val)
+    (start : AddingWeights n f a v i.val) :
+    ∃ y, WriterLoop (addWeightBody n) (v,i) y steps ∧ sumCells y (fun j => f j + a j) n.val := by
+  induction steps generalizing v i with
+  | zero =>
+    have eq : i.val = n.val := by omega
+    refine ⟨v,.stop ?_,eq ▸ start.fresh⟩
+    simp only [addWeightBody,lanes.opening.add_weights_loop.body,
+      ite_eq_right (show ¬ i < n from Nat.not_lt.mpr eq.ge)]
+  | succ steps ih =>
+    obtain ⟨p,b,run,hb,valid⟩ := addWeightStep n f a small v i (by omega) start
+    obtain ⟨y,path,out⟩ := ih p b (by omega) valid
+    exact ⟨y,.more run path,out⟩
+
+end
+end v13_kernel

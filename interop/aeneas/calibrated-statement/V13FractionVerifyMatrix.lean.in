@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (stage)
+variable {n m : ℕ} (pub : Public n m 11) (par : Parent) (b : body.Body)
+    (x : WhirBatch) (u : BatchedFork) (c : QuadCells)
+local notation "G" => body.Body.gates b
+local notation "Y" => body.Gate.y G
+local notation "H" => body.Gate.sent G
+local notation "T" => BatchedFork.batch u
+local notation "C" => WhirForkPath.Public.circuit pub par
+local notation "E" => terminal C (WhirGateLoop.result T)
+local notation "Scale" => BatchedFork.fold u
+local notation "Lin" => BatchedFork.lin u
+local notation "Bx" => WhirBatch.fold x
+local notation "First" => combine (WhirAuxLinear.Terminal.claim0 (End.bind E 0 0) (Book.bind (book C) 0 0) Lin) Scale
+
+open WhirStageWeights renaming entry → claimed
+open WhirConcreteV13Profile (profile)
+variable (bl dr : Four)
+local notation "W" => bodyWire b (linearClaims bl dr)
+local notation "V" => WhirForkVerifier.stage pub par W T Lin Scale
+local notation "Mat" => body.Body.cross b
+local notation "Claims" => WhirClaimWords.combine V (BatchedFork.beta u) (fun _ _ => false)
+
+theorem verifyMatrix (known : BatchRead b x u) :
+    rawMatrix (bankCell First) bl dr Y Bx (item4 H 2) Mat = (V).sent := by
+  have y : fromColumn Y = extValue (T).y := by
+    rw [installedValue]
+    exact congrArg extValue (congrArg WhirForkExecution.Gate.y known.messages).symm
+  have sent : fromColumn (item4 H 2) = extValue ((T).sent 2) := by
+    rw [installedItem]
+    exact congrArg extValue (congrFun (congrArg WhirForkExecution.Gate.sent known.messages).symm 2)
+  have gateEq : Scale * extValue ((T).sent 2) + extValue (T).y =
+      combine ((E).bind 0 0).claim3 Scale := by
+    simp only [combine,Fin.sum_univ_succ,Fin.val_zero,Fin.val_succ,Fin.sum_univ_zero,pow_zero,
+      WhirAuxLinear.Terminal.claim3,End.bind,Matrix.cons_val_zero,Matrix.cons_val_succ]
+    change Scale * extValue ((T).sent 2) + extValue (T).y =
+      1 * extValue (T).y + ((Scale ^ 1) * extValue ((T).sent 2) + 0)
+    ring
+  rw [rawMatrix,known.fold,decodeGateWord,decodeGateWord,y,sent,gateEq]
+  rfl
+
+def canonicalClaims : Result Square := do
+  let d ← readDiagonal b x c
+  let sent ← Array.index_usize H 2#usize
+  lanes.opening.claims x.beta d bl dr Y Bx sent Mat
+
+theorem canonicalClaimsRead (known : BatchRead b x u) (fixed : GateConstants pub par u c) :
+    ∃ out, canonicalClaims b x c bl dr = ok out ∧
+      fourRep.read out = Claims := by
+  obtain ⟨out,run,h⟩ := instanceClaimsExact x.beta (bankCell First) bl dr Y Bx (item4 H 2) Mat
+  refine ⟨out,?_,?_⟩
+  · simp only [canonicalClaims,verifyDiagonal pub par b x u c known fixed,
+      read4 _ 2#usize 2 rfl,bind_tc_ok,run]
+  · rw [verifyMatrix pub par b x u bl dr known,known.beta,decodeGateWord] at h
+    exact h
+
+end
+end v13_kernel

@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+theorem returnedRecord
+    (h : recordSource t p a b v built cpu w d tmp history = ok (some (recorded,res))) :
+    recorded.p = p ∧ res = Expected ∧ recorded.pre.val.length ≤ 117143 := by
+  unfold recordSource at h
+  obtain ⟨⟨current,trace⟩,started,h⟩ := (returnedBind ..).mp h
+  have run := originalTrace built cpu t.key p
+  have accEq : current = (capturedTrace built cpu t.key p).1 :=
+    congrArg Prod.fst (Result.ok.inj (started.symm.trans run))
+  obtain ⟨_|base,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|pair,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  dsimp only at h
+  unfold finishRecord at h
+  obtain ⟨prior,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|⟨l,r⟩,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_|post,eq,h⟩ := (returnedBind ..).mp h
+  · cases h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  cases h
+  refine ⟨rfl,?_,recordUpper base _ eq⟩
+  subst current
+  simp only [capturedOutput,capturedTrace,capturedAccumulator]
+  rfl
+end
+end v13_kernel

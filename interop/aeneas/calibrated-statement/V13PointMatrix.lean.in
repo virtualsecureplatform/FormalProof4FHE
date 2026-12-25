@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open NativeFields (Goldilocks)
+open PaddedExtension (multiplication encode)
+open lift_budget
+open scoped Matrix
+noncomputable section
+
+def pointColumns (mu rho : K) := ExtensionQuery.laneWeights
+    (ExtensionQuery.nativeLanes (d := 4) (padding := 0) (c := 2) rfl) ![mu,rho]
+
+def ColumnValues (v : Square) (values : Fin 4 → K) :=
+  ∀ i, fromColumn (item4 v i) = values i
+
+theorem pointColumnsExact (mu rho : K) :
+    ∃ v, lanes.terminal_columns (bankCell mu) (bankCell rho) = ok v ∧
+      ColumnValues v (pointColumns mu rho) := by
+  simp only [lanes.terminal_columns,gateOne,gateDifferenceExact,gateProductExact,
+    bind_tc_ok,decodeGateWord,emitZero,add_zero]
+  refine ⟨_,rfl,?_⟩
+  intro i
+  have addr : ExtensionQuery.nativeLanes (d := 4) (padding := 0) (c := 2) rfl i =
+      (decide (i.val%2 = 1),decide (2 ≤ i.val),()) := by
+    fin_cases i <;> rfl
+  unfold pointColumns ExtensionQuery.laneWeights
+  erw [addr,PackedEqualityCube.weight_succ (n := 1),PackedEqualityCube.weight_succ (n := 0),
+    PackedEqualityCube.weight_zero]
+  fin_cases i <;> simp only [Matrix.cons_val_zero,mul_one] <;>
+    exact decodeGateWord _
+
+theorem pointBasisExact :
+    ∃ v, lanes.terminal_basis = ok v ∧ ColumnValues v (fun i => basis i) := by
+  simp only [lanes.terminal_basis]
+  refine ⟨_,rfl,?_⟩
+  intro i
+  apply basis.equivFun.injective
+  rw [fromColumn,LinearEquiv.apply_symm_apply]
+  funext j
+  rw [Module.Basis.equivFun_self]
+  fin_cases i <;> fin_cases j <;> rfl
+
+private theorem terminalRowRun (cols : Square) (i : Usize) (k : Fin 4) (hk : i.val = k.val) :
+    ∃ out, lanes.terminal_row cols i = ok out ∧
+      ∀ j, item4 out j = item4 (item4 cols j) k := by
+  simp only [lanes.terminal_row,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,read4 _ i k hk,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  intro j
+  fin_cases j <;> rfl
+
+private theorem terminalTranspose (cols : Square) :
+    ∃ out, (do
+      let a ← lanes.terminal_row cols 0#usize
+      let b ← lanes.terminal_row cols 1#usize
+      let c ← lanes.terminal_row cols 2#usize
+      let e ← lanes.terminal_row cols 3#usize
+      ok (Array.make 4#usize [a,b,c,e])) = ok out ∧
+        ∀ i j, item4 (item4 out i) j = item4 (item4 cols j) i := by
+  obtain ⟨a,ea,va⟩ := terminalRowRun cols 0#usize 0 rfl
+  obtain ⟨b,eb,vb⟩ := terminalRowRun cols 1#usize 1 rfl
+  obtain ⟨c,ec,vc⟩ := terminalRowRun cols 2#usize 2 rfl
+  obtain ⟨e,ee,ve⟩ := terminalRowRun cols 3#usize 3 rfl
+  simp only [ea,eb,ec,ee,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  intro i j
+  fin_cases i
+  · exact va j
+  · exact vb j
+  · exact vc j
+  · exact ve j
+
+private theorem terminalMatrixExact (cols : Square) (v : Fin 4 → K)
+    (values : ColumnValues cols v) (z : K) :
+    ∃ out, lanes.terminal_matrix cols (bankCell z) = ok out ∧
+      ∀ i j, matrixField out i j = basis.equivFun (z * v j) i := by
+  unfold ColumnValues at values
+  let scaled := Array.make 4#usize [bankCell (z*v 0),bankCell (z*v 1),
+    bankCell (z*v 2),bankCell (z*v 3)]
+  obtain ⟨out,run,read⟩ := terminalTranspose scaled
+  refine ⟨out,?_,?_⟩
+  · simp only [lanes.terminal_matrix,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+      read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok,gateProductExact,
+      decodeGateWord,values,emitZero,add_zero]
+    exact run
+  intro i j
+  have eq : item4 scaled j = bankCell (z*v j) := by fin_cases j <;> rfl
+  change laneField (item4 (item4 out i) j) = _
+  rw [read,eq]
+  exact congrFun (bankCellField _) i
+
+theorem terminalPairExact (cols : Square) (v : Fin 4 → K)
+    (values : ColumnValues cols v) (z : K) :
+    ∃ out, lanes.terminal_pair cols (bankCell z) = ok out ∧
+      ∀ bit i j, pairField out bit i j = basis.equivFun ((if bit then z else 1-z) * v j) i := by
+  obtain ⟨l,el,vl⟩ := terminalMatrixExact cols v values (1-z)
+  obtain ⟨r,er,vr⟩ := terminalMatrixExact cols v values z
+  simp only [lanes.terminal_pair,gateOne,gateDifferenceExact,bind_tc_ok,el,er]
+  refine ⟨_,rfl,?_⟩
+  intro bit i j
+  cases bit
+  · exact vl i j
+  · exact vr i j
+
+end
+end v13_kernel

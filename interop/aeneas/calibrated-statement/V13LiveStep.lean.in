@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript Observation absorb)
+open InputIndexedOracle (Input World bytes)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+variable {S D : Type} {ops : LiveXof D S} {d : D} {world : World}
+  (spec : StreamSpec ops d world) (label : Slice U8) (fuel : Usize) (pending : Vec U8)
+  (pr : Digest)
+
+private structure LiveInv (s : S) (w : Four) (j u : Usize) (st : State) (n : ℕ) : Prop where
+  msg : octets pending.val = st.phase.pending.input
+  tag : octets label.val = st.phase.label
+  profile : st.phase.pending.profile = pr
+  cursor : 8*u.val = st.phase.consumed.length
+  budget : u.val+n = fuel.val
+  left : j.val+st.remaining = 4
+  vals : (w.val.take j.val).map UScalar.val = st.values
+  canonical : ∀ x ∈ w.val.take j.val, x.val < goldilocksModulus
+  stream : spec.tracks s st.phase.pending.input st.phase.consumed.length
+    (domain ++ st.phase.consumed)
+
+private theorem liveStore (w : Four) (j : Usize) (x : U64) (lt : j.val < 4) :
+    (w.set j x).val.take (j.val+1) = w.val.take j.val ++ [x] := by
+  have fit : j.val < w.val.length := by rw [Array.length_eq]; exact lt
+  rw [Array.set_val_eq,List.take_succ_eq_append_getElem (by rw [List.length_set]; exact fit),
+    List.getElem_set_self,List.take_set_of_le (by rfl)]
+
+private theorem liveAdvance {s w j u st n}
+    (inv : LiveInv spec label fuel pending pr s w j u st (n+1)) (more : st.remaining ≠ 0) :
+    ∃ a mid t v k l,
+      live_scalar_loop.body ops d label fuel pending s w j u = ok (cont (t,v,k,l)) ∧
+      ops.trial d s = ok (a,mid) ∧ ops.absorb d mid a = ok t ∧ l.val = u.val+1 ∧
+      octets a.val = bytes world st.phase.pending.input st.phase.consumed.length 8 ∧
+      LiveInv spec label fuel pending pr t v k l (advanceDraw st (octets a.val)) n := by
+  obtain ⟨msg,tag,prof,cur,budget,left,vals,can,stream⟩ := inv
+  obtain ⟨a,mid,read,va,half⟩ := spec.read stream
+  obtain ⟨t,feed,next⟩ := spec.append half a
+  rw [List.append_assoc] at next
+  have len : (octets a.val).length = 8 := by rw [va,InputIndexedOracle.bytes_length]
+  have lt : j.val < 4 := by omega
+  have openFuel : u ≠ fuel := fun e => by rw [e] at budget; omega
+  have max : fuel.val ≤ Usize.max := by scalar_tac
+  obtain ⟨l,el,vl⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := u) (y := 1#usize) (by change u.val+1 ≤ _; omega))
+  change l.val = u.val+1 at vl
+  obtain ⟨x,vx,run⟩ := goldWordExact (Array.to_slice a) (Array.length_eq _)
+  change x.val = CanonicalTranscriptSampler.candidate goldilocksModulus (octets a.val) at vx
+  simp only [live_scalar_loop.body,ite_eq_left (show j < 4#usize from lt),ite_eq_right openFuel,
+    read,feed,el,lift,run,bind_tc_ok]
+  by_cases accept : x.val < goldilocksModulus
+  · have room : 4 ≤ Usize.max := by scalar_tac
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    obtain ⟨v,ev,rfl⟩ := WP.spec_imp_exists (Array.update_spec w j x (by rw [Array.length,Array.length_eq]; exact lt))
+    refine ⟨a,mid,t,w.set j x,k,l,by simp only [accept,ite_true,ev,bind_tc_ok,ek],rfl,feed,vl,va,?_⟩
+    simp only [advanceDraw,← vx,accept,ite_true,NativeFieldVector.advance,
+      CanonicalTranscriptSampler.completed]
+    have eq : (w.set j x).val.take k.val = w.val.take j.val ++ [x] := by
+      rw [vk,liveStore w j x lt]
+    refine ⟨msg,tag,prof,by rw [List.length_append,len]; omega,by omega,by change k.val+(st.remaining-1) = 4; omega,?_,?_,?_⟩
+    · rw [eq,List.map_append,vals]
+      simp only [List.map_cons,List.map_nil,vx]
+    · rw [eq]
+      intro y hy
+      rcases List.mem_append.mp hy with old | new
+      · exact can y old
+      exact (List.mem_singleton.mp new).symm ▸ accept
+    · rw [List.length_append,len]
+      exact next
+  · refine ⟨a,mid,t,w,j,l,by simp only [ite_eq_right accept],rfl,feed,vl,va,?_⟩
+    simp only [advanceDraw,← vx,ite_eq_right accept,NativeFieldVector.advance,
+      CanonicalTranscriptSampler.prepend,CanonicalTranscriptSampler.paused]
+    refine ⟨msg,tag,prof,by rw [List.length_append,len]; omega,by omega,left,vals,can,?_⟩
+    rw [List.length_append,len]
+    exact next
+
+end
+end v13_kernel

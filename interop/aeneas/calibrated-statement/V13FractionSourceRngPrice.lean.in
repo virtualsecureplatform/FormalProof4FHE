@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+open WhirNativeFractionExposureExact (numerator)
+variable (W : ℕ) {δH δR : ENNReal}
+
+/-- Include the cost of exhausting the six trials at any of the
+2,334,052 private addresses for each provisioned slot. -/
+def sampledNumerator (n W : ℕ) := numerator n W + n * (2334052 * 2^64)
+
+theorem padScale : padLoss = ((2334052 * 2^64 : ℕ) : ENNReal) / 2^256 := by
+  rw [padLoss,← ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)]
+  norm_num
+
+theorem sampledFraction : sampledRisk n W = ((sampledNumerator n W : ℕ) : ENNReal) / 2^256 := by
+  rw [sampledRisk,padScale,sampledNumerator,Nat.cast_add,ENNReal.add_div,risk]
+  simp only [Nat.cast_mul,← mul_div_assoc]
+
+theorem idealRated (k : ℕ) (test : sampledNumerator n W * 2^k ≤ 2^256) :
+    sampledRisk n W ≤ 1 / 2^k := by
+  rw [sampledFraction,← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_div,ENNReal.toReal_pow,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,
+    ENNReal.toReal_one]
+  rw [div_le_div_iff₀ (by positivity) (by positivity),one_mul]
+  exact_mod_cast test
+
+theorem chargeReplacements (k p : ℕ) (reserve : δH + δR ≤ 1 / 2^p)
+    (bits : (sampledNumerator n W * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p) :
+    sampledRisk n W + δH + δR ≤ 1 / 2^k := by
+  rw [add_assoc]
+  refine (add_le_add le_rfl reserve).trans ?_
+  rw [sampledFraction, ← ENNReal.toReal_le_toReal (by finiteness) (by finiteness),
+    ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_div,ENNReal.toReal_pow,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,
+    ENNReal.toReal_one]
+  rw [div_add_div _ _ (by positivity) (by positivity),mul_one,
+    div_le_div_iff₀ (by positivity) (by positivity),one_mul]
+  exact_mod_cast bits
+
+end
+end v13_kernel

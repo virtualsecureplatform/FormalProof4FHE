@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory pad)
+open WhirHonestMatrix (dot)
+open WhirMultiplicity (Registration vector weight)
+open WhirStageWeights (blind)
+open lift_budget
+noncomputable section
+
+theorem bankCellClaims (x : K) :
+    scalarRep.read (bankCell x) = WhirClaimWords.encode x (fun _ => false) := by
+  funext i
+  change Fin 4 at i
+  fin_cases i <;> rfl
+
+private theorem lookupLimb (row : AuxWords) (mem : Memory) (valid : HistogramRow row mem)
+    (n b : Usize) (hn : n.val+4 ≤ 32768) (hb : b.val+4 ≤ 32768)
+    (i : Usize) (k : Fin 4) (eq : i.val = k.val) :
+    ∃ z, lanes.lookup_limb row n b i = ok z ∧
+      laneField z = basis.equivFun (pad mem b.val + pad mem n.val) k := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨x,ex,vx⟩ := WP.spec_imp_exists (Usize.add_spec (x := n) (y := i) (by omega))
+  obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists (Usize.add_spec (x := b) (y := i) (by omega))
+  have rx := histogramRead valid x (by omega)
+  have ry := histogramRead valid y (by omega)
+  obtain ⟨z,run,vz⟩ := laneMacExact (encodeWord (mem x.val)) (encodeWord (mem y.val)) 1#u64
+  refine ⟨z,by simp only [lanes.lookup_limb,ex,ey,rx,ry,run,bind_tc_ok],?_⟩
+  have one : laneField 1#u64 = 1 := by change ((1 : ℕ) : NativeFields.Goldilocks) = 1; simp
+  rw [vz,one,mul_one]
+  simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,
+    vx,vy,eq,pad,map_add,Pi.add_apply,LinearEquiv.apply_symm_apply]
+  exact add_comm _ _
+
+def prefixWeight (reg : Registration) (i : ℕ) : K :=
+  if h : i < reg.length then weight reg ⟨i,h⟩ else 0
+
+def shortWeights (reg : Registration) (n : Usize) :=
+  bankWeights (N := n) (fun j => prefixWeight reg j.val)
+
+private theorem shortSum (reg : Registration) (stage : Fin 4) (mem : Memory) :
+    dot mem (vector reg stage) = (pad mem (blind stage) + pad mem reg.length) +
+      ∑ j ∈ Finset.range reg.length, mem j • prefixWeight reg j := by
+  rw [dot,Fin.sum_univ_eq_sum_range (fun i => mem i • vector reg stage i),
+    WhirMultiplicity.opening,← Fin.sum_univ_eq_sum_range,add_assoc]
+  congr 1
+  rw [add_comm]
+  congr 1
+  exact Finset.sum_congr rfl fun j _ => by simp only [prefixWeight,dite_eq_left j.isLt]
+
+def ShortWork (row : AuxWords) (reg : Registration) (n b : Usize) (value : K) :=
+  lanes.lookup_dot row (shortWeights reg n) b = ok (bankCell value) ∧
+    ∃ start raw, ColumnPath (shortWeights reg n) row 1#usize 0#usize
+      start 0#usize raw n.val ∧ canonicalFour raw = bankCell value
+
+theorem lookupDotExact (row : AuxWords) (mem : Memory) (valid : HistogramRow row mem)
+    (reg : Registration) (stage : Fin 4) (n b : Usize)
+    (hn : n.val = reg.length) (hb : b.val = blind stage) :
+    ShortWork row reg n b (dot mem (vector reg stage)) := by
+  have cap := reg.capacity
+  have layout := WhirStageWeights.layout stage
+  have fit : n.val+4 ≤ 32768 := by omega
+  have endFit : b.val+4 ≤ 32768 := by
+    have h := layout.2.2
+    exact hb ▸ h.trans (by decide)
+  have limb := lookupLimb row mem valid n b fit endFit
+  obtain ⟨a,ea,va⟩ := limb 0#usize 0 rfl
+  obtain ⟨d,ed,vd⟩ := limb 1#usize 1 rfl
+  obtain ⟨e,ee,ve⟩ := limb 2#usize 2 rfl
+  obtain ⟨f,ef,vf⟩ := limb 3#usize 3 rfl
+  let start := Array.make 4#usize [a,d,e,f]
+  let initial := pad mem b.val + pad mem n.val
+  have init : cellField start = basis.equivFun initial := by
+    funext k
+    fin_cases k
+    · exact va
+    · exact vd
+    · exact ve
+    · exact vf
+  have read (j : ℕ) (lt : j < (32768#usize).val) :
+      laneField (laneAt row j) = mem j := by
+    rw [valid j lt,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  obtain ⟨out,path,val⟩ := columnLoop (shortWeights reg n) row 1#usize 0#usize
+    (prefixWeight reg) mem (by intro j lt; change j*1+0 < 32768; omega)
+    (bankWeightsExact (N := n) (fun j => prefixWeight reg j.val)) read
+    initial start 0#usize (Nat.zero_le _) (by
+      simp only [show (0#usize).val = 0 from rfl,Finset.range_zero,Finset.sum_empty,add_zero,init])
+  have canonical : canonicalFour out = bankCell (dot mem (vector reg stage)) := by
+    apply canonicalDot
+    rw [shortSum]
+    simpa only [initial,hn,hb,show (1#usize).val = 1 by rfl,show (0#usize).val = 0 by rfl,
+      mul_one,add_zero] using val
+  rw [show (0#usize).val = 0 by rfl,Nat.sub_zero] at path
+  refine ⟨?_,start,out,path,canonical⟩
+  have run : lanes.weighted_column start (shortWeights reg n) row 1#usize 0#usize = ok out :=
+    columnPathRun _ _ _ _ path
+  unfold start at run
+  simp only [lanes.lookup_dot,ea,ed,ee,ef,run,bind_tc_ok,canonicalCellExact,canonical]
+
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (prior : Vec U8) (finish : ForkFinish) (bl dr : Four) (b : body.Body)
+    (source : RetainedCircuit) (cache : LedgerAt) (a g : PackedWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (lin : Four)
+local notation "Fork" => fork_child fork domain prior finish frames
+local notation "Run" => whir_batch ops fork whirField domain () desc frames prior finish bl dr b
+
+
+def PreparedDraw := ∃ input pre n, Fork = ok input ∧
+  gate_linear ops domain input desc 9#usize bl dr = ok (some (pre,lin,n))
+
+set_option maxHeartbeats 84000 in
+theorem fixedBatchDraw (known : PreparedDraw ops fork domain desc frames prior finish bl dr lin)
+    (x : WhirBatch) (hit : Run = ok (some x)) : x.lin = lin := by
+  obtain ⟨input,pre,n,seed,draw⟩ := known
+  rw [whir_batch,seed,bind_tc_ok,draw,bind_tc_ok] at hit
+  obtain ⟨o,_,step⟩ := returnedStep hit
+  cases o with
+  | none => cases step
+  | some gate =>
+    obtain ⟨o,_,step⟩ := returnedStep step
+    cases o with
+    | none => cases step
+    | some t =>
+      obtain ⟨folded,fold,middle⟩ := t
+      obtain ⟨v,_,step⟩ := returnedStep step
+      obtain ⟨o,_,step⟩ := returnedStep step
+      cases o with
+      | none => cases step
+      | some t =>
+        obtain ⟨post,beta,last⟩ := t
+        obtain ⟨_,_,step⟩ := returnedStep step
+        obtain ⟨_,_,step⟩ := returnedStep step
+        obtain ⟨_,_,step⟩ := returnedStep step
+        obtain ⟨_,_,step⟩ := returnedStep step
+        cases Option.some.inj (Result.ok.inj step)
+        rfl
+
+end
+end v13_kernel

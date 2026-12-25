@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+variable (ready : RoundInputs p src)
+
+include backend model ready in
+theorem afterChecks (f : RoundChecks e p w src) : roundOutcome e p w src := by
+  have len := checkedSize e p w src f
+  have steps := (F).folds
+  have space := ready.room
+  have cap := ready.limit
+  have inputs := f.receipt.state
+  rw [← f.receipt.state.trials] at inputs
+  have size : (f.next e p w src).size = 2^d := by
+    rw [RoundChecks.next,f.receipt.finalSize]
+    change p.s.size/2^k = _
+    rw [model.size,Nat.mul_div_cancel_left _ (by positivity)]
+  have short : (f.next e p w src).size ≤ 8192 := by
+    rw [size]; exact Nat.pow_le_pow_right (by decide : 0 < 2) (F).limit
+  obtain ⟨out,ls,draw,path⟩ := sampledOod R (F).round (f.digest e p w src) backend.stream
+    backend.layout (f.next e p w src) f.packet.dst d (pre := f.start e p w src)
+    inputs (F).pos size short (by omega) (by omega)
+  cases out with
+  | none => exact .inl ⟨_,.point f (ls := ls) ⟨draw,path⟩⟩
+  | some u => exact afterEvalRound e p w src backend model ready ⟨f,u,ls,draw,path⟩
+
+set_option maxHeartbeats 86000 in
+include backend model ready in
+theorem runRound : roundOutcome e p w src := by
+  have steps := (F).folds
+  have room := ready.room
+  have limit := ready.limit
+  have hr := (F).round
+  obtain ⟨out,log,n,run,ledger,path⟩ := quadBlock Row src ready.native ready.correct backend.stream
+    backend.layout R 0 k (2^d) (by omega) (by omega) model.size (by omega) (by omega)
+  cases out with
+  | none => exact .inl ⟨_,.alpha run ledger path⟩
+  | some h =>
+    cases path with
+    | @full _ o _ j receipt =>
+      have coeff := receipt.state.coeff
+      rw [WhirNativeFractionQuadReplay.resultingRow Row o,receipt.finalSize] at coeff
+      have size : (Row).size/2^k = 2^d := by
+        change p.s.size / 2^k = _
+        rw [model.size,Nat.mul_div_cancel_left _ (by positivity)]
+      rw [size] at coeff
+      have tree := extensionCommitment e.fft L Stride d Tag Fit Span (foldedRow p o) w
+        (F).depth coeff (model.code _)
+      exact afterChecks e p w src backend model ready ⟨h,o,log,n,j,run,ledger,receipt,tree⟩
+
+end
+end v13_kernel

@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+variable (p : K) (d : ℕ)
+
+include small legit in
+theorem growWeights (k : ℕ) (size : n.val = 2^d) (j : ℕ) (eq : j+k = d)
+    (w : Usize) (width : w.val = 2^j) (v : PackedWords) (good : ShiftTable n f z p j v) :
+    ∃ y, ShiftLayers n base (v,bankCell (z^(2^j)),w) y k (n.val-w.val) (k-1) ∧
+      ShiftTable n f z p d y := by
+  induction k generalizing w j v with
+  | zero =>
+    have same : j = d := by omega
+    subst j
+    rw [show n.val-w.val = 0 by omega]
+    refine ⟨v,.stop ?_,good⟩
+    simp only [shiftOuter,lanes.opening.shift_one_loop.body,
+      ite_eq_right (show ¬ w < n by change ¬ w.val < n.val; omega)]
+  | succ k ih =>
+    have ge : 2^(j+1) ≤ n.val := by
+      rw [size]; exact Nat.pow_le_pow_right (by decide) (by omega)
+    have dbl : 2^(j+1) = w.val*2 := by rw [pow_succ,width]
+    have pos : 0 < w.val := by rw [width]; positivity
+    have lt : w < n := by change w.val < n.val; omega
+    obtain ⟨y,grow⟩ := extendWeights n w f z base small (by omega) legit p j width v good
+    have room : 8192 ≤ Usize.max := by scalar_tac
+    obtain ⟨m,mul,wm⟩ := WP.spec_imp_exists (Usize.mul_spec (x := w) (y := 2#usize)
+      (by change w.val * 2 ≤ _; omega))
+    change m.val = w.val*2 at wm
+    cases k with
+    | zero =>
+      have ed : j+1 = d := by omega
+      clear eq
+      subst d
+      have stop : ¬ m < n := by change ¬ m.val < n.val; omega
+      rw [show n.val - w.val = 2^j by omega]
+      refine ⟨y,.last grow (m := m) ?_ (.stop ?_),grow.result⟩
+      · simp only [shiftOuter,lanes.opening.shift_one_loop.body,ite_eq_left lt,grow.run,
+          bind_tc_ok,mul,ite_eq_right stop]
+      · simp only [shiftOuter,lanes.opening.shift_one_loop.body,ite_eq_right stop]
+    | succ k =>
+      have more : m < n := by
+        change m.val < n.val
+        rw [size,wm,← dbl]
+        exact Nat.pow_lt_pow_right (by decide) (by omega)
+      have sqre : lanes.gate_product (bankCell (z^(2^j))) (bankCell (z^(2^j)))
+          (Array.repeat 4#usize 0#u64) = ok (bankCell (z^(2^(j+1)))) := by
+        rw [gateProductExact,decodeGateWord,emitZero,add_zero,pow_succ (2:ℕ),pow_mul,sq]
+      obtain ⟨out,h,all⟩ := ih (j+1) (by omega) m (by omega) y grow.result
+      rw [show n.val-w.val = 2^j + (n.val-m.val) by change m.val < n.val at more; omega]
+      refine ⟨out,.more grow sqre ?_ h,all⟩
+      simp only [shiftOuter,lanes.opening.shift_one_loop.body,ite_eq_left lt,grow.run,bind_tc_ok,
+        mul,ite_eq_left more,sqre]
+
+end
+end v13_kernel

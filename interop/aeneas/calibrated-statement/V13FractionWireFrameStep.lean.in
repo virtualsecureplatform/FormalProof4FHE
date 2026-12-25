@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireFrameStep (s : Slice U8) (ne : s.val ≠ []) :
+    (transport.valid_frames_loop.body s = ok (done false) ∧
+      TranscriptFrame.decode (octets s.val) = none) ∨
+    ∃ t : Slice U8, transport.valid_frames_loop.body s = ok (cont t) ∧
+      ∃ frame, TranscriptFrame.decode (octets s.val) = some (frame,octets t.val) := by
+  obtain ⟨k,tail,h⟩ := List.exists_cons_of_ne_nil ne
+  have len : 1 ≤ s.val.length := by rw [h]; exact Nat.succ_pos _
+  have get : Slice.index_usize s 0#usize = ok k := by
+    unfold Slice.index_usize
+    rw [Slice.getElem?_Usize_eq,h]
+    rfl
+  obtain ⟨a,b,cut,_,rest⟩ := splitCursor s 1#usize len
+  have suffix : b.val = tail := by rw [rest,h];rfl
+  have bytes : octets s.val = k.bv.toFin :: octets b.val := by rw [suffix,h]; rfl
+  have nonempty : s.val.length ≠ 0 := by omega
+  simp only [transport.valid_frames_loop.body,core.slice.Slice.is_empty,Slice.length,
+    decide_eq_false nonempty,bind_tc_ok,Bool.false_eq_true,↓reduceIte,get,bytes]
+  by_cases hk : k.bv.toFin.val < 9
+  · have tag : ¬ k >= 9#u8 := Nat.not_le.mpr hk
+    simp only [ite_eq_right tag,cut,bind_tc_ok,TranscriptFrame.decode,dite_eq_left hk]
+    rcases wireSkip b with ⟨miss,no⟩ | ⟨v,found,label,first⟩
+    · exact Or.inl ⟨by simp only [miss,bind_tc_ok],by simp [no]⟩
+    simp only [found,bind_tc_ok,first,Option.bind_eq_bind,Option.bind_some]
+    rcases wireSkip v with ⟨miss,no⟩ | ⟨t,okPayload,msg,last⟩
+    · exact Or.inl ⟨by simp only [miss,bind_tc_ok],by simp [no]⟩
+    exact Or.inr ⟨t,by simp only [okPayload,bind_tc_ok],⟨⟨_,hk⟩,label,msg⟩,
+      by rw [last];rfl⟩
+  · have bad : k >= 9#u8 := Nat.le_of_not_lt hk
+    exact Or.inl ⟨by rw [ite_eq_left bad],TranscriptFrame.decode_reject_kind _ _ (Nat.le_of_not_lt hk)⟩
+
+end
+end v13_kernel

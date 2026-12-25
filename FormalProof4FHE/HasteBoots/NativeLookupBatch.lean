@@ -309,7 +309,7 @@ theorem tick_ordered (basis : Module.Basis (Fin degree) (ZMod p) K) (w : ℕ)
     split <;> simp only [Ordered, List.map_append, List.map_cons, List.map_nil,
       jobs, List.filterMap_append, List.filterMap_cons, List.filterMap_nil]
     · exact congrArg (fun prior => prior ++ [job]) ordered
-    all_goals exact ordered
+    exact ordered
 
 theorem execute_ordered (basis : Module.Basis (Fin degree) (ZMod p) K) (w fuel : ℕ)
     (machine : Machine p K) (world : World) (ordered : Ordered machine) :

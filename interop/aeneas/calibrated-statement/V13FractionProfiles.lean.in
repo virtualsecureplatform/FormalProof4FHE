@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (atPos difference nonce Bound job)
+open WhirHonestNativeStagePair (rotation switching)
+open WhirHonestNativePacked (address)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeStage (branch active)
+open WhirLookupLayout (Req)
+open WhirGkrLayout (Chain)
+open WhirNativeFractionSource (Full Repeated)
+open WhirNativeFractionIndex (physicalIndex)
+open WhirNativeAddressCoverage (rotationVal switchingVal)
+open WhirHonestPointers (Plan)
+open MatrixFold (Cube)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+
+local notation "L" => fracRotationPlan t p a b bd v
+local notation "R" => fracSwitchingPlan t p a b bd v
+
+
+variable {T : Type} (reader : LookupTrace T) (tr : T) (reads : LookupReads reader tr t p)
+include reads
+
+theorem fractionRotationProfile : ∃ rows, FracProfile L reader tr true rows := by
+  obtain ⟨rows,h⟩ := fractionRotationTables
+  obtain ⟨full,rep⟩ := fractionRotationSource t p a b bd v
+  exact ⟨rows,rfl,WhirNativeTableLayout.rotationLength.symm,
+    (WhirHonestNativeLookup.count br).symm,
+    ⟨_,_,WhirNativeFractionGroups.rotation⟩,h,full,rep,fun u slot loc i =>
+      fractionRotationBin t p a b bd v reader tr reads u slot i loc⟩
+
+theorem fractionSwitchingProfile : ∃ rows, FracProfile R reader tr false rows := by
+  obtain ⟨rows,h⟩ := fractionSwitchingTables
+  obtain ⟨full,rep⟩ := fractionSwitchingSource t p a b bd v
+  exact ⟨rows,rfl,WhirNativeTableLayout.switchingLength.symm,
+    (WhirHonestNativeLookup.count ks).symm,
+    ⟨_,_,WhirNativeFractionGroups.switching⟩,h,full,rep,fun u slot loc i =>
+      fractionSwitchingBin t p a b bd v reader tr reads u slot i loc⟩
+
+end
+end v13_kernel

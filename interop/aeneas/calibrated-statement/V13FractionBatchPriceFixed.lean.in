@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement Transfers SessionCost)
+open work (ServiceWork RemoteWork)
+open lift_budget
+noncomputable section
+
+variable {receipt : Measurement} {payload : Transfers} (advice : Slice U8)
+    {snapshot : CappedResources} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {events : List PayloadStep}
+    {T : Type} {start finish : Device T}
+/-- One fixed-array byte read and canonicality check for each word
+of a full pair, plus three passes over received bytes. -/
+def batchAllowance (decoded received : ℕ) :=
+  decoded * (1458 * 8 + 1458) + 3 * received
+
+theorem batchAllowanceResume (d r d' r' : ℕ) :
+    batchAllowance (d+d') (r+r') = batchAllowance d r + batchAllowance d' r' := by
+  unfold batchAllowance
+  omega
+
+theorem batchAllowanceBound (d : U128) {r : ℕ} (rx : r < 2^193) :
+    batchAllowance d.val r < 2^195 := by
+  have cap : d.val < 2^128 := d.hmax
+  unfold batchAllowance
+  omega
+
+theorem batchReserveExact (present : receipt.payload = some payload)
+    (rx : payload.received.units < 2^193) :
+    ∃! value, batch_price.reserve receipt = ok (some value) ∧
+      value.units = batchAllowance receipt.decoded.val payload.received.units ∧
+      value.units < 2^195 := by
+  have zero : (WeightedCost.mk 0#u128 0#u128).units = 0 := by
+    rw [WeightedCost.units]
+    change 0 * 2^128 + 0 = 0
+    simp
+  obtain ⟨fixed,inc,amount⟩ := addPriceExact ⟨0#u128,0#u128⟩ 13122#u32 receipt.decoded
+    (by rw [zero]; omega)
+  rw [zero] at amount
+  change fixed.units = 0 + receipt.decoded.val * 13122 at amount
+  have cap := batchAllowanceBound receipt.decoded rx
+  unfold batchAllowance at cap
+  obtain ⟨a,addA,eqA⟩ := wideCheckedSum fixed payload.received (by omega)
+  obtain ⟨b,addB,eqB⟩ := wideCheckedSum a payload.received (by omega)
+  obtain ⟨c,addC,eqC⟩ := wideCheckedSum b payload.received (by omega)
+  have run : batch_price.reserve receipt = ok (some c) := by
+    simp only [batch_price.reserve,traffic.Measurement.impl.payload,present,bind_tc_ok,
+      traffic.Measurement.impl.decoded,inc,addA,addB,addC]
+  refine ⟨c,⟨run,?_,by omega⟩,?_⟩
+  · unfold batchAllowance
+    omega
+  intro other h
+  exact Option.some.inj (Result.ok.inj (h.1.symm.trans run))
+end
+end v13_kernel

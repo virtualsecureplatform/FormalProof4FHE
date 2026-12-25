@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+variable {acc inc : Acc} {rows : ProductPair} {body : U64}
+local notation "Body" => acc true 0 + biasWord
+local notation "Out" => accumulator.output accWord body rows
+local notation "Encoded" => packOutput (productFinish acc inc)
+
+theorem ProductRow.vectorAt (h : ProductRow input p) (pos : i.val = k.val) :
+    ∃ z, Vec.index (core.slice.index.SliceIndexUsizeSlice U64) (productVec input) i = ok z ∧
+      laneField z = p k := by
+  obtain ⟨z,read,_,value⟩ := h.read pos
+  exact ⟨z,read,value⟩
+
+theorem accOutputFirst (read : ProductRows rows inc) :
+    Out 0#usize = ok (encodeWord (inc false 0)) := by
+  obtain ⟨lo,hi,rfl,l,_⟩ := read
+  obtain ⟨z,run,eq⟩ := l.vectorAt (k := 0) (i := 0#usize) rfl
+  simp only [accumulator.output,↓reduceIte,(productLeft lo hi).1,run,bind_tc_ok,
+    accWordCanonical,eq]
+
+theorem accOutputLast (read : ProductRows rows inc) (bias : laneField body = Body) :
+    Out 728#usize = ok (encodeWord (Body + inc true 0)) := by
+  obtain ⟨lo,hi,rfl,_,r⟩ := read
+  obtain ⟨z,run,entry⟩ := r.vectorAt (k := 0) (i := 0#usize) rfl
+  obtain ⟨y,add,eq⟩ := accSum bias entry
+  simp only [accumulator.output,ite_eq_right (show 728#usize ≠ 0#usize by decide),
+    ↓reduceIte,(productRight lo hi).1,run,add,bind_tc_ok,accWordCanonical,eq]
+
+theorem accOutputInner (read : ProductRows rows inc)
+    (positive : 0 < i.val) (lt : i.val < 728) :
+    Out i = ok (encodeWord (-inc false ⟨1024 - i.val,by omega⟩)) := by
+  obtain ⟨lo,hi,rfl,l,_⟩ := read
+  obtain ⟨u,sub,idx,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := 1024#usize) (y := i) (by scalar_tac))
+  obtain ⟨z,run,entry⟩ := l.vectorAt (k := ⟨1024 - i.val,by omega⟩) (i := u) idx
+  obtain ⟨y,neg,eq⟩ := accNeg entry
+  simp only [accumulator.output,ite_eq_right (show i ≠ 0#usize by scalar_tac),
+    ite_eq_right (show i ≠ 728#usize by scalar_tac),(productLeft lo hi).1,
+    sub,run,neg,bind_tc_ok,accWordCanonical,eq]
+
+end
+end v13_kernel

@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+def chargedRho : CollectedDraw (OnlineLayers FracCursor W) :=
+  Charged.after (writer.polynomial src.writer round src.claim) fun step =>
+    let (o,t) := step
+    let stop := ok (none,{src with writer := t})
+    Charged.optionAt o stop fun p =>
+      let pay := (chargedCursor e cap src.cursor (.Rho depth round p)).endWith fun next => do
+        let (r,c) := next
+        match r with
+        | none => ok (none,{src with cursor := c,writer := t})
+        | some x =>
+          let a ← lanes.gate_next p x
+          let (ans,w) ← writer.bind t x
+          match ans with
+          | none => ok (none,{src with cursor := c,writer := w,claim := some a})
+          | some _ => ok (r,{src with cursor := c,writer := w,claim := some a})
+      match src.claim with
+      | none => pay
+      | some claim =>
+        Charged.after (lanes.claim_matches p claim) fun pass =>
+          Charged.branch (pass = true) pay (Charged.liftRun stop _)
+
+theorem chargedRhoRun :
+    (chargedRho e cap writer src depth round).run =
+      (onlineSource (fracCursor e) writer).rho src depth round := by
+  obtain ⟨cur,v,n,_|claim⟩ := src <;>
+    simp only [chargedRho,Charged.after,Charged.optionAt,Charged.branch,Charged.endWith,
+      Charged.reserve,Charged.step,Charged.liftRun,chargedCursorRun] <;>
+    unfold OnlineLayers.Insts.Lift_budgetLanesLayerSource.rho <;>
+    apply stepEq <;> rintro ⟨_|vs,t⟩ _ <;> rfl
+
+end
+end v13_kernel

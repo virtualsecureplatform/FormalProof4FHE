@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+
+open WhirCosetEvaluation (inverses)
+variable {b : ℕ} {W H : Usize} (p : Fin (2^b))
+    (bits position : Usize) (zs : Array Four H) (v : Array Four W) (i rowWidth : Usize)
+    (size : W.val = 2^H.val) (small : H.val ≤ 3)
+    (depth : bits.val = b) (height : b ≤ 15) (index : position.val = p.val)
+
+def pendingAlphas {d : ℕ} (xs : Fin d → K) :=
+  ∀ (j : Usize) (t : Fin d), j.val = i.val+t.val →
+    Array.index_usize zs j = ok (bankCell (xs t))
+
+theorem pendingFromList (xs : Fin H.val → K)
+    (eq : zs.val = List.ofFn (fun j => bankCell (xs j))) :
+    pendingAlphas zs 0#usize xs := by
+  intro j t h
+  change j.val = 0+t.val at h
+  rw [Nat.zero_add] at h
+  rw [verifyAccess j zs (by rw [h];exact t.isLt)]
+  simp only [getArray,id,eq,h,List.getElem_ofFn]
+
+theorem pendingTail {d : ℕ} (xs : Fin (d+1) → K) (pending : pendingAlphas zs i xs)
+    (j : Usize) (succ : j.val=i.val+1) :
+    pendingAlphas zs j (Fin.tail xs) := by
+  intro u t eq
+  exact pending u t.succ (by rw [Fin.val_succ];omega)
+
+def blockStep (u : Array Four W × Usize × Usize) :=
+  whir_fold_loop.body whirField verifyScale whirDomain () bits position zs u.1 u.2.1 u.2.2
+
+inductive FoldCharges : (Array Four W × Usize × Usize) → Four → ℕ → ℕ → Prop
+  | stop {u x} (halt : blockStep bits position zs u = ok (done (some x))) :
+      FoldCharges u x 0 0
+  | more {u x n fee rowWidth' j out}
+      {alpha : K} {level : Usize}
+      (step : blockStep bits position zs u = ok (cont (out,rowWidth',j)))
+      (paid : LayerCharge alpha level u.1 position u.2.1 n out)
+      (rest : FoldCharges (out,rowWidth',j) x n fee) :
+      FoldCharges u x (n+1) (2^n+fee)
+
+theorem FoldCharges.steps {u : Array Four W × Usize × Usize} {x n fee}
+    (ok : FoldCharges bits position zs u x n fee) :
+    WriterLoop (blockStep bits position zs) u (some x) n := by
+  induction ok with
+  | stop halt => exact .stop halt
+  | more step _ _ ih => exact .more step ih
+
+end
+end v13_kernel

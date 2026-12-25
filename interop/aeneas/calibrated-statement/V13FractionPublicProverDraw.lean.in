@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+
+
+variable {A B M Z : Type}
+    (record : A → Result (Option (RecordedRows × M)))
+    (before : FinishedProof → M → Result (Option B))
+    (after : FinishedProof → M → Result (Option Z))
+    (move : B → Z)
+    (same : ∀ proof mode, after proof mode =
+      carryResult (Option.map move) (before proof mode))
+def moveAttempt (result : Option B × R) : Option Z × R :=
+  (result.1.map move,result.2)
+
+include same in
+theorem sampledProjection (engine : WhirDriver D X) (world : World)
+    (source : control.CoinSource R) (draw : A × ProofCoins → Result (Option (RecordedRows × M)))
+    (start : A) :
+    control.sampled_attempt source (incrementalDriver tmp dst draw after world engine) r start =
+      carryResult (moveAttempt move)
+        (control.sampled_attempt source
+          (incrementalDriver tmp dst draw before world engine) r start) := by
+  unfold control.sampled_attempt
+  apply carrySame
+  rintro ⟨_|coins,tail⟩
+  · rfl
+  refine carryBind
+    (incrementalProjection tmp dst draw before after move same engine world (start,coins)) ?_
+  intro final
+  rfl
+
+def messageRecord (value : Published) : SealedPair :=
+  (value.1.publicFields,value.2.store)
+
+theorem closeToRecord (packed : FinishedProof) (out : OutputWords) (world : World) :
+    closeSealed idx salt out packed tmp world =
+      carryResult (Option.map messageRecord) (closeInstalled idx salt out packed tmp world) := by
+  unfold closeInstalled
+  cases closeSealed idx salt out packed tmp world with
+  | div | fail => rfl
+  | ok y =>
+    rcases y with _|⟨req,record⟩
+    · rfl
+    change ok (some (req,record)) = ok (some (req,(restoredJob record).store))
+    rw [storedExact]
+end
+end v13_kernel

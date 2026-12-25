@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+open retained (ClosingProof)
+variable (tmp : ServiceScratch) (w : World) (x : SharedColumn)
+    (raw : body.Proof) (f : ForkFinish) (prior : Vec U8)
+    (decoder : StoredRecord)
+
+theorem responseRoots :
+    retained.descriptors f = ok (frozenDescriptors f) := rfl
+
+def SharedColumn.closeProof : ClosingProof :=
+  let r := x.shared.batch
+  let g := r.previous.earlier.body
+  ⟨⟨g.claim,g.trace.polys,g.trace.sent⟩,r.previous.cross,baseArray x.root,r.claim,
+    raw.initial,raw.second,raw.third,raw.terminal,raw.first_path,raw.second_path,
+    raw.third_path,raw.last.poly,raw.last.nonce,raw.last.opening⟩
+
+theorem closeResponse :
+    (x.closeProof raw).request x.job.installed.finish expected prior =
+      (do let fields ← (x.header prior).issue raw
+          ok ⟨expected,fields⟩) := rfl
+end
+end v13_kernel

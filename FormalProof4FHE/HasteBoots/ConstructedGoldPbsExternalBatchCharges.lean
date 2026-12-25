@@ -116,23 +116,23 @@ theorem external_root_or_batch_risk (coins : Measure Tape) (dummy : Digest) :
   apply (measure_union_le _ _).trans
   apply add_le_add
   · rw [show {e | ∃ n k, earlyReceiptAt ctx key decode a e n k} = ⋃ n, ⋃ k, {e | earlyReceiptAt ctx key decode a e n k} by ext; simp]
-    exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun n =>
-      (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun k => external_receipt_bound ctx key decode a coins n k))))
+    exact (measure_iUnion_le _).trans (tsum_le_tsum (fun n =>
+      (measure_iUnion_le _).trans (tsum_le_tsum (fun k => external_receipt_bound ctx key decode a coins n k))))
   · let hits := fun n k role => excessRead ctx key decode a role n k ∩ {e | batchAt ctx key decode a e n k role dummy}
     have sub : {e | verifierBatchOverflow ctx key decode a dummy e} ⊆ ⋃ n, ⋃ k, ⋃ role, hits n k role := by
       rintro e ⟨n,k,role,_,excess,bad⟩
       exact Set.mem_iUnion.mpr ⟨n,Set.mem_iUnion.mpr ⟨k,Set.mem_iUnion.mpr ⟨role,⟨batchAt_eligible ctx key decode a e n k role dummy bad,excess⟩,bad⟩⟩⟩
     apply ((measure_mono sub).trans (measure_iUnion_le _)).trans
     rw [←ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro n
     apply (measure_iUnion_le _).trans
     rw [←ENNReal.tsum_mul_left]
-    apply ENNReal.tsum_le_tsum
+    apply tsum_le_tsum
     intro k
     apply (measure_iUnion_le _).trans
     rw [←ENNReal.tsum_mul_left]
-    exact ENNReal.tsum_le_tsum (fun role => excess_bound ctx key decode a coins role n k dummy)
+    exact tsum_le_tsum (fun role => excess_bound ctx key decode a coins role n k dummy)
 
 theorem external_batch_risk (coins : Measure Tape) (dummy : Digest) :
     let μ := coins.prod law

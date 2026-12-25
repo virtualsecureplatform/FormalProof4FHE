@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (Volume ServiceWork)
+
+/-- Counts at most one machine length per paid call. The low word
+carries into an independent 128-bit counter. -/
+def volumeNat (v : Volume) := v.high.val * 2^64 + v.low.val
+
+theorem workUsizeSmall (x : Usize) : x.val < 2^64 := by
+  have le : Usize.max < 2^64 := by
+    rcases Usize.bounds_eq with h|h <;> rw [h] <;> scalar_tac
+  exact lt_of_le_of_lt (by scalar_tac) le
+
+theorem workWide (x : Usize) : (UScalar.cast .U128 x).val = x.val := by
+  rw [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  exact (workUsizeSmall x).trans (by decide)
+
+theorem workLow (x : U64) : (UScalar.cast .U128 x).val = x.val := by
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt ((show x.val < 2^64 from x.bv.isLt).trans (by decide))
+
+theorem workSum (x y : U128) (room : x.val + y.val ≤ U128.max) :
+    ∃ v, x + y = ok v ∧ v.val = x.val + y.val :=
+  WP.spec_imp_exists (U128.add_spec room)
+
+theorem volumeIncrement (v : Volume) (m : Usize)
+    (room : volumeNat v + m.val ≤ U128.max * 2^64) :
+    ∃ w, Volume.add v m = ok w ∧ volumeNat w = volumeNat v + m.val := by
+  have a : v.low.val < 2^64 := v.low.bv.isLt
+  have b := workUsizeSmall m
+  obtain ⟨total,plus,sum⟩ :=
+    workSum (UScalar.cast .U128 v.low) (UScalar.cast .U128 m) (by
+      rw [workLow,workWide]
+      have lim : U128.max = 2^128-1 := by scalar_tac
+      omega)
+  rw [workLow,workWide] at sum
+  obtain ⟨carry,shift,out⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec total 64#i32 (by decide) (by decide))
+  have quotient : carry.val = total.val / 2^64 :=
+    out.1.trans (Nat.shiftRight_eq_div_pow total.val 64)
+  unfold volumeNat at room
+  obtain ⟨hi,add,val⟩ := workSum v.high carry (by omega)
+  refine ⟨⟨hi,UScalar.cast .U64 total⟩,?_,?_⟩
+  · simp only [Volume.add,lift,bind_tc_ok,plus,shift,add]
+  · change hi.val * 2^64 + (UScalar.cast .U64 total).val = volumeNat v + m.val
+    rw [UScalar.cast_val_eq,volumeNat]
+    change hi.val * 2^64 + total.val % 2^64 = _
+    omega
+
+end
+end v13_kernel

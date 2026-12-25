@@ -1,0 +1,143 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+open WhirHonestMatrix (dot)
+open WhirMultiProof (extValue)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open WhirPbsWord (memory)
+open WhirRadixRows (Valid)
+open WhirInstanceFrame (weighted)
+open WhirStageWeights renaming entry → claimed
+
+variable (m : Memory) (par : Parent) (seed : Wire 11) (bl dr : Four)
+local notation "Out" => wire L s b e lin (Batch.rs t) (Batch.rho t) (Batch.zs t) root seed
+
+open WhirForkVerifier (Output)
+open WhirHonestLoop (parts done pure_run)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionInstanceWire (matrix sharedInstance completed program)
+open WhirSharedPath (suffix)
+open WhirGroupSlots (Table Accepted)
+open WhirSharedSumcheck (etaTag)
+open WhirMainInner (generator)
+variable (fn : Parent → Lookup equations gates 11) (w : World) (k : K)
+
+local notation "P" => program fn par s b e m seed w
+local notation "Desc" => groups (commits aux par)
+local notation "W" => completed fn par s b e m seed w t lin root k
+local notation "I" => sharedInstance fn par s b e m seed w t lin root k
+local notation "D" => WhirNativeFractionInstanceWire.matrix fn par s b e seed t lin root
+local notation "R" => (fun i => WhirOtp.pad m (4*i))
+
+variable {E S : Type} {ops : LiveXof E S} {domain : E}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (res : BatchResult) (z : Square) (mf : MaskFFT) (f : ForkFinish)
+local notation "Post" => octets (Subtype.val (OpenResult.post (BatchResult.previous res)))
+local notation "Pre" => Post ++ suffix I
+local notation "Fee" => UScalar.val (OpenResult.trials (BatchResult.previous res))
+local notation "Prior" => MaskCommitment w mf m
+local notation "Step" => sendEta ops domain desc f (maskTree w mf m) z res
+
+def etaResult (tab : Table) (post : Vec U8) (eta : K) : Output 11 :=
+  ⟨t,lin,root,k,eta,Pre,octets post.val,tab⟩
+
+variable (hist log : SeedLog)
+local notation "ResultAt" => etaResult s b e t lin root m par seed fn w k res
+
+/-- The beta history is followed by exactly the eta observations in the
+fork program. The independently charged mask tree supplies the root. -/
+inductive EtaPath : Option SharedResult → Prop
+  | exhausted (fail : SeedRun w P none (hist ++ log))
+      (calls : log.length ≤ 12) (words : (log.map liveOutput).sum ≤ 136) : EtaPath none
+  | success {eta : K} {post : Vec U8} {total : Usize} {tab : Table}
+      (run : Run w P (W,ResultAt tab post eta) (hist ++ log))
+      (verify : Run w (WhirForkVerifier.verify profile (publicData aux fn) par W 9)
+        (ResultAt tab post eta) (hist ++ log))
+      (placed : Accepted Desc tab)
+      (size : post.val.length = 41668) (bill : ∃ n, Traffic log 1 n 41576 ∧
+        total.val = Fee+n ∧ (log.map liveOutput).sum = 8*n+64)
+      (rate : WhirNativeFractionMeter.blocks log ≤ 308) :
+      EtaPath (some ⟨res,z,bankCell eta,post,total⟩)
+
+set_option maxHeartbeats 115000 in
+theorem instancePath {out : Option SharedResult} {first last : SeedLog}
+    (prior : Run w (rootPrefix profile par 9 (fn par).claims (generate profile 9 (circuit (fn par)) s))
+      (octets res.previous.earlier.body.post.val,t,lin,root) first)
+    (beta : Run w (openDraw res.previous.earlier (fn par) s b e seed t lin root) (Post,k) last)
+    (eq : hist = first ++ last)
+    (hit : EtaDraw s b e t lin root m par seed fn w k res z out log) :
+    EtaPath s b e t lin root m par seed fn w k res z hist log out := by
+  obtain ⟨tab,ok⟩ := WhirNativeFractionInstanceGroups.exist (commits aux par)
+  subst hist
+  cases hit with
+  | stop fail calls words =>
+    refine .exhausted ?_ calls words
+    apply instanceJoin s b e t lin root m par seed fn w k ok prior beta
+    exact seedStop fail
+  | @success eta post total _ got size bill rate =>
+    have run : Run w P (W,ResultAt tab post eta) ((first ++ last) ++ log) := by
+      apply instanceJoin s b e t lin root m par seed fn w k ok prior beta
+      rw [← List.append_nil log]
+      exact seedJoin got (pure_run _ _)
+    have read := WhirNativeFractionInstanceWire.verified fn par s b e m seed w run
+    exact .success run read.1 ok size bill rate
+
+end
+end v13_kernel

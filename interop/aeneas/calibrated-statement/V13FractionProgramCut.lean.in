@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open resources (ResourceWeights)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+    (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {state last : S} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n S)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (retry : U64)
+    (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+variable {P : Type} {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (linked : CorrespondingSource source arr)
+
+variable (factory : Trusted → ArrayKey P) (pack : T → runner.Streams P)
+
+/-- Each request list selects a cutoff of the same machine trace.
+All retry allowances, extra salt suffixes and resource prices use the
+same prefix, verification outcomes and remaining credits. -/
+def ProgramCut (asks : List U128) (b rem : U128) (prv : T) (state : S) (history : List (MachineEntry n S))
+    (w : ServiceWork) (report : RemoteWork) :=
+  let budget := sessionHorizon (requestedFuel asks)
+  ∃ early late s z r out stop u events issues remote last i j,
+    early ++ late = history ∧
+    ScheduledRun key Impl D maker early.length state Fresh b prv early s z r out stop ∧
+    HostExecution D maker (clockedSchedule key Impl budget.val) b prv early.length state
+      (machineEvents early) s z r out stop u events issues ∧
+    AllClientAccepts D (machineEvents early) z ∧ DeliveryTotals events ∧
+    MachineInvoice early b r u remote ∧ PhaseCharges late remote report u w r rem ∧
+    TimeReceipt key Impl Bytes budget.val early s stop u remote last i j ∧
+    (∀ e ∈ early, ReachedDirect key p.view.direct budget.val e) ∧
+    ∀ (retry : U64) (blind switch : Slice ProductPair), CoefficientKey c.trusted.key blind switch →
+      LaunchWork c slots retry blind switch u events ∧
+      ∀ fft scratch, LedgerReturn key p c maker state s z b r prv out early stop u slots seq
+        ((D).consumedSalts (machineEvents late) ++ rest) tmp dst m which first embed
+        remote ops spec retry dest last i j budget input arr source blind switch fft scratch ∧
+      ∀ (width : Usize), width.val = n → ∀ extra : List Bytes32,
+        ProgramReturn key p c maker state s z b r prv out early stop u slots seq
+          ((D).consumedSalts (machineEvents late) ++ rest) tmp dst m which first embed
+          remote ops spec retry last i j budget input source blind switch fft scratch factory pack
+          width extra asks
+
+include generated in
+theorem LedgerCut.program
+    (layout : ProgramLayout p c ops arr source factory pack)
+    (all : ∀ k, LedgerCut key p c maker slots seq rest tmp dst m which first embed ops spec
+      dest k input arr source b rem prv state history w report) (asks : List U128) :
+    ProgramCut key p c maker slots seq rest tmp dst m which first embed ops spec dest
+      input arr source factory pack asks b rem prv state history w report := by
+  obtain ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,pre,path,clock,proved,totals,
+    cost,phase,elapsed,reached,tickets⟩ := all (sessionHorizon (requestedFuel asks))
+  refine ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,pre,path,clock,proved,totals,
+    cost,phase,elapsed,reached,?_⟩
+  intro cap blind switch read
+  obtain ⟨ntt,launch⟩ := tickets cap blind switch read
+  refine ⟨ntt,?_⟩
+  intro fft scratch
+  refine ⟨launch fft scratch,?_⟩
+  intro width size extra
+  have total := LedgerCut.totalProgram key p c maker slots seq rest tmp dst m which first embed
+    ops spec dest input arr source blind switch read fft scratch all
+  obtain ⟨sources,concrete,restore⟩ := layout.2 fft scratch
+  exact (launch fft scratch).program key p c maker slots seq _ tmp dst m which first embed
+    ops spec cap dest _ input arr source blind switch fft scratch generated read layout.1
+    factory pack sources concrete restore width size extra asks rfl total
+end
+end v13_kernel

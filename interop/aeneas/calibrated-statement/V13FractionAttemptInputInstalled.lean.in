@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (aux : AuxWords) (gs : Slice lanes.Gate) (gm : Usize) (row : AuxWords)
+    (weights : EqWords) (table : CoreTable) (seed : GateSeeds)
+theorem inputInstalledGate (small : input.val.length ≤ 5000) :
+    InputSpec (chargedInstalledRounds live d desc y input spent aux gs row weights table)
+      80000 (OnValue (fun out => out.post.val.length = 37623)) := by
+  unfold chargedInstalledRounds
+  apply InputSpec.optionStep (inputGateChecked live d desc _ _ y input aux gs _ row weights table small)
+  rintro ⟨s,t,last⟩ _ size
+  change t.post.val.length ≤ 41000 at size
+  apply InputSpec.after
+  intro used _
+  unfold chargedGateFold
+  refine InputSpec.last (inputTagged _ _ _ _ _ t.post _ ?_) _ ?_
+  · change t.post.val.length + 29 + 1199 ≤ 80000
+    omega
+  rintro ⟨post,root,k⟩ _ _ out run
+  dsimp only at run
+  split at run
+  · cases run
+  rename_i eq
+  obtain ⟨total,_,run⟩ := (returnedBind ..).mp run
+  cases run
+  exact not_not.mp eq
+
+theorem inputGateLinear (small : input.val.length ≤ 3000) :
+    InputSpec (chargedGateLinear live d desc fuel cap input bl dr)
+      80000 (OnValue (fun o => o.1.val.length ≤ 5000)) := by
+  unfold chargedGateLinear
+  apply InputSpec.after
+  intro v left
+  apply InputSpec.after
+  intro payload right
+  apply InputSpec.after
+  intro frame encoded
+  apply InputSpec.after
+  intro post append
+  have size : v.val.length = 33 := returnedFourSize left
+    (by change 0 + 33 ≤ Usize.max; scalar_tac)
+  have len : post.val.length = input.val.length + 125 := by
+    rw [returnedAppendSize append,returnedStageSize encoded,
+      returnedFourSize right (by rw [size]; scalar_tac),size]
+    rfl
+  refine InputSpec.onSome (inputTagged live d desc fuel cap post _ ?_) ?_
+  · change post.val.length + 23 + 1199 ≤ 80000
+    omega
+  intro val _ eq
+  change val.1.val.length = post.val.length + 2*23 + 1296 at eq
+  omega
+end
+end v13_kernel

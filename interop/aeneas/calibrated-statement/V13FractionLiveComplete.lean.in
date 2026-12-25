@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+/-- No successful-registration premise. Tapes that suffice are selected
+adaptively by the monitor, including registrations after earlier proofs. -/
+theorem ServiceConfig.completesOn (fuel : ℕ) (state : S)
+    (key : FixedPublic c.trusted) (produces : c.produces maker) (start : c.enabled z)
+    (h : c.coveredBy z v b (monitor D host fuel state (roster z))) :
+    completes c z b maker host st fuel state := by
+  induction fuel generalizing state z b st with
+  | zero => exact ⟨_,_,_,_,_,_,.pause ..⟩
+  | succ fuel ih =>
+    rw [monitor] at h
+    cases action : host state with
+    | client op =>
+      rw [action] at h
+      rcases clientCase c z b state op start.1 with done|closed|⟨e,more,y,rem,call⟩
+      · exact ⟨_,_,_,_,_,_,.halt (action.trans (congrArg HostAction.client done))⟩
+      · exact ⟨_,_,_,_,_,_,.close action closed⟩
+      · obtain ⟨valid,guarded⟩ := ClientCall.observed c z v b rem (monitor D host fuel) key start call h
+        obtain ⟨l,last,w,left,finish,closed,tail⟩ := ih y rem st more valid guarded
+        exact ⟨_,_,_,_,_,_,.paid action call tail⟩
+    | prepare idx f =>
+      rw [action] at h
+      by_cases no : unavailable z idx
+      · rw [skipPlan c z idx f _ no] at h
+        obtain ⟨l,last,w,left,finish,closed,tail⟩ := ih z b st (f none) start h
+        exact ⟨_,_,_,_,_,_,.skip action no tail⟩
+      · obtain ⟨m,pair,eq,bound⟩ := not_not.mp (mt (unavailableIff z idx).mpr no)
+        obtain ⟨job,q,msg,after,issued,made⟩ := produces st m pair (start.2 m pair bound)
+        have prep : Preparation c z m pair job q msg := ⟨bound,issued⟩
+        rw [monitorPrepare c z m idx eq] at h
+        have guarded := Preparation.proceed c z m pair v b
+          (fun val => monitor D host fuel (f val)) job q msg prep h
+        obtain ⟨l,last,w,left,finish,closed,tail⟩ := ih _ b after _
+          (Preparation.enabled c z m pair job q msg start prep) guarded
+        exact ⟨_,_,_,_,_,_,.prepare action eq prep made tail⟩
+
+end
+end v13_kernel

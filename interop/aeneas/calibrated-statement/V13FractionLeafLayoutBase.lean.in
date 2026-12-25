@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+def baseRowOut (backend : FFTBackend) (a : Memory) :=
+  rowOutput backend 15 17 (by decide) (by decide) a
+
+def baseSymbols (backend : FFTBackend) (a : Memory) :=
+  Vec.deref (encodedRow (fftCapacity (by decide : 17 ≤ 20)) (baseRowOut backend a))
+
+theorem encodedSegment {start : ℕ} {cap : n ≤ Usize.max} {r : Fin n → Goldilocks}
+    {width : ℕ} {v : Fin width → Raw} (index : Fin width → Fin n)
+    (room : start+width ≤ n) (offset : ∀ j, (index j).val = start+j.val)
+    (value : ∀ j, (v j).val = (r (index j)).val) :
+    PackedSegment fieldWord (Vec.deref (encodedRow cap r)) start v := by
+  unfold PackedSegment
+  dsimp only [Vec.deref,encodedRow]
+  refine ⟨by rwa [List.length_ofFn],?_⟩
+  intro j
+  have eq : (⟨start+j.val,by omega⟩ : Fin n) = index j := Fin.ext (offset j).symm
+  erw [List.getElem_ofFn,eq]
+  change ok (encodeWord (r (index j))) = ok (trunc64 (v j).val)
+  congr 1
+  apply UScalar.eq_of_val_eq
+  rw [encodeWord,U64.ofNatCore_val_eq,trunc64,U64.ofNatCore_val_eq,
+    Nat.mod_eq_of_lt (Fin.isLt _),value]
+
+theorem packedRow (backend : FFTBackend) (a : Memory) (lt : i < 2^15) :
+    PackedSegment fieldWord (baseSymbols backend a) (i*4) (baseCells backend a i) := by
+  refine encodedSegment (fun j => WhirCosetEvaluation.addr (WhirHonestSource.index i) (k := 2) j)
+    (columnRoom (k := 2) lt) ?_ (fun _ => rfl)
+  intro j
+  change i % 2^15 * 4 + j.val = _
+  rw [Nat.mod_eq_of_lt lt]
+end
+end v13_kernel

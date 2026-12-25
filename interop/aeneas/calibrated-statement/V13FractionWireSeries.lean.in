@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def ReadsSeries (s : Slice U8) (r : Result (Option (B × Slice U8)))
+    (items : B → List A) (f : A → Input) (n i : ℕ) (past : List A) : Prop :=
+  ReadsAt s r (fun b => (items b).length = n ∧ (items b).take i = past)
+    (fun b => ((items b).drop i).flatMap f)
+
+/-- Both the array loop and the growable-vector loop extend the same
+already decoded list. There is no default element on a short input. -/
+theorem ReadsSeries.step {s : Slice U8} {r : Result (Option (B × Slice U8))}
+    {items : B → List A} {f : A → Input} {n i : ℕ} {past : List A}
+    {take : WireReader A} (one : ReadsWire take f) (lt : i < n) (len : past.length = i)
+    (stop : take s = ok none → r = ok none)
+    (more : ∀ a t, take s = ok (some (a,t)) →
+      ReadsSeries t r items f n (i+1) (past ++ [a])) :
+    ReadsSeries s r items f n i past := by
+  have split (b : B) (size : (items b).length = n) (v : (items b).take i = past) :
+      ∃ a, (items b).take (i+1) = past ++ [a] ∧
+        ((items b).drop i).flatMap f = f a ++ ((items b).drop (i+1)).flatMap f := by
+    have hv : i < (items b).length := by omega
+    exact ⟨(items b)[i],by rw [List.take_succ_eq_append_getElem hv,v],
+      by rw [List.drop_eq_getElem_cons hv,List.flatMap_cons]⟩
+  obtain ⟨y,e,q⟩ := one.total s
+  cases y with
+  | none =>
+    rw [stop e]
+    apply ReadsAt.reject
+    rintro b ⟨size,v⟩ t h
+    obtain ⟨a,_,ha⟩ := split b size v
+    rw [ha,List.append_assoc] at h
+    obtain ⟨u,hu⟩ := wireSuffix h
+    cases (q a u).mpr (by rw [h,hu])
+  | some val =>
+    obtain ⟨a,u⟩ := val
+    obtain ⟨z,ez,hz⟩ := more a u e
+    refine ⟨z,ez,fun b t => ?_⟩
+    rw [hz]
+    constructor
+    · rintro ⟨⟨size,w⟩,ht⟩
+      have hv : i < (items b).length := lt.trans_eq size.symm
+      rw [List.take_succ_eq_append_getElem hv] at w
+      obtain ⟨v,ha⟩ := List.append_inj w (by rw [List.length_take,min_eq_left hv.le,len])
+      have first : (items b)[i] = a := List.cons.inj ha |>.1
+      exact ⟨⟨size,v⟩,by
+        dsimp only
+        rw [List.drop_eq_getElem_cons hv,List.flatMap_cons,first,List.append_assoc,(q a u).mp rfl,ht]⟩
+    · rintro ⟨⟨size,v⟩,ht⟩
+      obtain ⟨x,hx,hf⟩ := split b size v
+      dsimp only at ht
+      rw [hf,List.append_assoc] at ht
+      obtain ⟨t',e'⟩ := wireSuffix ht
+      have same := (q x t').mpr (by rw [ht,e'])
+      cases same
+      exact ⟨⟨size,hx⟩,e'⟩
+
+end
+end v13_kernel

@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+variable (inspect : Q → Trusted → BatchState) (bank : Option Usize)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+local notation "Machine" => batchMachine Q inspect
+local notation "Begin" => batchBegin advice
+
+include spec linked built valid in
+theorem ServiceConfig.batchJournalReturns
+    (all : c.allMeasurements ops Begin source Machine (freshDevice 0#u64 prover entropy balance width))
+    (fit : BatchWidthOK advice bank width) {next : Ledger BatchState} {out : Device T}
+    (issued : c.batchSession advice Q inspect ops prover entropy balance width source engine
+      fft scratch asks blind switch = ok (.Ready (some next,out))) :
+    c.batchJournal ops prover entropy balance source advice engine fft scratch asks blind switch
+      inspect bank = ok (some (.Ready (some (liveJournal advice next,out)))) ∧
+    (liveJournal advice next).status = ok (ledgerStatus next) ∧
+    (liveJournal advice next).state = ok next.state ∧
+    (liveJournal advice next).measurement = ok (some next.receipt) := by
+  obtain ⟨book,finish,seen,ran,known⟩ := c.journalCoupled ops spec Begin 0#u64 prover entropy
+    balance width arr source linked Machine advice engine fft scratch asks built blind switch
+    valid all
+  rw [ServiceConfig.batchSessionExact] at issued
+  cases key_setup.Admission.Ready.inj (Result.ok.inj (ran.symm.trans issued))
+  refine ⟨?_,journalStatus advice next known.1.fit,?_,rfl⟩
+  · rw [c.batchJournalExact ops prover entropy balance width source advice engine fft scratch
+      asks blind switch inspect bank fit,seen]
+    rfl
+  simp only [Journal.state,liveJournal]
+  cases next.state <;> rfl
+end
+end v13_kernel

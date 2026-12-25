@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open transport.Bounded.Insts (V13_kernelTransportStorage)
+local notation "ReadAt" => ArrayU64N.Insts.V13_kernelTransportDecode.take
+    1458#usize V13_kernelTransportStorage
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (fields : body.Fields) (Q : Type)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+def batchInputBytes (a : Inputs) : Input :=
+  WhirMultiProof.array raw ((arrayRep 1458#usize rawRep).read a)
+
+def batchRecord : Option (Inputs × Slice U8) :=
+  Classical.choose (wireWords V13_kernelTransportStorage 1458#usize data)
+
+theorem batchRecordExact :
+    ReadAt data = ok (batchRecord data) ∧
+    ∀ words rest, batchRecord data = some (words,rest) ↔
+      octets data.val = batchInputBytes words ++ octets rest.val := by
+  obtain ⟨read,valid⟩ := Classical.choose_spec (wireWords V13_kernelTransportStorage 1458#usize data)
+  refine ⟨read,?_⟩
+  intro words rest
+  exact (valid words rest).trans (Iff.of_eq (true_and _))
+
+def batchArrayLimit := IScalar.hcast .Usize core.num.Isize.MAX
+
+def batchPut (v : body.Fields) (n : Usize) : Option (Vec U8) :=
+  match transport.fields_bytes v n with
+  | .ok out => out
+  | _ => none
+
+theorem batchPutExact (n : Usize) (fits : (fieldsBytes fields).length = n.val) :
+    transport.fields_bytes fields n = ok (batchPut fields n) ∧
+    (batchPut fields n).isSome = (TranscriptFrame.decodeAll (octets fields.prefix.val)).isSome ∧
+    ∀ w, batchPut fields n = some w → octets w.val = fieldsBytes fields := by
+  obtain ⟨out,emit,valid,all⟩ := wireSerialize fields n (by rw [fits]; scalar_tac)
+  simp only [batchPut,emit]
+  exact ⟨trivial,valid,all⟩
+
+/-- The request is framed once into the exact capacity charged on
+receipt. A malformed transcript or an oversized array stops the client. -/
+def batchEncode :=
+  match sizeOption (fieldsBytes fields).length with
+  | none => none
+  | some n => if n > batchArrayLimit then none else batchPut fields n
+
+theorem batchEncodeSome (out : Vec U8) (emitted : batchEncode fields = some out) :
+    octets out.val = fieldsBytes fields ∧ out.val.length ≤ batchArrayLimit.val ∧
+    (TranscriptFrame.decodeAll (octets fields.prefix.val)).isSome = true := by
+  unfold batchEncode at emitted
+  cases size : sizeOption (fieldsBytes fields).length with
+  | none => rw [size] at emitted; contradiction
+  | some n =>
+    rw [size] at emitted
+    simp only at emitted
+    split at emitted
+    · contradiction
+    next limit =>
+      have fits := (sizeOptionEq _ _).mp size
+      obtain ⟨_,valid,all⟩ := batchPutExact fields n fits
+      have eq := all out emitted
+      rw [← valid,emitted]
+      refine ⟨eq,?_,rfl⟩
+      rw [← eq,octets,List.length_map] at fits
+      rw [fits]
+      exact le_of_not_gt limit
+
+theorem batchEncodeExact (out : Vec U8) :
+    batchEncode fields = some out ↔
+      transport.encode_fields fields = ok (some out) ∧
+      (fieldsBytes fields).length ≤ batchArrayLimit.val := by
+  by_cases le : (fieldsBytes fields).length ≤ batchArrayLimit.val
+  · have bound : (fieldsBytes fields).length ≤ Usize.max := le.trans (by scalar_tac)
+    obtain ⟨size,h,n⟩ := wireFieldsSize fields bound
+    rw [batchEncode,(sizeOptionEq _ size).mpr n.symm]
+    have small : ¬ size > batchArrayLimit := not_lt.mpr (show size ≤ batchArrayLimit from
+      show size.val ≤ batchArrayLimit.val by rwa [n])
+    simp only [small,ite_false,transport.encode_fields,h,bind_tc_ok,
+      (batchPutExact fields size n.symm).1,Result.ok.injEq,le,and_true]
+  simp only [le,and_false,iff_false]
+  intro e
+  obtain ⟨eq,limit,_⟩ := batchEncodeSome fields out e
+  rw [← eq,octets,List.length_map] at le
+  exact le limit
+end
+end v13_kernel

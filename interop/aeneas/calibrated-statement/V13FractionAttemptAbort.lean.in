@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (ProofStages)
+noncomputable section
+
+variable {Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+  Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output : Type}
+  (f : ProofStages Start RecordAt Work Installed Begin Gates Opened Batch Committed Shared Mixed Fold
+    Root Evaluation Nonce ReplyAt Shift Rest Round Mode Output)
+  (start : Start) (g : Gates) (buffer : Work) (folded : Fold) (mode : Mode) (ending : Round)
+  (out : Output)
+
+def RoundStop :=
+  ∃ r, f.commit folded = ok r ∧
+    (f.evaluate r = ok none ∨ ∃ e, f.evaluate r = ok (some e) ∧
+    (f.mine e = ok none ∨ ∃ n, f.mine e = ok (some n) ∧
+    (f.draw n = ok none ∨ ∃ q, f.draw n = ok (some q) ∧
+    (f.shift q = ok none ∨ ∃ s, f.shift q = ok (some s) ∧
+    (f.remaining_shifts s = ok none ∨ ∃ t, f.remaining_shifts s = ok (some t) ∧
+      f.finish t = ok none)))))
+
+theorem roundStopExact : control.rounds f folded = ok none ↔ RoundStop f folded := by
+  simp [control.rounds,returnedBind,Option.exists,RoundStop]
+
+def ProofStop :=
+  GateStop f start ∨ ∃ g w, GateSteps f start g w ∧
+    (FoldStop f g w ∨ ∃ x m, FoldSteps f g w x m ∧
+    (RoundStop f x ∨ ∃ r, RoundSteps f x r ∧ f.emit r m = ok none))
+
+theorem proofStopExact : control.attempt f start = ok none ↔ ProofStop f start := by
+  simp [control.attempt,returnedBind,Option.exists,Prod.exists,ProofStop,
+    gateStepsExact,foldStepsExact,roundStepsExact,gateStopExact,foldStopExact,roundStopExact]
+
+theorem ProofSteps.unique (a z : Output)
+    (h : ProofSteps f start a) (k : ProofSteps f start z) : a = z := by
+  have same := ((proofStepsExact f start a).mpr h).symm.trans ((proofStepsExact f start z).mpr k)
+  exact Option.some.inj (Result.ok.inj same)
+
+end
+end v13_kernel

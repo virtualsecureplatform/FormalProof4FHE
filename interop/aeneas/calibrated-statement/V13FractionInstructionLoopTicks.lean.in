@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (mem : M) (call : HostAction S → M → Result (Option S × M))
+local notation "Loop" => runClock key (ServiceInstruction.decode ∘ prog) call
+def billTicks (base : Ticks) (h : List (MachineEntry n S)) (i j : ℕ) : Ticks :=
+  base.add ((h.map (fun e => e.reached.work)).sum + i)
+    ((h.map (fun e => e.reached.keys)).sum + j) h.length
+
+theorem billTicksCons (e : MachineEntry n S) (h : List (MachineEntry n S)) (i j : ℕ) :
+    billTicks ticks (e::h) i j =
+      billTicks (ticks.add e.reached.work e.reached.keys 1) h i j := by
+  simp only [billTicks,List.map_cons,List.sum_cons,List.length_cons,Ticks.add_add,
+    Nat.add_assoc,Nat.one_add]
+
+theorem billTicksTotal (h : List (MachineEntry n S)) (i j : ℕ) :
+    (billTicks ticks h i j).total = ticks.total + instructionCount h + i + j := by
+  induction h generalizing ticks with
+  | nil => simp [instructionCount,billTicks,Ticks.total,Ticks.add]; omega
+  | cons e h ih =>
+    rw [billTicksCons,ih,countSplit]
+    unfold Ticks.total Ticks.add Contact.span
+    dsimp only
+    omega
+
+def resumeAt (closed : Bool) (s : S) : Option S :=
+  if closed then none else some s
+end
+end v13_kernel

@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+/-- The cursor is an exact suffix of the charged advice. A halted client
+can still have an unverified suffix. -/
+structure BatchSuffix (data : Slice U8) (pos : BatchPosition) : Prop where
+  fits : 11664 * pos.slot.val ≤ data.val.length
+  suffix : pos.rest.val = data.val.drop (11664 * pos.slot.val)
+
+theorem batchInitialSuffix : BatchSuffix data (batchBegin data).«at» :=
+  ⟨Nat.zero_le _,by change data.val = data.val.drop 0; rfl⟩
+
+theorem BatchSuffix.length (h : BatchSuffix data pos) :
+    11664 * pos.slot.val + pos.rest.val.length = data.val.length := by
+  rw [h.suffix,List.length_drop,Nat.add_sub_of_le h.fits]
+
+theorem BatchSuffix.advance (h : BatchSuffix data pos) (length : 11664 ≤ pos.rest.val.length) :
+    BatchSuffix data (batchAdvance pos).«at» ∧
+    (batchAdvance pos).«at».slot.val = pos.slot.val + 1 ∧
+    (batchAdvance pos).phase = .Register := by
+  have bound := data.property
+  have sum := h.length data pos
+  have ok : 11664 ≤ pos.rest.val.length ∧ pos.slot.val < Usize.max := by omega
+  rw [batchAdvance,dite_eq_left ok]
+  refine ⟨⟨?_,?_⟩,rfl,rfl⟩
+  · change 11664 * (pos.slot.val + 1) ≤ _
+    omega
+  change pos.rest.val.drop 11664 = data.val.drop (11664 * (pos.slot.val + 1))
+  rw [h.suffix,List.drop_drop,Nat.mul_add,Nat.mul_one]
+
+theorem BatchSuffix.complete (h : BatchSuffix data pos) {count : Usize}
+    (okWidth : batch_client.width data = ok (some count)) (phase : Phase) :
+    (batchStep pos phase).complete = ok true ↔ phase = .Register ∧ pos.slot = count := by
+  have size := (batchWidthSome data count).mp okWidth
+  have l := h.length data pos
+  cases phase
+  · change ok (decide (pos.rest.val.length = 0)) = ok true ↔ Phase.Register = Phase.Register ∧ pos.slot = count
+    simp only [Result.ok.injEq,decide_eq_true_eq,true_and,eq_self]
+    constructor
+    · intro zero
+      apply UScalar.eq_of_val_eq
+      omega
+    rintro rfl
+    omega
+  all_goals simp only [batchStep,BatchState.complete,Result.ok.injEq,reduceCtorEq,false_and]
+end
+end v13_kernel

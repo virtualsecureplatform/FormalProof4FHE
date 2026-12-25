@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+variable {j : Usize} {msg : ClientRequest} {delivered : Registry}
+    {k : WhirDynamicScript.Reply → S}
+    {i : Fin n} {p : Pair} {salt : Bytes32} {packet : Packet}
+    {job : LocalJob} {request : ServiceRequest}
+
+def submittedBytes : ClientRequest → Option Usize
+  | .typed _ => none
+  | .encoded x => some x.fields.len
+
+structure DecisionDebit (size : Option Usize) (start finish : control.Account) : Prop where
+  opened : start.stopped = false
+  available : finish.stopped = false
+  prepaid : finish.balance.val + 110580000000001 = start.balance.val
+  metered : start.work.add_submission size = ok finish.work
+
+theorem issuedDebit {P D Q B G : Type}
+    (be : Backend B P D Q) (obj : B) (rng : control.Entropy G)
+    {entropy tail : G} {size : Option Usize} {q : Q} {bit : Bool}
+    {start finish : control.Account} {slots : Fin n → Option (P × Bytes32 × D)} {out}
+    {small : n ≤ Usize.max}
+    (run : control.issue be rng obj entropy start (verifierSlots small slots) j
+      (.Submit q) size = ok (some (.Decision bit),tail,finish,out)) :
+    DecisionDebit size start finish := by
+  have active : start.stopped = false := by
+    cases stop : start.stopped with
+    | true => simp only [control.issue,stop,ite_true] at run; cases run
+    | false => rfl
+  obtain ⟨salt,r,called,w,charged,eq⟩ := issuedResponse be obj _ size j slots rng active run
+  obtain ⟨_,_,fee,_⟩ := dispatchGrowth be obj _ size j salt slots called
+  subst finish
+  exact ⟨active,rfl,fee,charged⟩
+
+theorem CacheAt.debit {bit : Bool} {r a y} (rows : CacheAt c live v)
+    (run : c.invoke j (.Submit msg) (database live.installed) live.client =
+      ok (some (.Decision bit),r,a,y)) :
+    DecisionDebit (submittedBytes msg) live.client.account a := by
+  cases msg <;> simp only [ServiceConfig.invoke,control.execute,control.submit,rows.exactSlots] at run
+  · exact issuedDebit _ _ _ run
+  · exact issuedDebit _ _ _ run
+end
+end v13_kernel

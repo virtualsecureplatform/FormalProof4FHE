@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (w : World) (h l : ℕ) (f g : Layer) (small : h ≤ 15)
+
+variable (tree : AuthTree) (schedule : NodePlan) (out : AuthLayer) (i : Usize)
+    (js : List ℕ)
+
+theorem nodeLoop (st : NodeState w h l f g small tree schedule out i js) :
+    ∃ dst, WriterLoop (nodeBody tree schedule) (out,i) dst h ∧
+      NodeLog tree schedule out i dst h (plan h js).flatten.length ∧
+      dst.val = out.val ++ (path w h l g js).map baseArray := by
+  induction h generalizing l f g out i js with
+  | zero =>
+    have len := congrArg List.length st.positions
+    rw [List.length_map,List.length_drop,plan,List.length_nil] at len
+    have ge : ¬i < Vec.len schedule := by change ¬i.val < schedule.val.length; omega
+    refine ⟨out,.stop ?_,.stop out i,(List.append_nil _).symm⟩
+    simp only [nodeBody,whir_nodes_loop.body,ite_eq_right ge]
+  | succ h ih =>
+    obtain ⟨v,k,keys,step,top,select,words,more⟩ :=
+      nodeNext w h l f g tree schedule out i js small st
+    obtain ⟨dst,run,log,eq⟩ := ih (l+1) _ _ (Nat.le_of_succ_le small) v k _ more
+    refine ⟨dst,.more (u := (v,k)) step run,?_,?_⟩
+    · rw [plan,List.flatten_cons,List.length_append]
+      exact .step top select words log
+    · rw [eq,words.words,path,List.map_append,List.append_assoc,readGaps h f g js st.equal st.valid]
+
+def retainedTree := authTree w h 0 f small small
+
+structure NodeWork (dst : AuthLayer) : Prop where
+  run : whir_nodes (retainedTree w h f small) schedule = ok dst
+  outer : WriterLoop (nodeBody (retainedTree w h f small) schedule) (Vec.new AuthHash,0#usize) dst h
+  inner : NodeLog (retainedTree w h f small) schedule (Vec.new AuthHash) 0#usize
+    dst h (path w h 0 g js).length
+  content : dst.val = (path w h 0 g js).map baseArray
+  exact : dst.val.map hashRep.read = path w h 0 g js
+
+end
+end v13_kernel

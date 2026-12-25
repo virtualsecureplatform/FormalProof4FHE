@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R P D Q W}
+    (k : K) (seed : R) (streams : Slice R)
+def KeyCache (store : V → W)
+    (key : ProvingKey K R P D Q V) (words : ProvingKey K R P D Q W) : Prop :=
+  ∀ k, CacheImage store (singleInstaller key k) (singleInstaller words k)
+
+theorem KeyCache.bankAdapter (h : KeyCache store key words) :
+    CacheImage store (bankInstaller key k) (bankInstaller words k) := by
+  intro bank i p s d
+  simp only [bankInstaller,control.indexed,lift,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  apply carrySame
+  rintro ⟨r,save⟩
+  refine carryBind (h k r i p s d) ?_
+  rintro ⟨_,_⟩
+  rfl
+
+theorem KeyCache.serialEntry (h : KeyCache store key words) :
+    Prepared.serial words (cacheImage store cache) client j k seed =
+      carryResult (fun x => (x.1,cacheImage store x.2))
+        (Prepared.serial key cache client j k seed) := by
+  rw [v13_kernel.serialEntry,v13_kernel.serialEntry]
+  exact (h k).cached _ _ _ _ _ _
+
+theorem KeyCache.bankEntry (h : KeyCache store key words) :
+    Prepared.bank (control.callerBank R) words (cacheImage store cache) client j k streams =
+      carryResult (fun x => (x.1,cacheImage store x.2))
+        (Prepared.bank (control.callerBank R) key cache client j k streams) := by
+  rw [v13_kernel.bankEntry,v13_kernel.bankEntry]
+  exact (h.bankAdapter store k).cached _ _ _ _ _ _
+end
+end v13_kernel

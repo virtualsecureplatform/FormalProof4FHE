@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = ConcreteNTTGoldTable.Outcome.created tab)
+    (cpu : PBSBackend) (v : Packet)
+theorem packetLayouts :
+    ∃ rot sw, commitments.layouts digestArrays (rawPacket v) = ok (rot,sw) ∧
+      SourcePair v.1.2.2.1 v.1.2.2.2 rot sw := by
+  obtain ⟨u,z,maps⟩ := sourcePair v.1.2.2.1 v.1.2.2.2
+  refine ⟨u,z,?_,maps⟩
+  change (do
+      let left ← root_layout (publicRootArray 18#usize v.1.2.2.1)
+      let right ← root_layout (publicRootArray 25#usize v.1.2.2.2)
+      ok (left,right)) = _
+  rw [maps.left,maps.right]; rfl
+
+theorem packetFrames (key : v.1.1 = t.br) (switch : v.1.2.1 = t.ks) :
+    commitments.frames digestArrays (rawPacket v) publicLead publicMiddle publicRoles
+      (pack p) (packOutput (nativePBS built cpu t.key p))
+      (accWords (evaluationAcc p built cpu t.key)) =
+    carryResult some (publicCall t p v.2 built cpu) := by
+  simp only [commitments.frames,accCanonical,bind_tc_ok,↓reduceIte,digestArrays,rawPacket,
+    retained.Pair.words,retained.ClaimedOutput.words,key,switch]
+  rfl
+
+theorem packetInvalidAccumulator (raw : PacketWords) (pair : retained.Pair)
+    (out : retained.ClaimedOutput) (acc : Array U64 2048#usize) (reject : canonical acc = ok false) :
+    commitments.frames digestArrays raw publicLead publicMiddle publicRoles pair out acc = ok none := by
+  rw [commitments.frames,reject]
+  rfl
+end
+end v13_kernel

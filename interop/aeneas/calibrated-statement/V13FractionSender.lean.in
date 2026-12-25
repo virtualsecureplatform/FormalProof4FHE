@@ -1,0 +1,291 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "Head" => baseArray (roots 0)
+local notation "LeftKey" => baseArray (roots 1)
+local notation "RightKey" => baseArray (roots 2)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+variable (l r : FracResponse) (lh rh : Vec U8)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+local notation "IL" => install BlL (recRotation t (Prod.fst p) (Prod.snd p) a b bd)
+local notation "IR" => install BlR (recSwitching t (Prod.fst p) (Prod.snd p) a b bd)
+variable (bs : Input × Input)
+
+local notation "S" => selectedHeaders t p a b bd v
+local notation "Selected" => value S w
+local notation "Issue" => issuedBytes t p a b bd v
+local notation "UT" => ((lc,x),(rc,y))
+
+local notation "U" => replayRecipe t p a b bd v bs
+variable (c s : ReplyTape) (prior z : Vec U8)
+
+open WhirHonestRetarget (Positions)
+open WhirHonestEncodedRecipe renaming recipe → encodedSeed
+open WhirHonestNativeSeed.Recipe (seed)
+local notation "Branches" => FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey lc rc x y obs fork f l r
+
+open WhirHonestNativeMaskStage (Init)
+open WhirTableInput (Side)
+open WhirHonestNativeMaskRequest (configured)
+open WhirHonestCompleteCollect (chosen)
+open WhirHonestCompleteInstalled (target)
+open WhirHonestRegistryReplay renaming key → installedKey
+open WhirNativeFractionEmptyGates (compiledGates publicEmpty)
+open WhirHonestCompleteResponse (rows)
+variable (iL iR : Init) (sideL : Side 41) (sideR : Side 25)
+local notation "Cfg" => configured config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2) bs iL iR sideL sideR
+local notation "Req" => setup t (Prod.fst p) (Prod.snd p) Cfg
+local notation "okR" => ready t (Prod.fst p) (Prod.snd p) Cfg
+local notation "FX" => fixed (base Req okR)
+local notation "J" => chosen Req okR w
+local notation "Ref" => rows (WhirHonestNativeSeed.Recipe.c Cfg)
+local notation "A" => WhirHonestCompleteResponse.config (WhirFixedAssignment.Fixed.base FX) Ref
+local notation "TI" => target A standalone FX w J
+local notation "CaseI" => compiled TI
+local notation "New" => encodedSeed (seed Cfg)
+
+local notation "NP" => Positions New lc rc
+
+local notation "B" => WhirHonestCompiledFields.br TI (WhirNativeFractionSender.rotation FX J w)
+local notation "G" => WhirHonestCompiledFields.ks TI (WhirNativeFractionSender.switching FX J w)
+local notation "Active" => template CaseI A0
+
+open WhirHonestHeader (finish)
+open WhirPbsRelation (circuit)
+open WhirHonestNativeBoundPlan (recordHeader)
+variable (rs : WhirHonestNativeResult.Roots)
+local notation "H" => recordHeader t (Prod.fst p) (Prod.snd p) U rs 0 w
+local notation "ParentAt" => finish A standalone w CaseI H (v 0) B G
+local notation "Actual" => circuit CaseI ParentAt
+local notation "RowAt" => balanced Active (v 0)
+local notation "TreeAt" => baseTree w (fft 3) RowAt
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+open TranscriptFrame (encodeMany)
+local notation "RowsAt" => (![v 0,BR A0,KS A0,RowAt] : Rows)
+variable (frames : ForkFrames)
+open WhirHonestStageRegistry renaming entry → stageEntry
+open WhirHonestPackageSampler renaming left → lPlan, right → rPlan
+open WhirHonestRetarget renaming plans → retargetPlans
+local notation "Pack" => stageEntry profile 9 (v 0) w
+open WhirHonestNativeInitial (guarded)
+open WhirHonestNativeRecord (start)
+local notation "NR" => WhirHonestRetarget.recipe New lc rc
+local notation "KR" => installedKey A standalone FX w
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+theorem senderRuns (issued : value P w = roots) (hit : Run w Q UT obs) :
+    value (start Req okR) w = roots ∧ Run w (guarded Cfg roots) UT obs := by
+  rw [WhirHonestNativeMaskProducer.roots,WhirHonestNativeInitial.roots,
+    WhirHonestNativeMaskProducer.same,WhirHonestNativeInitial.check]
+  exact ⟨issued,hit⟩
+
+def senderPlan (hp : NP) : NativePlan :=
+  (Pack (NR hp)).job.layout.plan
+
+local notation "Live" => senderPlan t p a b bd v w lc rc bs iL iR sideL sideR
+
+theorem senderPackage (hp : NP) (branches : Branches) :
+    InstalledPlan (Live hp) l r := by
+  have data := installedBranches t p a b bd v roots built cpu w spec layout lc rc x y obs l r branches
+  refine ⟨?_,?_,?_,?_,?_⟩
+  · change InstalledData (fracWrite lc (v 0) (lPlan (NR hp)) (fracFlags RotationSetup)) l
+    exact (congrArg (fun q : WhirHonestPointers.Plan RotationSetup 186 =>
+      InstalledData (fracWrite lc (v 0) q (fracFlags RotationSetup)) l)
+        (retargetPlans New lc rc hp).1).mpr data.1
+  · change InstalledData (fracWrite rc (v 0) (rPlan (NR hp)) (fracFlags SwitchingSetup)) r
+    exact (congrArg (fun q : WhirHonestPointers.Plan SwitchingSetup 25 =>
+      InstalledData (fracWrite rc (v 0) q (fracFlags SwitchingSetup)) r)
+        (retargetPlans New lc rc hp).2).mpr data.2
+  · change lc.stage.loc.gateBase = 0
+    rw [hp.leftPos.loc]; rfl
+  · change rc.stage.loc.gateBase = 1170
+    rw [hp.rightPos.loc]; rfl
+  · intro i _
+    rfl
+
+/-- The selected and replayed package fixes all the masked products. -/
+theorem senderGatesAt (issued : value P w = roots) (hit : Run w Q UT obs) :
+    ∃ hp : NP, (Active).gates = compiledGates (Live hp) := by
+  have runs := senderRuns t p a b bd v roots w lc rc x y obs bs iL iR sideL sideR issued hit
+  have hp := WhirNativeFractionIssued.positions Cfg roots UT runs.2
+  have empty : WhirNativeFractionInstalled.Blank FX (roots 0) :=
+    publicEmpty ((FX).base.reg.template (roots 0)).job (FX).claim (FX).aux
+  have g := WhirNativeFractionSender.writtenGates t p.1 p.2 Cfg w roots UT A standalone
+    runs.1 runs.2 hp empty
+  have e : KR = A0 := installedDigest A w fft (compiled FX) rfl rfl (v 0) 0 0
+  refine ⟨hp,?_⟩
+  rw [← e]
+  exact g
+
+theorem senderRowsAt (issued : value P w = roots) (hit : Run w Q UT obs) :
+    B = BR A0 ∧ G = KS A0 := by
+  have runs := senderRuns t p a b bd v roots w lc rc x y obs bs iL iR sideL sideR issued hit
+  have h := WhirNativeFractionSender.writtenPlans t p.1 p.2 Cfg w roots UT runs.1 runs.2
+  have hl := h.1.trans (senderMaskPlan (recRotation t p.1 p.2 a b bd) BlL iL bs.1 (v 1))
+  have hr := h.2.trans (senderMaskPlan (recSwitching t p.1 p.2 a b bd) BlR iR bs.2 (v 2))
+  have sl : B = WhirHonestCompiledFields.br TI (fracRotationPlan t p a b bd v) :=
+    congrArg (fun q : WhirHonestPointers.Plan RotationSetup 186 =>
+      WhirHonestCompiledFields.br TI q) hl
+  have sr : G = WhirHonestCompiledFields.ks TI (fracSwitchingPlan t p a b bd v) :=
+    congrArg (fun q : WhirHonestPointers.Plan SwitchingSetup 25 =>
+      WhirHonestCompiledFields.ks TI q) hr
+  rw [sl,sr,baseRotationExact,baseSwitchingExact]
+  unfold WhirHonestCompiledFields.br WhirHonestCompiledFields.ks WhirHonestHistograms.br
+    WhirHonestHistograms.ks WhirHonestRegistered.br WhirHonestRegistered.ks WhirHonestMultiplicity.row
+  constructor
+  · exact congrArg (fun n => WhirHonestMultiplicity.prepare 1 (v 0)
+      (WhirHonestEntries.row L (v 0)) 0 n) WhirNativeTableLayout.rotationLength
+  · exact congrArg (fun n => WhirHonestMultiplicity.prepare 2 (v 0)
+      (WhirHonestEntries.row R (v 0)) 21504 n) WhirNativeTableLayout.switchingLength
+
+theorem senderActual : (Actual).gates = (Active).gates :=
+  installedActual A w fft CaseI rfl rfl (v 0) B G H
+
+theorem senderBalance : balanced Actual (v 0) = RowAt :=
+  installedBalance A w fft CaseI rfl rfl (v 0) B G H
+
+/-- Reuse precisely the three roots already authenticated by replay. -/
+theorem senderFinishAt (issued : value P w = roots) (hit : Run w Q UT obs) :
+    FinishMatch (installedFinish roots TreeAt) (ParentAt).fields := by
+  have eq : roots = Inputs := issued.symm.trans (baseMeter t p a b bd v w fft).issued
+  obtain ⟨hl,hr⟩ := senderRowsAt t p a b bd v roots w fft lc rc x y obs bs iL iR sideL sideR issued hit
+  have two : roots 1 = baseTree w (fft 1) B := by
+    rw [hl]
+    exact congrFun eq 1
+  have three : roots 2 = baseTree w (fft 2) G := by
+    rw [hr]
+    exact congrFun eq 2
+  exact installedMatch A w fft CaseI rfl rfl (v 0) B G H ⟨rfl,rfl,rfl⟩ roots
+    (congrFun eq 0) two three TreeAt rfl
+
+theorem senderAt (issued : value P w = roots) (hit : Run w Q UT obs) (branches : Branches) :
+    ∃ gs, SenderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs := by
+  obtain ⟨hp,hg⟩ := senderGatesAt t p a b bd v roots w fft lc rc x y obs bs iL iR sideL sideR issued hit
+  have build := senderPackage t p a b bd v roots built cpu w spec layout lc rc x y obs l r bs
+    iL iR sideL sideR hp branches
+  exact senderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r (Live hp) build
+    ((senderActual t p a b bd v w fft bs iL iR sideL sideR rs).trans hg)
+    (senderBalance t p a b bd v w fft bs iL iR sideL sideR rs)
+
+include access in
+theorem installRecord (frame : FrameMatch frames profile) (issued : value P w = roots)
+    (hit : Run w Q UT obs) (branches : Branches) (j : ℕ)
+    (work : RecordTraffic w P c s j)
+    (sent : RecordIssued (Issue bs) P roots w prior z c s)
+    (enc : octets z.val = encodeMany (H).prior) :
+    ∃ gs dst calls, SenderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs ∧
+      registered_finish (recordArray roots) (baseArray TreeAt) = ok (installedFinish roots TreeAt) ∧
+      SenderChild fork domain w ParentAt z (installedFinish roots TreeAt) frames dst calls ∧
+      SenderCharge (w := w) P c s RowsAt calls j := by
+  obtain ⟨gs,ready⟩ := senderAt t p a b bd v roots built cpu w fft spec layout lc rc x y obs
+    l r bs iL iR sideL sideR rs issued hit branches
+  have fm := senderFinishAt t p a b bd v roots w fft lc rc x y obs bs iL iR sideL sideR rs
+    issued hit
+  have pre : octets z.val = encodeMany (ParentAt).prior := enc
+  obtain ⟨filled,dst,calls,child,charge⟩ := senderFork access ParentAt roots P (Issue bs) prior z
+    c s frames fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs j frame work sent pre fm ready
+  exact ⟨gs,dst,calls,ready,filled,child,charge⟩
+
+include access shape fft in
+theorem senderReady (size : prior.val.length = 39437)
+    (pre : octets prior.val = publicEntry t p.1 p.2 U rs)
+    (issued : value P w = roots) (hit : Run w Q UT obs)
+    (run : stageAccept t p a b v w lc rc bs)
+    (heads : bs = Selected) :
+    ∃ l r pl pr c s z j,
+      FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
+        lc rc x y obs fork f l r ∧
+      RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s ∧
+      RecordTraffic w P c s j ∧ RecordIssued (Issue bs) P roots w prior z c s ∧
+      octets z.val = encodeMany (H).prior := by
+  subst bs
+  obtain ⟨_,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,hg,initial,both,stg,work,bill,sent,enc⟩ :=
+    registeredRecord t p a b bd v roots built cpu w fft spec layout access shape lc rc x y obs
+      prior rs size pre issued hit run
+  exact ⟨l,r,pl,pr,c,s,z,_,initial.comparisons,⟨hl,hr,msgs,log,both⟩,work,sent,enc⟩
+
+include access shape in
+/-- A successful run through both saved replies reaches the populated
+gate circuit and the exact verifier child with a cumulative receipt.
+The heads must be those selected from the original comparison log. -/
+theorem registeredInstall (frame : FrameMatch frames profile)
+    (size : prior.val.length = 39437)
+    (pre : octets prior.val = publicEntry t p.1 p.2 U rs)
+    (issued : value P w = roots) (hit : Run w Q UT obs)
+    (run : stageAccept t p a b v w lc rc bs) (heads : bs = Selected) :
+    ∃ l r pl pr c s z j gs dst calls,
+      FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
+        lc rc x y obs fork f l r ∧
+      RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s ∧
+      RecordTraffic w P c s j ∧ RecordIssued (Issue bs) P roots w prior z c s ∧
+      SenderBuild w fft Actual (v 0) (BR A0) (KS A0) RowAt l r gs ∧
+      registered_finish (recordArray roots) (baseArray TreeAt) = ok (installedFinish roots TreeAt) ∧
+      SenderChild fork domain w ParentAt z (installedFinish roots TreeAt) frames dst calls ∧
+      SenderCharge (w := w) P c s RowsAt calls j := by
+  obtain ⟨l,r,pl,pr,c,s,z,j,branches,stages,work,sent,enc⟩ := senderReady t p a b bd v roots built cpu w fft
+    spec layout access shape lc rc x y obs bs prior rs size pre issued hit run heads
+  obtain ⟨gs,dst,calls,facts⟩ := installRecord t p a b bd v roots built cpu w fft
+    spec layout access lc rc x y obs l r bs c s prior z iL iR sideL sideR rs frames frame
+    issued hit branches j work sent enc
+  exact ⟨l,r,pl,pr,c,s,z,j,gs,dst,calls,branches,stages,work,sent,facts⟩
+
+end
+end v13_kernel

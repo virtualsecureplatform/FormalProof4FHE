@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n) (freshPlan plan) H δH)
+
+variable (ν : Measure (Seed (Ω × R) n))
+    (rng : SerialSamplerBound b fit small m plan tmp dst μ H ν δR)
+    (d : ServicePlan n S) (u : R) (s : Fin n → Salt)
+local notation "TrustedAt" => configuredKey (ServicePlan.key d) H
+
+def ServicePlan.checkedSerial :=
+  ∃ a, ((d.usePads a).service fit small (s,H)).serialChecked tmp dst m u
+    (d.host TrustedAt) b s fuel (d.start TrustedAt)
+
+def serialAudit := {x : Seed (Ω × R) n | ∃ k,
+  ¬(plan x.1.1).checkedSerial b fit small m tmp dst H k x.1.2 x.2}
+
+include total
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem serialAuditSubset :
+    serialAudit b fit small m plan tmp dst H ⊆ serialFailure b fit small m plan tmp dst H := by
+  rintro x ⟨k,no⟩
+  refine Set.mem_iUnion.mpr ⟨k,?_⟩
+  rintro ⟨a,ok⟩
+  exact no ⟨a,ServiceConfig.checkSerial _ tmp dst m _ _ b _ k _ total ok⟩
+
+include hash rng in
+/-- All stopping points and all shared caps at once for a dedicated
+word stream, with the same two provider comparisons as serialHybrid. -/
+theorem registeredSerial :
+    ServiceRates n b δH δR (ν (serialAudit b fit small m plan tmp dst H)) := by
+  apply ServiceRates.certify b fit
+  exact (measure_mono (serialAuditSubset b fit small m plan tmp dst H total)).trans
+    (serialHybrid b fit small m plan tmp dst μ H ν total hash rng)
+
+end
+end v13_kernel

@@ -1,0 +1,23 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirForkExecution (Check)
+open WhirForkVerifier renaming Result → CheckedResult
+theorem acceptedHit {code : body.Fields} {output : OutputWords}
+    {f g : OutputWords → body.Fields → Result (Option WhirReport)}
+    {prog : Check (CheckedResult 11)} {world : InputIndexedOracle.World}
+    (h : AcceptedReport world prog (g output code)) (eq : f = g) :
+    ∃ r, f output code = ok (some r) := by
+  obtain ⟨r,hit,_⟩ := h
+  exact ⟨r,(congrFun (congrFun eq _) _).trans hit⟩
+
+end
+end v13_kernel

@@ -1,0 +1,369 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirGoldFour (K)
+open WhirForkExecution (Series scalar)
+open WhirRowSearch (multiLabel)
+open WhirStageExecution (coefficients)
+open Aeneas.Std.alloc.vec (Vec)
+open RowFolds.Insts (V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64)
+noncomputable section
+
+abbrev FoldAnswer := Option (Input × List K)
+abbrev FoldRaw := Option (Vec U8 × Vec (Vec U64))
+abbrev foldCollector := V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64
+
+def foldWords (xs : Vec (Vec U64)) : List K :=
+  xs.val.map fun x => TypedFieldRequest.scalarValue WhirGoldFour.basis (x.val.map UScalar.val)
+
+def foldAnswer : FoldRaw → FoldAnswer
+  | none => none
+  | some (input,xs) => some (octets input.val,foldWords xs)
+
+def seriesAnswer {n : ℕ} (prior : List K) : Option (Series n) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some t => .pure (some (t.post,prior ++ List.ofFn t.xs))
+
+def foldProgram (pr : Digest) (fuel : ℕ) : ℕ → Input → List K → OracleProgram.Program FoldAnswer
+  | 0, pre, xs => .pure (some (pre,xs))
+  | n+1, pre, xs =>
+    OracleProgram.bind (scalar pr fuel multiLabel pre) fun
+      | none => .pure none
+      | some (post,x) => foldProgram pr fuel n post (xs ++ [x])
+
+private theorem seqAssoc {A B C : Type} (p : OracleProgram.Program A)
+    (f : A → OracleProgram.Program B) (g : B → OracleProgram.Program C) :
+    OracleProgram.bind (OracleProgram.bind p f) g =
+      OracleProgram.bind p (fun a => OracleProgram.bind (f a) g) := by
+  induction p with
+  | pure => rfl
+  | start _ _ ih | read _ _ _ _ ih | hash _ _ ih => simp only [OracleProgram.bind,ih]
+
+theorem foldProgramExact (pr : Digest) (fuel n : ℕ) (pre : Input) (xs : List K) :
+    OracleProgram.bind (coefficients pr fuel n pre) (seriesAnswer xs) =
+      foldProgram pr fuel n pre xs := by
+  induction n generalizing pre xs with
+  | zero => simp only [coefficients,OracleProgram.bind,seriesAnswer,List.ofFn_zero,
+      List.append_nil,foldProgram]
+  | succ n ih =>
+    rw [coefficients,WhirForkExecution.next,seqAssoc,foldProgram]
+    congr 1
+    funext a
+    cases a with
+    | none => rfl
+    | some x =>
+      dsimp only
+      rw [WhirForkExecution.next,seqAssoc,← ih]
+      congr 1
+      funext t
+      cases t with
+      | none => rfl
+      | some t =>
+        simp only [OracleProgram.bind,seriesAnswer,List.ofFn_succ,Fin.cons_zero,Fin.cons_succ,
+          List.append_assoc,List.singleton_append]
+
+private def canonicalRows (xs : Vec (Vec U64)) :=
+  ∀ row ∈ xs.val, row.val.length = 4 ∧ ∀ x ∈ row.val, x.val < NativeFields.goldilocksModulus
+
+def FoldShape (target : ℕ × ℕ) : FoldRaw → Prop
+  | none => True
+  | some (v,xs) => v.val.length = target.1 ∧ xs.val.length = target.2 ∧ canonicalRows xs
+
+private def cursorValid (target : ℕ × ℕ) (c : FoldCursor) (post extra : ℕ) :=
+  octets c.descriptor.val = scalarPrefix ∧ 34 + 8 * c.fuel.val ≤ Usize.max ∧
+  post + 1356 * c.remaining.val ≤ Usize.max ∧
+  c.words.val.length + c.remaining.val + extra ≤ Usize.max ∧
+  post + 1356 * c.remaining.val = target.1 ∧
+  c.words.val.length + c.remaining.val + extra = target.2 ∧ canonicalRows c.words
+
+private def continueFold (pr : Digest) (c : FoldCursor) : ScalarAnswer → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some (post,x) => foldProgram pr c.fuel.val c.remaining.val post (foldWords c.words ++ [x])
+
+private inductive FoldRel (target : ℕ × ℕ) (pr : Digest) : RowFolds → OracleProgram.Program FoldAnswer → Prop
+  | start (c : FoldCursor) (v : Vec U8) (ok : cursorValid target c v.val.length 0) :
+      FoldRel target pr (.Start c v)
+        (foldProgram pr c.fuel.val c.remaining.val (octets v.val) (foldWords c.words))
+  | active {c : FoldCursor} {post : ℕ} {r : ScalarReplay} {p : OracleProgram.Program ScalarAnswer}
+      (ok : cursorValid target c post 1) (rel : ScalarRel post r p) :
+      FoldRel target pr (.Active c r) (OracleProgram.bind p (continueFold pr c))
+
+private def foldTag := Array.make 30#usize [
+  76#u8, 105#u8, 102#u8, 116#u8, 87#u8, 72#u8, 73#u8, 82#u8, 32#u8,
+  109#u8, 117#u8, 108#u8, 116#u8, 105#u8, 45#u8, 114#u8, 111#u8,
+  111#u8, 116#u8, 32#u8, 114#u8, 111#u8, 119#u8, 32#u8, 102#u8, 111#u8,
+  108#u8, 100#u8, 32#u8, 114#u8]
+
+private theorem foldTagExact : octets foldTag.val = multiLabel := by decide +kernel
+
+private abbrev FoldStep (target : ℕ × ℕ) (repr : FoldRaw → FoldAnswer) (pr : Digest) :=
+  CollectorStep (projectLog foldCollector repr) (FoldRel target pr)
+
+private theorem foldIssue {target : ℕ × ℕ} {repr : FoldRaw → FoldAnswer} (pr : Digest) (c : FoldCursor) (post : ℕ)
+    (valid : cursorValid target c post 1) (r : ScalarReplay) (p : OracleProgram.Program ScalarAnswer)
+    (s : RowFolds) (n : Usize) (next : Input → OracleProgram.Program ScalarAnswer)
+    (step : foldCollector.step s = ok (.Need (.Active c r) n))
+    (query : collector.step p = ok (.Need p n.val))
+    (back : ∀ a, collector.resume p a = ok (next a))
+    (advance : Vec U8 → ScalarReplay)
+    (go : ∀ v : Vec U8, v.val.length = n.val → scalarCollector.resume r v = ok (advance v))
+    (tail : ∀ v : Vec U8, v.val.length = n.val → ScalarRel post (advance v) (next (octets v.val))) :
+    FoldStep target repr pr s (OracleProgram.bind p (continueFold pr c)) := by
+  obtain ⟨ask,resume⟩ := collectorBind p _ next (continueFold pr c) query back
+  dsimp only at step
+  refine .inr ⟨.Active c r,n,fun a => OracleProgram.bind (next a) (continueFold pr c),
+    by simp only [projectLog,step,bind_tc_ok],ask,resume,?_⟩
+  intro v len
+  have run := go v len
+  dsimp only at run
+  exact ⟨_,by simp only [projectLog,V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.resume,
+    run,bind_tc_ok],.active valid (tail v len)⟩
+
+private theorem foldFirst {target : ℕ × ℕ} {repr : FoldRaw → FoldAnswer} (pr : Digest) (c : FoldCursor) (post : ℕ)
+    (valid : cursorValid target c post 1) (r : ScalarReplay) (p : OracleProgram.Program ScalarAnswer)
+    (s : RowFolds) (step : foldCollector.step s = ok (.Need (.Active c r) 0#usize))
+    (start : collector.step p = ok (.Need p 0)) (rel : ScalarRel post r p) :
+    FoldStep target repr pr s (OracleProgram.bind p (continueFold pr c)) := by
+  cases rel with
+  | done => cases start
+  | @ask _ n _ next _ query back advance go tail =>
+    have eq : n = 0#usize := UScalar.eq_of_val_eq
+      (ReplayStep.Need.inj (Result.ok.inj (query.symm.trans start))).2
+    subst n
+    exact foldIssue pr c post valid r _ s _ next step query back advance go tail
+
+private theorem foldBegin {target : ℕ × ℕ} {repr : FoldRaw → FoldAnswer} (pr : Digest)
+    (agree : ∀ x, FoldShape target x → repr x = foldAnswer x) (c : FoldCursor) (v : Vec U8)
+    (valid : cursorValid target c v.val.length 0)
+    (s : RowFolds) (step : foldCollector.step s = begin_fold c v) :
+    FoldStep target repr pr s (foldProgram pr c.fuel.val c.remaining.val (octets v.val) (foldWords c.words)) := by
+  obtain ⟨prefixEq,space,fit,room,bytes,rows,canon⟩ := valid
+  by_cases zero : c.remaining = 0#usize
+  · rw [show c.remaining.val = 0 from congrArg UScalar.val zero,foldProgram]
+    dsimp only at step
+    have z : c.remaining.val = 0 := congrArg UScalar.val zero
+    have eq := agree (some (v,c.words)) ⟨by omega,by omega,canon⟩
+    exact .inl ⟨_,rfl,by simp only [projectLog,step,begin_fold,zero,↓reduceIte,bind_tc_ok,eq]; rfl⟩
+  have pos : 1 ≤ c.remaining.val := by
+    by_contra h
+    exact zero (UScalar.eq_of_val_eq (show c.remaining.val = 0 by omega))
+  obtain ⟨n,dec,sub,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := c.remaining) (y := 1#usize) pos)
+  change n.val = c.remaining.val - 1 at sub
+  obtain ⟨tag,emit,tagEq⟩ := (emitBlockExact foldTag).2 (Vec.new U8)
+    (by change 0 + 30 ≤ _; omega)
+  change emit_block (Vec.new U8) foldTag = ok tag at emit
+  have label : octets tag.val = multiLabel := tagEq.trans foldTagExact
+  have width : tag.val.length = 30 := by
+    have eq := congrArg List.length label
+    rw [octets,List.length_map,show multiLabel.length = 30 by decide +kernel] at eq
+    exact eq
+  obtain ⟨draw,init,rel⟩ := scalarInit v tag c.fuel pr c.descriptor prefixEq (by omega) space
+  let d := { c with remaining := n }
+  have next : cursorValid target d (v.val.length + 2 * tag.val.length + 1296) 1 :=
+    ⟨prefixEq,space,by dsimp only [d]; omega,by dsimp only [d]; omega,
+      by dsimp only [d]; omega,by dsimp only [d]; omega,canon⟩
+  have run : foldCollector.step s = ok (.Need (.Active d draw) 0#usize) := by
+    rw [step]
+    simp only [begin_fold,zero,↓reduceIte,dec,bind_tc_ok]
+    change (do
+      let t ← emit_block (Vec.new U8) foldTag
+      match ← scalar_replay v c.descriptor t c.fuel with
+      | none => ok ReplayStep.Reject
+      | some a => ok (ReplayStep.Need (RowFolds.Active d a) 0#usize)) = _
+    simp only [emit,init,bind_tc_ok]
+  rw [label] at rel
+  rw [show c.remaining.val = n.val + 1 by omega,foldProgram]
+  exact foldFirst pr d _ next draw _ s run rfl rel
+
+private theorem foldView {target : ℕ × ℕ} {repr : FoldRaw → FoldAnswer} (pr : Digest)
+    (agree : ∀ x, FoldShape target x → repr x = foldAnswer x) :
+    CollectorView (projectLog foldCollector repr) (FoldRel target pr) := by
+  intro s p rel
+  cases rel with
+  | start c v valid => exact foldBegin pr agree c v valid _ rfl
+  | @active c post r p valid scalarRel =>
+    cases scalarRel with
+    | @ask draw n prog next step query back advance go tail =>
+      refine foldIssue pr c post valid r p _ n next ?_ query back advance go tail
+      dsimp only at step
+      simp only [V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,step,bind_tc_ok]
+    | @done draw x step good length =>
+      dsimp only at step
+      cases x with
+      | none =>
+        exact .inl ⟨none,rfl,by
+          simp only [projectLog,V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,
+            step,bind_tc_ok,agree none True.intro]; rfl⟩
+      | some value =>
+        obtain ⟨prefixEq,space,fit,room,bytes,rows,canon⟩ := valid
+        obtain ⟨words,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec c.words value.words (by omega))
+        let d := { c with words }
+        have ok : cursorValid target d value.input.val.length 0 :=
+          ⟨prefixEq,space,by rw [length value rfl]; exact fit,by
+            dsimp only [d]; rw [eq,List.length_append,List.length_singleton]; omega,
+            by rw [length value rfl]; exact bytes,
+            by dsimp only [d]; rw [eq,List.length_append,List.length_singleton]; omega,by
+              intro row h
+              change row ∈ words.val at h
+              rw [eq] at h
+              rcases List.mem_append.mp h with old|new
+              · exact canon row old
+              · obtain rfl := List.mem_singleton.mp new
+                exact good⟩
+        have run : foldCollector.step (.Active c r) = begin_fold d value.input := by
+          simp only [V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,
+            step,push,bind_tc_ok,d]
+        have h := foldBegin pr agree d value.input ok _ run
+        simp only [d,foldWords,eq,List.map_append,List.map_cons,List.map_nil] at h
+        exact h
+
+private theorem foldsInit (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix)
+    (v : Vec U8) (count fuel : Usize)
+    (fit : v.val.length + 1356 * count.val ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max) :
+    ∃ s, row_folds descriptor v count fuel = ok (some s) ∧
+      FoldRel (v.val.length + 1356 * count.val,count.val) pr s (OracleProgram.bind (coefficients pr fuel.val count.val (octets v.val))
+        (seriesAnswer [])) := by
+  obtain ⟨a,ha,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := core.num.Usize.MAX)
+    (y := Vec.len v) (by change v.val.length ≤ Usize.max; omega))
+  change a.val = Usize.max - v.val.length at va
+  obtain ⟨b,hb,vb⟩ := WP.spec_imp_exists (Usize.div_spec a (y := 1356#usize) (by decide))
+  change b.val = a.val / 1356 at vb
+  obtain ⟨c,hc,vc,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 34#usize) (by change 34 ≤ Usize.max; omega))
+  change c.val = Usize.max - 34 at vc
+  obtain ⟨d,hd,vd⟩ := WP.spec_imp_exists (Usize.div_spec c (y := 8#usize) (by decide))
+  change d.val = c.val / 8 at vd
+  have small : ¬ count > b := by change ¬ count.val > b.val; omega
+  have bound : ¬ fuel > d := by change ¬ fuel.val > d.val; omega
+  let cursor : FoldCursor := ⟨descriptor,fuel,count,Vec.new _⟩
+  rw [foldProgramExact]
+  refine ⟨.Start cursor v,?_,?_⟩
+  · simp only [row_folds,ha,hb,hc,hd,small,bound,↓reduceIte,bind_tc_ok]; rfl
+  · exact .start cursor v ⟨prefixEq,space,fit,by change 0 + count.val + 0 ≤ _; omega,
+      rfl,by change 0 + count.val + 0 = count.val; omega,by intro x hx; cases hx⟩
+
+theorem replayBindBound {A B : Type} (p : OracleProgram.Program A)
+    (k : A → OracleProgram.Program B) (bs : Input) (limit : ℕ)
+    (bound : ∀ x rest, replayWork (k x) rest ≤ limit) :
+    replayWork (OracleProgram.bind p k) bs ≤ replayWork p bs + limit := by
+  induction p generalizing bs with
+  | pure x => simpa only [OracleProgram.bind,replayWork,Nat.zero_add] using bound x bs
+  | start x p ih =>
+    rw [OracleProgram.bind,replayWork,replayWork,Nat.add_right_comm _ 1]
+    exact Nat.succ_le_succ (ih bs)
+  | read x i n next ih =>
+    simp only [OracleProgram.bind,replayWork]
+    split
+    · rw [Nat.add_right_comm _ 1]; exact Nat.succ_le_succ (ih _ _)
+    · omega
+  | hash x next ih =>
+    simp only [OracleProgram.bind,replayWork]
+    split
+    · rw [Nat.add_right_comm _ 1]; exact Nat.succ_le_succ (ih _ _)
+    · omega
+
+theorem scalarWorkBound (pr : Digest) (fuel : ℕ) (label pre bs : Input) :
+    replayWork (scalar pr fuel label pre) bs ≤ fuel + 3 := by
+  let t := NativeExtensionRequest.prepare (TypedFieldRequest.prepare ⟨pre,pr⟩ .scalar) 4 7
+  let st := NativeFieldVector.initial (goldPhase t label 4) 4
+  let draw := NativeFieldVector.collect NativeFields.goldilocksModulus fuel st
+  change replayWork (.start st.phase.pending.input (OracleProgram.bind
+    (OracleProgram.bind draw NativeFieldVector.finalize) (returned pr))) bs ≤ _
+  have words := goldWork fuel st bs (fun xs _ => xs)
+  rw [recordingWork] at words
+  have trials : replayWork draw bs ≤ fuel := words.trans (min_le_left _ _)
+  have close := replayBindBound draw NativeFieldVector.finalize bs 2 (by
+    intro x rest
+    unfold NativeFieldVector.finalize
+    split
+    · simp only [NativeTranscriptProgram.finishField,NativeTranscriptProgram.receipt,
+        NativeTranscriptProgram.query,OracleProgram.bind,replayWork]
+      split <;> decide
+    · exact Nat.zero_le _)
+  have result := replayBindBound (OracleProgram.bind draw NativeFieldVector.finalize)
+    (returned pr) bs 0 (by
+      intro x rest
+      cases x with
+      | suspended => exact Nat.zero_le _
+      | finished =>
+        rw [returned,WhirForkExecution.guard]
+        split <;> exact Nat.zero_le _)
+  rw [replayWork]
+  omega
+
+theorem coefficientsWork (pr : Digest) (fuel n : ℕ) (v bs : Input) (xs : List K) :
+    replayWork (OracleProgram.bind (coefficients pr fuel n v) (seriesAnswer xs)) bs ≤
+      n * (fuel + 3) := by
+  rw [foldProgramExact]
+  induction n generalizing v bs xs with
+  | zero => rw [foldProgram,replayWork]; exact Nat.zero_le _
+  | succ n ih =>
+    rw [foldProgram,Nat.succ_mul,Nat.add_comm (n * _)]
+    refine Nat.le_trans (replayBindBound _ _ _ (n * (fuel + 3)) ?_)
+      (Nat.add_le_add_right (scalarWorkBound pr fuel multiLabel v bs) _)
+    intro out rest
+    cases out with
+    | none => exact Nat.zero_le _
+    | some pair => exact ih _ _ _
+
+/-- The complete coefficient sequence shares a physical cursor and
+command budget. Fuel is renewed at the beginning of each scalar. -/
+theorem rowFoldsReplay {B : Type} (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix)
+    (v : Vec U8) (count fuel : Usize)
+    (fit : v.val.length + 1356 * count.val ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := OracleProgram.bind (coefficients pr fuel.val count.val (octets v.val))
+      (seriesAnswer [])
+    ∃ r out left, row_folds descriptor v count fuel = ok (some r) ∧
+      replay_payload foldCollector alloc suffix buf r b = ok (out,left) ∧
+      (∀ x, out = some x → FoldShape (v.val.length + 1356 * count.val,count.val) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ count.val * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs) := by
+  obtain ⟨r,init,rel⟩ := foldsInit pr descriptor prefixEq v count fuel fit space
+  let target := (v.val.length + 1356 * count.val,count.val)
+  have view := foldView (target := target) (repr := foldAnswer) pr (by intros; rfl)
+  obtain ⟨_,_,total,_⟩ := payloadWork _ alloc _ view reliable mem s pub suffix roots rs
+    bs opened buf r _ rel b
+  rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened] at total
+  cases hit : replay_payload foldCollector alloc suffix buf r b with
+  | fail e | div => rw [hit] at total; cases total
+  | ok pair =>
+    obtain ⟨out,left⟩ := pair
+    have run := payloadOutcome _ alloc _ view reliable mem s pub suffix roots rs
+      bs opened buf r _ rel b
+    rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at run
+    refine ⟨r,out,left,init,hit,?_,monitoredDebits foldAnswer _ bs reliable b left out _
+      (coefficientsWork pr fuel.val count.val (octets v.val) bs []) run⟩
+    intro x hx
+    subst out
+    classical
+    let checked := fun y => if FoldShape target y then foldAnswer y else none
+    have check := foldView (target := target) (repr := checked) pr (by intro y h; exact ite_eq_left h)
+    have other := payloadOutcome _ alloc _ check reliable mem s pub suffix roots rs bs opened
+      buf r _ rel b
+    rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at other
+    rcases run with a|⟨_,_,bad,_⟩
+    · rcases other with b'|⟨_,_,bad,_⟩
+      · have eq : checked x = foldAnswer x :=
+          Option.some.inj (Prod.mk.inj (Result.ok.inj (b'.trans a.symm))).1
+        change FoldShape target x
+        by_contra no
+        dsimp only [checked] at eq
+        rw [ite_eq_right no] at eq
+        cases x with
+        | none => exact no True.intro
+        | some => cases eq
+      · cases bad
+    · cases bad
+
+end
+end v13_kernel

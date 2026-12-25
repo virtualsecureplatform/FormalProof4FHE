@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+theorem gatherComplete (input : GatherInput ops source row value d)
+    (rem : ℕ) (v : Slice U64) (i : Usize)
+    (begun : GatherPrefix value v d i.val)
+    (cells : CopiedCells ops source row v i.val) (len : i.val+rem=d) :
+    ∃ out, WriterLoop (gatherPass ops source row) (v,i) out rem ∧
+      GatherPrefix value out d d ∧ CopiedCells ops source row out d := by
+  induction rem generalizing i v with
+  | zero =>
+    have ge : ¬i < v.len := by change ¬i.val < v.val.length; rw [begun.1]; omega
+    rw [Nat.add_zero] at len
+    rw [len] at begun cells
+    refine ⟨v,.stop ?_,begun,cells⟩
+    simp only [gatherPass,row_access.gather_loop.body,ite_eq_right ge]
+  | succ rem ih =>
+    have room : i.val < v.val.length := by rw [begun.1]; omega
+    obtain ⟨x,run,same⟩ := input i (by omega)
+    obtain ⟨j,step,idx⟩ := gatherWrite ops source row v i x room run
+    obtain ⟨out,rest,all⟩ := ih (v.set i x) j (by rw [idx]; exact begun.set value same)
+      (by rw [idx]; exact cells.set ops source row room run) (by omega)
+    exact ⟨out,.more step rest,all⟩
+
+structure Gathered (d : ℕ) (out : Slice U64) : Prop where
+  fields : GatherPrefix value out d d
+  copied : CopiedCells ops source row out d
+  fill : ∀ v : Slice U64, v.val.length = d →
+    row_access.gather ops source row v = ok out ∧
+    WriterLoop (gatherPass ops source row) (v,0#usize) out d
+
+theorem gatherRow (input : GatherInput ops source row value d) (small : d ≤ Usize.max) :
+    ∃ out, Gathered ops source row value d out := by
+  have all (v : Slice U64) (len : v.val.length = d) :=
+    gatherComplete ops source row value input d v 0#usize
+      ⟨len,fun _ _ h => (Nat.not_lt_zero _ h).elim⟩
+      (fun _ h => (Nat.not_lt_zero _ h).elim) (Nat.zero_add _)
+  obtain ⟨out,_,fields,exactCells⟩ := all
+    ⟨List.replicate d 0#u64,by rwa [List.length_replicate]⟩ List.length_replicate
+  refine ⟨out,fields,exactCells,?_⟩
+  intro v len
+  obtain ⟨z,path,stored,copied⟩ := all v len
+  have eq := copied.unique ops source row exactCells stored.1 fields.1
+  subst z
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

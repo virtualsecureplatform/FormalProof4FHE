@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+open WhirNativeFractionPath (plan)
+open WhirHonestSiblings (Shape)
+
+/-- One tree supplies both parts of an opening. The two nested loops
+charge the exact symbol and sibling counts of this schedule. -/
+theorem heldOpening (cp : core.marker.Copy T) (cell : ℕ → T) (small : h ≤ 15)
+    (ids : Ids) (schedule : NodePlan) (js : List ℕ)
+    {g : Layer} (eq : ∀ j < 2^h, f j = g j) (shape : Shape h js)
+    (atIds : locationsOf ids = js) (layout : layersOf schedule = plan h js)
+    (cap : (plan h js).flatten.length ≤ Usize.max) :
+    ∃ values : Vec T, ∃ nodes,
+      retained_tree.Tree.opening cp
+        (heldTree (storedVector (2^h) cell (layerFits h small)) w h f small)
+        ids schedule = ok (values,nodes) ∧
+      values.val = js.map cell ∧
+      GatherWork cp (2^h) cell (layerFits h small) ids js (Vec.new T) values ∧
+      NodeWork w h f g small schedule js nodes := by
+  have limit : js.length ≤ Usize.max := by
+    rw [← atIds,locationsOf,List.length_map]
+    exact ids.property
+  obtain ⟨values,read⟩ := gatherWork cp (2^h) cell (layerFits h small) ids js (Vec.new T)
+    atIds shape.2.2.2 (by change 0 + js.length ≤ _; omega)
+  obtain ⟨nodes,path⟩ := nodesExact w h f g small schedule js eq shape layout cap
+  refine ⟨values,nodes,?_,read.words,read,path⟩
+  change (do
+    let xs ← whir_gather cp (storedVector (2^h) cell (layerFits h small)) ids (Vec.new T)
+    let ys ← whir_nodes (retainedTree w h f small) schedule
+    ok (xs,ys)) = _
+  rw [read.run,bind_tc_ok,path.run,bind_tc_ok]
+end
+end v13_kernel

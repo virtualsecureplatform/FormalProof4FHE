@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob)
+    (c : ServiceConfig n) (z : Sessions n)
+
+/-- Project the already checked typed input words. The same record
+contains the request output and fields used by the selector. -/
+def offerView : retained.Offer ServiceRequest ServiceRequest where
+  TypedInst := fieldsOf
+  inputs r := ok r.inputs
+  request r := ok r
+
+def immutableRegistry : retained.Registry Trusted Pair Packet LocalJob where
+  StoredBodyInst := recordBody w ha hg true true
+  packet_for t d p := ok (cachedPacket t p (tape w d))
+  pair_words p := ok (pack p)
+  entries _ := ok (verifierSlots small db)
+
+def registeredTyped := Backend.Blanket offerView (immutableRegistry w ha hg small db)
+def registryBytes := BackendTPDSubmitted.Blanket (immutableRegistry w ha hg small db)
+
+theorem typedBackendExact :
+    registeredTyped w ha hg small db = preparedBackend w ha hg small db := by
+  exact congrArg (fun check : InstalledVerifier LocalJob ServiceRequest =>
+    (⟨fun t d p => ok (cachedPacket t p (tape w d)),
+      fun _ p req => same_inputs (pack p) req.inputs,
+      fun _ d _ _ req => verify_installed check d (verifierSlots small db) req⟩ :
+      Backend Trusted Pair Packet ServiceRequest)) (claimedMethods w ha hg)
+
+theorem wireBackendExact : registryBytes w ha hg small db = wireBackend w ha hg small db := by
+  exact congrArg (fun check : InstalledVerifier LocalJob Submitted =>
+    (⟨fun t d p => ok (cachedPacket t p (tape w d)),
+      fun _ p req => matches_submitted (pack p) req,
+      fun _ d _ _ req => verify_installed check d (verifierSlots small db) req⟩ :
+      Backend Trusted Pair Packet Submitted)) (sealedInstalled w ha hg)
+
+end
+end v13_kernel

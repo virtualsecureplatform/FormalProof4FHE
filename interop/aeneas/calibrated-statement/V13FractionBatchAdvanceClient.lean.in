@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable {rep : Reply} {p : Pair} {job : FrozenJob} {proof : WhirHonestStreamDesign.Request}
+    {fields : body.Fields} {id : Fin n}
+theorem BatchActive.client (h : BatchActive c data full a credit (batchStep pos phase))
+    (shape : BatchMove pos phase move) (pick : move.invoke = .client op)
+    (call : ClientCall c a credit op e t y rem) :
+    BatchActive c data full y rem t ∧ batchIndex t = batchIndex (batchStep pos phase) + 1 := by
+  cases shape with
+  | prepare => cases pick
+  | register w tail read valid =>
+    cases pick
+    cases call with
+    | execute _ j same _ _ _ rep returned =>
+      obtain ⟨rfl,cost⟩ := h.issued (p := unpack w) same returned
+      have cell : c.slots (remoteUpdate a j (.Register (unpack w))) j = c.cell j (unpack w) := by
+        simp only [ServiceConfig.slots,remoteUpdate,h.free same,Function.update_self]
+      simp only [clientCommand,cell]
+      exact ⟨h.register same read valid cost,rfl⟩
+  | submit w tail msg proof read emit =>
+    cases pick
+    cases call with
+    | execute _ j same _ _ _ rep returned =>
+      obtain ⟨rfl,cost,_⟩ := h.sent read emit returned
+      simp only [clientCommand,submitPreserves]
+      exact h.submit read cost
+end
+end v13_kernel

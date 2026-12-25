@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+def gatherPass (p : Slice U64 × Usize) :=
+  row_access.gather_loop.body ops source row p.1 p.2
+
+def GatherInput (d : ℕ) :=
+  ∀ col : Usize, col.val < d → ∃ x,
+    ops.read source row col = ok x ∧ laneField x = value col.val
+
+def GatherPrefix (v : Slice U64) (d n : ℕ) :=
+  v.val.length = d ∧ ∀ k : ℕ, ∀ lt : k < v.val.length, k < n →
+    laneField v.val[k] = value k
+
+theorem gatherWrite (v : Slice U64) (i : Usize) (x : U64)
+    (room : i.val < v.val.length) (read : ops.read source row i = ok x) :
+    ∃ j, gatherPass ops source row (v,i) = ok (cont (v.set i x,j)) ∧
+      j.val = i.val + 1 := by
+  have max : v.val.length ≤ Usize.max := v.property
+  obtain ⟨j,next,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ _; omega))
+  obtain ⟨z,get,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec v i room)
+  have same : v.set i v.val[i.val] = v := by
+    apply Subtype.ext
+    rw [Slice.set_val_eq,List.set_getElem_self]
+  obtain ⟨_,write,rfl⟩ := WP.spec_imp_exists (Slice.update_spec v i x room)
+  refine ⟨j,?_,hj⟩
+  simp only [gatherPass,row_access.gather_loop.body,ite_eq_left (show i < v.len from room),
+    read,Slice.index_mut_usize,get,same,write,next,bind_tc_ok]
+
+end
+end v13_kernel

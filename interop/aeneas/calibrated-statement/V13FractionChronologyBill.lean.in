@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+variable {events added remaining : List (Sum Pair (LocalTry n))}
+local notation "Calls" => List (Sum Pair (LocalTry n))
+local notation "Executed" => ServiceConfig.runHost c (limited maker) host
+local notation "Memory" => HostMemory (Capped T)
+local notation "Actual" => BookAt c maker retry b first
+
+open work (TransformWork NativeNttWork)
+variable {r : TransformWork} {bill : NativeNttWork} {blind switch bs sw : Slice ProductPair}
+    {pairs : List Pair} {log : List TableCall}
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Native" => dispatchedEngine Built Cpu
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Public" => control.Account.work (ClientMemory.account (HostMemory.client mem))
+local notation "Inputs" => List.map evaluationInput events
+
+structure OrderedTransforms (w : ServiceWork) (retry : U64)
+    (blind switch bs sw : Slice ProductPair) (jobs : List Pair)
+    (r : TransformWork) (bill : NativeNttWork) : Prop where
+  transforms : TransformReport w retry r
+  native : NativeReport r bill
+  bounds : FitsNative bill
+  loaded : PreparedKey Built Cpu Native Key blind switch bs sw
+  arrays : ArrayAllowance c Native bs sw r jobs
+  schedule : ∀ (a : List (Fin 11648)) (d : List (Fin 13)),
+    a.Perm (List.finRange 11648) → d.Perm (List.finRange 13) →
+    ∃ start log, SetupVisits Built Cpu Key blind switch bs sw a d start ∧
+      NativeEntries c bs sw jobs log ∧ NativeAllowance c bill (start++log)
+        jobs.length r.evaluations.val
+
+theorem LocalCharges.inOrder
+    (h : LocalCharges c maker b retry first mem (attemptList events))
+    (activated : (Public).installations.val = (enrolledList events).length)
+    (input : CoefficientKey Key blind switch) :
+    ∃ bs sw r bill, OrderedTransforms c Public retry blind switch bs sw Inputs r bill := by
+  obtain ⟨bs,sw,loaded⟩ := input.prepare Built Cpu Native
+  obtain ⟨r,report,handle⟩ := h.estimates.transforms
+  obtain ⟨bill,price,_⟩ := report.native r
+  have covered : DispatchAllowance c Native bs sw r Inputs := by
+    apply handle.dispatch c Native loaded.ready
+    rw [orderedInputs,activated]
+  refine ⟨bs,sw,r,bill,report,price,price.bounds r bill h.estimates.fits report,loaded,
+    (arrayAllowanceExact c Native).mpr covered,?_⟩
+  intro a d left right
+  obtain ⟨start,path,_,schedule⟩ := loaded.schedule c Public retry report price a d left right
+  obtain ⟨log,batch,counters⟩ := schedule Inputs covered
+  exact ⟨_,_,path,batch.entries c loaded.ready,counters⟩
+
+end
+end v13_kernel

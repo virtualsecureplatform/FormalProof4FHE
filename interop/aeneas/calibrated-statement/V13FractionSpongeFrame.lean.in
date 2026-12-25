@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+def domainInput (d : Domain) := prepend (header d) []
+
+theorem framedAppend (d : Domain) (msg : Input) :
+    domainInput d ++ msg = prepend (header d) msg := by
+  unfold domainInput
+  generalize header d = p
+  rcases p with ⟨i,_|⟨a,s,b⟩⟩ <;> simp [prepend,List.append_assoc]
+
+theorem tapeAsPrefix (w : World) (d : Domain) :
+    leafDomain w (domainInput d) = tape w d := by
+  funext k
+  rcases k with ⟨x,j⟩|⟨x,j⟩ <;> simp only [leafDomain,framedAppend,tape]
+
+theorem domainInputSize (d : Domain) :
+    (domainInput d).length = match d with | .Key => 1 | _ => 42 := by
+  cases d with
+  | Key => rfl
+  | Setup idx s | Online idx s =>
+    simp only [domainInput,prepend,header,domain_prefix,lift,bind_tc_ok,octets,List.length_cons,
+      List.length_nil,List.length_append,List.length_map,Array.length_eq]
+    rfl
+
+include spec in
+theorem SpongeSpec.framed (d : Domain) :
+    ∃ t, xof.framed ops d = ok t ∧ spec.holds t (domainInput d) := by
+  let single (a : U8) := (Array.make 1#usize [a]).to_slice
+  obtain ⟨a,blank,start⟩ := spec.start
+  have h : domain_prefix d = ok (header d) := by cases d <;> rfl
+  unfold domainInput
+  rw [xof.framed,h,blank,bind_tc_ok]
+  generalize header d = pair
+  obtain ⟨leading,info⟩ := pair
+  obtain ⟨b,init,first⟩ := spec.append start (single leading)
+  change spec.holds b [leading.bv.toFin] at first
+  cases info with
+  | none => exact ⟨_,by unfold single at init; simp only [lift,bind_tc_ok,init],first⟩
+  | some triple =>
+    obtain ⟨idx,salt,tag⟩ := triple
+    obtain ⟨c,one,written⟩ := spec.append first idx.to_slice
+    obtain ⟨u,two,ready⟩ := spec.append written salt.to_slice
+    obtain ⟨v,three,final⟩ := spec.append ready (single tag)
+    refine ⟨v,?_,?_⟩
+    · unfold single at init three
+      simp only [lift,bind_tc_ok,init,one,two,three]
+    · change spec.holds v (([leading.bv.toFin] ++ octets idx.val ++ octets salt.val) ++
+        [tag.bv.toFin]) at final
+      simpa only [prepend,List.append_assoc,List.singleton_append,List.cons_append,List.append_nil,List.nil_append] using final
+
+/-- No setup request and online request have the same absorbed bytes,
+even with arbitrary and independently chosen message suffixes. -/
+theorem setupOnlineInputsDisjoint (i j : U64) (s t : Bytes32) (a b : Input) :
+    domainInput (.Setup i s) ++ a ≠ domainInput (.Online j t) ++ b := by
+  intro eq
+  have headersEq := congrArg (fun x : Input => x.take 42) eq
+  have sl := domainInputSize (.Setup i s)
+  have ol := domainInputSize (.Online j t)
+  change (domainInput (.Setup i s)).length = 42 at sl
+  change (domainInput (.Online j t)).length = 42 at ol
+  rw [← sl, List.take_append_length, sl, ← ol, List.take_append_length] at headersEq
+  have tag := congrArg List.getLast? headersEq
+  simp [domainInput, prepend, header, domain_prefix, lift, bind_tc_ok] at tag
+  have last (x y : Input) (phase : InputIndexedOracle.Byte) :
+      ((1 :: (x ++ (y ++ [phase]))) : Input).getLast? = some phase := by
+    change (([1] ++ (x ++ (y ++ [phase]))) : Input).getLast? = some phase
+    rw [List.getLast?_append, List.getLast?_append, List.getLast?_append]
+    rfl
+  change ((1 :: (_ ++ (_ ++ [0]))) : Input).getLast? =
+    ((1 :: (_ ++ (_ ++ [1]))) : Input).getLast? at tag
+  rw [last, last] at tag
+  exact (by decide : (some (0 : InputIndexedOracle.Byte)) ≠ some 1) tag
+
+end
+end v13_kernel

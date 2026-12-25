@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad eval)
+open WhirNativeFractionPbsPower (geo geo_succ segment)
+open WhirNativeFractionPbsRun (endValue leading factor result run rotations)
+open WhirNativeFractionPbsCharge (native)
+open WhirConcreteV13Protocol (Pair)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionPbsRun renaming run → pbsRun
+open WhirNativeFractionPbsSlice (Captures)
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+
+structure PbsWork (p : Pair) (z : K) (v : PbsAngles) (tab : Vec Four) : Prop where
+  angles : ledger_angles (pack p) = ok v
+  shifts : PbsShifts (pbsShifts p) v
+  loop : WriterLoop (pbsAngleStep p) (Array.repeat 728#usize 0#usize,0#usize) v 728
+  table : PbsTable z tab
+  finish : WriterLoop ledgerPowerStep (bankCell z,1752#usize,bankCell 1) (bankCell (z^1752)) 11
+  offset : WriterLoop ledgerPowerStep (bankCell z,262332#usize,bankCell 1) (bankCell (z^262332)) 19
+  updates : WriterLoop (pbsCorrStep z v tab) (bankCell (endValue z 1024 728),728#usize)
+    (some (bankCell (pbsRun z 1024 728 (pbsShifts p).tail))) 727
+
+structure PbsAnswer (p : Pair) (z : K) (c : Circuit equations gates 11) (v : PbsAngles)
+    (w : Four) : Prop where
+  cost : ∃ t, PbsWork p z v t
+  run : lanes.ledger.pbs (bankCell z) v = ok (some w)
+  word : w = bankCell (native z (pbsShifts p))
+  rows : ∀ a, WhirNativeFractionPbsSlice.range c a z 262331 2983641 =
+    fromColumn w * pad a 0
+
+theorem pbsAnswer (p : Pair) (c : Circuit equations gates 11)
+    (connected : Captures c (pbsShifts p)) :
+    ∃ v, ∀ z, ∃ w, PbsAnswer p z c v w := by
+  obtain ⟨v,run,path,shifts⟩ := pbsAnglesExact p
+  refine ⟨v,fun z => ?_⟩
+  obtain ⟨t,table⟩ := pbsTableExact z
+  have bill := (pbsCorrections z v t _ shifts table).2
+  have endPow := (ledgerPower z 1752#usize).2
+  have startPow := (ledgerPower z 262332#usize).2
+  rw [show (1752#usize).val.size = 11 by decide +kernel] at endPow
+  rw [show (262332#usize).val.size = 19 by decide +kernel] at startPow
+  refine ⟨_,⟨t,run,shifts,path,table,endPow,startPow,bill⟩,
+    pbsExact z v t _ shifts table,rfl,?_⟩
+  intro a
+  rw [decodeGateWord]
+  exact connected a z
+
+end
+end v13_kernel

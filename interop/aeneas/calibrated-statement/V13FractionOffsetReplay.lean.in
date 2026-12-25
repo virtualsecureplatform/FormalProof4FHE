@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (d d' : Fin n → Cell)
+
+theorem MeterChange.append {v : ServiceWork} {i j a h c k : ℕ}
+    (one : MeterChange w u i a c) (more : MeterChange u v j h k) :
+    MeterChange w v (i+j) (a+h) (c+k) := by
+  constructor
+  · rw [more.requests,one.requests,Nat.add_assoc]
+  · rw [more.prepaid,one.prepaid,Nat.add_assoc]
+  · rw [more.traffic,one.traffic,Nat.add_assoc]
+
+def MeasuredReplay (b : U128) (w : ServiceWork) (d : Fin n → Cell) :
+    List (Receipt n) → U128 → ServiceWork → (Fin n → Cell) → Prop
+  | [],r,u,d' => b = r ∧ w = u ∧ d = d'
+  | e :: l,r,u,d' => ∃ z next db, MeasuredStep world key small pads d db b z w next e ∧
+      MeasuredReplay z next db l r u d'
+
+include fit in
+theorem replayMeasured (l : List (Receipt n)) (before : FundedPrefix cap b w)
+    (valid : replay world key small pads b d l r d') (fits : ∀ e ∈ l, bufferFits e) :
+    ∃ last, MeasuredReplay world key small pads b w d l r last d' ∧
+      FundedPrefix cap r last ∧ MeterChange w last (total remoteSteps l) (bill l)
+        (total traffic l + total skipCost l) := by
+  induction l generalizing b w d with
+  | nil =>
+    obtain ⟨rfl,rfl⟩ := valid
+    exact ⟨w,⟨rfl,rfl,rfl⟩,before,MeterChange.same w⟩
+  | cons e l ih =>
+    obtain ⟨z,db,step,rest⟩ := valid
+    obtain ⟨v,execute,ready,meter⟩ :=
+      replayStep fit world key small pads d db before e step (fits e (by simp))
+    obtain ⟨u,run,funded,all⟩ := ih db ready rest (fun a h => fits a (List.mem_cons_of_mem e h))
+    refine ⟨u,⟨z,v,db,execute,run⟩,funded,?_⟩
+    have add := meter.append all
+    simp only [total,bill,List.map_cons,List.sum_cons] at add ⊢
+    rwa [Nat.add_add_add_comm] at add
+
+end
+end v13_kernel

@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Plan" => ProductEngine.plan (dispatchedEngine built cpu)
+local notation "Driver" => tableCallbacks tab cpu
+local notation "Start" => packProduct p
+local notation "X" => tableWords Start
+
+def TableInput (a : Slice U64) (p : Polynomial) :=
+  table_adapter.canonicalize_chunk tableField a = ok (packProduct p) ∧
+  WriterLoop normalizeWorker (a,0#usize) (packProduct p) 1024 ∧
+  tableField.peel_slice_mut (packProduct p) = ok (packProduct p,id) ∧
+  ∀ i : Fin 1024, ∃ x, (packProduct p).val[i.val]? = some x ∧
+    x.val < NativeFields.goldilocksModulus
+
+theorem ProductRow.tableInput (h : ProductRow input p) : TableInput input p :=
+  ⟨tableNormalized h,(keyNormalized h).2,tableView _,tablePrepared _⟩
+
+theorem ProductRow.dispatchedForward (h : ProductRow input p) :
+    TableInput input p ∧
+    ∃ v, forwardLevels (tab.plan.twiddle.toList.map storedWord) 10 X = (v,5120) ∧
+      v.length = 1024 ∧
+      (Driver).fwd () Start = ok (tableBuffer v) ∧
+      (Plan).forward () input = ok (tableBuffer v) ∧
+      tableBuffer v = packProduct (forwardMap p) := by
+  let v := tableForward tab cpu.digit (encode (n:=10) p)
+  have exec : (Plan).forward () input = ok (tableBuffer v) := transformSlice cpu h
+  refine ⟨h.tableInput,v,?_,tableForward_size built cpu.digit p,?_,exec,
+    Result.ok.inj (exec.symm.trans (dispatchedEngine_prepare built cpu h).1)⟩
+  · rw [tableWords_pack]
+    exact tableForward_run cpu.digit _
+  · simp only [tableCallbacks,tableWords_pack,v]
+
+theorem ProductRow.dispatchedInverse (h : ProductRow input p) :
+    TableInput input p ∧
+    ∃ v u, inverseLevels (NativeGoldNttInverse.stored tab) 10 X = (v,5120) ∧
+      v.length = 1024 ∧
+      (Driver).inv () Start = ok (tableBuffer v) ∧
+      tableScale tab cpu.inverse v = u ∧ u.length = 1024 ∧
+      (Driver).normalize () (tableBuffer v) = ok (tableBuffer u) ∧
+      (Plan).inverse () input = ok (tableBuffer u) ∧
+      tableBuffer u = packProduct (WhirVirtualNTT.baseInverse (l:=10) tab p) := by
+  let v := tableInverse tab cpu.inverse (encode (n:=10) p)
+  let u := tableScale tab cpu.inverse v
+  have exec : (Plan).inverse () input = ok (tableBuffer u) := inverseSlice built cpu h
+  have size : v.length = 1024 := tableInverse_size built cpu.inverse p
+  refine ⟨h.tableInput,v,u,?_,size,?_,rfl,?_,?_,exec,
+    Result.ok.inj (exec.symm.trans (dispatchedEngine_prepare built cpu h).2)⟩
+  · rw [tableWords_pack]
+    exact tableInverse_run built cpu.inverse _
+  · simp only [tableCallbacks,tableWords_pack,v]
+  · exact (tableScale_length cpu.inverse tab v).trans size
+  · simp only [tableCallbacks,tableWords_buffer _ size,u]
+
+end
+end v13_kernel

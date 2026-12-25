@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+/-- A relation between the two local proof drivers at one preparation.
+A skip or a public call does not advance the private state. -/
+def TakesJob (first after : T) :=
+  ∀ pair domain entry result,
+    (Maker).make () AtSlot pair domain entry = ok (result,()) →
+    prod.make first AtSlot pair domain entry = ok (result,after)
+
+inductive Follows (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (prod : Installer T Pair Packet ServiceRequest LocalJob) : List (Fin n) → T → T → Prop where
+  | nil (v : T) : Follows c tmp dst prod [] v v
+  | step {j a r t l} (one : TakesJob c tmp dst j prod a r)
+      (more : Follows c tmp dst prod l r t) : Follows c tmp dst prod (j :: l) a t
+
+theorem provedFromJob (k : Fin n) :
+    SessionState.proved (z k) = if (c.verifiers z k).isSome then 1 else 0 := by
+  cases h : z k <;> simp only [ServiceConfig.verifiers,h] <;> rfl
+
+theorem unchangedJobs {y : Sessions n} (fixed : c.verifiers y = c.verifiers z) :
+    occupancy SessionState.proved y = occupancy SessionState.proved z := by
+  apply Finset.sum_congr rfl
+  intro k _
+  rw [provedFromJob c y k,provedFromJob c z k,fixed]
+
+end
+end v13_kernel

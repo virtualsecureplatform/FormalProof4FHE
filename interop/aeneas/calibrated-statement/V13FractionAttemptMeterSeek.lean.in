@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+def chargedSeek : Charged (unitLimit .search) SearchResult :=
+  (Charged.single .search
+    (Searches.run eng.challenge eng.fork ⟨lo⟩ eng.domain post)
+    (fun p => .search post p.1) (fun _ _ => ⟨trivial,rfl⟩)).endWith fun (ans,left) =>
+      if left.remaining = hi then ok ans else ok none
+
+theorem chargedSeekRun :
+    (chargedSeek eng lo hi post).run = guardedSeek eng lo hi post := rfl
+
+include law in
+theorem searchProjects (debit : hi.val + 1 = lo.val) :
+    SearchProjection (chargedSeek e lo hi post) (WithSearches.seek Model lo hi post debit) where
+  run := (chargedSeekRun e lo hi post).trans (by rw [law.seek]; rfl)
+  trace := by
+    intro out run
+    rw [chargedSeekRun,guardedSeek] at run
+    obtain ⟨⟨ans,left⟩,request,ret⟩ := (returnedBind ..).mp run
+    have same : Searches.run (Model).challenge (Model).fork ⟨lo⟩ (Model).domain post =
+        ok (ans,left) := by
+      simp only [gameDriver,← oracleSearch law.bytes law.access]
+      exact request
+    dsimp only at ret
+    refine ⟨[.search post ans],left,?_,?_⟩
+    · simp only [chargedSeek,Charged.single,Charged.endWith,Charged.reserve,Charged.step,
+        Charged.liftRun,request,bind_tc_ok,ret,List.append_nil]
+    · simp only [WithSearches.seek,same,bind_tc_ok]
+      split at ret <;> rename_i h <;> cases Result.ok.inj ret <;> simp only [h] <;> rfl
+end
+end v13_kernel

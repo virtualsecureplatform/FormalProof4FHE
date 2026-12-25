@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+
+variable (key : Trusted) (k : ℕ) (x : S)
+structure DirectContact (S : Type) where
+  work : ℕ
+  keys : ℕ
+  action : DirectMove S
+
+def DirectContact.project (c : DirectContact S) : Contact S :=
+  ⟨c.work,c.keys,c.action.project⟩
+
+variable (code : DirectMachine S)
+
+def pollDirect : ℕ → S → Option (DirectContact S)
+  | 0,_ => none
+  | k+1,x =>
+    match code x with
+    | .halt => none
+    | .localStep next => (pollDirect k next).map fun c => {c with work := c.work+1}
+    | .publicKey f => (pollDirect k (f key)).map fun c => {c with keys := c.keys+1}
+    | .issue op => some ⟨0,0,op⟩
+
+theorem pollDirectExact :
+    pollService key (projectedCode code) k x =
+      (pollDirect key code k x).map DirectContact.project := by
+  induction k generalizing x with
+  | zero => rfl
+  | succ n ih =>
+    rw [pollService,pollDirect,projectedCode]
+    cases code x with
+    | halt | issue => rfl
+    | localStep next =>
+      simp only [DirectInstruction.project,ih,Option.map_map]
+      rfl
+    | publicKey f =>
+      simp only [DirectInstruction.project,ih,Option.map_map]
+      rfl
+
+def directSchedule (state : S) : DirectAction S :=
+  match pollDirect key code k state with
+  | some contact => contact.action.invoke
+  | none => .remote .halt
+
+theorem directScheduleExact :
+    projectHost (directSchedule key k code) = clockedSchedule key (projectedCode code) k := by
+  funext state
+  rw [projectHost,directSchedule,clockedSchedule,pollDirectExact]
+  cases pollDirect key code k state with
+  | none => rfl
+  | some d => exact DirectMove.invokeExact d.action
+end
+end v13_kernel

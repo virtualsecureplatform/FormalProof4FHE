@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirLookupLayout (slots)
+open WhirTopFraction (start)
+variable {s : Setup} {n m : ℕ} (c : Chain s n m)
+
+def fracMasksAt (s : Setup) (k : ℕ) :=
+  s.off + WhirLookupLayout.length s.keys + 4 + WhirLookupTop.masks k
+
+def fracChildrenAt (s : Setup) (k : ℕ) :=
+  start s + 48*slots s.keys + 28*(k*slots s.keys)
+
+include c
+
+theorem fractionChildrenFit {k : ℕ} (le : k ≤ s.layers) :
+    fracChildrenAt s k ≤ 32264 := by
+  have h := c.capacity
+  have bound := Nat.mul_le_mul_right (slots s.keys) le
+  change _ ≤ 32264 at h
+  unfold WhirTopFraction.masks at h
+  unfold fracChildrenAt
+  omega
+
+theorem fractionRegions (base rounds depth count : Usize)
+    (first : base.val = s.off + WhirLookupLayout.length s.keys + 4)
+    (sum : rounds.val = s.layers*(s.layers+1)/2)
+    (dim : depth.val = s.layers) (width : count.val = slots s.keys) :
+    base.val = fracMasksAt s 0 ∧
+    lanes.fractions.header_base base rounds depth = ok (counter (start s)) ∧
+    lanes.fractions.child_base (counter (start s)) count = ok (counter (fracChildrenAt s 0)) := by
+  have fit := fractionChildrenFit c (Nat.zero_le _)
+  rw [fracChildrenAt,Nat.zero_mul,Nat.mul_zero,Nat.add_zero] at fit
+  have eq : base.val + 12*rounds.val + 4*depth.val = start s := by
+    rw [first,sum,dim,start,WhirLookupTop.first,terminalMasks]
+    omega
+  have idx : (counter (start s)).val = start s := counterVal (by omega)
+  refine ⟨by rw [first,fracMasksAt]; simp [WhirLookupTop.masks],?_,?_⟩
+  · rw [fractionHeaderBase _ _ _ (by omega),eq]
+  · rw [fractionChildBase _ _ (by omega),idx,width,fracChildrenAt,
+      Nat.zero_mul,Nat.mul_zero,Nat.add_zero]
+
+theorem fractionOffsetsNext (j : Index s) (base child depth count : Usize)
+    (first : base.val = fracMasksAt s j.val) (prior : child.val = fracChildrenAt s j.val)
+    (layer : depth.val = j.val+1) (width : count.val = slots s.keys) :
+    lanes.fractions.mask_offset base depth = ok (counter (fracMasksAt s (j.val+1))) ∧
+    lanes.fractions.row_offset child count = ok (counter (fracChildrenAt s (j.val+1))) ∧
+    (counter (fracMasksAt s (j.val+1))).val = fracMasksAt s (j.val+1) ∧
+    (counter (fracChildrenAt s (j.val+1))).val = fracChildrenAt s (j.val+1) := by
+  have e : base.val + 4 + 12*depth.val = fracMasksAt s (j.val+1) := by
+    rw [first,layer,fracMasksAt,fracMasksAt,WhirGkrLayout.step]
+    omega
+  have h : child.val + 28*count.val = fracChildrenAt s (j.val+1) := by
+    rw [prior,width,fracChildrenAt,fracChildrenAt,Nat.add_mul,Nat.one_mul]
+    omega
+  have small := WhirGkrLayout.maskFits s j
+  change fracMasksAt s j.val + (1+3*(j.val+1))*4 ≤ 32264 at small
+  have fit := fractionChildrenFit c (show j.val+1 ≤ s.layers from j.isLt)
+  rw [fractionMaskOffset _ _ (by omega),fractionRowOffset _ _ (by omega),e,h]
+  exact ⟨rfl,rfl,counterVal (by omega),counterVal (by omega)⟩
+
+theorem fractionStoredChildOffset (j : Index s) (u : Row s) (child slot : Usize)
+    (prior : child.val = fracChildrenAt s j.val) (loc : slot.val = u.val) :
+    lanes.fractions.row_offset child slot = ok (counter (WhirGkrLayout.base j u)) ∧
+    (counter (WhirGkrLayout.base j u)).val = WhirGkrLayout.base j u := by
+  have small := WhirNativeFractionOutput.childFits c u j
+  change _ ≤ 32264 at small
+  have eq : child.val+28*slot.val = WhirGkrLayout.base j u := by
+    rw [prior,loc,fracChildrenAt,WhirGkrLayout.base,WhirGkrLayout.ordinal,WhirTopFraction.masks]
+    omega
+  rw [fractionRowOffset _ _ (by omega),eq]
+  exact ⟨rfl,counterVal (by omega)⟩
+
+end
+end v13_kernel

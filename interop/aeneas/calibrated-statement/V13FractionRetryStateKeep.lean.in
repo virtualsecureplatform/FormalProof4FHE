@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+theorem unlimitedInstall :
+    retry.install maker acct slots db j none first =
+      (do let (q,rows,next) ← control.prepare maker acct slots db j first
+          ok ((q,next),rows,none)) := by rfl
+
+theorem retryInstallReturned {q : Option Q} {inner : T} {rows : Slice (Option V)}
+    {policy : Option RetryLimit}
+    (run : retry.install maker acct slots db j (storedLimit cap st) st.inner =
+      ok ((q,inner),rows,policy)) :
+    retry.allowance policy = ok (some cap) ∧
+      ∃ next, control.prepare (limited maker) acct slots db j st = ok (q,rows,next) ∧
+        next.inner = inner ∧ policy = storedLimit cap next := by
+  rw [retryInstallExact] at run
+  obtain ⟨⟨r,table,stage⟩,call,done⟩ := (returnedBind ..).mp run
+  cases Result.ok.inj done
+  exact ⟨rfl,stage,call,rfl,rfl⟩
+end
+end v13_kernel

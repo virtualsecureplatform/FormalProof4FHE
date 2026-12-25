@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+theorem SpongeSpec.seed (h : spec.holds state pre) (tag : Array U8 4#usize)
+    (ctx : Array U8 64#usize) :
+    ∃ child, merkle.seed Extend state tag ctx = ok child ∧
+      spec.holds child (pre ++ (octets tag.val ++ octets ctx.val)) := by
+  have z : (0#usize).val = 0 := rfl
+  have n : (68#usize).val = 68 := rfl
+  have l : tag.to_slice.val.length = 4 := Array.length_eq tag
+  have c : ctx.to_slice.val.length = 64 := Array.length_eq _
+  let a := Array.repeat 68#usize 0#u8
+  obtain ⟨i,b,put1,j1,h1⟩ := groupPut a 0#usize tag.to_slice [] rfl (by omega)
+  obtain ⟨i2,b2,put2,j2,h2⟩ := groupPut _ _ ctx.to_slice _ h1 (by omega)
+  rw [List.take_of_length_le (by rw [Array.length_eq]; omega),List.nil_append] at h2
+  obtain ⟨child,call,hc⟩ := spec.extend ops h (((a.from_slice b).from_slice b2).to_slice)
+  refine ⟨child,?_,?_⟩
+  · simp only [merkle.seed,Array.to_slice_mut,lift,bind_tc_ok,a] at *
+    simp only [put1,put2,bind_tc_ok]
+    exact call
+  · rw [Array.to_slice,h2] at hc
+    exact hc
+
+end
+end v13_kernel

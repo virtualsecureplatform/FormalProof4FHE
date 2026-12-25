@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirNativeFractionVerifyDescriptors
+open WhirRegisteredFork
+open WhirConcreteV13Profile (profile)
+
+def gameParts {A C : Usize} (request head : Input)
+    (len : request.length = A.val) (size : head.length = C.val) : ForkParts A C :=
+  ⟨octetArray A request len,octetArray _ reply commonSize.1,
+    octetArray _ checkpoint commonSize.2.1,octetArray C head size,
+    octetArray _ WhirRegisteredFork.identity identitySize,
+    octetArray _ receipt commonSize.2.2.1⟩
+
+theorem gamePartsExact {A C : Usize} (request head : Input)
+    (len : request.length = A.val) (size : head.length = C.val) :
+    DetachedMatch (gameParts (A := A) (C := C) request head len size) request head :=
+  ⟨octetArrayExact A request len,octetArrayExact 37#usize reply commonSize.1,
+    octetArrayExact 34#usize checkpoint commonSize.2.1,octetArrayExact C head size,
+    octetArrayExact 1182#usize WhirRegisteredFork.identity identitySize,
+    octetArrayExact 57#usize receipt commonSize.2.2.1⟩
+
+def gameFrames (pr : Digest) : ForkFrames :=
+  gameParts ask (lead pr) commonSize.2.2.2.1 (gateHeadSize pr)
+
+theorem gameFramesExact (pr : Digest) : FrameMatch (gameFrames pr) pr :=
+  gamePartsExact _ _ commonSize.2.2.2.1 (gateHeadSize pr)
+
+def gameLookup (pr : Digest) : LookupFrames :=
+  ⟨octetArray _ WhirNativeFractionFork.upfront headerSize.1,
+    octetArray _ WhirNativeFractionFork.commitment headerSize.2.1,
+    octetArray _ WhirNativeFractionFork.counts headerSize.2.2,
+    gameParts WhirNativeFractionFork.ask (WhirNativeFractionFork.lead pr)
+      commonSize.2.2.2.2 (lookupHeadSize pr)⟩
+
+theorem gameLookupExact (pr : Digest) : LookupFrameMatch (gameLookup pr) pr :=
+  ⟨octetArrayExact 62#usize _ headerSize.1,octetArrayExact 56#usize _ headerSize.2.1,
+    octetArrayExact 49#usize _ headerSize.2.2,
+    gamePartsExact _ _ commonSize.2.2.2.2 (lookupHeadSize pr)⟩
+
+end
+end v13_kernel

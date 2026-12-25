@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {S : Type} {depth : Usize} {cell : ℕ → T}
+def orderedLeaves (src : retained_tree.Source S D T) : retained_tree.Map Unit D T S where
+  SourceInst := src
+  map := fun _ seed input count => orderedSplit count.val (src.at input seed)
+
+def buildHeld (ops : ForkOracle D) (src : retained_tree.Source S D T)
+    (domain : D) (depth : Usize) (input : S) :=
+  retained_tree.commit src (heldParents ops) (orderedLeaves src) () domain depth input
+
+/-- One extracted commitment, from the source's seed through every
+paired worker output and each parent level. -/
+structure HeldCommit (ops : ForkOracle D) (src : retained_tree.Source S D T)
+    (domain : D) (depth : Usize) (input : S) (w : World) (h : ℕ)
+    (cell : ℕ → T) (f : Layer) (small : h ≤ 15) : Prop where
+  size : depth.val = h
+  leaves : PairedLeaves (src.seed input domain) (src.at input) cell f small
+  parents : MerklePass ops domain h 0 f (baseArray (reduceLayers w h 0 f)) (2^h - 1)
+  run : buildHeld ops src domain depth input = ok (cellTree w h cell f small)
+
+theorem pairedCommit {src : retained_tree.Source S D T} {input : S} {small : h ≤ 15}
+    (access : ForkSpec ops domain w) (size : depth.val = h)
+    (leaves : PairedLeaves (src.seed input domain) (src.at input) cell f small) :
+    HeldCommit ops src domain depth input w h cell f small := by
+  obtain ⟨count,shift,num⟩ := treeWidth size small
+  obtain ⟨run,_,_,_,parents⟩ := assembleExact (heldParents ops) () (fun _ _ => rfl)
+    access (storedVector (2^h) cell (layerFits h small)) small size (hasAuthLayer (f := f) small)
+  refine ⟨size,leaves,parents,?_⟩
+  obtain ⟨seed,start,_,each⟩ := leaves
+  simp only [buildHeld,retained_tree.commit,orderedLeaves,start,shift,bind_tc_ok,num,each]
+  exact run
+end
+end v13_kernel

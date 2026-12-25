@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Key (Key)
+open work (ServiceWork)
+noncomputable section
+
+open work (TransformWork)
+variable (w : ServiceWork) (retry : U64) (report : TransformWork)
+
+/-- One key, one packet per actual registration, and one complete
+encoding schedule for each local attempt. The callback model can
+choose a different sparse or dense transform on every row. -/
+structure EncodingBatch where
+  setup : RowBatch
+  registration : ℕ → RowBatch
+  job : ℕ → ProofBatch
+
+variable (b : EncodingBatch) (fresh attempts : ℕ)
+
+def EncodingBatch.total :=
+  treeCharge b.setup .Blind + treeCharge b.setup .Switch +
+    (∑ j ∈ Finset.range fresh, packetCharge (b.registration j)) +
+    (∑ j ∈ Finset.range attempts, (b.job j).butterflies)
+
+theorem EncodingBatch.totalBound :
+    b.total fresh attempts ≤ 1007325184 + 945156096 * fresh + 13565952 * attempts := by
+  have key : treeLimit .Blind + treeLimit .Switch = 1007325184 := by decide +kernel
+  rw [total,← key]
+  apply Nat.add_le_add
+  · apply Nat.add_le_add
+    · exact Nat.add_le_add (treeChargeBound b.setup _) (treeChargeBound b.setup _)
+    · refine (Finset.sum_le_sum (fun i _ => packetChargeBound (b.registration i))).trans ?_
+      simp [Nat.mul_comm]
+  · refine (Finset.sum_le_sum (fun i _ => (b.job i).bounded)).trans ?_
+    simp [Nat.mul_comm]
+
+structure HandlesTransforms (bill : TransformWork) (fresh attempts : ℕ) : Prop where
+  key : 1 + (transformWork 728).1 = bill.key_forwards.val
+  traces : fresh + attempts ≤ bill.evaluations.val
+  digits : (transformWork 728).2.1 * (fresh + attempts) ≤ bill.digit_forwards.val
+  inverses : (transformWork 728).2.2.1 * (fresh + attempts) ≤ bill.inverses.val
+  products : (transformWork 728).2.2.2 * (fresh + attempts) ≤ bill.multiply_adds.val
+  raw : rowWords 4 fresh + proofAggregate ProofLayer.raw * attempts ≤ bill.raw_elements.val
+  encoded : rowWords 1 fresh + proofAggregate ProofLayer.encoded * attempts ≤
+    bill.encoded_elements.val
+  subtractions : totalDifferences fresh + proofAggregate ProofLayer.subtractions * attempts ≤
+    bill.differences.val
+  butterflies : ∀ inputs : EncodingBatch, inputs.total fresh attempts ≤ bill.butterflies.val
+
+theorem TransformReport.covers (h : TransformReport w retry report)
+    (installed : fresh = w.installations.val) (count : attempts ≤ allowedAttempts w retry) :
+    HandlesTransforms report fresh attempts := by
+  subst fresh
+  have le : w.installations.val + attempts ≤ report.evaluations.val := by rw [h.jobs]; omega
+  obtain ⟨_,n,m,d,_⟩ := proofGeometry
+  obtain ⟨key,len⟩ := rowVolume w.installations.val
+  constructor
+  · exact h.key.symm
+  · exact le
+  · rw [h.forward]; exact Nat.mul_le_mul_left _ le
+  · rw [h.inverse]; exact Nat.mul_le_mul_left _ le
+  · rw [h.products]; exact Nat.mul_le_mul_left _ le
+  · rw [key,n,h.raw]; omega
+  · rw [len,key,m,h.encoded]; omega
+  · rw [differenceCosts,d,h.subtractions]; omega
+  · intro inputs
+    rw [h.butterflies]
+    exact (inputs.totalBound _ _).trans (Nat.add_le_add le_rfl (Nat.mul_le_mul_left _ count))
+
+end
+end v13_kernel

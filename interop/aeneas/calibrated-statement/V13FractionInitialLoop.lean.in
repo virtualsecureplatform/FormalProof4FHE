@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+variable {n k : ℕ} (c : Circuit n 1744 k) (a : Memory)
+local notation "Ax" => bankMemory a 32768#usize
+local notation "Row0" => bankMemory (memory c a) 32768#usize
+local notation "Final" => bankMemory (balanced c a) 32768#usize
+local notation "Zeroes" => bankMemory (0 : Memory) 32768#usize
+
+theorem initialProductLoop (equal : InitialLayout c) (out : AuxWords) (i : Usize) (le : i.val ≤ 1745)
+    (inv : ∀ j < 32768, j < i.val*4 ∨ 6980 ≤ j → laneAt out j = encodeWord (memory c a j)) :
+    HistogramPath (lanes.initial_gate_row_loop.body Ax) out i Row0 (1745-i.val) := by
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  induction rem : 1745-i.val generalizing i out with
+  | zero =>
+    have full : HistogramRow out (memory c a) := fun j hj => inv j hj (by omega)
+    rw [baseMemory full]
+    refine .stop ?_
+    have stop : ¬ i < 1745#usize := by change ¬ i.val < 1745; omega
+    simp only [lanes.initial_gate_row_loop.body,ite_eq_right stop]
+  | succ t ih =>
+    have lt : i.val < 1745 := by omega
+    let idx : Fin 1745 := ⟨i.val,lt⟩
+    have cell := initialCellExact a _ (histogramMemory a) i lt
+    change lanes.initial_cell Ax i = ok (bankCell (rawValue a (WhirNativeFractionGateShape.entry idx.val))) at cell
+    rw [← equal idx] at cell
+    obtain ⟨w,ew,keep,wrote⟩ := writeCellBounds out i (bankCell (rawValue a (c.gates idx)))
+      (by change 4*i.val+4 ≤ 32768; omega)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have next : ∀ p < 32768, p < j.val*4 ∨ 6980 ≤ p → laneAt w p = encodeWord (memory c a p) := by
+      intro p hp h
+      by_cases small : p < i.val*4 ∨ 6980 ≤ p
+      · rw [keep p (by omega),inv p hp small]
+      let d : Fin 4 := ⟨p-i.val*4,by omega⟩
+      have whereAt : p = i.val*4+d.val := by dsimp [d]; omega
+      rw [whereAt,wrote]
+      exact rawWord c a idx d
+    refine .more ?_ (ih w j (by omega) next (by omega))
+    simp only [lanes.initial_gate_row_loop.body,ite_eq_left (show i < 1745#usize from lt),
+      cell,bind_tc_ok]
+    have seq := congrArg (fun result : Result AuxWords => do
+      let z ← result
+      let next ← i + 1#usize
+      ok (cont (z,next) : ControlFlow (AuxWords × Usize) AuxWords)) ew
+    unfold writeCell at seq
+    simpa only [bind_assoc,ej,bind_tc_ok] using seq
+
+end
+end v13_kernel

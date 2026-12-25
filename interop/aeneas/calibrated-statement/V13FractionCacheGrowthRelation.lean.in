@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable (maker : Installer T P D Q V) {after : Slice (Option V)}
+    {next : T} {request : Option Q} {limit : Option RetryLimit}
+    {final : Prepared V}
+/-- No existing verifier can disappear or be replaced. -/
+structure CacheGrowth (start finish : Slice (Option V)) : Prop where
+  width : finish.val.length = start.val.length
+  keeps : ∀ (i : ℕ) (v : V), start.val[i]? = some (some v) → finish.val[i]? = some (some v)
+
+theorem CacheGrowth.refl (s : Slice (Option V)) : CacheGrowth s s := ⟨rfl,fun _ _ h => h⟩
+
+theorem CacheGrowth.trans {x y z : Slice (Option V)}
+    (first : CacheGrowth x y) (last : CacheGrowth y z) : CacheGrowth x z :=
+  ⟨last.width.trans first.width,fun i v h => last.keeps i v (first.keeps i v h)⟩
+
+theorem cacheCellGrowth {v : Option V} (hit : entries.index_usize j = ok v)
+    (value : Option V) (allow : v = none ∨ v = value) :
+    CacheGrowth entries (entries.set j value) := by
+  have h : entries.val[j.val]? = some v := by
+    rw [Slice.index_usize,Slice.getElem?_Usize_eq] at hit
+    cases eq : entries.val[j.val]? <;> rw [eq] at hit
+    · cases hit
+    · cases Result.ok.inj hit
+      rfl
+  refine ⟨Slice.set_length entries j value,?_⟩
+  intro k x old
+  change (entries.val.set j.val value)[k]? = _
+  by_cases eq : j.val = k
+  · subst k
+    rw [h] at old
+    rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp h).choose]
+    rcases allow with rfl|rfl
+    · cases old
+    · exact old
+  · rw [List.getElem?_set_ne eq,old]
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} (T : Type) (width : Usize) (small : n ≤ Usize.max)
+    {k : ℕ} {entries : Vec (Option T)}
+
+local notation "Vacancies" => fracVector (fun _ : Fin n => (none : Option T)) small
+local notation "Body" => control.vacant_loop.body (T := T) width
+
+theorem vacantSteps (size : width.val = n)
+    (gap : entries.val.length + k = n)
+    (empty : entries.val = List.replicate entries.val.length none) :
+    WriterLoop Body entries Vacancies k := by
+  induction k generalizing entries with
+  | zero =>
+    have stop : ¬ entries.len < width := by
+      change ¬ entries.val.length < width.val
+      omega
+    apply WriterLoop.stop
+    have id : entries = Vacancies := by
+      apply Subtype.ext
+      exact empty.trans (by rw [Nat.add_zero] at gap; rw [gap]; exact (List.ofFn_const ..).symm)
+    simp only [control.vacant_loop.body,ite_eq_right stop]
+    rw [id]
+  | succ k ih =>
+    have more : entries.len < width := by
+      change entries.val.length < width.val
+      omega
+    obtain ⟨next,push,values⟩ := WP.spec_imp_exists
+      (Vec.push_spec entries none (by omega))
+    refine WriterLoop.more (u := next) ?_ (ih ?_ ?_)
+    · simp only [control.vacant_loop.body,ite_eq_left more,push,bind_tc_ok]
+    · rw [values,List.length_append,List.length_singleton]
+      omega
+    rw [values,List.length_append,List.length_singleton,List.replicate_succ']
+    exact congrArg (· ++ [none]) empty
+end
+end v13_kernel

@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable {part : Section} {roots : groups.Roots} {t : Trusted} {p : Pair} {cache : Slice AuthHash}
+    {n : Usize} {width reads : ℕ}
+
+/-- Reprice the exact read count with a domain prefix and any
+    per-message tariff on the total number of absorbed bytes. -/
+def GroupRun.fee (path : GroupRun ops domain t p w roots part cache n width reads)
+    (domainBytes : ℕ) (weight : ℕ → ℕ) := reads * weight (domainBytes + width)
+
+def KeyWork.fee (h : KeyWork ops domain t p w) (weight : ℕ → ℕ) :=
+  h.blind.fee 1 weight + h.switch.fee 1 weight
+
+def JobWork.fee (h : JobWork ops domain t p w) (weight : ℕ → ℕ) :=
+  h.plan.fee 42 weight + h.rotation.fee 42 weight + h.switching.fee 42 weight
+
+theorem KeyWork.charge (h : KeyWork ops domain t p w) (weight : ℕ → ℕ) :
+    treeCost weight 1 .Blind + treeCost weight 1 .Switch + h.fee weight = keyCost weight := by
+  unfold keyCost KeyWork.fee GroupRun.fee
+  rw [← Nat.add_assoc]
+
+theorem JobWork.charge (h : JobWork ops domain t p w) (weight : ℕ → ℕ) :
+    treeCost weight 42 .Witness + treeCost weight 42 .Flags +
+      treeCost weight 42 .Coefficients + treeCost weight 42 .Borrows +
+      h.fee weight = installCost weight := by
+  unfold installCost JobWork.fee GroupRun.fee
+  rw [← Nat.add_mul,← Nat.add_assoc]
+
+theorem KeyWork.totals (h : KeyWork ops domain t p w) :
+    h.fee oneHash = 29 ∧ h.fee id = 5284 ∧ h.fee blocks = 58 := ⟨rfl,rfl,rfl⟩
+
+theorem JobWork.totals (h : JobWork ops domain t p w) :
+    h.fee oneHash = 50 ∧ h.fee id = 11150 ∧ h.fee blocks = 100 := ⟨rfl,rfl,rfl⟩
+
+end
+end v13_kernel

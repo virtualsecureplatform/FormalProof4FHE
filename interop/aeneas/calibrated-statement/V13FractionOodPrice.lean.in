@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+variable (s : State K) (q : SumState) (d : ℕ)
+    {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q)
+local notation "Draw" => WhirForkExecution.scalar profile 9 pointTag
+  (WhirProofRounds.key r (WhirProofRounds.Message.mk root 0 0) pre)
+
+variable {bill : SenderBill} {out : Option OodPacket} {log : SeedLog} {before : ℕ}
+
+theorem PointPath.limit (path : PointPath w r root s q d pre trials out log) :
+    log.length ≤ 12 ∧ (log.map liveOutput).sum ≤ 136 := by
+  cases path with
+  | stop _ cap => exact cap
+  | full _ paid bytes _ _ =>
+    have ct := paid.commands
+    have hi := paid.high
+    omega
+
+theorem PointPath.price {a b c e : ℕ} {p : OodPacket}
+    (path : PointPath w r root s q d pre trials (some p) log)
+    (charge : PrefixPrice bill (before+trials) a b c e) :
+    p.dst.post.val.length = pre.length + 1497 ∧
+    (trials+4 ≤ p.dst.trials.val ∧ p.dst.trials.val ≤ trials+9) ∧
+    PrefixPrice (bill.join (SenderBill.draws log)) (before+p.dst.trials.val)
+      (a+3) (b+(pre.length+1350)) (c+64) (e+((pre.length+1778)/136)) := by
+  cases path with
+  | full _ paid bytes endAt data =>
+    have low := paid.low
+    have hi := paid.high
+    have rate := WhirNativeFractionMeter.blockBound log
+    rw [paid.opened,paid.hashed] at rate
+    rw [data.length,endAt,data.active.trials,← Nat.add_assoc before]
+    exact ⟨by omega,by omega,charge.draw paid bytes (by omega)⟩
+
+structure FirstPointPrice (bill : SenderBill) (before : ℕ) (out : Option OodPacket) (log : SeedLog) : Prop where
+  calls : (bill.join (SenderBill.draws log)).calls ≤ 416766
+  received : (bill.join (SenderBill.draws log)).received ≤ 26295584
+  full : ∀ p, out = some p → p.dst.post.val.length = 46123 ∧
+    (120 ≤ p.dst.trials.val ∧ p.dst.trials.val ≤ 270) ∧
+    PrefixPrice (bill.join (SenderBill.draws log)) (before+p.dst.trials.val)
+      411402 153362182 26252672 1543120
+
+theorem firstPointPrice (path : PointPath w r root s q d pre trials out log)
+    (len : pre.length = 44626) (span : 116 ≤ trials ∧ trials ≤ 261)
+    (cap : bill.calls ≤ 416754) (words : bill.received ≤ 26295448)
+    (charge : PrefixPrice bill (before+trials) 411399 153316206 26252608 1542779) :
+    FirstPointPrice bill before out log := by
+  have high := path.limit r root s q d
+  refine ⟨?_,?_,?_⟩
+  · simp only [SenderBill.join,SenderBill.draws]; omega
+  · simp only [SenderBill.join,SenderBill.draws]; omega
+  intro p eq
+  subst out
+  obtain ⟨width,tr,bound⟩ := path.price r root s q d charge
+  rw [len] at bound
+  exact ⟨by omega,by omega,bound⟩
+
+end
+end v13_kernel

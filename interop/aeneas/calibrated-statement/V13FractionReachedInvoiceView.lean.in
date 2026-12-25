@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Installer Capped)
+open resources (ResourceWeights CappedResources)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K T : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {start finish : K → R} {checks : List (CheckTicket n)} {balance : U128}
+    {events : List (Sum Pair (LocalTry n))}
+    {q : CappedResources} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {prv : T} {state last : S} {fuel : ℕ} {returned : HostMemory (Capped T)}
+    {out : DirectService T}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+local notation "Memory" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant)
+
+theorem DirectInvoice.reached
+    (h : DirectInvoice c tmp dst m which retry ops spec maker host balance prv entropy
+      fuel state last returned events start finish out)
+    (quoted : DirectQuote out q) :
+    ∃ checks, c.auditHost maker host fuel state
+      (Memory (BeginAt prv) entropy ⟨balance,false,emptyMeter⟩) = ok ((last,returned),checks) ∧
+      CheckStep c ⟨balance,false,emptyMeter⟩ out.model.view.client.account checks ∧
+      ReachedUsage c tmp dst m which ops spec checks start finish events out.model.view q := by
+  obtain ⟨snapshot,⟨summary,checks,audit,steps,path,_⟩,_⟩ := h.model.receipt
+  have same := summary.direct
+  rw [h.stable] at same
+  rw [quoted.unique same]
+  exact ⟨checks,audit,steps,path.reached c tmp dst m which retry ops spec snapshot⟩
+end
+end v13_kernel
