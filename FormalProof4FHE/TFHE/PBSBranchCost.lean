@@ -46,8 +46,9 @@ theorem triple (os : List Op) (o : Op) (ho : o.2 ≤ o.1) (h : fits n os o) :
     linarith
   next he =>
     have hy : (stockLaw rows (n+1)).real (Set.ofPred (loss bits t os o)) ≤
-        budget (os.length+1) :=
-      (measureReal_mono fun _ h => h.2).trans (seek_bound bits rows t _ os o hn hc)
+        budget (os.length+1) := by
+      refine (measureReal_mono ?_).trans (seek_bound bits rows t _ os o hn hc)
+      exact fun _ h => h.2
     refine (measureReal_union_le _ _).trans ((add_le_add hp hy).trans ?_)
     cases os with
     | nil =>

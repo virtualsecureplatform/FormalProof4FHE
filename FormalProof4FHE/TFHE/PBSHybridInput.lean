@@ -57,7 +57,8 @@ theorem wide_le (n : ℕ) (os : List Op) (i : ℕ) :
     ((measurePreserving_eval (fun _ : Fin (n+1) => operand rows) j).comp measurePreserving_snd).hasLaw
   have he := fresh rows
   rw [← hp.measureReal_eq (p := outside) ((Set.to_countable _).measurableSet)] at he
-  exact (measureReal_mono (fun _ hv => hv.2)).trans he
+  refine (measureReal_mono ?_).trans he
+  exact fun _ hv => hv.2
 end Circuit.Hybrid
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

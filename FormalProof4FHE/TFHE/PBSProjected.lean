@@ -377,7 +377,7 @@ theorem mask_tail (hn : p.n = 630) (hl : p.lowBits = 16)
       rw [Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)],
       one_div, ← Real.exp_neg]
     apply Real.exp_le_exp.mpr
-    norm_num [NNReal.coe_mul, coe_nnnorm, Real.norm_eq_abs]
+    norm_num [NNReal.coe_mul, coe_nnNorm, Real.norm_eq_abs]
     linarith [Real.log_two_lt_d9]
 
 

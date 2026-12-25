@@ -35,9 +35,10 @@ theorem paths (os : List Op) (h : Pivot.cones n os) :
 theorem numbered72 (g : List Op) (hv : Program.valid (n+1) g) (hg : g.length ≤ 605) :
     (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 72 g)) ≤
       g.length / 2^40 := by
-  refine (measureReal_mono (fun v hv' => (Program.equivalent bits t g hv v).mp hv')).trans ?_
   have he := all72 bits rows t (Program.program (n+1) g) (by rwa [Program.length_program])
-  rwa [Program.length_program,mul_one_div] at he
+  rw [Program.length_program,mul_one_div] at he
+  refine (measureReal_mono ?_).trans he
+  exact fun v hv' => (Program.equivalent bits t g hv v).mp hv'
 end Circuit.Precise
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

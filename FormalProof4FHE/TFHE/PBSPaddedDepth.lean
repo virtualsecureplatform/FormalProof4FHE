@@ -62,7 +62,7 @@ theorem slice_bound (js : List ℕ) : (Cone.slice n os js).code.length ≤ need 
         rfl
       rw [he] at ht
       unfold Cone.includeGate
-      split <;> try simp only [List.length_cons]
+      split <;> simp only [List.length_cons]
       all_goals omega
     rw [ite_eq_right h,zero_add] at hr
     rw [ite_eq_right h]

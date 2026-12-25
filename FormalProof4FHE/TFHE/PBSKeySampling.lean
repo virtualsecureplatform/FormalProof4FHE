@@ -45,7 +45,7 @@ theorem count_mgf (n : ℕ) (f : α → ℕ) (h : ∀ a, f a ≤ 1)
     (fun i _ => hasSubgaussianMGF_of_mem_Icc
       (measurable_of_countable (X i)).aemeasurable (hB i))
   simpa only [Function.comp_apply, id_eq, hX, Nat.cast_sum, Finset.sum_sub_distrib,
-    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, sub_zero, nnnorm_one]
+    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, sub_zero, nnNorm_one]
     using hb
 
 theorem uniform_prod {β : Type} [Fintype β] [Nonempty β] [MeasurableSpace β]

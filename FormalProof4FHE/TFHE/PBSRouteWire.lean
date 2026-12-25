@@ -58,7 +58,8 @@ theorem head_bound (os : List Op) (o : Op)
     exact ⟨not_not.mp hp,ht⟩
   next hh =>
     simp only [hh,↓reduceIte] at hc
-    exact (measureReal_mono fun _ h => h.2).trans (seek_bound bits rows t _ os o hn hc)
+    refine (measureReal_mono ?_).trans (seek_bound bits rows t _ os o hn hc)
+    exact fun _ h => h.2
 
 def pairCost (n : ℕ) (os : List Op) (o : Op) :=
   wireCost n os o.2 + if o.1 = o.2 then 0 else wireCost n os o.1
@@ -74,7 +75,8 @@ theorem pair_bound (os : List Op) (o : Op)
   split
   next he =>
     rw [Nat.add_zero (wireCost n os o.2)]
-    exact (measureReal_mono fun _ hv => hv.elim id fun h => he ▸ h).trans hr
+    refine (measureReal_mono ?_).trans hr
+    exact fun _ hv => hv.elim id fun h => he ▸ h
   next he =>
     simp only [he,↓reduceIte] at hc
     rw [Nat.cast_add,add_div]

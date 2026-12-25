@@ -45,9 +45,9 @@ theorem local_bound (os : List Op) (o : Op) {b : ℝ}
 theorem via_shift (os : List Op) (o : Op) {b : ℝ}
     (hu : (stockLaw rows (n+1)).real (Set.ofPred (Signed.interrupted bits t (o::os))) ≤ b) :
     (stockLaw rows (n+1)).real (Set.ofPred (fault 72 bits t os o)) ≤
-      1/2^630 + (b + 425/2^50) :=
-  local_bound bits rows t os o ((measureReal_mono fun v (hv : ¬FourStep.verified bits t os o v) =>
-    show Signed.interrupted bits t (o::os) v from Classical.byContradiction fun h => hv (FourStep.cleared bits t os o v h)).trans hu)
+      1/2^630 + (b + 425/2^50) := by
+  refine local_bound bits rows t os o ((measureReal_mono ?_).trans hu)
+  exact fun v hv => Classical.byContradiction fun h => hv (FourStep.cleared bits t os o v h)
 
 theorem linked_local (os : List Op) (o : Op) (h : Fiber.linked (o::os))
     (hn : (o::os).length ≤ 4933) :

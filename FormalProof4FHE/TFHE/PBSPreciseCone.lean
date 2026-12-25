@@ -18,7 +18,8 @@ theorem local72 (os : List Op) (o : Op) (h : (Cone.distinct n (o::os)).length �
     (stockLaw rows (n+1)).real (Set.ofPred (fault 72 bits t os o)) ≤ 938/2^50 := by
   obtain ⟨ps,p,hp,hl,he⟩ := Chronology.reduce n 72 os o
   have hb := Chronology.rank_bound bits rows t (p::ps) hp
-  have hu := (measureReal_mono (fun v (hv : Signed.interrupted bits t (p::ps) v) =>
+  have hu := (measureReal_mono (s₁ := Set.ofPred (Signed.interrupted bits t (p::ps)))
+    (fun v hv =>
     show Fiber.broke bits t (p::ps) v from fun hi => hv (Mirror.shifts t _ _ _ _ hi))).trans hb
   refine (measureReal_mono (fun v hv => he bits t v hv)).trans
     ((via_shift bits rows t ps p hu).trans ?_)

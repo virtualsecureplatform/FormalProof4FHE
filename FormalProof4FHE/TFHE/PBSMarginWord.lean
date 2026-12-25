@@ -40,7 +40,7 @@ theorem mean (z : ℤ) :
     unfold Spectral.term at h
     unfold term
     rw [show (Fourier.signed ((x.val:ℤ) + z):ℝ)^2/2^62 = _ from
-      (div_left_inj' (show (32:ℝ) ≠ 0 by norm_num)).mp h]
+      (div_left_inj₀ (show (32:ℝ) ≠ 0 by norm_num)).mp h]
   rw [Fintype.expect_equiv (addWord (z+2^31)) _ (fun x => Real.exp (q * powerOf x))
     (fun x => by rw [he])]
   let m := 𝔼 y, powerOf y

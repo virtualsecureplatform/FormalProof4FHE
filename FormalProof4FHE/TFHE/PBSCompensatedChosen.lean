@@ -26,7 +26,8 @@ theorem local86 (os : List Op) (o : Op) (h : (Cone.distinct n (o::os)).length �
   have hg := hl.trans h
   have hb := (Slope.rank_bound bits rows t (p::ps) hp hg).trans
     (mul_le_mul_of_nonneg_right (Nat.cast_le (α := ℝ) |>.mpr hg) (by positivity))
-  have hu := (measureReal_mono (fun v (hv : Signed.interrupted bits t (p::ps) v) =>
+  have hu := (measureReal_mono (s₁ := Set.ofPred (Signed.interrupted bits t (p::ps)))
+    (fun v hv =>
     show Fiber.broke bits t (p::ps) v from fun hi => hv (Mirror.shifts t _ _ _ _ hi))).trans hb
   exact (measureReal_mono (fun v hv => he bits t v hv)).trans
     ((via_shift L bits rows t ps p hu).trans (by rw [hL];norm_num))

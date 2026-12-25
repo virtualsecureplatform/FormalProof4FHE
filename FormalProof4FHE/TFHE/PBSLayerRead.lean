@@ -49,7 +49,8 @@ theorem read_bound (os : List Op) (i : ℕ) :
       (measurePreserving_snd.comp h)).hasLaw
   have hp := Aggregate.fresh48 rows
   rw [← hl.measureReal_eq (p := Aggregate.large48) ((Set.to_countable _).measurableSet)] at hp
-  exact (measureReal_mono (fun _ hv => hv.2)).trans hp
+  refine (measureReal_mono ?_).trans hp
+  exact fun _ hv => hv.2
 
 theorem logic_leaf (f : ℕ → Bool) (os : List Op) (i : ℕ) (h : os.length ≤ i) :
     logic f os i = f (i-os.length) := by

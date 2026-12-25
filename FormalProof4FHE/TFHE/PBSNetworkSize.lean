@@ -28,18 +28,19 @@ theorem accepts66 (g : List Op) (h : valid (n+1) g) (h₀ : 0 < g.length) (hg : 
 
 theorem all66 (g : List Op) (h : valid (n+1) g) (hg : g.length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (failure bits t 66 g)) ≤ g.length / 2^40 := by
-  refine (measureReal_mono (fun v hv => (equivalent bits t g h v).mp hv)).trans ?_
   have hh := Chronology.all66 bits rows t (program (n+1) g) (by rwa [length_program])
-  rwa [length_program,mul_one_div] at hh
+  rw [length_program,mul_one_div] at hh
+  refine (measureReal_mono ?_).trans hh
+  exact fun v hv => (equivalent bits t g h v).mp hv
 
 theorem counted66 (g : List Op) (h : valid (n+1) g)
     (hg : (Cone.distinct n (program (n+1) g)).length ≤ 604) :
     (stockLaw rows (n+1)).real (Set.ofPred (failure bits t 66 g)) ≤
       (Cone.distinct n (program (n+1) g)).length / 2^40 := by
-  refine (measureReal_mono (fun v hv => (equivalent bits t g h v).mp hv)).trans ?_
   have hh := Chronology.used66 bits rows t _ hg
   rw [mul_one_div] at hh
-  exact hh
+  refine (measureReal_mono ?_).trans hh
+  exact fun v hv => (equivalent bits t g h v).mp hv
 end Circuit.Program
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

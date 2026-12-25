@@ -39,9 +39,9 @@ theorem rank_bound (os : List Op) (h : rankCost n os < 4096) :
       split at h
       next hu =>
         simp only [hu,true_and,↓reduceIte,Nat.cast_succ,add_div]
-        refine (measureReal_mono (fun v hv => failed_step bits t os o v hv)).trans ?_
-        exact (measureReal_union_le _ _).trans (add_le_add
-          (ih (by omega)) (Slide.step_bound bits rows t os o hu.2 hu.1))
+        refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans (add_le_add
+          (ih (by omega)) (Slide.step_bound bits rows t os o hu.2 hu.1)))
+        exact fun v hv => failed_step bits t os o v hv
       omega
 
 def rankScore (n : ℕ) : Route.Score := fun os o => rankCost n (o::os)
@@ -51,7 +51,8 @@ theorem rank_sound {d c : ℕ} (hr : Coupled.Rate d c) : Route.Sound n d c (rank
   have hu := (measureReal_union_le _ _).trans
     (add_le_add (Cross.rank_bound b r t (o::os) h) (hr b r t os o))
   rw [add_div]
-  exact (measureReal_mono fun v hv => Coupled.split d b t os o v hv.1 hv.2).trans hu
+  refine (measureReal_mono ?_).trans hu
+  exact fun v hv => Coupled.split d b t os o v hv.1 hv.2
 
 def score (n : ℕ) := Route.best (Route.score n)
   (Route.best (rankScore n) (Route.reduced n (rankScore n)))

@@ -26,9 +26,10 @@ theorem each960 (os : List Op) (h : ∀ p o q, os = p ++ o::q →
 theorem numbered76 (g : List Op) (hv : Program.valid (n+1) g) (hg : g.length ≤ 960) :
     (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 76 g)) ≤
       g.length / 2^41 := by
-  refine (measureReal_mono (fun v hv' => (Program.equivalent bits t g hv v).mp hv')).trans ?_
   have he := all76 bits rows t (Program.program (n+1) g) (by rwa [Program.length_program])
-  rwa [Program.length_program,mul_one_div] at he
+  rw [Program.length_program,mul_one_div] at he
+  refine (measureReal_mono ?_).trans he
+  exact fun v hv' => (Program.equivalent bits t g hv v).mp hv'
 end Circuit.RMS
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

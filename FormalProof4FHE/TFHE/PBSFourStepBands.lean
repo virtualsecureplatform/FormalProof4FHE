@@ -37,7 +37,8 @@ theorem mixed (F : Secret × Ω → Prop) (d : ℕ)
     let B := fun k => (¬exceptional k ∧ A k) ∧ FitsKey c.limits (secret k)
     have hu := cost_nonneg c
     refine (Aggregate.slice μ B F hu (fun k hk => h k hk.1.1 c ha hd hk.2)).trans ?_
-    exact mul_le_mul_of_nonneg_left ((measureReal_mono (fun _ hw => hw.1.2)).trans hb) hu
+    refine mul_le_mul_of_nonneg_left ((measureReal_mono ?_).trans hb) hu
+    exact fun _ hw => hw.1.2
   induction qs generalizing P r with
   | nil =>
     obtain ⟨ha,hd,hz⟩ := hc

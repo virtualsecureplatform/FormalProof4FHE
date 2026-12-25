@@ -52,9 +52,9 @@ theorem rank_bound (hv : valid n f) (os : List Op) (h : tally f n os < 4096) :
       split at h
       next hu =>
         simp only [hu,↓reduceIte,Nat.cast_succ,add_div]
-        refine (measureReal_mono (fun v hv => failed_step bits t os o v hv)).trans ?_
-        exact (measureReal_union_le _ _).trans (add_le_add
-          (ih (by omega)) (hv bits rows t os o hu))
+        refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans (add_le_add
+          (ih (by omega)) (hv bits rows t os o hu)))
+        exact fun v hv => failed_step bits t os o v hv
       omega
 
 

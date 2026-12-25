@@ -37,8 +37,9 @@ theorem quote (Q : Margin.Quote d) (hd : 55 ≤ d) : Fee d (rate Q) := by
   refine ⟨by omega,Rat.cast_nonneg.mpr (nonnegative Q),?_⟩
   intro n bits t rows os o x hx
   obtain ⟨L⟩ := Q.certified
-  have hh := (measureReal_mono fun v (h : Signed.interrupted bits t (o::os) v) =>
-    show Fiber.broke bits t (o::os) v from fun hi => h (Mirror.shifts t _ _ _ _ hi)).trans hx
+  have hh := (measureReal_mono (s₁ := Set.ofPred (Signed.interrupted bits t (o::os)))
+    (s₂ := Set.ofPred (Fiber.broke bits t (o::os)))
+    fun v h hi => h (Mirror.shifts t _ _ _ _ hi)).trans hx
   have hf := Margin.via_shift L bits rows t os o hh
   refine (measureReal_mono (fun v => localize bits t os o hd v)).trans
     ((measureReal_union_le _ _).trans ((add_le_add (le_refl ((stockLaw rows (n+1)).real

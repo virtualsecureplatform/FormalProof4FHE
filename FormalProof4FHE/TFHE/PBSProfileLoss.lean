@@ -40,7 +40,7 @@ theorem cached {d : ℕ} (hd : 42 ≤ d)
         (Cone.distinct n os).length * (1/2^40)) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure bits t d os)) ≤
       (Cone.distinct n os).length * (1/2^40) :=
-  (measureReal_mono fun v => compact bits t hd os v).trans h
+  (measureReal_mono (compact bits t hd os)).trans h
 
 theorem self42 (b : Fin 1 → Bool) (m : ℕ)
     (h : condition b t rows (chain m) 34 39) :

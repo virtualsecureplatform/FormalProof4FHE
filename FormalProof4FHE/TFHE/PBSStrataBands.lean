@@ -46,7 +46,7 @@ theorem stratified (hs : orderedEdges s) (hl : lastAt s a)
     {h : ℕ} (hu : w.card+t+2*h ≤ 2687) :
     (𝔼 R, 𝔼 z, chance v a b c t s w F R z) ≤ 1/2^h := by
   induction t using Nat.strong_induction_on generalizing h with
-  | h t ih =>
+  | ind t ih =>
   by_cases ht : t ≤ 32
   · exact Narrow.neighbors v a b c t s w F hs hl hb hc h₁ h₂ hf (by omega)
   obtain ⟨m,rfl⟩ : ∃ m, t = m+2 := ⟨t-2,by omega⟩

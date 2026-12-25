@@ -59,8 +59,8 @@ theorem sharing (h : enough_per Q z) (o : List Op)
       (Cone.distinct n o).length * (1/2^z) := by
   by_cases he : (Cone.distinct n o).length = 0
   · have hd := (of_decide_eq_true h).1
-    refine (measureReal_mono (fun v hv => Tilt.compact bits t hd o v hv)).trans ?_
-    exact (nil bits laws t hd _ he).le.trans (by positivity)
+    refine (measureReal_mono ?_).trans ((nil bits laws t hd _ he).le.trans (by positivity))
+    exact fun v hv => Tilt.compact bits t hd o v hv
   have hp := enough Q bits laws t (per Q h (by omega) hg) o le_rfl
   push_cast at hp
   exact hp

@@ -27,6 +27,7 @@ theorem start (hd : 42 ≤ d) (hu : d ≤ 55) :
     ((MeasurePreserving.id μ).prod measurePreserving_snd).hasLaw
   have hk : HasLaw (fun w : Edge.Runs => w.1.1) (uniform Secret) λ₀ :=
     (measurePreserving_fst.comp measurePreserving_fst).hasLaw
+  simp only [Set.ofPred_or]
   refine (measureReal_union_le _ _).trans (add_le_add ?_
     ((measureReal_union_le _ _).trans (add_le_add ?_ ?_)))
   · exact (hk.measureReal_eq (p := fun a => ¬ActiveKey (secret a))

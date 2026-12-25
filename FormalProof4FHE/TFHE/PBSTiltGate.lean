@@ -33,11 +33,11 @@ theorem local_bound (hk : FitsKey joint s) (ha : ActiveKey s) :
     (measured_bound d s t a b i j rows reuse ha)
 
 theorem unit_bound (hk : FitsKey joint s) (ha : ActiveKey s) :
-    (law rows).real (Set.ofPred (Aggregate.paid s t a b i j reuse d)) ≤ cost d s (322/2^54) :=
-  (measureReal_mono fun w h => Coupled.classify s t a b i j reuse w.1 w.2.2 w.2.1 d hk h.1 h.2).trans
-    ((measureReal_union_le _ _).trans (add_le_add
-      (Coupled.address_bound s t a b rows reuse)
-      (small_bound d s t a B i j rows ha)))
+    (law rows).real (Set.ofPred (Aggregate.paid s t a b i j reuse d)) ≤ cost d s (322/2^54) := by
+  refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans (add_le_add
+    (Coupled.address_bound s t a b rows reuse)
+    (small_bound d s t a B i j rows ha)))
+  exact fun w h => Coupled.classify s t a b i j reuse w.1 w.2.2 w.2.1 d hk h.1 h.2
 
 end Tilt
 end

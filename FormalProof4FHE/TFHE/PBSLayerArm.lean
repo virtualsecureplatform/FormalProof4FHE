@@ -69,14 +69,18 @@ theorem arms (a b : Arm n) (i j : Bool) :
   | primary p =>
     cases b with
     | input b =>
-      refine (measureReal_mono fun v h => swap_miss t _ _ i j v h).trans ?_
-      exact local_bound _ _ _ _ false j i (fun s e r => one_available s bits e t r p b)
-        (by simp)
+      have hb : (stockLaw rows n).real
+          (Set.ofPred (localFault t (build bits (.input b)) (build bits (.primary p)) j i)) ≤
+          81/2^51 :=
+        local_bound _ _ _ _ false j i (fun s e r => one_available s bits e t r p b) (by simp)
+      exact (measureReal_mono (fun v h => swap_miss t _ _ i j v h)).trans hb
     | primary q =>
       by_cases he : same p q
-      · refine (measureReal_mono fun v h => reuse_miss t bits p q he i j v h).trans ?_
-        exact local_bound _ _ _ _ true i j (fun s e r => repeated_available s bits e t r p)
-          (fun _ => rfl)
+      · have hb : (stockLaw rows n).real
+            (Set.ofPred (localFault t (build bits (.primary p)) (build bits (.primary p)) i j)) ≤
+            81/2^51 :=
+          local_bound _ _ _ _ true i j (fun s e r => repeated_available s bits e t r p) (fun _ => rfl)
+        exact (measureReal_mono (fun v h => reuse_miss t bits p q he i j v h)).trans hb
       exact local_bound _ _ _ _ false i j (fun s e r => both_available s bits e t r p q he)
         (by simp)
 

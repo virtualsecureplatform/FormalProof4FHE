@@ -46,8 +46,9 @@ theorem incrementWith {c : ℝ} (H : Charge.Fee d c) {b : ℝ}
   cases hc : code T with
   | nil => rw [hc] at hn;contradiction
   | cons a l =>
-    refine Rooted.transfer P _ _ (F l) (F (code T))
-      (transfer bits w d os o) (preceding bits w d os o a l hc) ?_
+    refine Rooted.transfer P (F (o::os)) (F os) (F l) (F (code T))
+      (fun v hv => transfer bits w d os o v hv)
+      (fun v hv => preceding bits w d os o a l hc v hv) ?_
     rw [hc] at h ⊢
     exact H.last bits w rows l a h
 

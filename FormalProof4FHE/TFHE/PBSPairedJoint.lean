@@ -31,16 +31,16 @@ theorem joint {a e u l r : ℝ} (hd : 42 ≤ d) (hp : pays d a e u)
     (measurePreserving_fst.comp measurePreserving_fst).hasLaw
   have hi : (λ₀).real (Set.ofPred (incident t b c m n d)) ≤ u :=
     apply_join μ ν ν _ _ _ _ rows t _ _ id (MeasurePreserving.id _).hasLaw hp ha he
-  refine (measureReal_mono (fun w h => witness t b c m n d hd w h)
-    (measure_ne_top _ _)).trans ((measureReal_union_le _ _).trans (add_le_add ?_
-      ((measureReal_union_le _ _).trans (add_le_add ?_
-        ((measureReal_union_le _ _).trans (add_le_add ?_ hi))))))
-  · exact (hx.measureReal_eq (p := Tilt.failure b t d (chain (m+1)))
-      ((Set.to_countable _).measurableSet)).le.trans hl
-  · exact (hy.measureReal_eq (p := Tilt.failure c t d (chain (n+1)))
-      ((Set.to_countable _).measurableSet)).le.trans hr
-  · exact (hk.measureReal_eq (p := fun a => ¬ActiveKey (secret a))
-      ((Set.to_countable _).measurableSet)).le.trans (Precise.inactive rows)
+  have h1 := (hx.measureReal_eq (p := Tilt.failure b t d (chain (m+1)))
+    ((Set.to_countable _).measurableSet)).le.trans hl
+  have h2 := (hy.measureReal_eq (p := Tilt.failure c t d (chain (n+1)))
+    ((Set.to_countable _).measurableSet)).le.trans hr
+  have h3 := (hk.measureReal_eq (p := fun a => ¬ActiveKey (secret a))
+    ((Set.to_countable _).measurableSet)).le.trans (Precise.inactive rows)
+  refine (measureReal_mono ?_ (measure_ne_top _ _)).trans ((measureReal_union_le _ _).trans
+    (add_le_add h1 ((measureReal_union_le _ _).trans
+      (add_le_add h2 ((measureReal_union_le _ _).trans (add_le_add h3 hi))))))
+  exact fun w h => witness t b c m n d hd w h
 end Circuit.Paired
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

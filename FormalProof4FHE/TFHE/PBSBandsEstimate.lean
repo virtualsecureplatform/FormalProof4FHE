@@ -20,7 +20,7 @@ theorem estimate (he : 26 ≤ e) (hc : b+4*e ≤ 2639) (h : enough g b 44 m) (l 
     s.card + (m-i) = l → orderedEdges s → Narrow.prepared v s → i ≤ m →
       room g b 44 i s → Grouped.cost v s ≤ Padded.allowance e i s.card := by
   induction l using Nat.strong_induction_on with
-  | h l ih =>
+  | ind l ih =>
     intro ρ _ _ v s i hl hs hv hi hr
     by_cases he : s.Nonempty
     · obtain ⟨p,hp,hw⟩ := Finset.exists_max_image s Prod.fst he

@@ -24,19 +24,19 @@ def uniform (α : Type*) [Fintype α] [MeasurableSpace α] : Measure α :=
 
 instance uniform_prob [Nonempty α] : IsProbabilityMeasure (uniform α) where
   measure_univ := by
-    rw [uniform, Measure.smul_apply, smul_eq_mul,
+    rw [uniform, smul_apply, smul_eq_mul,
       ← Finset.coe_univ, Measure.count_apply_finset, Finset.card_univ]
     exact ENNReal.inv_mul_cancel (by positivity) (by finiteness)
 
 theorem uniform_singleton (x : α) : uniform α {x} = (Fintype.card α : ℝ≥0∞)⁻¹ := by
-  rw [uniform, Measure.smul_apply, smul_eq_mul, Measure.count_singleton, mul_one]
+  rw [uniform, smul_apply, smul_eq_mul, Measure.count_singleton, mul_one]
 
 theorem uniform_mean (p : α → Prop) :
     (uniform α).real {x | p x} = 𝔼 x, flag (p x) := by
   classical
   let s := Finset.univ.filter p
   have hs : {x | p x} = (↑s : Set α) := by ext; simp [s]
-  rw [hs, measureReal_def, uniform, Measure.smul_apply, smul_eq_mul,
+  rw [hs, measureReal_def, uniform, smul_apply, smul_eq_mul,
     Measure.count_apply_finset, ENNReal.toReal_mul, ENNReal.toReal_inv,
     ENNReal.toReal_natCast, ENNReal.toReal_natCast, Fintype.expect_eq_sum_div_card]
   simp only [flag, ← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]

@@ -45,8 +45,8 @@ theorem cover {b : ℝ}
   | cons a ps ih =>
     have hh := h [] a ps rfl
     have ht := ih (fun xs o ys h' => h (a::xs) o ys (by simp [h']))
-    refine (measureReal_mono fun v hv => split t d bits ps a v hv).trans ?_
-    refine (measureReal_union_le _ _).trans ((add_le_add ht hh).trans_eq ?_)
+    refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans ((add_le_add ht hh).trans_eq ?_))
+    · exact fun v hv => split t d bits ps a v hv
     rw [List.length_cons,Nat.cast_succ,add_mul,one_mul]
 
 def ancestors (n g : ℕ) (ps : List Op) :=

@@ -57,12 +57,14 @@ theorem paid_bound (os : List Op) (o : Op) :
   rw [cost]
   split
   next h =>
-    refine (measureReal_mono fun _ hv => hv.1).trans ((Layer.here bits rows t os o h).trans ?_)
+    refine (measureReal_mono ?_).trans ((Layer.here bits rows t os o h).trans ?_)
+    · exact fun _ hv => hv.1
     norm_num
   next ha =>
     split
     next h =>
-      refine (measureReal_mono (s₂ := Set.ofPred (Layer.failedHere bits t os o)) fun _ hv => hv.1).trans ?_
+      refine (measureReal_mono (s₂ := Set.ofPred (Layer.failedHere bits t os o)) ?_).trans ?_
+      · exact fun _ hv => hv.1
       rw [same_event bits t]
       obtain ⟨hn,hs⟩ := h.resolve_left ha
       refine (Slide.present bits rows t _ _ hs hn).trans ?_

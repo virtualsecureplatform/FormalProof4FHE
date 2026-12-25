@@ -38,8 +38,9 @@ theorem rank_bound (os : List Op) (hn : (graph n os).Nodup) :
   | cons o os ih =>
     have hu := ih (List.nodup_cons.mp (show
       (edge n os.length o :: graph n os).Nodup from hn)).2
-    refine (measureReal_mono (fun v hv => Slide.failed_step bits t os o v hv)).trans ?_
-    refine (measureReal_union_le _ _).trans ((add_le_add hu (first_loss bits rows t os o hn)).trans ?_)
+    refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
+      ((add_le_add hu (first_loss bits rows t os o hn)).trans ?_))
+    · exact fun v hv => Slide.failed_step bits t os o v hv
     rw [List.length_cons,pow_succ]
     exact le_of_eq (by ring)
 

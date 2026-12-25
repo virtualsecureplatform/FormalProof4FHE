@@ -61,7 +61,7 @@ theorem all_of_repeat (t : Twiddles) (ek : EvalKey) (input : Cipher) (bit : Bool
       (orbit t ek input bit n).1 (orbit t ek input bit n).2 := by
   intro n
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
     intro hn
     by_cases hj : n ≤ j
     · exact hs n hn hj

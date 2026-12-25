@@ -24,7 +24,8 @@ theorem section_bound (k : Key) (S : Frame → Prop) :
   refine Finset.sum_le_sum fun z _ => ?_
   by_cases h : S z
   · rw [flag_true h,←mul_div_assoc,mul_one]
-    exact (measureReal_mono (fun _ hx => hx.2) (measure_ne_top _ _)).trans (density t b k rows z)
+    refine (measureReal_mono ?_ (measure_ne_top _ _)).trans (density t b k rows z)
+    exact fun _ hx => hx.2
   have he : {x | S (state t b 0 k x) ∧ state t b 0 k x = z} = ∅ :=
     Set.eq_empty_of_forall_notMem fun x hx => h (hx.2 ▸ hx.1)
   rw [Transport.mass,he,measureReal_empty,flag_false h,zero_div,mul_zero]

@@ -31,7 +31,7 @@ theorem reduce (hd : 42 ≤ d) (hu : d ≤ 84)
     (h : ∀ os : List Op, pending n os → (P).real (Set.ofPred (Tilt.failure bits t d os)) ≤
       os.length * (1/2^40)) : goal t d bits rows := by
   intro os
-  refine (measureReal_mono fun v hv => Profile.compact bits t hd os v hv).trans ?_
+  refine (measureReal_mono (Profile.compact bits t hd os)).trans ?_
   by_cases hg : pending n (Cone.distinct n os)
   · exact h _ hg
   exact settled t d bits rows _ hd hu (Chronology.cache n os).1 (Chronology.distinct n os) hg

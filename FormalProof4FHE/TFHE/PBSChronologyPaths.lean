@@ -53,9 +53,10 @@ theorem compact (f : Star.TestStep) (bits : Fin (n+1) → Bool) (rows : RowLaws 
   rcases of_decide_eq_true h with hm|⟨hh,hm⟩
   · exact (rounded bits rows t h₀ hd (Tilt.priced hc).2 os).trans
       (div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num))
-  refine (measureReal_mono (fun v h => Tilt.missed bits t h₀ _ v (Tilt.compact bits t h₀ os v h))).trans ?_
-  refine (Verified.sum_bound bits rows t _ h₀ hd hc (scored f hf hc) 4095 (by decide) _ hh).trans ?_
-  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num)
+  refine (measureReal_mono ?_).trans
+    ((Verified.sum_bound bits rows t _ h₀ hd hc (scored f hf hc) 4095 (by decide) _ hh).trans
+      (div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num)))
+  exact fun v h => Tilt.missed bits t h₀ _ v (Tilt.compact bits t h₀ os v h)
 end Circuit.Chronology
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

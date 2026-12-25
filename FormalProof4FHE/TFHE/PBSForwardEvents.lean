@@ -37,8 +37,8 @@ theorem partition : F = paid t d bits rows os + residual t d bits rows os := by
   have h : Set.ofPred (Tilt.failure bits t d os) = A ∪ B :=
     Set.ext fun _ => ⟨fun hp => (Classical.em _).imp (And.intro hp) (And.intro hp),
       fun hh => hh.elim And.left And.left⟩
-  rw [h,measureReal_union (Set.disjoint_left.mpr fun _ ha hb => hb.2 ha.2)
-    (Set.to_countable B).measurableSet]
+  have hd : Disjoint A B := Set.disjoint_left.mpr fun _ ha hb => hb.2 ha.2
+  rw [h,measureReal_union hd (Set.to_countable B).measurableSet]
   rfl
 
 def weight (o : Op) (tail : List Op) :=

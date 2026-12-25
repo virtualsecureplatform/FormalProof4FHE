@@ -38,7 +38,8 @@ theorem mix (F : Secret × Ω → Prop) (d : ℕ) {m : ℝ} (hm : 0 ≤ m)
     have hu := mul_nonneg hm (positive_cost c)
     rw [← mul_assoc]
     refine (Aggregate.slice μ B F hu (fun k hk => h k hk.1.1 c ha hd hk.2)).trans ?_
-    exact mul_le_mul_of_nonneg_left ((measureReal_mono (fun _ hw => hw.1.2)).trans hb) hu
+    refine mul_le_mul_of_nonneg_left ((measureReal_mono ?_).trans hb) hu
+    exact fun _ hw => hw.1.2
   induction qs generalizing P r with
   | nil =>
     obtain ⟨ha,hd,hz⟩ := hc

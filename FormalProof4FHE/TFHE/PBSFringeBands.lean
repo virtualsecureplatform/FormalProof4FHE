@@ -45,7 +45,7 @@ theorem stratified (hs : orderedEdges s) (hl : lastAt s a)
     {h : ℕ} (hu : w.card+t+2*h ≤ 2693) :
     (𝔼 R, 𝔼 z, chance v a b c t s w F R z) ≤ 1/2^h := by
   induction t using Nat.strong_induction_on generalizing h with
-  | h t ih =>
+  | ind t ih =>
   by_cases ht : t ≤ 26
   · apply le_of_sq_le_sq _ (by positivity)
     refine (Smooth.square _).trans ?_

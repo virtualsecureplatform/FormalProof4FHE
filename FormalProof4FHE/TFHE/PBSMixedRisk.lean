@@ -14,12 +14,13 @@ open Merge (Frame)
 variable (rows : RowLaws stock) (t : Twiddles) (z w : Frame) (i j : Bool)
 local notation "μ" => Merge.keys rows
 
-def risk (d : ℕ) := (μ).real (fun a => light a ∧ Interior.outside t z w i j d a)
+def risk (d : ℕ) := (μ).real {a | light a ∧ Interior.outside t z w i j d a}
 
 theorem terminal (d : ℕ) :
-    risk rows t z w i j d ≤ Address.bill d :=
-  (measureReal_mono (fun _ h => h.2) (measure_ne_top _ _)).trans
+    risk rows t z w i j d ≤ Address.bill d := by
+  refine (measureReal_mono ?_ (measure_ne_top _ _)).trans
     (Interior.terminal rows t z w i j d)
+  exact fun _ h => h.2
 
 theorem step (q : Dyadic.Rate) (n d l : ℕ) (hn : n ≤ 222) (hd : 42 ≤ d) (hl : 42 ≤ l) :
     risk rows t z w i j d ≤

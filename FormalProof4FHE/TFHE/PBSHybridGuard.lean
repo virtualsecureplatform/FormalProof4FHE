@@ -44,8 +44,9 @@ theorem guard_cost (n : ℕ) (os : List Op) (o : Op) :
     ((Set.to_countable _).measurableSet)] at hk
   rw [←hp.measureReal_eq (p := wide os o.1) ((Set.to_countable _).measurableSet)] at hl
   rw [←hp.measureReal_eq (p := wide os o.2) ((Set.to_countable _).measurableSet)] at hr
-  exact (measureReal_union_le _ _).trans
-    (add_le_add hk ((measureReal_union_le _ _).trans (add_le_add hl hr)))
+  refine (measureReal_mono ?_ (measure_ne_top _ _)).trans ((measureReal_union_le _ _).trans
+    (add_le_add hk ((measureReal_union_le _ _).trans (add_le_add hl hr))))
+  exact fun _ h => h
 end Circuit.Hybrid
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

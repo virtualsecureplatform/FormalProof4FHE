@@ -60,7 +60,8 @@ theorem read_bound (os : List Op) (i : ℕ) :
       (measurePreserving_snd.comp h)).hasLaw
   have hp := fresh256 rows
   rw [← hl.measureReal_eq (p := large256) ((Set.to_countable _).measurableSet)] at hp
-  exact (measureReal_mono (fun _ hv => hv.2)).trans hp
+  refine (measureReal_mono ?_).trans hp
+  exact fun _ hv => hv.2
 
 
 end Circuit.Radius

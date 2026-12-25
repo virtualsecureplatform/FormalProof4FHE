@@ -34,7 +34,8 @@ theorem slice (P : Secret → Prop) (F : Secret × Ω → Prop) {q : ℝ} (hq : 
     by_cases hk : P k
     · rw [Set.indicator_of_mem (show k ∈ S from hk)]
       apply (ENNReal.le_ofReal_iff_toReal_le (by finiteness) hq).mpr
-      exact (measureReal_mono (fun _ hw => hw.2)).trans (h k hk)
+      refine (measureReal_mono ?_).trans (h k hk)
+      exact fun _ hw => hw.2
     rw [Set.indicator_of_notMem (show k ∉ S from hk)]
     simp [Set.preimage,hk]
   rw [ENNReal.toReal_mul,ENNReal.toReal_ofReal hq]
@@ -58,7 +59,8 @@ theorem mixture (F : Secret × Ω → Prop) {m : ℝ} (hm : 0 ≤ m)
     apply Gates.average _ _ hp
     intro k
     by_cases hk : A c k
-    · exact (measureReal_mono (fun _ hw => hw.2)).trans (h k hk.1 c hc hd hk.2)
+    · refine (measureReal_mono ?_).trans (h k hk.1 c hc hd hk.2)
+      exact fun _ hw => hw.2
     simpa [hk] using hp
   have later (b c : Certificate) (k : ℕ) (hc : c.accepts) (hd : c.limits.d = 48)
       (hb : checkWeight b.limits k) :
@@ -67,8 +69,8 @@ theorem mixture (F : Secret × Ω → Prop) {m : ℝ} (hm : 0 ≤ m)
           m * c.probability * (1/2^k) := by
     have hp := mul_nonneg hm (positive_cost c)
     refine (slice μ (fun x => A c x ∧ exceedsLimit b.limits x) F hp (fun x hx => h x hx.1.1 c hc hd hx.1.2)).trans ?_
-    exact mul_le_mul_of_nonneg_left ((measureReal_mono (fun _ hw => hw.2)).trans
-      (weight_tail b.limits k hb)) hp
+    refine mul_le_mul_of_nonneg_left ((measureReal_mono ?_).trans (weight_tail b.limits k hb)) hp
+    exact fun _ hw => hw.2
   obtain ⟨_,ht,hi,hu,ho⟩ := accepts
   obtain ⟨ht',hi',hu'⟩ := weight_checks
   have h₁ := (measureReal_union_le _ _).trans (add_le_add (first typical ht rfl)

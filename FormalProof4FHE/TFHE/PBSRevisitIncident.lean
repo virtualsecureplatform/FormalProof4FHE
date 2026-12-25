@@ -33,8 +33,8 @@ theorem priced : (Merge.keys rows).real (Set.ofPred (incident t z n i)) ≤
   refine le_trans ?_ (Margin.average L 45)
   refine Finset.expect_le_expect fun k _ => ?_
   by_cases ha : ActiveKey (secret k)
-  · exact (measureReal_mono (fun _ h => h.2) (measure_ne_top _ _)).trans
-      (gate rows t z k n i L ha)
+  · refine (measureReal_mono ?_ (measure_ne_top _ _)).trans (gate rows t z k n i L ha)
+    exact fun _ h => h.2
   have hf : {w | incident t z n i (k,w)} = ∅ :=
     Set.eq_empty_of_forall_notMem fun _ h => ha h.1
   rw [hf,measureReal_empty]

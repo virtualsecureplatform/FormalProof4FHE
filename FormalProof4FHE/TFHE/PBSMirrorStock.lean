@@ -40,8 +40,10 @@ theorem joint66 (os : List Op) (hg : (Cone.distinct n os).length ≤ 1) :
 
 theorem numbered61 (g : List Op) (hv : Program.valid (n+1) g) (hg : g.length ≤ 596) :
     (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 61 g)) ≤ 1/2^40 := by
-  refine (measureReal_mono (fun v hv' => (Program.equivalent bits t g hv v).mp hv')).trans ?_
-  exact joint61 bits rows t _ ((Chronology.size n _).trans (by rwa [Program.length_program]))
+  refine (measureReal_mono ?_).trans
+    (joint61 bits rows t (Program.program (n+1) g)
+      ((Chronology.size n _).trans (by rwa [Program.length_program])))
+  exact fun v hv' => (Program.equivalent bits t g hv v).mp hv'
 end Circuit.Mirror
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History

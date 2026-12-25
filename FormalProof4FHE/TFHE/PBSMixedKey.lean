@@ -34,8 +34,9 @@ theorem for_key (hn : n ≤ 222) (hd : 42 ≤ d) (hl : 42 ≤ l) (k : Secret) :
         Set.eq_empty_of_forall_notMem fun _ h => h.1 hr
       rw [hz,measureReal_empty]
       exact mul_nonneg (Address.price_nonneg _ _) measureReal_nonneg
-    refine le_trans (measureReal_mono (fun _ h => h.2) (measure_ne_top _ _))
+    refine le_trans (measureReal_mono ?_ (measure_ne_top _ _))
       ((Interior.conditional rows t z w y i d l k R).trans ?_)
+    · exact fun _ h => h.2
     apply mul_le_mul_of_nonneg_left _ (Address.price_nonneg _ _)
     exact measureReal_mono (fun r h => previous t y (k,R,0,r) i d l hd hl hr h.2) (measure_ne_top _ _)
   simp only [event,Interior.joint,Interior.selected,ha,false_and,and_false,

@@ -128,7 +128,7 @@ theorem forever {d e : ℕ} (hlt : d < e)
     (hr : tag s t w p f d = tag s t w p f e) (m : ℕ) :
     ¬ fails s t p f (chain m) w := by
   induction m using Nat.strong_induction_on with
-  | h m ih =>
+  | ind m ih =>
     by_cases hm : m ≤ e
     · exact earlier s t w p f hs hm
     obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le (show e+1 ≤ m by omega)

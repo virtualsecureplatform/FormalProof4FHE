@@ -44,8 +44,9 @@ theorem bound (Q : Margin.Quote d) (h₀ : 55 ≤ d) (hd : d ≤ 256) (h : (grap
     (hf : Frontier.fits G k b) (hc : fits k b e m) (hn : os.length ≤ 5517) :
     (F) os ≤ (bill Q b e os.length : ℝ) := by
   have hb := rank bits t rows os h hf hc hn
-  have hh := (measureReal_mono fun v (hv : Signed.interrupted bits t os v) =>
-    show Fiber.broke bits t os v from fun hi => hv (Mirror.shifts t _ _ _ _ hi)).trans hb
+  have hh := (measureReal_mono (s₁ := Set.ofPred (Signed.interrupted bits t os))
+    (s₂ := Set.ofPred (Fiber.broke bits t os))
+    fun v hv hi => hv (Mirror.shifts t _ _ _ _ hi)).trans hb
   refine (Margin.general Q bits rows t h₀ hd os hh).trans ?_
   rw [bill,ticket,AngleCount.bill,Rat.cast_add,Rat.cast_add,AngleCount.real_cost]
   push_cast

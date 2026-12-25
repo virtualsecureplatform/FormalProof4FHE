@@ -35,12 +35,11 @@ theorem used {b : ℕ} (hc : perGate true d k m b) (hm : m ≤ 960)
       (Cone.distinct n os).length * (1/2^b) := by
   by_cases hn : (Cone.distinct n os).length = 0
   · have h₀ := (of_decide_eq_true hc).1
-    refine le_trans (measureReal_mono fun v hv => Tilt.compact bits t h₀ os v hv) ?_
-    have he : (fun v => Tilt.failure bits t d (Cone.distinct n os) v) = (∅ : Set (Batch (n+1))) := by
+    refine le_trans (measureReal_mono (s₂ := Set.ofPred (Tilt.failure bits t d (Cone.distinct n os)))
+      fun v hv => Tilt.compact bits t h₀ os v hv) ?_
+    have he : Set.ofPred (Tilt.failure bits t d (Cone.distinct n os)) = ∅ := by
       ext v
       simp [Tilt.failure,hn]
-      exact id
-    change (stockLaw rows (n+1)).real (fun v => Tilt.failure bits t d (Cone.distinct n os) v) ≤ _
     rw [he,measureReal_empty]
     positivity
   have he := certified bits rows t (to_check hc (by omega) hg) (hg.trans hm) os le_rfl

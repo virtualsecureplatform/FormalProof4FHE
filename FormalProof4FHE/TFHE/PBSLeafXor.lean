@@ -49,16 +49,18 @@ theorem sound (d m : ℕ) (v : Batch 2) (h : failed b t d m v) :
 /-- Reconvergent XOR with 2,556 self-NANDs on each arm. -/
 theorem xor5116 :
     (stockLaw rows 2).real (Set.ofPred (failed b t 55 1278)) ≤ 1/2^40 := by
-  refine (measureReal_mono fun v h => sound b t _ _ v h).trans ?_
-  exact once55 t b rows _ (join_ok _).1 (relax _ _ (by decide))
-    (by rw [join,List.length_cons,size];decide)
+  refine (measureReal_mono ?_).trans
+    (once55 t b rows (join (4*1278)) (join_ok _).1 (relax _ _ (by decide))
+      (by rw [join,List.length_cons,size];decide))
+  exact fun v h => sound b t _ _ v h
 
 /-- The two arms have a common first NAND and a common key. -/
 theorem xor5176 :
     (stockLaw rows 2).real (Set.ofPred (failed b t 55 1293)) ≤ 5176/2^40 := by
-  refine (measureReal_mono fun v h => sound b t _ _ v h).trans ?_
   have hn : (join (4*1293)).length = 5176 := by rw [join,List.length_cons,size]
-  refine (through55 t b rows _ (join_ok _).1 (relax _ _ (by decide)) hn.le).trans_eq ?_
+  refine (measureReal_mono ?_).trans
+    ((through55 t b rows (join (4*1293)) (join_ok _).1 (relax _ _ (by decide)) hn.le).trans_eq ?_)
+  · exact fun v h => sound b t _ _ v h
   rw [hn,mul_one_div,Nat.cast_ofNat]
 end Circuit.Leaf
 end

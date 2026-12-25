@@ -460,8 +460,8 @@ def pack2Equiv : (Bool → ZMod 2) ≃ Fin 4 where
 
 private theorem chi_unpack2 (n m : Fin 4) :
     chi (unpack2 n) (unpack2 m) = (sign2 n.val m.val : ℝ) := by
-  fin_cases n <;> fin_cases m <;>
-    (simp [chi, dot, unpack2, sign2]; try exact fun h => absurd (by decide : (2 : ZMod 2) = 0) h)
+  fin_cases n <;> fin_cases m <;> simp [chi, dot, unpack2, sign2]
+  exact fun h => absurd (by decide : (2 : ZMod 2) = 0) h
 
 private theorem pack2_digTag (d : Fin 4) : (pack2 (digTag d)).val = digTagNat d.val := by
   revert d; decide +kernel

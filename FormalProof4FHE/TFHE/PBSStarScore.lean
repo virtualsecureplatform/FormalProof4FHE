@@ -20,7 +20,8 @@ theorem rank_sound (hv : valid n f) (hr : Coupled.Rate d c) :
   have hu := (measureReal_union_le _ _).trans
     (add_le_add (Star.rank_bound b r t f hv (o::os) h) (hr b r t os o))
   rw [add_div]
-  exact (measureReal_mono fun v hv => Coupled.split d b t os o v hv.1 hv.2).trans hu
+  refine (measureReal_mono ?_).trans hu
+  exact fun v hv => Coupled.split d b t os o v hv.1 hv.2
 
 def score (n c a : ℕ) := Route.best (Pivot.score n c a)
   (Branch.lift a (Route.best (Star.rankScore f n) (Route.reduced n (Star.rankScore f n))))
@@ -45,9 +46,10 @@ theorem compact (hv : valid n f) (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.c
     (os : List Op) (q : ℕ) (h : check f n c a (Cone.distinct n os) q) :
     (stockLaw rows (n+1)).real (Set.ofPred (Tilt.failure b t d os)) ≤ (q:ℝ)/2^79 := by
   obtain ⟨hh,hm⟩ := of_decide_eq_true h
-  refine (measureReal_mono (fun v h => Tilt.missed b t h₀ _ v (Tilt.compact b t h₀ os v h))).trans ?_
-  refine (Verified.sum_bound b rows t _ h₀ hd hc (scored f hv hc) 4095 (by decide) _ hh).trans ?_
-  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num)
+  refine (measureReal_mono ?_).trans
+    ((Verified.sum_bound b rows t _ h₀ hd hc (scored f hv hc) 4095 (by decide) _ hh).trans
+      (div_le_div_of_nonneg_right (Nat.cast_le.mpr hm) (by norm_num)))
+  exact fun v h => Tilt.missed b t h₀ _ v (Tilt.compact b t h₀ os v h)
 
 theorem single (hv : valid n f) (h₀ : 55 ≤ d) (hd : d ≤ 256) (hc : Tilt.check d k c a)
     (os : List Op) (h : check f n c a (Cone.distinct n os) (2^39)) :

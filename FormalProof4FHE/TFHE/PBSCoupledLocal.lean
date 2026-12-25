@@ -32,8 +32,8 @@ theorem normal (hr : Rate d c) (os : List Op) (o : Op)
       ((o::os).length + (c:ℝ))/2^50 := by
   have hb := (measureReal_union_le _ _).trans
     (add_le_add (Slide.rank_bound bits rows t _ h hn) (hr bits rows t os o))
-  exact (measureReal_mono fun v h => split d bits t os o v h.1 h.2).trans
-    (hb.trans (le_of_eq (by ring)))
+  refine (measureReal_mono ?_).trans (hb.trans (le_of_eq (by ring)))
+  exact fun v h => split d bits t os o v h.1 h.2
 
 theorem local_bound_of_rate (hr : Rate d c) (os : List Op) (o : Op)
     (h : Slide.check n (o::os)) (hn : (o::os).length ≤ 847) :

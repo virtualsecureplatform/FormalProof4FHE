@@ -31,9 +31,10 @@ theorem monotone : Monotone (coincide rows t b) := by
   exact measureReal_mono fun _ h => propagate t b _ _ _ hij h
 
 theorem below (d i j : ℕ) (h : i ≤ j) :
-    Merge.energy rows t b d i ≤ Fintype.card Merge.Frame * coincide rows t b j :=
-  mul_le_mul_of_nonneg_left
-    ((measureReal_mono (fun _ p => p.2.2)).trans (monotone rows t b h)) (by positivity)
+    Merge.energy rows t b d i ≤ Fintype.card Merge.Frame * coincide rows t b j := by
+  refine mul_le_mul_of_nonneg_left
+    ((measureReal_mono ?_).trans (monotone rows t b h)) (by positivity)
+  exact fun _ p => p.2.2
 
 theorem total (d g j : ℕ) (hg : g ≤ j+1) :
     Merge.total rows t b d g ≤

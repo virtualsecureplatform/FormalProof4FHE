@@ -48,7 +48,8 @@ theorem prefix_residual (v : Batch 1) (d : ℕ) (hd : d ≤ 4)
 This includes the four successive self-NANDs on the same input wire. -/
 theorem prefix48 (d : ℕ) (hd : d ≤ 4) :
     (stockLaw rows 1).real (Set.ofPred (failed48 t bits (chain d))) ≤ 5/2^44 := by
-  have hr := (measureReal_mono (fun v h => prefix_residual t bits v d hd h)).trans
+  have hr := (measureReal_mono (s₁ := Set.ofPred (residual48 t bits (chain d)))
+      (fun v h => prefix_residual t bits v d hd h)).trans
     (unavailable_bound t bits rows)
   have ha : (1:ℝ)/2^630 ≤ 1/2^80 := by gcongr <;> norm_num
   refine (circuit48 rows t bits (chain d)).trans ((add_le_add

@@ -30,9 +30,9 @@ theorem missed (hd : 42 ≤ d) (os : List Op) (v : Batch (n+1))
   obtain ⟨i,hi,hn⟩ := h
   exact not_not.mp fun he => hn ((word hd _ _ _).mpr (Radius.earlier bits t v os he i hi))
 
-theorem compact (hd : 42 ≤ d) (os : List Op) (v : Batch (n+1))
-    (hv : Tilt.failure bits t d os v) : Tilt.failure bits t d (Cone.distinct n os) v := by
-  obtain ⟨i,hi,hn⟩ := hv
+theorem compact (hd : 42 ≤ d) (os : List Op) :
+    Set.ofPred (Tilt.failure bits t d os) ⊆ Set.ofPred (Tilt.failure bits t d (Cone.distinct n os)) := by
+  rintro v ⟨i,hi,hn⟩
   refine ⟨_,Radius.index_lt n os i hi,fun hg => hn ?_⟩
   exact (word hd _ _ _).mpr ((Radius.accurate_eq (d := d) bits t v os i).mp
     ((word hd _ _ _).mp hg))

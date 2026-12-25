@@ -64,8 +64,8 @@ theorem paid_bound (hr : Rate d c) (os : List Op) (o : Op) :
     rcases hv with ⟨hk,hf,_⟩|⟨hk,hf,_⟩ <;> exact ⟨hk,(cone_eq d bits t os o v).mpr hf⟩
   next h =>
     rw [Nat.cast_zero,zero_add]
-    exact (measureReal_mono fun v hv =>
-      hv.resolve_left (fun hh => h hh.2.2)).trans (hr bits rows t os o)
+    refine (measureReal_mono ?_).trans (hr bits rows t os o)
+    exact fun v hv => hv.resolve_left (fun hh => h hh.2.2)
 
 def openCase (d : ℕ) (v : Batch (n+1)) : List Op → Prop
   | [] => False

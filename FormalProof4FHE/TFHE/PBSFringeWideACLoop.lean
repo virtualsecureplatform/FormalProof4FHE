@@ -2320,9 +2320,11 @@ private theorem sumWPoly4_eq_fin8 (w : Fin 8 → ℕ) :
       ([q.1, q.2.1, q.2.2.1, q.2.2.2] : List (Fin 8)).Perm [a, b, c, d] := by
     intro a b c d q hq
     simp only [orbit24List, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rcases hq with rfl | hq
+    · exact List.Perm.refl _
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      exact Multiset.coe_eq_coe.mp (by ext t; simp only [Multiset.coe_count, List.count_cons, List.count_nil]; try ring)
+      exact Multiset.coe_eq_coe.mp (by ext t; simp only [Multiset.coe_count, List.count_cons, List.count_nil]; ring)
   have horbit_sort : ∀ a b c d : Fin 8,
       a.val ≤ b.val → b.val ≤ c.val → c.val ≤ d.val →
       ∀ q ∈ orbit24List a b c d, sort4Fin8 q.1 q.2.1 q.2.2.1 q.2.2.2 = (a, b, c, d) := by

@@ -53,7 +53,8 @@ theorem pay_deep (os : List Op) (o : Op) (h : ¬ shallow os o) :
 theorem pay (os : List Op) (o : Op) :
     (stockLaw rows (n+1)).real (Set.ofPred (needsPayment bits t os o)) ≤ 81/2^51 := by
   by_cases h : shallow os o
-  · exact (measureReal_mono fun _ hx => hx.1).trans (here bits rows t os o h)
+  · refine (measureReal_mono ?_).trans (here bits rows t os o h)
+    exact fun _ hx => hx.1
   exact (pay_deep bits rows t os o h).trans (by norm_num)
 
 def risk (os : List Op) (v : Batch (n+1)) :=

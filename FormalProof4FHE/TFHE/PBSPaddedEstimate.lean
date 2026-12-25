@@ -19,7 +19,7 @@ theorem estimate (h : fits g e a m) (l : ℕ) :
     s.card + (m-i) = l → orderedEdges s → Grouped.ready v s → i ≤ m →
       room g e a i s → Grouped.cost v s ≤ allowance e i s.card := by
   induction l using Nat.strong_induction_on with
-  | h l ih =>
+  | ind l ih =>
     intro ρ _ _ v s i hl hs hv hi hr
     by_cases he : s.Nonempty
     · obtain ⟨p,hp,hw⟩ := Finset.exists_max_image s Prod.fst he

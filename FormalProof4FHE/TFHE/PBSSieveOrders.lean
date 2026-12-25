@@ -56,9 +56,10 @@ variable {c : ℝ}
 
 theorem on_slice (hc : 0 ≤ c) (hz : ∀ l a, 0 ≤ z l a) (h : upper bits t d rows z c) :
     (F) (o::os) ≤ (F) os + c + top z C := by
-  refine Rooted.transfer P _ _ (Set.ofPred (Tilt.failure bits t d (J).code))
-    (Set.ofPred (Tilt.failure bits t d C)) (Rooted.taken bits t d os o)
-    (Rooted.before bits t d os o) ?_
+  refine Rooted.transfer P (Set.ofPred (Tilt.failure bits t d (o::os)))
+    (Set.ofPred (Tilt.failure bits t d os)) (Set.ofPred (Tilt.failure bits t d (J).code))
+    (Set.ofPred (Tilt.failure bits t d C)) (fun v hv => Rooted.taken bits t d os o v hv)
+    (fun v hv => Rooted.before bits t d os o v hv) ?_
   rw [Rooted.root,Cone.includeGate]
   split
   · exact le_add_of_le_of_nonneg (le_add_of_nonneg_right hc) (top_pos _ _ hz)
@@ -70,9 +71,10 @@ theorem on_expr (h : upper bits t d rows z c) :
   cases he : E with
   | nil => rw [he] at hn;contradiction
   | cons a l =>
-    refine Rooted.transfer P _ _ (Set.ofPred (Tilt.failure bits t d l))
-      (Set.ofPred (Tilt.failure bits t d E)) (Expansion.transfer bits t d os o)
-      (Expansion.preceding bits t d os o a l he) ?_
+    refine Rooted.transfer P (Set.ofPred (Tilt.failure bits t d (o::os)))
+      (Set.ofPred (Tilt.failure bits t d os)) (Set.ofPred (Tilt.failure bits t d l))
+      (Set.ofPred (Tilt.failure bits t d E)) (fun v hv => Expansion.transfer bits t d os o v hv)
+      (fun v hv => Expansion.preceding bits t d os o a l he v hv) ?_
     rw [he]
     exact h _ _
 

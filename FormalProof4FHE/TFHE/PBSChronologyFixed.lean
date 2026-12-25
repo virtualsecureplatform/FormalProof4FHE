@@ -20,13 +20,12 @@ theorem per_gate (h₀ : 55 ≤ d) (hd : d ≤ 256) (hr : Coupled.Rate d c)
       (Cone.distinct n os).length * (1/2^u) := by
   let g := (Cone.distinct n os).length
   by_cases hg : g = 0
-  · refine le_trans (measureReal_mono fun v hv => Tilt.compact bits t h₀ os v hv) ?_
+  · refine le_trans (measureReal_mono (s₂ := Set.ofPred (Tilt.failure bits t d (Cone.distinct n os)))
+      fun v hv => Tilt.compact bits t h₀ os v hv) ?_
     change (Cone.distinct n os).length = 0 at hg
-    have he : (fun v => Tilt.failure bits t d (Cone.distinct n os) v) = (∅ : Set (Batch (n+1))) := by
+    have he : Set.ofPred (Tilt.failure bits t d (Cone.distinct n os)) = ∅ := by
       ext v
       simp [Tilt.failure,hg]
-      exact id
-    change (stockLaw rows (n+1)).real (fun v => Tilt.failure bits t d (Cone.distinct n os) v) ≤ _
     rw [he,measureReal_empty]
     positivity
   have hh : (amount c g:ℝ) ≤ (g:ℝ) * 2^(79-u) := by

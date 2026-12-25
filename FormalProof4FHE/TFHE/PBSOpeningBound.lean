@@ -25,9 +25,8 @@ theorem early (os : List Op) (hl : route a os) (hn : (graph n os).Nodup)
       (Bands.ticket b e:ℝ) + AngleCount.reserve l := by
   obtain ⟨hu,hv⟩ := inherits hl hn hy
   have hh := Bands.rank bits t rows y hv (profile y hu) hc (he.trans hm)
-  refine (measureReal_mono fun w (h : Signed.interrupted bits t y w) =>
-    show Fiber.broke bits t y w from fun ha => h (Mirror.shifts t _ _ _ _ ha)).trans
-      (hh.trans ?_)
+  refine (measureReal_mono ?_).trans (hh.trans ?_)
+  · exact fun w h ha => h (Mirror.shifts t _ _ _ _ ha)
   have ht := AngleCount.growing he
   rw [Bands.ticket]
   push_cast

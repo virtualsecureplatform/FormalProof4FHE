@@ -27,8 +27,11 @@ theorem paired (hd : 42 ≤ d) (ho : computed os o) (z y : Frame) :
       (μ).real (Set.ofPred (Paired.reject t (v o.1) (v o.2) d (z,second o z y))) := by
   let E (a : Merge.Key) := Paired.silent t z (second o z y) a ∨
     Paired.reject t (v o.1) (v o.2) d (z,second o z y) a
-  have he : ((μ).prod ν).real {w | E w.1} = (μ).real (Set.ofPred E) :=
-    measurePreserving_fst.hasLaw.measureReal_eq (p := E) ((Set.to_countable _).measurableSet)
+  have he : ((μ).prod ν).real {w | E w.1} =
+      (μ).real (Set.ofPred (Paired.silent t z (second o z y)) ∪
+        Set.ofPred (Paired.reject t (v o.1) (v o.2) d (z,second o z y))) :=
+    (measurePreserving_fst.hasLaw.measureReal_eq (p := E) ((Set.to_countable _).measurableSet)).trans
+      (by simp only [E, Set.ofPred_or])
   refine (measureReal_mono ?_ (measure_ne_top _ _)).trans
     (he.le.trans (measureReal_union_le _ _))
   intro w h

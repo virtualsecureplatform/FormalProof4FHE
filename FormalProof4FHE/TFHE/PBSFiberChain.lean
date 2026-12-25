@@ -37,7 +37,8 @@ theorem residual_broke (os : List Op) (v : Batch (n+1))
 theorem all_registers (os : List Op) (h : linked os) (hn : os.length ≤ 847) :
     (stockLaw rows (n+1)).real (Set.ofPred (Aggregate.failed48 t bits os)) ≤
       1/2^44 + 1/2^630 + (n+1:ℕ) * (1/2^80) + os.length * (33/2^50) := by
-  have hr := (measureReal_mono (fun v hv => residual_broke bits t os v hv)).trans
+  have hr := (measureReal_mono (s₁ := Set.ofPred (Aggregate.residual48 t bits os))
+      (fun v hv => residual_broke bits t os v hv)).trans
     (rank_bound bits rows t os h hn)
   refine (Aggregate.circuit48 rows t bits os).trans ((add_le_add_right hr _).trans ?_)
   exact le_of_eq (by ring)

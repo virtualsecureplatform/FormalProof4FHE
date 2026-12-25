@@ -54,7 +54,8 @@ variable (bits : Fin 1 → Bool) (rows : RowLaws stock) (t : Twiddles)
 theorem fan_bound (d k : ℕ) (hd : d < 847) :
     (stockLaw rows 1).real {v | Layer.missed bits t v (fan d k)} ≤
       1/2^44 + 1/2^630 + (d+1:ℝ) * (1/2^79 + 33/2^50) := by
-  refine (measureReal_mono fun v hv => transfer bits t v (fan d k) hv).trans ?_
+  refine (measureReal_mono (s₂ := {v | Layer.missed bits t v (distinct 0 (fan d k))})
+    (fun v hv => transfer bits t v (fan d k) hv)).trans ?_
   rw [distinct,(cache_fan d k).1]
   refine (Fiber.linked_bound bits rows t _ (Fiber.self_linked (d+1)) ?_).trans ?_
   · rw [chain,List.length_replicate];exact hd

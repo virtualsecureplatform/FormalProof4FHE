@@ -22,8 +22,8 @@ def either (n : ℕ) (a : Key) (z : Frame) :=
 theorem either_le (n : ℕ) : mass μ (either t n) ≤ 1/2^105 := by
   rw [from_keys]
   refine Finset.expect_le Finset.univ_nonempty fun z _ => ?_
-  refine (measureReal_union_le _ _).trans ?_
-  exact (add_le_add (small rows t z n false) (small rows t z n true)).trans (by norm_num)
+  exact (measureReal_union_le _ _).trans
+    ((add_le_add (small rows t z n false) (small rows t z n true)).trans (by norm_num))
 
 variable (a : Key)
 

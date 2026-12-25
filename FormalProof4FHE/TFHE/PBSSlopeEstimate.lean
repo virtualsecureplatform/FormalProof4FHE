@@ -16,7 +16,7 @@ theorem estimate (m : ℕ) :
     ∀ {ρ : Type} [Fintype ρ] [Nonempty ρ] (v : Exposure.Trace ρ) (s : Finset Op) (i : ℕ),
     s.card + (8-i) = m → orderedEdges s → Grouped.ready v s → admit s i → Grouped.cost v s ≤ reserve s.card i := by
   induction m using Nat.strong_induction_on with
-  | h m ih =>
+  | ind m ih =>
     intro ρ _ _ v s i hm hs hv ht
     by_cases he : s.Nonempty
     · obtain ⟨p,hp,hl⟩ := Finset.exists_max_image s Prod.fst he

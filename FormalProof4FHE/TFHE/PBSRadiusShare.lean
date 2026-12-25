@@ -83,8 +83,10 @@ theorem share55 (os : List Op) (hc : Radius.accepts n (Cone.distinct n os)) :
 
 theorem fan55 (b : Fin 1 → Bool) (l k : ℕ) (hl : l < 11) :
     (stockLaw rows 1).real (Set.ofPred (outputFailure b t (Cone.fan l k))) ≤ 1/2^40 := by
-  refine (measureReal_mono fun v hv => output_missed b t _ v
-    (compact b t v (Cone.fan l k) hv)).trans ?_
+  have h1 : (stockLaw rows 1).real (Set.ofPred (outputFailure b t (Cone.fan l k))) ≤
+      (stockLaw rows 1).real (Set.ofPred (missed b t 55 · (Cone.distinct 0 (Cone.fan l k)))) :=
+    measureReal_mono fun v hv => output_missed b t _ v (compact b t v (Cone.fan l k) hv)
+  refine h1.trans ?_
   rw [Cone.distinct,(cache_fan l k).1]
   exact eleven b rows t _ (Slide.linked_check 0 _ (Fiber.self_linked (l+1)))
     (by rw [chain,List.length_replicate];exact hl)

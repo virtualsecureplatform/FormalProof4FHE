@@ -19,7 +19,7 @@ def total := Fintype.card (Stream q n)
 
 theorem fraction :
     (stockLaw (rows q) n).real (Set.ofPred P) = (misses q n P:ℝ)/total q n := by
-  rw [← exact_risk,measureReal_def,uniform,Measure.smul_apply,smul_eq_mul,
+  rw [← exact_risk,measureReal_def,uniform,smul_apply,smul_eq_mul,
     Measure.count_apply_finite _ (Set.toFinite _),ENNReal.toReal_mul,ENNReal.toReal_inv,
     ENNReal.toReal_natCast,ENNReal.toReal_natCast,misses,Set.ncard_eq_toFinset_card,
     div_eq_inv_mul,total]

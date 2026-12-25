@@ -47,7 +47,8 @@ rank calculation traverses the ancestors. -/
 theorem incrementWith {c : ℝ} (H : Charge.Fee d c) {x : ℝ} (hx : 0 ≤ x)
     (hk : (P).real (Set.ofPred (Fiber.broke bits t C)) ≤ x) :
     (P).real (F (o::os)) ≤ (P).real (F os) + c + x :=
-  transfer P _ _ (F (J).code) (F C) (taken bits t d os o) (before bits t d os o)
+  transfer P (F (o::os)) (F os) (F (J).code) (F C)
+    (fun v hv => taken bits t d os o v hv) (fun v hv => before bits t d os o v hv)
     (restrictedWith bits t d rows os o H hx hk)
 
 theorem increment (H : Hybrid.Budget d p q) {x : ℝ} (hx : 0 ≤ x)
