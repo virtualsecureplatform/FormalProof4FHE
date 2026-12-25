@@ -4,6 +4,8 @@ import FormalProof4FHE.TFHE.PBSSelfNandCycle
 import FormalProof4FHE.TFHE.PBSFringeWideCheck
 import FormalProof4FHE.TFHE.PBSBlockCDF
 import FormalProof4FHE.TFHE.PBSReuseCircuit
+import FormalProof4FHE.TFHE.PBSBooleanDAG
+import FormalProof4FHE.TFHE.PBSDagEstimate
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -2603,7 +2605,94 @@ example (gs : List Op) (hv : Program.valid (n+1) gs)
       1 / 2 ^ 41) :
     (stockLaw rows (n+1)).real (Set.ofPred (Program.failure bits t 42 gs)) ≤ 1 / 2 ^ 40 :=
   Reuse.program_joint40_42 t bits rows gs hv hm hadv
+
+-- Phase A: Boolean + MUX DAG lowering and stock TFHEpp certification
+example : BooleanDAG.valid 3 [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5] := by
+  decide +kernel
+example : (BooleanDAG.lower 3 [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]).length = 11 := by
+  decide +kernel
+example : FringeWide.Passed 3 77 1
+    (BooleanDAG.lower 3 [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]) :=
+  ⟨by decide +kernel⟩
+example : FringeWide.ConePassed 3 77
+    (BooleanDAG.lower 3 [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]) :=
+  ⟨by decide +kernel⟩
+
+example (bits : Fin 3 → Bool) :
+    (stockLaw rows 3).real
+      (Set.ofPred (BooleanDAG.failure bits t 77
+        [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5])) ≤ 1 / 2 ^ 40 := by
+  simpa using BooleanDAG.certified_wide (n := 2) (d := 77) (B := 1) bits rows t
+    [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]
+    (by decide +kernel) ⟨by decide +kernel⟩
+
+example (bits : Fin 3 → Bool) :
+    (stockLaw rows 3).real
+      (Set.ofPred (BooleanDAG.failure bits t 77
+        [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5])) ≤ 11 / 2 ^ 40 := by
+  simpa [show (BooleanDAG.lower 3 [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]).length = 11 by decide +kernel,
+    div_eq_mul_inv] using
+    BooleanDAG.certified_cone (n := 2) (d := 77) bits rows t
+      [.gate .xorGate 0 1, .mux 2 0 1, .notGate 4, .gate .andGate 3 5]
+      (by decide +kernel) ⟨by decide +kernel⟩
 end
+
+-- Phase B: General-Params heterogeneous-weight native 2-input gate + free NOT + 2-PBS HomMUX DAG
+section NativeDAGTest
+open MeasureTheory
+private def seqParams : Params :=
+  { tfhepp with inputMSE := 0, ksRows := 2, ksBits := 8, levels := 9, bgBits := 3 }
+
+-- Direct MUX -> AND (heterogeneous weights: w=2 at 52 bits, downstream w=3 at 18 bits)
+private def sampleNativeProg : Fin 3 → Native.DAG.WiredStep 8
+  | ⟨0, _⟩ => .freeNot ⟨3, by omega⟩ ⟨0, by omega⟩
+  | ⟨1, _⟩ => .nativeMux ⟨6, by omega⟩ ⟨7, by omega⟩ ⟨4, by omega⟩
+      ⟨3, by omega⟩ ⟨1, by omega⟩ ⟨2, by omega⟩ 52 52
+  | ⟨2, _⟩ => .pbsOp ⟨5, by omega⟩ (.binary .andGate ⟨4, by omega⟩ ⟨1, by omega⟩) 18
+
+example : Native.DAG.checkWired seqParams 18450 115 (fun _ => 1) sampleNativeProg = true := by
+  decide +kernel
+
+example : Native.DAG.wiredBudgetRat sampleNativeProg = 1 / 2 ^ 51 + 1 / 2 ^ 18 := by
+  decide +kernel
+
+example : ∀ j : Fin 8, Native.DAG.weightAt (fun _ => 1) sampleNativeProg 3 j * 8 < 115 := by
+  decide +kernel
+
+example {k c : ℕ} {ε : ℝ} {conv : Tail.Conversion}
+    (lib : Library seqParams) (s : Setup seqParams) (rows' : RowLaws seqParams)
+    (h : Accurate lib ε conv) (hc : Caps seqParams ε k c conv)
+    (hu : Tail.componentBudget seqParams k c ≤ 18450)
+    (init : Native.Registers 8)
+    (hr : Native.DAG.ValidWeighted s 115 (fun _ => 1) init) :
+    (Measure.pi (fun _ : Fin 3 => Native.DAG.pairKeyWords rows')).real
+      {x | ∃ j ≤ 3, ¬ Native.DAG.ValidWeighted s 115
+        (Native.DAG.weightAt (fun _ => 1) sampleNativeProg j)
+        (Native.DAG.runProgram lib s (by decide +kernel) sampleNativeProg init x j)} ≤
+      ((1 / 2 ^ 51 + 1 / 2 ^ 18 : Rat) : ℝ) := by
+  have h1 := Native.DAG.certified_het lib s (by decide +kernel) rfl (by decide +kernel)
+    rows' h hc hu (fun _ => 1) sampleNativeProg
+    (Native.DAG.checkWired_sound (by decide +kernel)) init hr
+  rw [← Native.DAG.wiredBudgetRat_cast] at h1
+  simpa [show Native.DAG.wiredBudgetRat sampleNativeProg = 1 / 2 ^ 51 + 1 / 2 ^ 18 by decide +kernel] using h1
+
+-- Refreshed MUX -> refresh -> AND (every PBS sees incoming weight ≤ 2 -> 4/2^52 = 1/2^50 total!)
+private def sampleRefreshedProg : Fin 4 → Native.DAG.WiredStep 9
+  | ⟨0, _⟩ => .freeNot ⟨3, by omega⟩ ⟨0, by omega⟩
+  | ⟨1, _⟩ => .nativeMux ⟨7, by omega⟩ ⟨8, by omega⟩ ⟨4, by omega⟩
+      ⟨3, by omega⟩ ⟨1, by omega⟩ ⟨2, by omega⟩ 52 52
+  | ⟨2, _⟩ => .pbsOp ⟨5, by omega⟩ (.refresh ⟨4, by omega⟩) 52
+  | ⟨3, _⟩ => .pbsOp ⟨6, by omega⟩ (.binary .andGate ⟨5, by omega⟩ ⟨1, by omega⟩) 52
+
+example : Native.DAG.checkWired seqParams 18450 115 (fun _ => 1) sampleRefreshedProg = true := by
+  decide +kernel
+
+example : Native.DAG.wiredBudgetRat sampleRefreshedProg = 1 / 2 ^ 50 := by
+  decide +kernel
+
+example : ∀ j : Fin 9, Native.DAG.weightAt (fun _ => 1) sampleRefreshedProg 4 j * 8 < 115 := by
+  decide +kernel
+end NativeDAGTest
 end Conventional
 
 namespace ThreeNand

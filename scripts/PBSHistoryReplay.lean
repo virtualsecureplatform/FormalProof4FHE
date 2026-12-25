@@ -7,7 +7,9 @@ unsafe def main : IO Unit := do
       {module := `FormalProof4FHE.TFHE.PBSSelfNandCycle},
       {module := `FormalProof4FHE.TFHE.PBSFringeWideCheck},
       {module := `FormalProof4FHE.TFHE.PBSBlockCDF},
-      {module := `FormalProof4FHE.TFHE.PBSReuseCircuit}] {} fun env => do
+      {module := `FormalProof4FHE.TFHE.PBSReuseCircuit},
+      {module := `FormalProof4FHE.TFHE.PBSBooleanDAG},
+      {module := `FormalProof4FHE.TFHE.PBSDagEstimate}] {} fun env => do
     let mut todo := #[`Quot, `Eq]
     for (n, _) in env.constants.map₁ do
       if [`FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History].any (·.isPrefixOf n) then
@@ -37,6 +39,12 @@ unsafe def main : IO Unit := do
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.perGate40_range,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.program_joint40_42,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.Reuse.program_perGate40,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.verifyCone,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BooleanDAG.lowerRev_sound,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BooleanDAG.certified_wide,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BooleanDAG.certified_cone,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BooleanDAG.certified_reuse_joint42,
+            `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.BooleanDAG.certified_reuse_perGate,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per82,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per84,
             `FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates.Renew.Direct.History.Circuit.FringeWide.per85,

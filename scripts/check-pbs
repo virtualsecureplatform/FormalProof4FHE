@@ -599,5 +599,26 @@ run_case 2 tail tfhepp 0 fresh 1025
 run_case 2 tail tfhepp 40 invalid 1025
 run_case 2 bad 40 30
 run_case 2
+# Phase A & B: stock-wide, stock-reuse, stock-dag (2-input gates + NOT + MUX), and general-Params dag-estimate.
+"$native" --proof stock-wide 84 per-gate 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-wide 77 cone 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-reuse 42 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-reuse 72 per-gate 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 77 joint 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 77 cone 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 42 reuse-joint 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 and:4,1 | grep -Fq '[[], [52, 52], [18]]'
+"$native" --proof dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 and:4,1 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 refresh:4 and:5,1 | grep -Fq '1/1125899906842624'
+"$native" --proof dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 refresh:4 and:5,1 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
 echo 'PBS checker tests and certificate replay passed'
 TEST

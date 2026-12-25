@@ -591,6 +591,457 @@ private def circuitCommand (full withTable : Bool) (args : List String)
   IO.print (circuitProof spec table masses)
   return 0
 
+private inductive DagItem where
+  | gate (name : String) (g : Tail.Words.Gate) (i j : Nat)
+  | notGate (i : Nat)
+  | refresh (i : Nat)
+  | mux (c t f : Nat)
+  deriving Inhabited
+
+private def parseDagItem (allowRefresh : Bool) (limit : Nat) (tok : String) : Option DagItem := do
+  let [kind, rest] := tok.splitOn ":" | none
+  if kind == "not" then
+    let i ← rest.toNat?
+    guard (i < limit)
+    return .notGate i
+  else if kind == "refresh" then
+    guard allowRefresh
+    let i ← rest.toNat?
+    guard (i < limit)
+    return .refresh i
+  else if kind == "mux" then
+    let [cs, ts, fs] := rest.splitOn "," | none
+    let c ← cs.toNat?
+    let t ← ts.toNat?
+    let f ← fs.toNat?
+    guard (c < limit && t < limit && f < limit)
+    return .mux c t f
+  else
+    let some g := parseGate kind | none
+    let [a, b] := rest.splitOn "," | none
+    let i ← a.toNat?
+    let j ← b.toNat?
+    guard (i < limit && j < limit)
+    return .gate kind g i j
+
+private def parseDagList (allowRefresh : Bool) (inputs : Nat) (toks : List String) :
+    Option (List DagItem) := do
+  guard (0 < inputs && !toks.isEmpty)
+  let mut out := []
+  let mut nextWire := inputs
+  for tok in toks do
+    let item ← parseDagItem allowRefresh nextWire tok
+    out := item :: out
+    nextWire := nextWire + 1
+  return out.reverse
+
+private def parsePairs (inputs : Nat) (gates : List String) : Option (List (Nat × Nat)) := do
+  guard (0 < inputs && !gates.isEmpty)
+  let mut os := []
+  let mut nextWire := inputs
+  for item in gates do
+    let [a, b] := item.splitOn "," | none
+    let i ← a.toNat?
+    let j ← b.toNat?
+    guard (i < nextWire && j < nextWire)
+    os := (i, j) :: os
+    nextWire := nextWire + 1
+  return os.reverse
+
+private def dagItemToBoolOp : DagItem → String
+  | .gate _ g i j => s!".gate {reprStr g} {i} {j}"
+  | .notGate i => s!".notGate {i}"
+  | .refresh i => s!".gate .andGate {i} {i}"
+  | .mux c t f => s!".mux {c} {t} {f}"
+
+private def dagItemNandCount : DagItem → Nat
+  | .notGate _ => 1
+  | .refresh _ => 2
+  | .mux _ _ _ => 4
+  | .gate _ .nand _ _ => 1
+  | .gate _ .andGate _ _ => 2
+  | .gate _ .orGate _ _ => 3
+  | .gate _ .nor _ _ => 4
+  | .gate _ .orNY _ _ => 2
+  | .gate _ .orYN _ _ => 2
+  | .gate _ .andNY _ _ => 3
+  | .gate _ .andYN _ _ => 3
+  | .gate _ .xorGate _ _ => 4
+  | .gate _ .xnor _ _ => 5
+
+private def stockWideCommand (full withTable : Bool) (args : List String)
+    (massFile : Option String) : IO UInt32 := do
+  let ["stock-wide", ds, mode, ns] := args.take 4 | do
+    IO.eprintln "Expected stock-wide D (joint|per-gate|cone) INPUTS i,j ..."
+    return 2
+  let some d := ds.toNat? | return 2
+  let some n := ns.toNat? | return 2
+  let some os := parsePairs n (args.drop 4) | do
+    IO.eprintln "Invalid wire pairs for stock-wide."
+    return 2
+  unless mode == "joint" || mode == "per-gate" || mode == "cone" do
+    IO.eprintln "Expected mode joint, per-gate, or cone."
+    return 2
+  if mode == "cone" then
+    unless 42 ≤ d && d ≤ 77 do
+      IO.eprintln "cone mode requires 42 ≤ D ≤ 77."
+      return 2
+  else
+    unless 42 ≤ d && d ≤ 86 do
+      IO.eprintln "stock-wide requires 42 ≤ D ≤ 86."
+      return 2
+  unless full do
+    IO.println s!"Stock wide NAND network: {n} inputs, {os.length} gates, radius 1/{d} turn, mode {mode}."
+    IO.println "Pass --proof or --table-proof to emit a kernel-checkable Lean certificate."
+    return 0
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  let _ ← match ← loadMasses massFile Tail.Projected.stock with
+    | .ok m => pure m
+    | .error status => return status
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
+  let header := stockHeader (if mode == "cone" then
+    "import FormalProof4FHE.TFHE.PBSBooleanDAG\n"
+    else "import FormalProof4FHE.TFHE.PBSFringeWideCheck\n")
+  let b := if mode == "joint" then 1 else os.length
+  let (setup, proofLine) := if mode == "cone" then
+    ("def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
+      s!"theorem networkSize : network.length = {os.length} := by decide +kernel\n" ++
+      s!"theorem accepted : FringeWide.ConePassed {n} {d} network := ⟨by decide +kernel⟩\n",
+      s!"  have h := FringeWide.certifiedCone (n := {n-1}) (d := {d}) bits rows {t} network accepted\n" ++
+      "  rw [networkSize] at h\n" ++
+      "  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using h\n")
+  else
+    ("def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
+      s!"theorem accepted : FringeWide.Passed {n} {d} {b} network := ⟨by decide +kernel⟩\n",
+      "  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using\n" ++
+      s!"    (FringeWide.certified (n := {n-1}) (d := {d}) bits rows {t} {b} network accepted)\n")
+  IO.print (header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
+    "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
+    "set_option maxRecDepth 32000\n" ++ setup ++
+    s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool) :\n" ++
+    s!"    (stockLaw rows {n}).real (Set.ofPred (Program.failure bits {t} {d} network)) ≤ {b} / 2^40 := by\n" ++
+    proofLine ++
+    s!"theorem normalCircuitBound{arg} (bits : Fin {n} → Bool) :\n" ++
+    s!"    (stockLaw (.normal candidate) {n}).real (Set.ofPred (Program.failure bits {t} {d} network)) ≤ {b} / 2^40 :=\n" ++
+    "  outputBound " ++ (if table.isSome then "" else "t ") ++ "(.normal candidate) bits\n")
+  return 0
+
+private def stockReuseCommand (full withTable : Bool) (args : List String)
+    (massFile : Option String) : IO UInt32 := do
+  let ["stock-reuse", ds, mode, ns] := args.take 4 | do
+    IO.eprintln "Expected stock-reuse D (joint|per-gate) INPUTS i,j ..."
+    return 2
+  let some d := ds.toNat? | return 2
+  let some n := ns.toNat? | return 2
+  let some os := parsePairs n (args.drop 4) | do
+    IO.eprintln "Invalid wire pairs for stock-reuse."
+    return 2
+  unless mode == "joint" || mode == "per-gate" do
+    IO.eprintln "Expected mode joint or per-gate."
+    return 2
+  if mode == "joint" then
+    unless d == 42 do
+      IO.eprintln "stock-reuse joint currently emits the maximal D = 42 (≤ 2^149 gates) certificate."
+      return 2
+  else
+    unless 42 ≤ d && d ≤ 72 do
+      IO.eprintln "stock-reuse per-gate requires 42 ≤ D ≤ 72."
+      return 2
+  unless full do
+    IO.println s!"Stock conditional KSK-reuse network: {n} inputs, {os.length} gates, radius 1/{d} turn, mode {mode}."
+    return 0
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  let _ ← match ← loadMasses massFile Tail.Projected.stock with
+    | .ok m => pure m
+    | .error status => return status
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  let code := os.map fun (z : Nat × Nat) => s!"({z.1},{z.2})"
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSReuseCircuit\n"
+  let b := if mode == "joint" then 1 else os.length
+  let body := if mode == "joint" then
+    s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool)\n" ++
+    s!"    (hadv : Reuse.distinguish {t} 42 bits rows (Cone.distinct {n-1} (Program.program {n} network)) ≤ 1 / 2^41) :\n" ++
+    s!"    (stockLaw rows {n}).real (Set.ofPred (Program.failure bits {t} 42 network)) ≤ 1 / 2^40 :=\n" ++
+    s!"  Reuse.program_joint40_42 {t} bits rows network validNetwork (by decide +kernel) hadv\n"
+  else
+    s!"theorem networkSize : network.length = {os.length} := by decide +kernel\n" ++
+    s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool)\n" ++
+    s!"    (hadv : Reuse.distinguish {t} 72 bits rows (Cone.distinct {n-1} (Program.program {n} network)) ≤\n" ++
+    s!"      (Cone.distinct {n-1} (Program.program {n} network)).length * (1 / 2^41)) :\n" ++
+    s!"    (stockLaw rows {n}).real (Set.ofPred (Program.failure bits {t} {d} network)) ≤ {b} / 2^40 := by\n" ++
+    s!"  have h := Reuse.program_perGate40 {t} bits rows {d} (by decide) (by decide) network validNetwork hadv\n" ++
+    "  rw [networkSize] at h\n" ++
+    "  simpa only [Nat.cast_ofNat, Nat.cast_one, div_eq_mul_inv, one_mul] using h\n"
+  IO.print (header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
+    "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
+    "set_option maxRecDepth 32000\n" ++
+    "def network : List Op := [" ++ String.intercalate "," code ++ "]\n" ++
+    s!"theorem validNetwork : Program.valid {n} network := by decide +kernel\n" ++ body)
+  return 0
+
+private def stockDagCommand (full withTable : Bool) (args : List String)
+    (massFile : Option String) : IO UInt32 := do
+  let ["stock-dag", ds, mode, ns] := args.take 4 | do
+    IO.eprintln "Expected stock-dag D (joint|per-gate|cone|reuse-joint|reuse-per-gate) INPUTS op1 ..."
+    return 2
+  let some d := ds.toNat? | return 2
+  let some n := ns.toNat? | return 2
+  let some items := parseDagList false n (args.drop 4) | do
+    IO.eprintln "Invalid Boolean+MUX ops. Use e.g. nand:0,1 xor:0,1 mux:0,1,2 not:0."
+    return 2
+  let loweredCount := (items.map dagItemNandCount).sum
+  unless full do
+    IO.println s!"Stock Boolean+MUX DAG: {n} inputs, {items.length} high-level ops → {loweredCount} lowered NANDs, radius 1/{d}, mode {mode}."
+    IO.println "Pass --proof or --table-proof to emit a kernel-checkable Lean certificate."
+    return 0
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  let _ ← match ← loadMasses massFile Tail.Projected.stock with
+    | .ok m => pure m
+    | .error status => return status
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  let opCode := items.map dagItemToBoolOp
+  let header := stockHeader "import FormalProof4FHE.TFHE.PBSBooleanDAG\n"
+  let prelude := header ++ "open MeasureTheory Tail.Words Tail.Words.Fourier Tail.Primitive\n" ++ data ++
+    "open Gates.Renew.Direct.History Gates.Renew.Direct.History.Circuit\n" ++
+    "set_option maxRecDepth 32000\n" ++
+    "def dag : List BooleanDAG.BoolOp := [" ++ String.intercalate ", " opCode ++ "]\n" ++
+    s!"theorem validDag : BooleanDAG.valid {n} dag := by decide +kernel\n" ++
+    s!"theorem loweredSize : (BooleanDAG.lower {n} dag).length = {loweredCount} := by decide +kernel\n"
+  if mode == "joint" || mode == "per-gate" then
+    let b := if mode == "joint" then 1 else loweredCount
+    IO.print (prelude ++
+      s!"theorem accepted : FringeWide.Passed {n} {d} {b} (BooleanDAG.lower {n} dag) := ⟨by decide +kernel⟩\n" ++
+      s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool) :\n" ++
+      s!"    (stockLaw rows {n}).real (Set.ofPred (BooleanDAG.failure bits {t} {d} dag)) ≤ {b} / 2^40 := by\n" ++
+      s!"  simpa only [Nat.cast_ofNat, Nat.cast_one] using\n" ++
+      s!"    (BooleanDAG.certified_wide (n := {n-1}) (d := {d}) (B := {b}) bits rows {t} dag validDag accepted)\n")
+    return 0
+  else if mode == "cone" then
+    IO.print (prelude ++
+      s!"theorem accepted : FringeWide.ConePassed {n} {d} (BooleanDAG.lower {n} dag) := ⟨by decide +kernel⟩\n" ++
+      s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool) :\n" ++
+      s!"    (stockLaw rows {n}).real (Set.ofPred (BooleanDAG.failure bits {t} {d} dag)) ≤ {loweredCount} / 2^40 := by\n" ++
+      s!"  have h := BooleanDAG.certified_cone (n := {n-1}) (d := {d}) bits rows {t} dag validDag accepted\n" ++
+      s!"  rw [loweredSize] at h\n" ++
+      s!"  simpa only [Nat.cast_ofNat, div_eq_mul_inv, one_mul] using h\n")
+    return 0
+  else if mode == "reuse-joint" then
+    IO.print (prelude ++
+      s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool)\n" ++
+      s!"    (hadv : Reuse.distinguish {t} 42 bits rows (Cone.distinct {n-1} (Program.program {n} (BooleanDAG.lower {n} dag))) ≤ 1 / 2^41) :\n" ++
+      s!"    (stockLaw rows {n}).real (Set.ofPred (BooleanDAG.failure bits {t} 42 dag)) ≤ 1 / 2^40 :=\n" ++
+      s!"  BooleanDAG.certified_reuse_joint42 bits rows {t} dag validDag (by decide +kernel) hadv\n")
+    return 0
+  else if mode == "reuse-per-gate" then
+    IO.print (prelude ++
+      s!"theorem outputBound{arg} (rows : RowLaws candidate) (bits : Fin {n} → Bool)\n" ++
+      s!"    (hadv : Reuse.distinguish {t} 72 bits rows (Cone.distinct {n-1} (Program.program {n} (BooleanDAG.lower {n} dag))) ≤\n" ++
+      s!"      (Cone.distinct {n-1} (Program.program {n} (BooleanDAG.lower {n} dag))).length * (1 / 2^41)) :\n" ++
+      s!"    (stockLaw rows {n}).real (Set.ofPred (BooleanDAG.failure bits {t} {d} dag)) ≤ {loweredCount} / 2^40 := by\n" ++
+      s!"  have h := BooleanDAG.certified_reuse_perGate (d := {d}) (by decide) (by decide) bits rows {t} dag validDag hadv\n" ++
+      s!"  rw [loweredSize] at h\n" ++
+      s!"  simpa only [Nat.cast_ofNat, div_eq_mul_inv, one_mul] using h\n")
+    return 0
+  else
+    IO.eprintln "Unknown stock-dag mode. Use joint, per-gate, cone, reuse-joint, or reuse-per-gate."
+    return 2
+
+private def maxBitsForCli (p : Params) (u d w cap : Nat) : Option Nat :=
+  let rec loop : Nat → Option Nat
+    | 0 => none
+    | b + 1 =>
+      if (Goal.renew w d).check p (b + 1) u then some (b + 1)
+      else loop b
+  loop cap
+
+private def dagEstimateCommand (emit : Bool) (args : List String) : IO UInt32 := do
+  let ["dag-estimate", profName, ds, budStr] := args.take 4 | do
+    IO.eprintln "Expected dag-estimate PROFILE RADIUS BUDGET [--shape t,k,l,g] INPUTS op1 op2 ..."
+    IO.eprintln "Profiles: tfhepp, tfhepp-seq, python128, tfhepp-full."
+    IO.eprintln "Ops: nand:i,j nor:i,j and:i,j or:i,j xor:i,j xnor:i,j andny:i,j andyn:i,j orny:i,j oryn:i,j not:i refresh:i mux:c,t,f"
+    return 2
+  let baseP? : Option Params :=
+    if profName == "tfhepp-seq" then
+      some { tfhepp with inputMSE := 0, ksRows := 2, ksBits := 8, levels := 9, bgBits := 3 }
+    else parseProfile profName
+  let some baseP := baseP? | do
+    IO.eprintln s!"Unknown profile {profName}. Use tfhepp, tfhepp-seq, python128, or tfhepp-full."
+    return 2
+  let some d := ds.toNat? | return 2
+  let some bud := parseBudget budStr | do
+    IO.eprintln s!"Invalid budget {budStr}. Use e.g. rn45, fft44, or an integer cap."
+    return 2
+  let rest0 := args.drop 4
+  let (baseP, rest1) ← match rest0 with
+    | "--shape" :: shp :: tl =>
+      match shp.splitOn "," with
+      | [ts, ks, ls, gs] =>
+        match ts.toNat?, ks.toNat?, ls.toNat?, gs.toNat? with
+        | some t, some k, some l, some g =>
+          pure ({ baseP with ksRows := t, ksBits := k, levels := l, bgBits := g }, tl)
+        | _, _, _, _ => do IO.eprintln "Invalid --shape t,k,l,g."; return 2
+      | _ => do IO.eprintln "Expected --shape t,k,l,g."; return 2
+    | _ => pure (baseP, rest0)
+  let ns :: opToks := rest1 | do
+    IO.eprintln "Expected INPUTS followed by DAG ops."
+    return 2
+  let some n := ns.toNat? | return 2
+  let some items := parseDagList true n opToks | do
+    IO.eprintln "Invalid DAG operations."
+    return 2
+  let p := { baseP with inputMSE := 0 }
+  let u := units bud p
+  -- Static wire-weight & PBS-event analysis (matching PBSDagEstimate.lean)
+  let mut weights : Array Nat := Array.replicate n 1
+  let mut stepBits : Array (List Nat) := #[]
+  let mut totalPBS : Nat := 0
+  let mut maxInW : Nat := 0
+  let mut maxWireW : Nat := 1
+  let mut allOk : Bool := true
+  let mut sumRat : Rat := 0
+  for item in items do
+    match item with
+    | .notGate i =>
+      let wi := weights[i]!
+      weights := weights.push wi
+      maxWireW := max maxWireW wi
+      stepBits := stepBits.push []
+    | .refresh i =>
+      let wi := weights[i]!
+      maxInW := max maxInW wi
+      totalPBS := totalPBS + 1
+      match maxBitsForCli p u d wi 128 with
+      | some b =>
+        stepBits := stepBits.push [b]
+        sumRat := sumRat + 1 / (2 : Rat) ^ b
+      | none => allOk := false
+      weights := weights.push 1
+    | .gate _ g i j =>
+      let wi := g.form.left.natAbs * weights[i]! + g.form.right.natAbs * weights[j]!
+      maxInW := max maxInW wi
+      totalPBS := totalPBS + 1
+      match maxBitsForCli p u d wi 128 with
+      | some b =>
+        stepBits := stepBits.push [b]
+        sumRat := sumRat + 1 / (2 : Rat) ^ b
+      | none => allOk := false
+      weights := weights.push 1
+    | .mux c t f =>
+      let w1 := weights[c]! + weights[t]!
+      let w2 := weights[c]! + weights[f]!
+      maxInW := max maxInW (max w1 w2)
+      totalPBS := totalPBS + 2
+      match maxBitsForCli p u d w1 128, maxBitsForCli p u d w2 128 with
+      | some b1, some b2 =>
+        stepBits := stepBits.push [b1, b2]
+        sumRat := sumRat + 1 / (2 : Rat) ^ b1 + 1 / (2 : Rat) ^ b2
+      | _, _ => allOk := false
+      weights := weights.push 2
+      maxWireW := max maxWireW 2
+  let decodeOk := maxWireW * 8 < d
+  if !allOk || !decodeOk then
+    IO.eprintln s!"DAG estimate failed: maxWireW={maxWireW} (needs 8*w < {d}), maxIncomingW={maxInW}, totalPBS={totalPBS}."
+    IO.eprintln "REJECT"
+    return 1
+  if !emit then
+    IO.println s!"Profile {profName}: {n} inputs, {items.length} ops, {totalPBS} native PBS calls, base radius 1/{d} turn."
+    IO.println s!"Max wire noise weight = {maxWireW} (worst wire < {maxWireW}/{d} < 1/8), max incoming PBS weight = {maxInW}."
+    IO.println s!"Per-op certified PBS failure exponents: {reprStr stepBits.toList}"
+    IO.println s!"Certified total failure bound (fresh / heterogeneous): ≤ {sumRat}"
+    IO.println "PASS"
+    return 0
+  -- Emit kernel-checkable Lean proof certificate over PBSDagEstimate.lean
+  -- Register layout: 0..n-1 inputs, n..n+items.length-1 outputs, plus 2 scratch registers for nativeMux
+  let m := n + items.length + 2
+  let tmp1 := n + items.length
+  let tmp2 := n + items.length + 1
+  let itemsArr := items.toArray
+  let mut stepLines : List String := []
+  for idx in [:itemsArr.size] do
+    let item := itemsArr[idx]!
+    let bs := stepBits[idx]!
+    let dest := n + idx
+    let line := match item with
+      | .notGate i => s!"  | ⟨{idx}, _⟩ => .freeNot ⟨{dest}, by omega⟩ ⟨{i}, by omega⟩"
+      | .refresh i =>
+        let b := bs.headD 1
+        s!"  | ⟨{idx}, _⟩ => .pbsOp ⟨{dest}, by omega⟩ (.refresh ⟨{i}, by omega⟩) {b}"
+      | .gate _ g i j =>
+        let b := bs.headD 1
+        s!"  | ⟨{idx}, _⟩ => .pbsOp ⟨{dest}, by omega⟩ (.binary {reprStr g} ⟨{i}, by omega⟩ ⟨{j}, by omega⟩) {b}"
+      | .mux c t f =>
+        let b1 := bs.getD 0 1
+        let b2 := bs.getD 1 1
+        s!"  | ⟨{idx}, _⟩ => .nativeMux ⟨{tmp1}, by omega⟩ ⟨{tmp2}, by omega⟩ ⟨{dest}, by omega⟩ ⟨{c}, by omega⟩ ⟨{t}, by omega⟩ ⟨{f}, by omega⟩ {b1} {b2}"
+    stepLines := stepLines ++ [line]
+  let proof :=
+    "import FormalProof4FHE.TFHE.PBSDagEstimate\n" ++
+    "open FormalProof4FHE.TFHE.PBSCheck Tail.Words Tail.Words.Native Tail.Words.Native.DAG MeasureTheory\n" ++
+    "def candidate : Params where\n" ++ parameterFields p ++
+    s!"def initWeights : WeightVec {m} := fun _ => 1\n" ++
+    s!"def program : Fin {items.length} → WiredStep {m}\n" ++
+    String.intercalate "\n" stepLines ++ "\n" ++
+    s!"theorem accepted : checkWired candidate {u} {d} initWeights program = true := by decide +kernel\n" ++
+    s!"theorem budgetValue : wiredBudgetRat program = {sumRat} := by decide +kernel\n" ++
+    s!"theorem decodeSafe : ∀ j : Fin {m}, weightAt initWeights program {items.length} j * 8 < {d} := by decide +kernel\n" ++
+    (if p.lowBits == 16 then
+      "open Tail.Words.Fourier\n" ++
+      "theorem freshFailureBound {k c : ℕ} {ε : ℝ} {conv : Tail.Conversion}\n" ++
+      "    (lib : Library candidate) (s : Setup candidate) (rows : RowLaws candidate)\n" ++
+      "    (h : Accurate lib ε conv) (hc : Caps candidate ε k c conv)\n" ++
+      s!"    (hu : Tail.componentBudget candidate k c ≤ {u})\n" ++
+      s!"    (init : Registers {m}) (hr : ValidWeighted s {d} initWeights init) :\n" ++
+      s!"    (Measure.pi (fun _ : Fin {items.length} => pairKeyWords rows)).real\n" ++
+      s!"      \{x | ∃ j ≤ {items.length}, ¬ ValidWeighted s {d} (weightAt initWeights program j)\n" ++
+      "        (runProgram lib s (by decide +kernel) program init x j)} ≤\n" ++
+      s!"      (({sumRat} : Rat) : ℝ) := by\n" ++
+      "  rw [← budgetValue, wiredBudgetRat_cast]\n" ++
+      "  exact certified_het lib s (by decide +kernel) rfl (by decide +kernel) rows h hc hu\n" ++
+      "    initWeights program (checkWired_sound accepted) init hr\n" ++
+      "theorem sharedKeyFailureBound {k c : ℕ} {ε : ℝ} {conv : Tail.Conversion}\n" ++
+      "    {Ω : Type*} [MeasurableSpace Ω] (μShared : Measure Ω) [IsProbabilityMeasure μShared]\n" ++
+      "    (sharedFail : Set Ω)\n" ++
+      "    (lib : Library candidate) (s : Setup candidate) (rows : RowLaws candidate)\n" ++
+      "    (h : Accurate lib ε conv) (hc : Caps candidate ε k c conv)\n" ++
+      s!"    (hu : Tail.componentBudget candidate k c ≤ {u})\n" ++
+      s!"    (init : Registers {m}) (hr : ValidWeighted s {d} initWeights init) :\n" ++
+      s!"    μShared.real sharedFail ≤ (({sumRat} : Rat) : ℝ) +\n" ++
+      "      |μShared.real sharedFail -\n" ++
+      s!"        (Measure.pi (fun _ : Fin {items.length} => pairKeyWords rows)).real\n" ++
+      s!"          \{x | ∃ j ≤ {items.length}, ¬ ValidWeighted s {d} (weightAt initWeights program j)\n" ++
+      "            (runProgram lib s (by decide +kernel) program init x j)}| := by\n" ++
+      "  rw [← budgetValue, wiredBudgetRat_cast]\n" ++
+      "  exact certified_shared μShared sharedFail lib s (by decide +kernel) rfl (by decide +kernel)\n" ++
+      "    rows h hc hu initWeights program (checkWired_sound accepted) init hr\n"
+    else "")
+  IO.print proof
+  return 0
+
 private def withNandXor : Tail.Words.Gate → Bool
   | .nand | .xorGate => true
   | _ => false
@@ -1175,6 +1626,10 @@ private def usage : String :=
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-key LOW HIGH D    (exact nonzero counts, joint NAND and XOR radius < 1/D at 2^(-40))\n" ++
   "  [--masses file] stock-circuit D (joint|per-gate) INPUTS i,j ...    (shared-key NAND, 42 ≤ D ≤ 86)\n" ++
+  "  [--masses file] stock-wide D (joint|per-gate|cone) INPUTS i,j ...    (FringeWide 3,000-gate / cone-cover NAND)\n" ++
+  "  [--masses file] stock-reuse D (joint|per-gate) INPUTS i,j ...    (conditional KSK-reuse arbitrary-size NAND)\n" ++
+  "  [--masses file] stock-dag D (joint|per-gate|cone|reuse-joint|reuse-per-gate) INPUTS op ...    (2-input gates + not + mux)\n" ++
+  "  dag-estimate PROFILE RADIUS BUDGET INPUTS op ...    (general-Params 2-input gates + free not + native HomMUX)\n" ++
   "  [--masses file] stock-chain (self|adjacent) G [D (joint|per-gate)]    (1 through 5517 gates, default 84 per-gate)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
@@ -1222,6 +1677,14 @@ def main (args : List String) : IO UInt32 := do
     | _, _ => (none, args)
   if args.head? == some "stock-circuit" || args.head? == some "stock-chain" then
     return ← circuitCommand full withTable args massFile
+  if args.head? == some "stock-wide" then
+    return ← stockWideCommand full withTable args massFile
+  if args.head? == some "stock-reuse" then
+    return ← stockReuseCommand full withTable args massFile
+  if args.head? == some "stock-dag" then
+    return ← stockDagCommand full withTable args massFile
+  if args.head? == some "dag-estimate" then
+    return ← dagEstimateCommand emit args
   if args == ["stock"] then return ← stockCommand emit full withTable false none massFile
   if let ["stock", name] := args then
     let some g := parseGate name | do
