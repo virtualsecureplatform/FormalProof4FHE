@@ -3,6 +3,7 @@ import FormalProof4FHE.HasteBoots.Protocol19ArkLibBridge
 import FormalProof4FHE.HasteBoots.Protocol19MultiRoundBeepIor
 import FormalProof4FHE.HasteBoots.Protocol19SemanticAndLockstep
 import FormalProof4FHE.HasteBoots.Protocol19V18HvzkAndPrivatePlaintext
+import FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit
 import FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs
 
 /-! Axiom audit for **HasteBoots Protocol 19 (`BEEP v2` + `E_3` Classical-128 & `E_5` PQ-128 QROM)**:
@@ -255,3 +256,35 @@ import FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_beepIor_vcvio_npqrom_bcs_master' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_beepIor_vcvio_npqrom_bcs_master
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_pole_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_pole_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_rational_identity_implies_cleared_eval_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_rational_identity_implies_cleared_eval_zero
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_degree_and_sz_roots_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.habock_logup_degree_and_sz_roots_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.paired_byte_range_zmod_lt_modulus' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.paired_byte_range_zmod_lt_modulus
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.private_circuit_offline_binding_sound_and_hvzk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.private_circuit_offline_binding_sound_and_hvzk
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.protocol19_wave12_composed_zero_wire_private_circuit_complete_security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19ZeroWireAndPrivateCircuit.protocol19_wave12_composed_zero_wire_private_circuit_complete_security
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.beepIor_vcvio_parallelFinding_qrom_fs_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.beepIor_vcvio_parallelFinding_qrom_fs_sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_vcvio_quantumComp_npqrom_bcs_composed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol19BeepIorVcvioQromBcs.protocol19_vcvio_quantumComp_npqrom_bcs_composed
