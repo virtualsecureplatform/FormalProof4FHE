@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One auxiliary equation in two bits](GSWOneCircular.md#one-auxiliary-equation-in-two-bits)
+gives a two-sided estimate for a specific observer on three
+native words. Under binary LWE the remaining comparison is
+equivalent to full fresh GSW security. It remains open.
+
 [Using an independent offset for rounding](GSWOneCircular.md#using-an-independent-offset-for-rounding)
 preserves the extraction estimate when a single random
 column supplies the offset independently of the source.

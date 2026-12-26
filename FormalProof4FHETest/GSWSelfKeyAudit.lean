@@ -2363,6 +2363,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitMixHash
 import FormalProof4FHE.LWE.GSWOneCircularDigitMixLift
 import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetHash
 import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetLaws
+import FormalProof4FHE.LWE.GSWOneCircularPairSampleEndpoint
+import FormalProof4FHE.LWE.GSWOneCircularPairSampleGame
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14959,6 +14961,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.lifted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.seed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.split_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.narrow_eventually
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.margin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.cost_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.cost_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.small_difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
