@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing nearly n parities after normalization](GSWOneCircular.md#choosing-nearly-n-parities-after-normalization)
+allows a list of n − o(n) binary linear measurements chosen by
+the normalized view under `Hard dimension`. This holds at every
+polynomial circuit budget, subject to the measurement condition.
+
 [Rank across orientations of the stored key](GSWOneCircular.md#rank-across-orientations-of-the-stored-key)
 uses binary LWE to cover low rank across orientations,
 including tests whose Fourier coefficients vanish in the

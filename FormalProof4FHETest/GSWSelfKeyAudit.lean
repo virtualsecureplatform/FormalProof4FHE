@@ -2334,6 +2334,15 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedReaderRank
 import FormalProof4FHE.LWE.GSWOneCircularPairedReaderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrientationRankBound
 import FormalProof4FHE.LWE.GSWOneCircularOrientationRankSpectrum
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductCoin
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductFamily
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductGraph
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductMeasurements
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductMoment
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductOffset
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductRate
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWalshProductSpectrum
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14687,6 +14696,68 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.fourier_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.outside
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.high_order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.sign_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.coin_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.coin_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.unit_pow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.orthogonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.moment_term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.moment_exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.pay_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.family_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.product_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.signal_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.from_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.signal_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.distinct_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.maximal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.periodic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.forced_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.omits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.answers_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.respects_answers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.of_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.central_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.central_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.heavier_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.heavier_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.heavier_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.product_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.envelope_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.product_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.envelope_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.norm_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.vanishes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.multiplier_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.convolve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.omitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.height_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.projection_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.exponent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.row_pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.real_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.measurements
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.almost_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.subset_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.factor_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.factor_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.decomposition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.signal_sq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

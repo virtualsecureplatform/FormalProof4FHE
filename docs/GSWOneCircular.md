@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing nearly n parities after normalization](#choosing-nearly-n-parities-after-normalization)
+lets the entire normalized view determine a list of n − o(n)
+binary linear measurements of the orientations. The observer
+can use any function of the answers. The list must be fixed
+before it sees those answers.
+
 [Rank across orientations of the stored key](#rank-across-orientations-of-the-stored-key)
 gives a sufficient condition on the matrix obtained by
 varying all orientation bits after normalization. It allows
@@ -19794,6 +19800,84 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing nearly n parities after normalization
+
+[WalshProduct.original](../FormalProof4FHE/LWE/GSWOneCircularWalshProductSecurity.lean)
+uses `Hard dimension`, the native fresh GSW distribution and every
+same-key public row. Normalize the stored view as in
+[the orientation game](#one-orientation-bit-per-control). After
+seeing that entire normalized view, the observer may choose
+
+    n − 600 (⌊√k⌋ + 1)⁹
+
+parities of the n orientations, using truncated subtraction.
+The acceptance probability may be any function of those answers.
+The list is determined before the answers arrive. Only the original
+observer has a polynomial gate bound. The list and the decision
+function witness a property of each row of its acceptance matrix.
+They need no efficient implementation and may vary arbitrarily
+between rows. The formula is asymptotic. Its allowance can be zero
+at small parameters, and `almost_all` shows that the omitted fraction
+tends to zero. The theorem does not cover every polynomial circuit.
+
+**Which sets of frequencies suffice.** For a real function f of n
+bits let Z contain the frequencies whose Walsh coefficients are
+nonzero. It suffices that, for some set I of at least r coordinates,
+the restriction of Z to the complement of I is injective. In other
+words, the remaining entries of a frequency determine the entries
+in I. Both I and the reconstruction rule can depend on the view.
+
+[The measurement proof](../FormalProof4FHE/LWE/GSWOneCircularWalshProductMeasurements.lean)
+chooses a maximal set of coordinates on which the parity map is
+injective. Its size is at most the number of answers. For every
+other coordinate there is a period of f flipping it and changing
+only coordinates in the maximal set besides it. All frequencies
+in Z have sign one on that period. This determines the omitted
+coordinate.
+
+**Why the choice can depend on the view.** In the
+[projection comparison](../FormalProof4FHE/LWE/GSWOneCircularWalshProductOffset.lean),
+T is a table of n independent uniform elements of the image group
+G. The joint test J(T,z,s) receives T, a reported sum z and a
+binary secret s. Compare z uniform with z equal to the sum of the
+rows selected by s plus the low h bits of a fresh group element.
+The low bits are an auxiliary offset in the proof. This comparison
+concerns the difference of the two means. The offset cancels every
+character of G of order at most t = 2ʰ, since G has exponent a
+power of two.
+
+For any remaining character χ, the squared magnitudes of the
+[Walsh coefficients](../FormalProof4FHE/LWE/GSWOneCircularWalshProductSpectrum.lean)
+of the character evaluated on the subset sum form a product law.
+At row i the probability of bit a is
+
+    pᵢ(a) = |1 + (−1)ᵃ χ(Tᵢ)|² / 4.
+
+For f = J(T,z,·) bounded by one, Cauchy–Schwarz bounds its squared
+correlation by the mass of Z under this law. By
+[injectivity](../FormalProof4FHE/LWE/GSWOneCircularWalshProductGraph.lean)
+this is at most the product of Mᵢ = maxₐ pᵢ(a) over I. To take
+account of a choice of I depending on T and z, bound the t-th power
+of that product simultaneously for every admissible I by
+
+    8^(−r) ∏ᵢ (1 + 8 Mᵢᵗ).
+
+Each outcome has [moment](../FormalProof4FHE/LWE/GSWOneCircularWalshProductCoin.lean)
+E pᵢ(a)ᵗ = binom(2t,t) / 4ᵗ by character orthogonality. Hence
+[the common bound](../FormalProof4FHE/LWE/GSWOneCircularWalshProductMoment.lean)
+has expectation at most 2^(−r) if (16b)² ≤ t and n ≤ br for a
+positive integer b. For |G| = 2ᵍ and 2t(g+k) ≤ r, summing over
+characters costs at most 2^(−k).
+
+[The parameters](../FormalProof4FHE/LWE/GSWOneCircularWalshProductRate.lean)
+take y = ⌊√k⌋+1, b = ⌊y/128⌋, h = 2(⌊log₂ y⌋−2) and r = 600y⁹
+for large k. They also satisfy the existing noise requirement for
+the offset. [The transfer](../FormalProof4FHE/LWE/GSWOneCircularWalshProductFamily.lean)
+first uses ordinary binary LWE at each fixed secret. Then the
+statistical bound applies to the mean over secrets. Repacking
+the orientations shifts the input by XOR and preserves the Walsh
+support. This gives the result for the original real and zero keys.
 
 ### Rank across orientations of the stored key
 
