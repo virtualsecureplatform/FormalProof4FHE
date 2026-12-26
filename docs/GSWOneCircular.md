@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Average response rank within row permutations](#average-response-rank-within-row-permutations)
+allows a separate response space for each multiset of projected
+mask rows and each reported sum. Only the average rank enters
+the bound.
+
 [A shrinking band for the original stored observer](#a-shrinking-band-for-the-original-stored-observer)
 reduces the remaining security condition to Walsh coefficients
 with nth roots tending to exp(1/2)/2. Here n is the number of
@@ -19982,6 +19987,54 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Average response rank within row permutations
+
+[PermutationSpan.by_response](../FormalProof4FHE/LWE/GSWOneCircularPermutationSpanSecurity.lean)
+uses binary LWE at any d bounded by the native dimension.
+Let J(T,z,s) be the conditional acceptance probability in
+[the projected comparison](#choosing-a-compatible-secret-after-reporting-the-projection).
+As usual n is the number of secret bits and g is the bit
+length of z.
+
+Fix a partition of the n positions into blocks of sizes mᵢ.
+At each T,z form a real matrix with rows indexed by permutations
+π preserving the blocks and columns indexed by secrets s.
+The entry is J(T∘π,z,s). Let R be its rank averaged over uniform
+T,z. The row space may vary freely between these matrices.
+The sufficient condition is
+
+    R · ∏ᵢ (mᵢ + 1)^4 · 2^(g+2k) ≤ 2^n.
+
+In particular one block costs just (n+1)^4. The partition
+can depend on the observer and on k. The test can read the
+entire fresh stored key including same-key public rows.
+
+**Finite inequality.** For any response bounded by one, the
+squared difference in the projection experiment is at most
+R · ∏ᵢ (mᵢ+1)^4 · 2^g / 2^n. The proof allows any independent
+additive offset on the sum. First take offset zero and write
+u = (T,z). Use the centered weight
+
+    wᵤ(s) = 2^g · 1[Tᵀs = z] − 1.
+
+[Project onto the row space](../FormalProof4FHE/LWE/GSWOneCircularPermutationSpanRank.lean)
+at u. For a second input v, average the squared norm of
+the projection of wᵥ over block permutations of v and divide
+by the rank at u, using zero at rank zero. This gives a
+nonnegative matrix B(u,v). The [subset sum estimate](../FormalProof4FHE/LWE/GSWOneCircularPermutationSpanDensity.lean)
+bounds each row mean by 2^g.
+
+[Expanding the square](../FormalProof4FHE/LWE/GSWOneCircularPermutationSpanAverage.lean)
+leaves a product of two weights. After averaging, each pair
+of secrets matters only through the four counts of 00, 01,
+10 and 11 in each block. Thus B has rank at most ∏ᵢ (mᵢ+1)^4.
+[The column selection inequality](../FormalProof4FHE/LWE/GSWOneCircularPermutationSpanSelection.lean)
+bounds the diagonal mean by this rank times the maximum row
+mean. Cauchy–Schwarz restores the average rank R.
+
+The argument gives a sufficient condition. No bound on R
+for general polynomial-size observers is established here.
 
 ### A shrinking band for the original stored observer
 

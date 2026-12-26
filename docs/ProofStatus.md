@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Average response rank within row permutations](GSWOneCircular.md#average-response-rank-within-row-permutations)
+allows a different response space at each target and each
+multiset of projection rows within a partition. It suffices
+to bound the average of their ranks.
+
 [A shrinking band for the original stored observer](GSWOneCircular.md#a-shrinking-band-for-the-original-stored-observer)
 gives an equivalent fresh-key goal under binary-secret LWE.
 The averaged response can be restricted to Walsh coefficients

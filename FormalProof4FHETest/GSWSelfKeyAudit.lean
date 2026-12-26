@@ -2458,6 +2458,11 @@ import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyLimit
 import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyMoments
 import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyPolynomials
+import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanAverage
+import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanDensity
+import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanRank
+import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanSelection
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15860,6 +15865,45 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.rise
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.fall
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.curve_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.energy_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.average_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.average_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.average_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.mass_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.zero_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.scaled_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.scaled_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.split_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.weight_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.lin_inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.lin_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.act_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.act_weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.pair_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.lookup_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.bias_insert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.bias_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.orbitMean_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.orbit_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.orbit_sqrt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.average_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.add_target_aux
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.shift_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.shift_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.contrast_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.compare_native
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.by_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.scaled_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.scaled_self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.diagonal_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.code_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.cell_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.same_code
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
