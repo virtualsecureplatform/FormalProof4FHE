@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A shrinking band for the original stored observer](#a-shrinking-band-for-the-original-stored-observer)
+reduces the remaining security condition to Walsh coefficients
+with nth roots tending to exp(1/2)/2. Here n is the number of
+secret bits. The test still ranges over all polynomial-size
+observers.
+
 [Orientation summaries with a separate rank bound for each batch](#orientation-summaries-with-a-separate-rank-bound-for-each-batch)
 permits half the orientation length in summary bits when the
 summary is chosen from data invariant under changing the low
@@ -19976,6 +19982,57 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A shrinking band for the original stored observer
+
+[OrientationEntropy.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyEquivalence.lean)
+uses `Hard d` for any d bounded by the native dimension. Let n be
+the number of secret bits and J(T,z,s) the usual conditional
+response of the restored observer, including the average over the
+pivot bits. For each projection T and target z separately, take
+the Walsh expansion of J(T,z,·) and retain the coefficients a
+satisfying
+
+    (exp(1/2)/2 · exp(−22/m))^n < |a| < (exp(1/2)/2 · exp(22/m))^n.
+
+Here m = 16 · 2^price, using the same dimension-dependent price
+as the low-digit projection. Theorem `growth` gives
+(k+1)^3 < (256m)^4 eventually, so both endpoints for the nth
+root of |a| tend to exp(1/2)/2. The width shrinks on the
+logarithmic scale **per bit**.
+
+Form the same difference of compatible and independent averages,
+using the retained Walsh polynomial. Take the absolute value.
+Theorem `finite` bounds the change from the full projection
+difference by 2^(−k) for every observer once the parameters fit.
+Theorem `close` gives a negligible difference from the **original**
+advantage under the LWE assumption for polynomial-size observers.
+Only the original observer has a circuit-size requirement.
+Negligibility of the retained difference for every such observer
+is the remaining condition.
+
+**Why this center occurs.** For a character surviving the low-digit
+average, the squared Walsh amplitudes form a product distribution.
+Each coordinate has two probabilities p. The sum of −p log p over
+the two choices, averaged over the row of T, is within 2/(m+1)
+of the [finite sum](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyCenter.lean)
+
+    H_m = 2 Σ_{j=1}^m (c_j − c_{j+1}) / j,    c_j = binom(2j,j)/4^j.
+
+This uses exact character moments and a weighted remainder estimate
+valid at p = 0. The [polynomial comparison](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyPolynomials.lean)
+gives [H_m ≤ 2 log 2 − 1 ≤ H_m + 1/(m+1)](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyLimit.lean).
+All logarithms here are natural. Taking half the negative limiting
+entropy and exponentiating gives the amplitude base exp(1/2)/2.
+
+[Exponential moments](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyMoments.lean)
+bound the mass outside the typical range of the product
+distribution. Within that range, each omitted coefficient is
+either much smaller or much larger than the corresponding
+character amplitude. [The two cases](../FormalProof4FHE/LWE/GSWOneCircularOrientationEntropyBand.lean)
+are controlled by the squared amplitudes and the squared
+coefficients, respectively. Each has total mass at most one.
+The error estimate allows the response to depend on all of T.
 
 ### Orientation summaries with a separate rank bound for each batch
 

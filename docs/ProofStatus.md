@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A shrinking band for the original stored observer](GSWOneCircular.md#a-shrinking-band-for-the-original-stored-observer)
+gives an equivalent fresh-key goal under binary-secret LWE.
+The averaged response can be restricted to Walsh coefficients
+whose nth roots lie in an interval shrinking to exp(1/2)/2.
+The contribution in that interval remains open.
+
 [Orientation summaries with a separate rank bound for each batch](GSWOneCircular.md#orientation-summaries-with-a-separate-rank-bound-for-each-batch)
 adds a rank test on each batch separately. A summary of the
 orientations may depend on all the public samples and selected

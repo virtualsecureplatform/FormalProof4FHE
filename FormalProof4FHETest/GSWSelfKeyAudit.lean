@@ -2452,6 +2452,12 @@ import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumMoments
 import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumThreshold
 import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumViews
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyBand
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyCenter
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyEquivalence
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyLimit
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyMoments
+import FormalProof4FHE.LWE.GSWOneCircularOrientationEntropyPolynomials
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15787,6 +15793,73 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.common
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.prepared_column
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.public_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.penalty_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.omitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.mean_sqrt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.tail_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.derivative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.truncate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.truncated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.entropy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.terms_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.terms_tendsto
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.shrinking
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.combined_deriv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.combined_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.combined_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.limit_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.limit_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.amplitude_base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.inside_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.suppress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.mgf
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.two_terms
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.moment_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.amplitude
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.momentN_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.product_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.step_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.tilted_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.tilted_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.excess_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.central_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.central_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.central_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.central_next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.central_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.height_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.height_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.center_next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.center_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.curve_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.curve_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.logPoly_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.logPoly_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.core_deriv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.curve_deriv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.poly_deriv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.rise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.fall
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationEntropy.curve_range
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
