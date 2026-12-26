@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive access to almost half the control row positions](#adaptive-access-to-almost-half-the-control-row-positions)
+permits the unordered collection of complete control-mask rows,
+every public column and every response. Ask for the row at a
+position or the position of a named row, adaptively. Any fixed
+fraction below half the number of rows is allowed.
+
 [Exponential rank for permutations of the control rows](#exponential-rank-for-permutations-of-the-control-rows)
 bounds the advantage of an observer that may read every order
 bit. The rank condition applies with all responses and all
@@ -20051,6 +20057,50 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive access to almost half the control row positions
+
+[AdaptiveRows.fraction](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveRowsSecurity.lean)
+uses `Hard dimension` and the full existing key. Keep every
+public row in its original order, every response, and the
+unordered collection of all n control-mask rows. A row contains
+the masks at that position across **all** control columns.
+A reader can also ask either kind of question at each step.
+
+* Which row occupies a chosen position?
+* Which position contains a chosen row?
+
+Each query costs one, regardless of the length of a row.
+For each fixed a ≥ 1 the allowed number t satisfies
+2at + n ≤ an. Thus any fixed fraction below one half works.
+The [explicit bound](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveRowsSecurity.lean)
+is n/2 − ⌈√((n/2)(g+2k+3))⌉ where j = 2(⌊√k⌋+1) and
+g = width(j) · dimension(j).
+
+**Representation.** At fixed responses and public masks, give
+the rows arbitrary names, including separate names for equal
+rows. For each array of named rows the [decision tree](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveRowsDegree.lean)
+represents the acceptance probability for all assignments of
+these rows to positions. The tree can depend arbitrarily on
+the named rows. Real leaf values and finite sums of such trees
+are allowed. Only the actual observer has a circuit bound.
+
+**Reason for the threshold.** Expand the tree into terms using
+the locations of at most t names each. In the [averaged rank
+theorem](#exponential-rank-for-permutations-of-the-control-rows)
+align each binary input x to the target s, then average over
+all reorderings preserving s and the chosen pivot. The mean
+of each term depends only on the bits of x at those names.
+To see this, [align two strings](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveRowsAlign.lean)
+agreeing on those bits by a permutation fixing the names and
+the pivot. The two averages agree by reindexing. Input strings
+outside the prescribed level can repeat the response to s.
+
+Extend each local function to the full binary cube. Only Walsh
+characters of weight at most t occur. The existing tail bound
+keeps their count within the exponential rank allowance.
+This gives the query result without requiring efficient trees.
+Unrestricted use of the full order remains open.
 
 ### Exponential rank for permutations of the control rows
 

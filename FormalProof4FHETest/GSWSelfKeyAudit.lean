@@ -2512,6 +2512,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrderRankAverage
 import FormalProof4FHE.LWE.GSWOneCircularOrderRankMatch
 import FormalProof4FHE.LWE.GSWOneCircularOrderRankObservation
 import FormalProof4FHE.LWE.GSWOneCircularOrderRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsAlign
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsDegree
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16363,6 +16366,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderRank.averaged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderRank.simultaneous_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderRank.protocols
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.pinned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.translate_inj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.constant_on
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.expanded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.extend_local
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.table_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.sym_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.admits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.radius_half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.radius
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.missed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.general
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.explicit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.fraction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

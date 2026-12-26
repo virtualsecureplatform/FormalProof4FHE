@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive access to almost half the control row positions](GSWOneCircular.md#adaptive-access-to-almost-half-the-control-row-positions)
+proves security from native binary LWE for adaptive queries of
+any fixed fraction below half the row positions, on top of the
+unordered rows, public samples and responses. The tree for the
+order queries can vary with the unordered data.
+
 [Exponential rank for permutations of the control rows](GSWOneCircular.md#exponential-rank-for-permutations-of-the-control-rows)
 allows an exponential rank bound on the reaction to permuting
 the control-mask rows. The ordering can use different permutations
