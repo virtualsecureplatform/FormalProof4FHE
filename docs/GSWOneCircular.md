@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exponential rank after fixing the bodies](#exponential-rank-after-fixing-the-bodies)
+permits the space of translated mask tests to have exponential
+dimension. The full fresh key is available. Each uniform body
+vector may select a block with its own rank allowance.
+
 [When a binary approximation exists](#when-a-binary-approximation-exists)
 proves that the binary approximation criterion is equivalent to
 full security of the original stored GSW key under `Hard cubic`.
@@ -19778,6 +19783,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exponential rank after fixing the bodies
+
+[AdviceRank.original](../FormalProof4FHE/LWE/GSWOneCircularAdviceRankStored.lean)
+uses the original fresh key and `Hard dimension`. Put
+j = 2(⌊√k⌋+1), n = dimension(k) and
+
+    r = width(j) · dimension(j) + k.
+
+Fix all the bodies b and choose a block T. Let m be the
+[rank of the translated mask tests](#rank-of-the-translated-acceptance-functions)
+for b and T. The condition here is
+
+    2^(n − |T|) m ≤ 2^(n − r).
+
+It suffices that some block satisfies the bound for all but a
+negligible fraction of uniform b. Even the choice of T can depend
+on b. Thus a block of size r+a permits rank 2ᵃ. This changes the
+tradeoff with the earlier polynomial rank bound, which also applies
+to smaller blocks.
+
+**Where the rank is paid.** In the [observer family bound](../FormalProof4FHE/LWE/GSWOneCircularAdviceRankBound.lean),
+each binary secret s selects a separate polynomial-size observer Dₛ.
+Consider the matrix of acceptance probabilities with one row per
+raw batch and one column per s. If its rank is at most the right
+side above, the mean absolute gap between fresh zero encryptions
+and a uniform view is negligible. The choice of Dₛ need not be
+efficient. The proof first uses the ordinary LWE comparison for
+the selected tests. In the compressed model, centering each column
+gives a sum of squares at most 2^(r−k). Only this statistical
+estimate is multiplied by the rank. The resulting mean absolute
+diagonal is at most 2^(−k/2), in addition to the separate costs
+of compression and the uniform comparison.
+
+**From a family to a full key.** Fix a position used to set the
+bodies. Translate the masks to encode the required GSW phase.
+Inside T this uses the same columns as the translated mask
+matrix. Each assignment to the exterior coordinates changes
+the row map and contributes at most one copy of the column space.
+This gives the factor 2^(n − |T|). If ε is the uniform bound for
+the observer families and ρ the exceptional body fraction, the
+finite bound for the original real versus zero advantage is
+n(2ε + ρ).
 
 ### When a binary approximation exists
 

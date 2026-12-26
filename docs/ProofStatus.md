@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exponential rank after fixing the bodies](GSWOneCircular.md#exponential-rank-after-fixing-the-bodies)
+bounds secret-dependent families of stored observers of
+exponential rank. For the original GSW experiment under
+`Hard dimension`, the rank constraint may depend on all
+bodies. The proof leaves unrestricted observers open.
+
 [When a binary approximation exists](GSWOneCircular.md#when-a-binary-approximation-exists)
 shows that negligible mean absolute approximation error on
 independent binary inputs is necessary and sufficient under

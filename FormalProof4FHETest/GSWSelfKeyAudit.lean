@@ -2327,6 +2327,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedBitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalIndependent
 import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalProjection
 import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdviceRankBound
+import FormalProof4FHE.LWE.GSWOneCircularAdviceRankStored
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14605,6 +14607,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.observer_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.project_entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.project_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.read_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.read_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.read_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.zero_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.real_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
