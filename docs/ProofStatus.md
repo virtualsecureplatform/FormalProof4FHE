@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Every mask value with a linear number of unordered pairs per column](GSWOneCircular.md#every-mask-value-with-a-linear-number-of-unordered-pairs-per-column)
+proves statistical security after sorting 39k + 36 pairs
+of mask words per control column. It also allows adaptive
+questions about their order with a larger linear number of pairs.
+This result has no computational assumption.
+
 [The optimal error on a typical permutation orbit](GSWOneCircular.md#the-optimal-error-on-a-typical-permutation-orbit)
 equates the advantage on the original fresh key to the optimal
 joint approximation error on a typical orbit, up to a negligible

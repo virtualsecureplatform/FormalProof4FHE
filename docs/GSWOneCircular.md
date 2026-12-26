@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Every mask value with a linear number of unordered pairs per column](#every-mask-value-with-a-linear-number-of-unordered-pairs-per-column)
+proves statistical security when 39k + 36 disjoint pairs of
+mask words are sorted in each control column. Every response
+and every same-key public row stays intact. With more pairs
+the observer can ask adaptive polynomial questions about order.
+
 [The optimal error on a typical permutation orbit](#the-optimal-error-on-a-typical-permutation-orbit)
 identifies the full advantage up to negligible error with
 the cost of fitting a single randomized low-rank matrix to two
@@ -20003,6 +20009,59 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Every mask value with a linear number of unordered pairs per column
+
+[WordSwap.projected](../FormalProof4FHE/LWE/GSWOneCircularWordSwapRelease.lean)
+proves a statistical real versus zero comparison on the
+original fresh key. In each control column choose 39k + 36
+disjoint pairs of mask positions before sampling. The pairings
+can differ between columns. Give the observer
+
+* all response words and every same-key public row in full,
+* all unpaired mask words in their original positions, and
+* both values of each chosen pair in sorted order.
+
+The observer can process these data without a circuit bound.
+Theorem `complete` proves exact recovery of the input given
+one additional order bit for each pair. Ties have tag zero.
+
+**Adaptive questions.** For any fixed degree r, the
+[stronger theorem](../FormalProof4FHE/LWE/GSWOneCircularWordSwapSecurity.lean)
+allows depth b trees of questions about the order bits in one
+column. Each question asks whether all equations in a finite
+system of binary polynomial equations of degree at most r hold.
+Allow randomized trees, different at each fixing of the values
+above and the complete ordered masks of **every other** column.
+The observer's acceptance probability must have this
+representation separately for each control column.
+
+The sufficient number of disjoint pairs per column is
+
+    3 (4^(r+1) (2(k+1) + 2b + k + 1) + k).
+
+This is linear in k for b ≤ k+1. Theorems `pairs_le` and
+`available` verify the bound and existence of the pairings.
+
+**Why sorting helps.** With a uniform secret the indicators
+that the two secret bits of a pair differ are independent fair
+bits within each column. The [counting bound](../FormalProof4FHE/LWE/GSWOneCircularWordSwapBatch.lean)
+gives enough such pairs simultaneously except for a negligible
+probability. Orient each chosen pair with the set bit first.
+[Install](../FormalProof4FHE/LWE/GSWOneCircularWordSwapInstall.lean)
+the two words a and a+T in either order. The new T values
+are independent uniform residues. For every fixed choice of
+orders the [joint mask law](../FormalProof4FHE/LWE/GSWOneCircularWordSwapLaw.lean)
+is unchanged. The response changes by the sum of the T values
+selected by the order bits.
+
+Apply the polynomial comparison to this sum. Adding uniform
+digits below the cutoff costs a negligible translation of the
+fresh error. Their probability mass at a single residue is at
+most 2^(−cutoff). The [scaled comparison](../FormalProof4FHE/LWE/GSWOneCircularWordSwapDigits.lean)
+therefore charges just 2(k+1) bits for a response. This yields
+the linear pair count. The proof does not allow unrestricted
+joint use of the original order bits.
 
 ### The optimal error on a typical permutation orbit
 
