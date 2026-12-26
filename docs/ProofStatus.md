@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Concentration of the conditional gap for every observer](GSWOneCircular.md#concentration-of-the-conditional-gap-for-every-observer)
+proves concentration around the actual advantage for every
+polynomial-size observer. It suffices to find enough projection
+values with a small conditional gap. The size of this gap in
+general remains open.
+
 [Choosing a compatible secret after reporting the projection](GSWOneCircular.md#choosing-a-compatible-secret-after-reporting-the-projection)
 allows a public matrix and target to be fixed first in both
 branches. It gives a sufficient estimate at compatible secrets

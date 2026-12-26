@@ -2431,6 +2431,11 @@ import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualTail
 import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsEstimate
 import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsWeight
+import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationCriterion
+import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationDistance
+import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationMatrix
+import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationScores
+import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationTransfer
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15556,6 +15561,53 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.absolute
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.residual
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.distance_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.typical_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.typical_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.from_proportion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.most
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.typical_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.actual_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.matching_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.prior_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.sub_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.distance_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.right
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.fixed_matrix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.transpose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.trial_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.pair_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.extra_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.doubled_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.small_root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.change_order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.mass_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.probability
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.score_sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.planted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.matching
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.prior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.noise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

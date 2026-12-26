@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Concentration of the conditional gap for every observer](#concentration-of-the-conditional-gap-for-every-observer)
+proves that the gap at a typical fixed projection is close to
+the full fresh-key advantage. At each inverse-polynomial precision
+it suffices to bound the gap on an inverse-polynomial fraction
+of the projection values.
+
 [Choosing a compatible secret after reporting the projection](#choosing-a-compatible-secret-after-reporting-the-projection)
 shares an independent uniform matrix and reported value between
 the two experiments. It allows a protocol for the conditional
@@ -19954,6 +19960,57 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Concentration of the conditional gap for every observer
+
+[ProjectionConcentration.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularProjectionConcentrationCriterion.lean)
+uses the [conditional comparison](#choosing-a-compatible-secret-after-reporting-the-projection)
+for the complete fresh key. Fix any binary LWE dimension d
+bounded by the native dimension and assume `Hard d`. For an
+original polynomial-size observer D, let Δ(T,z) be the difference
+of its two conditional scores at the uniform matrix T and reported
+group element z. Write A for its real versus zero advantage.
+
+[Theorem `distance_small`](../FormalProof4FHE/LWE/GSWOneCircularProjectionConcentrationDistance.lean)
+proves that
+
+    E_{T,z} | A − |Δ(T,z)| |
+
+is negligible. There is no communication restriction in this
+statement. In particular, if the difference is large at typical
+projections, cancellation across projections cannot establish
+security. The proof also bounds the mean absolute deviation of
+the signed difference about a common center.
+
+**Equivalent criterion.** For each observer D and each natural
+number a, it suffices to find a polynomial B such that eventually
+
+    B(k) · Pr_{T,z}[ |Δ(T,z)| ≤ 1/k^(a+1) ] ≥ 1.
+
+This follows by bounding A by the threshold plus B(k) times the
+mean distance. Conversely, security makes the mean absolute gap
+negligible, so B = 2 eventually works for each a.
+Neither the criterion nor the concentration bound supplies the
+required fraction for arbitrary observers.
+
+**Why the absolute value can go inside.** In the
+[binary LWE comparison](../FormalProof4FHE/LWE/GSWOneCircularProjectionConcentrationMatrix.lean),
+use a fresh second trial with the same public matrix. Its secret
+and errors are independent of the challenge. Two ordinary LWE
+tests on the conjunction of the trials bound the second moment
+of the conditional score difference by twice the LWE error.
+Summing the square-root bound over all columns preserves
+negligibility. The second trial is computed from the public
+matrix, with the gate costs included.
+
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularProjectionConcentrationTransfer.lean)
+holds with a secret and a low-digit seed fixed in advance.
+[The score estimates](../FormalProof4FHE/LWE/GSWOneCircularProjectionConcentrationScores.lean)
+then compare the conditional score to the original shifted-key
+score for that secret on a matching projection, and to the
+uniform-key score on an independent projection. Finally, the
+counting estimate controls the conditional average of the
+fixed-secret scores, including the cost of empty sets.
 
 ### Choosing a compatible secret after reporting the projection
 
