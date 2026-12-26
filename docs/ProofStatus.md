@@ -13,6 +13,662 @@ solution with probability at most 2⁻ᵏ, while the planted matrix has
 one with overwhelming probability. Security from binary LWE alone
 remains open.
 
+[Reusing a generated key for arbitrary NAND circuits](GSWOneCircular.md#reusing-a-generated-key-for-arbitrary-nand-circuits)
+proves probability-one correctness for the operational sampler
+and public evaluator, eventually in k. One generated key works on
+all circuits and inputs at once. For the full stored key,
+`Operational.native_family` and `Operational.interval_family` give
+security through degrees 12 and 14 under `Hard dimension`.
+`Operational.cubic_family` gives degree 13 under `Hard cubic`.
+The all-degrees security statement remains open.
+
+[Simultaneous shifts of selected GSW controls](GSWOneCircular.md#simultaneous-shifts-of-selected-gsw-controls)
+transfers the paired-mask proof to tests of the original fresh GSW
+key. It gives an explicit invariance condition involving only
+off-diagonal product masks and a larger range under `Hard dimension`.
+Security for all polynomial-size tests remains open.
+
+[One secret and transposed public masks](GSWOneCircular.md#one-secret-and-transposed-public-masks)
+proves that both vectors of responses look uniform under `Hard cubic`
+when the two public interior masks are transposes and the secret
+is shared. The extension to the original GSW key still needs a
+short label for the effect of its gadget translation.
+
+[Returning to the uniform paired masks](GSWOneCircular.md#returning-to-the-uniform-paired-masks)
+shows how to apply the two-factor compression to the original
+paired mask distribution. The finite bound uses ordinary binary
+LWE for two sample lengths, plus a statistical term that requires
+a short label for the effect of the translation.
+
+[Separating the secrets in compressed masks](GSWOneCircular.md#separating-the-secrets-in-compressed-masks)
+bounds a change to independent secrets for the entire paired
+transcript on compressed masks. The proof includes the public masks,
+the top responses, both error matrices and both response vectors.
+Its label condition applies to the effect of the translation.
+
+[Shared secret with a choice of response blocks](GSWOneCircular.md#shared-secret-with-a-choice-of-response-blocks)
+proves security under binary LWE in dimension d for a choice of
+response blocks in the paired experiment. The unrestricted comparison
+remains equivalent to the original claim for converted observers,
+assuming native binary LWE.
+
+[One fresh sample given only linear LWE hints](GSWOneCircular.md#one-fresh-sample-given-only-linear-lwe-hints)
+gives an equivalence for a public conversion followed by stored-key
+observers. All prior responses are linear LWE samples with public
+masks. Two sets of masks share transposed entries. The fresh challenge
+has a new independent mask. The split-key version is proved under
+`Hard dimension`. The same-secret version remains open.
+
+[Chosen messages under the generated key](GSWOneCircular.md#chosen-messages-under-the-generated-key)
+proves negligible winning bias in `GSWMasking.operationalGame`
+with the same degree limits and assumptions. The adversary may use
+the full stored key to select its messages. The proof also accounts
+for the selector sums computed by the public encryption code.
+
+[Local preprocessing of the stored key](GSWOneCircular.md#local-preprocessing-of-the-stored-key)
+extends all three degree bounds to circuits with additional signals.
+Each signal may use arbitrary polynomial computation on the public
+key, all bodies and one row for one product pair. The final gates
+retain their stated degree limits.
+
+[Adaptive real comparisons on the stored key](GSWOneCircular.md#adaptive-real-comparisons-on-the-stored-key)
+gives a bound without a computational assumption for c(k+1)⁴ adaptive
+comparisons at any fixed c. The inputs may be sums over whole mask
+rows, sums over whole mask columns, or arbitrary functions on two
+halves of the mask. The observer can read every response in each case.
+
+[Approximating tests on uniformly random public inputs](GSWOneCircular.md#approximating-tests-on-uniformly-random-public-inputs)
+allows exceptional public inputs and approximation error on each digit
+of a mask column. On all controls this gives an unconditional full-key
+bound. Under `Hard dimension`, the condition on a block of internal
+products suffices for a polynomial-size observer.
+
+[A total budget for adaptive queries on accepting paths](GSWOneCircular.md#a-total-budget-for-adaptive-queries-on-accepting-paths)
+permits concentrated and adaptive use of product masks under
+`Hard dimension`. On accepting paths it charges request and reply
+bits in total. The decision and each indicator of an expensive
+pair need polynomial gate bounds. The available total grows almost
+as (k+1)¹⁵ at the reusable interval radius.
+
+[Adaptive column queries with unrestricted internal memory](GSWOneCircular.md#adaptive-column-queries-with-unrestricted-internal-memory)
+removes the memory bound when access to each required column uses
+a bounded exchange of messages. At most n−2k bits per column suffice
+if only the querying party receives all responses. The comparison
+with every control charged is unconditional.
+
+[Different protocols and blocks for parts of an observer](GSWOneCircular.md#different-protocols-and-blocks-for-parts-of-an-observer)
+proves the full-key comparison under `Hard dimension` for signed sums
+of tests with different blocks. Each product digit can use either
+endpoint row or the response vector. Tests with bounded visits need
+the bound only inside their selected block.
+
+[Adaptive access to whole mask columns](GSWOneCircular.md#adaptive-access-to-whole-mask-columns)
+proves unconditional security for adaptive finite-state observers.
+The observer can read whole mask columns and use every response.
+With w bits of state and at most v visits per control column,
+v w + (k+1)² ≤ (k+1)⁵ suffices.
+
+[Public responses and one private mask row](GSWOneCircular.md#public-responses-and-one-private-mask-row)
+gives an unconditional full-key theorem for protocols with at most
+n−2k bits of interaction across a mask row and a binary column update.
+The protocol knows all responses. A second version bounds the real
+rank of the same tables. Both allow arbitrary independent identically
+distributed noise and include the original fresh distribution.
+
+[Communication on one digit of one mask column](GSWOneCircular.md#communication-on-one-digit-of-one-mask-column)
+proves security of the original full fresh key under `Hard dimension`
+for tests admitting low rank or at most n−2k bits of interaction on
+each relevant mask digit. The base matrix is shared. The test still
+has a polynomial gate bound.
+
+[Adaptive access to the original stored bits](GSWOneCircular.md#adaptive-access-to-the-original-stored-bits)
+proves security under `Hard dimension` with a subpolynomial number
+of selected raw bits left unread. The theorem uses the reusable
+interval law and allows any polynomial gate budget.
+
+[One subpolynomial omission at the reusable interval radius](GSWOneCircular.md#one-subpolynomial-omission-at-the-reusable-interval-radius)
+proves security under `Hard dimension` for a single projection
+missing a subpolynomial number of bits, and for the entire key
+through degree fourteen. Both results use the existing wider
+`IntervalCover.noise` distribution with reusable NAND correctness.
+
+[Joint measurements of all mask columns](GSWOneCircular.md#joint-measurements-of-all-mask-columns)
+allows response-dependent additive measurements mixing all mask
+columns under `Hard dimension`. Public masks are unrestricted and
+the extra measurement budget eventually exceeds n²/4 bits.
+
+[Full fresh keys for circuits through degree thirteen](GSWOneCircular.md#full-fresh-keys-for-circuits-through-degree-thirteen)
+proves negligible advantage on the full unmodified key
+for any fixed multiple of (k+1)¹³ gates under `Hard cubic`.
+The degree restriction remains.
+
+[Fewer response bits under cubic binary LWE](GSWOneCircular.md#fewer-response-bits-under-cubic-binary-lwe)
+reduces the hidden response data to 2(2⌊√k⌋+3)³ bits
+under `Hard cubic`, with a bound inside every set of
+completions of a projected response.
+
+[One missing bit per chosen GSW control](GSWOneCircular.md#one-missing-bit-per-chosen-gsw-control)
+proves security for the projected view with all masks
+and public rows. Exactly 2D bits complete the key.
+The projection changes the internal product responses
+using those same bits. Full disclosure remains open.
+
+[Shorter intervals for internal products](GSWOneCircular.md#shorter-intervals-for-internal-products)
+reduces the omitted interval to ⌊(log₂ t)/2⌋ + 3 bits
+per pair in a block of t secret positions. All masks,
+relative words and public rows remain visible.
+
+[Choosing among approximations by a second moment](GSWOneCircular.md#choosing-among-approximations-by-a-second-moment)
+transfers a weighted approximation of the conditional
+response test to the stored key when the second moment
+of the weights fits the number of available labels.
+
+[One top bit anywhere in the original key](GSWOneCircular.md#one-top-bit-anywhere-in-the-original-key)
+shows that changing the most significant bit in any one
+fixed mask or response word gives an equivalent game under
+`Hard dimension`. Indistinguishability remains open.
+
+[One hidden pair on a genuine key](GSWOneCircular.md#one-hidden-pair-on-a-genuine-key)
+gives an equivalent test on one hidden pair under
+`Hard dimension`. The independent product subtraction used
+to get this equivalence is secure under that assumption.
+
+[High bits and nonlinear summaries on a reserved block](GSWOneCircular.md#high-bits-and-nonlinear-summaries-on-a-reserved-block)
+confines all omissions to a reserved block under
+`Hard dimension`. A logarithmic interval per internal pair
+restores every original word.
+
+[An average bound for nonlinear summaries](GSWOneCircular.md#an-average-bound-for-nonlinear-summaries)
+permits a variable number of nonlinear summaries under
+`Hard dimension`. Their mean count over the uniform base
+body may be a polynomial times 2^(|T|−r).
+
+[Nonlinear summaries of every response together](GSWOneCircular.md#nonlinear-summaries-of-every-response-together)
+adds any n−r bits computed from the complete response vector
+to all masks, public rows and exposed words under
+`Hard dimension`. The reduction can choose a separate hint
+at each fixed response vector.
+
+[A logarithmic omission for the entire batch](GSWOneCircular.md#a-logarithmic-omission-for-the-entire-batch)
+reduces the omitted interval above each gadget bit to
+⌊log₂ M⌋+1 bits under `Hard cubic`, where M counts the columns
+of the full batch.
+
+[Lists of responses at a fixed body](GSWOneCircular.md#lists-of-responses-at-a-fixed-body)
+proves security under `Hard cubic` when a polynomial number of
+candidate bodies on average suffices to represent the observer
+after the remaining correction.
+
+[A short omitted interval above each gadget bit](GSWOneCircular.md#a-short-omitted-interval-above-each-gadget-bit)
+also allows high response bits under `Hard cubic`. The proved
+observation leaves a short interval just above each gadget bit
+unavailable. One such interval per unordered pair suffices to
+reconstruct the entire view.
+
+[Simultaneous access through the gadget bit at every level](GSWOneCircular.md#simultaneous-access-through-the-gadget-bit-at-every-level)
+proves the genuine comparison under `Hard cubic` for observers
+using all masks, the public and affine rows and the response bits
+up to and including every gadget bit. The unproved change for
+unrestricted circuits is a signed correction shared across levels.
+
+[All pairs at the highest gadget level](GSWOneCircular.md#all-pairs-at-the-highest-gadget-level)
+covers the top level for all ordered pairs simultaneously under
+`Hard cubic`. The GSW secret dimension, masks and error law are
+unchanged. Lower levels for distinct pairs still require a proof.
+
+[Denser coverage at the top gadget weight](GSWOneCircular.md#denser-coverage-at-the-top-gadget-weight)
+uses the distance estimate with O(log² n) groups. The observer
+can use all masks and same-key public rows together with all
+the top gadget responses within each group. The full game with all
+pairs at every level remains open.
+
+[Fresh LWE with a distance condition on labels](GSWOneCircular.md#fresh-lwe-with-a-distance-condition-on-labels)
+proves a label bound based on the distribution of pairwise
+distances, with no separate bound on the number of labels.
+This includes the original same-key public rows. Using the bound
+for the whole unmodified quadratic signal remains open.
+
+[Binary projections and pairwise distances](GSWOneCircular.md#binary-projections-and-pairwise-distances)
+gives a second-moment bound for a binary projection. Its
+multiplier depends on distances between two draws from the
+secret distribution. The bound by itself does not settle
+the quadratic shifts.
+
+[Parity coordinates at the top gadget weight](GSWOneCircular.md#parity-coordinates-at-the-top-gadget-weight)
+adds a secure projection of the original fresh key. It retains
+every public response and every mask. It can keep the largest
+weight within a group even when both secret bits are unknown.
+
+[Ordinary rounded responses under binary LWE](GSWOneCircular.md#ordinary-rounded-responses-under-binary-lwe)
+proves the ordinary rounded comparison for all polynomial-size
+tests under native binary LWE. The unresolved decision experiment
+adds the actual quadratic signal before rounding, on the same
+masks and with the same secret in both branches.
+
+[Decision security with deterministic rounding](GSWOneCircular.md#decision-security-with-deterministic-rounding)
+gives a two-way reduction under `Hard dimension` to distinguishing
+deterministically rounded quadratic responses from uniform grid
+values. Each direction covers every polynomial-size decision test.
+The quadratic case of that comparison remains open.
+
+[A common block list for adaptive observers](GSWOneCircular.md#a-common-block-list-for-adaptive-observers)
+proves the real versus zero comparison for adaptive randomized
+observers that typically read almost every mask row for few pairs.
+The proof chooses its own list of blocks, checks membership with
+polynomially many gates and charges exceptions on ideal inputs.
+
+[Choosing a block from adaptive mask reads](GSWOneCircular.md#choosing-a-block-from-adaptive-mask-reads)
+proves the fresh-key comparison under `Hard dimension` for
+polynomial deterministic observers with efficient tests for mask
+reads and the chosen block. The list of blocks must have polynomial
+length and work with overwhelming probability on the ideal input.
+
+[A larger gate bound under native binary LWE](GSWOneCircular.md#a-larger-gate-bound-under-native-binary-lwe)
+proves the full fresh-key comparison under `Hard dimension` for
+any fixed constant times (k+1)¹² gates, and up to the explicit
+cutoff ⌊√k/486⌋(k+1)¹² with strict inequality. The general
+polynomial-size case remains open.
+
+[Exact uniformity when one secret bit differs](GSWOneCircular.md#exact-uniformity-when-one-secret-bit-differs)
+proves that the projected observation is exactly uniform for any
+distinct pair of keys. This identifies the precise collision term
+and reduces the original comparison to changing one designated bit
+of the second key. Hiding that change remains open.
+
+[The fresh GSW comparison from linear LWE responses](GSWOneCircular.md#the-fresh-gsw-comparison-from-linear-lwe-responses)
+relates the full fresh GSW game to two public linear batches with
+transposed masks. Under binary LWE the advantages agree up to
+negligible error for the converted observers. The shared-secret
+comparison remains open.
+
+[Two public LWE masks with transposed entries](GSWOneCircular.md#two-public-lwe-masks-with-transposed-entries)
+proves a joint comparison to uniform responses for
+polynomial-size circuits with two independent binary secrets.
+The two public matrices share transposed entries up to a
+fixed translation. Their joint mask law is unchanged.
+
+[More ordinary samples at intermediate noise](GSWOneCircular.md#more-ordinary-samples-at-intermediate-noise)
+derives a polynomial number of ordinary binary LWE samples
+under the original assumption by mixing columns and adding
+interval errors. The bound permits polynomially many choices
+of the test indexed by the secret.
+
+[Two linear responses with transposed masks](GSWOneCircular.md#two-linear-responses-with-transposed-masks)
+expresses the full problem as key reuse across two linear
+responses. The independent-key case follows from binary LWE.
+With one unmatched pad row hidden the difference is exactly
+uniform. Proving the key reuse step remains open.
+
+[Preprocessing the stored bits before polynomial tests](GSWOneCircular.md#preprocessing-the-stored-bits-before-polynomial-tests)
+proves the full stored comparison for a polynomial number
+of bounded-depth Boolean formulas followed by a randomized
+tree of systems of binary polynomial equations. This result
+uses no computational assumption. General polynomial-size
+circuits remain open.
+
+[Unconditional security for systems of polynomial equations](GSWOneCircular.md#unconditional-security-for-systems-of-polynomial-equations)
+handles the unchanged fresh key and public rows for adaptive
+randomized observers testing entire systems of binary polynomial
+equations. Fixed degree permits depth proportional to the number
+of secret bits. A growing degree also works with smaller depth.
+This restricted result uses no LWE assumption.
+
+[Choosing a secret after a uniform projection](GSWOneCircular.md#choosing-a-secret-after-a-uniform-projection)
+reverses the sampling order using a second-moment bound.
+With the same uniform C and the same row of H, the two
+branches use uniform nonzero secrets satisfying sᵀC = e₀ᵀ
+or sᵀC = e₁ᵀ. Hiding the choice in the complete stamp
+of s is still required.
+
+[Two fixed rows for the compressed responses](GSWOneCircular.md#two-fixed-rows-for-the-compressed-responses)
+gives an equivalent game with the projection of each
+nonzero secret fixed to the first basis vector. Row 1
+gives a pseudorandom stored view under binary LWE. The
+remaining comparison uses row 0 with exactly the same masks.
+
+[The whole view with one projection bit changed](GSWOneCircular.md#the-whole-view-with-one-projection-bit-changed)
+proves a statistical bound of 2(D+1)2⁻ᴰ at every fixed
+secret for a changed projection versus an independent label.
+Here D is the reduced dimension. The resulting one-bit comparison
+uses the original decision observer. The case of the unchanged
+true projection remains open.
+
+[Changing one low bit in the projection](GSWOneCircular.md#changing-one-low-bit-in-the-projection)
+shows that flipping a single chosen low bit of the reduced
+linear image suffices for the squared response bound. Under
+binary LWE the unrestricted theorem is equivalent to showing
+that the same bound holds with that bit restored.
+
+[An averaged diagonal equivalent to circular security](GSWOneCircular.md#an-averaged-diagonal-equivalent-to-circular-security)
+makes the full original decision game equivalent to a
+mean-square estimate under binary-secret LWE. The estimate
+is proved with a fresh independent label. The missing step is
+to keep that estimate when the projection chooses the label
+using the same secret as the GSW stamp.
+
+[One mask column against the rest of the key](GSWOneCircular.md#one-mask-column-against-the-rest-of-the-key)
+gives a two-party sufficient condition directly on the observer
+of the stored key, without changing its inputs. For every choice
+of a mask column, interaction with the rest of the key may use
+n − g − k − 2 bits, where g = O(k^(7/2)). The theorem does
+not cover unrestricted polynomial-size observers.
+
+[Questions after seeing the normalized key](GSWOneCircular.md#questions-after-seeing-the-normalized-key)
+allows a linear-size question and a reply of n − o(n) bits.
+The normalized key is still available for the final decision.
+The two parties can also exchange messages in either order
+within a bound on each path. This is a restricted observer result
+for the original fresh key under binary LWE.
+
+[Disclosing nearly all orientation bits](GSWOneCircular.md#disclosing-nearly-all-orientation-bits)
+proves the original comparison for observers of the normalized
+key with an arbitrary summary of the orientation bits at an
+explicit rate approaching one. Alternatively one may retain
+all but O(√n) orientations, plus any polynomial-range label.
+The full joint comparison remains open.
+
+[Separating one low bit per selected control](GSWOneCircular.md#separating-one-low-bit-per-selected-control)
+proves security after a reversible transformation of the original
+fresh key and withholding O(√n) bits. Any polynomial-range label
+of the withheld bits may be retained. Replacing the full vector by
+independent fair bits is equivalent to the original open goal under
+binary LWE.
+
+[One parity bit with the full key](GSWOneCircular.md#one-parity-bit-with-the-full-key)
+isolates an equivalent single-bit game on the genuine stored
+key. The selector may be uniform or any fixed nonempty subset.
+The comparison is proved for zero messages under binary LWE.
+Its extension to all self-key controls remains open.
+
+[Unconditional security for bounded depth](GSWOneCircular.md#unconditional-security-for-bounded-depth)
+proves the original game for randomized AC⁰ observers without
+a computational assumption. The proof allows arbitrary processing
+of the public rows and even secret-dependent observers under a
+local condition on control masks. General circuits remain open.
+
+[The highest bit of the first public response](GSWOneCircular.md#the-highest-bit-of-the-first-public-response)
+gives a full equivalence for every polynomial-size stored test
+under binary LWE. One branch adds q/2 to the first public response.
+The entire remaining key is genuine. Proving security of this
+one-bit game from binary LWE remains open.
+
+[One fixed public response with every control retained](GSWOneCircular.md#one-fixed-public-response-with-every-control-retained)
+reduces circular security to hiding one fixed public response
+on the original stored key. The proof works for every choice of
+public row. Security of that response in the presence of all
+the genuine self-key controls remains open.
+
+[Quadratic hints on a graph with a small vertex cover](GSWOneCircular.md#quadratic-hints-on-a-graph-with-a-small-vertex-cover)
+uses the actual binary LWE parameters at a smaller index. The
+fresh challenge is secure with genuine products on any graph
+with a logarithmic vertex cover. Keeping every product remains
+an equivalent open condition for the derived stored tests.
+
+[One ordinary equation with quadratic hints](GSWOneCircular.md#one-ordinary-equation-with-quadratic-hints)
+reduces the complete stored comparison to one fresh ordinary LWE
+sample with one shifted equation for every other unordered pair.
+The challenge position is uniform and public. Removing these
+same-secret hints is still open.
+
+[A quadratic table on linearly many bits](GSWOneCircular.md#a-quadratic-table-on-linearly-many-bits)
+gives an equivalent comparison for the original polynomial-size
+stored observer using a table with O(k) hidden bits and O(k²)
+columns. Public processing reconstructs every stored row. The
+quadratic table comparison itself is open.
+
+[A smaller block under native binary LWE](GSWOneCircular.md#a-smaller-block-under-native-binary-lwe)
+uses the native assumption at a smaller index to prove two bounds
+with d = dimension(2(⌊√k⌋ + 1)). The fresh key is secure with d
+controls set to zero. The stored challenge is secure after clearing
+one middle bit in 2d + 3(k+1)² side responses. The public samples
+remain under the same key. Full circular security remains open.
+
+[Hiding one middle bit of selected noisy hints](GSWOneCircular.md#hiding-one-middle-bit-of-selected-noisy-hints)
+proves a restricted form of the fresh-sample comparison at residual
+binary LWE dimension d. With d = (k+1)³, withholding one middle bit
+from 2(k+1)³ + 3(k+1)² other words suffices. All public samples are
+retained. The version withholding no bits remains open.
+
+[One fresh sample after preparing the other hints](GSWOneCircular.md#one-fresh-sample-after-preparing-the-other-hints)
+gives an equivalent challenge under binary LWE. All but one
+control encrypt the true secret bits. The remaining control
+encrypts zero or one. Equivalently, a fresh ordinary noisy sample
+under a helper key must look uniform after the other shifted hints
+have been prepared. The latter comparison is open.
+
+[A noisy linear hint under a second binary key](GSWOneCircular.md#a-noisy-linear-hint-under-a-second-binary-key)
+gives `NativeNoisy.circular_iff` without assumptions and
+`NativeNoisy.circular_iff_uniform` under binary LWE. The hint has
+independent additive errors. The shifted branch with the marked
+batch still needs a security bound.
+
+[Guessing a parity with the marked batch](GSWOneCircular.md#guessing-a-parity-with-the-marked-batch)
+gives `NativeReserve.first_secure` for the hidden-position test and
+`NativeReserve.bit_secure` for direct access to the batch under a
+communication bound. With zero additional omissions
+`NativeReserve.circular_iff` recovers the open full game.
+
+[One low bit of the linear hint](GSWOneCircular.md#one-low-bit-of-the-linear-hint)
+gives `NativeBit.circular_iff_single` for a hidden position and
+`NativeBit.circular_iff_game` with a choice of position and observer.
+The guessing probability must be negligibly close to one half.
+This remaining requirement is open.
+
+[Adding a gadget to one hidden control](GSWOneCircular.md#adding-a-gadget-to-one-hidden-control)
+gives `NativeUnit.circular_iff_incremented`. Adding one to one
+hidden linear hint word is also equivalent for the converted tests.
+Under binary LWE the experiment with independent fair additions at
+3(g+2k+1) selected positions is secure against uniform. The single
+hidden addition remains open.
+
+[Omitting low bits of the linear hint](GSWOneCircular.md#omitting-low-bits-of-the-linear-hint)
+gives `NativeDouble.omitted_secure` under binary LWE in the intermediate
+experiment. The full key remains equivalent to the centered expectation
+in `NativeDouble.circular_iff` without any omission condition.
+
+[One linear hint on two binary strings](GSWOneCircular.md#one-linear-hint-on-two-binary-strings)
+gives the unrestricted equivalence `NativePad.circular_iff_uniform`
+for the specified test. The joint comparison without the secret
+offset follows from binary LWE. The full offset remains open.
+
+[Thresholds on the right factor](GSWOneCircular.md#thresholds-on-the-right-factor)
+give a restricted positive result in `NativePath.step_secure`.
+Theorem `average_secure` permits bounded mean variation along an
+arbitrary common walk after projection.
+
+[One product in a single sample](GSWOneCircular.md#one-product-in-a-single-sample)
+gives an unrestricted equivalence in `NativeRadix.circular_iff`.
+Theorem `ordinary` proves the unshifted comparison with uniform
+under native binary LWE. The shifted comparison remains open.
+
+[One private mask digit per selected row](GSWOneCircular.md#one-private-mask-digit-per-selected-row)
+allows a separate two-way protocol for each unordered pair.
+`NativePrivate.growing_secure` uses the original fresh GSW key
+and native binary LWE. All public samples are shared. The bound
+on communication remains a restriction on the observer.
+
+[Two-way communication on the original stored key](GSWOneCircular.md#two-way-access-to-mask-and-body-data)
+permits adaptive messages after the shared data are fixed.
+`NativeSparse.growing_secure` gives an explicit tradeoff between the
+two directions under `Hard dimension`.
+
+[A summary of selected mask rows](GSWOneCircular.md#a-summary-of-selected-mask-rows)
+allows arbitrary use of the shared data, the full masks on one
+side and all bodies on the other. `NativeRows.summary_secure` gives
+an explicit one-way communication budget under native binary LWE.
+
+[Summaries of the normalized key](GSWOneCircular.md#summaries-of-the-normalized-key)
+let polynomial-size tests of unrestricted depth process every supplied
+bit with an O(n log k) summary of the normalized batch. The exact
+budget is in `NativeAdvice.summary_secure`. The corresponding stored
+circuit bound uses native binary LWE.
+
+[Adaptive access to the supplied bits](GSWOneCircular.md#adaptive-access-to-orientation-bits)
+is secure under native binary LWE after the entire normalized key
+is visible. `NativeMoment.adaptive_secure` lets the test read all
+but O(k^(9/2)) bits, a vanishing fraction of the n-bit vector left
+unread. This result still requires a restriction on the test.
+
+[One orientation bit per control](GSWOneCircular.md#one-orientation-bit-per-control)
+gives an equivalent unrestricted game under native binary LWE.
+`NativeOrientation.circular_iff_random` asks whether n low mask bits
+XORed with the secret look jointly uniform given a normalized
+ordinary LWE batch. The joint comparison remains open.
+
+[Shared controls and short certificates](GSWOneCircular.md#shared-controls-and-short-certificates)
+give a larger observer class for the native fresh GSW game.
+`NativeWitness.group_original` permits polynomial-size features that
+share all but a vanishing fraction of controls. Each can additionally
+read k+1 reserved controls. The combining formula has fixed depth
+and polynomial fan-in. Native binary LWE suffices.
+
+[Polynomial processing of stored words](GSWOneCircular.md#polynomial-preprocessing-of-stored-words)
+is allowed before a randomized AC⁰ computation in
+`NativeShift.local_original`. Each feature circuit sees all same-key
+public samples, one complete control and all words outside the gadget
+positions of the other controls. The proof uses native binary LWE.
+
+[Reversible preprocessing of the complement pattern](GSWOneCircular.md#reversible-preprocessing-of-the-pattern)
+allows a batch-dependent choice from 2^((k+1)⁴) arbitrary permutations
+before a bounded-depth response. `NativeCode.selected_original`
+proves security under native binary LWE if a polynomial observer
+admits this representation.
+
+[Randomized constant-depth observers](GSWOneCircular.md#randomized-constant-depth-observers)
+are covered by `BooleanRestriction.ac0_original` under native binary
+LWE. The theorem uses the existing full fresh GSW key with its
+same-key public rows. Each observer may have arbitrary input-independent
+coins, fixed AND/OR depth, polynomial fan-in and arbitrary negations.
+The gate count and random restriction bound are both proved in Lean.
+General polynomial-size observers remain open.
+
+[Random restrictions of complement patterns](GSWOneCircular.md#random-restrictions-of-a-response)
+give sufficient conditions for security of the existing fresh key under
+native binary LWE. The response may depend freely on n−O(k⁴) positions
+and use (k+1)⁴ adaptive questions of any fixed binary polynomial degree
+on the remaining positions. A negligible fraction of bad restrictions
+per batch is allowed. This does not cover all polynomial circuits.
+
+[Systems of polynomial equations](GSWOneCircular.md#systems-of-polynomial-equations)
+can be queried at a cost independent of the number of equations.
+`NativeHybrid.approximate_original` allows a negligible approximation
+error and up to 2^(n−g−k) exceptions per batch. The more general
+`combined_original` also allows an additive low-rank term. These are
+sufficient conditions on responses to the genuine fresh GSW key.
+
+[Adaptive polynomial disclosure](GSWOneCircular.md#adaptive-polynomial-questions)
+is proved under native binary LWE. Each answer can evaluate an arbitrary
+degree-r polynomial over the binary field on the complement pattern.
+`NativeCube.quadratic_original` covers the original security game
+for observers whose responses admit ⌊n/64⌋−g−k−1 adaptive quadratic
+queries. `NativeCube.growing_original` allows an explicit logarithmically
+growing degree with (k+1)⁴ queries. General observers remain open.
+
+[Adaptive parity disclosure](GSWOneCircular.md#adaptive-parities-on-the-complement-pattern)
+is proved for ⌊n/10⌋−g−k−1 answers under native binary LWE. The
+observer sees all stored rows and may choose each queried subset using
+the previous answers. `NativeBias.original_secure` gives a sufficient
+Walsh norm bound for observers in the original GSW game. The proof
+uses a transposed binary LWE comparison and a fourth-moment estimate.
+It leaves the existing parameters and fresh key distribution unchanged.
+
+[Interactive disclosure](GSWOneCircular.md#interactive-disclosure-of-a-complement-pattern)
+is secure for two-way protocols with at most 2^(n−g−k) leaves
+under native binary LWE. `NativeProtocol.robust_original` applies
+to an observer on the original key if its responses to public
+complements have such an approximation, with an explicit allowance
+for exceptions. Revealing the full pattern without a restriction is
+equivalent to the open goal.
+
+[One hidden complement on a genuine key](GSWOneCircular.md#a-single-hidden-complement-under-native-binary-lwe)
+is equivalent to the full game under native binary LWE by
+`NativeFlip.circular_iff_hidden`. This accounts for the gate cost
+of the public transformation and uses the original observer class.
+[NativeSpan.tail_security](GSWOneCircular.md#exceptional-messages-for-each-encryption-secret)
+bounds all but fewer than 2^(g+k) messages per encryption secret.
+The behavior of the exact self-message inside that list remains open.
+
+[The middle Walsh layers](GSWOneCircular.md#walsh-frequencies-in-the-middle-layers)
+give an equivalent remaining problem for all polynomial observers.
+Under native binary LWE, `NativeSpan.circular_iff_middle` reduces
+the signed gap to frequencies within √(n(g+k+1)/2) of weight n/2,
+where g is the bit length of the compressed linear image.
+[Approximate rank and local responses](GSWOneCircular.md#approximate-rank-and-local-responses)
+suffice for a stronger mean absolute gap bound. The restriction is
+on the acceptance function as a function of the message for each
+unshifted batch. Polynomial size alone has yet to supply this bound.
+
+[Adaptively requested controls](GSWOneCircular.md#requesting-almost-all-self-key-controls-adaptively)
+are secure under native binary LWE for t ≤ n − 2g − k − 1 requests,
+where g is the bit length of the compressed linear image. The
+observer can use all same-key public rows before the first request.
+`NativeOracle.measured_controls_secure` permits further observations
+of the remaining controls under an explicit bound.
+`NativeOracle.circular_iff_residual` isolates the unrestricted case.
+
+[Fresh GSW with bounded hints](GSWOneCircular.md#fresh-gsw-with-a-bounded-hint-about-the-secret)
+is secure under native binary LWE when the hint selects both
+messages and the observer. On the full self-key distribution,
+[NativeHints.exposed_secure](GSWOneCircular.md#one-retained-reference-per-reserved-pair)
+keeps all masks, same-key public rows and all but one short digit
+per reserved pair after a linear change of coordinates.
+`NativeHints.circular_iff_internal` isolates the remaining change
+in acceptance for unrestricted observers.
+
+[Adaptive measurements on the fresh key](GSWOneCircular.md#choosing-measurements-after-the-same-key-public-rows)
+allow a polynomial-size observer to choose a pairing after seeing
+all same-key public rows and affine columns. Under native binary
+LWE, `NativeAux.adaptive_pairs` covers the transformed bodies
+together with every center's sums of reference words for that
+pairing. It leaves unrestricted use of the individual quadratic
+reference words open.
+
+[Adaptive block selection](GSWOneCircular.md#choosing-successive-blocks-from-a-fresh-key)
+covers up to k successive choices with at least half the coordinates
+left. `NativeRounds.half_scan_secure` permits all columns touching
+the selected indices and additional linear observations of the
+remaining products.
+
+[Hiding a second opening with hints](GSWOneCircular.md#hiding-a-second-opening-with-hints)
+handles the shared base batch under native binary LWE. The first
+opening may be revealed. For bounded hints about the second,
+`PlantedMasks.simulate` compares the shared observation to an
+ordinary LWE batch. The full four-answer test has negligible
+success on the ordinary comparison. The increase in success from
+planting two rows remains open for unrestricted recovery circuits.
+
+[Two prescribed rows at the original modulus](GSWOneCircular.md#two-prescribed-rows-at-the-original-modulus)
+give an equivalent recovery criterion under native binary LWE.
+`PlantedMasks.circular_iff_planted_masks` eliminates the short projection
+from the [four-opening experiment](GSWOneCircular.md#four-related-openings-of-the-same-base-batch).
+Start with a uniform mask, fill one row in each half and add independent
+small mask noise. The four calls share the same linear body and fresh
+errors. Each sees its own stored key. Proving negligible simultaneous
+success remains open.
+
+[A single hidden row under native binary LWE](GSWOneCircular.md#a-single-hidden-row-under-native-binary-lwe)
+reduces the exact stored game to the change in recovery after a
+standard basis shift of a short linear image. Recovery after the
+shift is negligible. Bounding the drop in success in
+`HelperEntropy.circular_iff_drop` remains open.
+
+[Selective trials on fresh helper batches](GSWOneCircular.md#selective-trials-on-fresh-helper-batches)
+satisfy α ≤ 4β + negl under native binary LWE. Here α measures acceptance
+on uniform inputs and β measures accepted errors on fresh LWE. This
+excludes the density, retry and two-secret interpolation criteria for
+`nativeFlood`. The [full table bound](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTable.lean)
+also gives negligible success on ordinary fresh batches. The corresponding
+narrow table construction and the same-key GSW theorem remain open.
+
+[Approximate affine agreement](GSWOneCircular.md#approximate-affine-agreement-at-the-fresh-radius)
+remains limited to at most (1+1/t)(r+1) hidden secrets eventually for
+each fixed positive integer t. The count uses one gadget level and
+allows a polynomial multiple of the fresh radius as tolerance. The
+analogous bound holds for the reduced product equations.
+`Approx.overlap_mass` applies the native bound to
+supported errors on both sides of a simulation that preserves the
+secret and mask term.
+
 [Output certificates on genuine coarse samples](GSWOneCircular.md#output-certificates-on-genuine-coarse-samples)
 give a necessary condition on successful whole-secret decoding. For
 any fixed set of at least 64(k+1) output bits, more than a quarter
@@ -128,7 +784,9 @@ rule out the two-secret interpolation criterion under binary LWE at
 dimension n/2 − 1 for helper dimension n. Every polynomial-size circuit
 that always answers for a fixed live pair has error at least 1/4 minus
 a negligible term, even with full access to the batch. The smaller
-dimension is an additional hardness hypothesis for this limitation.
+dimension is an additional hardness hypothesis for this result across
+all admissible helper flooding families. The fresh helper case above
+uses the native assumption alone.
 
 [How the output mask must change](GSWOneCircular.md#how-the-output-mask-must-change)
 rules out a class of fixed-pair generators. Under binary LWE, a

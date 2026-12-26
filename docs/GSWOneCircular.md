@@ -6,6 +6,592 @@ a public algorithm that computes quadratic corrections. The original
 fixed-pair construction remains a sufficient alternative. Security from
 binary-secret LWE alone remains open.
 
+[Reusing a generated key for arbitrary NAND circuits](#reusing-a-generated-key-for-arbitrary-nand-circuits)
+combines security of the complete stored key with correctness of
+the existing public encryption and circuit evaluator. For each row
+below, correctness applies to every circuit size and depth. The
+degree limits only the polynomial that bounds the observer's gate count.
+
+| Theorem in [Operational](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | Noise law | Binary LWE assumption | Maximum proved degree in this theorem |
+| --- | --- | --- | --- |
+| `native_family` | `fresh` | `Hard dimension` | 12 |
+| `cubic_family` | `fresh` | `Hard cubic` | 13 |
+| `interval_family` | `IntervalCover.noise` | `Hard dimension` | 14 |
+
+The [target](../FormalProof4FHE/LWE/GSWOneCircularStoredParityCircuit.lean)
+is `StoredParity.Circuit.Circular`. By `Operational.all_degrees`, it
+requires the bound for **every** degree on the original fresh family.
+[One fresh sample after preparing the other hints](#one-fresh-sample-after-preparing-the-other-hints)
+describes the remaining comparison under `Hard dimension`.
+See the [game](#game) for the two distributions.
+
+[Simultaneous shifts of selected GSW controls](#simultaneous-shifts-of-selected-gsw-controls)
+states the paired condition in the stored coordinates. One
+testable case requires invariance under one specified translation
+per chosen control. It leaves all same-key public rows, all body
+entries, and the direct and diagonal columns unrestricted.
+
+[One secret and transposed public masks](#one-secret-and-transposed-public-masks)
+proves pseudorandomness for all efficient paired tests under
+`Hard cubic` when the interior masks are exact transposes.
+The result for translated masks depends on a short description
+of the effect of the translation.
+
+[Returning to the uniform paired masks](#returning-to-the-uniform-paired-masks)
+reduces the change from uniform masks to the compressed law to
+two ordinary binary LWE comparisons. The two factors use different
+secret distributions. The proof charges for the observer and every
+public input in either reduction.
+
+[Separating the secrets in compressed masks](#separating-the-secrets-in-compressed-masks)
+replaces the common secret by an independent second secret when
+the paired masks have two short factors. Both complete response
+vectors are visible. The test's dependence on the effect of the
+gadget translation must factor through a bounded label.
+
+[Shared secret with a choice of response blocks](#shared-secret-with-a-choice-of-response-blocks)
+proves a comparison for the two batches under the same secret.
+The observer can read all public masks. For a fixed block of secret
+coordinates, each column offers one of the two sets of responses
+inside the block. Both sets are visible outside it.
+
+[One fresh sample given only linear LWE hints](#one-fresh-sample-given-only-linear-lwe-hints)
+replaces the remaining GSW comparison by a single fresh response
+after two batches of ordinary linear responses. All masks are public.
+Some masks are related by transposition and a public translation.
+The theorem with independent secrets covers all polynomial observers.
+The case of a common secret remains open.
+
+[Chosen messages under the generated key](#chosen-messages-under-the-generated-key)
+adds the single-challenge IND-CPA experiment to each row of the
+table. The first stage sees the stored public key and all of its
+same-key controls before it selects the two messages. The second
+stage receives one public encryption.
+
+[Local preprocessing of the stored key](#local-preprocessing-of-the-stored-key)
+allows arbitrary polynomial computation on every public row,
+the full response vector and the mask entries of one product pair
+in one row per signal. The final circuit keeps the degree bounds
+in the table. Each signal may use a different pair and row.
+
+[Adaptive real comparisons on the stored key](#adaptive-real-comparisons-on-the-stored-key)
+proves an unconditional bound for c(k+1)⁴ comparisons at any fixed
+c. A comparison may threshold a sum of arbitrary functions of whole
+mask rows or whole mask columns. Each function also sees all responses.
+The next comparison may depend on every earlier answer.
+
+[Approximating tests on uniformly random public inputs](#approximating-tests-on-uniformly-random-public-inputs)
+allows an unrestricted observer on a negligible fraction of public
+inputs, separately for each digit. For the other inputs a protocol,
+rank bound or inner product may approximate the acceptance table.
+The error is averaged over the binary update of a mask column.
+
+[A total budget for adaptive queries on accepting paths](#a-total-budget-for-adaptive-queries-on-accepting-paths)
+allows different columns to exceed their individual allowances on
+different inputs. For block size D, a total of t bits with
+t D² ≤ (k+1)¹⁵ suffices under `Hard dimension`. Public, direct
+and diagonal columns cost nothing.
+
+[Adaptive column queries with unrestricted internal memory](#adaptive-column-queries-with-unrestricted-internal-memory)
+charges request and answer bits. The observer can keep its entire
+history. The bound is unconditional when every control meets the
+limit. Under `Hard dimension` a block of product columns suffices.
+
+[Different protocols and blocks for parts of an observer](#different-protocols-and-blocks-for-parts-of-an-observer)
+allows either endpoint of an active product, or all responses,
+as the private input opposite a digit update. Tests on different
+blocks can be combined in a signed sum with polynomial total
+absolute weight. Both noise families use `Hard dimension`.
+
+[Adaptive access to whole mask columns](#adaptive-access-to-whole-mask-columns)
+allows k visits per control column with (k+1)⁴ bits of state,
+including the program location. The observer may use the whole response
+vector and revisit public masks freely. The bound is unconditional.
+
+[Public responses and one private mask row](#public-responses-and-one-private-mask-row)
+proves a full-key bound without a computational assumption.
+All responses may be shared. Only the row of the mask matching
+the encrypted bit and a binary update of one column are private.
+The result covers any noise law in the existing sampler.
+
+[Communication on one digit of one mask column](#communication-on-one-digit-of-one-mask-column)
+gives the original fresh key to the observer. The condition applies
+only to selected internal product masks. The two private inputs are
+one binary increment vector and the complete response vector.
+The base mask matrix may be shared. Communication up to n−2k bits
+per path suffices under `Hard dimension`.
+
+[Adaptive access to the original stored bits](#adaptive-access-to-the-original-stored-bits)
+allows polynomial circuits to read all but a subpolynomial number
+of raw bits at the reusable interval radius. Each omitted bit may be
+in a mask or response. The choice may vary along the decision tree.
+
+[One subpolynomial omission at the reusable interval radius](#one-subpolynomial-omission-at-the-reusable-interval-radius)
+uses the existing `IntervalCover.noise` family under `Hard dimension`.
+One projection works for every polynomial budget. Its omitted bits
+grow more slowly than any fixed positive power of k. With every bit
+present, the same family has a security proof through degree fourteen.
+
+[Joint measurements of all mask columns](#joint-measurements-of-all-mask-columns)
+allows the full response vector to determine additive measurements
+of the entire mask matrix. Public and direct masks and relative
+product masks are free. Under `Hard dimension` the additional
+measurements may carry at least n²/4 bits for large k.
+
+[Full fresh keys for circuits through degree thirteen](#full-fresh-keys-for-circuits-through-degree-thirteen)
+proves the original advantage negligible under `Hard cubic`
+for randomized Boolean circuits of size O((k+1)¹³).
+This bound charges all gates but gives the full key.
+
+[Fewer response bits under cubic binary LWE](#fewer-response-bits-under-cubic-binary-lwe)
+bounds the distinguishing bias separately at every fixed
+projected vector. Under `Hard cubic`, exactly
+2(2⌊√k⌋+3)³ extra bits complete the key for large k.
+
+[One missing bit per chosen GSW control](#one-missing-bit-per-chosen-gsw-control)
+retains the masks and the same-key public rows. The
+projected key and exactly 2D bits determine the whole
+key, where D = dimension(atRoot k). Under `Hard dimension`
+the projected comparison tolerates additional logarithmic leakage.
+
+[Shorter intervals for internal products](#shorter-intervals-for-internal-products)
+keeps all masks, public rows and relative responses under
+`Hard dimension`. Restoring the entire key takes only
+⌊(log₂ t)/2⌋ + 3 bits per pair in a block of size t.
+
+[Choosing among approximations by a second moment](#choosing-among-approximations-by-a-second-moment)
+uses the entropy reserve to correct a biased simulation,
+even when a pointwise bound on its likelihood ratio would
+be too expensive.
+
+[One top bit anywhere in the original key](#one-top-bit-anywhere-in-the-original-key)
+reduces the full comparison to toggling the top bit of
+one chosen mask or response word. The position can be
+fixed in advance, including inside a control.
+
+[One hidden pair on a genuine key](#one-hidden-pair-on-a-genuine-key)
+reduces the remaining question to stability under a single
+hidden pair of body increments. Subtracting all products
+of an independent binary vector already has a proof.
+
+[High bits and nonlinear summaries on a reserved block](#high-bits-and-nonlinear-summaries-on-a-reserved-block)
+confines omissions to one block, retaining high bits
+and an additional nonlinear summary under `Hard dimension`.
+One logarithmic interval per internal pair restores the key.
+
+[An average bound for nonlinear summaries](#an-average-bound-for-nonlinear-summaries)
+counts the average number of different summaries arising
+from the secret shifts. A polynomial times 2^(|T|−r)
+suffices under `Hard dimension`.
+
+[Nonlinear summaries of every response together](#nonlinear-summaries-of-every-response-together)
+allows n−r arbitrary bits of the entire response vector
+in addition to all masks, public rows and exposed words.
+The theorem uses `Hard dimension`.
+
+[A logarithmic omission for the entire batch](#a-logarithmic-omission-for-the-entire-batch)
+keeps all but a logarithmic interval of each product
+response, with all masks, relative words and public rows.
+The number of omitted bits is at most 12 logWidth(k) + 4.
+
+[Lists of responses at a fixed body](#lists-of-responses-at-a-fixed-body)
+bounds the full game using the mean number of different
+responses an observer can have to the possible corrections
+at a uniform body.
+
+[A short omitted interval above each gadget bit](#a-short-omitted-interval-above-each-gadget-bit)
+adds upper bits of every response to the preceding comparison.
+One omitted interval per unordered pair suffices to restore the
+entire original view.
+
+[Simultaneous access through the gadget bit at every level](#simultaneous-access-through-the-gadget-bit-at-every-level)
+keeps the low ℓ+1 bits of every product response at level ℓ,
+all relative words and every mask. Under `Hard cubic` the
+remaining comparison is one signed correction per unordered pair.
+
+[All pairs at the highest gadget level](#all-pairs-at-the-highest-gadget-level)
+covers the top response for every ordered pair, with all
+masks and same-key public rows. This uses the repository's
+ordinary binary LWE assumption at cubic secret dimension.
+
+[Denser coverage at the top gadget weight](#denser-coverage-at-the-top-gadget-weight)
+applies the distance estimate to the genuine fresh game. It
+allows a group count of order log² n and keeps the top response
+for every pair in a group.
+
+[Fresh LWE with a distance condition on labels](#fresh-lwe-with-a-distance-condition-on-labels)
+proves a fresh comparison under ordinary binary LWE for
+label-selected translations and tests. The new condition
+concerns distances between keys with a common label.
+
+[Binary projections and pairwise distances](#binary-projections-and-pairwise-distances)
+computes the collision cost of projecting a distribution of
+secrets through a binary matrix. The calculation keeps track of
+the distance between secrets with the same observed label.
+
+[Parity coordinates at the top gadget weight](#parity-coordinates-at-the-top-gadget-weight)
+proves the fresh-key comparison for tests that read all masks
+and specified responses. Each sufficiently large block contains
+a retained product even when both factors can vary.
+
+[Ordinary rounded responses under binary LWE](#ordinary-rounded-responses-under-binary-lwe)
+proves the rounded linear reference secure even when a label
+of the secret selects an affine offset and the test. It isolates
+the remaining change in the formula inside rounding.
+
+[Decision security with deterministic rounding](#decision-security-with-deterministic-rounding)
+replaces the entire fresh-key decision problem by a game on
+shorter masks with rounded responses. The equivalence covers
+arbitrary polynomial-size tests on the rounded data.
+
+[A common block list for adaptive observers](#a-common-block-list-for-adaptive-observers)
+bounds randomized observers by the number of pairs read on
+almost every row. The condition is checked on uniform input
+averaged over the observer's coins.
+
+[Choosing a block from adaptive mask reads](#choosing-a-block-from-adaptive-mask-reads)
+bounds a deterministic observer whose mask reads depend on the
+data. A polynomial list of blocks suffices even with exponentially
+many different transcripts.
+
+[A larger gate bound under native binary LWE](#a-larger-gate-bound-under-native-binary-lwe)
+proves the full fresh comparison when the number of two-input
+gates is below ⌊√k/486⌋(k+1)¹². It also covers larger circuits
+whose observed mask entries leave a suitable block.
+
+[Exact uniformity when one secret bit differs](#exact-uniformity-when-one-secret-bit-differs)
+shows that any two distinct keys give exactly uniform projected
+data. Only equal keys contribute to the bias, with an explicit
+factor for independent keys. The comparison can use a fixed
+one-bit change in the second secret.
+
+[The fresh GSW comparison from linear LWE responses](#the-fresh-gsw-comparison-from-linear-lwe-responses)
+compares the original advantage with the cost of using the
+same secret in two linear batches. It includes the public rows
+and accounts for the extra noise and the size of the circuit.
+
+[Two public LWE masks with transposed entries](#two-public-lwe-masks-with-transposed-entries)
+proves joint pseudorandomness of the response vectors under
+independent binary keys. Every entry has independent noise.
+The observer sees both masks, including their exact public
+relation.
+
+[More ordinary samples at intermediate noise](#more-ordinary-samples-at-intermediate-noise)
+derives a polynomial sample count at the original modulus
+and dimension from the existing two-batch assumption. The
+larger batch has independent interval errors of radius 2^(k+1).
+
+[Two linear responses with transposed masks](#two-linear-responses-with-transposed-masks)
+uses a hidden first row and column and a public interior.
+For independent secrets binary LWE gives the uniform comparison.
+For the same secret the two responses encode the original GSW key
+together with independent uniform data.
+
+[Preprocessing the stored bits before polynomial tests](#preprocessing-the-stored-bits-before-polynomial-tests)
+allows a polynomial number of bounded-depth Boolean formulas
+before the adaptive tests. For example, each query may check
+many parity equations on the outputs of AND and OR circuits.
+The full fresh key and all public rows are present.
+
+[Unconditional security for systems of polynomial equations](#unconditional-security-for-systems-of-polynomial-equations)
+proves the full stored comparison for adaptive randomized
+trees testing systems of binary polynomial equations. Each
+test may check arbitrarily many equations. The result covers
+parity gates and has an explicit degree versus depth bound.
+The unrestricted polynomial-size case remains open.
+
+[Choosing a secret after a uniform projection](#choosing-a-secret-after-a-uniform-projection)
+puts the same uniform matrix, response row and expansion
+in both branches. Only the required value of the binary
+subset sum differs. The proof bounds the change in the
+joint law of the matrix and the secret.
+
+[Two fixed rows for the compressed responses](#two-fixed-rows-for-the-compressed-responses)
+reduces the comparison to choosing row 0 or row 1 of
+a common matrix. For every nonzero secret the projection
+maps it to the first basis vector. Binary LWE proves security
+with row 1. Switching to row 0 remains open.
+
+[The whole view with one projection bit changed](#the-whole-view-with-one-projection-bit-changed)
+compares acceptance probabilities of the original stored-key
+observer. At each fixed secret, a single low-bit flip brings
+the compressed experiment within 2(D+1)2⁻ᴰ of the independent
+label experiment. Restoring that bit is equivalent to the
+unrestricted circular-security claim under binary LWE.
+
+[Changing one low bit in the projection](#changing-one-low-bit-in-the-projection)
+proves the squared response bound with one incorrect bit
+in a compressed experiment. Every other bit of the label is
+correct. The coordinate may depend on the true label, the
+secret and the matrix product. Security is equivalent to
+negligible change when restoring that bit.
+
+[An averaged diagonal equivalent to circular security](#an-averaged-diagonal-equivalent-to-circular-security)
+uses the mean square of one Walsh coefficient on genuine
+keys. Under binary LWE this is an exact equivalence for all
+polynomial-size observers. The independent label bound is proved.
+The label computed from the encryption secret remains open.
+
+[One mask column against the rest of the key](#one-mask-column-against-the-rest-of-the-key)
+proves the original comparison under binary LWE for randomized
+observers admitting at most n − g − k − 2 bits of interaction
+across each such split. The column's response stays with the rest
+of the key. Here g is the compressed subset sum length. A separate
+criterion only bounds a diagonal of the Walsh transform.
+
+[Questions after seeing the normalized key](#questions-after-seeing-the-normalized-key)
+allows the normalized key to determine a question of c n
+bits about its orientations for any fixed c. The reply can have
+n − o(n) bits. Every normalized response and the low mask digits
+are shared. A separate theorem permits two-way communication
+on an adaptively chosen block.
+
+[Disclosing nearly all orientation bits](#disclosing-nearly-all-orientation-bits)
+proves security for an arbitrary summary of the orientation
+vector with n − o(n) output bits at the stated rate. When
+leaving a block of specified positions private, O(√n) positions
+suffice. The block may be chosen adaptively before the normalized
+key is used.
+
+[Separating one low bit per selected control](#separating-one-low-bit-per-selected-control)
+proves the original real versus zero comparison after a
+reversible change of coordinates and withholding O(√n) bits,
+even when disclosing an arbitrary polynomial-range label of
+those bits. Full security is equivalent to their joint independence
+from the rest of the key under the same LWE assumption.
+
+[One parity bit with the full key](#one-parity-bit-with-the-full-key)
+shows that a fresh binary selector and one bit suffice for
+an equivalent security game. The key is genuine in both branches.
+The fixed parity of the entire secret suffices too. Ordinary
+binary LWE proves the corresponding zero-message comparisons.
+
+[Unconditional security for bounded depth](#unconditional-security-for-bounded-depth)
+proves the full stored comparison for randomized AC⁰ observers
+without an LWE assumption. More generally, only the response
+to selected mask words of one control column at a time needs
+to have low correlation with parity.
+
+[The highest bit of the first public response](#the-highest-bit-of-the-first-public-response)
+reduces the full fresh-key comparison to adding q/2 to a single
+public response. All other bits stay genuine. The division proof
+includes the exact bounded-retry sampler and a polynomial circuit
+bound. Hiding this one change remains open.
+
+[One fixed public response with every control retained](#one-fixed-public-response-with-every-control-retained)
+is equivalent to the full original game under binary LWE.
+Replace just the first public response by an independent uniform
+residue. Keep its mask, every other public sample and all genuine
+self-key controls. The finite reduction costs twice the column count.
+
+[Quadratic hints on a graph with a small vertex cover](#quadratic-hints-on-a-graph-with-a-small-vertex-cover)
+matches the dimension, modulus and noise of the binary LWE
+assumption. It proves security of the fresh challenge if all
+shifted pairs meet a set of O(log k) vertices. The full game
+still needs all other pairs at once.
+
+[One ordinary equation with quadratic hints](#one-ordinary-equation-with-quadratic-hints)
+isolates a fresh ordinary LWE sample at a public pair position.
+The other columns preserve all their quadratic terms. The loss
+relative to the table is exactly twice the number of pairs.
+
+[A quadratic table on linearly many bits](#a-quadratic-table-on-linearly-many-bits)
+reduces the full stored game to one equation per unordered pair on
+2(k+1) + 4⌊√k⌋ + 8 hidden bits for sufficiently large k. Both the
+number of secret bits and the modulus bit length are linear in k.
+The input contains no additional ordinary samples.
+
+[A smaller block under native binary LWE](#a-smaller-block-under-native-binary-lwe)
+proves security of the fresh key when O(√n) controls are set to zero.
+The same assumption handles the stored challenge after withholding
+one middle bit in each of O(√n) other noisy responses.
+
+[Hiding one middle bit of selected noisy hints](#hiding-one-middle-bit-of-selected-noisy-hints)
+proves the fresh-sample comparison under binary LWE at a specified
+residual dimension. The test sees the entire marked batch, the complete
+challenge and all but one bit of each selected side response. It may
+also receive a short summary of those bits.
+
+[One fresh sample after preparing the other hints](#one-fresh-sample-after-preparing-the-other-hints)
+reduces full security to a noisy LWE challenge with a fresh uniform
+mask and an independent error. All other hints retain their shifts.
+The same theorem has a version directly on the original stored key.
+
+[A noisy linear hint under a second binary key](#a-noisy-linear-hint-under-a-second-binary-key)
+uses ordinary narrow noise on both sides of a two-key experiment.
+It gives a new equivalent security question for the full stored
+key. The public rows and the fresh error distribution are unchanged.
+
+[Guessing a parity with the marked batch](#guessing-a-parity-with-the-marked-batch)
+proves the bit game under binary LWE after withholding a vanishing
+fraction of the other low digits. The observer can use the entire
+unconverted batch and a short summary of the withheld information.
+
+[One low bit of the linear hint](#one-low-bit-of-the-linear-hint)
+reduces the full game under binary LWE to the unpredictability of
+a binary inner product plus one secret bit. Both the hidden-position
+experiment and a version with public side information are equivalent.
+
+[Adding a gadget to one hidden control](#adding-a-gadget-to-one-hidden-control)
+gives an equivalent comparison on two versions of the full fresh
+key. The same proof isolates one positive increment in a linear
+hint. Binary LWE proves security after independent fair increments
+on a sufficiently large set of hint words.
+
+[Omitting low bits of the linear hint](#omitting-low-bits-of-the-linear-hint)
+proves the comparison with the full secret offset under binary LWE
+when the test ignores one bit in each of 3(g+2k+1) hint words. The
+unrestricted comparison reduces to a product of two centered terms.
+
+[One linear hint on two binary strings](#one-linear-hint-on-two-binary-strings)
+gives an equivalent comparison for all polynomial-size observers
+of the original stored key. Binary LWE proves the joint baseline
+pseudorandom. Adding the entire secret to the hint remains open.
+
+[Thresholds on the right factor](#thresholds-on-the-right-factor)
+give a sufficient condition on the original stored test. The
+thresholds may depend on the full batch. The proof also allows a
+bound on average variation after the LWE projection.
+
+[One product in a single sample](#one-product-in-a-single-sample)
+is equivalent to the full fresh-key game for all polynomial-size
+observers. Native binary LWE proves security against uniform for
+the unshifted sample. The shifted sample is still open.
+
+[One private mask digit per selected row](#one-private-mask-digit-per-selected-row)
+suffices in a new comparison for each unordered pair. Every public
+sample is shared. The proof allows separate interactive protocols
+under an explicit communication bound.
+
+[Two-way access to mask and body data](#two-way-access-to-mask-and-body-data)
+allows the parties to alternate adaptively after seeing their shared
+part of the original key. Native binary LWE suffices under an explicit
+bound on the number of bits sent in each direction.
+
+[A summary of selected mask rows](#a-summary-of-selected-mask-rows)
+suffices on the original stored key. Both sides share most of the
+mask and body data. A test with all the masks can send a short
+message to a test with all the bodies.
+
+[Summaries of the normalized key](#summaries-of-the-normalized-key)
+allow the test to read every supplied bit and compute an arbitrary
+polynomial-size response. Native binary LWE suffices if the summary
+uses at most (a−2)n bits for a growing logarithmically with k.
+
+[Adaptive access to orientation bits](#adaptive-access-to-orientation-bits)
+is secure under native binary LWE when the test sees the full
+normalized key and can read all but O(k^(9/2)) supplied bits.
+The choice of each position can use the entire preceding transcript.
+
+[One orientation bit per control](#one-orientation-bit-per-control)
+gives an equivalent question for unrestricted polynomial-size tests.
+Start with an ordinary fresh LWE batch. Normalize each control using
+one low mask bit. Given the result, do those bits XORed with the
+secret look independently uniform? The equivalence uses native
+binary LWE and leaves this joint comparison open.
+
+[Shared controls and short certificates](#shared-controls-and-short-certificates)
+allow polynomial-size processing of almost all controls before a
+randomized AC⁰ computation. Only a vanishing fraction of controls
+needs a restriction. Each feature can also process up to k+1 of
+those controls and all words outside the gadget positions.
+
+[Polynomial preprocessing of stored words](#polynomial-preprocessing-of-stored-words)
+allows each feature circuit to see all public samples, any one full
+control and all entries outside the gadget positions of every other
+control. A randomized AC⁰ circuit combines the outputs. Native binary
+LWE suffices for this class on the original stored key.
+
+[Reversible preprocessing](#reversible-preprocessing-of-the-pattern)
+allows a polynomial-size observer whose response after viewing a
+batch is a randomized constant-depth function of a recoded pattern.
+The recoding can be an arbitrary permutation, chosen from a fixed
+family using the whole batch.
+
+[Randomized AC⁰ observers](#randomized-constant-depth-observers)
+have negligible advantage on the original fresh GSW key under
+native binary-secret LWE. This includes all same-key public samples.
+The proof derives both the gate count and the restriction estimate
+from fixed depth and polynomial fan-in over AND, OR and NOT.
+
+[Random restrictions of a response](#random-restrictions-of-a-response)
+allow arbitrary use of all but O(k⁴) pattern bits together with
+(k+1)⁴ polynomial questions on the remaining bits, for any fixed
+degree. This condition may fail with negligible probability per
+batch. The bound concerns the original full fresh GSW game.
+
+[Systems of polynomial equations](#systems-of-polynomial-equations)
+give a second way to use the query budget. One test may check
+arbitrarily many equations on the pattern. The response may also
+include a low-rank term and a small set of exceptions.
+
+[Adaptive polynomial questions](#adaptive-polynomial-questions)
+cover an XOR of any chosen products of bits of the complement
+pattern after viewing all stored columns. For quadratic questions the
+answer budget is ⌊n/64⌋−g−k−1. The degree may also grow with k.
+The bound still requires a restriction on the observer.
+
+[Adaptive parity queries](#adaptive-parities-on-the-complement-pattern)
+allow a test to choose any parity of the complement pattern after
+it sees the full stored batch. The choice can change with every answer.
+Native binary LWE suffices for up to ⌊n/10⌋−g−k−1 such queries, where
+g is the compressed image length. The proof uses a second compression
+with binary coefficients and a fresh one-bit offset in each coordinate.
+
+[Interactive disclosure of a complement pattern](#interactive-disclosure-of-a-complement-pattern)
+allows the observer to inspect the entire transformed key before
+asking questions. Native binary LWE suffices for protocols with at
+most 2^(n−g−k) leaves, where g is the compressed image length.
+The estimate tolerates a separate set of exceptions for each batch.
+
+[One hidden complement](#a-single-hidden-complement-under-native-binary-lwe)
+on a genuine fresh key gives an equivalent game under native binary
+LWE for all polynomial-size observers. A [short exceptional list](#exceptional-messages-for-each-encryption-secret)
+bounds how many messages can give appreciable gaps at a given
+encryption secret. The diagonal self-message can still be exceptional.
+
+[Walsh frequencies in the middle layers](#walsh-frequencies-in-the-middle-layers)
+suffice for the full comparison under native binary LWE. The
+remaining band has vanishing relative width but contains most
+frequencies. [Approximate rank and local responses](#approximate-rank-and-local-responses)
+give sufficient conditions on the observer under the same assumption.
+
+[Adaptively requested controls](#requesting-almost-all-self-key-controls-adaptively)
+are secure under native binary LWE for an efficient schedule opening
+up to n − 2g − k − 1 whole controls after the same-key public rows.
+Here g is the bit length of the compressed linear image.
+
+[Fresh GSW with bounded hints](#fresh-gsw-with-a-bounded-hint-about-the-secret)
+allows both control messages and the observer to depend on a
+large partial disclosure of the secret. For the genuine full key,
+[one short digit per reserved pair](#one-retained-reference-per-reserved-pair)
+suffices to reconstruct all bodies from a provably secure view.
+
+[Choosing measurements after the same-key public rows](#choosing-measurements-after-the-same-key-public-rows)
+allows a different pairing for each observation of the affine
+columns. All sums of reference words for the chosen pairing are
+covered at once.
+
+[Choosing successive blocks](#choosing-successive-blocks-from-a-fresh-key)
+also allows full access to all columns touching each newly chosen
+block, with linear measurements of the remaining products.
+
+[Hiding a second opening with hints](#hiding-a-second-opening-with-hints)
+bounds both recovery and detection in the shared base experiment.
+The full four-answer check has negligible success when the two row
+conditions are removed.
+
+[Two prescribed rows at the original modulus](#two-prescribed-rows-at-the-original-modulus)
+give an equivalent game with four calls to one recovery circuit.
+The four stored keys share a mask and a linear body. Only the GSW
+signals differ. The proof uses native binary LWE.
+
+[Selective trials on fresh helper batches](#selective-trials-on-fresh-helper-batches)
+have an accepted error probability at least a quarter of the acceptance
+probability, up to negligible error, under native binary LWE. This rules
+out three sufficient criteria for that helper noise law. The results
+below also consider narrower helper distributions.
+
 [A random quadratic form](#a-random-quadratic-form)
 allows the target to have independent uniform coefficients on every
 active pair. The remaining construction must supply a polynomial-size
@@ -30,7 +616,8 @@ the product equation from these inputs remains open.
 removes the worst-case error requirement on each trial. It suffices to
 construct a circuit that accepts often on uniform batches and rarely
 accepts an inaccurate answer on fresh binary LWE batches. The two
-averages use different input distributions. The circuit remains open.
+averages use different input distributions. Native binary LWE rules out
+this circuit for the fresh helper distribution.
 
 [Retrying one product equation](#retrying-one-product-equation)
 gives another sufficient condition. A circuit for one pair may decline
@@ -41,7 +628,7 @@ probability at least 1/2. Constructing the trial remains open.
 uses binary subset sums to supply the public rows. The auxiliary secret
 has O(k^(5/2)) bits, so only O(N) product equations are required for
 the original dimension N. Constructing those equations jointly from
-ordinary binary LWE samples remains open.
+ordinary narrow binary LWE samples remains open.
 
 [A subcubic secret for the product equations](#a-subcubic-secret-for-the-product-equations)
 uses an ordinary binary LWE instance at a smaller index of the same
@@ -10019,6 +10606,53 @@ on distinguishing noisy transcripts. In particular, the SIS reduction
 below only needs acceptance after repair, which could hold without
 exact signal agreement.
 
+### Approximate affine agreement at the fresh radius
+
+[Approx.agreement_bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstApproxSupport.lean)
+allows an affine table a centered error B = F(k) · R, where R is the
+fresh radius and F is any fixed polynomial over the naturals.
+For every fixed positive integer t, eventually the set S of matching
+r-bit secrets satisfies
+
+    t · |S| ≤ (t+1) · (r+1).
+
+The threshold is uniform over the hidden dimension r, the layout and
+the table. It suffices to test [one orientation of each pair at a
+single gadget level](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstApproxSupport.lean).
+Use the weight a = R · 2^⌊(k+1)/2⌋. Both a/R and q/a dominate every
+polynomial. No test on public columns is required.
+
+**Why one level suffices.** Take m = min(|S|, 2(r+1)+1) points.
+Put P = 2(n+1)+2 with n the full dimension, and b = P^t. Assign an
+integer weight in {0,…,b−1} to each point. Record the total weight
+and the r weighted sums of the bits. These [r+1 counts](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstApproxLevel.lean)
+determine the weighted sum of every affine form. Each count is below Pb.
+
+Suppose two assignments have the same record. For each pair, the two
+weighted sums of a times the product must agree to within 2mbB modulo q.
+But 2mbB < a and Pba ≤ q eventually. Distinct totals for the unscaled
+products would be separated by at least a after scaling, even modulo q.
+The product totals therefore agree exactly. Hence restricting both
+assignments to points with a specified bit value preserves equality of
+their records. Repeating for every bit isolates any point, proving that
+the two assignments coincide. [Approx.single_level](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstApproxLevel.lean)
+concludes P^(tm) ≤ P^((t+1)(r+1)), which also excludes reaching the cap on m.
+
+The same argument applies to the auxiliary system at modulus D² with
+D = 2^(2(k+1)). [Approx.compatible_bound](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstApproxSupport.lean)
+bounds the number of secrets satisfying `Padding.consistent` for any
+one system at any error bound up to F(k) · 2^k. The system may depend
+on its input, so this cardinality bound alone gives no success estimate
+for a circuit supplied with LWE samples.
+
+Under a prior hard for the decoder budget, `Approx.menu_mass` makes
+the mass covered by a polynomial list negligible, even with a
+secret-dependent choice from the list. At B = 2R, `Approx.overlap_mass`
+covers **any supported fresh errors on both sides** that give identical
+bodies after subtracting the same mask term. This constrains couplings
+with a common secret and mask term. It gives no test on the public view
+and leaves distributional reductions free to change the coupling.
+
 ### A statistically uniform projected SIS matrix
 
 [Rows.Projection](../FormalProof4FHE/LWE/GSWOneCircularStoredParityProjection.lean)
@@ -12118,6 +12752,80 @@ internal position of one such ordering. The test sees all low rows,
 masks, carries and restored outside products throughout. These
 remaining bounds are open.
 
+### Selective trials on fresh helper batches
+
+For a live product pair, allow the circuit to choose both its equation
+and whether to answer after seeing the entire ordinary LWE batch. Let
+α be its acceptance probability on an independent uniform batch and
+β the probability that it accepts and errs on a batch with the matching
+binary secret and the `fresh` error law. For each polynomial gate
+budget J, [HelperEntropy.selective_uniform](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+proves under `Hard dimension` that eventually, for every fitting layout,
+live pair and trial within that budget,
+
+    α ≤ 4β + ε(k)
+
+with one negligible ε. [HelperEntropy.selective](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+also gives the same bound with acceptance measured on the fresh
+distribution itself. The inequality uses unconditional probabilities,
+so it allows arbitrary abstention. The factor four comes from the
+four possible assignments to the two marked bits.
+
+In particular, an inverse-polynomial α cannot coexist with
+β ≤ α/(32m²). [The consequences](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+exclude `Public.dense`, `Wet.localTrials` and
+`Interpolation.interpolates` with `nativeFlood`. These exclusions
+concern the helper distribution. The [narrow table construction](#a-linear-number-of-product-equations)
+and the security of the full fresh GSW transcript remain open.
+
+**Compressing a fresh batch.** At helper index ℓ let n = dimension(ℓ),
+j = 2(⌊√ℓ⌋+1), v = modulus(j), d = dimension(j) and R = 2 count(j).
+Replace a uniform n by R matrix over ℤ/v by CH+E, with independent
+uniform C and H of shapes n by d and d by R and independent narrow
+errors E. The [row comparison](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyGates.lean)
+uses native binary LWE at j. Take random binary subset sums of the
+columns, scale to modulus(ℓ) and fill the low digits independently.
+The leftover hash bound controls the uniform branch. On the structured
+branch the [body factors](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropySignal.lean)
+through sᵀC up to the contribution from E and the low digits.
+[The error estimate](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTransfer.lean)
+absorbs that contribution in the fresh interval noise. Consequently a
+secret-dependent Boolean check of the ordinary batch can be bounded by
+its value on this model plus negligible cost. Its circuit may differ
+for each fixed s. The reduction samples s itself.
+
+**Two marked bits.** Split the coordinates into two blocks of n/2
+with one endpoint in each. For one block sample a uniform tail matrix
+A with n/2 − 1 rows and two independent binary tails x and y. Prepend
+the row xᵀA − yᵀA. Both (0,x) and (1,y) now have the same image xᵀA.
+For each chosen opening the unused tail makes the marked row nearly
+uniform even given A and the chosen tail. The
+[one-block estimate](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTable.lean)
+uses the leftover hash lemma. [Combining the blocks](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTable.lean)
+gives four secrets with the same matrix and image. All four therefore
+supply exactly the same input to the trial. On acceptance its output
+is affine in the secret. Its alternating sum on the four openings is
+zero, while the target has alternating sum D. The tolerance is less
+than D/4, so at least one opening has an error.
+
+[The joint comparison](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+transfers this bound using the acceptance indicator plus four times
+the indicator that there was no accepted error. On rejection this
+score is four. On acceptance its average over the four openings is at
+most four. [The circuits](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+use the fixed-secret residual check. A separate public LWE comparison
+transfers the acceptance probability to uniform inputs.
+
+**A full table.** [HelperEntropy.sparse](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTransfer.lean)
+bounds any efficient relation that holds for at most
+2^(n − d log₂(v) − ℓ) candidate secrets per observation. The union
+over all v^d possible images then has probability at most 2⁻ℓ in the
+model. The [single-level agreement bound](#approximate-affine-agreement-at-the-fresh-radius)
+makes this applicable to complete tables. [HelperEntropy.table_bound](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyTable.lean)
+gives negligible success on fresh LWE uniformly for ℓ ≤ k ≤ ℓ², any
+fitting layout and tolerance up to P(k) 2ᵏ for fixed polynomial P.
+It permits every output coefficient to depend on the entire batch.
+
 ### Four explanations of one helper batch
 
 [Rectangle.excludes_interpolation](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutSquareLimit.lean)
@@ -12153,9 +12861,10 @@ is at least 1/4 minus a negligible term. By Motion.equivalent the same
 holds for (p₀ + p₁)/2, while interpolation requires at most 1/(64 n²).
 
 This argument concerns circuits that always return an equation for a
-fixed live pair. It leaves open selective acceptance and direct proofs
-of [structured binary kernel hardness](#a-public-binary-matrix) with
-all controls present. It gives no distinguisher for fresh GSW.
+fixed live pair. For the fresh helper law, [the selective bound](#selective-trials-on-fresh-helper-batches)
+also covers abstention and uses only native binary LWE. Establishing
+[structured binary kernel hardness](#a-public-binary-matrix) with all
+controls present remains open.
 
 ### How the output mask must change
 
@@ -12601,7 +13310,9 @@ the [two-average argument](#two-averages-for-one-product-equation).
 [Public.circular_of_density](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutMeanSecurity.lean)
 is a sufficient condition for the original fresh GSW game including
 its same-key public rows. The computational assumption is still
-`Hard dimension`. The following circuit construction remains open.
+`Hard dimension`. [HelperEntropy.excludes_density](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyLimits.lean)
+shows that the same assumption precludes this construction for the
+fresh helper distribution.
 
 Use ℓ, m, D and b from the [table theorem](#a-linear-number-of-product-equations).
 For every sufficiently large k, admissible layout and pair i < j among
@@ -12622,8 +13333,9 @@ fixed polynomial A and the same circuit in both experiments,
     A(k) α ≥ 1,        β ≤ α/(32m²).
 
 β is unconditional. No test of the hidden residual is available to the
-trial. In particular, LWE alone only controls the public acceptance
-bit in this argument. It does not establish the required bound on β.
+trial. The original two-moment argument controls the public acceptance
+bit. The [compressed distribution](#selective-trials-on-fresh-helper-batches)
+also bounds β from below, ruling out this combination of requirements.
 
 **Why these averages suffice.** For a narrow LWE batch let r(s) be
 the acceptance probability conditional on s. The LWE assumption covers
@@ -18991,6 +19703,5251 @@ bounds the mass lost in imposing these requirements before the
 inverse polynomial cutoff. The remaining probability has yet to be
 bounded for unrestricted F. High rank of this matrix is compatible
 with polynomial circuit size.
+
+### Reusing a generated key for arbitrary NAND circuits
+
+[Operational.Correct](../FormalProof4FHE/LWE/GSWOneCircularOperationalCorrectness.lean)
+is a statement about the existing `GSWSampling.generateKeys` and
+`GSWSampling.correctnessExperiment`. Both `native_correct` and
+`interval_correct` hold for all sufficiently large security parameters.
+They need no hardness assumption.
+
+* With probability one, the generated key is valid simultaneously for
+  every NAND program, input vector, vector of selector coins and output
+  wire. The quantifiers are inside the event on a **single** key.
+* For each choice of messages, program and output, the experiment that
+  samples keys, encrypts publicly, evaluates and decrypts returns true
+  with probability one.
+
+**Matching the samplers.** The security game writes the modulus as
+`modulus k`. The bootstrapper uses `factor k * lookupModulus k`.
+The budget proves equality. Both gadgets have base two and the same
+number of levels. `key_law` transports the whole key, including the
+secret, public rows and stored controls, across this equality.
+No key is resampled.
+
+**Preservation.** The support of the actual error sampler is inside
+the key noise bound. The proof applies that bound to every control
+and public row. `public_budget` covers the sum of the selected public
+errors for every choice of selector coins. The stored evaluator
+preserves the resulting bound by `GSWCircuit.runStored_rel` and the
+refreshed NAND invariant. The decoding margin applies to any output
+wire, including an input wire and wires shared by later gates.
+
+**Scope of the security claim.** [Operational.Through](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean)
+uses the same stored-key comparison and randomized circuit model as
+`Circular`, with an upper bound on the degree of the gate polynomial.
+The constant is unrestricted since a natural-coefficient polynomial P
+of degree at most d satisfies P(k) ≤ P(1)(k+1)ᵈ. The two LWE hypotheses
+refer to different secret dimensions in the
+[ordinary binary LWE experiment](../FormalProof4FHE/LWE/GSWOneCircularReorderHardness.lean).
+Neither supplies a bootstrapping key. `full_iff_hint` identifies the
+[additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
+necessary and sufficient for the unrestricted claim under
+`Hard dimension`. It leaves that comparison unproved.
+
+### Simultaneous shifts of selected GSW controls
+
+[PairedGadget.block](../FormalProof4FHE/LWE/GSWOneCircularPairedGadgetSecurity.lean)
+uses the original real versus zero experiment, including the public
+rows. Let T be a set of at least `NativeHints.reserve k` coordinates.
+For each j in T, make the following **one** change to the input of
+the test. In the control encrypting bit j, simultaneously add 2ˡ to
+mask position i in column (j,i,l) for every i in T other than j
+and every level l. Leave every other entry alone.
+
+If each such change preserves the probability of acceptance for
+every input, the advantage is negligible under `Hard dimension`.
+The observer may use all bodies. It may read the public rows,
+the direct and diagonal columns and every exterior column without
+restriction. It can also use joint functions of the affected mask
+entries. For example, subtracting twice the level-l entry from
+the level-(l+1) entry cancels their simultaneous shifts. This
+condition applies to the observer. Neither branch of key generation
+performs the changes.
+
+**How the translation arises.** For each column choose a matrix Z
+and a public vector J with
+
+    sᵀ Z s − sᵀ J = sᵀ E s − sᵀ L
+
+for every binary s. Here E is the original gadget offset and L is
+the coefficient vector for the direct message. In the
+[paired conversion](../FormalProof4FHE/LWE/GSWOneCircularPairedGadgetPhase.lean)
+one may use Z and J in place of E and L. A change of variable in the
+uniform top mask preserves the exact acceptance probability under
+the common secret. A separate change of variable preserves the
+uniform comparison. The public constant uses the same gate budget.
+
+Let D(A,b) be the observer's acceptance probability on the stored
+input after adding fresh noise to b. The theorem `covers_iff`
+identifies the paired label condition exactly. For any two secrets
+with the same label, the functions
+
+    (A,b) ↦ D(A + Zᵀs,b)
+
+must agree everywhere. The reverse implication uses a top mask and
+two response vectors chosen to realize any given (A,b). The label
+need not be computable. The observer still has its ordinary
+polynomial gate bound.
+
+**Choices of Z.** [The coordinate identities](../FormalProof4FHE/LWE/GSWOneCircularPairedGadgetShifts.lean)
+allow a separate transpose at each column. At a product between
+i and j, this exchanges a shift by 2ˡsᵢ at position j with a shift
+by 2ˡsⱼ at position i. The diagonal can be removed by adjusting J,
+since sᵢ² = sᵢ. A further replacement Z ↦ Z − H + Hᵀ also preserves
+the phase. Its effect on Zᵀs is to subtract Hᵀs and add Hs.
+
+**Two label budgets.** In `Directions`, S consists of exceptional
+coordinates. Write each of the n mask tables in H as U Vⱼ with a
+common n by r matrix U. The observer must be invariant under the
+difference of the corresponding original and projected shifts
+outside S. A label needs only s restricted to S and sᵀU. Its length
+in bits is bounded by
+
+    |S| + r (k+1)².
+
+The theorem `original` allows length up to ⌊n/4⌋ by the paired
+comparison under `Hard cubic`. The theorem `native_budget` uses
+the [stored hint bound](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsMessages.lean)
+under `Hard dimension` and allows length up to
+n − `NativeHints.reserve k`. This argument compares acceptance
+probabilities separately for each secret before averaging their
+absolute differences. The special case `block` takes r = 0 and
+S the complement of T, assigning every cross term to its exterior
+endpoint. No invariance has been established for arbitrary
+polynomial observers.
+
+### One secret and transposed public masks
+
+[PairedSecurity.transpose](../FormalProof4FHE/LWE/GSWOneCircularPairedSecurityFamily.lean)
+allows any polynomial-size randomized observer of the paired experiment.
+Each column has a uniform interior matrix T and two independent
+uniform top masks A and B. The observer gets the masks and the two
+sets of noisy inner products, one with A and the rows of T, the other
+with B and the rows of Tᵀ. Both use the same binary secret. Under
+`Hard cubic`, replacing all responses by independent uniform values
+changes the observer's acceptance probability by a negligible amount.
+
+**Noise and sample counts.** The assumption is ordinary binary-secret
+LWE in dimension d = (k+1)³. The
+[inner noise bound](../FormalProof4FHE/LWE/GSWOneCircularPairedSecurityRadius.lean)
+uses interval radius 2^(2(⌊√k⌋+1)) for the two mask comparisons.
+`single` derives a uniform negligible bound over all polynomially
+bounded sample counts at this radius. Its square fits inside the
+response radius 2^(k+1) for k ≥ 64. This makes the cost of restoring
+the mask errors negligible even after multiplication by the sample
+count and the other polynomial factors.
+
+**Public translations.** For Tᵀ + E, `separate` first replaces the
+second secret by an independent one. It uses the finite comparison
+below and needs an eventual label with at most 2^⌊n/4⌋ values for
+the effect of −Eᵀs on the observer. With independent secrets, the
+two batches can be replaced in sequence. The resulting theorem is
+`secure`. For E = 0 a constant label always works.
+
+**GSW application.** At the actual offset, `challenge` compares a
+designated genuine response with a fresh uniform one while keeping
+the other samples. Rerandomizing that response preserves the label
+condition. The theorem `original` bounds the real versus zero
+advantage for the original fresh stored GSW key when the converted
+observer satisfies `Available`. This condition remains to be
+established or removed for unrestricted polynomial observers.
+
+### Returning to the uniform paired masks
+
+[PairedRows.finite](../FormalProof4FHE/LWE/GSWOneCircularPairedRowsFinite.lean)
+compares the original paired law under a common secret to that under
+independent secrets. For a test satisfying the short-label condition
+of the next section, the advantage is at most
+
+    4nδ + 2·2⁻ᵏ + 4·Reduction.loss ((n+1)M) r t (n(dp+p)).
+
+Here δ bounds the ordinary binary LWE advantages in dimension d at
+sample lengths (d+1)M and (n+1)M. Their errors have magnitude at most p.
+The responses of the paired experiment have interval radius r and
+retry count t. The theorem uses the same public shift E in both worlds.
+
+**Keeping the source matrix public.** The [row hybrid](../FormalProof4FHE/LWE/GSWOneCircularPairedRowsMatrix.lean)
+compares H and XH+D to H and a uniform matrix. H stays public. For
+binary X, each step needs one batch under one binary secret. Averaging
+an independent public translation of each binary row gives the same
+bound when X is uniform over the residue ring.
+
+**Two applications.** [The first](../FormalProof4FHE/LWE/GSWOneCircularPairedRowsBound.lean)
+replaces X[b,H]+D by a uniform matrix U. The first group of columns
+of U gives one public mask. Its other entries and a new uniform
+matrix are rearranged by the bijection `acrossEquiv` to form the
+source for the second application. It uses binary Y. The two steps
+cost at most 2nδ for each fixed pair of secrets, so using them in
+both directions costs 4nδ.
+
+[The circuits](../FormalProof4FHE/LWE/GSWOneCircularPairedRowsTest.lean)
+form the whole pair of masks and both responses, then evaluate the
+original test. The required ordinary circuit budget is the test
+budget plus `circuitCost`. All other secrets, errors and unused coins
+are fixed in each ordinary LWE comparison. No restriction on which
+responses are read is needed for the two changes of mask law.
+
+### Separating the secrets in compressed masks
+
+[PairedCompression.fixed_bound](../FormalProof4FHE/LWE/GSWOneCircularPairedCompressionDistance.lean)
+is a finite statistical result. It uses no hardness assumption. It
+applies after changing the mask distribution in the paired linear
+experiment. The observer sees the entire transcript. It can even know
+all the compression coins except X, the uniform left factor.
+
+**Matrices.** For d ≤ n, X has shape n by d over the residue ring and
+Y is a binary n by d matrix. Each column uses a d by d matrix H and
+two d-vectors a,b. Before the mask errors, the top masks are Ya and
+Xb. The interior masks are
+
+    T = X H Yᵀ − Eᵀ              Tᵀ + E = Y Hᵀ Xᵀ.
+
+[The layout](../FormalProof4FHE/LWE/GSWOneCircularPairedCompressionMasks.lean)
+groups all columns at once. A first matrix error D is added to
+X [b,H] before applying Y. A second error C is added to the left
+mask after applying Y, before displaying the translated transpose.
+Each entry of D and C has centered magnitude at most p. The two sets
+of responses use all displayed masks and independent interval errors
+of radius r with t retries.
+
+**Statistical switch.** With the first secret s, the noiseless left
+responses depend on Yᵀs and the public translation −Eᵀs. Write z(s)
+for any label determining the effect of the latter translation on
+the acceptance probability, for every pair of masks and every pair
+of response vectors. This is `Covers`. Only this use of the secret
+must factor through z. In particular the label can be constant for
+E = 0. The right responses use Xᵀs or Xᵀu with u uniform and independent.
+
+The [projection estimate](../FormalProof4FHE/LWE/GSWOneCircularPairedCompressionProjection.lean)
+first compares each hash to uniform given X, z(s) and Yᵀs. Each of
+the d binary inner products in Yᵀs has at most n+1 possible values.
+For a label set of size L, the estimate needs
+
+    L (n+1)^d q^d 2^(2k) ≤ 2^n.
+
+At the native n and q, `enough` checks this for d = (k+1)³,
+k ≥ 17 and L ≤ 2^⌊n/4⌋. The [two response identities](../FormalProof4FHE/LWE/GSWOneCircularPairedCompressionSplice.lean)
+give a statistical cost of at most 2·2⁻ᵏ with the displayed masks
+retained but their errors omitted in the inner products. Restoring
+the errors changes each inner product by at most n(dp+p). There are
+two response vectors in each of the two distributions, so the final
+bound is
+
+    2·2⁻ᵏ + 4·Reduction.loss ((n+1)M) r t (n(dp+p)).
+
+The bound requires a short description of the effect of the gadget
+translation. The original gadget contains shifts for every secret
+bit. The proof does not give the required description for all
+polynomial observers of the stored key.
+
+### Shared secret with a choice of response blocks
+
+[NativeSplitHint.uniform_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSplitHintSecurity.lean)
+uses `Hard D`, where d = D(k) ≤ n. Both batches use **the same secret**.
+The conclusion compares their noisy responses with independent uniform
+words while retaining the joint law of all public masks. It allows any
+public translation E. The theorem `challenge` also proves security of
+the single fresh response from the next section for this class of tests.
+
+**What can be observed?** Fix any block of d positions, in any order.
+For each column fix either U or V before sampling. The observer can use
+
+* both full public masks and both top responses Aᵀs and Bᵀs,
+* U and V outside the block, and
+* the selected vector inside the block.
+
+[Reads](../FormalProof4FHE/LWE/GSWOneCircularNativeSplitHintMasks.lean)
+says that these data determine the acceptance probability. The block
+and column choices can vary with k. They need only exist for all
+sufficiently large k. Setting d = n uses `Hard dimension` and leaves
+the two top responses and one complete vector per column.
+
+**Reduction.** One ordinary binary LWE batch of length 2(n+1)M
+supplies the d unknown coefficients for each available response.
+The only potential duplicate coefficients occur where the two indices
+of T both belong to the block. The choice of side avoids those
+duplicates. The map `install` corrects for the public translation on
+the right. Averaging over a uniform input mask is a translation of
+the original mask distribution. The [simulation](../FormalProof4FHE/LWE/GSWOneCircularNativeSplitHintSimulation.lean)
+samples the exterior secret bits independently and adds their inner
+products to the source responses. It proves both the real and the
+uniform identities. The [gate count](../FormalProof4FHE/LWE/GSWOneCircularNativeSplitHintGates.lean)
+accounts for constructing both masks and all the responses.
+
+**Relation to stored keys.** For the original conversion,
+`uniform_store` gives the ideal stored law exactly. Theorem
+`comparison` bounds the difference between the two gaps by the
+negligible conversion error. Under `Hard dimension`, `circular_iff`
+identifies the full remaining claim with the paired comparison for
+every converted polynomial observer. Theorem `converted` proves the
+original real versus zero comparison when the converted test satisfies
+`Reads`. In general a stored mask uses V − U on **every** coordinate.
+The proof for a choice of response blocks does not establish the
+unrestricted claim.
+
+### One fresh sample given only linear LWE hints
+
+[NativeLinearHint.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeLinearHintEquivalence.lean)
+uses `Hard dimension`. For each choice of one public column, the
+original circular claim is equivalent to hiding **one fresh LWE
+response** after linear samples under the same binary secret s.
+The equivalence is for the public conversion followed by the original
+polynomial-size stored-key observer. No extra computational premise
+is included in the equivalence.
+
+**Linear hints.** At each column draw independent uniform vectors A,B
+and an independent uniform n by n matrix T. With errors omitted from
+the notation, the two batches have responses
+
+    Aᵀs,   U = T s,             Bᵀt,   V = (Tᵀ + E)t.
+
+Every mask is public. The matrix E is fixed by the gadget and column.
+Each response word has its own independent interval error of radius
+2^(k+1) with (k+1)² retries. Each batch separately has the ordinary
+LWE mask law. Their joint mask law includes the transposition.
+
+**Challenge.** The [preparation](../FormalProof4FHE/LWE/GSWOneCircularNativeLinearHintExperiment.lean)
+erases the selected A and its response. Only after preparing the rest
+does it draw a new uniform A. The challenge is either Aᵀs with a new
+independent error or a uniform word. The observer sees the completed
+batches. The proofs `genuine_score` and `random_score` establish the
+two sampling identities for arbitrary tests. With independent s and t,
+`independent_secure` proves this comparison for every polynomial-size
+observer of both complete batches under `Hard dimension`.
+
+**Why a common secret matters.** Let P(s), b(s) be the mask and body
+parts of the original stamp. The [conversion](../FormalProof4FHE/LWE/GSWOneCircularNativeLinearHintConversion.lean)
+sets E so that Es = P(s) and uses a public vector L with Lᵀs = b(s).
+It outputs mask A + V − U − L, using the noisy responses U,V, and
+adds a fresh error to the noisy Aᵀs. When t = s, the two inner products
+sᵀTᵀs and sᵀTs cancel. Translating A preserves its uniform law. The
+residual error has centered magnitude at most (1+2n)·2^(k+1). The
+proved `allowance` uses the larger bound (1+2n)·`weight k` for k ≥ 4.
+The difference between the two advantages is at most twice the
+negligible `rate`. The conversion and storage use a polynomial number
+of Boolean gates.
+
+Proving `SecureAt true` for all polynomial observers would suffice
+by `sufficient`. The equivalence only requires the converted observers.
+The independent-secret proof fixes the second secret while using an
+ordinary LWE challenge for the first. This does not simulate the
+common-secret samples.
+
+### Chosen messages under the generated key
+
+[ChosenMessage.Family](../FormalProof4FHE/LWE/GSWOneCircularChosenMessageSecurity.lean)
+combines three claims. Reuse of the key for all NAND programs is
+correct. The stored key is indistinguishable from the homogeneous key.
+The actual single-bit challenge in
+[`GSWMasking.operationalGame`](../FormalProof4FHE/LWE/GSWMasking.lean)
+has negligible absolute winning bias. The last two claims have the
+degree limits of the table. `native_family`, `cubic_family` and
+`interval_family` are the corresponding theorems in `ChosenMessage`.
+
+**Circuit accounting.** In [`ordinary`](../FormalProof4FHE/LWE/GSWOneCircularChosenMessageSecurity.lean)
+a finite random tape is shared between the two stages. For each tape
+the two candidate messages are circuits on the complete stored view.
+The decision circuit sees the same view and **one** stored challenge
+ciphertext. All three circuits may have gate polynomials of the stated
+degree. For message and decision sizes a and b, the proof uses at
+most 2(a+b+1)+1 gates after preprocessing.
+
+**Why encryption fits.** [`sample_law`](../FormalProof4FHE/LWE/GSWOneCircularChosenMessageAdversary.lean)
+moves the independent selector tape before message choice. The proof
+can then supply the calculation of the winning bit with wires for each
+of the two possible encryptions, sharing that tape. The experiment
+sends only the selected ciphertext to the decision algorithm.
+[`prepare_eq`](../FormalProof4FHE/LWE/GSWOneCircularChosenMessageEncryption.lean)
+identifies these wires with the stored output of `encryptStored`.
+Each ciphertext bit uses only the same-key public rows, so its gate
+cost is charged to the preprocessing polynomial. This avoids counting
+the honest encryption work against the degree limit on the adversary.
+
+**Security transfer.** The stored-key comparison costs one circular
+advantage. Replacing the homogeneous key by uniform costs a binary LWE
+advantage. On uniform rows the masking term is at most
+(n+1)W·2⁻ᵏ, with W the number of gadget levels. All three terms are
+negligible for each stated family. Under `Hard dimension`,
+`ChosenMessage.full_iff` says that the conjunction at every degree
+for `fresh` is equivalent to `Circular`. The converse uses the stored-key
+claim in the conjunction. Message privacy alone would leave the
+circular comparison unresolved.
+
+### Local preprocessing of the stored key
+
+[PublicCircuit.signals](../FormalProof4FHE/LWE/GSWOneCircularPublicCircuitInputs.lean)
+contains every ordinary input wire. It also includes any bit computed
+by at most T(k) gates whose dependence on the tagged product masks is
+confined to one row of one unordered pair. The `uses` predicate allows
+the entire public key, all response words, every untagged mask
+entry and all gadget levels for the designated pair and row. A circuit
+may choose different pairs and rows for different signals.
+
+An observer may combine these bits with P(k) gates. Both P and T are
+polynomials. The degree limit applies only to P. In particular, any
+polynomial computation on the public rows alone gives eligible inputs.
+For each fixing of the observer's randomness, the proof keeps at most
+P(k)+1 signals, tracking their dependence on mask entries. It recompiles
+the same decision on ordinary key bits using at most
+(P(k)+1)T(k)+P(k) gates. Sharing and arbitrary fan-out are allowed.
+
+[PublicCircuit.Through](../FormalProof4FHE/LWE/GSWOneCircularPublicCircuitSecurity.lean)
+gives both the circular comparison and the homogeneous-key comparison
+against uniform. The three family theorems give the respective degrees
+12, 13 and 14 above. Under `Hard dimension`, `full_iff` identifies
+`Circular` with these comparisons at every degree for `fresh`.
+
+### Adaptive real comparisons on the stored key
+
+[DigitOrder.aggregate](../FormalProof4FHE/LWE/GSWOneCircularDigitOrderSecurity.lean)
+allows a fresh threshold and a new real function for each entire
+row at each comparison. The function also has access to all responses.
+The result also applies with columns in place of rows. In
+`two_groups` the two quantities being compared may instead depend
+arbitrarily on the respective halves of the rows and all responses.
+In `response` the two inputs are the entire mask and the entire
+response vector. All three theorems allow any fixed multiple of
+(k+1)⁴ adaptive comparisons and arbitrary noise laws in the sampler.
+
+**Comparison cost.** For a private binary update x of length n,
+there are at most 2ⁿ possible values of the right score. The strict
+rank of the left score among those values handles ties. A
+[dyadic decomposition](../FormalProof4FHE/LWE/GSWOneCircularDigitOrderComparisons.lean)
+of the resulting order test gives an inner product representation.
+For t adaptive comparisons the squared norms on both sides are at
+most (2n+5)ᵗ. The tree permits random choices at any node and
+products of bounded local scores at its leaves. The resulting
+[energy estimate](../FormalProof4FHE/LWE/GSWOneCircularDigitOrderLabels.lean)
+costs 2t·(⌊log₂(2n+5)⌋+1) bits. It is independent of the precision
+of the real scores.
+
+**Splitting the mask.** Fix a control for bit i and a mask column c.
+To use the [row bound](../FormalProof4FHE/LWE/GSWOneCircularDigitOrderMasks.lean),
+charge W bits per word of row i on the right and one bit per entry
+of column c on the left. This adds one bit for row sums, W bits
+for column sums, or n/2 bits for a balanced split of the rows.
+A total cost at most n−2k bounds the advantage by 2·M·W·2⁻ᵏ,
+where M is the number of columns. The split may depend on the
+control and column. Under `Hard dimension`, `original` and
+`interval` only require such comparisons on the distinct internal
+products of a sufficiently large block. Either endpoint can serve
+as the private row. These two theorems require polynomial circuit
+size as well.
+
+### Approximating tests on uniformly random public inputs
+
+[DigitMean.original](../FormalProof4FHE/LWE/GSWOneCircularDigitMeanSecurity.lean)
+compares the entire fresh GSW key with encryptions of zero. It includes
+the public rows under the same key. Write n = dimension(k), M = count(k)
+and W = width(k). For a control for bit i, a column c at level d and
+a digit j between d and W−1, draw the base mask A and response vector y
+**independently and uniformly**. With F the acceptance probability,
+consider the table from the [private row comparison](#public-responses-and-one-private-mask-row)
+
+    H(z,x) = F(A + eᵢ zᵀ + 2ʲ x e_cᵀ, y).
+
+Here z is an arbitrary mask row and x is an n-bit vector. At each
+A,y choose an approximating table G with at least one of the following
+properties, using b + 2k ≤ n.
+
+* A randomized protocol with inputs z and x computes G using at most
+  b bits on every path. Leaves can multiply private scores in [−1,1].
+* G has entries in [−1,1] and any selection of 2ⁿ rows has real rank
+  at most 2ᵇ.
+* G(z,x) = ⟨u(z),v(x)⟩ for real vectors of any finite dimension.
+  Each u(z) has squared norm at most one and the average squared
+  norm of v(x) over uniform x is at most 2ᵇ.
+
+[The error condition](../FormalProof4FHE/LWE/GSWOneCircularDigitMeanFactor.lean)
+puts the maximum over private rows **outside** the average over x.
+
+    E_{y,A} max_z E_x |H(z,x) − G(z,x)| ≤ δ.
+
+This holds separately for each required digit. No efficiency of the
+approximations is required. For instance, set G = 0 on a set of public
+inputs of probability at most δ and use an exact representation
+elsewhere. `exceptional` treats this case directly.
+
+**Bound.** If the condition holds for every control, the distinguishing
+advantage is at most 2MW(2⁻ᵏ + δ). The proof applies to any error law
+in the sampler and requires no computational assumption. For the
+inner product, Cauchy–Schwarz and Parseval bound the diagonal Walsh
+energy by the mean squared norm of v. The approximation adds at most
+its mean absolute error to each coefficient. The
+[averaging argument](../FormalProof4FHE/LWE/GSWOneCircularDigitMeanAverage.lean)
+reindexes A and y by fixed translations before taking the mean over
+higher digits. Choosing the private row separately at each secret
+therefore incurs no further error.
+
+**Under ordinary binary LWE.** For a polynomial-size observer,
+`fresh_block` under `Hard dimension` requires the approximation only
+for internal products in a block of size at least dimension(atRoot k).
+Either endpoint of each active product can serve as the private row.
+At the reusable interval radius `interval` gives a common growing
+subpolynomial block size. Both statements require negligible δ.
+A polynomial bound on the number of gates alone does not supply the
+approximations.
+
+### A total budget for adaptive queries on accepting paths
+
+[DigitSchedule.original and interval](../FormalProof4FHE/LWE/GSWOneCircularDigitScheduleSecurity.lean)
+compare the whole stored GSW key with a key for zero under
+`Hard dimension`. Use D = dimension(atRoot k) at the original noise.
+At the reusable interval noise there is a common growing subpolynomial D.
+Write n = dimension(k). The observer gets all responses for free,
+can store its whole history and may choose the next column adaptively.
+
+A query of a product column c with distinct endpoints sends a(c)
+request bits to a function of that column and receives b(c) bits.
+It costs a(c) + b(c), including when repeated. Other columns are free.
+Let t bound the total cost on each accepting computation. The finite
+criterion for a per-column threshold m ≤ n−2k is
+
+    2 t binom(D,2) ≤ binom(n,2) (m+1).
+
+With m = n−2k, it suffices that t D² ≤ (k+1)¹⁵. In particular,
+
+* `fresh_rate` allows 12500 t ≤ (k+1)¹⁰ for the original noise.
+* `near` allows tᵃ k ≤ ((k+1)¹⁵)ᵃ for any fixed positive integer a
+  at the reusable interval noise.
+
+**Efficiency condition.** For each fixing of finite private coins
+the decision has a polynomial gate bound. So does each flag for
+an unordered pair. The flag is set if any one of its columns, in
+either orientation or at any level, costs more than m over the run.
+These polynomial bounds must be common to all coin choices. No
+gate bound on the memory contents or the list of possible paths
+is required. The interfaces alone do not imply the gate bounds.
+
+**Proof.** Each set flag accounts for at least m+1 charged bits
+on its own columns. The [count](../FormalProof4FHE/LWE/GSWOneCircularDigitScheduleGraph.lean)
+and the criterion imply that a common list of binom(n,2)+1 blocks
+contains a block avoiding all flagged pairs on each accepting run.
+The [selection circuit](../FormalProof4FHE/LWE/GSWOneCircularDigitScheduleChoice.lean)
+chooses the first such block, using a fallback on paths without one.
+No fallback path can accept. The querying party can log visits and
+test that choice without adding any messages. Partitioning acceptance
+by the chosen index gives a [sum of tests](../FormalProof4FHE/LWE/GSWOneCircularDigitScheduleBudget.lean)
+on fixed blocks. For each, only the visits on nonzero paths matter.
+Averaging the finite bound over coins proves the claim. The general
+polynomial circuit case still lacks such a total budget.
+
+### Adaptive column queries with unrestricted internal memory
+
+[DigitProbe.unrestricted_state](../FormalProof4FHE/LWE/GSWOneCircularDigitProbeSecurity.lean)
+gives an unconditional full-key theorem with no bound on the
+observer's state. In particular, the state can store the entire
+history. Each step may choose a mask column adaptively, ask a question
+of a bits and receive b bits computed from the question and the
+complete column. There is no computational bound on either side.
+The observer must terminate. On paths with nonzero score, let v
+bound the visits to the specified column.
+
+* If only the querying party receives the response vector, the
+  bound is v(a+b) ≤ n−2k.
+* If both parties may use the entire response vector, the bound is
+  v(a+b) + width(k) ≤ n−2k.
+
+For the first case the initial state may encode all responses.
+In the second case they may determine the entire machine. A different
+implementation, including finite randomization, may be used for
+each control column. The unconditional result requires the bound
+on each control column. Public columns are free.
+
+The [protocol proof](../FormalProof4FHE/LWE/GSWOneCircularDigitProbeProtocol.lean)
+simulates every intervening access on the querying side. Only
+the question and its answer need to cross the partition on a visit.
+When responses are shared, one extra mask word suffices for the
+cell common to the private row and the updated column.
+
+Under `Hard dimension`, `DigitProbe.original` and `DigitProbe.interval`
+only charge the distinct-index product columns inside a block, as
+in [the comparison for different blocks](#different-protocols-and-blocks-for-parts-of-an-observer).
+These two claims also require the randomized test to have polynomial
+gate count. None of the three theorems restricts access to public
+masks.
+
+### Different protocols and blocks for parts of an observer
+
+[DigitBlock.original and interval](../FormalProof4FHE/LWE/GSWOneCircularDigitBlockSecurity.lean)
+extend the one-column and one-row comparisons under `Hard dimension`.
+At the original noise, a test chooses a block T of at least
+dimension(atRoot k) coordinates. At the reusable interval noise,
+one common growing subpolynomial block size works for all
+polynomial gate budgets.
+
+For a test, consider the columns for ordered products of distinct
+members of T. For each such column at level d, and for each digit
+j ≥ d below the word width, the test can choose one of three
+private inputs opposite the binary digit update.
+
+* All responses, with the base mask matrix shared.
+* An additive update of the first endpoint's mask row, with the
+  base matrix and responses shared.
+* An update of the other endpoint's row, with the same shared data.
+
+The [active-digit comparison](../FormalProof4FHE/LWE/GSWOneCircularDigitBlockChoice.lean)
+requires the bound on the relevant coefficient only when the product
+is nonzero. Both secret bits are then one, so either row permits the
+change of variables. A protocol with n−2k bits of communication on
+each path suffices. In particular the visit bound from
+[adaptive column access](#adaptive-access-to-whole-mask-columns) need
+hold only on the indicated columns. No protocol condition is imposed
+on the remaining columns.
+
+**Combining tests.** Suppose that at every stored input the
+acceptance probability differs by at most ε from a signed sum of
+acceptance probabilities. Each summand is a polynomial-size
+randomized test meeting the above condition on its own block.
+Write m for an upper bound on the sum of the absolute coefficients.
+If δ is the ordinary binary LWE comparison bound, the full advantage
+is at most
+
+    m (2 count(k) width(k) 2⁻ᵏ + 2δ) + 2ε.
+
+Polynomial m and negligible ε suffice. There is no bound on the
+number of summands other than finiteness at each k. For example,
+a polynomial partition of the input can select a different block
+for each part, provided that each test including its selection
+condition has the required size and protocols. The proof gives a
+sufficient condition for general observers. It leaves open whether
+every polynomial observer admits such an expansion.
+
+### Adaptive access to whole mask columns
+
+[DigitStream.of_reads](../FormalProof4FHE/LWE/GSWOneCircularDigitStreamSecurity.lean)
+gives the observer the entire response vector. Its state has w bits,
+including the program location. At each step the state selects a
+column of the mask matrix. The new state can be any function of
+the state and every entry in that column. The observer may read
+columns in any order and may revisit them. It must terminate.
+
+All public mask columns can be read freely. Suppose every control
+column is visited at most v times on any path with nonzero final score.
+The game uses the original stored key and independent noise samples.
+For n = dimension(k) and W = width(k) the condition
+
+    2 v w + W + 2k ≤ n
+
+gives advantage at most 2 count(k) W 2⁻ᵏ. Both the finite and
+asymptotic statements permit finite randomized mixtures of machines.
+The transition rules and the randomness distribution may depend on
+all responses. In particular, `DigitStream.original` allows k visits
+and (k+1)⁴ bits of state for the original fresh noise.
+
+**Simulation.** Use the [private mask row comparison](#public-responses-and-one-private-mask-row).
+The party with the row first sends the W-bit update at the intersection.
+It can then simulate the machine until it terminates or requests the
+chosen column. The other party can process that column and return
+the new state. Each visit costs two w-bit messages. The
+[execution proof](../FormalProof4FHE/LWE/GSWOneCircularDigitStreamMachine.lean)
+shows that stopping with score zero at an excess visit is exact
+under the stated condition. No running-time bound is needed.
+The state and visit bounds restrict the observer, so this does
+not imply security for unrestricted polynomial circuits.
+
+### Public responses and one private mask row
+
+[DigitOwner.original](../FormalProof4FHE/LWE/GSWOneCircularDigitOwnerSecurity.lean)
+compares the complete stored GSW key with encryptions of zero,
+keeping the same-key public samples. Write n = dimension(k),
+M = count(k) and W = width(k). The finite bound is 2 M W 2⁻ᵏ.
+It uses neither a gate bound nor a computational assumption.
+It applies to the noise supplied to the existing sampler, including
+`fresh` and `IntervalCover.noise`.
+
+Fix a control for bit i, a column c of this control at level d
+and a digit j with d ≤ j < W. Fix the entire response vector y
+and any base mask matrix A. Consider the acceptance table
+
+    (z,x) ↦ F(A + eᵢ zᵀ + 2ʲ x e_cᵀ, y).
+
+Here z is a whole mask row over the residue ring, and x is a binary
+vector of length n. The additions at (i,c) both take effect, with
+ordinary modular carries. The following conditions each suffice
+when imposed on every such table, eventually in k.
+
+* One party holds z, the other holds x. A randomized protocol for the
+  table exchanges at most n−2k bits on each path. Its leaves may
+  multiply private real scores in [−1,1].
+* Every square table obtained by choosing 2ⁿ rows, with repetition
+  allowed, has real rank at most 2ⁿ⁻²ᵏ.
+
+The public data A, y, c, i and j can determine the protocol. All
+mask entries away from the indicated row and column stay fixed.
+The conditions cover body and diagonal columns as well as products.
+There is no condition on the public columns.
+
+**Why the response can be shared.** If the phase of c changes,
+then sᵢ = 1. For any desired phase vector v(s), sample A and y
+independently and uniformly. Add y − sᵀA − v(s) to row i of A.
+The resulting mask is uniform, and its inner products with s
+plus v(s) are exactly y. Thus the entire dependence of this
+update on s is confined to one row. The
+[energy estimate](../FormalProof4FHE/LWE/GSWOneCircularDigitOwnerEnergy.lean)
+applies the digit identity with that row in place of the private
+responses. It controls the mean absolute coefficient even if
+each secret chooses its own phase vector.
+
+The [column comparison](../FormalProof4FHE/LWE/GSWOneCircularDigitOwnerComparison.lean)
+charges zero when the control is inactive. Otherwise its phase
+shift is divisible by 2ᵈ and the digit bounds telescope. Summing
+over columns and averaging over the unchanged noise yields the stated
+bound. The protocol and rank hypotheses are restrictions on the
+observer. The proof does not establish them for general polynomial
+circuits.
+
+### Communication on one digit of one mask column
+
+[DigitSlice.interactive and rank](../FormalProof4FHE/LWE/GSWOneCircularDigitSliceSecurity.lean)
+use the original fresh noise, all controls and the same-key public rows.
+The only computational assumption is `Hard dimension` on ordinary
+binary LWE. Both results allow a polynomial gate budget of any degree
+and permit the observer to read every input bit.
+
+Let n = dimension(k), W = width(k) and r = 2(⌊√k⌋+1). Choose a block T
+of at least dimension(r) secret coordinates. The condition concerns
+only the following pairs (c,j).
+
+* The column c holds the ordered product of two distinct positions
+  of T at gadget level d.
+* The bit position j satisfies d ≤ j < W.
+
+For each such pair and every base mask matrix A, form a real table.
+The rows are arbitrary response vectors y and the columns are
+n-bit strings x. The entry is the acceptance probability on the
+stored transcript with responses y and mask matrix
+
+    A + 2ʲ x e_cᵀ.
+
+This is ordinary modular addition, including carries. A is shared.
+No separate test is required for a public, direct, diagonal or exterior
+column. The following are alternative sufficient conditions.
+
+* In `interactive`, each table admits a randomized two-party protocol.
+  One side has y, the other has x. They may exchange at most n−2k
+  bits on each path. A leaf may multiply two private scores in [−1,1].
+  The protocol may depend arbitrarily on A, c and j.
+* In `rank`, select any 2ⁿ rows with repetition. The resulting square
+  table has real rank at most 2ⁿ⁻²ᵏ. This is a condition on the scores.
+  No efficient factorization is needed.
+
+The [older column comparison](#one-mask-column-against-the-rest-of-the-key)
+puts a full mask column on one side and requires a protocol for
+every column. Here one can fix the entire base matrix before choosing
+the protocol. The bound also avoids the previous dimension reserve
+in the communication budget.
+
+**Digit identity.** For fixed s put m(v) equal to the mean of the
+raw score at (A,sᵀA+v) over uniform A. For a single column c let
+Mⱼ(v) additionally average over adding 2ʲ times a uniform residue
+to phase c. Then M_W = m. The [signed difference](../FormalProof4FHE/LWE/GSWOneCircularDigitSliceAverage.lean)
+Mⱼ₊₁−Mⱼ changes sign under adding 2ʲ. Adding 2ʲ x to the chosen mask
+column therefore multiplies this difference by (−1) to the power s·x.
+The [exact identity](../FormalProof4FHE/LWE/GSWOneCircularDigitSliceIdentity.lean)
+writes the difference as an average of Walsh coefficients at frequency s.
+Telescoping from d to W bounds a shift by a multiple of 2ᵈ with twice
+the sum of the coefficient bounds. There is no product of losses
+over digit positions.
+
+**Energy.** The [square mean estimate](../FormalProof4FHE/LWE/GSWOneCircularDigitSliceEnergy.lean)
+allows a different phase vector v for each s. At every fixed base
+matrix, use the table with rows y(s) = sᵀA+v(s). Rank or communication
+bounds the sum of squared diagonal Walsh coefficients by 2ⁿ⁻²ᵏ.
+Averaging over the higher digits and then over A preserves this
+estimate. The mean absolute coefficient over s is at most 2⁻ᵏ,
+even after maximizing over the phases separately at each s.
+
+The [finite comparison](../FormalProof4FHE/LWE/GSWOneCircularDigitSliceGame.lean)
+and `DigitSlice.bound` charge at most 2 count(k) W 2⁻ᵏ plus twice
+the ordinary LWE comparison. At the wider reusable interval radius
+`DigitSlice.interval` also permits a common growing block of
+subpolynomial size. A general polynomial circuit need not meet these
+table conditions. Full polynomial security remains open.
+
+### Adaptive access to the original stored bits
+
+[IntervalBits.subpolynomial](../FormalProof4FHE/LWE/GSWOneCircularIntervalBitsSecurity.lean)
+assumes ordinary binary LWE (`Hard dimension`) and uses the same
+`IntervalCover.noise` distribution as [the projection theorem](#one-subpolynomial-omission-at-the-reusable-interval-radius).
+Both branches provide the original stored key, including all public
+rows. The hypothesis restricts how the acceptance probability depends
+on certain individual bits. No change to any observed bit is required.
+
+Write W = (k+1)² and h = (⌊log₂ k⌋+1)². There is one growing block
+U of secret coordinates that works for every polynomial gate bound.
+For each pair of distinct i,j in U, each gadget level d ≥ W−h and
+each bit position d ≤ l < W, consider the product column for (i,j,d).
+Leave unread one of the following three bits at position l in that column.
+
+* The response bit.
+* The bit of mask row i.
+* The bit of mask row j.
+
+All other bits are available, including the lower bits of the same words.
+For example, the first choice allows all masks to be read. The last choice
+allows all responses to be read. The [set of omissions](../FormalProof4FHE/LWE/GSWOneCircularIntervalBitsAccess.lean)
+has at most (|U|h)² elements. For each fixed b, the b-th power of this
+bound is eventually at most k. The locations of the omissions
+matter for the conclusion.
+
+`Safe.choice` handles a fixed choice at each position. More generally,
+`Adaptive` allows a finite trace with its own unused bits at each leaf.
+Changing those bits must preserve both the trace and the conditional
+acceptance probability. The proof writes the score as the sum of its
+restrictions to the leaves. The cancellation is exact on each summand,
+so the bound has no factor for the number of leaves. The block U is
+common to the leaves. The constructive alternative `explicit` takes
+the first block of `IntervalDepth.first` at depth 20b for a prescribed b.
+
+**Why these bits suffice.** At secret values where both i and j equal
+one, all three slots affect the phase by a signed power of two. At the
+other secret values the internal quadratic term is already zero. The
+[digit argument](../FormalProof4FHE/LWE/GSWOneCircularIntervalBitsCarry.lean)
+splits the uniform-mask average at the omitted bit. Pairing a zero bit
+with a one bit changes the phase by ±2ˡ. Descending induction from bit W
+gives period 2ˡ⁺¹ on the restricted scores, so both signs give the same
+comparison. This removes the high products exactly. The
+[finite bound](../FormalProof4FHE/LWE/GSWOneCircularIntervalBitsProducts.lean)
+pays one interval translation loss for the remaining lower products
+and twice the ordinary batch comparison. The translation loss is
+negligible because the omitted band has width h.
+
+Reading all three bits of every such triple without further restrictions
+falls outside this argument. The unrestricted polynomial theorem remains open.
+
+### One subpolynomial omission at the reusable interval radius
+
+Use the existing wider interval law `IntervalCover.noise` for
+both branches, with the original secret, masks, modulus, storage
+and key generation. The [reusable correctness proof](../FormalProof4FHE/LWE/GSWOneCircularIntervalCoverReusable.lean)
+provides `good_draws` and `reusable` at this same radius for every
+sufficiently large k. The assumption in the following results is
+`Hard dimension` on the ordinary narrow binary LWE batches.
+
+**One projection for every circuit budget.**
+[IntervalDepth.subpolynomial](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthProjection.lean)
+gives a single sequence U of blocks with |U| tending to infinity
+and |U|ᵇ ≤ k eventually for every fixed natural b. Use the
+[one-bit projection](#one-missing-bit-per-chosen-gsw-control)
+on U. All masks and public rows are retained. The selected direct
+response bits are cleared and the internal products are adjusted
+using these bits. Exactly |U| bits suffice to undo this map, by
+`NativeTag.splitBody`. The negligible comparison permits arbitrary
+additional logarithmic leakage from the original responses. The
+choice of polynomial test on the masks may depend on the projected
+responses and the leakage.
+
+The common sequence is nonconstructive. An explicit variant is
+`IntervalDepth.projected` at any fixed depth t. Write j for the
+result of applying i ↦ 2(⌊√i⌋+1) to k exactly t+1 times.
+Eventually U consists of the first 2 dimension(j) coordinates.
+Taking t = 5b suffices for |U|ᵇ ≤ k by `count_bound`.
+
+**Full input, bounded gates.**
+[IntervalDepth.near](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthSecurity.lean)
+gives the entire key with the same-key public rows to a randomized
+observer of size B(k) whenever some fixed positive integer a satisfies
+
+    B(k)ᵃ k ≤ ((k+1)¹⁵)ᵃ
+
+eventually. In particular, `polynomial` covers every fixed multiple
+of (k+1)¹⁴. The proof uses the independent set of product pairs with
+sufficiently many unread rows. At block size D, the [finite estimate](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthSecurity.lean)
+applies once 2D B(k) < (k+1)¹⁵ and 0 < D ≤ (k+1)⁵.
+
+**Why one distribution suffices.** For any fixed reduction depth,
+k is bounded by a fixed power of j. The [lift](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthParameters.lean)
+multiplies a narrow sample by q(k)/q(j) and fills the low digits.
+The interval radius is q(k) divided by a polynomially bounded factor.
+The resulting displacement relative to that radius is at most a
+polynomial in k times 2⁻ʲ. Both this loss and the subset-sum error
+are negligible. A [common schedule](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthLifting.lean)
+selects depths slowly enough to keep the comparison for all
+polynomial gate counts, polynomial lists and inverse powers at once.
+The [conditional comparison](../FormalProof4FHE/LWE/GSWOneCircularIntervalDepthConditional.lean)
+handles the projected game for this choice of noise.
+
+Full-input security at every polynomial gate count remains open.
+The repeated lifting estimate here uses the wider radius.
+
+### Joint measurements of all mask columns
+
+[NativeJoint.joint](../FormalProof4FHE/LWE/GSWOneCircularNativeJointSecurity.lean)
+proves negligible advantage in the original game under `Hard dimension`
+for polynomial-size observers satisfying `Joint`. The complete
+response vector b is visible. After seeing b the observer may use
+an additive map L on the whole mask matrix. The map can mix columns,
+controls and gadget levels. The number of bits charged is the
+log₂ of the image size **on the following translations only**.
+
+For a block T let V be the span over ℤ/qℤ of
+`NativeClique.correction k T s` as s ranges over binary vectors.
+A table X has n rows in V. Adding it to the mask matrix changes
+only internal off-diagonal product masks. In every row the two
+orientations move together and the level j increment is 2ʲ times
+the base increment. The [column lemmas](../FormalProof4FHE/LWE/GSWOneCircularNativeJointMasks.lean)
+show that all same-key public masks, direct masks, diagonals,
+exterior masks and relative product masks are available without charge.
+The observer may combine these data with L and b arbitrarily within
+the circuit bound.
+
+For T equal to all positions, the allowed number of bits is
+
+    (n − reserve k − k)(n − k + 1).
+
+By `bits_lower` this is at least n²/4 eventually. The more general
+`family` allows T and a subgroup H of invisible tables to depend on b.
+It suffices that log₂ [Vⁿ : H] ≤ r(n−k+1) for an integer r with
+r + reserve k + k ≤ |T|. Only the test on masks for each fixed b
+needs to be a polynomial-size randomized circuit.
+
+The [counting argument](../FormalProof4FHE/LWE/GSWOneCircularNativeJointCounting.lean)
+bounds the number of secrets with [V : sᵀH] > 2ʳ by 2^(n−k).
+Any larger set contains n−k+1 selectors whose joint map on Vⁿ
+is surjective. The resulting product of quotient sizes would
+exceed the index of H. For all remaining secrets one common list
+of 2ʳ(n+1) offsets hits every required coset of sᵀH. Translating
+the uniform masks by a table in H converts the phase to the affine
+one specified by the exterior bits and a list index. The negligible
+exceptional fraction is charged at each fixed b before averaging.
+The proof leaves both fresh samplers unchanged. A general circuit
+can still use more information from the product masks.
+
+### Full fresh keys for circuits through degree thirteen
+
+[NativeSize.polynomial](../FormalProof4FHE/LWE/GSWOneCircularNativeSizeSecurity.lean)
+proves the original real versus zero comparison for every
+polynomial-size circuit family whose size bound is eventually
+at most c(k+1)¹³ for some fixed c. The hypothesis is
+`Hard cubic`. All masks, responses, public rows and controls
+in the fresh game remain available. The sharper theorem
+`rate_secure` applies below
+
+    ⌊⌊√k⌋ / 27⌋ (k+1)¹³.
+
+The [block comparison](#fewer-response-bits-under-cubic-binary-lwe)
+works on d = (2⌊√k⌋+3)³ bits. It compares each branch with
+the ideal law using the same LWE hypothesis. The real branch
+keeps all products touching the exterior and pays the
+[unread row bound](#a-larger-gate-bound-under-native-binary-lwe)
+for the remaining products. With b two-input gates, at most
+b+1 input wires enter the output. Count an unordered pair as
+heavy when at least n−k mask rows are read across its levels and
+orientations. As in the preceding independent-set argument it
+suffices to have a positive integer m satisfying
+
+    b < (mn − m²d)(n−k).
+
+For k ≥ 9 one has d ≤ 27(k+1)⌊√k⌋. Taking m equal to
+⌊⌊√k⌋ / 27⌋ (k+1)³ gives md ≤ (k+1)⁵. This yields the
+stated gate bound. Larger polynomial circuits need a further
+argument to obtain `StoredParity.Circuit.Circular`.
+
+### Fewer response bits under cubic binary LWE
+
+[NativeScale.projected](../FormalProof4FHE/LWE/GSWOneCircularNativeScaleSecurity.lean)
+uses the [one-bit projection](#one-missing-bit-per-chosen-gsw-control)
+on a smaller set. Let j = 2(⌊√k⌋+1). Under the repository's
+`Hard cubic` binary-secret LWE hypothesis, the first
+2(j+1)³ controls suffice eventually. The hypothesis concerns
+the narrow binary LWE game at cubic dimension. The key in the
+conclusion still uses the original dimension and fresh noise.
+There is no inference of `Hard cubic` from `Hard dimension`.
+
+More generally choose any d with d(i) ≤ dimension(i) at each i,
+and assume `Hard d`. The lifted block needs d(j) free coordinates.
+The existing bounds for lifting the sample, the circuit cost, the
+hash error and displacement are monotone in that dimension.
+`pricing` gives a common bound for polynomially many test choices.
+`extra` uses a set of 2d(j) controls with the same allowance for
+additional logarithmic leakage.
+
+**Conditioning inside a set of completions.** Fix any base
+response b and mask row p. For each s and response x, draw the
+masks and noise and add
+
+    x − (sᵀA + Q(s) + e)
+
+to row p. When sₚ is one this samples the masks at the specified
+response x. Measure the absolute bias against uniform masks with
+that same response. For the allowed observers,
+`each` bounds its mean over s at x obtained by toggling the tags of
+b with s. The zero phase admits a bound even at x = b.
+A further independent toggle before this operation makes x uniform
+among completions of K(b) at each s.
+`all_fibres` gives one negligible bound for the resulting mean
+absolute bias for every b. It still averages over the completions.
+A bias bound for a single chosen completion with the true quadratic
+phase would need an additional argument.
+
+### One missing bit per chosen GSW control
+
+Let U be the first 2D coordinates with D = dimension(atRoot k).
+This fits in n for all sufficiently large k. The number of
+omitted bits grows as Θ((k+1)^(5/2)), compared with
+n = 2(k+1)^5. Use the fresh real and zero games without
+changing the sampler, the secret or the noise.
+
+For a response vector b, let tᵢ be the low bit of the direct
+response in control i at level zero. Put these bits at their
+original positions for i in U and zeros elsewhere to form
+P(t). Let C(t) add the positive gadget weight at each ordered
+off-diagonal product internal to U whose endpoints both have
+bit one. Use both orientations and every level. Set
+
+    H(t) = P(t) − C(t),     K(b) = b − H(t).
+
+The projection keeps every mask and public row. It clears
+the selected low bits and adjusts the internal product
+responses. The exposed responses therefore do not give the
+original product words separately. For each z in the image
+of K, its completions are exactly z + H(y) as y ranges over
+the bit strings on U. [NativeTag.splitBody](../FormalProof4FHE/LWE/GSWOneCircularNativeTagSecurity.lean)
+proves this bijection, including exact recovery.
+
+[NativeTag.projected](../FormalProof4FHE/LWE/GSWOneCircularNativeTagSecurity.lean)
+proves negligible real versus zero advantage for every
+polynomial-size randomized circuit given this projected key
+under `Hard dimension`. The stronger theorem `extra` allows
+any a-bit function of the original response vector when
+2^a is polynomially bounded. The choice of the circuit on
+the masks can depend arbitrarily on the projected responses
+and the extra disclosure. Neither choice needs to be
+implemented by the circuit.
+
+For the reduction, fix a base response vector b and a secret s.
+[NativeTag.shift](../FormalProof4FHE/LWE/GSWOneCircularNativeTagProjection.lean)
+is the involution sending b to K(b) + H(t XOR s).
+It preserves K. Conditional on b, the phase to simulate is
+
+    Q(s) + H(t) − P(t XOR s) + C(t XOR s).
+
+The deposit is affine in the secret. At least half the
+positions in U have the same t bit. Fix the secret outside
+that set. The products remaining inside it cancel or reduce
+to an affine difference by the
+[independent product calculation](#one-hidden-pair-on-a-genuine-key).
+This leaves at least D free bits at each b, enough for the
+ordinary LWE comparison on a fixed block. The proof conditions
+the zero branch separately. Restoring all 2D bits permits an
+exponential number of choices within the block. The reduction
+does not cover those choices.
+
+### Shorter intervals for internal products
+
+Take a block T of t positions with 2(r+a) ≤ t, where r is
+the [entropy reserve](#nonlinear-summaries-of-every-response-together).
+[NativeInterval.secure](../FormalProof4FHE/LWE/GSWOneCircularNativeIntervalSecurity.lean)
+proves the real versus zero comparison under `Hard dimension`
+for tests of the following data on the unmodified key.
+
+* All masks and same-key public rows.
+* Every response outside the internal off-diagonal products.
+* Every response below the cutoff, and all
+  [relative words](#one-retained-reference-per-reserved-pair).
+* For each internal unordered pair, all bits of its reference
+  at the cutoff except **⌊(log₂ t)/2⌋ + 3** consecutive bits
+  starting at the gadget bit.
+* Any additional a bits of the whole response vector.
+
+Taking the first 2r positions and a = 0 gives `first_block`.
+The theorem `complete` restores every word from the exposed data
+and the omitted intervals. Security with all the omitted bits
+visible together remains open.
+
+**How the interval shrinks.** For each reference use an interval
+of length g+1 bits and put h = 2ᵍ. Independently replace its digit
+by a value in {0,…,2h−1}, changing other levels of that pair by
+the multiples that fix their relative words.
+[NativeInterval.resample](../FormalProof4FHE/LWE/GSWOneCircularNativeIntervalDigits.lean)
+proves this preserves the uniform base vector. Use the
+[weighted four-entry table](#choosing-among-approximations-by-a-second-moment)
+at the actual pair of secret bits. The negative product in
+the phase and the digit subtracted by conditioning have the
+same sign. Their sum is affine at fixed coins.
+[NativeInterval.simulation](../FormalProof4FHE/LWE/GSWOneCircularNativeIntervalAffine.lean)
+handles all levels and both orientations together.
+
+For a list of 2ᵘ candidates the exact sufficient conditions,
+in addition to fitting the digit into the reference, are
+
+    h ≥ 2,     4 binom(t,2) ≤ u h²,     r+a+u ≤ t.
+
+The list index, exterior secret and additional summary fit
+one label. Choosing u = t−r−a and
+g = ⌊(log₂ t)/2⌋ + 2 gives h² ≥ 4t.
+The earlier [pattern count](#high-bits-and-nonlinear-summaries-on-a-reserved-block)
+uses a longer interval for this projection and also treats
+upper words at every level.
+
+### Choosing among approximations by a second moment
+
+For secret s let R(s,x) be the absolute conditional error
+at a proposed response, in [0,1]. Draw x uniformly. Suppose
+the desired law has density w(s,x) ≥ 0 of mean one for
+each s. If its second moment is at most J, then
+
+    (Eₛ Eₓ w(s,x) R(s,x))² ≤ 2 E_{x₁,…,x_J} Eₛ maxⱼ R(s,xⱼ).
+
+[NativeList.select](../FormalProof4FHE/LWE/GSWOneCircularNativeListSelection.lean)
+proves this with J independent draws. The mean of their
+weights has second moment at most 1 + E w²/J ≤ 2.
+Bound the average weighted error on this list by the mean
+weight times its maximum error, then use Cauchy–Schwarz.
+
+[NativeList.family](../FormalProof4FHE/LWE/GSWOneCircularNativeListSecurity.lean)
+applies the inequality at each fixed base response vector.
+For each list, the secret can choose the largest-error entry
+by a label. That label and all other labels together must fit
+the [existing affine comparison](#nonlinear-summaries-of-every-response-together).
+The list is part of the proof. Key generation and the tested
+circuit never enumerate it.
+
+**A four-entry example.** Choose i,j independently in
+{0,…,h−1}. Set u = i+j, v = (u+h) mod 2h. Form a two-by-two
+table D with one row constant v. The other row has diagonal
+entry u and off-diagonal entry u+1. A fair bit chooses the
+constant row. For fixed coins,
+
+    D(0,0) + D(1,1) + 1 = D(0,1) + D(1,0).
+
+Thus xy + D(x,y) is affine. Each diagonal entry is uniform on
+2h values. Each off-diagonal entry has density 1−1/h on
+the first half and 1+1/h on the second. For h ≥ 2,
+[NativeList.corrected](../FormalProof4FHE/LWE/GSWOneCircularNativeListCoupling.lean)
+uses reciprocal densities to obtain exact uniform marginals.
+The second moment per pair is at most 1+2/h². With m pairs,
+4m ≤ r h² suffices for the joint second moment to fit 2ʳ.
+
+### One top bit anywhere in the original key
+
+Choose a column and one word in it at each parameter. Sample the
+genuine full stored key. Compare this with adding q/2 to just the
+chosen word. Every other entry stays unchanged. The position may
+be a public row, a linear term or any level of any product.
+
+[NativeMirror.circular_iff_single and circular_iff_response](../FormalProof4FHE/LWE/GSWOneCircularNativeMirrorSingle.lean)
+prove the equivalence of each comparison to `Circular` under
+`Hard dimension`. The equivalences do not assume security of
+another bootstrapping key. They leave the one-bit comparison open.
+
+**Public reflection.** Write Q(s) for the signal after absorbing
+the stamp into uniform masks. For t = 1−s the difference
+Q(t)−Q(1−t) has the form tᵀD+d, including on the diagonal and
+the public columns. The constants D,d can be hardwired.
+[NativeMirror.symmetry](../FormalProof4FHE/LWE/GSWOneCircularNativeMirrorReflection.lean)
+uses this polynomial-size transformation on the raw mask and body
+
+    (A,y) ↦ (−D−A, y−1ᵀA+d).
+
+It maps a key under s to a key under t with **the same error
+in every column**. It maps a translation (E,z) to (−E,z−1ᵀE).
+Consequently if adding (E,0) is indistinguishable then so is
+adding (0,1ᵀE), by composing two translations and reversing sign.
+For a single mask entry this isolates the corresponding response.
+Exchanging a control with a public column uses a guess of its
+owner bit. The [switching identity](../FormalProof4FHE/LWE/GSWOneCircularNativePublicSwitch.lean)
+cancels the wrong-guess term and costs a factor of two.
+The public response bit is covered by the
+[previous equivalence](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfFamily.lean).
+
+**Hidden positions.** [NativeMirror.reveal](../FormalProof4FHE/LWE/GSWOneCircularNativeMirrorTranslation.lean)
+handles any polynomial-size family of translations. A random
+hidden translation is indistinguishable exactly when each fixed
+choice is. The directed averaging bound controls the fourth
+power of the fixed gap by 20 times the family size times a
+hidden gap for a translated observer.
+
+[NativeMirror.circular_iff_gadget](../FormalProof4FHE/LWE/GSWOneCircularNativeMirrorGadget.lean)
+chooses i,j independently and uniformly. If i ≠ j it adds
+2^ℓ at every level ℓ of control i, in the mask entry at
+coordinate j of the product (i,j). For i = j it changes nothing.
+This leaves the reverse orientation, all public rows and **every
+body word** untouched. Reflection and addition recover the
+[two orientations of the body increment](#one-hidden-pair-on-a-genuine-key).
+The separate `circular_iff_hidden` game changes a single mask
+word by q/2 at a chosen level, including when i = j.
+
+### One hidden pair on a genuine key
+
+Sample the entire original key. Independently draw i and j
+uniformly with replacement, keeping both hidden. For i ≠ j,
+add 2^ℓ to the body at level ℓ of (i,j) and (j,i), at every
+level. For i = j, leave the key alone. All masks, public rows,
+linear and diagonal words stay fixed.
+[NativeClique.circular_iff_pair](../FormalProof4FHE/LWE/GSWOneCircularNativeCliqueSecurity.lean)
+proves under `Hard dimension` that `Circular` is equivalent to
+indistinguishability of this game and a genuine key.
+
+**Proved comparison.** Fix U of size at least 2(r+b), with r the
+[entropy reserve](#nonlinear-summaries-of-every-response-together).
+Draw an independent uniform binary vector t. Apply the same
+increment to every unordered pair of positions in U where
+both t bits are one. This subtracts the off-diagonal products
+of t from those of s.
+[NativeClique.independent](../FormalProof4FHE/LWE/GSWOneCircularNativeCliqueCancellation.lean)
+bounds the mean over s,t of the absolute acceptance gap from
+ideal by a negligible function. Even b bits of s,t can select
+the polynomial-size test applied to both distributions.
+
+To prove this, fix w = s XOR t. At least half of U has
+the same w bit. Condition on all s bits outside this part.
+Inside, each product difference is zero or sᵢ+sⱼ−1. Every
+other term is affine too. Apply the affine translation bound,
+then average over w.
+
+**Reduction.** The gap between the genuine key and the independent
+subtraction is at most n² times the largest single-pair gap
+over all translated tests. The directed averaging bound controls
+the fourth power of each such gap by 20n² times the hidden-pair
+gap for a translated test. Thus the reduction costs 20n¹⁰
+on the fourth power. Translations compile to polynomial-size
+circuits and preserve the ideal law. Stability for the single
+hidden pair remains open.
+
+### High bits and nonlinear summaries on a reserved block
+
+Let r be the [entropy reserve](#nonlinear-summaries-of-every-response-together)
+and t = 2(r+b) ≤ n. Take T to be the first t secret positions.
+[NativeBand.secure](../FormalProof4FHE/LWE/GSWOneCircularNativeBandSecurity.lean)
+allows every mask, all public rows, all exposed words relative
+to T and **b arbitrary bits** of the entire body. Every response
+with an endpoint outside T remains available. There are two
+choices of additional upper words.
+
+* At each internal level ℓ at or above the cutoff, in both
+  orientations, keep the bits starting at ℓ+g with
+  g = ⌊log₂(4th)⌋+1, where h = width(k)−cutoff(k).
+  `high_words` takes b = r.
+* For each internal pair keep the high bits of the reference
+  word, starting at cutoff(k)+g with g = ⌊log₂(4t)⌋+1.
+  `reference_words` takes b = 0 and t = 2r.
+
+For either choice `complete` proves reconstruction by adding
+g bits per internal unordered pair at the cutoff in its
+reference word. These intervals **start at the gadget bit**.
+The [other logarithmic projection](#a-logarithmic-omission-for-the-entire-batch)
+starts one bit higher and uses a different LWE dimension.
+
+**General rule.** [NativeBand.family](../FormalProof4FHE/LWE/GSWOneCircularNativeBandPatterns.lean)
+permits any choice of T and columns J, with the bits of column c
+from position ℓ(c)+g(c) onward. It suffices to have an integer u
+with
+
+    2 ∑_{c∈J} 2^(−g(c)) ≤ u,     r + u + b ≤ |T|.
+
+The high internal increment at level ℓ is 0 or −2^ℓ. At a
+uniform base word the expected number of possible upper words
+is at most 1+2^(−g(c)). The coordinates of the base vector
+are independent. Multiplying the bounds gives at most 2^u
+patterns on average. The [nonlinear summary bound](#an-average-bound-for-nonlinear-summaries)
+pays for the remaining b bits. The explicit choices use
+at most t²h columns or t² reference positions, respectively.
+
+### An average bound for nonlinear summaries
+
+Use the [same setup and reserve r](#nonlinear-summaries-of-every-response-together).
+Allow any map K of the original response vector in addition
+to the masks and exposed words. For a fixed b write
+
+    m(b) = |{ K(b+H(s)) : s is a binary secret }|.
+
+[NativeMenu.patterns_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeMenuSecurity.lean)
+proves security from `Hard dimension` if |T| ≥ r and
+E_b m(b) ≤ J(k) · 2^(|T|−r) for some polynomial J. The
+average uses **uniform** b. The size of the total range of K
+can be much larger. By `extra`, appending a further t bits
+multiplies the estimate by at most 2^t.
+
+**Grouping labels.** Combine a summary value with the exterior
+secret. At fixed b, [partition the resulting labels](../FormalProof4FHE/LWE/GSWOneCircularNativeMenuSpan.lean)
+into groups of size at most 2^(n−r). Use one binary LWE bound
+for each group. A secret whose label belongs to another group
+can be assigned any test in the current group because the bound
+sums nonnegative absolute deviations. The number of groups is
+at most 1+m(b)/2^(|T|−r), giving the stated mean cost.
+
+**Linear combinations.** `NativeMenu.family` also permits an
+exact linear combination of centered mask response functions
+at the same affine phase. The absolute deviation is bounded
+by the sum of absolute coefficients times the largest deviation
+in the list. This coefficient sum weights the grouping cost
+at each b. The proof requires a polynomial bound on the mean
+weighted cost.
+
+### Nonlinear summaries of every response together
+
+Let r = width(j) · dimension(j) + k + 1, where
+j = 2(⌊√k⌋+1), and n = dimension(k).
+[NativeSketch.arbitrary](../FormalProof4FHE/LWE/GSWOneCircularNativeSketchSecurity.lean)
+uses ordinary binary `Hard dimension`. The test sees
+
+* every mask and every same-key public row,
+* [all exposed words](#one-retained-reference-per-reserved-pair)
+  with T the whole index set, and
+* any n−r bits computed jointly from the complete response vector.
+
+The summary may be nonlinear and can include bits from the
+otherwise omitted reference words. It is a function of the
+responses alone. The polynomial size bound applies to the whole
+randomized observer on the real stored key. More generally,
+`NativeSketch.family` allows full access outside T and |T|−r
+additional summary bits. The stronger `Summarized` condition
+only counts the different centered reactions of the observer
+at one base vector and one fixed exterior secret at a time.
+
+**Conditioning.** For each secret s one may reindex the uniform
+body vector b by any permutation Bₛ. For a signal C(s) the
+[conditional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeSketchLabels.lean)
+then uses phase C(s)+b−Bₛ(b) and gives the observer Bₛ(b).
+The mean over uniform masks is subtracted at that same body.
+For fixed b, a label may select both an affine expression for
+the phase and a representative with the same centered response
+as a function of the masks. Up to 2^(n−r) labels fit the
+[existing hint bound](#fresh-gsw-with-a-bounded-hint-about-the-secret).
+The labeling can change with b. A single active secret bit
+suffices to implement the conditioning, with a factor n for
+summing over its possible positions. At the all-zero secret
+the two original messages coincide.
+
+**Application.** Erase the low internal shifts using the fresh
+noise bound. Set Bₛ(b) = b+H(s) for the high internal shift H.
+The remaining affine phase is determined by the exterior
+secret, and the exposed words are unchanged. At fixed b the
+summary of b+H(s) selects a representative for the test.
+The proof makes no linearity assumption on the summary. With
+access to the full body the number of representatives can
+exceed the bound, so the unrestricted comparison remains open.
+
+### A logarithmic omission for the entire batch
+
+[NativeLogGap.family](../FormalProof4FHE/LWE/GSWOneCircularNativeLogGapSecurity.lean)
+proves the [projection with a short omitted interval](#a-short-omitted-interval-above-each-gadget-bit)
+under `Hard cubic` with g = ⌊log₂ M⌋+1. Here M includes the
+same-key public rows. The theorem `length_le` bounds g by
+12(⌊log₂(k+1)⌋+1)+4 for the actual polynomial family.
+All results use the original fresh key distribution.
+
+**Which bodies to keep.** At a fixed b, consider all patterns
+of upper words starting at bit ℓ+1+g after the correction.
+[Keep a single representative](../FormalProof4FHE/LWE/GSWOneCircularNativeLogGapPatterns.lean)
+b+δ(s) for each distinct pattern. All representatives agree
+on the relative words and the bits through the gadget bit.
+This is a [covering list](#lists-of-responses-at-a-fixed-body)
+for any test of the indicated projection.
+
+**Why logarithmic g works.** In one column the possibilities
+are the original value and the values obtained by adding or
+subtracting 2^(ℓ+1). On uniform input the mean number of
+distinct upper words is at most 1+2·2⁻ᵍ. The possible patterns
+are contained in the product of the coordinate lists. Although
+the corrections are correlated, the coordinates of the
+uniform b are independent. Thus the mean list length is at most
+(1+2·2⁻ᵍ)^M ≤ exp(2) when 2^g ≥ M. No negligible bound on
+the probability of seeing a carry is needed.
+
+The reconstruction theorem still requires one g-bit window
+per unordered pair. Security for access to all those windows
+together remains open.
+
+### Lists of responses at a fixed body
+
+For a fixed response vector b, write δ(s) for the remaining
+[correction](#simultaneous-access-through-the-gadget-bit-at-every-level).
+A list L(b) covers a test f if for each s there is some x in L(b)
+such that f(A,b+δ(s)) and f(A,x) agree in acceptance probability
+for **every** mask A. The list may depend on f and b. The choice
+of x may depend on s. Neither needs an efficient algorithm.
+[NativeFixedBody.family](../FormalProof4FHE/LWE/GSWOneCircularNativeFixedBodySecurity.lean)
+proves security under `Hard cubic` if E_b |L(b)| is polynomial,
+where b is uniform.
+
+**Conditioning.** When s has a one at p, adding b−y to mask
+row p replaces the affine model's response y by b. Averaging
+over b recovers the original mask distribution. The observer
+can then be given any fixed x in the response field.
+[NativeFixedBody.conditioned](../FormalProof4FHE/LWE/GSWOneCircularNativeFixedBodyResponse.lean)
+proves the exact identity and `gates` bounds the circuit cost.
+On the ideal side the mask stays uniform. For s = 0 the
+correction vanishes.
+
+**Averaging.** For fixed p,b,x the mean over secrets of the
+absolute bias of this modified test is bounded by a common
+negligible ε. This follows from the distance bound for the
+affine model, applied with the hardwired test. The terms at
+the uniform masks cancel after averaging over b by translation.
+Summing over p, the uncorrected b and all candidates then
+bounds the correction gap by n(1+E_b |L(b)|)ε. A test which
+distinguishes all candidate bodies can require a large list.
+
+### A short omitted interval above each gadget bit
+
+[NativeRedact.family](../FormalProof4FHE/LWE/GSWOneCircularNativeRedactSecurity.lean)
+keeps all [previously allowed values](#simultaneous-access-through-the-gadget-bit-at-every-level).
+At every level ℓ it additionally keeps the high bits of every
+product response y, starting at position ℓ+1+g. Bit positions
+start at zero. With t = ⌊log₂(k+1)⌋+1 one can take g = t⌊log₂ t⌋.
+More generally, `NativeRedact.secure` allows any g with 2⁻ᵍ
+negligible. These statements use `Hard cubic` and the original
+GSW key and noise parameters.
+
+**Carry estimate.** Changing a uniform word by ±2^(ℓ+1)
+can change a bit above that interval with probability at most
+2⁻ᵍ. [NativeRedact.powers](../FormalProof4FHE/LWE/GSWOneCircularNativeRedactBoundary.lean)
+counts the possible starting words, including modular wraparound.
+A single nonzero secret coordinate gives [uniformity of each
+response](../FormalProof4FHE/LWE/GSWOneCircularNativeRedactUniform.lean)
+over the masks at fixed noise. For the zero secret the correction
+vanishes. Summing over all M columns bounds the change in
+acceptance by M·2⁻ᵍ.
+
+**Reconstruction.** For each unordered pair i < j, keep in
+addition the g bits of the reference word starting at position
+a+1, where a is the cutoff. `NativeRedact.complete` proves that
+these bits and the proved projection determine every response.
+Thus g·binom(n,2) additional bits suffice for reconstruction.
+This is an upper bound on the missing information. No security
+claim for the additional bits follows from injectivity.
+
+### Simultaneous access through the gadget bit at every level
+
+[NativeCarry.family](../FormalProof4FHE/LWE/GSWOneCircularNativeCarrySecurity.lean)
+allows a polynomial-size randomized observer to read the following
+data jointly in the original fresh comparison.
+
+* Every mask and all same-key public, linear and diagonal responses.
+* All levels below a = w − 2(k+1), with w the original bit width.
+* The low ℓ+1 bits of every product response at level ℓ. This
+  includes its gadget bit and gives the full word at level w−1.
+* For each distinct pair i < j, let x be its level-a response.
+  For every other response y of this pair at level ℓ ≥ a, in
+  either order, keep y − 2^(ℓ−a) x modulo 2ʷ.
+
+This uses `Hard cubic` as in [the top level theorem](#all-pairs-at-the-highest-gadget-level).
+The statement is about observers on the unchanged key. The
+[relative words](#linear-measurements-of-the-reserved-products)
+above use `NativeHints.expose`. The result also applies if only
+positions in a set T containing the one-group layout are subject
+to the restriction. Responses with an endpoint outside T can
+then be read in full.
+
+**The remaining change.** For bits x,y,u,v let X = x XOR y and
+Y = u XOR v. At any even weight c = 2t the [parity identity](../FormalProof4FHE/LWE/GSWOneCircularNativeCarryPolar.lean)
+is exact in the ciphertext ring.
+
+    c XY = t ((x XOR v) + (y XOR u) − (x XOR u) − (y XOR v))
+           + 2c XY (x XOR u).
+
+The first term is affine given a parity label. Complementing X
+or Y according to the label adds only affine terms and possibly
+negates the second term. Hence one symmetric table E of entries
+in {−1,0,1} suffices for the entire array. Exterior entries are
+zero. [NativeCarry.model_affine](../FormalProof4FHE/LWE/GSWOneCircularNativeCarryTable.lean)
+constructs the affine model and `NativeCarry.model_shift` restores
+the signal on every high internal level by adding
+
+    −2^(ℓ+1) Eᵢⱼ.
+
+This formula retains the low ℓ+1 bits exactly. It cancels in
+each relative word. Omitting the small signals below level a
+costs the previously proved negligible `NativeHints.penalty`.
+
+[NativeCarry.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeCarryEquivalence.lean)
+applies to every polynomial-size observer under `Hard cubic`.
+The original circular comparison is equivalent to negligibility
+of the absolute change in mean acceptance caused by this signed
+table on the affine model. The table depends on the same hidden
+secret as the batch. The general change is still unbounded.
+
+### All pairs at the highest gadget level
+
+[NativeTop.family](../FormalProof4FHE/LWE/GSWOneCircularNativeTopSecurity.lean)
+proves negligible real versus zero advantage in the original
+fresh GSW game for any polynomial-size randomized observer
+satisfying `NativeTop.Reads` eventually. It permits joint access
+to every mask, every same-key public response, all levels of the
+linear and diagonal responses and the top response for every
+ordered pair. There is no partition restriction on the pairs.
+
+**Assumption.** This result uses [Hard](../FormalProof4FHE/LWE/GSWOneCircularReorderHardness.lean)
+at [cubic](../FormalProof4FHE/LWE/GSWOneCircularReorderBlockFamily.lean)
+dimension (j+1)³ for the auxiliary LWE experiment at parameter j.
+It does not derive that premise from `Hard dimension`. Both
+premises concern ordinary narrow binary LWE with two batches.
+The GSW keys still use the original dimension 2(k+1)⁵ and the
+original fresh interval distribution.
+
+**Why one group suffices.** Write r = ⌊√k⌋ and m = ⌊√n⌋.
+Take the [parity layout](#parity-coordinates-at-the-top-gadget-weight)
+with one group of m² positions. At j = 2(r+1), D = (j+1)³ is at
+most 27r³ for r ≥ 3. Also m ≥ r⁵ and 1 + log(m²+1) ≤ 13r.
+Thus 64 D (1 + log(m²+1)) ≤ m once r ≥ 22464. The
+[distance estimate](#denser-coverage-at-the-top-gadget-weight)
+bounds the required moment by exp(2)(2 + exp(17)), including
+the unused positions. [NativeLift.secure_at](../FormalProof4FHE/LWE/GSWOneCircularNativeLiftSecurity.lean)
+and [NativeExtend.secure_at](../FormalProof4FHE/LWE/GSWOneCircularNativeExtendSamples.lean)
+track the auxiliary dimension in both the gates and the LWE
+assumption. The theorem leaves open unrestricted access to
+the lower responses of products of distinct coordinates.
+
+### Denser coverage at the top gadget weight
+
+[NativeDense.family](../FormalProof4FHE/LWE/GSWOneCircularNativeDenseSecurity.lean)
+proves the fresh real versus zero comparison under `Hard dimension`
+with the [same allowed responses](#parity-coordinates-at-the-top-gadget-weight)
+for a denser layout. The layout can be an arbitrary embedding
+at the following sizes. With n = dimension k, put
+
+    L = ⌈128 · 486 · (1 + log(n+1))⌉,
+    b = L²,     m = ⌊⌊√n⌋ / L⌋,     d = m−1.
+
+There are b groups of m² positions. Any set of more than b
+positions contains a distinct pair with an allowed top response
+(`NativeDense.dense_top`). For large k the layouts exist by
+[NativeLogGroups.layouts](../FormalProof4FHE/LWE/GSWOneCircularNativeLogGroupsPrice.lean).
+This comparison still leaves out lower levels on internal pairs
+of distinct positions and the top level across groups.
+
+**Distance formula.** [NativeDense.encode](../FormalProof4FHE/LWE/GSWOneCircularNativeDenseDistance.lean)
+is a bijection from a label and b independent d-bit seeds
+to the uniform secret. For two secrets sharing a label, XOR the
+two seeds in each group, then let Sᵢ be the sum of the d signs
+(−1)ˣ of those bits. With r the Hamming distance,
+
+    b m² − 2r = ∑ᵢ (Sᵢ² − d + 3Sᵢ + 1).
+
+Indeed, the sum for all ordered pairs would be (1+Sᵢ)².
+The diagonal slots contribute 1+Sᵢ in place of m. The label
+cancels when the two words are compared, and all exterior
+positions agree. XOR with a fixed seed permutes the uniform
+distribution, so every label has the same distance law.
+
+**Exponential moments.** For Z equal to the displayed sum and
+0 ≤ 4dt ≤ 1 with t ≥ 0, [NativeBalance.total_exp](../FormalProof4FHE/LWE/GSWOneCircularNativeBalanceMoment.lean)
+proves
+
+    E exp(tZ) ≤ exp(b (2t + 4m²t²)).
+
+The one-bit estimate uses cosh(x) ≤ exp(x²/2). Induction
+then bounds the exponential of a shifted square of a sum of
+independent signs. Completing the square with shift 3/2
+gives the group estimate.
+
+Write N = b m² and D = dimension (atRoot k).
+[NativeBalance.bounded](../FormalProof4FHE/LWE/GSWOneCircularNativeBalanceBound.lean)
+applies the moment bound at t = 2D/N for Z ≤ N/2 and at
+t = 1/(16m) to cover the rest. It gives a constant bound
+on the expected Dth power of (N+1)/(2r+2) when D² ≤ C N,
+64 D (1+log(N+1)) ≤ b m, b ≤ m and m ≥ 16.
+Replacing N in the numerator by n costs at most exp(2D/m).
+The [size estimates](../FormalProof4FHE/LWE/GSWOneCircularNativeLogGroupsLayout.lean)
+and the native bound D ≤ 486 ⌊√n⌋ make this loss polynomial.
+This verifies the [distance condition on labels](#fresh-lwe-with-a-distance-condition-on-labels)
+even though the original label count bound need not hold.
+
+### Fresh LWE with a distance condition on labels
+
+[NativeLift.stored](../FormalProof4FHE/LWE/GSWOneCircularNativeLiftSecurity.lean)
+uses only `Hard dimension`. Let L and I be arbitrary nonempty
+finite types and X(l,i) any n-bit secret. Draw l and i independently
+and uniformly. The following condition suffices for security of
+fresh LWE, even with a different observer and a different
+translation of the full mask and body matrix for each l.
+
+    E_{l,i,j} [ (n+1) / (2 dist(X(l,i),X(l,j))+2) ]^D ≤ poly(k).
+
+Here j is an independent copy of i, dist is Hamming distance,
+and D is the smaller native LWE dimension. The expectation
+averages the Dth powers. No restriction on the cardinality of L
+appears. One negligible bound applies to the mean absolute gap
+from the ideal at each fixed secret, given common polynomial
+bounds on the displayed expression and the number of gates.
+
+**Reduction.** At the smaller modulus draw a binary n by D matrix
+C, a uniform base H, and independent interval errors E and e.
+The [mask comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeSpreadRows.lean)
+replaces uniform masks by CH+E using one binary LWE comparison
+per row. The response sᵀ(CH+E) can be changed to (sᵀC)H+e using
+the fresh noise at the larger modulus. At fixed C, E and l,
+a shift of the response by a known linear combination of H
+allows the [projection bound](#binary-projections-and-pairwise-distances)
+to use ordinary binary LWE again. Complementing the challenge
+secret implements the sign in the shifted binary test. The proof
+then returns the mask to uniform.
+
+The [finite estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeSpreadCompare.lean)
+includes the two row comparisons and the cost of replacing the
+responses. [NativeLift.stability](../FormalProof4FHE/LWE/GSWOneCircularNativeLiftStable.lean)
+bounds the change from the matrix errors and separately accounts
+for the missing low digits.
+[NativeLift.binary_cost](../FormalProof4FHE/LWE/GSWOneCircularNativeLiftGates.lean)
+accounts for every gate and uses the ordinary sample extension
+at the smaller parameter.
+
+**Stored-key implication.** If X gives a bijection from L × I to
+the uniform secret and one translation per label gives the genuine
+acceptance score on each member of that label, `NativeLift.secure`
+proves the original real versus zero comparison. This last
+requirement depends on the observer. A translation changes the
+effective phase by an affine function of s.
+
+### Binary projections and pairwise distances
+
+[NativeShort.bound](../FormalProof4FHE/LWE/GSWOneCircularNativeShortProjection.lean)
+starts with a secret s on n bits, obtained as X(i) for a uniform
+index i in any nonempty finite set. Let C be a uniform n by D
+binary matrix. All inner products in the test can use a finite
+residue ring. Suppose that for every C and every z, a real function
+g obeys Eᵤ g(C,z−u)² ≤ ε for a uniform binary vector u of length D.
+Then
+
+    E_{C,s} g(C,sᵀC) ≤ (n+1) √(P · F · ε),
+    P = E_{s,t} [ (n+1) / (2 dist(s,t)+2) ]^D,
+    F = (1 + 4 binom(n,⌊n/2⌋)/2ⁿ)^D.
+
+Here s,t are independent draws from X. For the native n and the
+smaller LWE dimension D, `factor_le` bounds F by an absolute constant.
+The dependence on P is essential for this estimate. For example, an
+atom of mass α contributes α²((n+1)/2)^D by collisions with itself.
+
+**Counting columns.** Fix the Hamming weight of s. If c is one
+column of C, its inner product with s is a known offset minus
+⌊dist(s,c)/2⌋. For two secrets of the same weight, their distances
+to c have the same parity. Thus equality after taking the floor
+is equivalent to equality of the actual distances. The
+[exact sum](../FormalProof4FHE/LWE/GSWOneCircularNativeShortDistance.lean)
+of 1/(2 binom(n,dist(s,c))) over columns c equidistant from s,t is
+zero at odd distance between s and t. At even distance it is
+(n+1)/(2 dist(s,t)+2). Multiplying over columns bounds the second
+moment used in Cauchy–Schwarz.
+
+**Comparing with a shifted bit.** At index j use twice the larger
+binomial coefficient at 2j and 2j+1. Decompose these weights into
+intervals. On each interval, summing g² at neighboring offsets
+costs at most (L+4) ε for an interval of length L before binning. More precisely, the
+[one-coordinate estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeShortWeights.lean)
+is (2ⁿ+4 binom(n,⌊n/2⌋)) ε. The theorem `tensor` composes it across
+D coordinates. Summing the n+1 possible secret weights gives the
+outer factor.
+
+### Parity coordinates at the top gadget weight
+
+[NativeXor.secure](../FormalProof4FHE/LWE/GSWOneCircularNativeXorTable.lean)
+bounds the original real versus zero advantage under binary LWE.
+The observer may have any polynomial gate bound. The restriction
+`Reads` allows access to every mask entry and to these responses
+
+* All public, linear, and diagonal columns.
+* Every level of a product with at least one position outside
+  a chosen layout.
+* The highest gadget level of every product in the same group
+  of the layout.
+
+The key distribution is unchanged. The restriction concerns only
+the observer. In particular, the public rows still use the same
+secret as the controls.
+
+**Representation.** Each of b groups has (d+1)² positions, indexed
+by ordered pairs of d distinguished bits and a constant zero.
+At distinct indices compare the actual bit with the XOR of the
+two designated bits. At equal indices use the first bit itself.
+Record the discrepancy, except at the d positions
+in each group that hold the designated bits themselves. Outside
+the layout record the actual bit. The label has n−bd bits. No
+equations are imposed on a random key.
+
+For a fixed label, the [affine representation](../FormalProof4FHE/LWE/GSWOneCircularNativeXorForms.lean)
+uses the identity below, with a = 2t, 2a = 0, and X denoting XOR
+interpreted as zero or one in the residue ring.
+
+    a X(x,y) X(u,v) = t (X(x,v) + X(y,u) − X(x,u) − X(y,v)).
+
+Each XOR on the right is zero, a secret coordinate or its complement.
+Complementing either input on the left adds only affine terms
+and possibly changes the sign. At the highest level the signed
+gadget weight is −q/2. The label bound for affine messages applies
+when bd ≥ g+k+1, where g is the projection length used for
+[ordinary rounded responses](#ordinary-rounded-responses-under-binary-lwe).
+
+**Coverage.** [NativeXor.dense_top](../FormalProof4FHE/LWE/GSWOneCircularNativeXorBlocks.lean)
+gives layouts with b = 524288(k+1)² groups and
+d = ⌊(k+1)⌊√k⌋/1024⌋. The number b is eventually less than
+any fixed positive fraction of the smaller LWE dimension.
+Every set of more than b positions includes two distinct
+positions whose top response is retained. Thus the proof also
+works for selections with no completely omitted block of the
+size used in [the gate bound](#a-larger-gate-bound-under-native-binary-lwe).
+It leaves open joint observation of all the lower levels and
+products between groups.
+
+### Ordinary rounded responses under binary LWE
+
+[NativeLinear.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeLinearGame.lean)
+uses the smaller modulus and rounding rule of the [direct
+comparison](#decision-security-with-deterministic-rounding).
+Under `Hard dimension`, the fresh-key goal is equivalent to
+negligible decision advantage between these two observations
+
+    (A, round(sᵀA + reducedSignal(s)))
+    (A, round(sᵀA)).
+
+The mask matrix A is uniform and s is a uniform binary secret.
+They can be shared in the two experiments. Each observation still
+contains the public samples. All polynomial-size tests of the
+reduced words are included in the equivalence. The theorem
+`ordinary` proves that the second observation is indistinguishable
+from independent uniform masks and uniform grid responses.
+
+**Affine terms and labels.** Write g for the number of bits in the
+smaller projection image of [the adaptive parity
+bound](#adaptive-parities-on-the-complement-pattern).
+The more general `labeled` allows a label of s with at most
+2^(n−g−k−1) possible values, eventually. Each label selects a
+test and two constants B,c. The observed mask is T = A+B and
+the response is
+
+    round(sᵀA + c) = round(sᵀT + c − sᵀB).
+
+One negligible bound applies to the mean absolute gap from the
+uniform grid at fixed secrets for all such choices with a common
+polynomial gate budget. This includes the diagonal terms for
+binary secrets. It does not cover the full table of off-diagonal
+products.
+
+[NativeLinearMask](../FormalProof4FHE/LWE/GSWOneCircularNativeLinearMask.lean)
+first relates the smaller noisy experiment to a translated ordinary
+batch. It charges one additional carry bound for the low part of
+the signal. At a fixed set bit, a mask translation in the proof
+handles the affine offset before rounding. The test only has to
+subtract observed low digits. Averaging over the choice of position
+costs at most n times the noisy bound, plus 2⁻ᵏ for the all-zero
+secret. This keeps the label budget unchanged.
+
+### Decision security with deterministic rounding
+
+[NativeRounding.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingGates.lean)
+turns the [rounded recovery experiment](#rounded-keys-and-sis)
+into a direct decision problem. It preserves the public samples,
+both orientations of each product and all gadget levels. Every
+polynomial-size Boolean test of the reduced input is allowed. The
+proof does not pass through recovery.
+
+Write κ = k+1. For k ≥ 1 take D = 2^(2κ), R = 2^κ.
+Sample a uniform binary secret s of the original dimension and
+independent uniform masks A modulo D. The real observation consists
+of A and every entry of
+
+    round(sᵀA + reducedSignal(s)).
+
+Round to the nearest multiple of 2R modulo D, with halfway cases
+rounded down. The reduced signal is the same public, linear and
+quadratic layout with weights below q/D dropped and the other
+weights divided by q/D. The reference has the same masks and
+independent uniform multiples of 2R for the responses. There is no
+noise tape in this comparison.
+
+**Smaller modulus.**
+[NativeRoundingModulus](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingModulus.lean)
+keeps the leading 2κ bits and replaces the fresh errors by
+independent uniforms in [−R,R−1]. The single-secret estimate
+`direct` charges the earlier digit and noise bounds. Projecting a
+uniform batch gives an exactly uniform smaller batch.
+[NativeRoundingReduction](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingReduction.lean)
+restores the low bits in the opposite direction. After averaging
+over fresh low bits, the reference distribution is again exact.
+The proof fixes the auxiliary randomness for the signed comparison.
+
+**Rounding.** For a coordinate i with sᵢ = 1, add identical low
+digits to row i and the responses, or subtract the low digits of
+the observed responses from both.
+[NativeRoundingGrid](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingGrid.lean)
+shows these transformations give exactly the desired scores on
+the real and reference distributions.
+
+**Using the identity without seeing s.**
+[NativeRoundingCondition](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingCondition.lean)
+adds random offsets to a row and, for a guessed one, to the
+response. At a correct guess the distribution is unchanged. At an
+incorrect guess the response is uniform given the new masks. Use
+uniform grid offsets in the rounded experiment and full offsets
+in the noisy experiment. Each incorrect guess therefore contributes
+zero to the signed difference.
+[NativeRoundingPrefix](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundingPrefix.lean)
+composes these translations along a prefix and fixes a single
+translation for the test. Splitting the signed difference by
+the first set bit costs a factor of at most n and an additive
+2⁻ᵏ for the all-zero case. Both directions use polynomially many
+gates. Binary LWE is used in `compact_iff` to compare the original
+encryptions of zero with uniform.
+
+### A common block list for adaptive observers
+
+Put n = 2(k+1)⁵ and D = 2(2⌊√k⌋+3)⁵. For a transcript, group
+the mask reads by unordered pair, across all levels and both
+orientations. Let H be the number of pairs with at least n−k−D
+different rows read. The bound on H is
+
+    2 H binom(D, 2) ≤ binom(n, 2).
+
+[NativeLibraryCoins.randomized](../FormalProof4FHE/LWE/GSWOneCircularNativeLibraryCoins.lean)
+proves the fresh-key comparison under `Hard dimension` when this
+inequality fails with negligible probability over independent ideal
+input and observer coins. As in the [adaptive
+comparison](#choosing-a-block-from-adaptive-mask-reads), the transcript
+and decision must be determined by the recorded entries, all responses
+and all untagged masks. Each read indicator and the decision have a
+common polynomial gate bound for each fixing of the coins. A full list
+of possible transcripts need never be computed. The condition leaves
+the public rows unrestricted.
+
+**One list for all transcripts.**
+[NativeLibraryBlocks.library](../FormalProof4FHE/LWE/GSWOneCircularNativeLibraryBlocks.lean)
+bounds the number of D-element blocks containing a particular pair
+by binom(n−2, D−2). The union bound shows that at least half the
+blocks avoid all H pairs. In any collection of such graphs there is
+a block avoiding the edges of at least half the graphs. Remove the
+covered graphs and repeat. There are at most 2^binom(n, 2) graphs, so
+binom(n, 2)+1 blocks suffice. This list is nonuniform and independent
+of the input, the secret, the observer and its random coins.
+
+[NativeLibraryChoose](../FormalProof4FHE/LWE/GSWOneCircularNativeLibraryChoose.lean)
+uses the first suitable block in the list, with the last block as
+a fallback. It compiles this choice and also the read indicators
+after adding the selected D rows to every pair.
+[NativeLibraryAdaptive](../FormalProof4FHE/LWE/GSWOneCircularNativeLibraryAdaptive.lean)
+checks that an internal pair still has fewer than n−k read rows
+on every input satisfying the inequality. This proves `secure`
+for deterministic observers. For randomized observers, `finite`
+averages the bound over the coins before taking the negligible
+limit. A particular fixing may have a large exceptional probability.
+The condition can fail for observers that inspect every mask.
+
+### Choosing a block from adaptive mask reads
+
+[NativeAdaptiveTransfer](../FormalProof4FHE/LWE/GSWOneCircularNativeAdaptiveTransfer.lean)
+bounds the advantage of a deterministic observer by splitting its
+decision into disjoint events. Each event has a fixed block of size
+at least D and can depend on the exterior secret bits. Its joint
+probability with each possible decision must be preserved when the
+internal products are dropped. The comparison with uniform then
+costs one error bound per event, plus the probability that no event
+occurs on the ideal input with an independent secret. Using both
+decisions avoids a separate uncovered-mass estimate on genuine keys.
+
+[NativeAdaptiveLeaves](../FormalProof4FHE/LWE/GSWOneCircularNativeAdaptiveLeaves.lean)
+implements the events for adaptive observations. A transcript
+specifies which mask entries were read. Preserving those entries,
+all untagged masks and all responses must preserve the transcript
+and the decision. The transcript selects an index in a fixed list
+of blocks. Count all rows of the selected block as read for each
+pair. Check that there is no internal heavy pair and that each
+nonheavy pair has an unread row carrying a one in the secret.
+The latter check uses only exterior bits. The mask translation
+preserves the transcript, so summing probabilities over transcripts
+establishes preservation for the entire event at that index.
+The missing ideal mass is at most the probability of an internal
+heavy pair plus n² 2⁻ᵏ.
+
+[NativeAdaptiveGates](../FormalProof4FHE/LWE/GSWOneCircularNativeAdaptiveGates.lean)
+implements the counts and the checks with polynomial gate bounds.
+Its theorem `adaptive` applies under `Hard dimension` if the decision,
+each mask membership test and each block selection test have polynomial
+gate counts, the list length is polynomial and the internal heavy
+pair probability on ideal inputs is negligible. There is no
+polynomial bound on the number of transcripts.
+
+### A larger gate bound under native binary LWE
+
+Put n = 2(k+1)⁵, j = 2(⌊√k⌋+1) and D = 2(j+1)⁵.
+[NativeInteriorEdges](../FormalProof4FHE/LWE/GSWOneCircularNativeInteriorEdges.lean)
+separates the product terms on a block A of secret positions from
+the remaining phase. Keeping every public row and every product
+touching an exterior bit, `outside_price` bounds the mean absolute
+difference from the ideal score. It uses the [smaller LWE
+dimension](#a-smaller-block-under-native-binary-lwe) under
+`Hard dimension`. A may depend on the secret provided that changing
+only bits inside A preserves A. Blocks smaller than D incur an
+extra cost bounded by their probability.
+
+**Restoring the actual key.** For each unordered pair count the mask
+rows read across both orientations and all gadget levels. Call the
+pair heavy when at least n−k rows are read. Choose a block A of size
+at least D with no internal heavy pair. Except with probability at
+most n² 2⁻ᵏ, every nonheavy pair has an unread row where the secret
+bit is one. Translate that row in each affected column to absorb the
+product. Translation permutes the uniform masks and leaves the observed
+inputs unchanged at fixed noise. This proves `reading_bound` for the
+original fresh sampler. The more general `equal` permits any mask
+translation invisible to the observer whose inner product is the
+missing phase.
+
+[NativeInteriorGates](../FormalProof4FHE/LWE/GSWOneCircularNativeInteriorGates.lean)
+uses the [coloring and input count](#security-below-a-gate-budget).
+For a randomized observer, fix coins without decreasing advantage.
+With b two-input gates there are at most b+1 input wires. For any
+positive integer m the following inequality suffices for a block
+
+    b < (mn − m²D)(n − k).
+
+For k ≥ 9 take m = ⌊√k/486⌋(k+1)². Then D ≤ 486(k+1)²⌊√k⌋,
+so mD ≤ n/2. The theorem `rate_secure` covers gate counts strictly
+below ⌊√k/486⌋(k+1)¹² eventually. In particular `polynomial` applies
+at any fixed multiple of (k+1)¹². The count alone need not supply a
+block for higher-degree polynomials.
+
+### Exact uniformity when one secret bit differs
+
+[NativeMismatchUniform](../FormalProof4FHE/LWE/GSWOneCircularNativeMismatchUniform.lean)
+fixes two distinct secrets s and t, the interior masks, and both error
+vectors. For each column, the projection below uses A − B and
+sᵀA − tᵀB, up to fixed shifts and independent noise. Translating
+the same row of A and B leaves their difference unchanged. At a
+coordinate where s and t differ this translates the body by an
+arbitrary vector with coefficient +1 or −1. Averaging the translations
+gives the uniform law for the whole projection, including all public
+rows. This statement concerns the projected observation only.
+
+[NativeMismatchDiagonal](../FormalProof4FHE/LWE/GSWOneCircularNativeMismatchDiagonal.lean)
+writes C for acceptance with the same key, I for independent keys
+and U for the ideal score. For every stored observer the exact
+identities are
+
+    I − U = (C − U) / 2ⁿ
+    |C − I| = (1 − 2⁻ⁿ) |C − U|.
+
+The proof uses no hardness assumption. Changing one designated bit
+of the second secret gives score U exactly. For k ≥ 2, `finite`
+bounds the difference between the original advantage and the cost
+of this one-bit change by the projection loss plus the zero versus
+ideal advantage. Under `Hard dimension`, `circular_iff` therefore
+requires only the one-bit comparison for the projected tests.
+The identities do not bound |C − U| by themselves.
+
+### The fresh GSW comparison from linear LWE responses
+
+[NativeProjectionRead](../FormalProof4FHE/LWE/GSWOneCircularNativeProjectionRead.lean)
+uses the two public batches below. Write a and b for their responses,
+with one top entry and n lower entries per column. The circuit returns
+
+    mask = A − B − H + b_lower − a_lower
+    body = a_top − b_top + η
+
+where η is independent fresh noise. For the same secret s, the term
+sᵀ(Tᵀ − T)s cancels in the body after reindexing the uniform mask A.
+The remaining perturbation from the two error vectors e and f is
+e_top − f_top − sᵀ(f_lower − e_lower). With uniform responses the
+result is exactly uniform.
+
+[NativeProjectionNative](../FormalProof4FHE/LWE/GSWOneCircularNativeProjectionNative.lean)
+proves in `exact_stamp` that (Es, sᵀH) is precisely the original
+gadget shift, including the zero shifts on every public column.
+The perturbation has absolute size at most 2(n+1) times the
+intermediate radius. For k ≥ 2 that radius is at most the gadget
+weight used in `displacement`. The interval comparison gives
+negligible loss with the original retry bound.
+
+[NativeProjectionGates](../FormalProof4FHE/LWE/GSWOneCircularNativeProjectionGates.lean)
+compiles this map with polynomial overhead. Under `Hard dimension`,
+`agrees` bounds the difference between the real versus zero advantage
+and the same versus independent secret advantage of the compiled test.
+Thus `circular_iff` needs only these tests. The stronger premise of
+`circular_of_all` covers every efficient observer of the two batches.
+Neither theorem establishes that premise.
+
+### Two public LWE masks with transposed entries
+
+[NativeCoupled.public_independent](../FormalProof4FHE/LWE/GSWOneCircularNativeCoupledGates.lean)
+is a comparison for two ordinary LWE batches under independent
+binary secrets s and t. Use the [intermediate noise](#more-ordinary-samples-at-intermediate-noise)
+on every response. Write n for the dimension and M for the
+native number of columns. Each batch has (n+1)M samples. At
+column c choose two uniform n-vectors A and B and a uniform
+n by n matrix T, independently. Fix any public translation
+matrix E for that column. The two public matrices and noisy
+response vectors are
+
+    [ Aᵀ ]                    [ Bᵀ     ]
+    [ T  ] s + e,             [ Tᵀ + E ] t + f.
+
+Here the products use the entire displayed matrices. All
+columns have independent coins, with the same two secrets
+throughout. The reference experiment retains the masks
+and replaces the two vectors of responses at each column
+by independent uniform values. A circuit may inspect all the
+bits of both batches. The bound is negligible for polynomial
+size, under `Hard dimension`.
+
+**Why the shared entries are allowed.** The
+[layout](../FormalProof4FHE/LWE/GSWOneCircularNativeCoupledLayout.lean)
+maps each set of masks bijectively to an ordinary batch mask.
+To replace the first response, fix the second secret, second
+noise and B. Given the first batch, compute the second mask by
+transposition and addition of E, and compute its exact response
+using the fixed data. The first batch is an ordinary LWE
+challenge. Once its responses are uniform, fix those values
+and A. Invert the mask transformation on the second batch to
+supply the first mask. This time use an ordinary LWE challenge
+for the second batch.
+[The two steps](../FormalProof4FHE/LWE/GSWOneCircularNativeCoupledIndependent.lean)
+use one uniform bound over the fixed data. The gate proof charges
+for computing each simulated mask, response and input wire of
+the joint observer.
+
+The first step uses independence to fix the second secret
+while preserving the distribution of the first. The
+[common-secret proof](#one-secret-and-transposed-public-masks)
+uses a separate compression argument under `Hard cubic`. For
+translated masks it requires a short label for the effect of E.
+
+### More ordinary samples at intermediate noise
+
+[NativeExtend.secure](../FormalProof4FHE/LWE/GSWOneCircularNativeExtendSamples.lean)
+uses the existing `Hard dimension` assumption on twice the
+native sample count. For any polynomial L and any m ≤ L(k),
+it bounds the mean absolute gap between a batch of m ordinary
+samples at fixed secret s and a uniform batch. The mean is
+over s. The dimension and modulus are unchanged. Each of the m
+errors is drawn independently using `UniformInterval.sample`
+with radius 2^(k+1) and (k+1)² retries. The bound is negligible
+uniformly over m and tests with a common polynomial gate count.
+The theorem `labeled` also allows the choice of test to depend
+on a label of s with polynomially many possible values.
+
+The proof reuses the subset-sum sampler in `NativeResize`
+with modulus ratio one. A random binary subset of the original
+columns supplies each new column. The hash bound applies to
+the mask alone in the ordinary experiment and to both mask
+and response in the uniform experiment. Each costs at most
+m·2⁻ᵏ. Adding the independent interval errors absorbs a
+displacement bounded by 1 + M·(k+1)⁴ + n, with M the original
+sample count. The compiled test has polynomial size. This
+gives more samples at intermediate noise without a stronger
+computational assumption.
+
+### Two linear responses with transposed masks
+
+[NativeTranspose.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeTransposeGame.lean)
+gives a comparison involving just linear functions of two binary
+keys. Fix a public n by n matrix T for each column. The matrices
+can even all be zero. Independently at each column draw a uniform
+scalar h and uniform vectors A and R of length n, and form
+
+    M = [ h   Aᵀ ]
+        [ R   T  ].
+
+Use x(s) = (1,s)ᵀ. Write P(t) and b(t) for the mask and body
+shifts of the GSW stamp at this column. The public matrix G has
+G x(t) = (−b(t), P(t))ᵀ. It is zero at public columns and has
+one gadget coefficient per control column.
+[The matrix identities](../FormalProof4FHE/LWE/GSWOneCircularNativeTransposeDifferent.lean)
+give two responses
+
+    U = M x(s) + (e,0)ᵀ,      V = (Mᵀ + G) x(t),
+
+with e from the original fresh law. The border h,A,R stays
+hidden. The observer gets the pad W = (U_tail, V₀) and the
+stored batch with masks V_tail − U_tail and bodies U₀ − V₀.
+This is a reversible rearrangement of the response entries
+before storage. At each W a different polynomial-size test
+of the stored batch is allowed, with a common polynomial bound.
+
+**Exact law.** Fix s,t and all interiors. The
+[change of variables](../FormalProof4FHE/LWE/GSWOneCircularNativeTransposePair.lean)
+makes W and A′ = A+Tᵀt uniform and independent. In the new
+variables the batch is
+
+    (A′, sᵀ A′ + e) + (P(t) − W_mask, b(t) − tᵀ W_mask).
+
+If t = s, absorb W_mask into A′. This gives the full fresh GSW
+key including its public samples, independently of W. If t and
+s differ at position i, the difference batch is exactly uniform
+for tests that omit row i of W_mask. The corresponding row of the
+difference itself remains available. This follows by averaging
+over row shifts, since the coefficient of that row in the
+response after fixing the mask is 1 or −1.
+
+**Independent keys.** For every fixed t and W the displayed
+translation is independent of s. The bound in `fixed_comparison`
+from binary LWE holds uniformly over these choices. Thus
+`independent_secure` covers every pad row at once. For equal
+keys, a worst choice of W yields a single stored observer.
+Conversely a reader ignoring W realizes any stored observer.
+This proves the equivalence. The unknown case is precisely
+whether the two linear responses can safely use the same secret.
+
+### Preprocessing the stored bits before polynomial tests
+
+[NativePreprocess.stored](../FormalProof4FHE/LWE/GSWOneCircularNativePreprocessFamily.lean)
+extends the [polynomial tests](#unconditional-security-for-systems-of-polynomial-equations)
+with a shared preprocessing step. Start with stored bits of the
+entire original key. Compute L(k) Boolean outputs using AND,
+OR and negation, with fixed depth d in AND and OR gates and
+fan-in at most P(k). Both L and P are polynomials. A randomized
+tree of depth at most W = (k+1)² then queries systems of binary
+polynomial equations of any fixed degree a on those outputs.
+For example, a parity of many disjunctions can be queried in
+one step. The systems and the next query can depend on earlier
+answers. No independence between the L(k) outputs is needed.
+
+**Two restrictions.** As in the polynomial tests, start with
+a choice between two values for each of ⌊(k+1)⁵/2⌋ mask words
+of one column. Write κ = k+1, u = κ⁴ and v = κ³. Put
+
+    t = depthBound (d+3) k,    r = ⌊⌊log₄ t⌋/(a+1)⌋.
+
+The first random restriction leaves u choices and reduces
+each formula to a tree of depth less than t except for a small
+probability. On that event a
+[second restriction](../FormalProof4FHE/LWE/GSWOneCircularNativePreprocessTree.lean)
+with free probability 1/(2t²+1) gives depth at most r except
+with probability at most (1/t)ʳ. This estimate follows by
+induction over the tree. At a branch the fixed cases use the
+child bounds at the same depth threshold. Charging each free
+case to the corresponding fixed case uses the bound at one
+smaller threshold and costs a factor 1/t². The induction
+accounts for repeated queries of a variable.
+
+[Keeping v free choices](../FormalProof4FHE/LWE/GSWOneCircularNativePreprocessSample.lean)
+and including shortages of free positions in either step gives
+a combined per-output failure bound
+
+    ((P(k)+1)^d + u + v) · 2^(−t) + (1/t)^r.
+
+The random maps preserve the uniform input law and transform a
+subset sum into a subset sum plus a constant. A depth-r tree is
+a binary polynomial of degree at most r. Substitution therefore
+gives degree at most ar for every equation in every query.
+
+**Exceptional choices.**
+[The comparison](../FormalProof4FHE/LWE/GSWOneCircularNativePreprocessFailure.lean)
+uses lower and upper tests. Keep the restricted test if its dual
+norm meets the bound, and otherwise give the two tests the
+constant values zero and one. This allows the exceptional set to
+depend on the mask increments and the proposed response. After
+applying the subset-sum comparison to the two tests separately,
+their expected difference only needs to be bounded under an
+independent response. A union bound over all L(k) outputs then
+suffices. There is no loss for the number of equations per test.
+
+[The parameter proof](../FormalProof4FHE/LWE/GSWOneCircularNativePreprocessRate.lean)
+shows that eventually 8·4^(ar+1) ≤ κ, so v choices suffice for
+the dual norm estimate. All error terms remain negligible after
+summing over the entire batch. As in the previous theorem,
+`conditional_secure` allows a separate eligible observer at each
+encryption secret. The result is unconditional for these tests.
+It does not establish security for arbitrary polynomial-size
+observers.
+
+### Unconditional security for systems of polynomial equations
+
+[NativeWord.stored](../FormalProof4FHE/LWE/GSWOneCircularNativeWordSystems.lean)
+proves a statistical comparison on the original stored key.
+The observer is a randomized tree. At each node it may ask
+whether all equations in a finite system over the binary field
+hold on the stored bits. The answer is a single bit. The next
+system may depend on every earlier answer. There is no bound on
+the number of equations checked at one node. Leaves can be
+randomized. The result includes parity and arbitrary systems
+of parity checks. Every control and public sample stays in the
+key. The proof uses no computational assumption.
+
+**Degree and depth.** Write κ = k+1, n = 2κ⁵, u = ⌊κ⁵/2⌋
+and W = κ². For degree at most r put
+
+    B = ⌊u / 4^(r+1)⌋ − (W + k + 1).
+
+The conditions are 8·4^(r+1) ≤ κ³ and depth at most ⌊B/2⌋,
+eventually. A tree asking a single polynomial at a time can
+use B queries on the selected mask words.
+[The degree bounds](../FormalProof4FHE/LWE/GSWOneCircularNativeWordFamily.lean)
+permit every fixed degree with linear depth in n. They also
+permit r = ⌊log₄(⌊κ³/8⌋)⌋ − 1 with B ≥ W.
+
+**Which inputs may a test inspect?** The more general
+`systems_original` allows a different tree representing the
+same acceptance probability at each control column j. Each
+input to this tree may be an arbitrary Boolean function of
+all responses, all other columns and one mask word at j.
+Different inputs can choose different mask words. Each original
+stored bit meets this condition by `wire`.
+
+**One column.** Select u positions whose encryption-secret
+bits are all one. Fix everything except a binary choice
+between two values for each selected mask word. Each feature
+of the tree becomes a constant or a function of one bit.
+The resulting test of a polynomial of degree r still has degree
+at most r. Conditioning a function on passing one equation
+preserves its dual Gowers norm bound of order r+1. Repeat for
+the conjunction. Splitting into pass and fail multiplies the
+bound by at most three since the failing contribution is a
+difference. Thus a tree of depth d costs at most 4ᵈ.
+
+[The column estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeWordColumn.lean)
+uses independent uniform mask increments Tᵢ. The response
+increment at choices x is the subset sum ∑ᵢ Tᵢ xᵢ. The
+existing cube estimate compares this increment plus the
+lowest r+1 bits of a fresh residue with an independent
+uniform residue. The price is at most 2⁻ᵏ under the stated
+degree and depth bounds. The original fresh noise absorbs
+the added low bits with the existing interval-sampler bound
+`HelperEntropy.charge`. The uniform response is invariant
+under any further translation.
+
+**Full comparison.**
+[The batch proof](../FormalProof4FHE/LWE/GSWOneCircularNativeWordBatch.lean)
+translates the mask part of the stamp into response offsets.
+Only control columns have nonzero offsets. For uniform s,
+the mean of 2 raised to minus its Hamming weight is (3/4)ⁿ.
+The probability of fewer than u set bits is therefore at most
+2ᵘ(3/4)ⁿ ≤ 2⁻ᵏ for k ≥ 1. With M total columns the resulting
+bound is
+
+    2M (HelperEntropy.charge k + 2⁻ᵏ) + 2⁻ᵏ.
+
+This even bounds the mean absolute difference for suitable
+observers chosen separately at each secret. The proof places
+a restriction on their response to each selected set of mask
+words. Ordinary polynomial circuit size does not supply this
+restriction.
+
+### Choosing a secret after a uniform projection
+
+[NativeFiber.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeFiberGame.lean)
+gives a common underlying matrix in the
+[two-row comparison](#two-fixed-rows-for-the-compressed-responses).
+Sample independent uniform C and H. With CH and row 0 of H,
+run the same expansion and add the same error distributions in
+both branches. Choose s uniformly from one of the two sets
+
+    {s ≠ 0 | sᵀC = e₀ᵀ},    {s ≠ 0 | sᵀC = e₁ᵀ}.
+
+Apply the full stamp of s. An empty set contributes zero
+acceptance. This convention is included in the error estimate.
+The circuit sees the stored key alone. The two choices share
+the entire input to the stamp. Under binary LWE, only the
+second set has a proved comparison to the ideal view.
+
+**Why the sampling order can change.** For any target z(s),
+let G be the number of possible projection labels and
+let ρₛ(C) be G when s is nonzero and sᵀC = z(s)ᵀ, and zero
+otherwise. For every nonzero s, weighting the uniform law of C
+by ρₛ gives the exact law of the matrix corrected in a set
+bit of s. The centered weights ρₛ − 1 for distinct binary
+strings are orthogonal. One can average over a row selected by
+one string and omitted by the other. Each centered weight has
+second moment at most G, including the empty string.
+
+[NativeFiber.moment and distance](../FormalProof4FHE/LWE/GSWOneCircularNativeFiberDensity.lean)
+therefore bound the mean square of the averaged centered weight
+by G/2ⁿ. For any signed test of the matrix and secret bounded
+by one, changing from the weighted expectation to uniform C
+followed by a uniform solution costs at most √(G/2ⁿ).
+In the native parameters this is eventually at most 2⁻⁽ᵏ⁄²⁾.
+Omitting the zero secret costs at most 2⁻ᵏ more. A simultaneous
+swap of two columns of C and two rows of H preserves CH and puts
+the response at row 0 for the second set. The proof allows a
+different observer at each secret for this change of sampling
+order. The final comparison still uses one common circuit.
+
+### Two fixed rows for the compressed responses
+
+[NativeBasis.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeBasisGame.lean)
+fixes the projection label in the previous
+[one-bit comparison](#the-whole-view-with-one-projection-bit-changed).
+Let D be the compressed dimension, and write e₀ and e₁ for
+the first two coordinate vectors. For s nonzero, sample
+independent uniform C and H as in the compressed experiment.
+Choose u supported at one set bit of s, with sᵀu = 1. Put
+
+    W = C + u(e₀ᵀ − sᵀC).
+
+Use WH as the mask input to expansion in both branches.
+Use H₀ or H₁ as the response input. Thus sᵀW = e₀ᵀ and
+sᵀWH = H₀. The observer only sees the final stored key,
+including the full stamp of s and the public rows. For s = 0
+use C unchanged and compare the zero response with H₁.
+The fresh noise and the expansion are the same as before.
+
+**Distribution of W.**
+[NativeBasis.unpin](../FormalProof4FHE/LWE/GSWOneCircularNativeBasisPin.lean)
+shows that replacing e₀ by an independent uniform z gives
+uniform W when averaged over z. At each z the correction fixes
+sᵀW = zᵀ. Together these properties give the conditional law.
+For z having an odd coordinate outside position 1, a change of
+basis takes z to e₀ while fixing e₁. The inverse change on H
+preserves WH. This works simultaneously for the two choices
+zᵀH and H₁. By `normalize_le` the price of fixing z is at most
+2·2⁻ᴰ in each branch, at every nonzero secret and for every
+observer.
+
+**Security statement.** With unrestricted z, using H₁
+corresponds to offset e₁ − z. For z = 0 or with at least two
+odd coordinates it satisfies the independent-direction condition
+in the one-bit proof. Under `Hard dimension`, `fixed_close`
+therefore proves security of the H₁ branch even for a different
+small observer at each secret. The H₀ branch matches the real
+key up to negligible error for a common small observer averaged
+over s. The original circular-security theorem is equivalent to
+negligible difference between the row choices for those common
+observers.
+
+### The whole view with one projection bit changed
+
+[NativeLabel.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeLabelGame.lean)
+uses the compression and matrices in
+[the one-bit experiment](#changing-one-low-bit-in-the-projection).
+This time the comparison is directly between mean acceptance
+probabilities of the stored-key observer. The observer receives
+neither the projection matrices nor the label. Both branches
+include all public samples and every self-key control.
+
+Write z = sᵀC and X = CH. In one branch the inputs to expansion
+use X and zH. In the other use X and z′H, where z′ differs from
+z only in the low bit of one coordinate. Any common choice of
+coordinate as a function of s, X and z is allowed. The same
+procedure adds mask noise, expands columns, adds fresh noise
+and applies the GSW stamp of s.
+
+**Statistical estimate.** At each fixed s,
+[NativeLabel.statistical](../FormalProof4FHE/LWE/GSWOneCircularNativeLabelAverage.lean)
+bounds the acceptance gap between the changed branch and using
+an independent uniform label by 2(D+1)2⁻ᴰ. It applies to any
+observer, with no circuit bound. The proof handles more general
+offsets a(X,z) when, for each ordinary z, a vector u satisfies
+z·u = 0 and a·u = 1. Here an ordinary z is either zero or has
+at least two odd coordinates. Flipping the specified bit always
+meets this condition on ordinary labels.
+
+[Counting the exceptions](../FormalProof4FHE/LWE/GSWOneCircularNativeLabelRare.lean)
+uses at most 2·2⁻ᴰ probability for a uniform vector to have
+no odd coordinate outside a given position. The true label
+is zero for the zero secret and uniform otherwise. The union
+over D positions therefore costs at most 2D·2⁻ᴰ. For each
+ordinary label, a change of basis inside the fiber with X and
+z fixed gives identical contributions for all offsets admitting
+a direction u. At most 2·2⁻ᴰ of the uniform offsets fail this
+condition, by clearing a unit coordinate of z or taking z = 0.
+
+**Cryptographic consequence.** Under `Hard dimension`,
+`flipped_close` compares the changed branch with a uniform stored
+view even for circuits selected separately at each s.
+`lifted_small` transfers the unchanged branch to the real key
+after averaging over s. Thus the only missing comparison here
+is between the correct and changed labels for a common efficient
+observer. The zero offset has no direction u with a·u = 1.
+
+### Changing one low bit in the projection
+
+[NativeOffset.circular_iff_bit](../FormalProof4FHE/LWE/GSWOneCircularNativeOffsetSamples.lean)
+compares the [squared response](#an-averaged-diagonal-equivalent-to-circular-security)
+using a second compression, with a uniform right factor. The bit
+is internal to the proof. The observer still receives the original
+stored layout, with the public samples and the self-key controls.
+
+Take j = 2(⌊√k⌋+1), p = modulus j, D = dimension j, and let r
+be twice the sample count at j. Draw independent uniform matrices
+C of shape n by D and H of shape D by r over ℤ/pℤ. Set X = CH
+and z = sᵀC. The mask and response inputs to the column expansion
+are X with narrow noise and zH. The expansion retains the low mask
+digits, fresh errors and GSW stamp of s. The
+[mean comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeOffsetTransfer.lean)
+transfers the squared response between this experiment and the
+original fresh key. Its proof uses a bound averaged over s.
+
+**One changed bit.** Choose i, possibly as a function of s, X
+and z. In zᵢ flip bit zero and keep the remaining digits and all
+other coordinates fixed. The lemmas `bit_changed` and `upper_same`
+verify this operation at the word level. Theorem `flipped_secure`
+proves a negligible squared response for every polynomial-size
+observer under `Hard dimension`. The true image z remains the open
+case. In particular, the difference being compared here is between
+two mean squares, each evaluated on a single sampled key.
+
+**Matrix argument.**
+[NativeOffset.bounded](../FormalProof4FHE/LWE/GSWOneCircularNativeOffsetFiber.lean)
+allows an offset a = a(X,z) in z+a for fixed s. A sufficient
+condition at each X,z is a direction u with z·u = 0 and a·u = 1.
+Changing basis by I+u(v−a)ᵀ and its inverse preserves X and z and
+takes a to v when v·u is a unit. At least one of v and v+a has
+this property because p is a power of two. For any nonnegative
+test on X and the projected responses, this bounds the contribution
+by twice the independent-label average. A separate menu of l fixed
+offsets, each pairing to one with some direction, is allowed at cost
+2+2l in total. Flipping one bit uses entries of the menu ±eᵢ.
+The independent-label bound uses ordinary binary LWE and the
+hash estimate for C. No efficient procedure to choose the changed
+coordinate is needed.
+
+### An averaged diagonal equivalent to circular security
+
+[NativeOrbit.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeOrbitFamily.lean)
+quantifies over every polynomial-size randomized observer D of the
+original stored key. Let Y be a fresh real key under s with all
+public rows. In its first public sample add (q/2)x to the mask and
+(q/2)b to the response. Write A(Y,x,b) for the probability of
+acceptance on the resulting key, including the private coins of D.
+The equivalent condition under `Hard dimension` is negligibility of
+
+    Eₛ E_{Y|s} [ Eₓ (−1)^(s · x) (A(Y,x,0) − A(Y,x,1)) ]².
+
+All selectors in the inner average use the **same** key Y. The
+square is inside the average over keys. By the public response
+translation identity, the first moment inside the absolute value
+gives the gap for flipping the top bit of one public response.
+Jensen's inequality then gives one implication.
+
+**Why the converse holds.**
+[NativeOrbit.hidden](../FormalProof4FHE/LWE/GSWOneCircularNativeOrbitParity.lean)
+allows a separate polynomial-size test for each x. Expand the
+square of a single signed average with independent x and y. For a
+fixed x, the selector z = x XOR y is uniform and the sign is the
+parity of z against s. The product of acceptance probabilities
+uses an AND of two runs with independent coins on the same Y. This
+reduces the second moment to [one random parity](#one-parity-bit-with-the-full-key).
+Combining the two single-bit estimates bounds the square of the
+difference. In particular, `zero_hidden` proves the estimate for
+ordinary encryption of zero from binary LWE alone.
+
+**A single remaining comparison.**
+[NativeOrbit.circular_iff_stable](../FormalProof4FHE/LWE/GSWOneCircularNativeOrbitDraw.lean)
+uses the [response table below](#one-mask-column-against-the-rest-of-the-key).
+Let c(D,X,s) be its Walsh coefficient at s in row s, before
+rotation or permutation and using responses that differ by q/2.
+The compressed sampler draws a common tape u including a random
+matrix T. Write X(u,z) for `NativeDiagonal.board`, which includes
+the independent dither from u. Compare
+
+    Eᵤ Eₛ c(D, X(u, Tᵀs), s)²
+    Eᵤ E_z Eₛ c(D, X(u, z), s)².
+
+Here z is uniform over the projection codomain in the second line.
+The reductions retain the **same** stamp of s in both coefficients.
+[NativeOrbit.compare](../FormalProof4FHE/LWE/GSWOneCircularNativeOrbitCompare.lean)
+bounds the error from replacing a conditional law within ε on the
+relevant circuit tests by 4ε. Each product of two differences of
+acceptances expands to four joint tests. This justifies transferring
+the first line from the original game. For the second line,
+`detached_close` compares the view for each fixed s with a uniform
+stored view. The bound there is 2⁻ⁿ by Parseval, so
+`detached_secure` follows from ordinary binary LWE. The unresolved
+step is negligible difference of the two lines. The stronger
+pointwise bound on every response table is unnecessary here.
+
+### One mask column against the rest of the key
+
+[NativeDiagonal.interactive_original](../FormalProof4FHE/LWE/GSWOneCircularNativeDiagonalProtocol.lean)
+compares the original fresh real and zero keys under `Hard dimension`.
+Consider any one mask column, including a column of a GSW control.
+One party gets that column. The other gets every remaining mask
+column and **all** responses. For each choice of the column the
+observer's acceptance probability must admit a representation by a
+randomized two-party protocol using b bits on each path. The parties
+may speak in either order and share coins. A leaf can multiply two
+private functions with absolute value at most one.
+
+Write n = dimension k, j = 2(⌊√k⌋+1), g = (j+1)² dimension j.
+The sufficient bound is b + 2 ≤ n − g − k for large k. Only the
+observer on the stored key has to have polynomial circuit size.
+
+**A diagonal criterion.**
+[NativeDiagonal.original_secure and rank_original](../FormalProof4FHE/LWE/GSWOneCircularNativeDiagonalGrid.lean)
+give more general sufficient conditions. Fix a base batch X. In row
+s of a table, add the GSW stamp of s. In column x of that table,
+toggle the high bits of the first public mask by x. Take the
+difference in acceptance at two specified values of that response.
+The test permits a common rotation of the bits in each affected mask
+word, a permutation of the samples and a fixed translation of the
+batch before storage. For every such table F the criterion is
+
+    ∑ₛ (Eₓ (−1)^(s · x) F(s,x))² ≤ 2^(n−g−k).
+
+The [energy bound](../FormalProof4FHE/LWE/GSWOneCircularNativeDiagonalEnergy.lean)
+shows that real rank at most 2^(n−g−k) suffices. For an interactive
+observer, fixing one response gives energy at most 2^b. A branch on
+s splits the row sum, while a branch on x splits the squared mass
+of the column weights. Parseval bounds a leaf and convexity handles
+the shared coins. Subtracting the two response tables costs a factor
+of at most four.
+
+**Why the diagonal occurs.**
+Toggling the mask by (q/2)x changes the matching response by
+(q/2)(s · x mod 2). Thus the Walsh coefficient at s gives the signed
+comparison for the top bit of one public response. In the
+[compressed experiment](../FormalProof4FHE/LWE/GSWOneCircularNativeDiagonalModel.lean)
+the base batch for s can depend on a g-bit label of s. Pooling over
+the possible labels and applying Cauchy–Schwarz gives a bound of
+√(2⁻ᵏ), plus the negligible LWE transfer cost. Randomized division by
+two and fixed response shifts preserve the table condition. The
+[public response reduction](#one-fixed-public-response-with-every-control-retained)
+then gives the full real versus zero comparison for this observer
+class. No condition on the energy of arbitrary polynomial-size
+observers has been established.
+
+### Questions after seeing the normalized key
+
+[NativeWindow.questions_original](../FormalProof4FHE/LWE/GSWOneCircularNativeWindowQuestions.lean)
+uses the same normalized key Y and orientation bits a as
+[the disclosure theorem](#disclosing-nearly-all-orientation-bits).
+This time the full normalized key can influence the question asked
+about a. The comparison is between the original real and zero keys,
+including every same-key public sample, under `Hard dimension`.
+
+First share every response word of Y and the low w−wⱼ bits of
+every mask word. Here w = (k+1)², j = 2(⌊√k⌋+1) and wⱼ = (j+1)².
+For each fixed value of this common data, a representation of the
+observer's acceptance probability can proceed as follows.
+
+1. The party with Y sends an arbitrary c n-bit question.
+2. The party with a sends an arbitrary reply depending on a and the
+   question. With h = max(1, ⌊log₂ j⌋−3) and p = ⌊h/2⌋−2,
+   the allowed length is ⌊(p−c−2)n/p⌋ bits for sufficiently large k.
+3. The first party uses Y, the question and the reply to give the
+   final acceptance probability.
+
+Only the original observer needs polynomial-size circuits. The
+[rate bound](../FormalProof4FHE/LWE/GSWOneCircularNativeWindowQuestions.lean)
+proves that for any fixed c and t, eventually t times the number
+of bits short of n is at most n.
+
+**Adaptive blocks.**
+[NativeWindow.guided_original](../FormalProof4FHE/LWE/GSWOneCircularNativeWindowSecurity.lean)
+allows a block I of u positions to depend on the view. The parties
+additionally share every mask row and orientation outside I.
+Changing the unshared data while preserving that common data must
+leave I unchanged. The parties can then send messages in either
+direction, with at most A bits from the key side and B bits from
+the orientation side along a path satisfying
+
+    A + p B + u + 2^(2h)(2g + k) ≤ p u,    g = 2(j+1)⁷.
+
+Each leaf can multiply two private values in [−1,1]. Randomized
+mixtures of such protocols are also allowed.
+
+**Proof.** Fix the low mask bits in the ordinary experiment as in
+[the preceding reduction](#disclosing-nearly-all-orientation-bits).
+[Normalization preserves the common data](../FormalProof4FHE/LWE/GSWOneCircularNativeWindowShared.lean)
+in the sense that inputs agreeing there give outputs agreeing there.
+With the reported group element and the other coins fixed, varying
+the projection rows in I changes only unshared mask digits. Varying
+the corresponding secret bits changes only unshared orientations.
+[Resampling these pairs](../FormalProof4FHE/LWE/GSWOneCircularNativeWindowCells.lean)
+preserves the choice of I. The proof applies the
+[two-way projection estimate](#two-way-access-to-mask-and-body-data)
+inside each cell and sums with its actual probability. This incurs
+no factor for the number of possible blocks. Arbitrary joint circuits
+need not satisfy this communication bound.
+
+### Disclosing nearly all orientation bits
+
+Use [control complementation](#one-orientation-bit-per-control)
+to store a fresh key as (Y,a). Here aᵢ is the low diagonal mask
+bit of control i. If it is one, subtract the entire control from
+the gadget. Y contains all the resulting controls and all
+same-key public samples. This is a reversible representation of
+the original stored key. It differs from the
+[block transformation](#separating-one-low-bit-per-selected-control),
+which leaves every response unchanged.
+
+There are two guarantees under `Hard dimension`. In each,
+the observer has a separate polynomial-size circuit on Y for
+every disclosed value. The bounds are common to all these circuits.
+The description and choice of the circuits need no size bound.
+
+* [`NativeDisclosure.arbitrary_bits`](../FormalProof4FHE/LWE/GSWOneCircularNativeDisclosureLabels.lean)
+  permits any fixed function of a with at most n − r output bits.
+  For j = 2(⌊√k⌋+1) and D = dimension(j), the reserve
+  r = (j+1)²D + k + 1 satisfies c r ≤ n eventually for each fixed c.
+  The label can mix all n positions. Its value is determined before
+  the circuit receives Y.
+* [`NativeDisclosure.first_secure`](../FormalProof4FHE/LWE/GSWOneCircularNativeDisclosureBlock.lean)
+  allows all bits outside a block of D positions, together with
+  any polynomial-range function of a. The explicit block exists
+  at all indices by truncation, eventually has size D, and its
+  squared size is at most 128,000,000 n. More generally, the block
+  may be selected adaptively using a. Varying its bits must preserve
+  the block, and the variations must select at most polynomially many
+  distinct acceptance functions on valid normalized views.
+  `original_secure` gives this criterion directly on a stored-key
+  observer after exact reconstruction.
+
+**Proof.** Complementing the controls indicated by the encryption
+secret s converts an ordinary fresh batch into a genuine key up to
+the bounded-retry error. The normalized view stays the same and
+the orientation changes from b to b XOR s. To
+[make b independent](../FormalProof4FHE/LWE/GSWOneCircularNativeDisclosureForce.lean)
+of the ordinary batch, replace each selected low mask bit by a
+fresh coin. Toggling these bits affects each inner product by at most
+one. The cost is at most `Reduction.loss M R t 1` in each branch,
+and zero for a uniform batch.
+
+Fix the coins b. In the real branch the circuit is selected by the
+disclosure of b XOR s. In the zero branch it is selected by the
+disclosure of b. The reference uniform law is the same after averaging
+over b, since complementing controls permutes the uniform batch.
+For the first guarantee, the number of possible selections fits the
+[compressed LWE bound](#fresh-gsw-with-a-bounded-hint-about-the-secret).
+For the second, XOR by b preserves each free block, so
+[the smaller LWE comparison](#a-smaller-block-under-native-binary-lwe)
+applies inside each cell. The earlier
+[adaptive query theorem](#adaptive-access-to-orientation-bits)
+allows queries chosen after seeing Y and has a different bound on
+the number of unread bits. None of these results covers unrestricted
+joint access to Y and a.
+
+### Separating one low bit per selected control
+
+Choose a set A of control indices. For each i in A, take the
+least significant bit zᵢ of the diagonal level-zero mask word
+in control i. Clear these bits. For distinct i,j in A, add
+2^ℓ zᵢ to the j-th mask coordinate of the level-ℓ column for j
+in control i. Keep every response, every public sample and all
+other mask coordinates. Write Y for this normalized view.
+
+[`NativePivot.roundtrip`](../FormalProof4FHE/LWE/GSWOneCircularNativePivotCircuit.lean)
+recovers the original stored key exactly from (Y,z). Subtract the
+same multiples of z and put the low bits back. Both directions
+have polynomial Boolean circuits. There is one selected bit per
+control in A, reused at all affected levels and coordinates.
+
+Under `Hard dimension`,
+[`NativePivot.label_secure`](../FormalProof4FHE/LWE/GSWOneCircularNativePivotSecurity.lean)
+proves the original real versus zero comparison for observers
+given Y and **any polynomial-range function of z**. Examples include
+a parity of the selected bits and their exact Hamming weight.
+Every possible label may select a separate polynomial-size circuit
+on Y. The label function itself has no circuit bound.
+
+The required size is |A| ≥ 3(D+k) eventually, where D is
+`dimension (Mini.Remix.atRoot k)`. The explicit choice
+[`NativePatch.first`](../FormalProof4FHE/LWE/GSWOneCircularNativePatchStored.lean)
+eventually has exactly this size. Its squared size is at most
+4,608,000,000 n. This is an asymptotic estimate.
+
+**Why this works.** First use independent random bits z in the
+mask additions, leaving the diagonal bits intact. In a proof
+condition on w = s XOR z, where s is the encryption secret. At
+every selected position with wᵢ = 1 the sum sᵢ + zᵢ is exactly one.
+After fixing all other secret bits, the
+[translation identity](../FormalProof4FHE/LWE/GSWOneCircularNativePatchSlots.lean)
+expresses the conditional law by an ordinary LWE observation
+with a fixed translation. Products involving the fixed exterior
+bits are absorbed into affine terms. The expected value of
+2^(−|T|) for T = {i ∈ A ∣ wᵢ = 1} is (3/4)^|A|. Thus the probability
+that |T| < D is at most 2^(−k). The binary LWE estimate at
+dimension D gives a negligible mean absolute error, even with the
+absolute value inside the averages over s and z.
+
+Next, [toggle the selected low bits](../FormalProof4FHE/LWE/GSWOneCircularNativePivotNoise.lean)
+by independent fair coins. Each column changes by at most one
+in its inner product with the binary secret. The exact
+bounded-retry noise comparison costs `Reduction.loss M R t 1`.
+Averaging over the toggles gives the independent-bit experiment
+with the diagonal bits cleared. On uniform input the same
+comparison is exact. [Summing the absolute errors](../FormalProof4FHE/LWE/GSWOneCircularNativePivotJoint.lean)
+over possible labels costs a polynomial factor. The zero branch
+also admits a separate circuit for every fixed z since its
+translation is public once z is fixed.
+
+**Remaining game.** [`NativePivot.circular_iff_first`](../FormalProof4FHE/LWE/GSWOneCircularNativePivotSecurity.lean)
+samples a genuine fresh self-encryption in both branches and
+computes Y in the same way. Supply either the actual z or an
+independent uniform vector on A, with zero padding outside A.
+Under `Hard dimension`, indistinguishability for all polynomial
+circuits is equivalent to `StoredParity.Circuit.Circular`.
+The polynomial-range argument does not cover this full vector.
+
+### One parity bit with the full key
+
+[`NativeMeasure.circular_iff_random`](../FormalProof4FHE/LWE/GSWOneCircularNativeMeasureRandom.lean)
+uses the original fresh GSW key in both branches. It includes the
+complete public matrix and every control. Give the observer an
+independent uniform binary selector x and an extra bit. The bit
+is either ⟨x,s⟩ modulo two for the encryption secret s or an
+independent fair bit. Average the absolute acceptance gap over x.
+The circuit budget is polynomial, even allowing a separate circuit
+for each fixed selector and bit.
+
+Under `Hard dimension`, negligibility for every such observer is
+equivalent to `StoredParity.Circuit.Circular`. The
+[fixed-selector theorem](../FormalProof4FHE/LWE/GSWOneCircularNativeMeasureParity.lean)
+works for any sequence of subsets that are eventually nonempty,
+including all coordinates. In that game the comparison bit is
+computed from an independent secret, hence is fair whenever
+the subset is nonempty. The random version accounts for the empty
+subset with probability 2⁻ⁿ.
+
+**From the bit to the full game.** Put H = q/2. Given x and b,
+add H x to the mask of the first public row and H b to its response.
+These are fixed translations once the selector and bit are chosen.
+Uniform masks absorb the mask translation. The
+[remaining phase](../FormalProof4FHE/LWE/GSWOneCircularNativeMeasureWeight.lean)
+is zero if the supplied bit is correct and H otherwise.
+The fair branch therefore averages the unchanged score and the
+score after adding H. The bit advantage of this observer is exactly
+half the gap in the first-public-response theorem below.
+
+**From full security to the bit.** First compare with uniform
+while retaining the exact integer subset count, which has n+1
+possible values. More generally,
+[`NativeMeasure.labels`](../FormalProof4FHE/LWE/GSWOneCircularNativeMeasureLabels.lean)
+handles polynomially many labels. Each label class can be specified
+by a system of affine equations aᵀs = c over the integers. On every
+secret outside the class, at least one equation must have a nonzero
+residual with absolute value bounded by a common polynomial B.
+The observer can have a separate circuit for each label.
+
+For each equation choose a uniform vector v of response length M
+and add the outer product a vᵀ and the vector c v to the masks and
+responses. Sum the translations over the system. A matching secret
+retains its original law. On a mismatch, condition on every other
+vector. The remaining response shift is d v with 0 < |d| ≤ B.
+Even when d is even, any desired shift can be divided by d with
+coordinate remainders smaller than |d|. Uniform v absorbs the
+quotient. The [fresh-error comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeMeasureFilter.lean)
+bounds the effect of the remainder by
+
+    M (B/(2R+1) + 2·2⁻ᵗ).
+
+Averaging over the translations therefore selects the matching
+secrets in the score centered at uniform. One fixed translation
+and one label maximize the comparison, so the translated circuit
+has polynomial size independently of the number of equations.
+Sum over the polynomially many labels and take the low bit.
+
+The same argument under binary LWE alone proves
+`NativeMeasure.zero_random` for a key with all messages set to
+zero. The forward argument on the genuine key uses circular
+security to justify comparison with uniform. It leaves the parity
+game on that key open.
+
+### Unconditional security for bounded depth
+
+[`NativeParity.ac0_original`](../FormalProof4FHE/LWE/GSWOneCircularNativeParityFamily.lean)
+proves negligible advantage for `BooleanRestriction.AC0` on the
+actual stored key. All public samples and all self-key controls
+are present. The theorem uses no computational assumption.
+Its scope is narrower than `StoredParity.Circuit.Circular`, which
+quantifies over all polynomial-size circuit families.
+
+**A local condition.** Put κ = k+1. In each control column,
+designate κ disjoint groups of κ mask rows each. Different columns
+can use different groups. Pick one row per group. Hold all responses
+and all other mask words fixed. At each of the κ selected positions,
+allow an arbitrary choice of two words, controlled by its own bit.
+The resulting acceptance function f on κ bits must satisfy
+
+    |𝔼ₓ σ(x) f(x)| ≤ ε
+
+for every sign of absolute value at most one that changes sign
+under every single-bit flip. This condition is uniform over the
+choices of rows, fixed values and pairs of words. It permits
+arbitrary processing of the entire public key and all fixed inputs.
+
+**Fixed-secret comparison.** The
+[column lemma](../FormalProof4FHE/LWE/GSWOneCircularNativeParityColumn.lean)
+uses a selection whose secret bits are all one. Add H = q/2 to each
+selected mask word controlled by a one. Uniform masks keep their
+law and the corresponding change in the LWE response is H times
+the parity of the controlling bits. Comparing the two orders of
+the responses y and y+H yields a difference of two correlations,
+each bounded by ε. This part holds for any error distribution.
+
+Fixed translations and the public division step below preserve
+the condition. For fresh noise the
+[batch comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeParityBatch.lean)
+therefore bounds the score change for any offset by
+M W (2ε + 2L), where M counts columns, W is the modulus width and
+L = (n+1)/(2R+1) + 2·2⁻ᵗ. A mask translation contributes its negative
+inner product to the response offset. Columns with zero resulting
+offset require no condition, including every public sample.
+
+For a uniform secret, [the selection](../FormalProof4FHE/LWE/GSWOneCircularNativeParityRows.lean)
+fails with probability at most M κ 2⁻κ. Adding this term gives
+`NativeParity.finite`, a bound on the mean absolute acceptance gap
+at fixed secrets. Each secret may have its own observer. The groups
+are chosen independently of the secret.
+
+**Constant depth.** The
+[restriction argument](../FormalProof4FHE/LWE/GSWOneCircularNativeParityCorrelation.lean)
+checks that a flip of a free bit flips exactly one original bit.
+A decision tree reading fewer than all free bits on every path
+has zero correlation with parity. The probability of a longer
+tree gives a negligible bound using the existing switching lemma.
+This yields `NativeParity.local_secure` if each selected restriction
+has a randomized formula of polynomial size and fixed depth.
+Each stored input bit on such a restriction is constant or unary,
+which gives the AC⁰ corollary. The local condition has no proof
+for all polynomial-size circuits.
+
+### The highest bit of the first public response
+
+[NativeHalf.circular_iff_first](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfFamily.lean)
+uses the original fresh GSW key. Let q = 2^W and H = q/2.
+The second branch adds H to the first public response modulo q.
+This toggles its most significant bit. Both branches keep the same
+masks, all lower response bits, all other public rows, and all
+self-key controls. The result also holds for any prescribed public
+position. The equivalence uses `Hard dimension` for the zero-key
+comparison with uniform.
+
+**A public operation.** Let R be the interval radius and t the
+finite retry count. For a public sample (a,y), write [x] for the
+canonical integer representative. Draw independent fair bits b and h.
+The operation processes only this sample, computing modulo q
+
+    a′ᵢ = ⌊[aᵢ]/2⌋ + H ([aᵢ] mod 2),
+    y′  = ⌊[y+R]/2⌋ + b R − R + h H.
+
+[Mask rotation](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfBatch.lean)
+is bijective. For every fixed secret s,
+⟨s,a⟩ = 2⟨s,a′⟩ + δ modulo q, where δ sums at most n low bits.
+Modulo H the response division therefore has the right linear part.
+The last fair bit removes the ambiguity between the two lifts modulo q.
+
+The [error calculation](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfError.lean)
+compares this distribution to the genuine first row with its high
+response bit randomized. For an exact uniform interval ticket x
+with 0 ≤ x < 2R, the new ticket is ⌊x/2⌋ + b R. Together with the
+discarded low bit this is a permutation. The last ticket costs at most
+1/(2R+1). Shifting away δ costs at most n/(2R+1), and replacing the
+bounded sampler by the exact sampler and back costs at most 2·2⁻ᵗ.
+The total is
+
+    L = (n+1)/(2R+1) + 2·2⁻ᵗ.
+
+**Iteration.** Let d(F,u) be the absolute change of the real-key score
+under a fixed public response offset u. Write TF for the test that
+first applies the public operation and Fᵤ for the test that first adds u.
+Adding 2u before division is exactly equivalent in distribution to
+adding u after it. Therefore
+
+    d(F,u) ≤ (d(F,H)+d(Fᵤ,H))/2 + 2L + d(TF,2u).
+
+[Iterating](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfIterate.lean)
+W times sends every offset to zero. At each step take the largest
+high-bit gap among the tests used in the bound. The [gate count](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfCircuit.lean)
+grows additively. One derived polynomial-size test G suffices to bound
+the uniform response gap by W(d(G,H)+2L). The sampler loss remains
+negligible at the native parameters. In the reverse direction, adding
+H preserves the uniform comparison and has polynomial circuit cost.
+
+Together with the [fixed public response reduction](#one-fixed-public-response-with-every-control-retained),
+this leaves a single high-bit comparison with all auxiliary controls
+present. Their joint dependence on the secret remains essential.
+
+### One fixed public response with every control retained
+
+[NativePublic.circular_iff_first](../FormalProof4FHE/LWE/GSWOneCircularNativePublicFamily.lean)
+uses exactly the original fresh key. In the second branch read its
+stored transcript and replace the first public **response** by an
+independent uniform residue modulo q. Its mask, every other public
+sample and all the GSW controls stay genuine. Apply the same storage
+operation and give the test the complete result. The public row can
+be fixed arbitrarily in advance by `circular_iff`.
+
+**A switch with two equally likely outcomes.** Condition on the
+binary secret s. Write the real transcript as a batch of ordinary LWE
+samples under s plus the gadget translation R(s). Fix a public position
+a and any target column j. The translation on a is zero. The translation
+on j depends on just one bit sᵢ if j is a control column. For a public
+j any i works. Swap the two columns with permutation π. For a fair bit
+b, add R(b) − πR(b) where R(b) uses the constant message b on every
+control. This correction vanishes away from a and j.
+
+Draw an independent uniform vector v of length M, the total number of
+columns. Add v to mask row i and b v to the responses. The resulting
+[phase displacement](../FormalProof4FHE/LWE/GSWOneCircularNativePublicSwitch.lean)
+is (b−sᵢ)v. If the guess is right the switch restores every original
+translation and transfers any extra body offset from a to j. If it is
+wrong the responses are independent uniform residues, even after fixing
+the new masks. This part cancels in a score difference. The proof uses
+the same independent error law on all columns and costs exactly two
+in the signed comparison.
+
+**Putting the columns together.** Randomize successive prefixes of the
+responses by adding independent uniform offsets. The last prefix gives
+a uniform transcript. The
+[telescope](../FormalProof4FHE/LWE/GSWOneCircularNativePublicComparison.lean)
+and the switch bound the absolute score difference from uniform by 2M
+times the absolute public-row gap of a single test. The test uses just
+one column permutation and one fixed translation before calling the
+original observer. The proof chooses the constants nonuniformly and
+counts the corresponding gates. This finite bound is independent of
+computational assumptions.
+
+`Hard dimension` supplies the zero-key comparison to uniform. In the
+converse direction, real-key pseudorandomness also applies to a fixed
+public-response translation of the test, while the uniform benchmark
+is translation invariant. These two estimates give the equivalence.
+The reduction leaves the task of proving that one public response is
+hidden in the presence of the rest of the genuine key.
+
+### Quadratic hints on a graph with a small vertex cover
+
+[NativeTable.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeTableBaseline.lean)
+puts the [public pair challenge](#one-ordinary-equation-with-quadratic-hints)
+at exactly the binary LWE parameters with index J = 2(⌊√k⌋+1)
+for all sufficiently large k. This uses d = dimension(J),
+p = modulus(J) and independent errors from `narrow J`. The generalized
+table reduction works for every dimension from the earlier linear
+threshold up to dimension(k). The hash margin persists because adding
+one bit gives d more pairs while the compressed column takes just
+k+1+J more bits to describe. All other losses have a common negligible
+bound throughout that range.
+
+**Ordinary comparison.** The T = binom(d,2) columns fit in
+`count J`. Taking the first T columns preserves the exact conditional
+distribution for every binary secret s. Translating masks by U and
+responses by v changes the phase by v − sᵀU. Adding an independent
+uniform offset to the challenge body does not change the uniform
+benchmark. The two ordinary comparisons therefore bound the mean
+over s of the absolute conditional response difference. The theorem
+`secure` allows the observer and translation to be selected by the
+same arbitrary secret label with polynomially many values. The
+circuit bound is a polynomial in J since k ≤ J².
+
+**Products on a graph.** For each public challenge position c,
+choose any set E of other pairs, and T₀ a set of vertices meeting
+every pair in E. Put the genuine shift −H sᵢ sⱼ on those pairs and
+leave the other samples ordinary. For a fixed assignment on T₀, the
+shift on any edge is linear in its other endpoint. Thus the table
+has a list of at most 2^|T₀| affine descriptions, indexed by s on T₀.
+[NativeTable.covered_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeTableCover.lean)
+gives a negligible gap for all efficient tests when this list length
+is polynomial in k. All stars centered at O(log k) specified vertices
+can be included simultaneously. Taking E empty gives the ordinary
+case `ordinary_secure`.
+
+For any such list, `circular_iff_change` makes the remaining
+condition explicit. Compare the **signed** fresh-sample gap with all
+other products against the signed gap for the selected list. Under
+`Hard dimension`, negligibility of their difference on the derived
+stored tests is equivalent to security of the original stored key.
+The complete graph with one pair omitted needs at least d−2 vertices
+in a cover, so the small-cover theorem does not resolve that condition.
+
+### One ordinary equation with quadratic hints
+
+[NativeColumn.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeColumnFamily.lean)
+with `NativeTriangle.linear` uses the parameters of the
+[small table](#a-quadratic-table-on-linearly-many-bits).
+Choose a uniform pair position c among T = binom(d,2) positions, and
+a uniform binary string s of length d. Write J = atRoot(k) and H = 2^(w−2κ).
+For each other pair (i,j) sample an independent mask and error
+and provide its response ⟨s,Aᵢⱼ⟩ + eᵢⱼ − H sᵢ sⱼ modulo p.
+
+After preparing those hints, sample an independent uniform mask v.
+At c supply either ⟨s,v⟩ + z with fresh z from `narrow J`, or an
+independent uniform response.
+The [sampling proof](../FormalProof4FHE/LWE/GSWOneCircularNativeColumnFresh.lean)
+erases both entries at c before drawing the new mask and response.
+It resamples the error using the product law. Only c and the
+completed table reach the test.
+
+For a table test F the derived test `inspect` replaces the responses
+before c by independent uniform values. For c = (i,j), it also
+draws a fair bit b and independent uniform x modulo p, and adds
+
+    (x eᵢ + H b eⱼ, b x)
+
+to the challenge mask and response. Here eᵢ and eⱼ denote unit
+vectors. [The phase change](../FormalProof4FHE/LWE/GSWOneCircularNativeColumnGap.lean)
+is (b−sᵢ)x − H b sⱼ. When b = sᵢ this restores the missing term.
+Otherwise multiplication by b−sᵢ is a permutation, so the response
+becomes uniform. The translated mask remains uniform in both cases.
+An independent response stays uniform for either guess.
+
+The successive score differences telescope. The full table advantage
+of F against uniform equals **2T** times `gap` for the derived test,
+which takes an absolute value *after* averaging the signed differences
+over c. The identity holds for arbitrary noise and any nonzero modulus.
+`inspect_size` counts one fixed translation of the table per choice of
+coins. `circular_iff` specializes F to the stored observer and uses
+`Hard dimension` for the zero branch. `circular_of_all` gives a
+sufficient condition over all polynomial-size tests. The quadratic
+hints still depend on the same s as the challenge, so the ordinary
+binary-secret LWE hypothesis does not directly supply that condition.
+
+### A quadratic table on linearly many bits
+
+[NativeTriangle.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeTriangleEndpoint.lean)
+with `NativeTriangle.linear` uses `Hard dimension` for the zero branch.
+Let κ = k+1,
+j = 2(⌊√k⌋+1), w = (j+1)², r = κ+j and d = min(n, 2r+4).
+The minimum is eventually 2r+4. Work modulo p = 2ʷ in the small
+experiment. Draw s uniformly from d bits. Give the test just one
+column per unordered pair, with independent uniform d-dimensional
+masks Aᵢⱼ and independent errors from `narrow j`.
+
+    bᵢⱼ = ⟨s,Aᵢⱼ⟩ − 2^(w−2κ) sᵢ sⱼ + eᵢⱼ   (mod p),   i < j.
+
+The other branch is uniform over the entire table. The theorem
+compares these two inputs for the specific observer built from each
+stored test. [NativeTriangle.efficient](../FormalProof4FHE/LWE/GSWOneCircularNativeTriangleCircuit.lean)
+bounds that observer by a polynomial in k for every polynomial-size
+stored test. Thus a bound for *all* efficient table tests would
+suffice by `circular_of_all`. Neither result assumes ordinary LWE at d,
+and neither establishes that the quadratic table itself is pseudorandom.
+
+**Using the table twice.** Let q = 2^(κ²) be the native modulus.
+All parameter inequalities below hold eventually.
+
+1. [Keep r low bits](../FormalProof4FHE/LWE/GSWOneCircularNativeTriangleDigits.lean)
+   of every word. Because r ≤ w−2κ, this projection removes the entire
+   quadratic term. Take independently chosen binary subset sums for all
+   output columns. Multiply by u = q/2ʳ, fill the low digits modulo u
+   independently in masks and bodies, and add the original fresh noise.
+   The hash estimate keeps the low table as a seed and conditions on
+   the high mask digits. It needs only
+   2^(r(d+1)+2k) ≤ 2^binom(d,2). This holds at d = 2r+4.
+2. [Lift the complete table](../FormalProof4FHE/LWE/GSWOneCircularNativeTriangleReal.lean)
+   by q/p. Each product then has weight q/2^(2κ). Feed these columns
+   to the existing internal product compiler. Both orientations use
+   the same column. An additive translation using the resulting masks
+   and bodies restores the missing products. The bound
+   w ≥ 4κ+j and the eventual inequality `narrowPrecision j ≤ 2^j`
+   allow all levels of the compiler.
+3. Sample the exterior secret and its uniform mask rows once and use
+   the existing restriction map. It puts back all other products,
+   diagonal terms and linear terms, and gives the observer the full
+   original stored view including all public samples.
+
+The [finite comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeTriangleGame.lean)
+keeps the table in both estimates. On real input, the expansion
+perturbs the phase by at most u(1 + binom(d,2)·B + d) per column,
+where B is the narrow error bound at j. The ratio of u to the fresh
+radius is 2⁻ʲ. On uniform input the hash covers the mask and body
+jointly. A translation chosen using the original table preserves
+the independent uniform comparison. The combined loss is negligible.
+
+This improves the [earlier triangular comparison](#restricting-the-triangular-input-to-a-hidden-block)
+by reducing the modulus before reusing the columns. It leaves one
+decision problem with the same secret in the linear and quadratic terms.
+
+### A smaller block under native binary LWE
+
+Write j = 2(⌊√k⌋ + 1), d = dimension(j) and n = dimension(k).
+[NativeResize.partial_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeResizePartial.lean)
+proves indistinguishability from encryptions of zero when at least d
+controls are set to zero and all others encrypt their true secret bits.
+It uses the original fresh errors, all public samples and `Hard dimension`.
+The adaptive version allows the set to depend on the exterior bits.
+Varying bits inside a selected set must preserve both the set and the
+control messages.
+
+**Change of parameters.** The block proof needs a bound on d-bit
+binary LWE at the large modulus q with the fresh error law. Apply
+the native assumption at j, with modulus v, and write q = uv.
+[Mix the columns](../FormalProof4FHE/LWE/GSWOneCircularNativeResizeLift.lean)
+of a narrow batch at j with independent binary vectors to obtain the
+required number of columns. Adjoin independent low digits modulo u
+to masks and bodies. Add fresh errors at k. On uniform input the hash
+estimate applies to the entire column. On real input it applies to
+the mask. If R is the input column count and B bounds the input errors,
+the [extra phase](../FormalProof4FHE/LWE/GSWOneCircularNativeResizeReal.lean)
+has magnitude at most u(1 + RB + d). This fits the existing fresh
+noise estimate. The
+[circuit size and all losses](../FormalProof4FHE/LWE/GSWOneCircularNativeResizeBound.lean)
+are controlled after the index change since k ≤ j². The result bounds
+average absolute deviation even if a label of the d-bit secret selects
+one of polynomially many tests.
+
+**Stored challenge.**
+[NativeResize.first_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeResizeRelease.lean)
+proves `NativeBlock.Stored NativeResize.first` under the same native
+assumption. Clear bit 2(k+1) in the first r = 2d + 3(k+1)² side
+responses, skipping the challenged position. The bound
+r² ≤ 512000000 n holds for every k, and eventually r < n and the
+two counting inequalities [below](#hiding-one-middle-bit-of-selected-noisy-hints)
+hold. The more general `challenge_secure` allows adaptive selections
+and polynomially many response functions in each cell, provided each
+slice is the original stored test evaluated at some processed hint.
+
+For the proof fix the helper key, matrix and actual noise vector.
+Start the conversion with an offset of zero. A public translation
+of the hint then produces any requested word, including a processed
+word. Equal response functions on the marked batch can use the same
+representative word in the analysis. Consequently each cell needs at
+most as many fresh queries as there were distinct response functions.
+This is where the change to fresh errors is justified. The proof
+makes no claim about arbitrary raw tests at the smaller dimension
+with narrow errors.
+
+The unrestricted challenge still has all middle bits present.
+By `NativeBlock.circular_iff` this is exactly the remaining comparison
+for the full key under the native assumption.
+
+### Hiding one middle bit of selected noisy hints
+
+[NativeBlock.challenge_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockLimited.lean)
+compares a fresh noisy LWE response with a uniform response under
+`Hard d`. This is ordinary binary LWE with d(k) secret bits, the
+native modulus, narrow error law and twice the joint sample count.
+This assumption is parameterized by the residual dimension. In
+particular, hardness at the full dimension alone is not used to
+assert hardness for a smaller d.
+
+Use the noisy matrix C, marked batch B and responses h described
+[below](#one-fresh-sample-after-preparing-the-other-hints).
+The test sees every bit of B, C and the challenge. In each of r
+selected *other* responses, withhold only bit 2(k+1), numbering
+from zero. The requirements are
+
+    2d ≤ r,       2rk ≤ (r − 2d)².
+
+The positions may depend on C and h, provided that varying the
+withheld bits preserves the selected set. Within each resulting
+cell a summary with polynomially many possible values may select
+a separate response function on B. Each function must be realizable
+by a polynomial-size mixture of circuits. The theorem
+`whole_secure` also compares the fully shifted noisy experiment
+against uniform, with the same disclosure rule.
+
+**Proof.** For fixed C,t and noise, write y = tᵀC + η before adding
+the offset. If the middle bit of yⱼ is zero then adding Δsⱼ changes
+only the withheld bit at j. At those selected positions, varying
+the secret preserves the visible data. A
+[swap of coordinates](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockPrice.lean)
+shows that averaging within the resulting subcubes preserves the
+uniform secret law, including for a data-dependent choice of positions.
+
+For counting only, replace y by uniform using the hash estimate.
+For fixed h, each selected position is then free with probability
+one half independently. The
+[exponential moment bound](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockDigits.lean)
+and the hash loss together charge at most 2·2⁻ᵏ for cells with
+fewer than d free coordinates. The noise vector can be fixed
+arbitrarily throughout.
+
+On any remaining subcube,
+[embed d hidden coordinates](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockPad.lean)
+in their original positions. Fill the other mask rows uniformly
+and add their known contribution to the bodies. The
+[two-sample moment calculation](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockMoment.lean)
+bounds the average absolute deviation for a choice among J circuits
+by √(3Jδ), where δ bounds the ordinary doubled-batch advantage
+at the compiled circuit size. A final hash estimate costs 2⁻ᵏ.
+The same proof applies after any fixed translation of the response
+vector, so averaging translations gives the independent challenge.
+
+**Stored test.** [NativeBlock.stored_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeBlockRelease.lean)
+uses the existing `Hard cubic` assumption for d = (k+1)³. Before the
+public conversion it clears the middle bit in the first
+2(k+1)³ + 3(k+1)² nonchallenge words. For k ≥ 1 the number of
+affected words divided by n is at most 2/(k+1)². This change belongs
+only to the auxiliary test. With the empty set of positions the test
+is exactly the one in `NativeHold.circular_iff_fresh`. Proving that
+case would give full circular security under native binary LWE.
+
+### One fresh sample after preparing the other hints
+
+[NativeHold.circular_iff_challenge](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldControl.lean)
+is an equivalence under `Hard dimension` for the original fresh
+bootstrapping key. Let i be any position chosen as a function of
+the security parameter. In both experiments retain every public
+sample under s and every control encrypting sⱼ for j ≠ i. At i
+encrypt zero in one experiment and one in the other. Full circular
+security holds exactly when this advantage is negligible for every
+polynomial-size observer and every choice of i.
+
+**Why a fixed challenge suffices.** Subtract the acceptance score
+on a uniform key. For a proposed value c of sᵢ, a
+[random translation](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldFilter.lean)
+adds a uniform mask row and c times that row to the bodies. The
+centered score is preserved for sᵢ = c and averages to zero for the
+other value. Thus either setting the i-th message to zero or
+restoring it costs at most a factor of two, by translating the
+observer separately for the two values. This holds also for the
+*difference* in scores before and after adding one gadget. Restoring
+the true message in that difference and averaging over i gives the
+single hidden increment of `NativeUnit`. The reverse implication
+uses indistinguishability of a real key from uniform and the same
+two translations.
+
+**An LWE challenge.** Use B,C,s,t,Δ,D and η from the next section.
+In the [preparation step](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
+sample the marked batch B and all columns j ≠ i with responses
+
+    hⱼ = ⟨t,Cⱼ⟩ + Δsⱼ + ηⱼ  (mod D).
+
+Keep t private. Only after preparation, draw a fresh uniform column
+a and an independent narrow error z. Insert a in column i and
+supply either ⟨t,a⟩ + z or an independent uniform word there.
+There is no sᵢ term in the challenge. Resampling a uniform column
+and resampling one coordinate of the product error law preserve
+the joint distribution exactly. The equalities `genuine_score` and
+`independent_score` hold for arbitrary tests of the raw data.
+
+[NativeHold.circular_iff_fresh](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
+states the equivalence for the public conversion followed by the
+stored observer. The [word translation proof](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldSingle.lean)
+uses the fact that adding a word at i induces a fixed translation
+after conversion. The uniform challenge is invariant under that
+translation. In particular, adding Δ to the ordinary challenge
+corresponds to setting the original message to one, up to the
+conversion error. In the other direction the uniform challenge
+is an average of all translations of the ordinary challenge.
+
+The remaining issue is the dependence of the prepared data on t.
+An ordinary LWE assumption by itself supplies no such side
+information. `circular_of_all` records a sufficient stronger
+comparison allowing arbitrary processing of the helper matrix
+and responses with a polynomial-size circuit on B.
+
+### A noisy linear hint under a second binary key
+
+[NativeNoisy.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyGame.lean)
+reduces the original game to distinguishing two noisy hints in the
+presence of the same auxiliary batch. This equivalence is unconditional.
+Only the reduction uses a second binary key and a smaller modulus.
+
+**Samples.** Write κ = k+1, q = 2^(κ²), Δ = 2^(2κ), D = Δ²,
+γ = q/D and b = γΔ. The following parameters apply for k ≥ 6.
+Choose independent uniform binary strings s of length n and t of
+length m = 5κn. Sample a full narrow LWE batch under s with the
+usual public and control columns. In the first 5κ levels of each
+control, add γ tᵣ to every gadget slot at the corresponding level,
+where r = 5κi+ℓ for control i and level ℓ. These shifts affect the
+body for coordinate zero and a mask entry for every other coordinate.
+Call the resulting batch B.
+
+Along with B, give a uniform m by n matrix C modulo D and one of
+
+    h = tᵀC + Δs + η       or       h = tᵀC + η       (mod D).
+
+The [error sampler](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyScale.lean)
+uses independent finite Gaussian errors ηᵢ with the same width
+and precision as the narrow errors of the batch, at modulus D.
+The support bound is κ⁴. Both t and s are hidden.
+
+**Conversion.** In a higher level ℓ, set c = ⌊2^ℓ/b⌋. Subtract
+the combination of the m marked columns at that gadget coordinate
+with coefficients given by the residues c Cᵣᵢ modulo D. Add
+γ times the residue c hᵢ modulo D in the gadget slot. The terms
+in t cancel exactly. In the shifted branch the remaining mark is
+
+    b c sᵢ + γ c ηᵢ       (mod q).
+
+The lower levels and every public column stay fixed in this step.
+The [mask transformation](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyConvert.lean)
+is invertible by adding back the same combination. This gives exact
+uniformity of the output masks even at fixed s,t,C,η. The residual
+mark on each low column has magnitude at most γ. The target weight
+there is at most b. On the high columns c ≤ Δ, so even after scaling
+the error in the hint contributes at most bκ⁴ per slot.
+
+Finally add an independent fresh error to each body. The total
+[displacement bound](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyError.lean)
+before this addition is
+
+    b ((1 + 5κn)κ⁴ + (n + 1)(κ⁴ + 2)).
+
+It gives negligible statistical loss in the existing fresh family.
+The argument allows arbitrary fixed offsets x(s) in place of s.
+The public rows stay under the same key throughout.
+
+**Assumption.** [NativeNoisy.ordinary](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyBaseline.lean)
+proves joint pseudorandomness of B,C,h for the unshifted hint under
+`Hard dimension`. It suffices to bound the circuit on B separately
+at each C,h. Fix t,C,η and use binary LWE on the batch. After the
+batch becomes uniform, hashing t supplies the remaining uniformity,
+since m ≥ n log₂ D + 2k. No hardness assumption on t is needed.
+
+The [circuit proof](../FormalProof4FHE/LWE/GSWOneCircularNativeNoisyCircuit.lean)
+bounds the gate count for conversion followed by the stored observer.
+Consequently `circular_iff_uniform` leaves only the shifted branch
+versus independent uniform data for the converted tests. The offset
+Δs uses the very key underlying B. The unshifted proof also covers
+polynomially many choices of offset, which does not include this
+full vector.
+
+### Guessing a parity with the marked batch
+
+Consider the [one-bit experiment](#one-low-bit-of-the-linear-hint)
+under `Hard dimension`. Set R = g + k + 1, where
+g = width(j) dimension(j) and j = atRoot(k). Theorem
+[NativeReserve.first_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeReserveLimit.lean)
+proves negligible guessing advantage when the first
+
+    2(R+1) + 2k + ⌊√(4k(R+1))⌋ + 1
+
+low digits are also set to one before conversion. Each digit is
+the low bit of a different hint word. Overlap with the target is
+allowed. Theorem `fraction` shows this number is o(n). All public
+rows are retained. Theorem `empty_stored` gives equality of the
+experiments when this extra set is empty, and `circular_iff`
+identifies that case with the original security goal. The theorem
+for the first block leaves this case open.
+
+**Direct access.** In
+[disclosure_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeReserveRelease.lean)
+the observer receives the marked batch itself, C, the high digits
+of every word, the retained low digits and an arbitrary b-bit
+summary of the hint after setting the target bit to one. The
+target and the set of further omissions may depend on C. Only the
+observer's computation on the batch is charged to the circuit
+budget. With r distinct withheld positions including the target,
+and a = R + b + 1, it suffices that
+
+    2a ≤ r,      2rk ≤ (r−2a)².
+
+The extra unit in a allows the check of the guess. The more general
+`bit_secure` uses `Allows`. A public summary p(C,h) may leave a
+different set of r digits free at each hint h. Varying those digits
+in any combination must preserve p. Within each such cell, the
+acceptance function may factor as a sum of up to 2^b products, one
+factor depending on the full batch and the other on the hint.
+Both sides know C and p. This includes two-way communication with
+a common number of leaves bounded by 2^b, by `protocol`.
+
+**Proof.** For fixed C and y = tᵀC, group the binary secrets s by
+p(C,y+s). Keep only groups with at least 2^(R+b) members for a test
+with 2^b products. At most 2^(n−R−b) groups remain whenever any
+survive. Indexing products by the surviving group and its local
+product index gives the [rank bound](../FormalProof4FHE/LWE/GSWOneCircularNativeReserveBound.lean)
+needed for the projection of s. The discrepancy incurred by
+discarding groups is bounded by twice the *average* probability
+of being discarded. This estimate is uniform in the batch.
+
+To bound this probability, first replace y by an independently
+uniform vector at cost 2⁻ᵏ using the hash estimate on t. Given
+h = y+s, s is now uniform. Among the positions left free by p,
+each yᵢ is independently even with probability one half. At every
+even position, changing sᵢ changes just the low bit of hᵢ. If j
+of these positions are even, the group has at least 2ʲ members.
+The [exponential moment calculation](../FormalProof4FHE/LWE/GSWOneCircularNativeReserveCells.lean)
+bounds the chance of too few even positions by 2⁻ᵏ. The check
+adds one product for the odd case and uses one extra Boolean
+gate. Its success probability on independent uniform inputs is
+exactly one half.
+
+### One low bit of the linear hint
+
+Use the [intermediate batch](#omitting-low-bits-of-the-linear-hint)
+with the true offset h = tᵀC+s. Theorem
+[NativeBit.circular_iff_single](../FormalProof4FHE/LWE/GSWOneCircularNativeBitGame.lean)
+equates `Circular` under `Hard dimension` to this experiment for
+all polynomial-size stored observers.
+
+1. Choose i uniformly and independently of the two hidden strings,
+   matrix, masks and errors. Keep the index private.
+2. Set the least significant bit of hᵢ to one. Leave every other bit
+   unchanged. Apply the ordinary public conversion using this filled
+   vector, C and the marked batch, retaining all public rows.
+3. Give the observer the converted stored key. It returns true for an
+   even original hᵢ and false for an odd one. Require its probability
+   of success to differ from one half by a negligible amount.
+
+Theorem `linear_bit` identifies the original low bit over the binary field.
+
+    hᵢ mod 2 = sᵢ + ⟨t, C[:,i] mod 2⟩.
+
+Each value has probability exactly one half, even conditional on t,C
+for a position selected from those data. The proof pairs the two
+values of sᵢ. In particular, the requirement concerns an actual
+guessing game with an exactly balanced target.
+
+**Additional information.** Theorem `circular_iff_game` also permits
+[choosing the position](../FormalProof4FHE/LWE/GSWOneCircularNativeBitSide.lean)
+from C and a label of t, and using both of them and the whole filled
+hint to choose a separate circuit on the converted key. It suffices
+that the label have at most 2^(m−n log₂ d−2k) possible values and the
+circuits have a common polynomial size bound. More generally,
+`Admits` bounds the rank of a table indexed by t and (C,h) at each s.
+The experiment exposes the converted key. An observer with direct
+access to the unconverted batch could be stronger.
+
+**Proof.** At fixed s,t,C, [the conversion](../FormalProof4FHE/LWE/GSWOneCircularNativeBitPair.lean)
+with the actual hint approximates the true fresh stored distribution.
+On an even word the fill adds one. Moving this fixed translation
+through conversion gives a translated observer. On an odd word there
+is no shift. The signed acceptance can now be averaged with a fresh
+independent uniform hint, at additional cost at most 2⁻ᵏ by the rank
+estimate. Pairing each even vector with the vector one higher in
+position i leaves the difference of two acceptance probabilities
+on the real key with the same chosen observer. Under circular
+security both are close to the translation-invariant ideal.
+
+For the reverse implication, a fixed observer independent of the
+index and hint suffices. Twice the paired average is the signed
+difference for one uniformly hidden
+[positive increment](#adding-a-gadget-to-one-hidden-control), up to
+the conversion error. This gives both equivalences. No bound on
+success in the unrestricted guessing game has been assumed in
+the proved security results.
+
+### Adding a gadget to one hidden control
+
+[NativeUnit.circular_iff_incremented](../FormalProof4FHE/LWE/GSWOneCircularNativeUnitStored.lean)
+uses two experiments on the original stored view. Both sample the
+same fresh key distribution, with all public rows. In the second,
+choose a uniform hidden index i and add the entire gadget matrix G
+to Cᵢ. The plaintext coefficient of that control becomes sᵢ+1, which
+can be two. The addition takes place only in the comparison. The
+actual key generator and the reusable correctness target are unchanged.
+Under `Hard dimension`, negligibility of this gap for every polynomial
+circuit family is equivalent to the original circular security goal.
+
+The corresponding change to the
+[intermediate linear hint](#omitting-low-bits-of-the-linear-hint)
+is hᵢ ↦ hᵢ+1 modulo d, including carries. Theorem `public_test` moves
+any fixed hint translation through the public conversion as a fixed
+translation of the stored batch. The shift for a binary vector
+agrees with adding the selected gadgets up to low digits.
+Theorem `restore_score` translates the uniform masks and absorbs
+the remaining body error in the fresh interval. The gap between
+the two signed comparisons costs at most three times `NativePad.rate`.
+Theorem `circular_iff` requires only the converted tests.
+
+**Proved endpoint.** In
+[NativeUnit.perturbed_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeUnitHidden.lean),
+choose any set of at least 3(g+2k+1) positions as a function of C.
+At each selected position add an independent fair zero or one to
+the hint. The observer sees all words of the new hint, C and the
+entire marked batch. Binary LWE suffices for pseudorandomness of this
+joint law, even with a separate polynomial-size circuit on the batch
+for each fixing of C and the hint.
+
+To see the [counting argument](../FormalProof4FHE/LWE/GSWOneCircularNativeUnitCoins.lean),
+use the XOR of s and the independent coins as the new coins.
+Where they differ, the sum is always one. If r is the number of
+such selected positions, the average of 2⁻ʳ is (3/4) raised to the
+number selected. Except with probability at most 2⁻ᵏ this leaves a
+table of rank at most 2^(n−g−k). This applies to the centered term
+in `NativeDouble`.
+
+**Reduction to one addition.** For a test write f(z) for acceptance
+after adding a fixed vector z to the hint. Let δ be the largest
+absolute difference between f(z) and the average of f(z+eᵢ) over i.
+The [finite bound](../FormalProof4FHE/LWE/GSWOneCircularNativeUnitDirected.lean)
+holds for arbitrary increments in a finite abelian group, without
+any dependence on their orders. For each coordinate i and point y,
+
+    |f(y+eᵢ) − f(y)|⁴ ≤ 20 n δ.
+
+For g(x) = f(x+eᵢ)−f(x), set b = g(y)²/2. At a maximizer x of
+g(x)²+b f(x)² one has g(x)² ≥ b. Expanding the mean squares after
+one increment bounds b times the mean squared change of f by 5δ.
+The term for i alone gives b² ≤ 5nδ. A path of length at most n
+now bounds the fourth power of the difference to the fair-addition
+endpoint by 20 n⁵δ. A maximizing z can be fixed as nonuniform
+advice. Uniform reference data are invariant under every fixed
+translation, giving the other direction. The missing step is to
+prove negligibility for the one hidden increment.
+
+### Omitting low bits of the linear hint
+
+Take the batch, hash matrix and two binary strings defined
+[below](#one-linear-hint-on-two-binary-strings). Set j = 2(⌊√k⌋+1)
+and g = width(j) dimension(j). For this comparison only, use
+[intermediate error](../FormalProof4FHE/LWE/GSWOneCircularNativeDoubleGame.lean)
+with interval radius (q / modulus(j)) 2^j. This is large enough to
+absorb the error in the projection and small enough for conversion
+to the original fresh key. The key sampler, the public rows and the
+correctness theorem stay fixed.
+
+[NativeDouble.omitted_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeDoubleParity.lean)
+proves that (B,C,tᵀC+s) and independent uniform data have negligibly
+different acceptance under `Hard dimension` for the following tests.
+
+* For fixed C,h the test on B has polynomial circuit size, with
+  a common polynomial bound. It can use every bit of B.
+* At every C,h there are at least 3(g+2k+1) hint positions where
+  changing any combination of their low bits preserves the test's
+  acceptance probability for every B. The positions may depend on
+  C,h. The quotient of each word by two can still be used.
+
+For fixed C and y = tᵀC, count the distinct functions of B selected
+by h = y+s. At each omitted position where y is even, either bit of
+s gives the same quotient. If there are r such positions, at least
+2^r secrets select that function. Counting each secret with weight
+equal to the reciprocal of its fiber size gives the exact number of
+functions. After replacing y by uniform, fix h and average over s
+with y = h−s. Each omitted position contributes a factor 3/4 to the
+upper bound on the mean weight. The chance of exceeding 2^(n−g−k)
+functions is at most 2⁻ᵏ. Returning to y = tᵀC costs another 2⁻ᵏ.
+Zeroing the exceptional tables gives the required rank approximation.
+
+**What remains for the full key.** The
+[projection](../FormalProof4FHE/LWE/GSWOneCircularNativeDoubleTransfer.lean)
+uses a uniform matrix T whose rows have g bits, with entries modulo
+modulus(j). Let z be an independent uniform row, r a row of independent
+fair bits and X the projected unmarked batch computed with T,z and
+independent coins. Write S(a,u) = |domain(u)| 1[u=a] − 1. For a test F
+let R(X,t,C,h) denote acceptance on X after marking the low columns
+with t and supplying C,h. Theorem
+[NativeDouble.product](../FormalProof4FHE/LWE/GSWOneCircularNativeDoubleInteraction.lean)
+expresses the remaining signed term as
+
+    E[ S(sᵀT+r,z) S(tᵀC+s,h) R(X,t,C,h) ].
+
+All the inputs to this expectation are independent before computing
+X and the displayed expressions. Theorem `circular_iff` under binary
+LWE equates the original security goal to negligibility of the
+absolute value of this term for every converted stored observer.
+
+[NativeDouble.stored_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeDoubleBound.lean)
+allows a decomposition of R. At each X, a part bounded by one in
+absolute value may have rank up to 2^(m−n log₂ d−2k) across (C,h)
+and t. For the remainder, average over t,C and subtract the average
+with a fresh h from that with h = tᵀC+s. The table in X,s must
+satisfy `NativeProtocol.Robust` at rank 2^(n−g−k) with negligible
+approximation error. Neither this condition nor the omission condition
+has been proved for every converted observer.
+
+### One linear hint on two binary strings
+
+[NativePad.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativePadGame.lean)
+uses two independent uniform binary strings s and t. The secret s
+has n bits. Set w = (k+1)², q = 2^w, a = min(w,3(k+1)), m = na,
+d = 2^(2(k+1)) and b = q/d for k ≥ 4. The string t has m bits.
+Draw an independent uniform m by n matrix C modulo d.
+
+**The public data** are a batch B, the matrix C and one vector h.
+Begin B with a single ordinary narrow LWE batch under s in the
+original layout. Keep all public columns. In each control i and
+each of its first a levels ℓ, add b times bit t at position
+r = ai+ℓ to every gadget position at that level. This means the
+body in coordinate zero and the corresponding mask entry in each
+other coordinate. Leave the remaining levels unchanged.
+[The two hints](../FormalProof4FHE/LWE/GSWOneCircularNativePadLayout.lean)
+are linear modulo d.
+
+    h = tᵀC + s        versus        h = tᵀC.
+
+The same t supplies all the shifts in B and all entries of h.
+Neither binary string is given separately. This is a proof
+experiment. Key generation and reusable correctness are unchanged.
+
+**What is proved.** Under `Hard dimension`,
+[ordinary](../FormalProof4FHE/LWE/GSWOneCircularNativePadBaseline.lean)
+proves that (B,C,tᵀC) is pseudorandom jointly. First fix t and C.
+All shifts are then public constants for the reduction to ordinary
+binary LWE. With B replaced by uniform, the subset sum tᵀC is
+within the proved 2⁻ᵏ acceptance bound of uniform given C, since
+m ≥ n log₂ d + 2k. Theorem `offset_secure` also allows adding any
+function of s with polynomially many possible values to this hint.
+It uses the two ordinary batches in the native assumption to bound
+the second moment of conditional acceptance. These baseline results
+permit a separate polynomial-size circuit on B for each C and h.
+
+For each polynomial-size observer of the original key there is a
+[specific test](../FormalProof4FHE/LWE/GSWOneCircularNativePadUniform.lean)
+with a polynomial gate bound at every fixed C and h. Its gap
+between the two hints agrees with the original advantage up to
+negligible error, unconditionally. Thus `circular_iff_uniform`
+under native binary LWE leaves the first hint versus independent
+uniform data for these tests. Full joint pseudorandomness of the
+first hint would suffice. The equivalence only requires the tests
+obtained from stored observers. For those tests `labeled` allows
+a common label with up to 2^(n−g−k−1) values to select both offsets,
+where g is the auxiliary image length in `NativeHints`.
+
+**How the conversion works.** At level ℓ ≥ a put c = ⌊2^ℓ/b⌋.
+For every gadget coordinate of control i, subtract the linear
+combination of the m low columns at that coordinate with coefficients
+val(c Cᵣᵢ mod d). Add b val(c hᵢ mod d) in the gadget position.
+The t terms cancel exactly. For an offset x added to the hint,
+the surviving shift is b c xᵢ. Its rounding error is less than b.
+For a low column multiply by d to kill its shift, then fill each
+low mask digit independently and uniformly modulo d. The
+[mask proof](../FormalProof4FHE/LWE/GSWOneCircularNativePadMasks.lean)
+uses a reversible subtraction followed by a permutation of digits.
+The resulting masks are exactly uniform.
+
+Add one independent fresh interval error to every body, including
+every public body. The [noise calculation](../FormalProof4FHE/LWE/GSWOneCircularNativePadNoise.lean)
+bounds the total displacement per column by
+
+    b ((1+3n(k+1))(k+1)⁴ + 2n+1).
+
+It covers the original narrow errors, omitted low levels, rounded
+high levels and mask filling. The interval bound makes the
+acceptance cost negligible. This step holds for every s, t, C and
+binary x, including x = s. The remaining question concerns hiding
+that offset in the presence of B. The marginal hash estimate alone
+does not address this dependence.
+
+### Thresholds on the right factor
+
+Use the factor V(s) from [the packed sample](#one-product-in-a-single-sample).
+Fix an arbitrary batch X of mask words and bodies, including all
+public samples. For each scalar z in the image of V, subtract the
+digits of q^(hi) z from mask row i, independently modulo q in
+each word. Leave all bodies fixed. At z = V(s) this changes only
+the block of mask row i that belongs to control i. All public
+columns are unchanged. The theorem `NativePath.correct` verifies
+the exact fresh-key distribution when X is an ordinary fresh
+encryption of zero with secret s. There is no carry loss here.
+
+[NativePath.step_secure](../FormalProof4FHE/LWE/GSWOneCircularNativePathSteps.lean)
+assumes a polynomial circuit bound and the following condition.
+For each X, the acceptance probability as a function of z on
+the image of V is constant between at most 2^(n−g−2k) thresholds.
+Here g is the bit length of the auxiliary projection image. The
+thresholds and probabilities may depend arbitrarily on X. Under
+`Hard dimension` the advantage is negligible in the original game.
+
+**Variation bound.** More generally choose a common walk of length
+2^ℓ through every secret, allowing repetitions, with a final endpoint
+for the last difference. Any exact placement of the GSW signal works.
+For each auxiliary projection T and independent image z, first
+average the acceptance probability over the simulated batch, holding
+the placement fixed. Sum the absolute successive changes of these
+conditional probabilities along the walk. Let L be the mean of
+that sum over T and z. The theorem
+[average_secure](../FormalProof4FHE/LWE/GSWOneCircularNativePathSecurity.lean)
+applies when
+
+    (1 + ℓL)(ℓ+1) ≤ 2^(n−g−k).
+
+The [multiscale expansion](../FormalProof4FHE/LWE/GSWOneCircularNativePathFactors.lean)
+reconstructs the response at a given position using a base value
+and at most one difference per scale. The sum of squared differences
+at each scale is bounded by the total variation because the response
+takes values in [0,1]. Theorem `energy_secure` allows using the mean
+sum of squares directly. These are sufficient conditions. The
+polynomial gate bound alone has yet to yield an unrestricted proof.
+
+### One product in a single sample
+
+[NativeRadix.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeRadixSecurity.lean)
+is an unconditional equivalence for unrestricted polynomial-size
+observers. Write q for the native modulus, w for its bit width,
+n for the number of secret bits, p for the number of public rows,
+h = (n+1)w and M = p+nh. Work in the larger ring of integers
+modulo Q = q^M. Draw a uniform n-bit secret s, a uniform n-vector
+a over this ring, and M independent native fresh errors eₜ. Pack
+the canonical residues of the errors as E = Σₜ q^t val(eₜ).
+The observer receives one pair (a,b) and distinguishes
+
+    b = ⟨s,a⟩ + E + U(s)V(s)     from     b = ⟨s,a⟩ + E.
+
+Both U and V are affine integers. Number coordinates and levels from
+zero. For j = 0,…,n define
+
+    Cⱼ = Σ(0 ≤ d < w) q^(p+jw+d) cⱼ,d,
+    c₀,d = 2^d,     cⱼ,d = q−2^d for j > 0.
+    U(s) = Σᵢ q^(hi) sᵢ,     V(s) = C₀ + Σᵢ Cᵢ₊₁ sᵢ.
+
+Here hi is h times i. The [product identity](../FormalProof4FHE/LWE/GSWOneCircularNativeRadixFlood.lean)
+holds over the integers before reducing modulo Q. Each term occupies
+its own digit in exactly the stored column order. The first p digits
+of the product are zero. Those digits of the full sample still
+include all p ordinary same-key public rows. Both factors depend on
+the same n bits.
+
+**Carries and circuits.** The [codec](../FormalProof4FHE/LWE/GSWOneCircularNativeRadixCodec.lean)
+is bijective. The uniform packed masks give independent uniform
+native words after unpacking. The scalar body adds the packed
+summands with carries. Each carry is at most n+1 and depends only
+on earlier digits. In increasing order, condition on those digits
+and apply the native interval translation estimate at the current
+digit. The acceptance difference in each branch is at most
+
+    M ((n+1)/(2·wideRadius+1) + 2·2^(−retries)).
+
+This is negligible at the original parameters. The
+[wire identities](../FormalProof4FHE/LWE/GSWOneCircularNativeRadixSample.lean)
+show that each input bit is read directly in either representation.
+The Boolean gate bound is unchanged, including for randomized tests.
+
+**Assumption boundary.** Theorem `ordinary` derives the unshifted
+single-sample comparison with uniform from `Hard dimension`. It
+uses the displayed product distribution of the error digits. No
+hardness at the larger modulus is assumed. Consequently
+`circular_iff_uniform` leaves just the shifted sample versus uniform.
+The equivalence alone supplies no security bound for that sample.
+
+### One private mask digit per selected row
+
+[NativePrivate.growing_secure](../FormalProof4FHE/LWE/GSWOneCircularNativePrivateSecurity.lean)
+proves security for a class of polynomial-size observers of the
+original fresh GSW key under native binary LWE. All same-key public
+samples stay in the observation. The observer receives the usual
+stored view. The extra variables below occur only in the proof.
+
+**What can vary.** Write j = 2(⌊√k⌋+1), v = 2^((j+1)²),
+g = 2(j+1)⁷, h = max(1,⌊log₂ j⌋−3), a = ⌊h/2⌋−2 and m = 2^(2h).
+For large k select the first u = m(2g+k) mask rows. For each
+unordered pair of selected indices use a separate comparison.
+Fix a base mask. In each selected row, add one multiple of q/v
+at the reference column for that pair. Add the same change at
+the reversed position and double it at each subsequent level
+in both orders. This one residue modulo v determines the entire
+change in that row. Every other mask word stays fixed, including
+every public column.
+
+**The protocol.** Fix the exposed bodies as in the
+[one-way comparison](#a-summary-of-selected-mask-rows). For each
+reference, base mask and value of the exposed bodies, the response
+on the allowed inputs may use a separate
+[interactive protocol](#two-way-access-to-mask-and-body-data).
+The mask side receives the actual mask and the body side receives
+all bodies. Both sides have the fixed data. If they send A and B
+bits respectively on a path, the sufficient bound on every path is
+
+    A + a B ≤ (a−3)u.
+
+Theorem `interactive_secure` gives the general sufficient bound for
+any selected set of u ≥ g+k+1 rows, with 0 < r ≤ j, m = 2^r,
+2a ≤ m and (8a·2^a)² ≤ m. It requires
+
+    A + a B + u + m(3g+k) ≤ au.
+
+[The shared-data lemmas](../FormalProof4FHE/LWE/GSWOneCircularNativePrivateLocal.lean)
+show that the earlier two-way model gives a protocol here at the
+same cost. The new hypothesis permits the choice of protocol to
+depend also on the fixed parts of all the other columns.
+
+**Why one digit suffices.** The
+[decomposition](../FormalProof4FHE/LWE/GSWOneCircularNativePrivateDigit.lean)
+keeps or drops both orders and all high levels of each pair
+together. Let H map a short vector to the body change specified
+by one digit above, using its first coordinate. For independent
+uniform rows T, add H(Tᵢ) to mask row i and H(sᵀT) to the body.
+Conditional on the secret, this is a translation of the uniform
+mask with the corresponding linear change to the body. Adding
+the low r bits of an independent vector inside the body map
+costs only the existing noise penalty. The bound holds after all
+the doublings, using (j+1)² ≥ 4(k+1)+j.
+
+Apply the fixed-secret compression to the base batch. In the
+[projection comparison](../FormalProof4FHE/LWE/GSWOneCircularNativePrivateProjection.lean),
+replacing the perturbed sᵀT by a uniform independent vector makes
+insertion of the current pair an exact reindexing. For the
+correlated branch the original compressed batch contributes a
+g-bit label. Conditioning on all its possible values costs 2^g,
+which accounts for the extra g in the general budget. The moment
+estimate now applies to just the selected rows in this one
+direction. Summing the pair comparisons and applying the earlier
+affine comparison finishes the proof.
+
+Theorem `secure` also isolates a sufficient bound on the projected
+comparisons without a protocol hypothesis. Establishing it for all
+polynomial-size observers remains open.
+
+### Two-way access to mask and body data
+
+[NativeSparse.growing_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSparseSecurity.lean)
+uses the shared data in [the one-way comparison](#a-summary-of-selected-mask-rows).
+Both parties see all the shared data, including the public bodies.
+One also sees all masks and the other sees all bodies. They may
+exchange bits in either order. A message may use the entire history
+and the sender's input. At the end the response may be a product of
+two private numbers in [−1,1]. For each fixed value of the shared
+data, the acceptance probability may be a convex combination of
+such computations. Only the original stored-key observer needs to
+have polynomial-size circuits.
+
+Let j = 2(⌊√k⌋+1), g = 2(j+1)⁷, h = max(1,⌊log₂ j⌋−3),
+a = ⌊h/2⌋−2 and m = 2^(2h). For large enough k, take the first
+u = m(2g+k) rows. With A bits from the mask side and B bits from
+the body side, the sufficient budget on **each path** is
+
+    A + a B ≤ (a−2)u.
+
+Thus for any fixed c, A can be c·u and B can still be
+⌊(1−(c+2)/a)u⌋ eventually. This is a restriction on communication
+between the private parts. No bound for an unrestricted joint test
+is claimed.
+
+**General form.** Theorem `interactive_secure` permits any fixed set
+of u rows. Choose a positive r, m = 2^r, 2a ≤ m, (8a·2^a)² ≤ m
+and m+1 ≤ (j+1)⁴. It suffices to have
+
+    A + a B + u + m(2g+k) ≤ au.
+
+**How the replies enter.** Condition on the shared data as in the
+one-way result. Each deterministic transcript restricts the
+projection rows and the free bits to a rectangle. If the two
+fractions of retained inputs are p and q, the bound on the m-th
+power of its contribution contains p^(m−1)q^(m−a). At a
+[branch](../FormalProof4FHE/LWE/GSWOneCircularNativeSparseTree.lean),
+concavity of the powers 1−1/m and 1−a/m gives a factor 2 for a mask
+message or 2^a for a body message. This accounts for both directions
+even when later questions depend on earlier answers.
+
+The factor q^(m−a) comes from a
+[restricted moment bound](../FormalProof4FHE/LWE/GSWOneCircularNativeSparseMoment.lean).
+Repeated squaring produces m bit strings, each in a specified subset
+of density q, possibly complemented. Each bit position must have
+a fixed number of ones across the strings. The
+[array count](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelColumns.lean)
+bounds the probability of all these conditions together by
+
+    (2/2^a)^u q^(m−a).
+
+To prove the count, split each subset by its first bit and induct
+on the string length. At each coordinate the resulting
+[weighted level sum](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelTilt.lean)
+is at most 2. For this estimate write an independent bit with
+probabilities p, 1−p as a fair draw with probability 2 min(p,1−p)
+and the more likely value otherwise. The
+[bound for a random set of fair positions](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelMark.lean)
+gives a [concentration estimate for unequal biases](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelMixture.lean).
+When the total probability of fair draws is small, a separate bound
+on the normalization after raising each probability to 1−a/m is
+stronger. Combining the estimates gives the uniform bound above.
+
+### A summary of selected mask rows
+
+[NativeRows.summary_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeRowsSecurity.lean)
+proves negligible advantage under `Hard dimension` for a class of
+polynomial-size observers of the original stored key. Fix any set I
+of u secret coordinates before sampling. Write A for all masks and
+c for all bodies, including the public samples. A representation
+of the test may use two parties with the following shared data.
+
+* Outside I, they see every mask entry. Within I, they see the
+  low w−wⱼ bits of every entry. Here j = 2(⌊√k⌋+1),
+  w = (k+1)² and wⱼ = (j+1)². The Lean map `publicMask` multiplies
+  these entries by 2^wⱼ modulo 2^w.
+* They see [the exposed bodies](#one-retained-reference-per-reserved-pair)
+  for I. Only one digit of 2(k+1) bits per unordered pair in I
+  is needed to reconstruct all bodies from this data.
+
+The first party sees all of A. It sends B bits to the second party,
+which sees all of c and makes the decision. Their computation may
+depend arbitrarily on the shared data. For each shared value, a
+convex combination of representations is allowed. Only the original
+observer has a circuit size requirement. The test receives an
+ordinary stored key in both branches.
+
+**Budget.** Put g = (j+1)²·dimension(j). For positive a and
+m = 2^(2a), the conditions are
+
+    m+1 ≤ (j+1)⁴,        B + m(2g+k) ≤ au.
+
+For example, `short_secure` takes a = 2, u = 16(2g+k) and B = u.
+This is one bit per selected row in total, with no limit on the
+number of rows used per bit. Another choice in `growing_secure` is
+a = max(1, ⌊log₂ j⌋−3), u = m(2g+k) and B = (a−1)u.
+In both examples u/n tends to zero. The formal sizes use the first
+min(u,n) rows, and the bounds apply eventually.
+
+**Proof.** Fix the secret outside I. Linearize all products with a
+known endpoint and the diagonal. The resulting mask translation is
+constant on the free subcube. The existing flooding estimate absorbs
+the low levels of the internal products. Adding the remaining high
+levels preserves the exposed bodies. In the
+[compressed experiment](../FormalProof4FHE/LWE/GSWOneCircularNativeRowsSections.lean)
+fix all sampler coins, the reported group element and the projection
+rows outside I. Changing the other projection rows preserves
+`publicMask` and the base body. Hence each first-party message
+determines an entire response function of the free bits.
+[The conditional moment estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeRowsMoment.lean)
+sums over at most 2^B such responses. The budget makes the resulting
+error at most 2^(−k) before the negligible computational and noise
+terms. The argument uses the sampler's specific dependence on the
+projection rows. Arbitrary polynomial-size joint processing of the
+two private parts is still open.
+
+### Summaries of the normalized key
+
+[NativeAdvice.summary_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeAdviceSecurity.lean)
+uses the [normalized experiment](#one-orientation-bit-per-control).
+The test can process the entire normalized key Y into a summary,
+then use **all n supplied bits** with that summary. The joint
+test must have polynomial-size circuits. Its depth is unrestricted.
+The representation as a summary followed by a response may be
+inefficient. A convex mixture uses randomness independent of the
+inputs. The result compares b XOR s with independent fair bits
+under native binary LWE, including all same-key public rows.
+
+With j = 2(⌊√k⌋+1), take a = max(1, ⌊log₂ j⌋−3). The summary may
+have (a−2)n bits for sufficiently large k. This exceeds every fixed
+multiple of n eventually. A uniform bound over all polynomial
+summary lengths remains open.
+
+**Adaptive selection.** [NativeAdvice.Plan](../FormalProof4FHE/LWE/GSWOneCircularNativeAdvicePlan.lean)
+also allows choices that depend on the supplied vector. For fixed
+Y, partition the vectors into subcubes with u free bits. Assign to
+each subcube one response from a fixed family of size at most 2^B.
+The assignment and the partition may depend on Y. The responses
+themselves are fixed before Y and may use even the u free bits.
+A sufficient condition for the original stored-key response is
+
+    choose(n,u) · 2^B · 2^(m(2g+k)) ≤ 2^(au),
+
+where m = 2^(2a) and g = 2(j+1)⁷. The [moment estimate](#adaptive-access-to-orientation-bits)
+applies to each fixed response as a weight. Summing over the free
+sets and the responses gives the first two factors. To use this
+bound on a normalized pair, reserve n bits of B for the shift by
+the original orientation. The summary theorem uses u = n and
+B = (a−1)n.
+
+**Stored circuits.** [NativeAdvice.feature_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeAdviceStored.lean)
+covers arbitrary efficient observers implemented by an h-gate
+combiner on features, whenever the dependence of each feature
+on a complement pattern can be encoded in r bits and
+r(h+1) ≤ (a−1)n. A stored input wire has r = 2 because its
+value depends on at most one pattern bit. Applying the existing
+[input support theorem](#security-below-a-gate-budget) gives
+`gate_secure` at h = ⌊(a−1)n/2⌋−1. The gate cap here uses
+`Hard dimension`. The [larger bound with unread mask entries](#absorbing-body-changes-into-unread-mask-entries)
+uses a different LWE dimension.
+
+### Adaptive access to orientation bits
+
+[NativeMoment.adaptive_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeMomentSecurity.lean)
+covers the [normalized experiment](#one-orientation-bit-per-control)
+under native binary LWE. First the test sees the full normalized
+batch Y. Then it can query n−u positions of the bit vector, choosing
+each position after seeing Y and all prior answers. The supplied
+vector is either b XOR s or fresh fair bits. The advantage is
+negligible. The theorem only needs a randomized decision tree
+representation of the response for each fixed Y. The complete
+test must have polynomial-size circuits. The proof imposes no
+uniformity or size condition on the representing trees.
+
+**How many bits remain unread.** With j = 2(⌊√k⌋+1),
+n = 2(k+1)⁵ and g = 2(j+1)⁷, take
+
+    a = max(1, ⌊log₂ j⌋ − 3)
+    m = 2^(2a)
+    u = max(⌊6n/2^a⌋ + 1, m(2g+k)).
+
+The [parameter proof](../FormalProof4FHE/LWE/GSWOneCircularNativeMomentParameters.lean)
+shows u = O(k^(9/2)) and proves c·u ≤ n eventually for each fixed c.
+At finite k the bound applies whenever the free set fits. It does
+not assert that these concrete constants are small. An analogous
+statement `original_secure` applies to tests on the stored key if the
+response to complementing controls has the required partition.
+
+**Why adaptive choices work.** Every path in a deterministic decision
+tree fixes its queried coordinates. Keep exactly u of the remaining
+positions free, using the same selection throughout each leaf.
+[Average over these positions](../FormalProof4FHE/LWE/GSWOneCircularNativeMomentLeaves.lean)
+by flipping them with independent fair coins. This preserves the
+uniform law of the pattern, since each flip is an involution that
+preserves the path. Jensen's inequality then charges only the
+binomial coefficient counting possible free sets. There is no
+additional factor for all assignments outside the chosen set.
+
+The key [moment bound](../FormalProof4FHE/LWE/GSWOneCircularNativeMomentBase.lean)
+uses repeated squaring. On a free set of size u it bounds the m-th
+moment of a weighted, centered projection by
+
+    (2^g)^(m−1) · 2^(−a u).
+
+The weights may be arbitrary numbers in [−1,1] fixed before the
+projection table. This includes the signs for a separate absolute
+difference at each secret. Each squaring doubles the number of
+independent strings and replaces the two response functions by their
+correlation. The offset keeps the correlation centered on cosets of
+the subgroup of multiples of m. Averaging a row of the projection
+table therefore gives zero whenever the corresponding coefficient
+is nonzero and has magnitude at most m. The remaining event requires
+a prescribed total among m fair bits at each free position. The
+[central binomial estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeMomentLevel.lean)
+bounds each probability by 2^(−a).
+
+Finally, 6n ≤ 2^a u bounds the binomial coefficient by (2^a/2)^u.
+After restoring the projection normalization, m(2g+k) ≤ u makes the
+error at most 2^(−k). The computational transfers and the retry
+estimate add negligible errors. Full security with no restrictions
+on the joint test remains open.
+
+### One orientation bit per control
+
+[NativeOrientation.circular_iff_random](../FormalProof4FHE/LWE/GSWOneCircularNativeOrientationSecurity.lean)
+reduces the full stored-key game in both directions to the following
+comparison under native binary LWE. Draw a binary secret s and one
+ordinary LWE batch X under s with the existing fresh error law. Keep
+all public rows and the entire layout of controls. Let bᵢ be the low
+bit of mask row i of the control-i column for that same mask coordinate
+and gadget level zero. For each i with bᵢ set, subtract that whole
+control from the gadget. Call the resulting batch Y. Compare
+
+- the stored Y and b XOR s,
+- the same stored Y and n fresh independent fair bits.
+
+Nothing additional is revealed about s, b, X or the random coins. The
+test is a polynomial-size randomized circuit on the entire pair. This
+is a statement about joint pseudorandomness. The secret can be the
+same in both experiments, and the normalized key retains every public
+sample.
+
+**Why one bit suffices.** Complementing the chosen column changes
+its selected word x to 1−x, so the bit toggles at the even modulus.
+Complementations compose by XOR. Thus all selected bits of Y vanish,
+and complementing the controls of Y according to b recovers X.
+The [bijection](../FormalProof4FHE/LWE/GSWOneCircularNativeOrientationAction.lean)
+sends a uniform batch to a uniform normalized batch and independent
+uniform bits. [Both circuit conversions](../FormalProof4FHE/LWE/GSWOneCircularNativeOrientationGates.lean)
+have polynomial cost. Each output bit can select between two fixed
+complement operations by reading one input bit.
+
+**Why the same cipher is covered.** Complementing exactly the controls
+indexed by s in the zero-message batch produces the genuine encrypted
+messages. Uniform masks are invariant under sign changes. Symmetry
+of the ideal interval error and the existing retry estimate bound the
+score difference by 2·M·2^(−retries), where M counts all columns.
+The theorem `circular_iff_masked` first compares b XOR s with b and
+needs no computational assumption. Native binary LWE then replaces b
+by fresh independent bits via the uniform-batch identity. This last
+step only treats the branch without the secret XOR. Proving the
+remaining comparison for every polynomial-size test is open.
+
+### Shared controls and short certificates
+
+Fix the security parameter k and n = 2(k+1)⁵. Reserve a set R of
+control indices. A feature is one bit computed by a polynomial-size
+Boolean circuit of arbitrary depth. It can use all public samples,
+every control outside R, all words outside gadget positions and up
+to w full controls from R. Each feature can choose a different
+subset, with arbitrary overlaps. A randomized constant-depth formula
+of polynomial fan-in combines the feature outputs.
+
+[NativeWitness.group_original](../FormalProof4FHE/LWE/GSWOneCircularNativeWitnessSecurity.lean)
+proves negligible advantage for these observers on the original fresh
+GSW key under native binary LWE. All samples and controls are present
+in both games. The restrictions apply to computation on the view.
+For example the formula can test whether any of polynomially many
+overlapping groups of k+1 reserved controls passes a polynomial-time
+test using all common data.
+
+**Sizes.** For fixed formula depth d and fixed p, choose any positive
+w eventually satisfying w^(2(p+1)) ≤ (k+1)^(3p). Taking p = 2 allows
+w = k+1. The theorem `vanishing` proves that the required size of R
+is at most n/c eventually for every fixed positive integer c. Taking
+R to be all indices gives `controls_original` and `linear_original`.
+The [finite requirement](../FormalProof4FHE/LWE/GSWOneCircularNativeWitnessRates.lean)
+is |R| ≥ `needed d p k w`, given by
+
+    t = depthBound (2(d+2)(p+1)) k
+    u = g + 3(k+1)²
+    v = u (16t+1)^d t
+    needed = v (16w+1) t
+
+Here g is the bit length of the compressed linear image. The proof
+uses u² ≤ (8·36⁷+18)(k+1)⁷ and repeated square roots in t. For
+example w = k+1 allows a vanishing reserved fraction even though
+each feature itself can read a growing number of reserved controls.
+
+**One-sided certificates.** In the general theorem `feature_original`,
+fix the raw batch and all pattern bits outside R. For each feature
+choose an answer b. At every pattern giving b, fixing at most w
+remaining bits must force b on all completions. The positions can
+depend on the pattern. Thus a disjunction of arbitrarily many tests
+of w positions satisfies the condition on its true inputs. Each
+feature must still be efficient. The general theorem also allows
+sampling the pattern by choosing a label and a uniform input to an
+injection determined by that label, provided the resulting pattern
+is uniform. The certificate condition then applies to the free input.
+
+The [two-stage restriction](../FormalProof4FHE/LWE/GSWOneCircularNativeWitnessFirst.lean)
+first reduces each feature to a decision tree of depth below t,
+then uses one restriction per formula layer. The average probability
+of failure for any fixed batch and coin fixing is at most
+
+    ((m+1)^d (v+1) + u) 2^(−t)
+
+for fan-in m. The surviving u bits give injective restrictions with
+uniform average. Upper and lower bounds from the short decision trees
+share a space of rank at most (2u+1)^t, small enough for the projection
+estimate. This still leaves unrestricted polynomial-size combinations
+of the reserved controls open.
+
+### Polynomial preprocessing of stored words
+
+[NativeShift.local_original](../FormalProof4FHE/LWE/GSWOneCircularNativeShiftFeatures.lean)
+proves one-circular security under native binary LWE with the same
+public rows, errors and controls as the full game. Each feature is
+computed by a polynomial-size Boolean circuit of arbitrary depth.
+A feature chooses a control i and may read
+
+- every public sample,
+- every mask and body word of control i, and
+- every word outside the gadget position of each column of every
+  other control.
+
+Different features may choose different controls. A randomized
+constant-depth formula with polynomial fan-in combines them.
+For example a feature can take a parity over the entire public
+matrix and a control. The proof builds a polynomial gate bound
+for the composed circuit even when its features overlap.
+
+**Changing the translation.** Fix a raw batch X. Adding the GSW
+message for a pattern s leaves all public words unchanged and adds
+a multiple of sᵢ to one word in each column of control i. Hence
+after fixing X each feature is a constant or a unary function of sᵢ.
+The output then satisfies the [constant-depth bound](#randomized-constant-depth-observers).
+The proof only uses this representation for analysis. The observer
+sees the stored key and receives no separate pattern.
+
+The more general [translation argument](../FormalProof4FHE/LWE/GSWOneCircularNativeShiftTranslation.lean)
+permits an arbitrary shift Z(s) of the masks and bodies that gives
+the same decryption phase as the genuine message. A change of
+variables preserves the uniform mask law and the ideal experiment.
+For each fixed s the reduction adds a fixed shift with polynomial
+gate cost. The theorem `feature_original` allows features that
+depend on one bit after that shift, with the bit chosen separately
+for each X. The theorem `selected_secure` also allows a
+[reversible encoding](#reversible-preprocessing-of-the-pattern) of s.
+None of these criteria yet covers every polynomial-size observer.
+
+### Reversible preprocessing of the pattern
+
+The [constant-depth theorem](#randomized-constant-depth-observers)
+extends to a representation of the response on an arbitrary
+reversible encoding of the complement pattern. For a polynomial
+observer D write A(X,s) for acceptance on batch X after complementing
+the controls selected by s. Let e be any permutation of the n-bit
+strings, fixed before X is known. If each function x ↦ A(X,e(x))
+is a mixture of formulas of fixed depth and polynomial fan-in,
+[encoded_original](../FormalProof4FHE/LWE/GSWOneCircularNativeCodeSelect.lean)
+proves negligible advantage under native binary LWE. The permutation
+can be nonlinear. For example it could replace one coordinate by its
+XOR with any Boolean function of the other coordinates.
+
+**Selecting the permutation.** The theorem `selected_original` permits
+a fixed list of up to 2^((k+1)⁴) permutations. After seeing X the test
+can choose the permutation randomly, with weights depending on X.
+Each choice may have its own mixture of formulas evaluated on the
+inversely recoded input. The original test must still be efficient.
+The list and mixture are mathematical representations, with no
+efficiency requirement.
+
+**Proof.** For any injection σ from the u-bit cube to the pattern
+space, consider a matrix F whose columns are indexed by the u-bit
+strings, rows by X and entries in [−1,1]. For any Y mapping a
+projection table T and an image z to a batch, the
+[rank estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeCodeEnergy.lean)
+bounds the squared mean absolute change in F(Y(T,z),x) between
+z = σ(x) T and independent z by rank(F) · 2^(g−u).
+The proof sums the projection energy over the distinct encoded
+inputs and applies the orthogonal projection onto the row space of F.
+
+Apply this inequality to the upper and lower approximations from the
+switching argument. Restricted decision trees of depth less than t
+have [a common spanning set](../FormalProof4FHE/LWE/GSWOneCircularNativeCodePath.lean)
+of at most (2u+1)^t path indicators. Each position of a path encodes a
+query and an answer, or padding. The row space stays inside this span
+when coin mixtures or weights vary from row to row. Thus the rank
+estimate applies even if every batch has a different tree. At the
+chosen parameters it costs at most 2^(−k−(k+1)⁴) per permutation and
+per bound. The difference of the two approximations is charged
+under independent z, where the selection weights sum to one.
+The statement leaves open the case of arbitrary polynomial-size
+responses with no such representation.
+
+### Randomized constant-depth observers
+
+[BooleanRestriction.ac0_original](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionStored.lean)
+proves that `Hard dimension` implies negligible real-versus-zero
+advantage for every observer family satisfying `BooleanRestriction.AC0`.
+The games use the original fresh GSW parameters, every stored control
+and the same-key public rows. The restriction concerns only the
+observer. The LWE assumption still concerns unrestricted nonuniform
+polynomial-size circuits.
+
+**Observer model.** Fix a depth d and a polynomial P. At parameter
+k put m = P(k). Each fixing of the observer's coins gives a Boolean
+formula on the stored bit wires. There are at most d layers of
+AND and OR, with at most m inputs per gate. Negations are allowed
+anywhere. The observer may use any finite mixture independent of
+the input. Constants and arbitrary unary functions of individual
+bits are allowed as leaves. `Formula.builds` proves a fan-in-two
+gate bound B₀ = 1, Bⱼ₊₁ = m(Bⱼ+1)+1, including an arbitrary final
+unary operation. Thus repeated negations need no separate size
+bound. Sharing subcomputations can be expanded at fixed depth.
+This theorem does not cover an arbitrary polynomial-size circuit.
+
+For a fixed stored batch, `stored_literal` proves that every input bit
+after public complementation depends on at most one pattern bit.
+A public column stays fixed. In a control column, the reflection and
+gadget addition both depend on the pattern bit for that control.
+Consequently the same formula bounds hold for the response on the
+pattern. [bounded_original](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionRates.lean)
+also allows a general efficient observer with this representation
+only after the batch is fixed, with a separate formula and coin
+distribution for each batch.
+
+**Restriction argument.** A [single random restriction](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionState.lean)
+independently leaves each bit free with probability 1/(2L+1) and
+otherwise fixes it to a fair bit. The [switching lemma](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionSwitching.lean)
+holds for an arbitrary finite disjunction of terms of width at most w.
+For positive L ≥ 8w, the chance that no decision tree with fewer than t
+queries represents the restricted function is at most 2^(−t). The
+count bound also holds inside any event preserved under fixing
+additional free bits.
+
+To see how the counting works, skip a term if a literal is already
+false. A term with all literals already true finishes the tree.
+Otherwise query its nonempty set S of free positions. Giving each
+fixed bit L tags compares the number of source restrictions to the
+number of extensions after answering those questions. The latter
+count can be bounded by the number of extensions satisfying the term
+by changing just the assigned signs on S. The previous conditioning
+is applied after clearing S and is preserved by this change. The
+[sum over nonempty S](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionTree.lean)
+of (4/L)^|S| is at most one. The events of a false term and a fully
+satisfied term are disjoint, closing the induction.
+
+Take L = 8t for t ≥ 2. After [d independent restrictions](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionFormula.lean)
+the failure probability is at most (m+1)^d · 2^(−t). A successful
+child has a tree with fewer than t queries. A path to an accepting
+leaf then supplies a term of width at most t. This permits the next
+switching step, with a union bound for the children.
+
+**Keeping enough bits free.** Let u be the [free count](#random-restrictions-of-a-response)
+for degree one. A bit survives all rounds with probability
+1/(16t+1)^d. If u (16t+1)^d t ≤ n, give each of u positions a
+disjoint block of (16t+1)^d t candidates. The [sampler](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionSample.lean)
+fails to obtain all u free bits with probability at most u · 2^(−t).
+It has a fallback embedding even in this case. An independent XOR
+shift makes the resulting full pattern exactly uniform. For every
+fixed shift the formula still has the same depth and fan-in.
+
+The combined exception probability is bounded by
+((m+1)^d + u) · 2^(−t). On success the tree gives a degree-one
+query protocol. On failure use lower and upper bounds zero and one.
+The proof averages both bounds over the observer's coins. For
+fixed d take t to be d+1 iterations of j ↦ 2(⌊√j⌋+1), starting at k.
+The [rate lemmas](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionRates.lean)
+prove that the blocks eventually fit, t ≤ (k+1)⁴ eventually, and
+the combined exception bound is negligible for every polynomial P.
+
+### Random restrictions of a response
+
+Fix an efficient observer D and write A(X,s) for its probability of
+acceptance on the stored batch X after the public complementation
+at the n-bit pattern s. The test sees the actual public samples and
+all the controls. The restriction below is a condition on the function
+A(X,·). It does not change the key generation algorithm.
+
+**A fixed set of free positions.** Fix any constant degree r. Let
+g be the bit length of the projected image. Set
+
+    u = 4^(r+1) (g + (k+1)⁴ + k + 1).
+
+Choose u positions independently of X. Give the other n−u positions
+independent uniform bits y. For every X require that, except with
+negligible probability over y, a [protocol](#systems-of-polynomial-equations)
+of cost at most (k+1)⁴ represents the response on the u free bits x.
+The protocol may depend arbitrarily on X and y. Under native binary
+LWE, [fixed_original](../FormalProof4FHE/LWE/GSWOneCircularNativeSliceSecurity.lean)
+proves negligible advantage in the full real-versus-zero game under
+this condition. The theorem `vanishing_fraction` shows that for every
+fixed c, eventually c u ≤ n.
+
+**Random positions and other encodings.** The theorem `random_original`
+allows the positions to depend on a seed sampled independently of X.
+The other n−u positions can even be y XOR f(x) for any function f
+selected by the same seed. The exceptional probability is then over
+the seed and y together. The unrestricted observer problem remains
+open. An efficient test can still have a complicated response on the
+free bits.
+
+**Why a small failure probability suffices.** The more general
+[comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeSliceEncoding.lean)
+takes a family of encodings s = σᵢ(x) that preserves the uniform law
+after averaging over i and x. Every linear form in x over the image
+group must be an affine form in σᵢ(x). Retaining a copy of each free
+bit suffices. This transfers the [cube shifts](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeMoment.lean)
+to the full projection without changing their effect on the selected
+vertices.
+
+For every X and i, bound the response on the encoding from below
+and above by functions satisfying the cube dual bound. Suppose the
+mean difference over i and x is at most δ for each X. Testing both
+bounds against the noisy projection costs 2·2^(−k). The remaining
+difference is measured in the independent experiment and costs at
+most δ. For exceptional restrictions the two functions can be the
+constants zero and one. Thus their probability enters the error
+directly, without a factor of 2^g.
+
+### Systems of polynomial equations
+
+Let X be the entire batch and s the complement pattern. For a
+fixed polynomial-size observer D, let A(X,s) be the probability of
+acceptance after complementing at s. These results concern the
+original real-versus-zero game, including the same-key public rows.
+
+[Protocol](../FormalProof4FHE/LWE/GSWOneCircularNativeHybridSystems.lean)
+extends the [polynomial questions](#adaptive-polynomial-questions)
+allowed in one row A(X,·). A single question costs one unit. Testing
+whether all equations in a finite system hold costs two units if both
+branches continue. The same test is free if failure returns zero.
+The number of equations does not affect the charge. Each polynomial
+has degree at most r over the binary field. For the proof, imposing
+each equation on the accepting branch preserves the dual bound.
+The other branch can be written as a difference, so the combined
+bound grows by a factor of at most three.
+
+For fixed r, `approximate_original` allows the same eventual budget
+⌊n / 4^(r+1)⌋ − g − k − 1. The uniform approximation error may be
+negligible, with error up to one at 2^(n−g−k) exceptional patterns
+per batch. Both the protocol and the exceptional list may depend on X.
+
+[combined_original](../FormalProof4FHE/LWE/GSWOneCircularNativeHybridSecurity.lean)
+also permits a decomposition A = F + B + R. Each F(X,·) satisfies
+the dual bound. B is uniformly negligibly close to a convex combination
+of matrices of rank at most 2^(n−g−k) with entries in [−1,1].
+Each row of R has sum of squares at most 2^(n−g−k).
+The [common comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHybridProtocol.lean)
+bounds the change in acceptance when a noisy projection of the pattern
+is replaced by an independent image. It uses the same random offset
+for all three terms. A sign change of the projection rows transfers
+the estimate to every XOR translate of the pattern. All these bounds
+use native binary LWE. The decomposition for arbitrary polynomial-size
+observers has not been proved.
+
+### Adaptive polynomial questions
+
+In the [disclosure game](#interactive-disclosure-of-a-complement-pattern),
+write A(X,T) for the probability of acceptance on batch X and pattern T.
+For each X the tree may ask for the value of any polynomial over
+the binary field of total degree at most r on T. The choice of polynomial
+can depend on X, previous answers and randomness.
+[Degree and Tree](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeQueries.lean)
+define these functions using XOR and multiplication by one bit.
+For example, one quadratic question can XOR the products Tᵢ Tⱼ for
+an arbitrary collection of pairs. The bound charges one answer
+regardless of the number of products in the question.
+
+**The proved games.** Under `Hard dimension`, for any fixed r,
+[adaptive_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeSecurity.lean)
+proves negligible disclosure advantage for efficient fixed-pattern
+tests with this representation and at most
+
+    b = max(0, ⌊n / 4^(r+1)⌋ − g − k − 1)
+
+answers. Here g is the bit length of the projected image.
+`adaptive_original` and `quadratic_original` give the original
+real-versus-zero bound for a polynomial observer D when the response
+to D after public complementation has the stated representation.
+For r = 2 the denominator is 64. The earlier
+[parity estimate](#adaptive-parities-on-the-complement-pattern)
+has the better denominator 10 for linear queries.
+
+There is also an explicit increasing degree. Take C = 2·36⁴ + 1
+and r = max(0, ⌊log₄(⌊(k+1)/C⌋)⌋ − 1) with the integer base-four
+logarithm defined as zero at zero. Then r tends to
+infinity and eventually at least (k+1)⁴ answers fit.
+`growing_secure` and `growing_original` use this family.
+All these statements include the actual same-key public rows and
+keep the fresh parameters unchanged.
+
+**Proof.** Set h = r+1 and m = 2^h. For a real function F on
+the n-bit cube, Mₕ(F) is the expected product of F at all m
+vertices of a random affine h-dimensional cube. Directions need
+not be independent as vectors. They are sampled independently.
+[The cube recursion](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeDirections.lean)
+proves (𝔼 F)^m ≤ Mₕ(F). Multiplying F by the sign of a polynomial
+of degree at most r preserves Mₕ. Indeed one difference lowers
+the degree, so h differences of the polynomial give zero.
+The [dual bound](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeDual.lean)
+for a response J is the inequality
+
+    |𝔼_s F(s) J(s)| ≤ 2^b Mₕ(F)^(1/m)    for every F.
+
+Restriction to either answer of a degree-r question preserves the
+bound. Addition of the two branches doubles the constant, and
+averaging over random coins preserves it.
+[original_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeDisclosure.lean)
+uses the dual bound directly and allows r and b to vary with k.
+
+Use the [transposed comparison](#adaptive-parities-on-the-complement-pattern)
+with D keeping h low bits of each coordinate of the uniform offset.
+When 2^h + 1 ≤ narrowPrecision(j) the additional displacement fits
+the previous noise allowance. The centered probability of the offset
+now averages to zero under translations by m times a uniform group
+element. The [moment proof](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeMoment.lean)
+uses one coordinate carrying each h-bit pattern of the directions.
+Translating those table rows by signed doubles of an arbitrary
+group element a moves all the non-origin projected vertices by
+m a. A common translation then holds those arguments fixed and
+changes just the origin. Missing any pattern costs at most
+m (1−1/m)^n. This yields a bound on the m-th power of the mean
+absolute error of
+
+    m (1−1/m)^n (2^g 2^b)^m.
+
+[The rate calculation](../FormalProof4FHE/LWE/GSWOneCircularNativeCubeRate.lean)
+bounds the error by 2^(−k) once m²(g+b+k+1) ≤ n. The outstanding
+problem is to control general polynomial-size observers, which may
+have no such decision tree or dual norm bound.
+
+### Adaptive parities on the complement pattern
+
+Use the [same disclosure game](#interactive-disclosure-of-a-complement-pattern).
+For a given transformed batch X and a pattern T of complemented
+controls, write A(X,T) for the probability that the observer accepts.
+Treat T as an n-bit string. The next parity may be any subset of
+the n positions, chosen using all of X, public coins and previous
+answers. The full public matrix and its same-key bodies are included.
+
+Let k be the security parameter, j = atRoot(k), n = dimension(k),
+d = dimension(j), v = modulus(j) and g = d log₂(v). Put
+
+    b = max(0, ⌊n/10⌋ − g − k − 1).
+
+[queries_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasQueries.lean)
+proves negligible disclosure advantage under `Hard dimension` if,
+for each X, a randomized parity decision tree of depth at most b
+represents A(X,·). The tree may vary arbitrarily with X. The bound
+on b charges one bit for the answer to each query. The choice of
+the subset itself has no charge. Each fixed-pattern observer must
+still have polynomial circuit size.
+
+**A criterion on the actual fresh key.** For one polynomial observer
+D, let A(X,T) be its acceptance probability after the public
+complement operation P_T on store(X). Then `queries_original` proves
+the original real-versus-zero bound under the same tree condition.
+More generally [original_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasGap.lean)
+only requires that, for every X,
+
+    ∑_w |𝔼_T (−1)^⟨w,T⟩ A(X,T)| ≤ 2^b.
+
+[Restricting to either answer](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasAlgebra.lean)
+of a parity query cannot increase this sum. Adding the two branches
+costs at most the sum of their bounds. Averaging over private or shared
+coins preserves the bound.
+
+**Why the projection has an offset.** Write q = u v. In the
+[column hybrid](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasColumns.lean)
+the common public matrix supplies a uniform table C of n elements
+of G = (ℤ/vℤ)^d. With the low digits L uniform, independently choose
+a binary coefficient vector for each column of H, and narrow errors E.
+The high parts of the masks are C H + E. A single column transition
+uses one native binary LWE instance at j. The
+[gate bounds](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasGates.lean)
+include lifting the masks, forming the body at a fixed secret and
+running the observer. For fresh noise e the simulated transcript is
+
+    (L + u (C H + E), u (s C + D(r)) H + e).
+
+Here s C sums the rows selected by s, r is uniform in G and D keeps
+the low bit of each coordinate. The change in the noiseless body has
+centered magnitude at most n u + u (n B + d) per column for narrow
+error bound B. This uses the binary coefficients of H.
+[Noise flooding](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasCompare.lean)
+absorbs this change. The [stored comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasConditional.lean)
+holds for each fixed secret and each fixed translation of the whole
+batch. The offset occurs solely in the proof.
+
+**The fourth moment.** For K = |G| put f(y) = Pr[D(r) = y] − 1/K.
+Since r − D(r) is twice a group element, the average of f(y + 2h)
+over h is zero at every y. For uniform C and z, consider the function
+on secrets s given by
+
+    F(s) = W(s) f(z − s C),
+
+where |W(s)| ≤ 1 is any fixed weight. [The moment bound](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasFourth.lean)
+shows that the expected sum of fourth powers of the Walsh coefficients
+of F is at most 3 (3/4)^n. Expand this sum using four corners s,
+s⊕a, s⊕b, s⊕a⊕b. If the pair of directions exhibits coordinates
+of all three types (1,0), (0,1), (1,1), translating three rows of C
+and translating z moves only the first argument of f by 2h. The
+average is then zero. Each missing pattern costs (3/4)^n.
+
+[The resulting comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeBiasDither.lean)
+can test a different response function at every C and z. With
+Walsh sum at most 2^b the fourth power of the mean absolute gap
+between z = s C + D(r) and uniform independent z is at most
+
+    3 (3/4)^n (K 2^b)^4.
+
+The arbitrary weight W permits choosing the sign of the gap at
+each secret before averaging. Eventually this bound is at most
+2^(−4k). For a fixed message, the map from s to the requisite
+complement pattern is an XOR translation and preserves the Walsh
+sum. Combining the estimate with fixed-message security gives the
+stated comparison. Polynomial circuit size alone does not provide
+the required bound on the Walsh sum. The unrestricted game remains
+open.
+
+### Interactive disclosure of a complement pattern
+
+Let X denote an entire raw batch and let P_T subtract the controls
+in T from the public gadget. This public transformation preserves
+the public key. Take a uniform subset T of the n indices. Compare
+
+* a fresh self-key with P_T applied,
+* a uniform stored batch independent of T.
+
+For each T an observer D_T on stored views can be any mixture of
+circuits within a common polynomial bound. [disclosed](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolDisclose.lean)
+takes the absolute difference of the two acceptance probabilities
+at fixed T, then averages over T. Under `Hard dimension`,
+[circular_iff_full](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolUndo.lean)
+equates negligibility for every such family to the original full
+security goal. Given all of T, the observer can undo P_T exactly on
+stored batches. Conversely, a fixed P_T has polynomial cost and
+preserves the uniform reference.
+
+**A proved disclosure bound.** Put L = 2^(n−g−k), with g the bit
+length of the compressed image. Consider the response table
+
+    A(X,T) = Pr[D_T(store(X)) = true].
+
+[protocol_security](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolAdaptive.lean)
+proves negligible disclosed gap if A has a two-party protocol with
+at most L leaves. One side holds X, the other T, and either may
+choose each bit using its own input and all earlier answers. The
+existing `Mask.Protocol` allows a product of two arbitrary local
+scores at each leaf. The protocol is used only to establish the
+bound on A.
+
+A fixed label for T with at most L possible values is covered by
+`label_secure`. In `adaptive_secure`, the observer may first read all
+of X, choose one of a questions, and receive one of b answers
+depending arbitrarily on the selected question and T. It suffices
+that a b ≤ L. The result also allows further computation on all
+of X using that answer.
+
+**Approximate protocols and exceptions.** A table B may be uniformly
+approximated to negligible error by an average of tables of rank at
+most L with entries in [−1,1]. Shared randomness can select a different
+[protocol](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolProtocols.lean)
+on every draw. [The proof](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolBlend.lean)
+bounds each centered table before averaging, so there is no charge
+for the number of draws. [robust_disclosure](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolRobust.lean)
+allows A to differ from B provided
+
+    ∑_T (A(X,T) − B(X,T))² ≤ L    for every X.
+
+For probability-valued tables this permits arbitrary discrepancies
+on up to L patterns per row. The set of exceptions may vary with X.
+In particular `robust_original` proves the original security bound
+for any polynomial observer D whose table A(X,T) = Pr[D(P_T(store(X)))
+= true] meets this condition.
+
+**Why this works.** Fix a message t. Given encryption secret s, the
+pattern changing s to t is their coordinatewise XOR. This maps s
+bijectively to the set of all patterns. For that fixed t, the
+[secret-selected test comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeProtocolScore.lean)
+therefore applies to the same table with relabeled rows and columns.
+For the residual A − B use one coordinate for each pattern in the
+[mean-square factorization](#approximate-rank-and-local-responses).
+The test side uses the entire residual row and the secret side
+selects one coordinate. The squared norm product is at most L.
+Averaging over t and accounting for bounded noise retries proves
+the stated result. The existence of an approximation for unrestricted
+observers is open.
+
+### Exceptional messages for each encryption secret
+
+Keep the original public rows, ciphertext layout and fresh error
+sampler. For each encryption secret s and message t write
+
+    a(s,t) = Pr[D accepts on t at s] − Pr[D accepts on zero at s].
+
+The two probabilities average over fresh randomness and D's coins.
+Put g = width(j) · dimension(j), j = 2(⌊√k⌋ + 1), n = dimension(k)
+and L = 2^(g+k). For every efficient D, the following statements use
+`Hard dimension` as their only computational premise.
+
+[weighted_security](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanWeighted.lean)
+permits any nonnegative weights K(s,t) satisfying
+
+    ∑ₜ K(s,t) ≤ 1 for each s,       E_s ∑ₜ K(s,t)² ≤ 1/L.
+
+Then E_s ∑ₜ K(s,t) |a(s,t)| is negligible. If each row is a probability
+law, the second condition bounds the chance that independent draws at
+the same uniform s agree. K may depend on D and need not be efficient.
+The proof maximizes the error of the [compressed comparison](#walsh-frequencies-in-the-middle-layers)
+separately over t at each s. This is allowed since the transfer bound
+is uniform over all functions s ↦ t. Cauchy–Schwarz bounds the
+weighted absolute contribution of the centered matrix B by √(2⁻ᵏ).
+
+**Exceptional messages.** Define E(s) as the messages t for which
+strictly fewer than L messages u satisfy |a(s,u)| ≥ |a(s,t)|.
+Ties count in full. Then |E(s)| < L for every s, and
+[tail_security](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanTail.lean)
+bounds the mean over s of the largest |a(s,t)| outside E(s) by a
+negligible function. The bound is uniform even if the maximizer is
+selected separately for each s. To see this, use a uniform row of
+weights on all messages whose magnitude meets or exceeds that
+maximum. Such a row has at least L entries whenever the complement
+is nonempty. Use the zero row otherwise.
+
+[NativeSpan.circular_iff_retained](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanExceptional.lean)
+reduces the remaining goal to bounding |E_s 1[s ∈ E(s)] a(s,s)|.
+The list is defined through the original conditional probabilities.
+It requires no access to hidden coins or a procedure for constructing
+the list. Its size alone does not control the diagonal.
+
+**Changing a sparse set of messages.** Take
+
+    m = ⌊(g+k) / ⌊log₂ k⌋⌋ + 1.
+
+For sufficiently large k, choose(n,m) ≥ k^m ≥ L.
+[flips_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanFlips.lean)
+bounds the mean absolute gap for t obtained by complementing exactly
+m uniformly selected bits of s before encryption. For every fixed
+positive integer c, eventually c m ≤ g+k. The set of flipped bits
+is averaged over in the theorem. The observer receives just the
+original stored format. The comparison with no flips remains open.
+
+### A single hidden complement under native binary LWE
+
+[NativeFlip.circular_iff_hidden](../FormalProof4FHE/LWE/GSWOneCircularNativeFlipSingle.lean)
+equates `StoredParity.Circuit.Circular` with `NativeFlip.Hidden` under
+`Hard dimension`. In the latter game both branches start with an
+actual fresh self-key. The second chooses a uniformly random index i
+and replaces just the control Cᵢ by G − Cᵢ. The index is hidden.
+All same-key public rows and all other controls stay unchanged.
+The observer in each game ranges over the same class of polynomial
+nonuniform Boolean circuits with input-independent coins.
+
+Let F(T) be the acceptance probability after applying this public
+operation at every index in T. Set
+
+    e = max_T |F(T) − E_i F(T △ {i})|.
+
+The public operations compose by symmetric difference. For any
+fixed T the difference inside the maximum is exactly a hidden
+single-control comparison for an observer that first complements T.
+[public_gates](../FormalProof4FHE/LWE/GSWOneCircularNativeFlipGates.lean)
+accounts for its polynomial cost. The maximizing T can be fixed as
+nonuniform advice for each parameter.
+
+The [cube estimate](../FormalProof4FHE/LWE/GSWOneCircularNativeFlipCube.lean)
+gives |F(∅) − F(T)| ≤ |T| n e. Indeed, for a fixed coordinate
+i choose a set U maximizing F(U) − F(U △ {i}). Every neighbor has
+at most this value of the difference, and neighbor i has its
+negative. Subtracting the two average neighbor differences therefore
+bounds the maximum by n e. Sum this estimate along a path to T.
+
+By [short_complement](../FormalProof4FHE/LWE/GSWOneCircularNativeFlipReference.lean)
+there is a set T of size m as above such that F(T) is negligibly
+close to acceptance on the zero key. This uses the existing
+[public complement law](#why-the-comparison-uses-exactly-one-control)
+with an additional error of at most 2M · 2^(−retries) for M columns.
+Thus negligible hidden-control advantage for all polynomial observers
+implies circular security. In the reverse direction each fixed public
+complement preserves the uniform reference exactly, and native binary
+LWE bounds the gap from the zero key to that reference.
+
+The proof avoids a separate hardness premise at a smaller dimension.
+The missing bound concerns a single publicly specified operation
+applied at an unknown random index of the genuine fresh key.
+
+### Walsh frequencies in the middle layers
+
+Take n = dimension(k), j = 2(⌊√k⌋ + 1), g = width(j) · dimension(j)
+and b = n − g − k. Let X be an ordinary unshifted batch containing
+all masks and bodies, including the same-key public rows. For a
+randomized stored-key observer D define
+
+    R(X,t) = Pr[D(store(X + stamp(t))) = true].
+
+Here stamp(t) is the existing fresh GSW message shift. It uses
+the entire n-bit string t. In the [compressed experiment](#fresh-gsw-with-a-bounded-hint-about-the-secret)
+let F(s) be the unshifted batch at encryption secret s. Define
+
+    A(s,t) = E_F R(F(s),t)
+    B(s,t) = A(s,t) − E_u A(u,t).
+
+Under `Hard dimension`, [diagonal_error](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanGap.lean)
+shows that the full advantage differs negligibly from |E_s B(s,s)|.
+This uses the comparison to compressed batches for the actual diagonal
+and the fixed-message bound for the column means. The proof retains
+the original distribution of the same-key public rows in the target.
+
+**Removing arbitrary linear combinations.** For each fixed t,
+[column_energy](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanCenter.lean)
+bounds ∑ₛ B(s,t)² by 2^g. For any real matrix K on n-bit strings,
+[average_bound](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanKernel.lean)
+therefore gives
+
+    |E_s ∑ₜ K(s,t) B(s,t)|² ≤ 2^(g−n) ∑ₛ,ₜ K(s,t)².
+
+In particular, if the squared entries of K sum to at most 2^b,
+the absolute contribution is at most √(2⁻ᵏ) for large k. No circuit
+for K is needed. [matrix_kernel](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanRank.lean)
+constructs the orthogonal projection onto any real row space and
+identifies the sum of its squared entries with its dimension.
+This proves security when the real rank of R or B is at most 2^b.
+
+**Walsh expansion.** Write χ_z(t) for the sign of the parity of t
+selected by z, and B̂(s,z) = E_t χ_z(t) B(s,t). One can discard
+any sets Z(s) of frequencies with E_s |Z(s)| ≤ 2^b. The
+[projection](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanSpectrum.lean)
+has entries E_z χ_z(s) χ_z(t) 1[z ∈ Z(s)]. Parseval gives exactly
+E_s |Z(s)| for the sum of its squared entries, even when each row
+uses a different set.
+
+Put r = g + k + 1. The [counting proof](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanBand.lean)
+uses a product of hyperbolic cosines to bound the number of z with
+(n − 2 wt(z))² ≥ 2nr by 2 · 2ⁿ / 2ʳ = 2^b. It follows that
+`NativeSpan.circular_iff_middle` equates the original security goal
+under native binary LWE to negligibility, for every efficient D, of
+
+    |E_s ∑_{z : (n−2 wt(z))² < 2nr} χ_z(s) B̂(s,z)|.
+
+The maximum relative distance of the remaining weights from n/2
+tends to zero by `relative_width`. This band still contains most
+of the frequencies. No bound on its signed sum for arbitrary D is
+proved here.
+
+### Approximate rank and local responses
+
+[approximate_rank_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanApproxRank.lean)
+allows any real table P(X,t) with |P(X,t)| ≤ L that approximates
+R(X,t) uniformly to negligible additive error. If L² rank(P) ≤ 2^b
+eventually, then under `Hard dimension` the following quantity is
+negligible for the original efficient observer
+
+    E_s |Pr[D accepts at encryption secret s and message s]
+          − Pr[D accepts at encryption secret s and message zero]|.
+
+The absolute value is taken before averaging over s. Neither finding
+P nor evaluating it needs a circuit bound. Applying the projection
+to P avoids multiplying its approximation error by the number of
+messages.
+
+**More general factorizations.** Conditional on the uniform projection
+C and a value z in its image group G, average the response over all
+remaining randomness. Call this table J(t,C,z). It may be approximated
+by W(t,C,z) = ∑ᵢ uᵢ(C,z) vᵢ(t). The [factor bound](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanFactor.lean)
+requires only
+
+    (E_{C,z} ∑ᵢ uᵢ(C,z)²) (E_t ∑ᵢ vᵢ(t)²) ≤ 2^b,
+
+where C,z on the left are independent uniform variables. For
+H = J − W put h(t,s) = E_C H(t,C,sᵀC).
+[conditional_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanConditional.lean)
+uses the weaker error requirement that E_s |h(s,s)| + E_{s,t} |h(t,s)|
+is negligible. The second mean uses independent s,t. Orthogonality of
+the subset-sum tests controls the squared error for each factor using
+its second moment. Cauchy–Schwarz combines the factors.
+
+**Local terms with arbitrary parities.** Fix a set Z of at most 2^a
+parities. The [local theorem](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanLocal.lean)
+allows P to be any finite sum of terms χ_z(t) f(t|T), with z ∈ Z and
+|T| ≤ m. Both the functions and the sets of coordinates may depend
+on X and vary from term to term. It suffices that |P| ≤ 2, that
+the uniform approximation error is negligible and that
+
+    2m ≤ n,     (n − 2m)² ≥ 2n (g + k + 1 + a + 2).
+
+Each term has spectrum inside a Hamming ball of radius m about z.
+Counting the union gives the bound with room for the factor 2².
+For example, [queries_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeSpanQueries.lean)
+covers a different adaptive decision tree for every X. Each tree
+may inspect any fixed fraction below half of the message bits
+and use a parity from the common set of at most 2^k choices at
+each leaf. It also permits sums of such trees. The tree describes
+how the acceptance probability varies with the hypothetical message.
+The original circuit still receives the entire stored key.
+
+### Fresh GSW with a bounded hint about the secret
+
+Let n = dimension(k), j = 2(⌊√k⌋ + 1) and
+
+    r = width(j) · dimension(j) + k + 1.
+
+Before the masks and errors are drawn, choose an arbitrary label
+a(s) of the uniform n-bit secret with at most 2^(n−r) possible values.
+The label can select two whole control messages and a randomized
+polynomial-size observer. The observer circuits have a common
+polynomial bound. Choosing among the circuits and computing a(s)
+need no circuit bound. Both branches retain the original fresh error
+law, the same encryption secret s and all same-key public rows.
+
+Under `Hard dimension`, [NativeHints.fresh_messages](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsMessages.lean)
+bounds the **mean over s of the absolute difference** between the two
+conditional acceptance probabilities by a negligible function. In
+particular `partial_secure` allows all controls outside any fixed
+set T of at least r indices to encrypt their own secret bits. The
+remaining controls encrypt zero in both branches. The comparison
+branch encrypts zero everywhere.
+
+**Why the hint fits.** In the [compressed batch](#compressing-the-linear-term-with-the-entire-stored-key-retained)
+the linear body uses s through the subset sum sᵀC in a group of
+order 2^(width(j) · dimension(j)). For any family of bounded tests
+selected from L labels, [the squared mean absolute deviation](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsLabels.lean)
+from replacing this sum by an independent uniform group element is
+at most L times the group order divided by 2ⁿ. The proof adds a
+constant bit to the subset sum and uses orthogonality for distinct
+bit strings. [The comparison with the actual fresh batch](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsComparison.lean)
+uses one more bit to orient each conditional difference, leaving
+a squared bound of 2⁻ᵏ for this step. Fixing observer coins separately
+for each label preserves the bound for randomized circuits.
+
+### One retained reference per reserved pair
+
+For the **original full self-key distribution**, fix any set T with
+at least r coordinates as above. Use the bits outside T as the label.
+The first [linear comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsLinear.lean)
+retains the body signal for every public row, direct secret bit,
+diagonal product and product with an endpoint outside T. Each
+retained signal is linear in s once the label is fixed. For example,
+a known sⱼ gives the coefficient sⱼ on the variable sᵢ. Translating
+the uniform masks implements the whole linear comparison at once.
+
+Put w = (k+1)² and a = w − 2(k+1) for k ≥ 1. The [low levels](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGap.lean)
+of the omitted products cost at most the negligible flooding loss
+for a shift of magnitude 2ᵃ. Write H(s) for the remaining increment.
+It is zero except at the two orientations of distinct i,j in T at
+levels ℓ ≥ a. There its value is −2^ℓ sᵢ sⱼ.
+
+[NativeHints.circular_iff_internal](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGap.lean)
+equates full security under `Hard dimension` with negligible absolute
+change in mean acceptance upon adding H(s) to the linear comparison.
+This statement applies to every original polynomial-size observer.
+Bounding this change in general remains open.
+
+**A view that is secure.** All masks and every body outside those
+high levels are available unchanged. For each unordered pair i < j
+in T use the word x at (i,j,a) as reference. The [public transformation](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsExpose.lean)
+retains 2^(w−a) x modulo 2ʷ at this position. For every other high
+word y of this pair, in either orientation, it retains
+
+    y − 2^(ℓ−a) x   modulo 2ʷ.
+
+This removes H(s) exactly. [NativeHints.exposed_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGates.lean)
+proves security on the resulting view for arbitrary randomized
+polynomial-size observers, including a circuit bound for the
+transformation. More generally `linear_secure` handles any linear
+body map annihilating H(s) for all s. The fresh key sampler and the
+reusable correctness parameters are unchanged.
+
+[NativeHints.exposed_injective](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGates.lean)
+shows that appending the upper 2(k+1) bits of x for each reserved
+pair recovers every original body. The reference already supplies
+its low a bits after undoing the shift. For the first r coordinates,
+`canonical_secure` has no set-size premise. The added data for
+reconstruction have 2(k+1) · choose(r,2) bits. The proved security
+bound applies before this data is appended.
+
+### Linear measurements of the reserved products
+
+In addition to the transformed key, the observer may use linear
+measurements of the original bodies. Put g = width(j) · dimension(j)
+and r = g + k + 1 as above. For any fixed set T and b with
+r + b ≤ |T|, [NativeHints.described_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsMeasurements.lean)
+uses the following condition. A label of at most b bits selects an
+affine vector sᵀA + v whose effect on the observer equals that of
+H(s). Equality here means the same probability of returning true
+after adding either vector to **any** initial body with the same
+mask. The label is used in the proof. The observer receives the
+actual fresh key.
+
+The following choices meet this condition.
+
+* [Arbitrary linear measurements](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsMeasurements.lean)
+  can use dense coefficients over the original ring. Each output
+  costs w−a bits because H(s) is divisible by 2ᵃ.
+* [Weighted sums of reference words](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsFamily.lean)
+  can use every center i in T and every linear combination of p
+  fixed weight vectors with coefficient zero at i. The total
+  cost is p(w−a) bits. The label fixes the p weighted sums of
+  secret bits in T modulo 2^(w−a). Choose any t with the same
+  sums. Replacing sᵢsⱼ by sᵢtⱼ + tᵢsⱼ − tᵢtⱼ gives an affine
+  expression. The difference at each reference word is
+  −2ᵃ(sᵢ−tᵢ)(sⱼ−tⱼ), so all these row sums agree simultaneously.
+* [Partitioning the indices into groups](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGroupMap.lean)
+  uses T equal to all coordinates. For every center i and every
+  group G, keep the sum of the reference words for {i,j} over
+  j in G with j ≠ i. This includes i's own group. On H(s) the
+  sum equals −2ᵃsᵢ times the number of ones in G, with one
+  subtracted from that count if i belongs to G. Thus the counts
+  alone select the affine map. A sufficient condition is
+  2ʳ · ∏_G (|G|+1) ≤ 2ⁿ. [The counting bound](../FormalProof4FHE/LWE/GSWOneCircularNativeHintsGroupMap.lean)
+  proves this whenever at least 5r coordinates belong to groups
+  of size two or larger. Every perfect pairing qualifies eventually.
+
+### Choosing measurements after the same-key public rows
+
+[NativeAux.adaptive_columns_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeAuxSecurity.lean)
+allows the observer to use all columns with affine signal first.
+These include the public rows, direct secret bits and diagonal
+products, with their masks and fresh errors. Once these columns
+are fixed, the observer on the remaining columns must meet the
+description condition above with r + b + g ≤ |T|. The set T and
+the description may change with the first observation. A single
+polynomial size bound applies to the original observer.
+
+For instance, `adaptive_pairs` permits choosing a perfect pairing
+after the first observation. It retains all masks, the transformed
+bodies and all the group sums for that pairing. This still leaves
+a restriction on the use of individual quadratic reference words.
+
+**Why the second stage costs g bits.** [The distribution identity](../FormalProof4FHE/LWE/GSWOneCircularNativeAuxSplice.lean)
+selects disjoint columns of two independent batches under the same
+secret. Swapping those columns between the two masks preserves
+uniformity, and swapping the corresponding errors preserves the
+product law. [Translating the first mask](../FormalProof4FHE/LWE/GSWOneCircularNativeAuxSecurity.lean)
+supplies precisely the required affine signal. The second batch
+supplies the quadratic columns, with the genuine self-key message
+or zero. One final affine comparison changes the remaining affine
+columns to encryptions of zero.
+
+[The auxiliary batch bound](../FormalProof4FHE/LWE/GSWOneCircularNativeAuxMain.lean)
+compares both branches with a simulation of the first batch.
+After [fixing the simulation coins](../FormalProof4FHE/LWE/GSWOneCircularNativeAuxDraw.lean)
+the entire first observation depends on s through the g-bit
+subset sum sᵀC. Consequently it can select the second observer
+within the enlarged label budget. The proof also permits a further
+l-bit hint when the description has l additional bits of slack.
+The average absolute difference is over secrets, with the first
+observation averaged inside each conditional probability.
+
+### Choosing successive blocks from a fresh key
+
+For a current set T, the [unread columns](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsInternal.lean)
+are the high levels ℓ ≥ a of products of **distinct** indices in T.
+Initially T contains all n indices. At each round choose a block D
+in T and remove D from T. The observer sees the complete mask and
+body of every column outside the new unread set. In particular the
+first round gives all same-key public rows, all low levels, all
+diagonals and all direct secret bits. It also gives both orientations
+of every product touching D. An empty first block is allowed.
+
+The choice of the next block may depend on all previously observed
+columns. At the end all remaining masks are available, together
+with the transformed bodies and additional linear observations.
+[NativeRounds.reading_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsRead.lean)
+permits either p dense linear measurements or the family of row sums
+from p weights above. The weights, type of observation and p may all
+vary by path. With r = g + k + 1 and L rounds, it suffices that on
+every path
+
+    |T_final| ≥ r + Lg + (w−a)p.
+
+For example, `half_scan_secure` permits L ≤ k and p ≤ k whenever at
+least half the indices remain. The theorem is about acceptance by
+the original polynomial-size observer on fresh stored keys. The
+order of choices is a way to establish a property of the observer.
+The proof imposes no gate bound on finding that order.
+
+**Accounting for a path.** [Fixing the columns already read](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsInternal.lean)
+leaves an observer that depends on body words only at the unread
+positions. At each step the |D| bits of the selected block determine
+an affine replacement for the new columns, up to the low-level
+flooding loss. Each intermediate draw contributes g further bits.
+Previously fixed columns require no new bits.
+
+[NativeRounds.rounds_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsSecurity.lean)
+allows more general affine descriptions. At a node the budget b
+counts possible labels in the remaining computation. A stage with
+c labels and a child budget t must have c · 2ᵍ · t ≤ b. The
+[family bound](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsBudget.lean)
+sums the remaining budgets of the branches. It handles branches
+with different costs. If δ bounds the affine comparison, ε the
+single batch simulation and λ the low-level flooding loss, the
+[one-step reduction](../FormalProof4FHE/LWE/GSWOneCircularNativeRoundsSecurity.lean)
+gives an overall bound λ + δ + L(λ + δ + 2ε). The budget forces
+L ≤ n, which preserves negligibility.
+
+The guarantee still requires a restriction at the last observation.
+An unrestricted circuit can use the individual high reference words
+for all remaining pairs.
+
+### Requesting almost all self-key controls adaptively
+
+An observer first sees every same-key public row. It can request up
+to t entire controls in succession. Each request may depend on all
+previously opened controls. The upper bound in
+[NativeOracle.adaptive_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleObserver.lean)
+is
+
+    t ≤ n − 2g − k − 1,    g = width(j) · dimension(j).
+
+This permits a growing number of requests approaching n. The game
+uses the original secret distribution, GSW ciphertexts, fresh errors
+and public rows. The proof assumes `Hard dimension`.
+
+**Access conditions.** A [schedule](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleReplay.lean)
+assigns a set of opened control indices to the stored key after
+each step. It starts empty and adds at most one index per step.
+Replacing any or all unopened controls must preserve the current
+set and the next set. A fixed uniform polynomial bounds the gate
+count to decide from a stored key whether a column is still unopened
+at any step. The original final observer can be randomized. Under
+`ReadsOnly`, changing the controls still unopened at the end
+preserves its acceptance probability. The schedule is deterministic.
+
+**Further observations.** After these t requests, let T be the set
+of indices still unopened. The observer may then see all remaining
+masks, every body outside the high internal products of T and the
+[transformed bodies](#one-retained-reference-per-reserved-pair) for
+those products. It can additionally choose p dense linear measurements
+of the original bodies or all eligible row sums from p weights.
+[NativeOracle.measured_controls_secure](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleSecurity.lean)
+covers this case whenever
+
+    t + (w−a)p ≤ n − 2g − k − 1.
+
+The choice can depend on the entire history of requested controls.
+More generally, `access_secure` permits a b-bit affine description of
+the effect on the remaining observer with b in place of (w−a)p.
+
+**Why the cost of the history is paid once.** For each step compare
+two experiments that agree on the earlier requests. In one the next
+control encrypts zero and in the other it encrypts the actual secret
+bit. Unrequested controls encrypt zero. [The replay identity](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleReplay.lean)
+evaluates both probabilities using two independent batches under
+the same secret. The first supplies the public rows and previous
+requests. The second supplies all other controls. Stability of the
+two consecutive sets lets the proof partition the expectation by
+these sets before selecting columns. There is no loss for the
+number of possible sets.
+
+For the first batch, [the circuit bound](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleGates.lean)
+accounts for replaying the choices and routing the input bits.
+When the choice circuits use at most B gates per column, each output
+wire costs at most 3B+3 gates in addition to the original observer.
+This allows one compressed simulation of the **entire** first batch.
+After fixing the simulation coins, g bits determine its ordinary
+LWE part. Each previous request needs at most one more bit to
+supply the GSW message shift. These bits determine the next choice
+by stability. The proof pays for the next bit before applying the
+[bounded hint comparison](#fresh-gsw-with-a-bounded-hint-about-the-secret)
+to the independent second batch.
+
+[The resulting bound](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleObserver.lean)
+is linear in t times a negligible function independent of the
+schedule at the stated gate budget. At the last step the history
+already gives the bits outside T, so the [remaining-column comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeOracleSecurity.lean)
+can reuse them in the affine description. For an unrestricted
+observer, `circular_iff_residual` leaves exactly the absolute change
+in mean acceptance from switching the remaining zero controls to
+their true messages. Bounding this change without a description
+condition remains open.
+
+### Hiding a second opening with hints
+
+The [two-row experiment](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTwoRows.lean)
+uses the same two independent openings s = (x,y) and t = (x′,y′) as
+[the construction below](#two-prescribed-rows-at-the-original-modulus).
+In each half, fill the first differing row so that the two subset
+sums agree. Write P for the resulting operation on a mask. A half
+with no differing row is left unchanged. Draw a uniform mask A, the
+small mask noise Z and the original fresh error e independently.
+The shared observation before adding any GSW signal is
+
+    X = (P(A) + Z − P(Z), sᵀP(A) + e).
+
+The [residual](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTwoRows.lean)
+Z − P(Z) is zero outside the two chosen rows. Its distribution
+retains the dependence on the two openings. The change of variables
+A ↦ A + Z moves all mask noise to these rows. The corresponding
+body shift has centered magnitude at most n(n+1) · weight(k) per
+entry and is absorbed by the fresh errors. The four calls use X
+with the respective signals added to its body. As before, the joint
+test rejects repeated blocks.
+
+**Guessing t from the shared observation.** Let h = n/2 and
+g = width(j) · dimension(j), where j = 2(⌊√k⌋+1). Under native binary
+LWE, [hidden_with_advice](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTwoRows.lean)
+bounds recovery of t from X even given s and an arbitrary label
+of (s,t) with at most 2^(n − 2g − k) values. Each s and label can
+select its own polynomial-size circuit. The label need not be
+computable. More generally, [sparse_rows](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTwoRows.lean)
+bounds any efficient check of s,t,X that accepts at most that many
+t for every s,X. The bound is negligible and uniform over tests of
+a given polynomial budget.
+
+In the short projection model, [planting two rows](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksSparse.lean)
+increases the expectation of a nonnegative function by at most
+2^(2g) for fixed s,t. Without planting, X can be generated from s
+and independent coins, so the accepted fraction is at most
+2^(−2g − k). The [mask and noise comparisons](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksSparse.lean)
+transfer this calculation to the original modulus.
+
+**Detecting the row conditions.** For the smaller range of
+2^(h − g − k) labels, [simulate](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksBaseline.lean)
+compares X with (A, sᵀA + e) for every polynomial-size Boolean test
+chosen using s and the label. The same label is used in both games.
+The mean acceptance gap is negligible. It suffices that for fixed
+s and either half of t, varying the other half selects at most
+2^(h − g − k) distinct Boolean functions of the observation.
+
+For each half, the [centered indicators](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksEnergy.lean)
+of collisions with a fixed opening are pairwise orthogonal over the
+random projection. Given two different alternatives, a coordinate
+where they differ agrees with the fixed opening in exactly one
+alternative. Varying that row leaves the corresponding indicator
+unchanged and centers the other one. The [sum of squared changes](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksEnergy.lean)
+of any fixed bounded test over all alternatives is at most 2^g.
+Sum over the permitted tests and divide by 2^h to get a mean square
+at most 2⁻ᵏ. [Applying the bound to each half](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksEnergy.lean)
+costs at most 2 · 2^(−k/2) before the computational and noise
+comparisons.
+
+**Remaining step.** The [ordinary comparison probability](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksBaseline.lean)
+is negligible for the full four-answer test. In that experiment
+the last call receives the signal for a secret t independent of
+the ordinary LWE batch. For fixed t, ordinary LWE replaces the
+batch by uniform, and averaging over t leaves success 2⁻ⁿ.
+`circular_iff_excess` equates circular security with negligibility
+of the increase in joint success under the two row conditions.
+`limited_check` proves this for the bounded families of tests above.
+In the full game the circuit receives a stored view containing
+Q(t) on its last call. No bound on the number of tests selected
+by this signal has been established for arbitrary candidates.
+
+### Two prescribed rows at the original modulus
+
+[PlantedMasks.circular_iff_planted_masks](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksIdentify.lean)
+removes the short projection from the four-opening experiment below.
+Under `Hard dimension` the original circular security statement is
+equivalent to negligible success in this experiment for every
+polynomial-size stored-key recovery circuit. Choose a split into two
+equal halves at each security parameter. The theorem works for any
+such family of splits.
+
+1. Draw two independent uniform pairs (x,y) and (x′,y′) of half-strings.
+   Score zero when either block repeats.
+2. Draw a uniform mask of the original n by M shape modulo q. In
+   each half [fill the first differing row](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksMatrix.lean)
+   using the other rows to obtain P with
+   (x − x′)ᵀP₁ = 0 and (y − y′)ᵀP₂ = 0.
+3. Draw a matrix Z of independent interval errors of radius
+   `weight k` and an independent vector e of the original fresh errors
+   of radius `wideRadius k`. Both draws use the repository's bounded
+   retry count. Use the same P, Z and e for all four calls.
+4. For each of the four combinations s of the two blocks, give the
+   circuit the stored view of
+
+       A = P + Z,       b = sᵀP + e + Q(s).
+
+   The four inner products coincide. The [joint test](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTranslate.lean)
+   scores one exactly when every output is the corresponding s. Each
+   call sees only its own view, including all same-key public rows.
+
+**Proof.** First translate the mask by Z in the projected experiment.
+A fixed translation can be built into the candidate circuit. On ordinary
+uniform masks the translation only changes the body error by sᵀZ,
+which the fresh noise absorbs at negligible cost. Choosing fixed
+translations above and below the average gives
+[circular_iff_blurred](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksTranslate.lean).
+
+Next write the expanded projection as A₀ + D, where A₀ is the
+[clean part](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksMatrix.lean)
+obtained by applying the same additive map to every projection row.
+Write P(·) for filling the two rows. This operation commutes with
+the additive map. The experiment after translation uses mask
+P(A₀) + D + Z and linear body sᵀP(A₀) + e. Applying P to the whole
+expanded mask would give P(A₀) + P(D) + Z and linear body
+sᵀP(A₀) + sᵀP(D) + e. [The comparison](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksIdentify.lean)
+absorbs D and P(D) in the mask noise and sᵀP(D) in the body noise.
+The [price bound](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksFlood.lean)
+uses the separation between the low digit range, the mask noise
+radius and the fresh radius.
+
+Finally, for fixed secrets and fixed Z and e, computing P and testing
+all four answers takes polynomially many gates. The
+[ordinary mask comparison](../FormalProof4FHE/LWE/GSWOneCircularPlantedMasksIdentify.lean)
+therefore replaces A₀ + D by a uniform mask before applying P.
+Negligible joint success on these masks remains open.
+
+### Four related openings of the same base batch
+
+[HelperEntropy.circular_iff_planted](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyPlantModel.lean)
+gives an equivalent recovery problem under native binary LWE. The
+comparison retains the full GSW signal, every same-key public row
+and the original fresh noise. Four calls to the same candidate are
+scored jointly. Each call sees just one stored key.
+
+Use the [short projection](#a-single-hidden-row-under-native-binary-lwe)
+with zero offset. Fix any split of the n bit positions into two halves.
+Draw two independent uniform pairs (x,y) and (x′,y′) of half-strings.
+Score zero if x = x′ or y = y′. Otherwise choose C uniformly and
+[fill one row in each half](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyPlant.lean)
+so that
+
+    xᵀC₁ = x′ᵀC₁,      yᵀC₂ = y′ᵀC₂.
+
+Here C₁ and C₂ denote the two sets of rows. In each half,
+[force](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyPlant.lean)
+uses the first differing bit. Its coefficient in the difference is
+±1, so this determines the row uniquely. No search over preimages
+is needed. Draw the remaining randomness as in the projected game.
+The four combined secrets (x,y), (x′,y), (x,y′), (x′,y′) all give
+the same short image. [planted_common](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyPlantModel.lean)
+proves that the calls use one common base batch, adding just Q(s)
+for each respective secret s. Success requires four correct answers.
+
+**Why the change of experiment works.** Let p be the unshifted
+recovery probability before planting, r the success probability in
+the conditional experiment below and t the success probability after
+planting. With K = v^d and h = n/2, write η = K · 2^(h − log₂ K − k)/2^h
+for sufficiently large k. [repeat_small](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropySplit.lean)
+bounds η by 2⁻ᵏ. The finite bounds are
+
+    p⁴ ≤ r + 2η,       r ≤ p,       r² ≤ t,       t ≤ 2(r + 2η).
+
+In the conditional experiment, take an ordinary uniform C. Draw x
+and y uniformly and resample each block independently within the set
+having the same image as that block. With all other coins fixed, the
+[success indicator](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyEnvironment.lean)
+is a function of the two blocks. [Two applications of the mean-square
+inequality](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropySplit.lean)
+bound the fourth power of its mean by the probability of four
+successes. Discarding equal blocks costs at most 2η. More generally,
+[circular_iff_four](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyEnvironment.lean)
+allows arbitrary exclusions containing up to 2^(h − log₂ K − k)
+choices per original block, separately for each half and environment.
+
+The conditional experiment gives different weights to different
+projection classes. [The change of weights](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyEnvironment.lean)
+uses the size of a class divided by the mean class size. The expected
+reciprocal under a uniform starting point is at most one, including
+when some classes are empty. The [two inequalities for planting](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyPlantModel.lean)
+use this estimate on success and on failure, keeping track of repeated
+blocks. The comparison leaves negligible simultaneous success open.
+
+### A single hidden row under native binary LWE
+
+[HelperEntropy.circular_iff_drop](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyShift.lean)
+uses `Hard dimension` alone and the original stored key, including
+the same-key public rows. It reduces circular security to a comparison
+between two recovery probabilities. Fix a polynomial-size candidate
+and any row index i before sampling. Let p(w) denote recovery in the
+following experiment with offset w. The outstanding claim is that the
+positive part of p(0) − p(eᵢ) is negligible for every such family.
+
+Write n = dimension(k), M = count(k), q = modulus(k), j = 2(⌊√k⌋+1),
+v = modulus(j), u = q/v, d = dimension(j) and R = 2 count(j).
+Use parameters large enough that j ≤ k. All matrix products below,
+before multiplication by u, are over ℤ/v. Draw independent uniform
+C of shape n by d and H of shape d by R, an n by R matrix E of
+independent narrow errors at j, and a uniform binary R by M matrix T.
+Draw uniform low digits L in {0,…,u−1} independently for each mask
+entry. With the original binary secret s, fresh error e and GSW
+signal Q(s), the stored mask and body modulo q are
+
+    A = L + u(CH + E)T
+    b = u(sᵀC + w)HT + e + Q(s).
+
+Only the ordinary stored view of (A,b) goes to the candidate. In
+particular C, H and T stay hidden. Three proved comparisons isolate
+the missing step.
+
+1. [The unshifted probability](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyStored.lean)
+   differs negligibly from success on the original key. Apply the
+   [fresh batch comparison](#selective-trials-on-fresh-helper-batches)
+   to the test that adds the exact Q(s), stores the result and checks
+   equality with s. Using its complement gives the reverse inequality.
+2. [Independent projection](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyShift.lean)
+   gives negligible success if an independent uniform vector replaces
+   sᵀC. Indeed, for independent binary t, the leftover hash lemma
+   compares (C,tᵀC) with (C,z) for uniform z. For each fixed s, the test
+   on t's batch need only add a fixed signal and check a fixed guess.
+   [The public comparison](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyStored.lean)
+   bounds success by uniform success plus negligible cost. Averaging
+   over s gives uniform success 2⁻ⁿ.
+3. [The basis change](../FormalProof4FHE/LWE/GSWOneCircularHelperEntropyShift.lean)
+   proves p(eᵢ) = p(w) if wᵢ is odd. Change C to CP and H to P⁻¹H
+   using an invertible matrix with row i equal to w. For every w, one
+   of w and w+eᵢ has an odd entry at i. Hence p(eᵢ) is at most twice
+   the independent-projection probability.
+
+The zero vector is fixed by every invertible basis change. The last
+comparison controls the shifted side alone. The older comparison below
+uses the same modulus in its two parameter sets and a separate
+smaller-dimension hardness premise.
 
 ### Compressing the linear term with the entire stored key retained
 
