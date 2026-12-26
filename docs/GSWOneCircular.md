@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing the row assignment separately for each secret](#changing-the-row-assignment-separately-for-each-secret)
+allows a separate rearrangement preserving the LWE residual
+for each secret. After rearranging, two efficient tests may
+use all masks up to exchanges of an appropriate set of pairs.
+The proof charges exceptions only in the zero branch.
+
 [Adaptive access to almost half the control row positions](#adaptive-access-to-almost-half-the-control-row-positions)
 permits the unordered collection of complete control-mask rows,
 every public column and every response. Ask for the row at a
@@ -20057,6 +20063,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing the row assignment separately for each secret
+
+[RowTransport.original](../FormalProof4FHE/LWE/GSWOneCircularRowTransportBound.lean)
+uses `Hard d` for d bounded by the native dimension. Let
+u = d(2(⌊√k⌋+1)). Take the complete fresh stored key, including
+all public rows. For a fixed s, choose an injection f on raw
+batches preserving the residual y − sᵀA. Choose tests E and F
+with polynomial gate bounds. Each can be constant, or it can
+ignore the order within u disjoint pairs of control-mask rows
+whose secret bits differ in each pair. The pairs can depend on s.
+
+For each input X require the following inequalities on acceptance
+probabilities, writing D for the original observer and G for a
+test chosen separately for each s.
+
+    E(X) ≤ D(f(X)) ≤ E(X) + F(X),
+    F(X) ≤ G(f(X)).
+
+[Residual preservation](../FormalProof4FHE/LWE/GSWOneCircularRowTransportPhase.lean)
+reindexes the masks at each fixed offset and noise value.
+Consequently the conditional gap of D is bounded by the two
+conditional gaps of E and F plus the acceptance probability
+of G in the zero branch. The [family comparison](#exponential-rank-after-fixing-the-bodies)
+bounds this final term for polynomial-size G of the stated
+rank with negligible mean acceptance on independent uniform
+inputs. The proof needs no algorithm for choosing f from s.
+
+**An input-dependent report.** [Theorem `reports`](../FormalProof4FHE/LWE/GSWOneCircularRowTransportSecurity.lean)
+allows a report of 3(u+k) disjoint pairs chosen as an arbitrary
+function of the actual stored input. The test G checks whether
+fewer than u reported pairs have unequal secret bits. For each
+fixed s this test still needs a polynomial gate bound. Holding
+the input fixed, the pair differences are independent fair
+bits for a uniform s. The mean failure probability is at most
+2⁻ᵏ. Counting all possible reports bounds the rank, even when
+their number is superpolynomial. Constructing the rearrangement
+and the two tests is a separate condition on D.
 
 ### Adaptive access to almost half the control row positions
 

@@ -2515,6 +2515,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrderRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsAlign
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsDegree
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRowTransportBound
+import FormalProof4FHE.LWE.GSWOneCircularRowTransportPhase
+import FormalProof4FHE.LWE.GSWOneCircularRowTransportSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16387,6 +16390,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.explicit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveRows.fraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.controlled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.zero_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.zero_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.compare_run
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.compare_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.entry_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.report_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.store_rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.reported_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.reports
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

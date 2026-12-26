@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Changing the row assignment separately for each secret](GSWOneCircular.md#changing-the-row-assignment-separately-for-each-secret)
+lets the proof rearrange the whole input for each secret while
+preserving the LWE residual. An ordered matching reported from
+the actual input gives a way to bound the missed probability.
+
 [Adaptive access to almost half the control row positions](GSWOneCircular.md#adaptive-access-to-almost-half-the-control-row-positions)
 proves security from native binary LWE for adaptive queries of
 any fixed fraction below half the row positions, on top of the
