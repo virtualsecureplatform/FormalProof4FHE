@@ -2428,6 +2428,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetRate
 import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualBounds
 import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualTail
+import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsEstimate
+import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectionCellsWeight
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15521,6 +15524,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.never_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.never_rare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.uniform_tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.dependent_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.separate_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.residual_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.cell_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.fraction_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.range_u
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.range_l
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.atValue_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.count_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.discrepancy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.gap_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.absolute_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.weight_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.cell_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.sum_cells
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.tree_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.random_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionCells.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

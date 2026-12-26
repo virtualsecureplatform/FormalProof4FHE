@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing a compatible secret after reporting the projection](#choosing-a-compatible-secret-after-reporting-the-projection)
+shares an independent uniform matrix and reported value between
+the two experiments. It allows a protocol for the conditional
+mean after averaging the rest of the simulation.
+
 [The signed projection and rare long protocols](#the-signed-projection-and-rare-long-protocols)
 isolates a difference of two averages for unrestricted observers.
 It also proves security for protocols that exceed their budget
@@ -19949,6 +19954,50 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing a compatible secret after reporting the projection
+
+[ProjectionCells.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularProjectionCellsSecurity.lean)
+assumes `Hard d` with d bounded by the native dimension.
+Use the [signed comparison](#the-signed-projection-and-rare-long-protocols).
+Both branches first draw an independent uniform projection matrix T
+and group element z. Let J(T,z,s) be the acceptance probability
+for the original stored observer with those inputs fixed, averaged
+over all remaining coins, including the normalization bits.
+
+* The first branch averages J over uniform pairs (s,r) satisfying
+  z = Tᵀs + low(r), where low takes the h low bits of each word.
+  An empty set contributes zero.
+* The second branch averages J over an independent uniform s.
+
+Take the absolute difference of the two overall acceptance
+probabilities. Its negligibility for every polynomial-size
+observer is equivalent to the original `Circular` statement.
+This still requires a comparison involving s.
+
+**Conditioning cost.** For each fixed z, divide the number of
+compatible pairs by 2ⁿ. The mean absolute difference between this
+ratio and one over T is at most 2⁻ᵏ for sufficiently large k.
+The estimate uses the [likelihood ratio](../FormalProof4FHE/LWE/GSWOneCircularProjectionCellsWeight.lean)
+and a sign chosen separately for each T. The sign is a function
+of the matrix alone at fixed z, so one party can multiply it
+into its local output without sending any more bits.
+
+**Approximating the conditional mean.** At each z allow two
+[randomized communication protocols](#grouping-all-orientation-bits-after-seeing-the-key)
+V and W, with inputs T and s. Each has budget (a−2)n. They
+can use arbitrary local functions, with scores in [−1,1].
+Require |J−V| ≤ W whenever s is compatible with z for some r.
+[ProjectionCells.security](../FormalProof4FHE/LWE/GSWOneCircularProjectionCellsEstimate.lean)
+proves security for the observer when the following cost is
+negligible, averaging under **independent** T, z and s.
+
+    E_{T,z} [ Eₛ W + |Eₛ J − Eₛ V| ]
+
+In particular W can cover arbitrary exceptional sets depending
+only on T and z. Their membership need not be efficient.
+Theorem `absolute_mean` bounds the average absolute difference
+of the two conditional means by this cost plus 3·2⁻ᵏ.
 
 ### The signed projection and rare long protocols
 

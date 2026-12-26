@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing a compatible secret after reporting the projection](GSWOneCircular.md#choosing-a-compatible-secret-after-reporting-the-projection)
+allows a public matrix and target to be fixed first in both
+branches. It gives a sufficient estimate at compatible secrets
+for observers of the original key.
+
 [The signed projection and rare long protocols](GSWOneCircular.md#the-signed-projection-and-rare-long-protocols)
 gives an equivalent comparison for all polynomial observers.
 A bound on the probability of long conversations under independent
