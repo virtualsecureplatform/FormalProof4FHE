@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A signed sum on every control column](#a-signed-sum-on-every-control-column)
+extends the pointwise estimate to the full fresh-key game.
+Each control column may have its own decomposition and may
+use total absolute weight up to the modulus.
+
 [Adding the response bounds over signed sums](#adding-the-response-bounds-over-signed-sums)
 proves the half-modulus comparison for sums of terms
 that can use different mask bits. A pointwise bound on
@@ -19863,6 +19868,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A signed sum on every control column
+
+[PrecisionSeries.original](../FormalProof4FHE/LWE/GSWOneCircularPrecisionSeriesTerms.lean)
+gives negligible advantage on the existing fresh key if the
+following holds for each control column j for sufficiently
+large k. The acceptance probability has a signed decomposition
+as in `Parts` below with total absolute weight at most q. Each
+term uses fewer than
+
+    (1 + ⌊log₂(k+1)⌋) ⌊(k+1)⁵/4⌋
+
+mask bits from column j. The decomposition may depend on j.
+In particular the condition leaves all responses and all the
+same-key public rows available. Theorem `conditional_secure`
+also lets the observer depend on the secret.
+
+**General shift lemma.** [PrecisionSeries.Stable](../FormalProof4FHE/LWE/GSWOneCircularPrecisionSeriesStable.lean)
+isolates three properties used for arbitrary shifts. A class of
+tests must admit a small gap for the half shift on secrets with
+enough ones, and be closed under response translations and the
+randomized rotation. In the signed case the rotation permutes the
+read positions for each term. The triangle inequality bounds the
+total weight of the averaged terms by the same pointwise limit.
+The number of smoothing rounds is k+1+2(k+1)². The proof checks
+that the original parameters have room for these rounds from
+k = 48 onward. The [fixed-set theorem](../FormalProof4FHE/LWE/GSWOneCircularPrecisionBudgetBatch.lean)
+uses the same shift lemma with its smaller round count.
 
 ### Adding the response bounds over signed sums
 

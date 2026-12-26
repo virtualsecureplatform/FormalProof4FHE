@@ -1,4 +1,4 @@
-import FormalProof4FHE.LWE.GSWOneCircularPrecisionBudgetColumn
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionSeriesStable
 
 /-! # Security from a bound on the number of mask bits read per column -/
 
@@ -12,10 +12,8 @@ open NativePublic (run bump)
 open NativeHalf (after applyStep)
 open NativeBias (uniform_average iid_average)
 
-open NativeHalf (loss applyTop clean whole equivariant even_of_width rotate low val_rotate)
-open MaskPrecision (Blind half_shift)
-open NativeParity (offset offset_run sum_body shift_diff bound)
-open NativePublic (front)
+open NativeHalf (loss)
+open NativeParity (offset bound)
 
 /-! ## Every shift of one response in an interval-noise batch -/
 
@@ -30,8 +28,7 @@ local notation "Test" => BatchTranscript (ZMod q) n m → ProbComp Bool
 
 variable {b k L : ℕ}
 
-open NativeWord (ones penalty penalty_large penalty_le)
-open NativeParity (step_after top_mean run_range bound_nonneg)
+open NativeWord (ones)
 variable (R t : ℕ)
 local notation "µ" => UniformInterval.sample q R t
 local notation "δ" => loss R t n
@@ -39,43 +36,21 @@ local notation "ε" => (1/2:ℝ)^k
 
 theorem step_change (hq : q = 2^w) (hl : L < w) (j : Pos) (s : K) (hs : needed k L b ≤ (ones s).card)
     (F : Test) (hf : Thin w ((L+1)*b) j F) :
-    |run µ s 0 F - run µ s 0 (applyStep R j F)| ≤ ε + δ := by
-  have he := (even_of_width hq (by omega)).1
-  refine (abs_sub_le _ (run µ s 0 (applyTop j F)) _).trans (add_le_add ?_ ?_)
-  · rw [top_mean,show ∀ a b : ℝ, a-(a+b)/2=(a-b)/2 by intros; ring,abs_div,
-      abs_of_pos (by norm_num : (0:ℝ)<2)]
-    linarith [compare hq hl j s F hs hf µ,show 0 ≤ ε by positivity]
-  rw [abs_sub_comm]
-  exact whole R he j s 0 (by simp [clean]) F t
+    |run µ s 0 F - run µ s 0 (applyStep R j F)| ≤ ε + δ :=
+  PrecisionSeries.step_change (PrecisionSeries.fixed (k := k) (b := b) hq hl) R t hq (by omega)
+    j s hs F hf
 
 theorem iterate (hq : q = 2^w) (hl : L < w) (j : Pos) (s : K) (hs : needed k L b ≤ (ones s).card)
     (l : ℕ) (z : Q) (hz : 2^l*z = 0) (F : Test) (hf : Thin w ((L+1)*b) j F) :
-    |run µ s 0 F - run µ s 0 (after F j z)| ≤ (l:ℝ) * (2*ε + 2*δ) := by
-  induction l generalizing z F with
-  | zero =>
-    simp only [pow_zero,one_mul] at hz
-    have hh : (bump j (0:Q) : Raw) = 0 := by simp [bump]
-    have ha : after F j (0:Q) = F := by funext X; simp [after,hh]
-    simp [hz,ha]
-  | succ l ih =>
-    have hz' : 2^l*(2*z) = 0 := by rw [← mul_assoc,← pow_succ,hz]
-    have hi := ih (2*z) hz' _ (hf.step hq (by omega) R)
-    rw [step_after R t (even_of_width hq (by omega)).1] at hi
-    have ha := step_change R t hq hl j s hs F hf
-    have hb := step_change R t hq hl j s hs _ (hf.after z)
-    rw [abs_sub_comm] at hb
-    refine (abs_sub_le _ (run µ s 0 (applyStep R j F)) _).trans ?_
-    refine (add_le_add ha (abs_sub_le _ (run µ s 0 (applyStep R j (after F j z))) _)).trans ?_
-    rw [Nat.cast_succ]
-    linarith
+    |run µ s 0 F - run µ s 0 (after F j z)| ≤ (l:ℝ) * (2*ε + 2*δ) :=
+  PrecisionSeries.iterate (PrecisionSeries.fixed (k := k) (b := b) hq hl) R t hq (by omega)
+    j s hs l z hz F hf
 
 theorem one (hq : q = 2^w) (hl : L < w) (j : Pos) (s : K) (hs : needed k L b ≤ (ones s).card)
     (z : Q) (F : Test) (hf : Thin w ((L+1)*b) j F) :
-    |run µ s 0 F - run µ s 0 (after F j z)| ≤ (w:ℝ) * (2*ε + 2*δ) := by
-  have hh : (2:Q)^w = 0 := by
-    have h : ((2^w : ℕ) : Q) = 0 := by rw [← hq,ZMod.natCast_self]
-    simpa using h
-  exact iterate R t hq hl j s hs w z (by rw [hh,zero_mul]) F hf
+    |run µ s 0 F - run µ s 0 (after F j z)| ≤ (w:ℝ) * (2*ε + 2*δ) :=
+  PrecisionSeries.one (PrecisionSeries.fixed (k := k) (b := b) hq hl) R t hq (by omega)
+    j s hs z F hf
 
 end
 
@@ -92,8 +67,7 @@ local notation "Test" => BatchTranscript (ZMod q) n m → ProbComp Bool
 
 variable {b k L : ℕ}
 
-open NativeWord (ones penalty penalty_large penalty_le)
-open NativeParity (step_after top_mean run_range bound_nonneg)
+open NativeWord (ones)
 variable (R t : ℕ)
 local notation "µ" => UniformInterval.sample q R t
 local notation "δ" => loss R t n
@@ -102,46 +76,17 @@ local notation "ε" => (1/2:ℝ)^k
 theorem batch (hq : q = 2^w) (hl : L < w)
     (s : K) (Z : Raw) (F : Test) (hs : needed k L b ≤ (ones s).card)
     (hf : ∀ j, offset s Z j ≠ 0 → Thin w ((L+1)*b) j F) :
-    |run µ s Z F - run µ s 0 F| ≤ bound R t n m w ε := by
-  rw [abs_sub_comm,offset_run µ s Z,sum_body]
-  let B := (w:ℝ)*(2*ε + 2*δ)
-  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-  suffices hh : ∀ j : Pos, |run µ s (front j.val (offset s Z)) F -
-      run µ s (front (j.val+1) (offset s Z)) F| ≤ B by
-    refine (Finset.sum_le_sum fun j _ ↦ hh j).trans ?_
-    simp [bound,B]
-  intro j
-  rw [shift_diff]
-  by_cases hj : offset s Z j = 0
-  · have ha : after (NativePublic.shift (front j.val (offset s Z)) F) j (0:Q) =
-        NativePublic.shift (front j.val (offset s Z)) F := by
-      have hh : (bump j (0:Q) : Raw) = 0 := by simp [bump]
-      funext X
-      simp [after,hh]
-    rw [hj,ha,sub_self,abs_zero]
-    unfold B loss
-    positivity
-  · exact one R t hq hl j s hs _ _ ((hf j hj).shift _)
+    |run µ s Z F - run µ s 0 F| ≤ bound R t n m w ε :=
+  PrecisionSeries.batch (PrecisionSeries.fixed (k := k) (b := b) hq hl) R t hq (by omega)
+    s Z F hs hf
 
 theorem many (hq : q = 2^w) (hl : L < w) (hu : 3*(needed k L b + k) ≤ n)
     (Z : K → Raw) (F : K → Test)
     (hf : ∀ s, needed k L b ≤ (ones s).card → ∀ j, offset s (Z s) j ≠ 0 →
       Thin w ((L+1)*b) j (F s)) :
-    (𝔼 s, |run µ s (Z s) (F s) - run µ s 0 (F s)|) ≤ bound R t n m w ε + ε := by
-  have he (s : K) : |run µ s (Z s) (F s) - run µ s 0 (F s)| ≤
-      bound R t n m w ε + penalty (needed k L b) s := by
-    by_cases hp : needed k L b ≤ (ones s).card
-    · refine le_add_of_le_of_nonneg (batch R t hq hl s _ _ hp (hf s hp)) ?_
-      unfold penalty
-      positivity
-    have hh := run_range µ s (Z s) (F s)
-    have hg := run_range µ s 0 (F s)
-    have ht := bound_nonneg R t n m w (by positivity : 0 ≤ ε)
-    have hr := penalty_large s (le_of_not_ge hp)
-    exact abs_sub_le_iff.mpr ⟨by linarith [hh.2,hg.1],by linarith [hg.2,hh.1]⟩
-  refine (Finset.expect_le_expect fun s _ ↦ he s).trans ?_
-  rw [Finset.expect_add_distrib,Finset.expect_const Finset.univ_nonempty]
-  exact add_le_add le_rfl (penalty_le hu)
+    (𝔼 s, |run µ s (Z s) (F s) - run µ s 0 (F s)|) ≤ bound R t n m w ε + ε :=
+  PrecisionSeries.many (PrecisionSeries.fixed (k := k) (b := b) hq hl) R t hq (by omega)
+    hu Z F hf
 
 end
 

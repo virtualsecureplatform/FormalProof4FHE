@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A signed sum on every control column](GSWOneCircular.md#a-signed-sum-on-every-control-column)
+extends the signed comparison from the half shift to the whole
+stored key. It gives statistical security when each control
+column satisfies the signed decomposition bound.
+
 [Adding the response bounds over signed sums](GSWOneCircular.md#adding-the-response-bounds-over-signed-sums)
 allows a different mask view for each term in the acceptance
 probability. The cost depends on the total absolute weight at a
