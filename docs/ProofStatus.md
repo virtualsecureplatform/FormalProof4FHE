@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Permuting the upper mask rows of one stored batch](GSWOneCircular.md#permuting-the-upper-mask-rows-of-one-stored-batch)
+bounds the rank needed inside the permutations of a single batch.
+A protocol sharing the unordered upper mask rows, all low digits
+and all responses can exchange nearly n bits.
+
 [Average response rank within row permutations](GSWOneCircular.md#average-response-rank-within-row-permutations)
 allows a different response space at each target and each
 multiset of projection rows within a partition. It suffices

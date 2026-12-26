@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Permuting the upper mask rows of one stored batch](#permuting-the-upper-mask-rows-of-one-stored-batch)
+allows a different rank bound or protocol on each batch after fixing
+all responses, all low mask digits and the multiset of upper rows.
+The protocol can use almost n bits.
+
 [Average response rank within row permutations](#average-response-rank-within-row-permutations)
 allows a separate response space for each multiset of projected
 mask rows and each reported sum. Only the average rank enters
@@ -19987,6 +19992,56 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Permuting the upper mask rows of one stored batch
+
+[MaskOrbit.original](../FormalProof4FHE/LWE/GSWOneCircularMaskOrbitSecurity.lean)
+uses the full fresh key and binary LWE at a dimension d bounded
+by the native one. As in the [orientation comparison](#one-orientation-bit-per-control),
+n is the secret length, j = 2(⌊√k⌋+1) and g = width(j) · d(j).
+Split every mask word into width(j) upper bits and the remaining
+low bits. Keep the control and public columns in their original
+order.
+
+1. Fix all the low bits and a vector b of n forced pivot bits.
+   Pick a partition of the n row positions, with block sizes mᵢ.
+2. Fix all the response words and a matrix B of upper mask digits.
+   Form one row of a real matrix for each permutation π of the
+   n positions within the partition. Reorder the rows of B by π,
+   using the same permutation in every column. Rejoin them with the
+   fixed low digits, force the pivots to b and normalize.
+3. For each orientation t, restore with t and take the original
+   observer's acceptance probability. This gives column t.
+
+It suffices that eventually each such matrix has rank R satisfying
+
+    R · ∏ᵢ (mᵢ + 1)^4 · 2^(g+2k) ≤ 2^n.
+
+The row space only needs to be common to the rearrangements of
+this one B, at these fixed responses and low digits.
+
+**Two-party version.** For one block, [theorem `protocols`](../FormalProof4FHE/LWE/GSWOneCircularMaskOrbitProtocols.lean)
+allows a separate protocol at each fixed b, B, set of low digits
+and response vector. These data are shared. One party knows the
+row order π and the other knows t. A sufficient communication
+budget in bits is
+
+    n − g − 2k − 4(⌊log₂(n+1)⌋+1).
+
+More precisely the protocol may have up to two to this power
+leaves, with a product of two private real values per leaf.
+Theorem `vanishing` proves that the fraction subtracted from n
+tends to zero. Only the original observer needs polynomial size.
+
+**Transferring the bound.** Pick [one ordering](../FormalProof4FHE/LWE/GSWOneCircularMaskOrbitCoupling.lean)
+of every orbit of projection tables T. Use it to sample the
+mask errors, then permute them back with the rows of T. This
+[preserves their joint distribution](../FormalProof4FHE/LWE/GSWOneCircularMaskOrbitCoins.lean)
+and keeps every response word fixed. The resulting matrix of
+scores is a submatrix, possibly with repeated rows, of the one
+above. Apply the [permutation bound](#average-response-rank-within-row-permutations)
+before averaging the other coins. The result is conditional on
+the rank bound or protocol. It does not cover every circuit.
 
 ### Average response rank within row permutations
 

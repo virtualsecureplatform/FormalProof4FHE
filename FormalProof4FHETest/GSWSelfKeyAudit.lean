@@ -2463,6 +2463,10 @@ import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanDensity
 import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanRank
 import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPermutationSpanSelection
+import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitCoins
+import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitCoupling
+import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitProtocols
+import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15904,6 +15908,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.code_card
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.cell_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PermutationSpan.same_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.iid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.coin_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.seeds_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.short_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.body_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.lifted_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.contains
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.group_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.canonical_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.index_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.coupled_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.mean_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.rank_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.all_moves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.single_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.count_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.log_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.simple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.local_of_simple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.single_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.protocols
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.fits_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.coupled_bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
