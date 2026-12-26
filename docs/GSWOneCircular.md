@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Averaging two offsets in one response](#averaging-two-offsets-in-one-response)
+pays for the number of high digits after adding the
+difference of two independent low-digit offsets. The fresh
+interval sampler absorbs the offsets.
+
 [Questions about individual mask words](#questions-about-individual-mask-words)
 bounds a character of the sum of independent words when
 each question accesses one word. The questions may revisit
@@ -19900,6 +19905,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Averaging two offsets in one response
+
+[WordDither.accurate](../FormalProof4FHE/LWE/GSWOneCircularWordDitherColumn.lean)
+keeps every response and all other columns when checking
+the observer at a column. Choose m distinct entries with
+secret bit one. Require the signed form of the
+[word protocol](#questions-about-individual-mask-words)
+with coefficient budget 2ᵇ as a function of their independent
+additive increments, after fixing the other data. This
+condition is uniform over all choices of base mask entries.
+
+**Two offsets.** For a uniform w-bit word Y let D(Y) be its
+h low bits. Add D(Y)−D(Y′) to the response with an independent
+copy Y′. For a character χ this contributes the factor
+|E χ(D(Y))|². [Summing those factors](../FormalProof4FHE/LWE/GSWOneCircularWordDitherMass.lean)
+over all characters gives the mean number of words with the
+same h low bits as Y, at most 2^(w−h). Every nontrivial
+character of order at most 2ʰ has zero factor. The trivial
+character cancels in the comparison with a uniform word.
+
+Let u = w−h+k+1. The protocol estimate gives error at most
+2⁻ᵏ for the comparison with the offsets in place when
+
+    4 · 2ᵃ ≤ L ≤ 2ʰ,    r + 8L²u ≤ m,    b + u ≤ ar.
+
+[Uniform translation of the selected mask words](../FormalProof4FHE/LWE/GSWOneCircularWordDitherTable.lean)
+adds their sum to the response. Removing the second offset
+costs one application of the existing interval-noise estimate.
+The resulting bound fits the existing response hybrid. The
+original key generator never adds the auxiliary offsets.
 
 ### Questions about individual mask words
 

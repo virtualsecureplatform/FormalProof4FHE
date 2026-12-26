@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Averaging two offsets in one response](GSWOneCircular.md#averaging-two-offsets-in-one-response)
+connects word protocols to the one-column condition for
+the full stored-key comparison. Two small offsets reduce
+the cost of summing characters.
+
 [Questions about individual mask words](GSWOneCircular.md#questions-about-individual-mask-words)
 formalizes adaptive queries about mask words. A per-word
 character estimate yields a bound on the signed response

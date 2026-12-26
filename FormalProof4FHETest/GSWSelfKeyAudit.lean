@@ -2402,6 +2402,9 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshStreamStates
 import FormalProof4FHE.LWE.GSWOneCircularWordRectangleBounds
 import FormalProof4FHE.LWE.GSWOneCircularWordRectanglePhase
 import FormalProof4FHE.LWE.GSWOneCircularWordRectangleProtocol
+import FormalProof4FHE.LWE.GSWOneCircularWordDitherColumn
+import FormalProof4FHE.LWE.GSWOneCircularWordDitherMass
+import FormalProof4FHE.LWE.GSWOneCircularWordDitherTable
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15307,6 +15310,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.mix
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Reads.form
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Reads.query
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.run_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.one_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.perturbed_near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.Local.raw_form
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.coeff_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.convolution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.run_table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.base_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.shift_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
