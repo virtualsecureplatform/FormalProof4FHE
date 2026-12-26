@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Varying the LWE dimension in the orientation comparison](GSWOneCircular.md#varying-the-lwe-dimension-in-the-orientation-comparison)
+makes the projection length depend on the assumed binary LWE
+dimension while retaining the complete fresh-key distribution.
+
 [A sharper bound for biased Hamming levels](GSWOneCircular.md#a-sharper-bound-for-biased-hamming-levels)
 sharpens the Hamming-level estimate used for interactive
 communication. It permits a larger cost per orientation bit

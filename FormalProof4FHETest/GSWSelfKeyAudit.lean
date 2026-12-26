@@ -2418,6 +2418,9 @@ import FormalProof4FHE.LWE.GSWOneCircularWordFlagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSparseReadsCounting
 import FormalProof4FHE.LWE.GSWOneCircularSparseReadsThresholds
 import FormalProof4FHE.LWE.GSWOneCircularLevelBudgetSharp
+import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeScore
+import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeTransfer
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15427,6 +15430,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.mass_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.level
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.representative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.flood
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.marked_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.Accurate.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.fixed_reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.shared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.universal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.cost_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.score_shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Varying the LWE dimension in the orientation comparison](#varying-the-lwe-dimension-in-the-orientation-comparison)
+uses any binary LWE dimension bounded by the native one in
+the projection argument. The original key parameters stay fixed.
+
 [A sharper bound for biased Hamming levels](#a-sharper-bound-for-biased-hamming-levels)
 removes a factor of a² from the required moment size when
 an orientation message costs a units per bit.
@@ -19935,6 +19939,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Varying the LWE dimension in the orientation comparison
+
+[ProjectionSize.original](../FormalProof4FHE/LWE/GSWOneCircularProjectionSizeSecurity.lean)
+allows any binary LWE dimension d bounded by the native dimension
+at each index. It assumes `Hard d`. The stored observer is a
+polynomial-size circuit mixture. Use the [normalized representation](#one-orientation-bit-per-control)
+with the entire normalized key on one side and the orientations
+on the other. Both sides have the responses and the low mask
+digits as in [the earlier protocol](#questions-after-seeing-the-normalized-key).
+
+Let j = 2(⌊√k⌋+1), n = 2(k+1)⁵ and g = (j+1)²d(j).
+For a positive h, m = 2ʰ and a satisfying
+`NativeLevel.Fit m a (a/m)`, the sufficient path budget is
+
+    key bits + a · orientation bits + n + m(2g+k) ≤ an.
+
+Here m+1 must be at most twice the native sample count at j
+times (j+1)⁴. The next result on [weighted Hamming levels](#a-sharper-bound-for-biased-hamming-levels)
+explains the condition on a.
+
+**Why g can be smaller.** The [mask comparison](../FormalProof4FHE/LWE/GSWOneCircularProjectionSizeTransfer.lean)
+uses binary LWE at index j to replace each column by a short
+combination of d(j) uniform columns with a narrow error.
+The original secret is fixed in this comparison. The [projected
+experiment](../FormalProof4FHE/LWE/GSWOneCircularProjectionSizeScore.lean)
+then needs just the g-bit subset sum. Fresh noise absorbs the
+perturbation of its low h digits. With this sum replaced by
+an independent group element, the score is independent of the
+secret for each fixed test. To bound the cost of that replacement
+the proof uses the protocol both with the chosen orientation
+input and with each fixed orientation input. All public rows
+are kept throughout. No comparison for arbitrary joint circuits
+is assumed or proved here.
 
 ### A sharper bound for biased Hamming levels
 
