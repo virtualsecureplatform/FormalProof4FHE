@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two logarithmic factors in the read bound](GSWOneCircular.md#two-logarithmic-factors-in-the-read-bound)
+proves adaptive read bounds of order κᵐ log² κ under binary
+LWE, with m equal to 10, 12 or 13 depending on the assumed
+secret dimension. These are restrictions on the observer.
+
 [Adaptive word queries with exceptions](GSWOneCircular.md#adaptive-word-queries-with-exceptions)
 bounds the advantage under binary LWE when each accepting
 query path has few exceptions to the column budget. Each

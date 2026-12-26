@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two logarithmic factors in the read bound](#two-logarithmic-factors-in-the-read-bound)
+allows order κᵐ log² κ recorded mask bits on accepting
+paths. The exponent m is 10 at native dimension, 12 at
+cubic dimension and 13 at twice the word width.
+
 [Adaptive word queries with exceptions](#adaptive-word-queries-with-exceptions)
 proves security under binary LWE for queries about individual
 mask words. The exceptional pairs may depend on all the
@@ -19926,6 +19931,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two logarithmic factors in the read bound
+
+Write κ = k+1, L = 1+⌊log₂ κ⌋ and D = d(2(⌊√k⌋+1)).
+[SparseReads.threshold](../FormalProof4FHE/LWE/GSWOneCircularSparseReadsThresholds.lean)
+assumes `Hard d` with d bounded by the native dimension.
+For any fixed C it permits a cost r satisfying
+
+    r · max(D,κ)² ≤ C L² κ¹⁵.
+
+One may use either of two [costs](../FormalProof4FHE/LWE/GSWOneCircularSparseReadsCounting.lean)
+for each security parameter. In both cases the acceptance
+decision and the indicators of individual exceptional pairs
+must have polynomial gate bounds after fixing the coins.
+
+* For [adaptive bit records](#counting-adaptive-mask-reads-only-on-acceptance),
+  r bounds the number of recorded positions on each accepting path.
+* For [adaptive word queries](#adaptive-word-queries-with-exceptions),
+  r bounds the number of reported exceptional pairs times
+  the per-column answer budget. Queries at an exceptional pair
+  can cost arbitrarily more than that charge.
+
+The following bounds on r allow arbitrary fixed multiples.
+Each row uses its own binary LWE assumption.
+
+| Dimension at i | Cost bound | Theorem in `SparseReads` |
+| --- | --- | --- |
+| 2(i+1)⁵ | κ¹⁰ L² | `native_degree` |
+| (i+1)³ | κ¹² L² | `cubic_degree` |
+| 2(i+1)² | κ¹³ L² | `twoWidths_degree` |
+
+One factor L comes from charging a flagged pair at least
+L ⌊κ⁵/4⌋. The other comes from permitting a logarithmic number
+of internal flags before pruning the candidate blocks.
+The list length stays polynomial because C is fixed.
+This does not remove the bound on the observer's reads.
 
 ### Adaptive word queries with exceptions
 
