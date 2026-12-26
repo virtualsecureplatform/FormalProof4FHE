@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Using an independent offset for rounding](#using-an-independent-offset-for-rounding)
+uses every input column for a random coefficient. The
+same offset cancels in the phase equation up to two
+bounded rounding terms.
+
 [Mixing a short table with several bits per coefficient](#mixing-a-short-table-with-several-bits-per-coefficient)
 allows many output columns to use a single public seed. The
 first column supplies a common offset. Rounding removes the
@@ -19829,6 +19834,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Using an independent offset for rounding
+
+[DigitOffset.seed and uniform](../FormalProof4FHE/LWE/GSWOneCircularDigitOffsetLaws.lean)
+give the two batch comparisons for r input columns. Generate an
+independent uniform column R once. For every choice of the r
+coefficients compute the rounded sum with offset R, then subtract
+the rounded R. Only R and the r input columns are shared across
+the m outputs.
+
+The [extraction proof](../FormalProof4FHE/LWE/GSWOneCircularDigitOffsetHash.lean)
+uses the previous hash on r+1 columns. Subtracting a fixed
+rounded offset permutes the uniform outputs for each fixed seed.
+For a real input the independent mask and body of R need satisfy
+no phase equation. The subtraction cancels the contribution of
+R, leaving one rounding term for each of the two rounded values.
+The error is at most rB + 2(n+1) before lifting. This allows a
+one-column source, with statistical cost at most
+m √(v^(n+1)/t) / 2 on the uniform branch.
 
 ### Mixing a short table with several bits per coefficient
 

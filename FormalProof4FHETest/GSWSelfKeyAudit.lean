@@ -2361,6 +2361,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitMixBatch
 import FormalProof4FHE.LWE.GSWOneCircularDigitMixDigits
 import FormalProof4FHE.LWE.GSWOneCircularDigitMixHash
 import FormalProof4FHE.LWE.GSWOneCircularDigitMixLift
+import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetHash
+import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetLaws
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14945,6 +14947,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.lifted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.seed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.loss_identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.carry_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.loss_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.packed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.body_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.encoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.weighted_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.errors_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitOffset.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

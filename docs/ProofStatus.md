@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Using an independent offset for rounding](GSWOneCircular.md#using-an-independent-offset-for-rounding)
+preserves the extraction estimate when a single random
+column supplies the offset independently of the source.
+The input may now consist of just one column.
+
 [Mixing a short table with several bits per coefficient](GSWOneCircular.md#mixing-a-short-table-with-several-bits-per-coefficient)
 gives a finite extraction and rounding bound at power-of-two
 moduli. The comparison allows a further translation chosen
