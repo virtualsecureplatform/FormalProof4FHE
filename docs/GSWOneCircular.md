@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Averaging the linear hints before comparing the projections](#averaging-the-linear-hints-before-comparing-the-projections)
+reduces the full game under `Hard cubic` to testing a single projected
+vector against an independent uniform vector. The test also depends
+on the secret through the first response and the GSW offset. Upper
+and lower bounds on its averaged acceptance suffice.
+
 [Rank of the translated acceptance functions](#rank-of-the-translated-acceptance-functions)
 bounds the observer's advantage by the real rank of its translated
 acceptance functions, with a separate term for exceptional bodies.
@@ -19757,6 +19763,63 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Averaging the linear hints before comparing the projections
+
+[PairedAverage.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularPairedAverageSecurity.lean)
+is an equivalence for the original real versus zero experiment with
+all public rows and fresh GSW controls. It assumes `Hard cubic`.
+For a stored-key observer, use the [linear hint conversion](#one-fresh-sample-given-only-linear-lwe-hints)
+and form a real function J(s,X,u). With d = (k+1)³, the inputs are
+a uniform n-bit secret s, a uniform n by d matrix X over ℤ/qℤ, and
+a d-vector u. The remaining condition is negligible absolute value of
+
+    E_{s,X} J(s,X,Xᵀs) − E_{s,X,u} J(s,X,u).
+
+In the second term all three inputs are independent. The comparison
+is for every polynomial-size stored-key observer, with no restriction
+on which bits it reads. J still uses s when u is independent. This
+prevents a direct application of the leftover hash lemma.
+
+**What is averaged.** In the [two compressed matrices](#separating-the-secrets-in-compressed-masks),
+use u for the projection in the second response and keep Yᵀs and
+the public translation of s in the first. The displayed masks retain
+both matrix errors. Only the two response formulas use the clean
+factors. [The experiment](../FormalProof4FHE/LWE/GSWOneCircularPairedAverageExperiment.lean)
+averages all other variables, including the binary factor Y, the
+seed matrices, the independent errors in both response vectors and
+the test's coins. Theorem `finite` bounds the difference from the
+absolute gap between one and two secrets, in both directions, by
+the two ordinary LWE comparisons and the earlier switching cost.
+The independent-secret comparison already has a proof under
+binary LWE.
+
+**A sufficient estimate.** For each s, write μ(s,X) for the mean
+over u. Define the real matrix B and the scalar V by
+
+    B(t,s) = E_X [J(s,X,Xᵀt) − μ(s,X)]
+    V = E_{s,X,u} [(J(s,X,u) − μ(s,X))²].
+
+[The projection inequality](../FormalProof4FHE/LWE/GSWOneCircularPairedAverageBound.lean)
+bounds the square of the displayed comparison by
+
+    rank(B) V qᵈ / 2ⁿ.
+
+The proof bounds the sum of squared entries using orthogonality of
+binary subset sums. A projection onto the row space has squared
+Frobenius norm equal to the rank. Cauchy–Schwarz then bounds the trace.
+The same estimate works for arbitrary real functions.
+
+**Upper and lower bounds.** Call a function light if the last
+expression is at most 2^(−2k). Theorem `original` allows J to lie
+pointwise between two averages of light functions. Only the mean
+distance between the bounds on independent uniform inputs needs
+to be negligible. Neither bound needs an efficient implementation.
+The earlier [short description](#one-secret-and-transposed-public-masks)
+suffices by `of_description`. After fixing the binary factor, a label
+together with its d integer dot products determines a column. The
+average can use a different row space for each factor. This leaves
+the existence of suitable bounds for general observers unproved.
 
 ### Rank of the translated acceptance functions
 

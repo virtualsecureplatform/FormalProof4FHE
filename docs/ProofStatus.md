@@ -22,6 +22,13 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Averaging the linear hints before comparing the projections](GSWOneCircular.md#averaging-the-linear-hints-before-comparing-the-projections)
+isolates a signed comparison after averaging the hidden matrices,
+errors and observer coins. The new sufficient condition uses real
+rank and variance under independent inputs. It includes the
+pointwise short-label theorem. The comparison for arbitrary
+polynomial observers remains open.
+
 [Rank of the translated acceptance functions](GSWOneCircular.md#rank-of-the-translated-acceptance-functions)
 proves security for observers whose translated acceptance functions
 have polynomial rank outside a negligible fraction of uniform bodies.

@@ -2316,6 +2316,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankAverage
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankBound
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankReader
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankSeparation
+import FormalProof4FHE.LWE.GSWOneCircularPairedAverageBound
+import FormalProof4FHE.LWE.GSWOneCircularPairedAverageExperiment
+import FormalProof4FHE.LWE.GSWOneCircularPairedAverageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14474,6 +14477,47 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_no_patterns
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.public_two
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.selection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.center_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.change_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.light
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.variation_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.light_of_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.rank_of_labels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.weighted_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.mean_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.controlled_of_light
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.of_controlled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.controlled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.point_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.point_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.partial_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.profile_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.point_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.partial_labels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.controlled_of_labels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.integrated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.integrated_full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.compare_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.compare_sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.paired_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.of_description
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.of_charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.negligible_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
