@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A nonlinear summary of all the missing order bits](GSWOneCircular.md#a-nonlinear-summary-of-all-the-missing-order-bits)
+proves security with the exact order count of the mask
+arrays. A polynomial number of possible labels can depend
+on all the order bits, the public data and designated masks.
+
 [One missing order bit per binary LWE coordinate](GSWOneCircular.md#one-missing-order-bit-per-binary-lwe-coordinate)
 proves a binary LWE bound for groups of mask row pairs
 that exchange together. At twice the word width the original

@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A nonlinear summary of all the missing order bits](#a-nonlinear-summary-of-all-the-missing-order-bits)
+permits a polynomial number of possible summaries, including
+the exact Hamming weight, together with the unordered groups,
+all public columns and every response. The summary may use the
+leading mask pair of each group and the outside masks.
+
 [One missing order bit per binary LWE coordinate](#one-missing-order-bit-per-binary-lwe-coordinate)
 proves security with all responses and public rows intact
 when the mask order for each of u groups of k row pairs
@@ -20033,6 +20039,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A nonlinear summary of all the missing order bits
+
+[OrderLabel.original](../FormalProof4FHE/LWE/GSWOneCircularOrderLabelSecurity.lean)
+uses the preceding [binary LWE dimension](#one-missing-order-bit-per-binary-lwe-coordinate)
+u = d(2(⌊√k⌋+1)) with `Hard d`. In each of u groups take
+k+1 disjoint pairs of rows. Keep both arrays as an unordered
+pair, every unpaired mask, all public columns in their original
+order and every response. A polynomial-size observer may also
+use **any label with polynomially many possible values** on
+
+* all u order bits together,
+* all public data and all unpaired masks, and
+* the actual ordered control masks of the leading pair in
+  every group.
+
+The [condition `Reads`](../FormalProof4FHE/LWE/GSWOneCircularOrderLabelMarkers.lean)
+applies to acceptance probability. Only the original observer
+needs a polynomial circuit bound. The label itself need not
+have an efficient description. Theorem `count_orders` allows
+the exact number of set order bits.
+
+**Order and ties.** Compare the leading mask words in a fixed
+control column. If they coincide, use the comparison of the
+two full arrays. [Theorem `complete`](../FormalProof4FHE/LWE/GSWOneCircularOrderLabelRecovery.lean)
+recovers the original key from the unordered data and the
+order bits, including ties. For uniform baseline masks the
+sum of the tie probabilities is u/q.
+
+**Where the label comes from.** Use only the remaining k pairs
+to find a position reading each unknown binary LWE bit.
+Fix the baseline mask and the public data. Unless a leading
+comparison ties, the label becomes a function of the hidden
+bits alone for every possible input batch. Fix one [representative
+switch pattern](../FormalProof4FHE/LWE/GSWOneCircularOrderLabelTests.lean)
+for each value. A circuit using that pattern reproduces the
+correct conditional score. The labeled binary LWE comparison
+bounds all these tests together. Allowing a different label
+for every order string would exceed the polynomial bound.
 
 ### One missing order bit per binary LWE coordinate
 
