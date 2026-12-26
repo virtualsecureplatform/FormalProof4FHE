@@ -2496,6 +2496,11 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapCriterion
 import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapIdeal
 import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapPath
 import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapWire
+import FormalProof4FHE.LWE.GSWOneCircularSecretCubeControl
+import FormalProof4FHE.LWE.GSWOneCircularSecretCubeLift
+import FormalProof4FHE.LWE.GSWOneCircularSecretCubePairs
+import FormalProof4FHE.LWE.GSWOneCircularSecretCubeRelease
+import FormalProof4FHE.LWE.GSWOneCircularSecretCubeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16207,6 +16212,56 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.ideal_wire
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.shared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.act_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.act_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.pull_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.staged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.per_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.effect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.build_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.build_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.compare_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.move_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.move_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.move_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.move_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.involutive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.chart
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.penalty_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.penalty_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.mean_penalty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.number_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.outside_act
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.piece_act
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.release_act
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.local_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.robust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.persists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretCube.at_most_nine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

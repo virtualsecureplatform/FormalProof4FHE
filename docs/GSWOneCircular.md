@@ -26,6 +26,13 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One missing order bit per binary LWE coordinate](#one-missing-order-bit-per-binary-lwe-coordinate)
+proves security with all responses and public rows intact
+when the mask order for each of u groups of k row pairs
+is hidden by a single common exchange. The u bits suffice
+to restore the original key. At twice the word width u ≤ 9k
+for k ≥ 625.
+
 [One hidden exchange among all input bits](#one-hidden-exchange-among-all-input-bits)
 proves that real-key pseudorandomness at a given circuit budget
 is equivalent to hiding one exchange between two independently
@@ -20026,6 +20033,57 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One missing order bit per binary LWE coordinate
+
+[SecretCube.projected](../FormalProof4FHE/LWE/GSWOneCircularSecretCubeSecurity.lean)
+uses `Hard d` with d bounded by the native dimension. Set
+j = 2(⌊√k⌋+1) and u = d(j). Choose u disjoint groups of k row
+pairs each. There are enough rows eventually, even for the
+native d. An observer may use all of the following.
+
+* Every public column and every response.
+* All control masks outside the groups.
+* For each group, two complete arrays of k rows across all
+  controls. Their internal order and the pairing are given.
+  The two arrays are unordered.
+
+[Theorem `complete`](../FormalProof4FHE/LWE/GSWOneCircularSecretCubeRelease.lean)
+recovers the original batch from this information and u bits.
+For `Hard PrecisionGates.twoWidths`, u = 2(2⌊√k⌋+3)² ≤ 9k for
+k ≥ 625. The earlier [individual pair result](#a-linear-number-of-order-bits-for-the-entire-key)
+involves fewer mask rows and more independent order choices.
+Both bounds use the gate count of the observer on the original
+key. They permit arbitrary polynomial size.
+
+**A more general condition.** For each fixed secret s, let g(x)
+be the absolute gap between the two conditional scores of D
+after exchanging the arrays in each group selected by x.
+[The finite estimate](../FormalProof4FHE/LWE/GSWOneCircularSecretCubeControl.lean)
+bounds Eₛ Eₓ g(x) by twice the ordinary binary LWE comparison
+cost plus u·2⁻ᵏ. It allows a separate bounded observer for each s.
+Consequently, `original` proves security for D when, for each s,
+at least an inverse polynomial fraction of x have
+g(x) ≥ g(0)/2. The fraction must have a common lower bound
+across secrets. The observer can use all the order information
+under this condition. The general case remains open.
+
+**Reduction.** For a fixed s, exchanging all row pairs in a
+selected group also permutes the secret in the inner product.
+Keep the response offsets fixed at their original values. Each
+coordinate of the permuted secret is constant, one input bit
+or its complement. If every group contains an unequal pair,
+[choose one position per group](../FormalProof4FHE/LWE/GSWOneCircularSecretCubePairs.lean)
+that reads its input bit directly. The probability of an
+exception is at most u·2⁻ᵏ.
+
+For a baseline mask A write the permuted phase as c(A) + xᵀT(A).
+Given a usual binary LWE sample with mask B, add B − T(A)
+in the chosen positions and c(A) to the response. This gives
+the required phase and [exact uniform mask law](../FormalProof4FHE/LWE/GSWOneCircularSecretCubeLift.lean).
+The circuit uses at most one word addition per entry after
+fixing A. Conditioning on the genuine public columns first keeps
+their original order and key in both experiments.
 
 ### One hidden exchange among all input bits
 

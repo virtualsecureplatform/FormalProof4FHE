@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One missing order bit per binary LWE coordinate](GSWOneCircular.md#one-missing-order-bit-per-binary-lwe-coordinate)
+proves a binary LWE bound for groups of mask row pairs
+that exchange together. At twice the word width the original
+key can be recovered with at most 9k further bits. Which
+orders remain unknown matters to this bound.
+
 [One hidden exchange among all input bits](GSWOneCircular.md#one-hidden-exchange-among-all-input-bits)
 shows that a single hidden exchange between uniform input
 positions characterizes real-key pseudorandomness without
