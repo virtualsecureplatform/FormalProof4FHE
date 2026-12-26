@@ -2471,6 +2471,10 @@ import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverPermutation
 import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverSandwich
 import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrbitErrorBest
+import FormalProof4FHE.LWE.GSWOneCircularOrbitErrorCriterion
+import FormalProof4FHE.LWE.GSWOneCircularOrbitErrorDistance
+import FormalProof4FHE.LWE.GSWOneCircularOrbitErrorRelabel
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15972,6 +15976,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.randomized_cover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.present
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.best_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.best_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.attain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.distance_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.from_proportion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.most
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.precision_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.distance_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.align
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.on_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.on_prior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.density_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.density_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.cost_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.residual_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitError.constant_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

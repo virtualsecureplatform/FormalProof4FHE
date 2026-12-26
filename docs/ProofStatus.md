@@ -22,6 +22,13 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The optimal error on a typical permutation orbit](GSWOneCircular.md#the-optimal-error-on-a-typical-permutation-orbit)
+equates the advantage on the original fresh key to the optimal
+joint approximation error on a typical orbit, up to a negligible
+mean absolute difference. This gives an equivalent criterion for
+any polynomial-size observer. The required approximations for
+unrestricted observers remain open.
+
 [Randomized bounds on each order of the upper rows](GSWOneCircular.md#randomized-bounds-on-each-order-of-the-upper-rows)
 allows randomized upper and lower approximations for each
 fixed batch. The finite error in the projected experiment is

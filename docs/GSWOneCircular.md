@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The optimal error on a typical permutation orbit](#the-optimal-error-on-a-typical-permutation-orbit)
+identifies the full advantage up to negligible error with
+the cost of fitting a single randomized low-rank matrix to two
+laws on one projection orbit. At each inverse-polynomial
+accuracy, an inverse-polynomial fraction of orbits suffices.
+
 [Randomized bounds on each order of the upper rows](#randomized-bounds-on-each-order-of-the-upper-rows)
 allows two randomized low-rank bounds for each fixed batch.
 Their width only needs to be small on average over uniform
@@ -19997,6 +20003,61 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The optimal error on a typical permutation orbit
+
+[OrbitError.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularOrbitErrorCriterion.lean)
+is an equivalence under `Hard d` for a binary LWE dimension d
+bounded by the native dimension. The observer D gets the complete
+original fresh key. Use the [conditional response](#choosing-a-compatible-secret-after-reporting-the-projection)
+J(T,z,s) of D. Write S(T,s) for the sum of the rows of T selected by s.
+
+**Averaging over labels.** At fixed T,z,s choose a uniform t.
+Let h = s XOR t and negate the rows of T selected by h to obtain U.
+Define
+
+    F(T,z,s) = E_t J(U, z − S(T,h), t).
+
+Since S(U,t) = S(T,s) − S(T,h), this preserves the discrepancy
+between the target and the sum exactly. The [concentration argument](../FormalProof4FHE/LWE/GSWOneCircularOrbitErrorRelabel.lean)
+now gives two constants for **every** fixed s. With uniform T,
+F(T,S(T,s),s) is close in mean absolute error to one constant.
+With independent uniform T and z, F(T,z,s) is close to the
+other. The difference of the constants in absolute value is
+close to the original advantage. Each error is negligible.
+
+**A single fitting problem.** Draw uniform T,z. Write π for a
+uniform row permutation and s for an independent uniform selector.
+Put ρ(π,s) = 2^g if S(T∘π,s) = z and zero otherwise, where g is
+the bit length of the target. Fit a real matrix B(π,s) by minimizing
+
+    E_{π,s} (1 + ρ(π,s)) |F(T∘π,z,s) − B(π,s)|.
+
+Both terms use the same B. The second term keeps the indicated
+weight even at tables with too many or too few matching selectors.
+Allow any finite convex combination of matrices with entries
+in [−1,1] and rank at most
+
+    2^(n − g − 2k − 4(⌊log₂(n+1)⌋+1)).
+
+The whole mixture can depend on T,z. The exponent uses truncated
+subtraction. The [lower bound](../FormalProof4FHE/LWE/GSWOneCircularOrbitErrorBest.lean)
+controls the difference of the two centers by this cost, the two
+concentration errors and two centered averages under permutation.
+The [rank estimate](#average-response-rank-within-row-permutations)
+pays 2^(−k) per average. A constant matrix equal to the first
+center gives the upper bound.
+
+**Conclusion.** Let R(T,z) be the infimum of the displayed cost
+and A the original real versus zero advantage.
+[Theorem `distance_small`](../FormalProof4FHE/LWE/GSWOneCircularOrbitErrorDistance.lean)
+proves that E_{T,z} |R(T,z) − A| is negligible. Thus security
+holds exactly when for every polynomial-size D and every natural
+number a, some polynomial P eventually gives probability at
+least 1/P(k) of a fit with cost at most 1/k^(a+1). Neither
+matrix construction nor membership in the successful set has
+a computational restriction. Establishing such fits for general
+D is still open.
 
 ### Randomized bounds on each order of the upper rows
 
