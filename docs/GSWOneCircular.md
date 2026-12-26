@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Common bounds on individual Walsh amplitudes](#common-bounds-on-individual-walsh-amplitudes)
+allows the signs to change arbitrarily. A different reference
+function can bound the magnitude at each frequency. The references
+may depend on all the bodies and the low mask digits.
+
 [Matching amplitudes at a single frequency](#matching-amplitudes-at-a-single-frequency)
 further restricts the signed sum equivalent to the original
 security goal. At each frequency both the test and the random
@@ -19818,6 +19823,56 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Common bounds on individual Walsh amplitudes
+
+[WalshProfile.autocorrelation](../FormalProof4FHE/LWE/GSWOneCircularWalshProfileSecurity.lean)
+uses the original key and `Hard dimension`. At a normalized view Y,
+let f(s) be acceptance after restoring orientations s. For each
+binary shift t, form the pair statistic
+
+    C_f(t) = E_s f(s) f(s XOR t).
+
+The two runs have independent private coins and use the same Y.
+Fix every response word and the lower width(k) − width(j) digits of
+every mask word, with j = 2(⌊√k⌋+1). Suppose a list of at most
+2^⌊n/6⌋ functions bounded in absolute value by one has the following
+property. For every choice of the remaining mask digits, C_f belongs
+to the convex hull of the pair statistics of that list. Then the
+advantage of the stored observer is negligible. The list may change
+when the fixed data change. The actual observer needs a polynomial
+circuit bound.
+
+**Why this is enough.** The Walsh coefficient of C_f at w is f̂(w)².
+Consequently for each w some list element has coefficient magnitude
+at least |f̂(w)|. The list element need not be the same at every w.
+[The more general bound](../FormalProof4FHE/LWE/GSWOneCircularWalshProfileFamily.lean)
+only requires such a majorant on the
+[intermediate coefficients](#the-middle-range-of-orientation-coefficients).
+The signs are unrestricted. The observer may choose a block I of
+mask rows from the view, keeping every bit outside I fixed. Varying
+the upper digits in I must preserve this choice. A list of length
+2ᵃ suffices when 5(a + 2u) ≤ |I|, where u = g+k as in
+[the matching comparison](#matching-amplitudes-at-a-single-frequency).
+
+**A continuous bound.** For a fixed class of views suppose that
+p(w) ≥ 0 bounds all the intermediate coefficient magnitudes at w.
+It suffices that
+
+    (∑_w p(w)²) (41/48)^|I| ≤ 2^(−2u).
+
+For a list, take p(w)² to be the sum of the squared magnitudes of
+the reference coefficients. Its total is at most the list length
+by Parseval. In the [random projection](../FormalProof4FHE/LWE/GSWOneCircularWalshProfileProduct.lean),
+resample every row of T in I. For each surviving character χ, the
+random phase χ(Tᵢ) has the same law as its negative. The squared
+means of its two Walsh amplitudes therefore sum to at most 41/48
+by the earlier second moment estimate for their sum. Independent
+resampling multiplies these factors. Outside I the squared
+amplitudes sum to one per row. Finally
+[Cauchy–Schwarz](../FormalProof4FHE/LWE/GSWOneCircularWalshProfileBound.lean)
+bounds the mean absolute correlation by 2⁻ᵘ. No common envelope
+satisfying this estimate is established for arbitrary observers.
 
 ### Matching amplitudes at a single frequency
 

@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Common bounds on individual Walsh amplitudes](GSWOneCircular.md#common-bounds-on-individual-walsh-amplitudes)
+gives an observer criterion for the full fresh key under
+`Hard dimension`. One can check the criterion using only the
+paired acceptance probabilities on each normalized view.
+
 [Matching amplitudes at a single frequency](GSWOneCircular.md#matching-amplitudes-at-a-single-frequency)
 bounds a second truncation error for arbitrary observers.
 Only a signed average over intermediate coefficients that match

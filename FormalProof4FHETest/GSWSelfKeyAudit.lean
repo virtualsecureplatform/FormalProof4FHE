@@ -2353,6 +2353,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshTreePivots
 import FormalProof4FHE.LWE.GSWOneCircularWalshTreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalshMatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularWalshMatchSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWalshProfileBound
+import FormalProof4FHE.LWE.GSWOneCircularWalshProfileFamily
+import FormalProof4FHE.LWE.GSWOneCircularWalshProfileProduct
+import FormalProof4FHE.LWE.GSWOneCircularWalshProfileSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14875,6 +14879,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMatch.observer_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMatch.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMatch.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.covers_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.envelope_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.envelope_covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.envelope_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.same_select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.same_normal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.same_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.controlled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.of_menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.contains_neg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.symmetry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.shrink
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.mean_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.mean_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.blended_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.majorized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.pair_menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.autocorrelation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
