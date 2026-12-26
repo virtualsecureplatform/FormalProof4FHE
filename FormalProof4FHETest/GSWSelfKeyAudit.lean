@@ -2533,6 +2533,11 @@ import FormalProof4FHE.LWE.GSWOneCircularControlRequestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularControlSlotsChoice
 import FormalProof4FHE.LWE.GSWOneCircularControlSlotsPhase
 import FormalProof4FHE.LWE.GSWOneCircularControlSlotsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsLinear
+import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsMarkers
+import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsPrice
+import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsReader
+import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16616,6 +16621,70 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.available
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.linear_family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.assign_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.assign_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.assign_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.coins_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.coins_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_level
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.phase_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.phase_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.phase_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.single_of
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.coins_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.mix_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.signal_target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.local_signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.chart
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.even
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.low_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.low_put
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.tag_entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.tag_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.stamp_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.read_replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.read_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.read_sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.read_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.expectation_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.release_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.zeroed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.augment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.codes_of_release
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.correction_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.reader_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.marks_not_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.public_data
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.linear_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.projected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

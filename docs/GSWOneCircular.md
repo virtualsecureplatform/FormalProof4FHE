@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One missing mask bit per selected control](#one-missing-mask-bit-per-selected-control)
+retains every response and all public rows in order. Only one
+bit per selected control is needed to undo coordinated shifts
+of individual mask entries. At most ⌊55k/2⌋ bits suffice.
+
 [Leaving only the order of cross-pair gadget slots unresolved](#leaving-only-the-order-of-cross-pair-gadget-slots-unresolved)
 keeps the complete key in place away from interactions
 between a fixed list of disjoint pairs. At most ⌊55k/2⌋ bits
@@ -20090,6 +20095,57 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One missing mask bit per selected control
+
+[MaskCoins.projected](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsSecurity.lean)
+proves negligible real versus zero advantage and reusable
+correctness of `fresh` under `Hard PrecisionGates.twoWidths`.
+It applies to polynomial observers of the original stored
+key whose acceptance depends on the following release.
+
+**What is retained.** Choose l = ⌊55k/2⌋ owners, a mask row
+p outside that list and a gadget level. From each selected
+owner i take the bottom bit rᵢ in row p of the body-coordinate
+mask at that level. Clear this bit. At every other selected
+target j of this owner, add rᵢ·2ᵈ at level d in mask row j
+for every d. All other mask entries, all responses and the
+entire public key keep their original positions and values.
+[Complete and recover](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsMarkers.lean)
+give an exact description of the loss of information. Every
+l-bit vector gives a distinct completion of a release. Adding
+the actual l bits recovers the input.
+
+**Additional information.** The theorem `linear_family` allows
+the acceptance probability to depend on a polynomial-range
+code of the l bits as well as the release. This code must work
+across all releases. Only the original observer is required
+to be efficient. More generally, `original` applies to any
+binary LWE dimension d bounded by the native dimension
+provided l ≥ 3(d(2(⌊√k⌋+1))+k).
+
+**Why the shifts work.** For the preliminary comparison, draw
+independent uniform r and add the mask shifts. At an internal
+off-diagonal slot the resulting [phase](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsLinear.lean)
+is −2ᵈ sⱼ(sᵢ+rᵢ). The indicators of sᵢ ≠ rᵢ are independent
+of the secret. Condition on them and choose u = d(2(⌊√k⌋+1))
+unequal positions. On these positions the sum is one. Freeze
+the secret elsewhere. All columns now have affine phases
+in the u free bits. The [comparison](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsPrice.lean)
+uses binary LWE and charges at most 2⁻ᵏ for too few unequal
+positions. In this independent experiment `labeled` even
+allows a polynomial-range label chosen from s and r together.
+
+**Returning to actual mask bits.** The uniform change of
+variables exchanges the independent bits with the original
+marker bits and undoes the shifts. The response change from
+row p depends only on the fixed exterior bit sₚ and the
+marker bits. It is affine in the free bits. For each fixed
+baseline mask the [test](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsReader.lean)
+can hardwire the original markers, since the LWE challenge
+never writes row p. Both the genuine and the uniform scores
+are preserved after averaging. A general observer may still
+use all the marker bits jointly with the released data.
 
 ### Leaving only the order of cross-pair gadget slots unresolved
 

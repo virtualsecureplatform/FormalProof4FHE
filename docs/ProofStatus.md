@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One missing mask bit per selected control](GSWOneCircular.md#one-missing-mask-bit-per-selected-control)
+allows all responses, the full public key and a polynomial-range
+summary of the ⌊55k/2⌋ omitted control-mask bits.
+
 [Leaving only the order of cross-pair gadget slots unresolved](GSWOneCircular.md#leaving-only-the-order-of-cross-pair-gadget-slots-unresolved)
 keeps every slot in place except interactions between distinct
 selected pairs. At most ⌊55k/2⌋ bits restore every position.
