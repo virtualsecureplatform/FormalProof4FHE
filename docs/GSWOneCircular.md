@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hidden exchange among all input bits](#one-hidden-exchange-among-all-input-bits)
+proves that real-key pseudorandomness at a given circuit budget
+is equivalent to hiding one exchange between two independently
+chosen input bits at that same budget. The locations are secret.
+
 [Exchanging two words or two bits in one column](#exchanging-two-words-or-two-bits-in-one-column)
 reduces full circular security in both directions to hiding
 a single swap in any chosen public or control column.
@@ -20021,6 +20026,60 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hidden exchange among all input bits
+
+[HiddenSwap.same_budget](../FormalProof4FHE/LWE/GSWOneCircularHiddenSwapCriterion.lean)
+fixes **any** polynomial bound P on the number of gates. Compare
+two experiments. In the first, supply the original fresh key.
+In the second, sample that same distribution and exchange the
+bits at two independent uniform positions, with replacement.
+Include every raw mask and response bit across the public and
+control columns. Store the resulting batch in the usual format.
+The observer receives no indices.
+
+The following properties are equivalent without any assumption.
+
+* Every observer of size at most P has negligible advantage in
+  this exchange game.
+* Every observer of size at most P has negligible advantage
+  between a fresh key and a uniform batch.
+
+Quantifying over all P gives `pseudorandom_iff`. Under
+`Hard dimension`, `circular_iff` identifies the first property,
+quantified over all P, with the original real versus zero game.
+
+**Finite bound.** Write L = (n+1)mw for the number of input
+positions at dimension n, column count m and word width w.
+For sufficiently large parameters, the real versus uniform
+advantage of D is bounded by
+
+    L³ · exchange advantage of D with fixed rewiring + WordSwap.error.
+
+There exists one [rewiring](../FormalProof4FHE/LWE/GSWOneCircularHiddenSwapWire.lean)
+for each D. It uses no gates. In reverse, the exchange advantage
+is at most the sum of two real versus uniform advantages, one
+using D and one using a fixed rewiring.
+
+**Why a random pair suffices.** Let F(σ) be the real acceptance
+probability after permuting the input positions by σ. Subtract
+its average over one random transposition to obtain a difference
+at σ. If every such difference has magnitude at most ε, then
+[each fixed transposition](../FormalProof4FHE/LWE/GSWOneCircularHiddenSwapPath.lean)
+changes F by at most L² ε. Indeed, maximize the signed difference
+for the fixed transposition. Conjugation preserves the random
+pair law, and the fixed pair itself reverses the sign. At most
+L transpositions suffice to reach any permutation.
+
+**The average score.** The [statistical comparison](../FormalProof4FHE/LWE/GSWOneCircularHiddenSwapIdeal.lean)
+applies to any response test invariant under the specified
+pair exchanges in every column. It even allows the test to
+depend on the secret. Translate all responses by a uniform
+vector and apply the unordered-pair bound with the compensating
+offset. This gives the uniform batch with a single copy of
+`WordSwap.error`. The average over all permutations is invariant
+under the required exchanges, so the estimate applies. The
+hidden exchange gap for general polynomial circuits is open.
 
 ### Exchanging two words or two bits in one column
 

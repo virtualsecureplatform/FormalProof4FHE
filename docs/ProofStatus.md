@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One hidden exchange among all input bits](GSWOneCircular.md#one-hidden-exchange-among-all-input-bits)
+shows that a single hidden exchange between uniform input
+positions characterizes real-key pseudorandomness without
+increasing gate count. This leaves the single exchange to prove.
+
 [Exchanging two words or two bits in one column](GSWOneCircular.md#exchanging-two-words-or-two-bits-in-one-column)
 proves that hiding a single swap of two specified mask entries
 or their highest bits is equivalent to real-key pseudorandomness.

@@ -2492,6 +2492,10 @@ import FormalProof4FHE.LWE.GSWOneCircularEntrySwapErase
 import FormalProof4FHE.LWE.GSWOneCircularEntrySwapExchange
 import FormalProof4FHE.LWE.GSWOneCircularEntrySwapPin
 import FormalProof4FHE.LWE.GSWOneCircularEntrySwapRelocate
+import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapCriterion
+import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapIdeal
+import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapPath
+import FormalProof4FHE.LWE.GSWOneCircularHiddenSwapWire
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16172,6 +16176,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.budget_eval
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.built
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.response_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.response_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.swap_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.length_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.converse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.factor_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.same_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.pseudorandom_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.sym_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.score_sym
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.real_sym
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.ideal_sym
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.sym_invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.shares_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.conjugate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.edge_equation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.edge_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.edge_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.path_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.at_wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.wire_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.wire_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.wire_inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.ideal_wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenSwap.shared
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
