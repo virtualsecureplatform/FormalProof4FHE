@@ -2413,6 +2413,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseCoverCount
 import FormalProof4FHE.LWE.GSWOneCircularSparseCoverGroups
 import FormalProof4FHE.LWE.GSWOneCircularSparseSelectChoice
 import FormalProof4FHE.LWE.GSWOneCircularSparseSelectSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWordFlagsLocal
+import FormalProof4FHE.LWE.GSWOneCircularWordFlagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15396,6 +15398,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.sum_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.flagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.Check.restores
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.Tree.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.Runs.check
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordFlags.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

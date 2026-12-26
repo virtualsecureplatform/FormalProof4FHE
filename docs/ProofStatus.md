@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive word queries with exceptions](GSWOneCircular.md#adaptive-word-queries-with-exceptions)
+bounds the advantage under binary LWE when each accepting
+query path has few exceptions to the column budget. Each
+query can ask an arbitrary function of one mask word.
+
 [Selecting a block after reading the key](GSWOneCircular.md#selecting-a-block-after-reading-the-key)
 proves an adaptive selection bound under binary LWE.
 Only accepting inputs need a suitable block. A separate

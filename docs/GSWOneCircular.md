@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive word queries with exceptions](#adaptive-word-queries-with-exceptions)
+proves security under binary LWE for queries about individual
+mask words. The exceptional pairs may depend on all the
+answers and are unrestricted on rejecting paths.
+
 [Selecting a block after reading the key](#selecting-a-block-after-reading-the-key)
 allows a different graph of flagged pairs for each
 accepting input. Selection uses polynomially many gates
@@ -19921,6 +19926,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive word queries with exceptions
+
+[WordFlags.security](../FormalProof4FHE/LWE/GSWOneCircularWordFlagsSecurity.lean)
+is a theorem for the full fresh key and a restricted class of
+observers. Fix the coins and give the observer all responses.
+At each step it chooses one mask word, a number b and any
+function from that word to an alphabet of size 2ᵇ. The answer
+costs b bits at its column. The next choice may depend on all
+previous answers. The tree may be arbitrarily large.
+
+Only accepting paths need to report a graph of exceptional
+pairs. It must satisfy the [counting condition](#finding-a-block-after-discarding-flagged-pairs)
+for the LWE dimension and logarithmic allowance used in
+[block selection](#selecting-a-block-after-reading-the-key).
+Each column tagged by a pair outside this graph must obey the
+[word budget](#repeated-queries-about-single-mask-words) on
+that path. The decision and each edge indicator must have
+polynomial-size circuits with a common bound across coins.
+Queries to the public key, untagged columns and exceptional
+pairs are unrestricted.
+
+**Why the flag report is included.** Fix a column and
+stop before its answer budget is exceeded. Suppress all
+acceptances reporting its pair as exceptional. Every remaining
+acceptance and its report are unchanged by this truncation.
+After fixing the other columns, all queries outside this one
+can be answered for free. The resulting protocol supplies the
+[local comparison](../FormalProof4FHE/LWE/GSWOneCircularWordFlagsLocal.lean)
+because an internal pair in a usable block cannot be flagged.
+The comparison applies to arbitrary predicates of the reported
+graph, including the first usable block test.
 
 ### Selecting a block after reading the key
 
