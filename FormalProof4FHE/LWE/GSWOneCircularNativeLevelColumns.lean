@@ -1,4 +1,4 @@
-import FormalProof4FHE.LWE.GSWOneCircularNativeLevelTilt
+import FormalProof4FHE.LWE.GSWOneCircularLevelBudgetSharp
 
 /-! # Counting arrays with restricted columns and fixed row sums -/
 
@@ -38,7 +38,7 @@ structure Fit (m a : ℕ) (δ : ℝ) : Prop where
   lower : 0 ≤ δ
   upper : 2*δ ≤ 1
   eq : δ * (m:ℝ) = a
-  room : (8*a*2^a)^2 ≤ m
+  room : (8*a*2^a)^2 ≤ m ∨ (16*2^a)^2 ≤ m
 
 theorem scaled (h : Fit sz a δ) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : ℕ) :
     (∑ x : L, (∏ i, (F i (x i))^(1-δ)) * hit c x) ≤
@@ -51,7 +51,7 @@ theorem scaled (h : Fit sz a δ) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : 
     exact congrArg (fun x : ℝ ↦ x^(1-δ)) ((coin_spec _ (hf i)).2.2 b)
   simp_rw [he,Finset.prod_mul_distrib,mul_assoc,← Finset.mul_sum]
   rw [mul_comm (2:ℝ)]
-  exact mul_le_mul_of_nonneg_left (weighted h.lower h.upper h.pos h.eq h.room hp c)
+  exact mul_le_mul_of_nonneg_left (LevelBudget.level h.lower h.upper h.pos h.eq h.room hp c)
     (Finset.prod_nonneg fun i _ ↦ Real.rpow_nonneg (Finset.sum_nonneg fun b _ ↦ hf i b) _)
 
 variable {n : ℕ}

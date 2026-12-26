@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A sharper bound for biased Hamming levels](#a-sharper-bound-for-biased-hamming-levels)
+removes a factor of a² from the required moment size when
+an orientation message costs a units per bit.
+
 [Two logarithmic factors in the read bound](#two-logarithmic-factors-in-the-read-bound)
 allows order κᵐ log² κ recorded mask bits on accepting
 paths. The exponent m is 10 at native dimension, 12 at
@@ -19931,6 +19935,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A sharper bound for biased Hamming levels
+
+[LevelBudget.level](../FormalProof4FHE/LWE/GSWOneCircularLevelBudgetSharp.lean)
+takes independent bits with arbitrary laws pᵢ, including
+deterministic bits. For δ = a/m with 2a ≤ m, the sum of
+
+    ∏ᵢ pᵢ(xᵢ)^(1−δ)
+
+over any single Hamming level is at most two if m ≥ (16·2ᵃ)².
+The [earlier condition](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelTilt.lean)
+m ≥ (8a·2ᵃ)² still applies, which is useful for small a.
+
+**Proof.** Let t be the sum of the smaller probability at
+each bit. Normalize each pair of powered probabilities to
+sum to one. Their product of normalizing factors is bounded
+by both 2ᵃ and exp(4a√(t/m)). Interpolating the exponential
+on the interval from 0 to a/2 gives the combined bound
+1 + √t/2. Under the normalized laws the probability P of
+the level satisfies √t P ≤ 2 by the earlier concentration
+estimate. Thus the original mass is at most P + 1 ≤ 2.
+
+[The array count](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelColumns.lean)
+accepts either condition in `NativeLevel.Fit.room`.
+The existing [fit constructor](../FormalProof4FHE/LWE/GSWOneCircularNativeSparseSecurity.lean)
+for the earlier hypothesis has the same signature.
 
 ### Two logarithmic factors in the read bound
 

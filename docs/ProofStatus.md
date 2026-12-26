@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A sharper bound for biased Hamming levels](GSWOneCircular.md#a-sharper-bound-for-biased-hamming-levels)
+sharpens the Hamming-level estimate used for interactive
+communication. It permits a larger cost per orientation bit
+at the same moment size.
+
 [Two logarithmic factors in the read bound](GSWOneCircular.md#two-logarithmic-factors-in-the-read-bound)
 proves adaptive read bounds of order κᵐ log² κ under binary
 LWE, with m equal to 10, 12 or 13 depending on the assumed

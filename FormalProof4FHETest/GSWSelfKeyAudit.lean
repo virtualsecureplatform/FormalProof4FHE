@@ -2417,6 +2417,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWordFlagsLocal
 import FormalProof4FHE.LWE.GSWOneCircularWordFlagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSparseReadsCounting
 import FormalProof4FHE.LWE.GSWOneCircularSparseReadsThresholds
+import FormalProof4FHE.LWE.GSWOneCircularLevelBudgetSharp
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15421,6 +15422,11 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseReads.native_degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseReads.cubic_degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseReads.twoWidths_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.interpolate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.mass_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelBudget.level
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -193,7 +193,7 @@ theorem room (ha : 2 ≤ p₀) : (8*p₀*2^p₀)^2 ≤ m₀ := by
 
 theorem fit_of_room (m : ℕ) (hm : 0 < m) (ht : 2*a ≤ m)
     (hu : (8*a*2^a)^2 ≤ m) : Fit m a ((a:ℝ)/(m:ℝ)) := by
-  refine ⟨hm,by positivity,?_,div_mul_cancel₀ _ (by positivity),hu⟩
+  refine ⟨hm,by positivity,?_,div_mul_cancel₀ _ (by positivity),Or.inl hu⟩
   rw [← mul_div_assoc,div_le_iff₀ (by positivity),one_mul]
   exact_mod_cast ht
 
