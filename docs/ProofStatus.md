@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exponential rank for permutations of the control rows](GSWOneCircular.md#exponential-rank-for-permutations-of-the-control-rows)
+allows an exponential rank bound on the reaction to permuting
+the control-mask rows. The ordering can use different permutations
+in different columns, and the rank is measured after averaging
+over an arbitrary distribution on admissible orders.
+
 [Choosing row groups after seeing all responses](GSWOneCircular.md#choosing-row-groups-after-seeing-all-responses)
 lets the mask groups and order summary depend on all the
 responses. The bound permits a negligible fraction of exceptions

@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exponential rank for permutations of the control rows](#exponential-rank-for-permutations-of-the-control-rows)
+bounds the advantage of an observer that may read every order
+bit. The rank condition applies with all responses and all
+public masks fixed. One can average many different row orders
+before measuring rank.
+
 [Choosing row groups after seeing all responses](#choosing-row-groups-after-seeing-all-responses)
 allows a different mask grouping for every complete response
 vector. All responses may also enter the nonlinear summary of
@@ -20045,6 +20051,53 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exponential rank for permutations of the control rows
+
+[OrderRank.simultaneous_rank](../FormalProof4FHE/LWE/GSWOneCircularOrderRankSecurity.lean)
+uses `Hard dimension` with the original fresh stored key.
+Write n = dimension(k), j = 2(⌊√k⌋+1) and
+
+    r = width(j) · dimension(j) + k.
+
+Fix every public mask and every response. Make a matrix with
+one row per control-mask array and one column per permutation
+of the n positions. Its entries are the acceptance probabilities
+when that permutation reorders every control column together.
+Real rank at most 2^(n−r) suffices at each fixing. By `protocols`,
+a two-party decision tree on the array and permutation with
+that many leaves also suffices. The public masks and responses
+are shared.
+
+**Averaging the orders.** [Theorem `averaged`](../FormalProof4FHE/LWE/GSWOneCircularOrderRankSecurity.lean)
+uses a weaker condition. Label each string by its Hamming weight
+and one selected set position p, using position zero for the
+zero string. Fix a target secret s with label (h,p). Replace
+the permutation columns by one column for each binary string x.
+For each x choose a random permutation for each control column.
+They all fix p. When x has the same label as s, each permutation
+π must satisfy x(π(i)) = s(i) at every i. Other columns of
+this matrix can repeat the column for s.
+
+Measure rank [after averaging](../FormalProof4FHE/LWE/GSWOneCircularOrderRankAverage.lean)
+over these permutations. Only this mean matrix needs the same
+rank bound. Neither the distribution on orders nor the choice
+of a matrix for each s needs to be efficient. Theorem `original`
+allows a negligible fraction of exceptional (s, response)
+pairs under independent uniform sampling.
+
+**Why the bound transfers.** Fix the public samples in the
+two-stage experiment. Conditioning the responses by adjusting
+row p commutes with every chosen permutation. On the matching
+strings x the reordered masks give exactly the inner products
+for s. On independent uniform samples all orders preserve the
+law. The circuit hardwires the shift and uses the original
+observer with reordered wires. Its matrix of acceptance
+probabilities is a submatrix with possible repetitions of the
+averaged matrix. Apply the [binary LWE bound on families of
+observers](#exponential-rank-after-fixing-the-bodies) once for
+each branch. Combining the levels costs at most n(n+1).
+The required rank estimate for arbitrary circuits remains open.
 
 ### Choosing row groups after seeing all responses
 
