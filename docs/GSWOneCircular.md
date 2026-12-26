@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reading all orientations with arbitrary state updates](#reading-all-orientations-with-arbitrary-state-updates)
+permits randomized read-once branching programs in any
+order with a growing state bound. A more general block
+model can change the order after earlier outcomes.
+
 [Estimating the effect of an arbitrary state update](#estimating-the-effect-of-an-arbitrary-state-update)
 bounds the correlation remaining after an arbitrary
 map from a block of orientation bits to w states. The
@@ -19890,6 +19895,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reading all orientations with arbitrary state updates
+
+[WalshStream.programs](../FormalProof4FHE/LWE/GSWOneCircularWalshStreamPrograms.lean)
+assumes `Hard dimension` and a polynomial bound on the complete
+stored-key observer. Fix the [normalized view](#one-orientation-bit-per-control).
+The acceptance probability on the orientation bits may be
+a finite mixture of read-once branching programs. Each program
+chooses its own order, initial state, transition maps and bounded
+terminal output. Transitions may merge states. All these choices
+and the mixture may depend on the view. The permitted number
+of states is the largest w with
+
+    2⁶⁰ w⁴ ≤ (⌊√k⌋+1)³.
+
+This tends to infinity. The theorem `fixed_programs` covers
+every fixed positive state bound.
+
+**Adaptive blocks.** The [stronger theorem](../FormalProof4FHE/LWE/GSWOneCircularWalshStreamStates.lean)
+uses blocks of m = 2²⁵ w² bits. Choose any m remaining bits
+and compute an arbitrary function with at most w possible
+outcomes. The program may remember all previous outcomes,
+choose a new order and mix different continuations at
+each step. When fewer than m bits remain, return any
+function of them bounded in absolute value by one.
+An ordinary program fits by retaining the state at the
+end of each full block.
+
+**Estimate.** With δ and F from the [one-block estimate](#estimating-the-effect-of-an-arbitrary-state-update),
+the [correlation bound](../FormalProof4FHE/LWE/GSWOneCircularWalshStreamBlocks.lean)
+is uniform over all such choices at each view,
+
+    (1−δ)^⌊n/m⌋ ∏ᵢ F(zᵢ).
+
+All continuations see the same set of remaining bits. The
+product bound is independent of their order and applies to
+each continuation, so the result follows by induction.
+[Averaging over the rows](../FormalProof4FHE/LWE/GSWOneCircularWalshStreamComparison.lean)
+gives at most 2⁻ᵘ when m · 2(u+1)/δ ≤ n and each surviving
+character has order greater than 2¹⁴ w². For
+u = NativeAux.bits(k) + k, both requirements hold eventually
+at the stated w. The original key, public rows and fresh errors
+are unchanged. The restriction on the observer remains.
 
 ### Estimating the effect of an arbitrary state update
 

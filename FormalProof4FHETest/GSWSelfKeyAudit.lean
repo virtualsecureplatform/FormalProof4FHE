@@ -2395,6 +2395,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshWindowAverage
 import FormalProof4FHE.LWE.GSWOneCircularWalshWindowPhases
 import FormalProof4FHE.LWE.GSWOneCircularWalshWindowProduct
 import FormalProof4FHE.LWE.GSWOneCircularWalshWindowState
+import FormalProof4FHE.LWE.GSWOneCircularWalshStreamBlocks
+import FormalProof4FHE.LWE.GSWOneCircularWalshStreamComparison
+import FormalProof4FHE.LWE.GSWOneCircularWalshStreamPrograms
+import FormalProof4FHE.LWE.GSWOneCircularWalshStreamStates
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15248,6 +15252,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.algebra
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.contraction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Blocks.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.cap_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.cap_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.step_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Blocks.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Blocks.signal_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.cap_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.mean_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.run_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.run_blocks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Program.blocks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Program.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.Random.stream
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.fixed_programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.le_states
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
