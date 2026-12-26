@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing row groups after seeing all responses](GSWOneCircular.md#choosing-row-groups-after-seeing-all-responses)
+lets the mask groups and order summary depend on all the
+responses. The bound permits a negligible fraction of exceptions
+under the uniform law on response vectors.
+
 [A nonlinear summary of all the missing order bits](GSWOneCircular.md#a-nonlinear-summary-of-all-the-missing-order-bits)
 proves security with the exact order count of the mask
 arrays. A polynomial number of possible labels can depend

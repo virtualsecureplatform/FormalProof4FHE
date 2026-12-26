@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing row groups after seeing all responses](#choosing-row-groups-after-seeing-all-responses)
+allows a different mask grouping for every complete response
+vector. All responses may also enter the nonlinear summary of
+the order bits. Exceptions need only be rare for uniform
+responses.
+
 [A nonlinear summary of all the missing order bits](#a-nonlinear-summary-of-all-the-missing-order-bits)
 permits a polynomial number of possible summaries, including
 the exact Hamming weight, together with the unordered groups,
@@ -20039,6 +20045,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing row groups after seeing all responses
+
+[ResponseLabel.original](../FormalProof4FHE/LWE/GSWOneCircularResponseLabelSecurity.lean)
+uses `Hard d` and the groups and data of the [nonlinear
+summary theorem](#a-nonlinear-summary-of-all-the-missing-order-bits).
+For each fixed response vector v, including every public and control
+response, choose the grouping and the label function separately.
+Either choice may depend arbitrarily on v. The [condition](../FormalProof4FHE/LWE/GSWOneCircularResponseLabelLabels.lean)
+on acceptance is checked only on keys with that response.
+The size bound on the label alphabet is one polynomial common
+to all v. No efficiency is required of these choices.
+
+Theorem `adaptive` assumes a choice exists at every v for
+sufficiently large parameters. More generally, `miss` is the
+probability over a **uniform** response vector that there is
+no suitable grouping and label. The finite bound adds this
+probability once. It suffices that `miss` be negligible for
+the original polynomial-size observer.
+
+**Changing the conditioning row.** For an active row p with
+secret bit one, setting a response to v and adding the difference
+to mask row p preserves the phase. Averaging over uniform v
+recovers the original distribution. For fixed v the resulting
+law is [independent of p](../FormalProof4FHE/LWE/GSWOneCircularResponseLabelPivot.lean).
+Between two active rows, transfer the same adjustment from one
+to the other. The inner product is unchanged and the reverse
+transfer inverts the map. Thus the proof can choose an active row
+inside the grouping selected for v.
+
+**Accounting for order.** The adjustment can affect one group.
+Record its original order bit and the two possible labels
+obtained by setting the adjusted order bit either way. This
+costs at most 2b² labels for an original alphabet of size b.
+The preceding labeled comparison applies to the resulting
+observer. Arbitrary use of the remaining ordered masks is
+still open.
 
 ### A nonlinear summary of all the missing order bits
 

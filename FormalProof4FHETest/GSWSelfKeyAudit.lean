@@ -2505,6 +2505,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrderLabelMarkers
 import FormalProof4FHE.LWE.GSWOneCircularOrderLabelRecovery
 import FormalProof4FHE.LWE.GSWOneCircularOrderLabelSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrderLabelTests
+import FormalProof4FHE.LWE.GSWOneCircularResponseLabelLabels
+import FormalProof4FHE.LWE.GSWOneCircularResponseLabelPivot
+import FormalProof4FHE.LWE.GSWOneCircularResponseLabelSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16296,6 +16299,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderLabel.range
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderLabel.by_mask
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrderLabel.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.frozen_accept
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.visible_entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.frozen_visible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.piece_update
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.away
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.order_away
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.updated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.recovered_order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.fixed_pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.phases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.change_pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.eligible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseLabel.adaptive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
