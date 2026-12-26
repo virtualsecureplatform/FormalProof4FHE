@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Randomized bounds on each order of the upper rows](GSWOneCircular.md#randomized-bounds-on-each-order-of-the-upper-rows)
+allows randomized upper and lower approximations for each
+fixed batch. The finite error in the projected experiment is
+at most 2^(−k) plus twice the uniform tolerance and the mean
+width of the two bounds.
+
 [Permuting the upper mask rows of one stored batch](GSWOneCircular.md#permuting-the-upper-mask-rows-of-one-stored-batch)
 bounds the rank needed inside the permutations of a single batch.
 A protocol sharing the unordered upper mask rows, all low digits

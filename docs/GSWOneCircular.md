@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Randomized bounds on each order of the upper rows](#randomized-bounds-on-each-order-of-the-upper-rows)
+allows two randomized low-rank bounds for each fixed batch.
+Their width only needs to be small on average over uniform
+permutations and independent uniform orientations.
+
 [Permuting the upper mask rows of one stored batch](#permuting-the-upper-mask-rows-of-one-stored-batch)
 allows a different rank bound or protocol on each batch after fixing
 all responses, all low mask digits and the multiset of upper rows.
@@ -19992,6 +19997,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Randomized bounds on each order of the upper rows
+
+Use the [upper mask permutations](#permuting-the-upper-mask-rows-of-one-stored-batch)
+and the same rank allowance r. For each fixed batch, write
+F(π,t) for the acceptance matrix in that comparison.
+[OrbitCover.original](../FormalProof4FHE/LWE/GSWOneCircularOrbitCoverSecurity.lean)
+proves security under the same `Hard d` assumption if the
+following representations exist eventually, with negligible
+nonnegative ε and δ.
+
+* Find A ≤ F ≤ B pointwise, with E(B−A) ≤ δ over independent
+  uniform π and t.
+* Approximate each of A and B within ε at every entry by
+  a convex combination of matrices of rank at most r. Each
+  component must take values in [−1,1].
+
+The two mixtures can use different finite distributions. All
+the matrices and mixture weights may be chosen for each
+fixed batch separately. Theorem `randomized` is the special case
+A = B = F with one block. By `NativeProtocol.protocol_approx`
+the components may use interactive protocols with r leaves
+and shared random coins. Polynomial size is required of the
+actual observer.
+
+**Error.** The projected comparison costs at most
+2^(−k) + 2ε + δ. The [permutation identity](../FormalProof4FHE/LWE/GSWOneCircularOrbitCoverPermutation.lean)
+uses a uniform permutation even when some rows coincide.
+Reusing an arbitrary representative for repeated rows would
+require care with the distribution used for the width.
+For the [centered weight](#average-response-rank-within-row-permutations),
+the pointwise lower bound of −1 pays for the mean width.
+Its [mean absolute value](../FormalProof4FHE/LWE/GSWOneCircularOrbitCoverEstimate.lean)
+is at most two, which pays for the uniform tolerance. For
+each projected table and target, [one component](../FormalProof4FHE/LWE/GSWOneCircularOrbitCoverSandwich.lean)
+suffices to bound the remaining signed average. The projection
+estimate permits these choices to vary. The construction of
+such representations for arbitrary observers remains open.
 
 ### Permuting the upper mask rows of one stored batch
 

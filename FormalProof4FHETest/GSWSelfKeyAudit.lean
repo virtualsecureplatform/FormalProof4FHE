@@ -2467,6 +2467,10 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitCoins
 import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitCoupling
 import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitProtocols
 import FormalProof4FHE.LWE.GSWOneCircularMaskOrbitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverEstimate
+import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverPermutation
+import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverSandwich
+import FormalProof4FHE.LWE.GSWOneCircularOrbitCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15940,6 +15944,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskOrbit.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.gap_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.mean_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.weight_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.weight_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.variation_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.ordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.rotate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.swap_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.average_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.xor_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.permuted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.permuted_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.winner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.choose_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.exact_cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.select_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.before
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.randomized_cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrbitCover.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
