@@ -2357,6 +2357,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshProfileBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshProfileFamily
 import FormalProof4FHE.LWE.GSWOneCircularWalshProfileProduct
 import FormalProof4FHE.LWE.GSWOneCircularWalshProfileSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDigitMixBatch
+import FormalProof4FHE.LWE.GSWOneCircularDigitMixDigits
+import FormalProof4FHE.LWE.GSWOneCircularDigitMixHash
+import FormalProof4FHE.LWE.GSWOneCircularDigitMixLift
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14910,6 +14914,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.majorized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.pair_menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProfile.autocorrelation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.high_exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.rem_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.high_top
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.dot_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.err_identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.err_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.pack_many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.mix_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.encode_many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.mix_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.residual_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.top_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.high_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.Shifts.pi
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.Shifts.prod
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.mask_shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.column_shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.mix_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.adjust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.universal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.move_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitMix.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

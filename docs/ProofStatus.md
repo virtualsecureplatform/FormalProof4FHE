@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Mixing a short table with several bits per coefficient](GSWOneCircular.md#mixing-a-short-table-with-several-bits-per-coefficient)
+gives a finite extraction and rounding bound at power-of-two
+moduli. The comparison allows a further translation chosen
+from the same public input table.
+
 [Common bounds on individual Walsh amplitudes](GSWOneCircular.md#common-bounds-on-individual-walsh-amplitudes)
 gives an observer criterion for the full fresh key under
 `Hard dimension`. One can check the criterion using only the

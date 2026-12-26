@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mixing a short table with several bits per coefficient](#mixing-a-short-table-with-several-bits-per-coefficient)
+allows many output columns to use a single public seed. The
+first column supplies a common offset. Rounding removes the
+largest possible power of two dividing a nonzero coefficient
+difference.
+
 [Common bounds on individual Walsh amplitudes](#common-bounds-on-individual-walsh-amplitudes)
 allows the signs to change arbitrarily. A different reference
 function can bound the magnitude at each frequency. The references
@@ -19823,6 +19829,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mixing a short table with several bits per coefficient
+
+[DigitMix.seed and uniform](../FormalProof4FHE/LWE/GSWOneCircularDigitMixLift.lean)
+extend the binary subset sums in the
+[triangular conversion](#a-quadratic-table-on-linearly-many-bits).
+Let p = t v and q = u v, with p and t powers of two. The seed
+has r+1 columns. To generate one output column keep the first
+column once, and add each other column with a fresh independent
+coefficient from 0 to t−1. Compute the sum modulo p. In every
+word discard the low log₂ t bits, leaving a word modulo v.
+The procedure can reuse the seed for m independent choices
+of coefficients.
+
+**Collision probability.** The [hash](../FormalProof4FHE/LWE/GSWOneCircularDigitMixHash.lean)
+is two-universal. For two distinct input vectors, choose a differing
+coordinate. The gcd of its coefficient difference with p divides t,
+so a change in that column can shift the difference by t times any
+desired output vector. Compensate at the first column to keep one
+sum fixed. [Truncation](../FormalProof4FHE/LWE/GSWOneCircularDigitMixDigits.lean)
+then shifts just one output by the requested vector. The public
+seed remains available. For uniform inputs the statistical cost is
+at most m √(v^(n+1)/tʳ) / 2, including the bodies. The mask-only
+bound replaces n+1 by n.
+
+**Noise.** Suppose each seed response differs from the inner product
+under a common n-bit secret by at most B in centered magnitude.
+[After truncation](../FormalProof4FHE/LWE/GSWOneCircularDigitMixBatch.lean)
+the error is at most (r+1)B + n + 1, for every choice of coefficients.
+Multiplying by u, filling the low digits and adding the fresh interval
+error gives the bound in `seed`. Both comparisons allow the final
+translation to depend on the entire seed.
 
 ### Common bounds on individual Walsh amplitudes
 
