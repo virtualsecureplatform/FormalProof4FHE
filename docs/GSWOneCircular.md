@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adding the response bounds over signed sums](#adding-the-response-bounds-over-signed-sums)
+proves the half-modulus comparison for sums of terms
+that can use different mask bits. A pointwise bound on
+their absolute values pays for all the terms together.
+
 [Degree fourteen for the original fresh sampler](#degree-fourteen-for-the-original-fresh-sampler)
 uses ordinary binary LWE with a secret of length 2(k+1)².
 At cubic and native LWE dimensions, counting the mask bits
@@ -19858,6 +19863,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adding the response bounds over signed sums
+
+[PrecisionMass.Parts](../FormalProof4FHE/LWE/GSWOneCircularPrecisionMassSum.lean)
+allows a test to have acceptance probability ∑ᵢ gᵢ(X) with
+∑ᵢ |gᵢ(X)| ≤ 2ᵈ for every input X. Each gᵢ may use its own
+set of fewer than (l+1)b bits of mask column j. All the other
+columns and the full response are available. For example, the
+indicators of disjoint accepting paths have d = 0, regardless
+of how many paths are possible.
+
+Fix a secret and a noise vector. For each term, sum its absolute
+value over every possible value of response j, holding the rest
+of the sample fixed. This [weight](../FormalProof4FHE/LWE/GSWOneCircularPrecisionMassWeighted.lean)
+is invariant under a flip of an unread mask bit, even though
+the actual response can change. The smoothing estimate for a
+term after h rounds costs at most twice its mean weight times
+2⁻ʰ. The sum of the weights is at most q 2ᵈ. For q = 2ʷ,
+taking h = k+1+w+d absorbs the entire factor.
+
+Theorem `conditional` therefore bounds the gap for adding q/2
+to response j by 2⁻ᵏ if l < w and at least b + 4h·4ˡ secret
+bits are set. This holds at each fixed noise vector. Theorem
+`half` averages the bound over independent errors.
 
 ### Degree fourteen for the original fresh sampler
 

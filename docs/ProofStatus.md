@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adding the response bounds over signed sums](GSWOneCircular.md#adding-the-response-bounds-over-signed-sums)
+allows a different mask view for each term in the acceptance
+probability. The cost depends on the total absolute weight at a
+single input. Disjoint accepting events have weight at most one.
+
 [Degree fourteen for the original fresh sampler](GSWOneCircular.md#degree-fourteen-for-the-original-fresh-sampler)
 combines reusable correctness with a full stored-key comparison
 under `Hard PrecisionGates.twoWidths`. The dimension 2(k+1)²
