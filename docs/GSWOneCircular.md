@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Leaving only the order of cross-pair gadget slots unresolved](#leaving-only-the-order-of-cross-pair-gadget-slots-unresolved)
+keeps the complete key in place away from interactions
+between a fixed list of disjoint pairs. At most ⌊55k/2⌋ bits
+restore all positions. The theorem also allows polynomially
+many distinct acceptance functions under those exchanges.
+
 [Adaptive requests for names in a complete collection of controls](#adaptive-requests-for-names-in-a-complete-collection-of-controls)
 gives the observer all public rows and the entire multiset
 of intact GSW controls. It may then ask which control occupies
@@ -20084,6 +20090,51 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Leaving only the order of cross-pair gadget slots unresolved
+
+[ControlSlots.projected](../FormalProof4FHE/LWE/GSWOneCircularControlSlotsSecurity.lean)
+assumes `Hard PrecisionGates.twoWidths`. For all sufficiently
+large k, fix ⌊55k/2⌋ disjoint pairs of secret coordinates.
+For each pair there is one switch. It exchanges the two
+owners' columns at every target in **other** selected pairs,
+simultaneously at all gadget levels. Each exchanged column
+contains both its whole mask and its response. Every public
+row, body slot, within-pair slot, outside owner and outside
+target stays in its original position.
+
+**Information supplied.** The released value is the set of
+keys reachable by these switches. The theorem `complete`
+identifies equality of releases with a single vector of
+switches. Thus giving the switch vector relative to any
+representative would recover the exact ordered key. A
+polynomial observer whose acceptance depends only on this
+release has negligible real versus zero advantage.
+The theorem also gives reusable correctness of `fresh`.
+
+**More information.** The theorem `linear_family` permits
+a polynomial number of distinct acceptance functions of
+the input as the switches vary. The switches need only
+be coded by a fixed polynomial range. There is no bound
+on the computation of this code. The general result
+`original` uses `Hard d` for d bounded by the native
+dimension and at least 3(d(2(⌊√k⌋+1))+k) pairs.
+
+**Reduction.** [Choose](../FormalProof4FHE/LWE/GSWOneCircularControlSlotsChoice.lean)
+u = d(2(⌊√k⌋+1)) pairs of unequal secret bits using only
+the vector of pair differences. Except with probability
+at most 2⁻ᵏ there are enough pairs. Flipping the selected
+pairs preserves this vector and the uniform secret law.
+After the corresponding [slot permutation](../FormalProof4FHE/LWE/GSWOneCircularControlSlotsPhase.lean),
+each gadget product depends on at most one hidden bit.
+For a selected target and a different selected owner,
+the owner's two exchanges cancel. Within a pair both
+factors depend on the same bit. The entire phase is
+therefore affine, and fixing the permutation costs no
+gates. Binary LWE gives a comparison with the uniform
+view. The ordinary zero-message comparison finishes the
+proof. Bounding the dependence on all switches for
+general observers remains open.
 
 ### Adaptive requests for names in a complete collection of controls
 

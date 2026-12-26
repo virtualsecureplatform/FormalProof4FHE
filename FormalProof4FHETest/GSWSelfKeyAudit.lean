@@ -2530,6 +2530,9 @@ import FormalProof4FHE.LWE.GSWOneCircularControlRequestsExperiment
 import FormalProof4FHE.LWE.GSWOneCircularControlRequestsMatching
 import FormalProof4FHE.LWE.GSWOneCircularControlRequestsReplay
 import FormalProof4FHE.LWE.GSWOneCircularControlRequestsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularControlSlotsChoice
+import FormalProof4FHE.LWE.GSWOneCircularControlSlotsPhase
+import FormalProof4FHE.LWE.GSWOneCircularControlSlotsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16557,6 +16560,62 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.board_apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.randomize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.exchange_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.exchange_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.exchange_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.exchange_embed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.flags_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.flags_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.exchange_none
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.localized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.Single.map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.Single.embed_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.oneBit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.send_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.send_level
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.slot_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.level
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.owner_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.target_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.crossing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.steady
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.one_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.one_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.chart
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.wiring_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.wiring_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.raw_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.wiring_fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.wiring_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.align
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.unit_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.prob
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.neutral
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.act_release
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.linear_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlSlots.projected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

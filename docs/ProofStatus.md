@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Leaving only the order of cross-pair gadget slots unresolved](GSWOneCircular.md#leaving-only-the-order-of-cross-pair-gadget-slots-unresolved)
+keeps every slot in place except interactions between distinct
+selected pairs. At most ⌊55k/2⌋ bits restore every position.
+
 [Adaptive requests for names in a complete collection of controls](GSWOneCircular.md#adaptive-requests-for-names-in-a-complete-collection-of-controls)
 allows arbitrary access to all public rows and the unordered
 collection of complete control ciphertexts, then adaptive
