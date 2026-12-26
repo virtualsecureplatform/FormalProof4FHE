@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Coverage of an approximate affine table on a set of keys](#coverage-of-an-approximate-affine-table-on-a-set-of-keys)
+bounds how often one affine description per random label can
+match every pair product at a particular gadget level. This
+limits a possible extension of the three-level argument.
+
 [Three complete levels for every pair in the same observation](#three-complete-levels-for-every-pair-in-the-same-observation)
 proves security for arbitrary polynomial-size observers of all
 masks, public rows, relative words and the lowest ℓ+3 bits of each
@@ -19965,6 +19970,54 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Coverage of an approximate affine table on a set of keys
+
+Consider a set S of distinct n-bit keys. For each pair i,j,
+suppose a fixed affine function of the key agrees with W sᵢ sⱼ
+modulo q up to an integer error of magnitude at most B throughout S.
+Put m = (n+1)(2⌊log₂(n+1)⌋+4).
+[AffineSupport.support](../FormalProof4FHE/LWE/GSWOneCircularAffineSupportSize.lean)
+proves that if
+
+    2mB < W     and     (m+1)W ≤ q,
+
+then |S| < m. The set can be any subset of the binary cube.
+
+To see why, take m keys in S. Record the cardinality and all n
+coordinate totals of any subset of those keys. Two subsets with
+the same record give equal sums for every affine form. The
+[rounding estimate](../FormalProof4FHE/LWE/GSWOneCircularAffineSupportCounts.lean)
+then gives equal counts for every pair of set bits. Restricting
+both subsets to the keys with one specified bit equal to one
+preserves the record equality. Subtraction gives the same property
+for a zero bit. Iteration down to single keys proves the two subsets
+equal. This would require 2^m ≤ (m+1)^(n+1), contrary to the choice
+of m.
+
+**Random labels.** For each label l choose any encoding X(l,x)
+and any set S(l) with its own affine description. Let p be the
+probability of X(l,x) ∈ S(l) on independent uniform inputs.
+[Theorem `average`](../FormalProof4FHE/LWE/GSWOneCircularAffineSupportAverage.lean)
+proves
+
+    p² ((n+1)/2)^D ≤ m E_l NativeShort.price(X(l,·), D).
+
+The proof keeps the contribution of coincident keys to the
+projection cost. It allows repeated outputs and overlapping sets.
+
+For the original dimension choose b = ⌊log₂ m⌋+1 and W = 2^(width−b).
+This is eventually a gadget weight at or above the cutoff, and the
+inequalities hold even for B = `wideRadius k`.
+[Theorem `negligible_rate`](../FormalProof4FHE/LWE/GSWOneCircularAffineSupportGrid.lean)
+makes p negligible when D ≥ k and the mean cost is polynomial.
+In particular, `close_negligible` applies to the four-coordinate
+[parity grid](#three-complete-levels-for-every-pair-in-the-same-observation).
+The probability that all its off-diagonal corrections fit in the
+fresh radius at this level is negligible. An argument comparing
+observer scores can still succeed without simultaneous pointwise
+agreement. This result places no lower bound on distinguishing
+advantage.
 
 ### Three complete levels for every pair in the same observation
 

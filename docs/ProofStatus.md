@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Coverage of an approximate affine table on a set of keys](GSWOneCircular.md#coverage-of-an-approximate-affine-table-on-a-set-of-keys)
+proves that a simultaneous fit to all pair products within the
+fresh noise radius at one specified level has negligible probability
+for encodings of polynomial projection cost. This is a limit on the
+affine proof method.
+
 [Three complete levels for every pair in the same observation](GSWOneCircular.md#three-complete-levels-for-every-pair-in-the-same-observation)
 adds simultaneous access to the highest three levels of every
 ordered pair. It also gives an equivalent remaining comparison

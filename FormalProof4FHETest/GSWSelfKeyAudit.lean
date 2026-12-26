@@ -2442,6 +2442,10 @@ import FormalProof4FHE.LWE.GSWOneCircularParityGridForms
 import FormalProof4FHE.LWE.GSWOneCircularParityGridParameters
 import FormalProof4FHE.LWE.GSWOneCircularParityGridSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParityGridTable
+import FormalProof4FHE.LWE.GSWOneCircularAffineSupportAverage
+import FormalProof4FHE.LWE.GSWOneCircularAffineSupportCounts
+import FormalProof4FHE.LWE.GSWOneCircularAffineSupportGrid
+import FormalProof4FHE.LWE.GSWOneCircularAffineSupportSize
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15682,6 +15686,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.corrected_pair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.coefficients
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.model_affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.rate_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.rate_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.collision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.cap_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.level_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.subset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.Models.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.aggregate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.forms
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.products
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.accumulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.rounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.Same.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.factor_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.negligible_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.dimension_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.models
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.close_negligible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.Same.either
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.Same.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.Same.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.signature
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.limit_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.limit_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.fewer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.support
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
