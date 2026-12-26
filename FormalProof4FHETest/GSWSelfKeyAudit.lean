@@ -2436,6 +2436,12 @@ import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationDistance
 import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationMatrix
 import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationScores
 import FormalProof4FHE.LWE.GSWOneCircularProjectionConcentrationTransfer
+import FormalProof4FHE.LWE.GSWOneCircularParityGridCost
+import FormalProof4FHE.LWE.GSWOneCircularParityGridEquivalence
+import FormalProof4FHE.LWE.GSWOneCircularParityGridForms
+import FormalProof4FHE.LWE.GSWOneCircularParityGridParameters
+import FormalProof4FHE.LWE.GSWOneCircularParityGridSecurity
+import FormalProof4FHE.LWE.GSWOneCircularParityGridTable
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15608,6 +15614,74 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.deterministic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionConcentration.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.sign_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.sign_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.get_xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.parity_xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.count_changes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.denominator
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.numerator
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.logarithm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.bounded_walk
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.mean_exp
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.model_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.error_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.iff_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.cons
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.append
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.delta
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.padded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.at_slot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.decode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.code_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.fits_padded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.fits_xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.side
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.filled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.places
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.root_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.root_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.root_floor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.index_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.log_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.accommodate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.cubic_room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.twoWidths_room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.top_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.through_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.invisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.two_levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.three_levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.cast_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.cast_dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.lift_integer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.fits_cast
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.correction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.turn_symm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.corrected_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.coefficients
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityGrid.model_affine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

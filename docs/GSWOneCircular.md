@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Three complete levels for every pair in the same observation](#three-complete-levels-for-every-pair-in-the-same-observation)
+proves security for arbitrary polynomial-size observers of all
+masks, public rows, relative words and the lowest ℓ+3 bits of each
+level-ℓ response, under the twice-width binary LWE assumption.
+
 [Concentration of the conditional gap for every observer](#concentration-of-the-conditional-gap-for-every-observer)
 proves that the gap at a typical fixed projection is close to
 the full fresh-key advantage. At each inverse-polynomial precision
@@ -19960,6 +19965,62 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Three complete levels for every pair in the same observation
+
+[ParityGrid.combined](../FormalProof4FHE/LWE/GSWOneCircularParityGridSecurity.lean)
+assumes `Hard PrecisionGates.twoWidths`. It proves reusable
+correctness and the degree-14 result for the complete fresh key.
+It also gives the following security guarantee with **no degree
+cap** on the polynomial size of the observer.
+
+For each ordered pair (i,j) write B(i,j,ℓ) for its response at
+level ℓ, starting at zero. Set c = `cutoff k` and take the
+reference response b for the pair at level c, with the smaller
+index first. The observer can use all of the following together.
+
+* Every mask, every same-key public row, and all linear and
+  diagonal responses.
+* Whole responses at levels below c.
+* For every distinct pair and ℓ ≥ c, the full relative word
+  B(i,j,ℓ) − 2^(ℓ−c) b in either ordering.
+* The lowest ℓ+3 bits of B(i,j,ℓ). This includes the entire
+  response at each of the three highest levels by `top_eq`.
+
+The theorem applies to the original stored key. The predicate
+`Reads k 2` says that agreeing on the data above suffices to
+give the observer the same output. Under `Hard cubic`,
+`two_levels` proves the version with ℓ+2 bits.
+
+**Reduction.** Index part of the secret by all ordered r-tuples
+of d seed coordinates and one padding symbol. Write the parity
+of each tuple into its slot, interpreting padding as zero, and
+XOR the result with an independent uniform n-bit label. This
+produces a uniform secret. For a fixed label,
+[finite differences of parity](../FormalProof4FHE/LWE/GSWOneCircularParityGridForms.lean)
+give an affine expression for twice each pair product modulo
+2^r. The [integer lift](../FormalProof4FHE/LWE/GSWOneCircularParityGridTable.lean)
+leaves one symmetric correction per pair. At level ℓ this
+correction is a multiple of 2^(ℓ+r−1), with the same coefficient
+across levels. Thus all the allowed observations are unchanged
+for r = 4 or, in the cubic case, r = 3.
+
+For two seeds let w be the sum of the signs of their XOR.
+The [distance calculation](../FormalProof4FHE/LWE/GSWOneCircularParityGridCost.lean)
+gives twice the Hamming distance as (d+1)^r − (1+w)^r.
+A logarithmic bound and a squared-exponential moment bound
+the mean reduction cost by exp(2), including equal seeds. The
+[parameter estimates](../FormalProof4FHE/LWE/GSWOneCircularParityGridParameters.lean)
+take d+1 to be the integer r-th root of the native dimension.
+
+**Remaining comparison.** For unrestricted observers,
+[ParityGrid.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularParityGridEquivalence.lean)
+proves equivalence under the twice-width assumption between
+`Circular` and negligible change on adding these symmetric
+corrections to the affine model. The comparison averages over
+the label and seed before taking absolute values. An observer
+may use higher bits of the reference responses in that game.
+The change for that general class remains open.
 
 ### Concentration of the conditional gap for every observer
 

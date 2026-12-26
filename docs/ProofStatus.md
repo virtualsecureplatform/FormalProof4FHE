@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Three complete levels for every pair in the same observation](GSWOneCircular.md#three-complete-levels-for-every-pair-in-the-same-observation)
+adds simultaneous access to the highest three levels of every
+ordered pair. It also gives an equivalent remaining comparison
+for unrestricted observers, involving one correction per unordered
+pair.
+
 [Concentration of the conditional gap for every observer](GSWOneCircular.md#concentration-of-the-conditional-gap-for-every-observer)
 proves concentration around the actual advantage for every
 polynomial-size observer. It suffices to find enough projection
