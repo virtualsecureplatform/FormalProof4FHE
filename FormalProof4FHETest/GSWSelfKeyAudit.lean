@@ -2366,6 +2366,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetLaws
 import FormalProof4FHE.LWE.GSWOneCircularPairSampleEndpoint
 import FormalProof4FHE.LWE.GSWOneCircularPairSampleGame
 import FormalProof4FHE.LWE.GSWOneCircularPairGatesCircuit
+import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionAverage
+import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionRows
+import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionTop
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14990,6 +14993,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.exterior
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.gate_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.smooth_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.smooth_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.OddShift.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.slope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.halve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.xor_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.flip_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.flip_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.flip_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.flip_inv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.at_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.elsewhere
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.erase_other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.erase_commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.Free.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.Free.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.smoothing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.cancellation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.shifted_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.shifted_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.Blind.after
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.shifted_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.after_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.given_noise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.half_shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

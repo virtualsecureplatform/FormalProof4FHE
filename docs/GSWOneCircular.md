@@ -25,6 +25,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[How unread mask bits smooth a response](#how-unread-mask-bits-smooth-a-response)
+bounds the effect of adding half the modulus to one
+response even if the observer knows every other column.
+
 [Gate budget for the three-word test](#gate-budget-for-the-three-word-test)
 bounds the polynomial overhead of the conversion, including
 the restoration of all exterior rows.
@@ -19843,6 +19847,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### How unread mask bits smooth a response
+
+[MaskPrecision.given_noise](../FormalProof4FHE/LWE/GSWOneCircularMaskPrecisionTop.lean)
+uses one mask column modulo 2^w. Give the test every response,
+every other column and even the fixed secret and noise. Suppose
+that in at least 4kT² rows where the secret bit is one, the test
+is insensitive to mask bit a, with T = 2^(w−1−a). Adding half
+the modulus to the chosen response changes the mean acceptance
+probability by at most 2⁻ᵏ.
+
+**Why the estimate holds.** Subtract the acceptance probability
+with the half-modulus shift from the original one. As a function
+of the number of increments of size 2^a, this difference changes
+sign after T steps. [Erasing](../FormalProof4FHE/LWE/GSWOneCircularMaskPrecisionRows.lean)
+each unread bit gives one independent fair increment when averaging
+the uniform masks.
+
+Write P f(x) = (f(x)+f(x+1))/2. For |f| ≤ B the
+[smoothing bound](../FormalProof4FHE/LWE/GSWOneCircularMaskPrecisionAverage.lean)
+is
+
+    (P^(m+1) f(x))² + (m+1) ((P^m f(x) − P^m f(x+1))/2)² ≤ B².
+
+After 4T² averages each adjacent difference has magnitude at
+most B/T. Summing T such bounds and using the sign change gives
+an absolute bound of B/2. The sign change persists, so repeating
+k times proves the claim.
 
 ### Gate budget for the three-word test
 

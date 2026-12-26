@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[How unread mask bits smooth a response](GSWOneCircular.md#how-unread-mask-bits-smooth-a-response)
+bounds a half-modulus change by 2⁻ᵏ when enough active rows
+omit the same mask bit. This estimate holds at fixed secret
+and fixed noise.
+
 [Gate budget for the three-word test](GSWOneCircular.md#gate-budget-for-the-three-word-test)
 bounds the full conversion by an explicit polynomial in k
 and the original gate budget for all sufficiently large k.
