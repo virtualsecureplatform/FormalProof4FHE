@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Repeated queries about single mask words](#repeated-queries-about-single-mask-words)
+allows a total of order n log k answer bits per control
+column. Each answer may be an arbitrary function of one
+word, chosen after previous answers. All other columns,
+all responses and the same-key public key remain available.
+
 [Averaging two offsets in one response](#averaging-two-offsets-in-one-response)
 pays for the number of high digits after adding the
 difference of two independent low-digit offsets. The fresh
@@ -19905,6 +19911,46 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Repeated queries about single mask words
+
+[WordBudget.adaptive](../FormalProof4FHE/LWE/GSWOneCircularWordBudgetSecurity.lean)
+bounds the actual fresh stored-key advantage. For each control
+column, fix all responses, every other mask column and all
+public rows. The acceptance probability on the remaining
+column must have a [word protocol](#questions-about-individual-mask-words).
+The protocol may depend on all the fixed data. It may ask
+different questions about the same word at different steps.
+No restriction is imposed on the computation used to answer
+a single question or to process the answers.
+
+Write κ = k+1, t = ⌊log₂ κ⌋ and j = ⌊log₂(t+1)⌋. The
+[answer budget](../FormalProof4FHE/LWE/GSWOneCircularWordBudgetRate.lean)
+per path at that column is
+
+    (2t − ⌊j/2⌋ − 13) κ⁵ bits,
+
+with truncated subtraction. This is asymptotic to n log₂ κ
+for n = 2κ⁵. The theorem `original` also allows a signed sum
+of products with the corresponding coefficient bound.
+
+**Averaging over the secret.** Choose m = κ⁵ − κ⁴ positions
+with secret bit one. When the secret has fewer than m ones,
+bound the gap by one. With z = 1 + 1/κ and H the number
+of set bits, the [penalty](../FormalProof4FHE/LWE/GSWOneCircularWordBudgetWeight.lean)
+z^(m−H) is then at least one and its unconditional mean is
+
+    zᵐ ((1+1/z)/2)ⁿ ≤ 2⁻ᵏ.
+
+[Fixing the other positions](../FormalProof4FHE/LWE/GSWOneCircularWordBudgetColumn.lean)
+cannot increase the signed coefficient budget. Apply the
+[two-offset comparison](#averaging-two-offsets-in-one-response)
+to the selected positions with h equal to the native word
+width minus the width at 2(⌊√k⌋+1). The proof checks all
+budgets, removes both offsets using the fresh interval
+errors and sums over every affected column. This is
+unconditional for the stated observers. It leaves the
+case of arbitrary polynomial-size circuits open.
 
 ### Averaging two offsets in one response
 

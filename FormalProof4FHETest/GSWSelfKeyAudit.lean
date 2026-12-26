@@ -2405,6 +2405,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWordRectangleProtocol
 import FormalProof4FHE.LWE.GSWOneCircularWordDitherColumn
 import FormalProof4FHE.LWE.GSWOneCircularWordDitherMass
 import FormalProof4FHE.LWE.GSWOneCircularWordDitherTable
+import FormalProof4FHE.LWE.GSWOneCircularWordBudgetColumn
+import FormalProof4FHE.LWE.GSWOneCircularWordBudgetRate
+import FormalProof4FHE.LWE.GSWOneCircularWordBudgetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWordBudgetWeight
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15330,6 +15334,40 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.averaged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordDither.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.fill_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.local_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.Split.local_form
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.aux_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.high_enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.shift_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.loss_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.slack_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.digits_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.rate_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.rate_large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.period_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.slack_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.reserve_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.charge_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.individual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.error_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.words_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.conditional_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.odds_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.weight_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.weight_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.exponent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

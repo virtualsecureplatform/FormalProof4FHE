@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Repeated queries about single mask words](GSWOneCircular.md#repeated-queries-about-single-mask-words)
+proves statistical security for adaptive reads of any
+function of one mask word at a time, with order n log k
+answer bits per control column. This retains the original
+key distribution without a computational assumption.
+
 [Averaging two offsets in one response](GSWOneCircular.md#averaging-two-offsets-in-one-response)
 connects word protocols to the one-column condition for
 the full stored-key comparison. Two small offsets reduce
