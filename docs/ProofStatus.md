@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Estimating the effect of an arbitrary state update](GSWOneCircular.md#estimating-the-effect-of-an-arbitrary-state-update)
+proves a one-block estimate for w possible states with
+arbitrary transitions. It controls the average over a row
+by character orthogonality.
+
 [Permutation programs reading every orientation](GSWOneCircular.md#permutation-programs-reading-every-orientation)
 proves fresh-key security under native binary LWE for observers
 whose dependence on orientations uses a read-once permutation

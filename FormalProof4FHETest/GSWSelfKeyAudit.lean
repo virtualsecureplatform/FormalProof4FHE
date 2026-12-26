@@ -2391,6 +2391,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshMachineEnergy
 import FormalProof4FHE.LWE.GSWOneCircularWalshMachinePrograms
 import FormalProof4FHE.LWE.GSWOneCircularWalshMachineRatio
 import FormalProof4FHE.LWE.GSWOneCircularWalshMachineStates
+import FormalProof4FHE.LWE.GSWOneCircularWalshWindowAverage
+import FormalProof4FHE.LWE.GSWOneCircularWalshWindowPhases
+import FormalProof4FHE.LWE.GSWOneCircularWalshWindowProduct
+import FormalProof4FHE.LWE.GSWOneCircularWalshWindowState
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15203,6 +15207,47 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMachine.grows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMachine.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshMachine.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.power_drop
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.chord
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.drop_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.damp_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.kernel_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.kernel_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.high_moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.span_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.window_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.mark_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.factor_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.rescale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.nearest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.one_distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.distance_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.series_next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.series_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.shifted_moments
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.amgm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.phase_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.phase_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.mark_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.product_dominate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.factor_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.factor_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.product_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.state_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.shift_distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.approximation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.saving_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.saving_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.algebra
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.contraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshWindow.scaled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

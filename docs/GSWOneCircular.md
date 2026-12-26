@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Estimating the effect of an arbitrary state update](#estimating-the-effect-of-an-arbitrary-state-update)
+bounds the correlation remaining after an arbitrary
+map from a block of orientation bits to w states. The
+estimate is uniform over the map and all continuations.
+
 [Permutation programs reading every orientation](#permutation-programs-reading-every-orientation)
 allows the observer to use every orientation once in
 any order. The state bound grows as k^(3/8) and the order,
@@ -19885,6 +19890,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Estimating the effect of an arbitrary state update
+
+[WalshWindow.block](../FormalProof4FHE/LWE/GSWOneCircularWalshWindowProduct.lean)
+allows a block of m bits to select any of w possible complex
+responses of magnitude at most B. For unit phases zᵢ write
+φ(s) for their product over the set bits of s. Put L = 8w,
+δ = 1/(32L²). The bound, uniform over all maps σ and responses v, is
+
+    |Eₛ φ(s) v(σ(s))| ≤ B (1−δ) ∏ᵢ F(zᵢ)
+    F(z) = 1 + (2δ/m) ∑_{j=1}^L |(1+zʲ)/2|ᵐ.
+
+For B = 1 let c be the complex expectation on the left. If its
+magnitude is large, φ is close in mean square to a function with
+at most w values, obtained by multiplying the conjugate responses
+by c and [normalizing their directions](../FormalProof4FHE/LWE/GSWOneCircularWalshWindowPhases.lean).
+The [state estimate](../FormalProof4FHE/LWE/GSWOneCircularWalshWindowState.lean)
+uses a geometric sum of length L centered at each direction
+to bound this approximation in terms of the first L moments
+of φ. Factorization of the moments and the arithmetic-geometric
+mean inequality give the product estimate.
+
+[WalshWindow.factor_mean](../FormalProof4FHE/LWE/GSWOneCircularWalshWindowAverage.lean)
+takes P = 256L and m = 8P². For a character χ of order greater
+than LP, the mean of F(χ(x)) over uniform x is at most
+1 + δ/(8m). A geometric sum of length P with ratio
+(1−1/P) χ(x)ʲ bounds each high power in F. Orthogonality
+leaves only the diagonal terms in its mean squared magnitude.
+This keeps the required character order quadratic in w.
 
 ### Permutation programs reading every orientation
 
